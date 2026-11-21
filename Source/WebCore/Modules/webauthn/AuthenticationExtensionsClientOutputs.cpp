@@ -28,91 +28,20 @@
 
 #if ENABLE(WEB_AUTHN)
 
-#include "CBORReader.h"
-#include "CBORWriter.h"
 #include "CredentialPropertiesOutput.h"
+#include "WebCore-Swift.h"
 #include <wtf/text/Base64.h>
 
 namespace WebCore {
 
-static bool booleanValue(const cbor::CBORValue::MapValue& map, ASCIILiteral key)
-{
-    auto iterator = map.find(cbor::CBORValue(key));
-    return iterator != map.end() && iterator->second.isBool() && iterator->second.getBool();
-}
-
 std::optional<AuthenticationExtensionsClientOutputs> AuthenticationExtensionsClientOutputs::fromCBOR(const Vector<uint8_t>& buffer)
 {
-    std::optional<cbor::CBORValue> decodedValue = cbor::CBORReader::read(buffer);
-    if (!decodedValue || !decodedValue->isMap())
-        return std::nullopt;
-    AuthenticationExtensionsClientOutputs clientOutputs;
-
-    const auto& decodedMap = decodedValue->getMap();
-    auto it = decodedMap.find(cbor::CBORValue("appid"));
-    if (it != decodedMap.end() && it->second.isBool())
-        clientOutputs.appid = it->second.getBool();
-    it = decodedMap.find(cbor::CBORValue("credProps"));
-    if (it != decodedMap.end() && it->second.isMap()) {
-        CredentialPropertiesOutput credProps;
-        credProps.rk = booleanValue(it->second.getMap(), "rk"_s);
-        clientOutputs.credProps = credProps;
-    }
-
-    it = decodedMap.find(cbor::CBORValue("largeBlob"));
-    if (it != decodedMap.end() && it->second.isMap()) {
-        const auto& largeBlobMap = it->second.getMap();
-        LargeBlobOutputs largeBlob;
-
-        auto largeBlobIt = largeBlobMap.find(cbor::CBORValue("supported"));
-        if (largeBlobIt != largeBlobMap.end() && largeBlobIt->second.isBool())
-            largeBlob.supported = largeBlobIt->second.getBool();
-
-        largeBlobIt = largeBlobMap.find(cbor::CBORValue("blob"));
-        if (largeBlobIt != largeBlobMap.end() && largeBlobIt->second.isByteString()) {
-            RefPtr<ArrayBuffer> blob = ArrayBuffer::create(largeBlobIt->second.getByteString());
-            largeBlob.blob = WTF::move(blob);
-        }
-
-        largeBlobIt = largeBlobMap.find(cbor::CBORValue("written"));
-        if (largeBlobIt != largeBlobMap.end() && largeBlobIt->second.isBool())
-            largeBlob.written = largeBlobIt->second.getBool();
-
-        clientOutputs.largeBlob = largeBlob;
-    }
-
-    return clientOutputs;
+    return webAuthnExtensionOutputsFromCBOR(buffer.span());
 }
 
 Vector<uint8_t> AuthenticationExtensionsClientOutputs::toCBOR() const
 {
-    cbor::CBORValue::MapValue clientOutputsMap;
-    if (appid)
-        clientOutputsMap[cbor::CBORValue("appid")] = cbor::CBORValue(*appid);
-    if (credProps) {
-        cbor::CBORValue::MapValue credPropsMap;
-        credPropsMap[cbor::CBORValue("rk")] = cbor::CBORValue(credProps->rk);
-        clientOutputsMap[cbor::CBORValue("credProps")] = cbor::CBORValue(credPropsMap);
-    }
-
-    if (largeBlob) {
-        cbor::CBORValue::MapValue largeBlobMap;
-        if (largeBlob->supported)
-            largeBlobMap[cbor::CBORValue("supported")] = cbor::CBORValue(largeBlob->supported.value());
-
-        if (RefPtr blob = largeBlob->blob)
-            largeBlobMap[cbor::CBORValue("blob")] = cbor::CBORValue(blob->toVector());
-
-        if (largeBlob->written)
-            largeBlobMap[cbor::CBORValue("written")] = cbor::CBORValue(largeBlob->written.value());
-
-        clientOutputsMap[cbor::CBORValue("largeBlob")] = cbor::CBORValue(largeBlobMap);
-    }
-
-    auto clientOutputs = cbor::CBORWriter::write(cbor::CBORValue(WTF::move(clientOutputsMap)));
-    ASSERT(clientOutputs);
-
-    return *clientOutputs;
+    return webAuthnExtensionOutputsToCBOR(*this);
 }
 
 AuthenticationExtensionsClientOutputsJSON AuthenticationExtensionsClientOutputs::toJSON() const

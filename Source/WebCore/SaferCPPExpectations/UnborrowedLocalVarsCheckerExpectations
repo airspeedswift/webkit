@@ -97,8 +97,6 @@ Modules/webaudio/AudioWorkletProcessor.cpp
 Modules/webaudio/BaseAudioContext.cpp
 Modules/webaudio/PeriodicWave.cpp
 Modules/webaudio/WaveShaperProcessor.cpp
-Modules/webauthn/AuthenticationExtensionsClientInputs.cpp
-Modules/webauthn/cbor/CBORWriter.cpp
 Modules/webauthn/fido/DeviceRequestConverter.cpp
 Modules/webauthn/fido/DeviceResponseConverter.cpp
 Modules/webcodecs/WebCodecsAudioDecoder.cpp
