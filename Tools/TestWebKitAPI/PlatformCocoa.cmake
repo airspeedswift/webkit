@@ -197,6 +197,7 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/Logging.cpp
     Tests/WebCore/MarkedText.cpp
     Tests/WebCore/PlatformCAAnimationKeyPath.cpp
+    Tests/WebCore/ScrollingCoordinationBench.cpp
     Tests/WebCore/SecurityPoliciesBench.cpp
     Tests/WebCore/StringUtilities.mm
     Tests/WebCore/TextBoundaries.cpp
