@@ -68,7 +68,6 @@ JavaScriptCore_SCRIPTS_DIR = $(JavaScriptCore)/Scripts
 .PHONY : all
 all : \
     Lexer.lut.h \
-    KeywordLookup.h \
     LexerUnicodePropertyTables.h \
     RegExpJitTables.h \
     UnicodePatternTables.h \
@@ -251,9 +250,6 @@ Lexer.lut.h: Keywords.table $(JavaScriptCore)/create_hash_table
 # character tables for Yarr
 
 RegExpJitTables.h: yarr/create_regex_tables
-	$(PYTHON) $^ > $@
-
-KeywordLookup.h: KeywordLookupGenerator.py Keywords.table
 	$(PYTHON) $^ > $@
 
 # Bytecode files

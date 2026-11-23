@@ -29,6 +29,7 @@
 
 #include "JSBigIntSwiftDigits.h"
 #include "Options.h"
+#include "ParserSwiftTypes.h" // JSCSwift-Swift.h declares jscParse8/16, which name its types.
 #include "YarrCanonicalize.h"
 #include "YarrInterpreterSwiftTypes.h"
 #include <wtf/DataLog.h>

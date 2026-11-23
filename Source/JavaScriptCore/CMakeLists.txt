@@ -1056,7 +1056,6 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     lol/LOLJIT.h
     lol/LOLRegisterAllocator.h
 
-    parser/Lexer.h
     parser/LexerUnicodeProperties.h
     parser/ParserArena.h
     parser/ParserError.h
@@ -1710,7 +1709,7 @@ add_custom_command(
     COMMAND ${PYTHON_EXECUTABLE} ${JAVASCRIPTCORE_DIR}/parser/generateLexerUnicodePropertyTables.py ${JAVASCRIPTCORE_DIR}/ucd/UnicodeData.txt ${JavaScriptCore_DERIVED_SOURCES_DIR}/LexerUnicodePropertyTables.h
     VERBATIM)
 list(APPEND JavaScriptCore_HEADERS ${JavaScriptCore_DERIVED_SOURCES_DIR}/LexerUnicodePropertyTables.h)
-WEBKIT_ADD_SOURCE_DEPENDENCIES(${CMAKE_CURRENT_SOURCE_DIR}/parser/Lexer.cpp ${JavaScriptCore_DERIVED_SOURCES_DIR}/LexerUnicodePropertyTables.h)
+WEBKIT_ADD_SOURCE_DEPENDENCIES(${CMAKE_CURRENT_SOURCE_DIR}/parser/LexerUnicodeProperties.cpp ${JavaScriptCore_DERIVED_SOURCES_DIR}/LexerUnicodePropertyTables.h)
 
 add_custom_command(
     OUTPUT ${JavaScriptCore_DERIVED_SOURCES_DIR}/yarr/UnicodePatternTables.h
@@ -1727,16 +1726,6 @@ add_custom_command(
     DEPENDS ${JAVASCRIPTCORE_DIR}/ucd/CaseFolding.txt
     COMMAND ${PYTHON_EXECUTABLE} ${JAVASCRIPTCORE_DIR}/yarr/generateYarrCanonicalizeUnicode ${JAVASCRIPTCORE_DIR}/ucd/CaseFolding.txt ${JavaScriptCore_DERIVED_SOURCES_DIR}/yarr/YarrCanonicalizeUnicode.cpp
     VERBATIM)
-
-#GENERATOR: "KeywordLookup.h": keyword decision tree used by the lexer
-add_custom_command(
-    OUTPUT ${JavaScriptCore_DERIVED_SOURCES_DIR}/KeywordLookup.h
-    MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/KeywordLookupGenerator.py
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/parser/Keywords.table
-    COMMAND ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/KeywordLookupGenerator.py ${CMAKE_CURRENT_SOURCE_DIR}/parser/Keywords.table > ${JavaScriptCore_DERIVED_SOURCES_DIR}/KeywordLookup.h
-    VERBATIM)
-list(APPEND JavaScriptCore_HEADERS ${JavaScriptCore_DERIVED_SOURCES_DIR}/KeywordLookup.h)
-WEBKIT_ADD_SOURCE_DEPENDENCIES(${CMAKE_CURRENT_SOURCE_DIR}/parser/Lexer.cpp ${JavaScriptCore_DERIVED_SOURCES_DIR}/KeywordLookup.h)
 
 
 # Inspector Interfaces
@@ -1905,6 +1894,39 @@ set(_jsc_swift_shared_flags
 # directories its C++ finds the others in, the -D set every Swift target's importer gets, and wtf/Platform.h's and
 # cmakeconfig.h's values.
 set(_jsc_swift_sources
+    parser/ASTBuilderAdapter.swift
+    parser/Lexer.swift
+    parser/LexerIdentifiers.swift
+    parser/LexerNumbers.swift
+    parser/LexerScanning.swift
+    parser/LexerStrings.swift
+    parser/Parser.swift
+    parser/ParserEntry.swift
+    parser/ParserGrammarA.swift
+    parser/ParserGrammarB1.swift
+    parser/ParserGrammarB2a.swift
+    parser/ParserGrammarB2b.swift
+    parser/ParserGrammarB3a.swift
+    parser/ParserGrammarB3b.swift
+    parser/ParserGrammarB3c.swift
+    parser/ParserGrammarC.swift
+    parser/ParserGrammarD1.swift
+    parser/ParserGrammarD2a.swift
+    parser/ParserGrammarD3.swift
+    parser/ParserGrammarE1a.swift
+    parser/ParserGrammarE1b.swift
+    parser/ParserGrammarE1c.swift
+    parser/ParserGrammarE2.swift
+    parser/ParserGrammarF.swift
+    parser/ParserKeywords.swift
+    parser/ParserLexerCharacters.swift
+    parser/ParserLexerTables.swift
+    parser/ParserScope.swift
+    parser/ParserTokens.swift
+    parser/ParserTreeBuilder.swift
+    parser/ParserTypes.swift
+    parser/SyntaxChecker.swift
+
     runtime/JSBigIntDigits.swift
     runtime/JSBigIntDigitsAddSub.swift
     runtime/JSBigIntDigitsDivide.swift
@@ -1953,6 +1975,27 @@ foreach (_header IN LISTS _jsc_swift_boundary_headers)
     list(APPEND _jsc_swift_boundary_outputs "${_jsc_swift_boundary_dir}/${_header}")
     list(APPEND _jsc_swift_boundary_copies COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${JAVASCRIPTCORE_DIR}/${_header}" "${_jsc_swift_boundary_dir}/${_header}")
+endforeach ()
+# The project headers ParserSwiftFacade.h reaches, which are not installed: Xcode's header maps find them in the
+# sources, so they are part of JSCSwiftBoundary, not of JavaScriptCore_Private. Each is copied beside the parser
+# header that includes it. Installed, they would join JavaScriptCore_Private.Cxx's umbrella, whose module would hold
+# ASTBuilder.h's out-of-line member definitions as well as JSCSwiftBoundary, a redefinition.
+set(_jsc_swift_boundary_parser_headers
+    bytecompiler/Label.h
+    parser/ASTBuilder.h
+    parser/NodeConstructors.h
+    parser/Nodes.h
+    parser/Parser.h
+    parser/ParserFunctionInfo.h
+    parser/ParserSwiftTypes.h
+    yarr/YarrSyntaxChecker.h
+)
+foreach (_header IN LISTS _jsc_swift_boundary_parser_headers)
+    cmake_path(GET _header FILENAME _header_name)
+    list(APPEND _jsc_swift_boundary_inputs "${JAVASCRIPTCORE_DIR}/${_header}")
+    list(APPEND _jsc_swift_boundary_outputs "${_jsc_swift_boundary_dir}/parser/${_header_name}")
+    list(APPEND _jsc_swift_boundary_copies COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${JAVASCRIPTCORE_DIR}/${_header}" "${_jsc_swift_boundary_dir}/parser/${_header_name}")
 endforeach ()
 add_custom_command(
     OUTPUT ${_jsc_swift_boundary_outputs}

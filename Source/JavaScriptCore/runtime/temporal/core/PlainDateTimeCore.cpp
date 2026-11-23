@@ -29,6 +29,7 @@
 #include "TemporalSwiftBoundary.h"
 
 #include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift, JSBigInt's too.
+#include "ParserSwiftTypes.h" // JSCSwift-Swift.h declares jscParse8/16, which name its types.
 #include "YarrInterpreterSwiftTypes.h"
 #include "JSCSwift-Swift.h"
 
