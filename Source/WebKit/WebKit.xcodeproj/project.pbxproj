@@ -376,8 +376,13 @@
 		07EB34D93037F60700B217DD /* JavaScriptEvaluationCodableValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07EB34D83037F60700B217DD /* JavaScriptEvaluationCodableValue.swift */; };
 		07EB34DB30380D7E00B217DD /* WebPage+NewCodable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07EB34DA30380D7E00B217DD /* WebPage+NewCodable.swift */; };
 		07D1FE3E79C141B7B597EEBA /* MomentumEventDispatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A47D568741C4422A6AFB870 /* MomentumEventDispatcher.swift */; };
+		9A10C3E5A1F04B2E8D6C7B01 /* ScrollingAccelerationCurve.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2C8E1D7B3A49C5A6E0D902 /* ScrollingAccelerationCurve.swift */; };
 		18772EF8BB8046AF8CEA0E0B /* RemoteScrollingCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53F7D37F98834053BBF8310E /* RemoteScrollingCoordinator.swift */; };
 		D38F0AEA0C334076B96BECFA /* RemoteLayerTreeEventDispatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47AFDCDB4E3D4351A86B3250 /* RemoteLayerTreeEventDispatcher.swift */; };
+		BE4A0C50606DB8E203DBE130 /* RemoteScrollingTreeMac.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB25CB12C96D95AFEE58F400 /* RemoteScrollingTreeMac.swift */; };
+		9B65EC3F27E4BC6F66B11C14 /* RemoteScrollingCoordinatorProxyMac.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED687A4F3D2B92D2808AC93C /* RemoteScrollingCoordinatorProxyMac.swift */; };
+		4E79AA3F624B73AADC57FE26 /* RemoteScrollingCoordinatorProxyIOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51CA794E6CDE05E69352FA07 /* RemoteScrollingCoordinatorProxyIOS.swift */; };
+		B11A6E0C2F1C4D0100A1B2C3 /* ScrollingTreeScrollingNodeRemoteIOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11A6E0D2F1C4D0100A1B2C3 /* ScrollingTreeScrollingNodeRemoteIOS.swift */; };
 		15F91CB834EE4CD8B8B66EC5 /* RemoteScrollingCoordinatorProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64A3CFA4D7034F308B3207B9 /* RemoteScrollingCoordinatorProxy.swift */; };
 		07F0337C30107D3900B69551 /* WKFastScrollTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07F0337B30107D3900B69551 /* WKFastScrollTracker.swift */; };
 		07F0337E3B2E1A0044AABBCC /* WKDirectionalScrollLockTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07F0337D3B2E1A0044AABBCC /* WKDirectionalScrollLockTracker.swift */; };
@@ -4030,6 +4035,9 @@
 		47AFDCDB4E3D4351A86B3250 /* RemoteLayerTreeEventDispatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteLayerTreeEventDispatcher.swift; sourceTree = "<group>"; };
 		64A3CFA4D7034F308B3207B9 /* RemoteScrollingCoordinatorProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteScrollingCoordinatorProxy.swift; sourceTree = "<group>"; };
 		0F2E0DF628F0CD35006B9079 /* RemoteScrollingCoordinatorProxyMac.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteScrollingCoordinatorProxyMac.mm; sourceTree = "<group>"; };
+		ED687A4F3D2B92D2808AC93C /* RemoteScrollingCoordinatorProxyMac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteScrollingCoordinatorProxyMac.swift; sourceTree = "<group>"; };
+		51CA794E6CDE05E69352FA07 /* RemoteScrollingCoordinatorProxyIOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteScrollingCoordinatorProxyIOS.swift; sourceTree = "<group>"; };
+		B11A6E0D2F1C4D0100A1B2C3 /* ScrollingTreeScrollingNodeRemoteIOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollingTreeScrollingNodeRemoteIOS.swift; sourceTree = "<group>"; };
 		0F2E0DF728F0CD35006B9079 /* RemoteScrollingCoordinatorProxyMac.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteScrollingCoordinatorProxyMac.h; sourceTree = "<group>"; };
 		0F2E0DF828F0D04D006B9079 /* RemoteLayerTreeDrawingAreaProxyMac.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteLayerTreeDrawingAreaProxyMac.mm; sourceTree = "<group>"; };
 		0F2E0DF928F0D04E006B9079 /* RemoteLayerTreeDrawingAreaProxyMac.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteLayerTreeDrawingAreaProxyMac.h; sourceTree = "<group>"; };
@@ -4144,6 +4152,7 @@
 		0FF7CE892901FDA500EA62D6 /* RemoteScrollingTreeIOS.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteScrollingTreeIOS.h; sourceTree = "<group>"; };
 		0FF7CE8A2901FDAC00EA62D6 /* RemoteScrollingTreeMac.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RemoteScrollingTreeMac.h; sourceTree = "<group>"; };
 		0FF7CE8B2901FDAD00EA62D6 /* RemoteScrollingTreeMac.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RemoteScrollingTreeMac.mm; sourceTree = "<group>"; };
+		AB25CB12C96D95AFEE58F400 /* RemoteScrollingTreeMac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteScrollingTreeMac.swift; sourceTree = "<group>"; };
 		0FFACF032AC2453300ED8DB6 /* UnifiedPDFPlugin.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = UnifiedPDFPlugin.mm; sourceTree = "<group>"; };
 		0FFACF042AC2453300ED8DB6 /* UnifiedPDFPlugin.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UnifiedPDFPlugin.h; sourceTree = "<group>"; };
 		0FFED98C23A3200400EEF459 /* WKWebViewIOS.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKWebViewIOS.h; sourceTree = "<group>"; };
@@ -5592,6 +5601,7 @@
 		2DEAC5CE1AC368BB00A195D8 /* _WKFindOptions.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = _WKFindOptions.h; sourceTree = "<group>"; };
 		2DEE709D2755A46800FBF864 /* MomentumEventDispatcher.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MomentumEventDispatcher.h; sourceTree = "<group>"; };
 		2A47D568741C4422A6AFB870 /* MomentumEventDispatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MomentumEventDispatcher.swift; sourceTree = "<group>"; };
+		4F2C8E1D7B3A49C5A6E0D902 /* ScrollingAccelerationCurve.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollingAccelerationCurve.swift; sourceTree = "<group>"; };
 		53F7D37F98834053BBF8310E /* RemoteScrollingCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteScrollingCoordinator.swift; sourceTree = "<group>"; };
 		2DEE709E2755A46800FBF864 /* MomentumEventDispatcher.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MomentumEventDispatcher.cpp; sourceTree = "<group>"; };
 		2DF9593418A42412009785A1 /* ViewGestureControllerIOS.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = ViewGestureControllerIOS.mm; sourceTree = "<group>"; };
@@ -11002,6 +11012,7 @@
 				2D65D196274B8E84009C4101 /* ScrollingAccelerationCurve.cpp */,
 				2D65D195274B8E84009C4101 /* ScrollingAccelerationCurve.h */,
 				460B87352AFD9F8200200D8C /* ScrollingAccelerationCurve.serialization.in */,
+				4F2C8E1D7B3A49C5A6E0D902 /* ScrollingAccelerationCurve.swift */,
 				FAA54BCC2E3805FE00E3F012 /* SerializedNode.serialization.in */,
 				5C96003F28C02EAF00F2693B /* SerializedTypeInfo.h */,
 				411051492F1E9A9D007558EA /* ServiceWorkerTimingInfo.h */,
@@ -12390,6 +12401,7 @@
 				2DC18FB2218A6E9E0025A88D /* RemoteLayerTreeViews.mm */,
 				0F11C59B29157C69001832D9 /* RemoteScrollingCoordinatorProxyIOS.h */,
 				0F0C365B18C05CA100F607D7 /* RemoteScrollingCoordinatorProxyIOS.mm */,
+				51CA794E6CDE05E69352FA07 /* RemoteScrollingCoordinatorProxyIOS.swift */,
 				0FF7CE882901FDA500EA62D6 /* RemoteScrollingTreeIOS.cpp */,
 				0FF7CE892901FDA500EA62D6 /* RemoteScrollingTreeIOS.h */,
 				E40C1F9321F0B96E00530718 /* ScrollingTreeFrameScrollingNodeRemoteIOS.h */,
@@ -12400,6 +12412,7 @@
 				2D222D3F2B04B364009F4ADD /* ScrollingTreePluginScrollingNodeIOS.mm */,
 				0F931C1A18C5711900DBB8D4 /* ScrollingTreeScrollingNodeDelegateIOS.h */,
 				0F931C1B18C5711900DBB8D4 /* ScrollingTreeScrollingNodeDelegateIOS.mm */,
+				B11A6E0D2F1C4D0100A1B2C3 /* ScrollingTreeScrollingNodeRemoteIOS.swift */,
 			);
 			path = ios;
 			sourceTree = "<group>";
@@ -18283,8 +18296,10 @@
 				47AFDCDB4E3D4351A86B3250 /* RemoteLayerTreeEventDispatcher.swift */,
 				0F2E0DF728F0CD35006B9079 /* RemoteScrollingCoordinatorProxyMac.h */,
 				0F2E0DF628F0CD35006B9079 /* RemoteScrollingCoordinatorProxyMac.mm */,
+				ED687A4F3D2B92D2808AC93C /* RemoteScrollingCoordinatorProxyMac.swift */,
 				0FF7CE8A2901FDAC00EA62D6 /* RemoteScrollingTreeMac.h */,
 				0FF7CE8B2901FDAD00EA62D6 /* RemoteScrollingTreeMac.mm */,
+				AB25CB12C96D95AFEE58F400 /* RemoteScrollingTreeMac.swift */,
 				E404907121DE65F70037F0DB /* ScrollingTreeFrameScrollingNodeRemoteMac.cpp */,
 				E404907321DE65F70037F0DB /* ScrollingTreeFrameScrollingNodeRemoteMac.h */,
 				0F73B767222B38C600805316 /* ScrollingTreeOverflowScrollingNodeRemoteMac.cpp */,
@@ -22863,6 +22878,7 @@
 				3625771CD7ED2C7CCF7238E1 /* MockPhoneNumberPossessionManager.swift in Sources */,
 				EBA8D3B627A5E33F00CB7900 /* MockPushServiceConnection.mm in Sources */,
 				07D1FE3E79C141B7B597EEBA /* MomentumEventDispatcher.swift in Sources */,
+				9A10C3E5A1F04B2E8D6C7B01 /* ScrollingAccelerationCurve.swift in Sources */,
 				57B826452304F14000B72EB0 /* NearFieldSoftLink.mm in Sources */,
 				C1C1B30F2540F50D00D9100B /* NetworkConnectionToWebProcessMac.mm in Sources */,
 				41E242E026E0C908009A8C64 /* NetworkRTCUtilitiesCocoa.mm in Sources */,
@@ -22945,6 +22961,10 @@
 				58578E524361BF493FE6599A /* RemoteImageDecoderAVFProxyMessageReceiver.swift in Sources */,
 				2D72A1FA212BF46E00517A20 /* RemoteLayerTreeDrawingArea.mm in Sources */,
 				D38F0AEA0C334076B96BECFA /* RemoteLayerTreeEventDispatcher.swift in Sources */,
+				BE4A0C50606DB8E203DBE130 /* RemoteScrollingTreeMac.swift in Sources */,
+				9B65EC3F27E4BC6F66B11C14 /* RemoteScrollingCoordinatorProxyMac.swift in Sources */,
+				4E79AA3F624B73AADC57FE26 /* RemoteScrollingCoordinatorProxyIOS.swift in Sources */,
+				B11A6E0C2F1C4D0100A1B2C3 /* ScrollingTreeScrollingNodeRemoteIOS.swift in Sources */,
 				2DC18FB4218A6E9E0025A88D /* RemoteLayerTreeViews.mm in Sources */,
 				E374F99ABE956566D704D2C4 /* RemoteLegacyCDMFactoryProxy.swift in Sources */,
 				A7B3185105865F859D96EAC4 /* RemoteLegacyCDMFactoryProxyMessageReceiver.swift in Sources */,
