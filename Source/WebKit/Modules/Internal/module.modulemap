@@ -579,9 +579,45 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module DrawingAreaProxy {
+        requires cplusplus20,objc
+        header "../../UIProcess/DrawingAreaProxy.h"
+        export *
+    }
+
+    module LayerProperties {
+        requires cplusplus20,objc
+        header "../../Shared/RemoteLayerTree/LayerProperties.h"
+        export *
+    }
+
+    module RemoteLayerBackingStore {
+        requires cplusplus20,objc
+        header "../../Shared/RemoteLayerTree/RemoteLayerBackingStore.h"
+        export *
+    }
+
+    module RemoteLayerTreeCommitBundle {
+        requires cplusplus20,objc
+        header "../../Shared/RemoteLayerTree/RemoteLayerTreeCommitBundle.h"
+        export *
+    }
+
+    module RemoteLayerTreeDrawingAreaProxy {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeDrawingAreaProxy.h"
+        export *
+    }
+
     module RemoteLayerTreeDrawingAreaProxyIOS {
         requires cplusplus20,objc
         header "../../UIProcess/RemoteLayerTree/ios/RemoteLayerTreeDrawingAreaProxyIOS.h"
+        export *
+    }
+
+    module RemoteLayerTreeDrawingAreaProxyMac {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/mac/RemoteLayerTreeDrawingAreaProxyMac.h"
         export *
     }
 
@@ -591,9 +627,33 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module RemoteLayerTreeHost {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeHost.h"
+        export *
+    }
+
+    module RemoteLayerTreeNode {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeNode.h"
+        export *
+    }
+
+    module RemoteLayerTreePropertyApplier {
+        requires cplusplus20,objc
+        header "../../Shared/RemoteLayerTree/RemoteLayerTreePropertyApplier.h"
+        export *
+    }
+
     module RemoteLayerTreeScrollingPerformanceData {
         requires cplusplus20,objc
         header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeScrollingPerformanceData.h"
+        export *
+    }
+
+    module RemoteLayerTreeTransaction {
+        requires cplusplus20,objc
+        header "../../Shared/RemoteLayerTree/RemoteLayerTreeTransaction.h"
         export *
     }
 
