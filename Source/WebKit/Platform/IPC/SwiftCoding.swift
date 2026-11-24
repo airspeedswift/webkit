@@ -542,7 +542,7 @@ enum IPCCoding {
         }
 
         #if ENABLE_MEDIA_STREAM
-        /// WebCore::MediaConstraints, as the WebCore::CaptureConstraints that holds them.
+        /// WebCore::MediaConstraints, as the WebCore::CaptureConstraints that holds them. CaptureConstraints is Sendable below.
         enum MediaConstraints: IPCCoder {
             static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> sending WebCore.CaptureConstraints {
                 guard let constraints = decoder.decodeCaptureConstraints() else {
@@ -1595,12 +1595,21 @@ extension IPCCoding.CxxDecoded {
     }
 }
 
+#if ENABLE_MEDIA_STREAM
+/// @unchecked Sendable: a CaptureConstraints is immutable after construction (a private constructor, a const
+/// std::unique_ptr to its MediaConstraints, only const accessors) and its count is atomic. Its MediaConstraints hold
+/// Strings, whose counts are not: its users evaluate it on one thread, and none copies a String out of it on another.
+extension WebCore.CaptureConstraints: @retroactive @unchecked Sendable {}
+#endif
+
 extension IPCTypes {
     /// WebCore::Path, which C++ decodes as it does, as a Vector of its segments, so that Swift accepts exactly what C++ does,
     /// into the CGPath that Path makes of more than one segment and what the CG renderer asks of the path besides
     /// (IPC.decodeCGRendererPath()). It is encoded as C++ encodes a Path: of its segment, or of its CGPath's elements. Only this
     /// type reaches the CGPath, to encode it; the renderer draws it as a CGRendererPlatformPath.
-    struct Path: IPCCoder, Sendable {
+    /// @unchecked Sendable: the CGPath is made fresh by the decode (CGRendererCreatePathOfSegments), kept in a `let`, and
+    /// never mutated after, so with CF's atomic counts any thread may read it. Nothing may mutate it once decoded.
+    struct Path: IPCCoder, @unchecked Sendable {
         private let facts: CGRendererPathFacts
         /// Of a path of more than one segment, and only of one.
         private let platformPath: CGPath?

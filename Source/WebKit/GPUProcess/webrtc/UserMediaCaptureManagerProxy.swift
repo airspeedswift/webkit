@@ -582,8 +582,11 @@ private final class CaptureAudioSemaphore: Sendable {
 
 // The video frames of a source proxy, on the thread the source produces them on: each is tagged with the web process's
 // identity and added to the frame heap, or sent as a pixel buffer without a heap, as
-// UserMediaCaptureManagerProxySourceProxy::videoFrameAvailable() does.
-final class CaptureFrameSender: CaptureVideoFrameObserver {
+// UserMediaCaptureManagerProxySourceProxy::videoFrameAvailable() does. @unchecked Sendable: the source calls it on its own
+// thread, and all it does with the connection is send, which IPC::Connection documents as thread safe (its count is
+// atomic, its outgoing queue guarded by its send lock); the identifier is a value and the publisher is Sendable. Nothing
+// here opens, invalidates or registers on the connection, which have thread rules.
+final class CaptureFrameSender: CaptureVideoFrameObserver, @unchecked Sendable {
     private let identifier: IPCTypes.RealtimeMediaSourceIdentifier
     private let connection: IPC.Connection
     private let publisher: CaptureFramePublisher
