@@ -3402,6 +3402,7 @@ set(_webcore_swift_interop_sources_all_ports
     html/parser/HTMLDocumentParserFastPath.cpp
     html/parser/HTMLTokenizer.cpp
     html/track/WebVTTTokenizer.cpp
+    loader/PrivateClickMeasurement.cpp
     xml/parser/XMLDocumentParserLibxml2.cpp
     css/parser/CSSTokenizer.cpp
     css/parser/CSSParserFastPaths.cpp
@@ -3481,7 +3482,6 @@ set(_webcore_swift_interop_sources_apple
     platform/mac/ScrollingEffectsController.mm
     loader/HTTPHeaderField.cpp
     loader/LinkHeader.cpp
-    loader/PrivateClickMeasurement.cpp
     loader/ServerTimingParser.cpp
 
     loader/cocoa/PrivateClickMeasurementCocoa.mm
@@ -4546,6 +4546,7 @@ else ()
         ${WEBCORE_DIR}/html/parser/HTMLSrcsetParser.swift
         ${WEBCORE_DIR}/loader/HTTPHeaderField.swift
         ${WEBCORE_DIR}/loader/LinkHeader.swift
+        ${WEBCORE_DIR}/loader/PrivateClickMeasurement.swift
         ${WEBCORE_DIR}/loader/ServerTimingParser.swift
         ${WEBCORE_DIR}/page/csp/ContentSecurityPolicyDirective.swift
         ${WEBCORE_DIR}/page/csp/ContentSecurityPolicyDirectiveList.swift
@@ -4711,6 +4712,11 @@ else ()
         loader/CrossOriginOpenerPolicy.h loader/DocumentIsolationPolicy.h loader/FrameLoaderTypes.h loader/IntegrityPolicy.h
         loader/ResourceCryptographicDigest.h page/SecurityOrigin.h platform/network/HTTPHeaderMap.h
         platform/network/StoredCredentialsPolicy.h)
+    # Private Click Measurement's Swift (WebCore's PrivateClickMeasurement.swift and WebKit's manager and database), which has
+    # no C++ fallback on any port.
+    list(APPEND _webcore_swift_core_submodules loader/AttributionSecondsUntilSendData.h loader/AttributionTimeToSendData.h
+        loader/AttributionTriggerData.h loader/EphemeralNonce.h loader/PCMTokens.h loader/PrivateClickMeasurement.h
+        loader/PrivateClickMeasurementSwift.h platform/RegistrableDomain.h)
     if (USE_CURL)
         list(APPEND _webcore_swift_core_submodules platform/network/curl/ResourceResponse.h)
     elseif (PORT STREQUAL "GTK" OR PORT STREQUAL "WPE")
