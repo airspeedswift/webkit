@@ -230,6 +230,6 @@ private:
     std::optional<WebCore::FloatRect> m_animationExtent;
 #endif
     bool m_backdropRootIsOpaque { false };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 }
