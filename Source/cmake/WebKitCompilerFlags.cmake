@@ -362,6 +362,20 @@ if (LTO_MODE AND COMPILER_IS_CLANG AND NOT MSVC)
     # FIXME: consider passing LTO for Swift (it has never been toggled in Xcode
     # either).
     add_link_options("$<$<NOT:$<LINK_LANGUAGE:Swift>>:-flto=${LTO_MODE}>")
+    # An LTO build's objects are bitcode, which only lld can load here (the Swift toolchain's LLVM ships no LLVMgold.so
+    # for ld.bfd or gold). OptionsCommon.cmake selects ld.lld with add_link_options(), which CMake's configure-time
+    # probes (FindThreads, check_cxx_source_compiles) do not see: they link their test programs with -flto from
+    # CMAKE_C_FLAGS and the default linker, fail, and report the platform's libraries missing. try_compile passes the
+    # linker flags variables on, and these probes start below, before OptionsCommon.cmake runs, so choose lld here too.
+    if (NOT APPLE AND NOT WIN32 AND (NOT DEFINED USE_LD_LLD OR USE_LD_LLD))
+        execute_process(COMMAND ${CMAKE_C_COMPILER} -fuse-ld=lld -Wl,--version ERROR_QUIET OUTPUT_VARIABLE _lto_ld_version)
+        if (_lto_ld_version MATCHES "(^|[ \t])LLD ")
+            string(PREPEND CMAKE_EXE_LINKER_FLAGS "-fuse-ld=lld ")
+            string(PREPEND CMAKE_SHARED_LINKER_FLAGS "-fuse-ld=lld ")
+            string(PREPEND CMAKE_MODULE_LINKER_FLAGS "-fuse-ld=lld ")
+        endif ()
+        unset(_lto_ld_version)
+    endif ()
 # WK_OPTIMIZE_IN_DEVELOPER_MODE lets a DEVELOPER_MODE build have LTO and whole-module Swift anyway
 # (see WebKitSwiftFlags.cmake), so it can be compared with a DEVELOPER_MODE build without them.
 elseif (LTO_MODE AND COMPILER_IS_CLANG AND MSVC AND (NOT DEVELOPER_MODE OR WK_OPTIMIZE_IN_DEVELOPER_MODE))

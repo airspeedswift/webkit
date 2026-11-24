@@ -42,6 +42,15 @@ if (USE_LD_LLD)
         # The probes below use the C compiler spelling of -fuse-ld
         # unconditionally.
         set(LD_PROBE_FLAGS "-fuse-ld=lld")
+        # An LTO build's objects are bitcode, which only lld here can load (the Swift toolchain's LLVM ships no
+        # LLVMgold.so for ld.bfd or gold). CMake's configure-time probes (FindThreads, check_cxx_source_compiles)
+        # link their test programs with -flto in CMAKE_C_FLAGS but do not see add_link_options(), so they would
+        # fail to link and report the platform's libraries missing. try_compile passes the linker flags variables.
+        if (LTO_MODE)
+            string(PREPEND CMAKE_EXE_LINKER_FLAGS "-fuse-ld=lld ")
+            string(PREPEND CMAKE_SHARED_LINKER_FLAGS "-fuse-ld=lld ")
+            string(PREPEND CMAKE_MODULE_LINKER_FLAGS "-fuse-ld=lld ")
+        endif ()
     else ()
         set(USE_LD_LLD OFF)
     endif ()
