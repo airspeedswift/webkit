@@ -69,7 +69,9 @@ messages -> IPCTesterReceiver {
 #endif
 #endif
     [EnabledBy=AllowTestOnlyIPC] EnabledMessageSwift(uint32_t value) -> (uint32_t doubled) SwiftTypes
+#if ENABLE(ENCRYPTED_MEDIA)
     [EnabledBy=EncryptedMediaAPIEnabled] DisabledMessageSwift(uint32_t value) -> (uint32_t doubled) SwiftTypes
+#endif
 }
 
 #endif
