@@ -1,0 +1,25 @@
+# API notes for CWebP (webp/decode.h, webp/demux.h; host: libwebp 1.6.0).
+# Claims (C2): 3. Each is justified by the header line cited.
+#
+# Not annotated, on purpose: WebPDemux's WebPData, WebPIUpdate and WebPIAppend keep the pointer they are given
+# (the demuxer and the incremental decoder read it on later calls). A bound plus NoEscape would be false, so the
+# platform safety layer owns that input's lifetime.
+# WebPGetFeatures is a static inline over WebPGetFeaturesInternal, which gets no Span overload (the probe's finding),
+# so it has no entry.
+Name: CWebP
+Functions:
+# decode.h:53-54 `WebPGetInfo(const uint8_t* data, size_t data_size, int* width, int* height)` reads data_size bytes
+# of data for the header and keeps none.
+- Name: WebPGetInfo
+  Parameters:
+  - Position: 0
+    NoEscape: true
+    BoundsSafety: {Kind: counted_by, BoundedBy: data_size}
+Tags:
+# decode.h:235 `typedef enum WEBP_NODISCARD VP8StatusCode {` lists every status the decoder returns (decode.h:236-244).
+- Name: VP8StatusCode
+  EnumExtensibility: closed
+# demux.h:82-88 `typedef enum WebPDemuxState { WEBP_DEMUX_PARSE_ERROR, _PARSING_HEADER, _PARSED_HEADER, _DONE }`;
+# the header's own name is WebPDemuxState (WEBP_DEMUX_STATE is the island's name for it).
+- Name: WebPDemuxState
+  EnumExtensibility: closed

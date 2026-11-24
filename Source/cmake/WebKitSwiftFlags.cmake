@@ -245,6 +245,30 @@ if (GLib_INCLUDE_DIR AND NOT APPLE AND NOT WIN32)
         configure_file("${_linux_mm_src}/sqlite3.modulemap.in" "${_linux_mm_dir}/sqlite3.modulemap" @ONLY)
         list(APPEND WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "-Xcc -fmodule-map-file=${_linux_mm_dir}/sqlite3.modulemap")
     endif ()
+    # The image libraries the decoders' Swift calls, one module each (CZlib, CWebP, CAVIF, CJXL, CLCMS2) over the
+    # headers' find_package directory, so no VFS-placed module.modulemap claims the headers beside them. The
+    # <Module>.apinotes beside each module map is found with no flag: it types the buffers a call reads and does not
+    # keep, and closes the status enums.
+    macro(_webkit_add_swift_library_module _module _template)
+        configure_file("${_linux_mm_src}/${_template}" "${_linux_mm_dir}/${_module}.modulemap" @ONLY)
+        configure_file("${_linux_mm_src}/${_module}.apinotes" "${_linux_mm_dir}/${_module}.apinotes" COPYONLY)
+        list(APPEND WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "-Xcc -fmodule-map-file=${_linux_mm_dir}/${_module}.modulemap")
+    endmacro()
+    if (ZLIB_INCLUDE_DIR)
+        _webkit_add_swift_library_module(CZlib zlib.modulemap.in)
+    endif ()
+    if (WebP_INCLUDE_DIR)
+        _webkit_add_swift_library_module(CWebP webp.modulemap.in)
+    endif ()
+    if (USE_AVIF AND AVIF_INCLUDE_DIR)
+        _webkit_add_swift_library_module(CAVIF avif.modulemap.in)
+    endif ()
+    if (USE_JPEGXL AND JPEGXL_INCLUDE_DIR)
+        _webkit_add_swift_library_module(CJXL jxl.modulemap.in)
+    endif ()
+    if (USE_LCMS AND LCMS2_INCLUDE_DIR)
+        _webkit_add_swift_library_module(CLCMS2 lcms2.modulemap.in)
+    endif ()
 endif ()
 
 # Skia's PUBLIC definitions (SK_R32_SHIFT, SK_ASSUME_GL_ES, ...) change what its headers declare and what their inline

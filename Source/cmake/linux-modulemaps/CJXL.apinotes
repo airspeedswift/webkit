@@ -1,0 +1,20 @@
+# API notes for CJXL (jxl/decode.h; host: libjxl 0.11.2).
+# Claims (C2): 2. Each is justified by the header line cited.
+#
+# Not annotated, on purpose: JxlDecoderSetInput keeps the pointer it is given until JxlDecoderReleaseInput, so a bound
+# plus NoEscape would be false; the platform safety layer owns that input's lifetime.
+# JxlDecoderGetICCProfileSize's out-parameter (a size_t*) needs no entry.
+Name: CJXL
+Functions:
+# decode.h:814-816 `JxlDecoderGetColorAsICCProfile(const JxlDecoder* dec, JxlColorProfileTarget target,
+# uint8_t* icc_profile, size_t size)` writes at most size bytes to icc_profile (the profile is copied, not kept).
+- Name: JxlDecoderGetColorAsICCProfile
+  Parameters:
+  - Position: 2
+    NoEscape: true
+    BoundsSafety: {Kind: counted_by, BoundedBy: size}
+Tags:
+# decode.h:122-327 `typedef enum { JXL_DEC_SUCCESS = 0, ... JXL_DEC_BOX_COMPLETE = 0x10000 } JxlDecoderStatus;` is the
+# value JxlDecoderProcessInput's event loop switches on.
+- Name: JxlDecoderStatus
+  EnumExtensibility: closed

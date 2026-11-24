@@ -1,0 +1,11 @@
+# API notes for CAVIF (avif/avif.h; host: libavif 1.3.0).
+# Claims (C2): 1. Each is justified by the header line cited.
+#
+# Not annotated, on purpose: avifDecoderSetIOMemory keeps the pointer it is given until the decoder is destroyed or
+# given other input, so a bound plus NoEscape would be false; the platform safety layer owns that input's lifetime.
+Name: CAVIF
+Tags:
+# avif.h:164-206 `typedef enum AVIF_NODISCARD avifResult { AVIF_RESULT_OK = 0, ... } avifResult;` is the one result
+# type of every call.
+- Name: avifResult
+  EnumExtensibility: closed

@@ -1,0 +1,10 @@
+// Linux system modulemap for libwebp, giving Swift the `CWebP` module.
+// It is passed to every Swift importer with -fmodule-map-file (see Source/cmake/WebKitSwiftFlags.cmake), and
+// CWebP.apinotes beside the configured file is read with it. It is a template because the headers are found by path
+// (WebP_INCLUDE_DIR), which may be /usr/include, whose other headers a VFS-overlaid module.modulemap there would claim.
+
+module CWebP [system] [extern_c] {
+    header "@WebP_INCLUDE_DIR@/webp/decode.h"
+    header "@WebP_INCLUDE_DIR@/webp/demux.h"
+    export *
+}

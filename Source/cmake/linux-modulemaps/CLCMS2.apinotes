@@ -1,0 +1,11 @@
+# API notes for CLCMS2 (lcms2.h; host: lcms2 2.16).
+# Claims (C2): 1. Each is justified by the header line cited.
+Name: CLCMS2
+Functions:
+# lcms2.h:1617 `cmsOpenProfileFromMem(const void * MemPtr, cmsUInt32Number dwSize)` parses dwSize bytes of MemPtr into a
+# profile; cmsio0.c's memory IO copies the block when it opens a profile for reading, so none is kept.
+- Name: cmsOpenProfileFromMem
+  Parameters:
+  - Position: 0
+    NoEscape: true
+    BoundsSafety: {Kind: sized_by, BoundedBy: dwSize}
