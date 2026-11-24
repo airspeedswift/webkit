@@ -75,6 +75,10 @@ typedef NS_OPTIONS(NSUInteger, _WKCALayerTreeAsTextOptions) {
     _WKCALayerTreeAsTextOptionsIncludeVisibility = 1 << 5,
     _WKCALayerTreeAsTextOptionsIncludeContents = 1 << 6,
     _WKCALayerTreeAsTextOptionsIncludeAnimations = 1 << 7,
+    // What the remote layer tree's applier writes and the other options leave out: borders, filters, contents center,
+    // minification and magnification filters, compositing filter, shadow, mask, anti-aliasing, speed, event region and
+    // every animation's timing and values.
+    _WKCALayerTreeAsTextOptionsIncludeApplierState = 1 << 8,
 };
 
 // What WebKit's capture permission prompt would show, kept current while it is up.
@@ -317,6 +321,15 @@ WK_CLASS_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA))
 // Builds scrolling state trees from `spec`, encodes and decodes each as a RemoteScrollingCoordinatorTransaction, and
 // answers text. Mode "roundtrip" answers the decoded trees; "commit" also commits each to the page's scrolling coordinator.
 - (NSString *)_scrollingTransactionForTesting:(NSString *)spec mode:(NSString *)mode;
+
+// Builds a RemoteLayerTreeCommitBundle from `description`, encodes it as a web process would, decodes it as the UI process
+// would and commits each through the page's drawing area. `surfaces` are the IOSurfaces the description's backing stores
+// name by index. Answers a line per directive: whether it decoded and whether the commit marked the message invalid.
+- (NSString *)_applyLayerTreeCommitBundleForTesting:(NSString *)description surfaces:(nullable NSArray *)surfaces;
+
+// The drawing area's per-process transaction state (committed, next and pending commits), then each layer the host holds
+// with its class, parent, hosted context and sublayer count, sorted by identifier.
+- (NSString *)_remoteLayerTreeStateForTesting;
 
 - (void)_topDocumentURLsInBackForwardCacheAtIndexForTesting:(NSInteger)relativeIndex completionHandler:(void(^)(NSArray<NSURL *> *topDocumentURLs))completionHandler;
 

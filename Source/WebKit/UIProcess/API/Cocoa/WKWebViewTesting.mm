@@ -27,6 +27,7 @@
 #import "WKWebViewPrivateForTesting.h"
 
 #import "AudioSessionRoutingArbitratorProxy.h"
+#import "BufferAndBackendInfo.h"
 #import "Decoder.h"
 #import "DisplayListDataTester.h"
 #import "Encoder.h"
@@ -34,16 +35,20 @@
 #import "EndowmentStateTracker.h"
 #import "GeneratedSerializers.h"
 #import "GPUProcessProxy.h"
+#import "LayerProperties.h"
 #import "LogStream.h"
 #import "MediaPermissionPromptCustomization.h"
 #import "MediaSessionCoordinatorProxyPrivate.h"
 #import "NetworkProcessProxy.h"
 #import "PendingSnapshotDrawing.h"
+#import "PlatformCAAnimationRemote.h"
 #import "PlaybackSessionManagerProxy.h"
 #import "PrintInfo.h"
+#import "RemoteLayerBackingStore.h"
+#import "RemoteLayerTreeCommitBundle.h"
 #import "RemoteLayerTreeDrawingAreaProxy.h"
-#import "RemoteLayerTreeNode.h"
 #import "RemoteLayerTreeHost.h"
+#import "RemoteLayerTreeNode.h"
 #import "RemoteScrollingCoordinatorProxy.h"
 #import "RemoteScrollingCoordinatorTransaction.h"
 #import "SuspendedPageProxy.h"
@@ -552,6 +557,660 @@ static void describe(StringBuilder& builder, const RemoteScrollingCoordinatorTra
 } // namespace WebKit
 #endif // ENABLE(UI_SIDE_COMPOSITING)
 
+#if ENABLE(UI_SIDE_COMPOSITING)
+// The layer tree commit testing SPI: builds a RemoteLayerTreeCommitBundle from a text description (see the SPI's
+// declaration), encodes it as the web process would, decodes it as the UI process would, and commits it through the
+// page's RemoteLayerTreeDrawingAreaProxy.
+namespace WebKit {
+namespace LayerTreeCommitTesting {
+
+using namespace WebCore;
+using Fields = HashMap<String, String>;
+
+struct Line {
+    String verb;
+    Fields fields;
+};
+
+static Vector<Line> parseLines(const String& text)
+{
+    Vector<Line> lines;
+    for (auto line : StringView(text).splitAllowingEmptyEntries('\n')) {
+        auto hash = line.find('#');
+        if (hash != notFound)
+            line = line.left(hash);
+        Line parsed;
+        bool first = true;
+        for (auto token : line.split(' ')) {
+            if (first) {
+                parsed.verb = token.toString();
+                first = false;
+                continue;
+            }
+            auto equals = token.find('=');
+            if (equals != notFound)
+                parsed.fields.set(token.left(equals).toString(), token.substring(equals + 1).toString());
+            else
+                parsed.fields.set(token.toString(), emptyString());
+        }
+        if (!first)
+            lines.append(WTF::move(parsed));
+    }
+    return lines;
+}
+
+static String get(const Fields& fields, const String& key, const String& fallback = emptyString())
+{
+    auto it = fields.find(key);
+    return it == fields.end() ? fallback : it->value;
+}
+
+static bool has(const Fields& fields, const String& key)
+{
+    return fields.contains(key);
+}
+
+static double number(StringView token, double fallback = 0)
+{
+    if (token == "nan"_s)
+        return std::numeric_limits<double>::quiet_NaN();
+    if (token == "inf"_s)
+        return std::numeric_limits<double>::infinity();
+    if (token == "-inf"_s)
+        return -std::numeric_limits<double>::infinity();
+    if (token == "huge"_s)
+        return 1e38;
+    if (token == "-huge"_s)
+        return -1e38;
+    if (token == "tiny"_s)
+        return 1e-38;
+    bool ok = false;
+    double value = token.toDouble(ok);
+    return ok ? value : fallback;
+}
+
+static uint64_t integer(StringView token, uint64_t fallback = 0)
+{
+    if (token.startsWith("0x"_s))
+        return parseInteger<uint64_t>(token.substring(2), 16).value_or(fallback);
+    return parseInteger<uint64_t>(token).value_or(fallback);
+}
+
+static Vector<double> numbers(const String& token, size_t count, double fallback = 0)
+{
+    Vector<double> values;
+    for (auto part : StringView(token).split(','))
+        values.append(number(part, fallback));
+    while (values.size() < count)
+        values.append(fallback);
+    return values;
+}
+
+static String percentDecoded(const String& token)
+{
+    auto utf8 = token.utf8();
+    Vector<uint8_t> bytes;
+    auto span = utf8.span();
+    for (size_t i = 0; i < span.size(); ++i) {
+        char c = static_cast<char>(span[i]);
+        if (c == '%' && i + 2 < span.size() + 0 && isASCIIHexDigit(span[i + 1]) && isASCIIHexDigit(span[i + 2])) {
+            bytes.append(toASCIIHexValue(span[i + 1], span[i + 2]));
+            i += 2;
+        } else
+            bytes.append(span[i]);
+    }
+    return String::fromUTF8(bytes.span());
+}
+
+static Color colorValue(const String& token)
+{
+    if (token.startsWith('#') && (token.length() == 7 || token.length() == 9)) {
+        auto value = parseInteger<uint32_t>(StringView(token).substring(1), 16).value_or(0);
+        if (token.length() == 7)
+            value = (value << 8) | 0xff;
+        return Color(SRGBA<uint8_t> { static_cast<uint8_t>(value >> 24), static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value) });
+    }
+    return { };
+}
+
+struct Context {
+    ScrollingTransactionTesting::Context ids;
+    Vector<RetainPtr<IOSurfaceRef>> surfaces;
+};
+
+static Markable<PlatformLayerIdentifier> markableLayerID(const Context& context, const String& token)
+{
+    return Markable<PlatformLayerIdentifier> { ScrollingTransactionTesting::layerID(context.ids, token) };
+}
+
+static std::optional<ImageBufferBackendHandle> surfaceHandle(const Context& context, StringView index)
+{
+    auto i = integer(index, std::numeric_limits<uint64_t>::max());
+    if (i >= context.surfaces.size())
+        return std::nullopt;
+    return ImageBufferBackendHandle { MachSendRight::adopt(IOSurfaceCreateMachPort(context.surfaces[i].get())) };
+}
+
+static std::unique_ptr<TransformationMatrix> transformValue(const String& token)
+{
+    if (token == "identity"_s)
+        return makeUnique<TransformationMatrix>();
+    if (token.startsWith("translate:"_s)) {
+        auto v = numbers(token.substring(10), 3);
+        auto matrix = makeUnique<TransformationMatrix>();
+        matrix->translate3d(v[0], v[1], v[2]);
+        return matrix;
+    }
+    if (token.startsWith("scale:"_s)) {
+        auto v = numbers(token.substring(6), 3, 1);
+        auto matrix = makeUnique<TransformationMatrix>();
+        matrix->scale3d(v[0], v[1], v[2]);
+        return matrix;
+    }
+    if (token.startsWith("rotate:"_s)) {
+        auto matrix = makeUnique<TransformationMatrix>();
+        matrix->rotate(numbers(token.substring(7), 1)[0]);
+        return matrix;
+    }
+    auto v = numbers(token, 16);
+    return makeUnique<TransformationMatrix>(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], v[12], v[13], v[14], v[15]);
+}
+
+static RefPtr<FilterOperation> filterOperation(const String& token)
+{
+    auto colon = token.find(':');
+    auto name = colon == notFound ? token : token.left(colon);
+    auto amounts = numbers(colon == notFound ? emptyString() : token.substring(colon + 1), 4);
+    if (name == "grayscale"_s)
+        return BasicColorMatrixFilterOperation::create(amounts[0], FilterOperation::Type::Grayscale);
+    if (name == "sepia"_s)
+        return BasicColorMatrixFilterOperation::create(amounts[0], FilterOperation::Type::Sepia);
+    if (name == "saturate"_s)
+        return BasicColorMatrixFilterOperation::create(amounts[0], FilterOperation::Type::Saturate);
+    if (name == "huerotate"_s)
+        return BasicColorMatrixFilterOperation::create(amounts[0], FilterOperation::Type::HueRotate);
+    if (name == "invert"_s)
+        return BasicComponentTransferFilterOperation::create(amounts[0], FilterOperation::Type::Invert);
+    if (name == "opacity"_s)
+        return BasicComponentTransferFilterOperation::create(amounts[0], FilterOperation::Type::Opacity);
+    if (name == "brightness"_s)
+        return BasicComponentTransferFilterOperation::create(amounts[0], FilterOperation::Type::Brightness);
+    if (name == "contrast"_s)
+        return BasicComponentTransferFilterOperation::create(amounts[0], FilterOperation::Type::Contrast);
+    if (name == "blur"_s)
+        return BlurFilterOperation::create(amounts[0]);
+    if (name == "dropshadow"_s)
+        return DropShadowFilterOperation::create(Color::black, { static_cast<int>(amounts[0]), static_cast<int>(amounts[1]) }, static_cast<int>(amounts[2]));
+    return nullptr;
+}
+
+static std::unique_ptr<FilterOperations> filtersValue(const String& token)
+{
+    Vector<Ref<FilterOperation>> operations;
+    for (auto part : StringView(token).split(';')) {
+        if (auto operation = filterOperation(part.toString()))
+            operations.append(operation.releaseNonNull());
+    }
+    return makeUnique<FilterOperations>(WTF::move(operations));
+}
+
+static Path pathValue(const String& token)
+{
+    Path path;
+    if (token.startsWith("rect:"_s)) {
+        auto v = numbers(token.substring(5), 4);
+        path.addRoundedRect(FloatRoundedRect(FloatRect(v[0], v[1], v[2], v[3])));
+    } else if (token.startsWith("poly:"_s)) {
+        Vector<PathSegment> segments;
+        for (auto part : StringView(token).substring(5).split(';')) {
+            auto v = numbers(part.toString(), 2);
+            FloatPoint point { static_cast<float>(v[0]), static_cast<float>(v[1]) };
+            if (segments.isEmpty())
+                segments.append(PathMoveTo { point });
+            else
+                segments.append(PathLineTo { point });
+        }
+        if (segments.size() < 2)
+            return path;
+        segments.constructAndAppend(PathCloseSubpath { });
+        return Path(WTF::move(segments));
+    }
+    return path;
+}
+
+static EventRegion eventRegionValue(const String& token)
+{
+    Region region;
+    for (auto part : StringView(token).split(';')) {
+        auto v = numbers(part.toString(), 4);
+        region.unite(Region(IntRect(v[0], v[1], v[2], v[3])));
+    }
+    return EventRegion(WTF::move(region)
+#if ENABLE(TOUCH_ACTION_REGIONS)
+        , { }
+#endif
+#if ENABLE(WHEEL_EVENT_REGIONS)
+        , { }, { }
+#endif
+#if ENABLE(TOUCH_EVENT_REGIONS)
+        , { }
+#endif
+#if ENABLE(EDITABLE_REGION)
+        , std::nullopt
+#endif
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+        , { }
+#endif
+    );
+}
+
+template<typename Enum> static bool enumValue(const String& token, Enum& result, uint64_t count)
+{
+    // Out-of-range values are encoded as they are, so the decoder's rejection of them is testable (count 0).
+    auto raw = integer(token, std::numeric_limits<uint64_t>::max());
+    if (raw == std::numeric_limits<uint64_t>::max())
+        return false;
+    UNUSED_PARAM(count);
+    result = static_cast<Enum>(raw);
+    return true;
+}
+
+struct FieldBit {
+    ASCIILiteral name;
+    LayerChange bit;
+};
+
+static constexpr FieldBit fieldBits[] = {
+    { "name"_s, LayerChange::NameChanged },
+    { "transform"_s, LayerChange::TransformChanged },
+    { "sublayertransform"_s, LayerChange::SublayerTransformChanged },
+    { "shaperoundedrect"_s, LayerChange::ShapeRoundedRectChanged },
+    { "children"_s, LayerChange::ChildrenChanged },
+    { "animations"_s, LayerChange::AnimationsChanged },
+    { "position"_s, LayerChange::PositionChanged },
+    { "anchor"_s, LayerChange::AnchorPointChanged },
+    { "bounds"_s, LayerChange::BoundsChanged },
+    { "contentsrect"_s, LayerChange::ContentsRectChanged },
+    { "backing"_s, LayerChange::BackingStoreChanged },
+    { "filters"_s, LayerChange::FiltersChanged },
+    { "shapepath"_s, LayerChange::ShapePathChanged },
+    { "mask"_s, LayerChange::MaskLayerChanged },
+    { "cloned"_s, LayerChange::ClonedContentsChanged },
+    { "timeoffset"_s, LayerChange::TimeOffsetChanged },
+    { "speed"_s, LayerChange::SpeedChanged },
+    { "contentsscale"_s, LayerChange::ContentsScaleChanged },
+    { "cornerradius"_s, LayerChange::CornerRadiusChanged },
+    { "borderwidth"_s, LayerChange::BorderWidthChanged },
+    { "opacity"_s, LayerChange::OpacityChanged },
+    { "bg"_s, LayerChange::BackgroundColorChanged },
+    { "bordercolor"_s, LayerChange::BorderColorChanged },
+    { "customappearance"_s, LayerChange::CustomAppearanceChanged },
+    { "minfilter"_s, LayerChange::MinificationFilterChanged },
+    { "magfilter"_s, LayerChange::MagnificationFilterChanged },
+    { "blend"_s, LayerChange::BlendModeChanged },
+    { "windrule"_s, LayerChange::WindRuleChanged },
+    { "videogravity"_s, LayerChange::VideoGravityChanged },
+    { "antialias"_s, LayerChange::AntialiasesEdgesChanged },
+    { "hidden"_s, LayerChange::HiddenChanged },
+    { "attached"_s, LayerChange::BackingStoreAttachmentChanged },
+    { "flipped"_s, LayerChange::GeometryFlippedChanged },
+    { "doublesided"_s, LayerChange::DoubleSidedChanged },
+    { "masks"_s, LayerChange::MasksToBoundsChanged },
+    { "contentshidden"_s, LayerChange::ContentsHiddenChanged },
+    { "interaction"_s, LayerChange::UserInteractionEnabledChanged },
+    { "backdroproot"_s, LayerChange::BackdropRootChanged },
+    { "backdroprootopaque"_s, LayerChange::BackdropRootIsOpaqueChanged },
+    { "tonemapping"_s, LayerChange::TonemappingEnabledChanged },
+    { "eventregion"_s, LayerChange::EventRegionChanged },
+#if ENABLE(SCROLLING_THREAD)
+    { "scrollingnode"_s, LayerChange::ScrollingNodeIDChanged },
+#endif
+#if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
+    { "separated"_s, LayerChange::SeparatedChanged },
+#if HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
+    { "separatedportal"_s, LayerChange::SeparatedPortalChanged },
+    { "descendentofseparatedportal"_s, LayerChange::DescendentOfSeparatedPortalChanged },
+#endif
+#endif
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    { "visiblerect"_s, LayerChange::VisibleRectChanged },
+#endif
+#if HAVE(CORE_MATERIAL)
+    { "visualeffect"_s, LayerChange::AppleVisualEffectChanged },
+#endif
+    { "shadowpath"_s, LayerChange::ShadowPathChanged },
+    { "displayonlyimage"_s, LayerChange::DisplayOnlyImageChanged },
+    { "hidesfromcapture"_s, LayerChange::HidesFromScreenCaptureChanged },
+#if ENABLE(THREADED_ANIMATIONS)
+    { "animationextent"_s, LayerChange::AnimationExtentChanged },
+#endif
+};
+
+static std::optional<LayerChange> bitForField(const String& key)
+{
+    for (auto& entry : fieldBits) {
+        if (key == entry.name)
+            return entry.bit;
+    }
+    return std::nullopt;
+}
+
+static bool booleanValue(const String& value)
+{
+    return value != "0"_s;
+}
+
+// Sets one field and marks its bit. An empty value marks the bit and leaves the field at its default.
+static bool applyField(LayerProperties& p, const Context& context, const Fields& line, const String& key, const String& value)
+{
+    auto bit = bitForField(key);
+    if (!bit)
+        return false;
+    p.notePropertiesChanged(*bit);
+    if (value.isEmpty())
+        return true;
+    auto v4 = [&] {
+        return numbers(value, 4);
+    };
+    auto v3 = [&] {
+        return numbers(value, 3);
+    };
+    auto f = [&] {
+        return static_cast<float>(number(value));
+    };
+    if (key == "name"_s)
+        p.name = percentDecoded(value);
+    else if (key == "transform"_s)
+        p.transform = transformValue(value);
+    else if (key == "sublayertransform"_s)
+        p.sublayerTransform = transformValue(value);
+    else if (key == "shaperoundedrect"_s) {
+        auto v = numbers(value, 12);
+        CornerRadii radii { { static_cast<float>(v[4]), static_cast<float>(v[5]) }, { static_cast<float>(v[6]), static_cast<float>(v[7]) }, { static_cast<float>(v[8]), static_cast<float>(v[9]) }, { static_cast<float>(v[10]), static_cast<float>(v[11]) } };
+        p.shapeRoundedRect = makeUnique<FloatRoundedRect>(FloatRect(v[0], v[1], v[2], v[3]), radii);
+    } else if (key == "children"_s) {
+        p.children.clear();
+        for (auto part : StringView(value).split(',')) {
+            if (auto id = ScrollingTransactionTesting::layerID(context.ids, part.toString()))
+                p.children.append(*id);
+        }
+    } else if (key == "position"_s) {
+        auto v = v3();
+        p.position = { static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2]) };
+    } else if (key == "anchor"_s) {
+        auto v = numbers(value, 3, 0.5);
+        p.anchorPoint = { static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2] == 0.5 ? 0 : v[2]) };
+    } else if (key == "bounds"_s) {
+        auto v = v4();
+        p.bounds = { static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2]), static_cast<float>(v[3]) };
+    } else if (key == "contentsrect"_s) {
+        auto v = v4();
+        p.contentsRect = { static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2]), static_cast<float>(v[3]) };
+    } else if (key == "backing"_s) {
+        std::optional<ImageBufferBackendHandle> handle;
+        std::optional<ImageBufferSetIdentifier> bufferSet;
+        if (value.startsWith("surface:"_s))
+            handle = surfaceHandle(context, StringView(value).substring(8));
+        else if (value.startsWith("set:"_s))
+            bufferSet = ObjectIdentifier<ImageBufferSetIdentifierType>(std::max<uint64_t>(1, integer(StringView(value).substring(4))));
+        std::optional<IntRect> painted;
+        if (has(line, "bspainted"_s)) {
+            auto v = numbers(get(line, "bspainted"_s), 4);
+            painted = IntRect(v[0], v[1], v[2], v[3]);
+        }
+        auto type = get(line, "bstype"_s, "iosurface"_s) == "bitmap"_s ? RemoteLayerBackingStore::Type::Bitmap : RemoteLayerBackingStore::Type::IOSurface;
+        p.backingStoreOrProperties.properties = RemoteLayerBackingStoreProperties::createForTesting(WTF::move(handle), bufferSet, painted, get(line, "bsopaque"_s, "0"_s) != "0"_s, type);
+    } else if (key == "filters"_s)
+        p.filters = filtersValue(value);
+    else if (key == "shapepath"_s)
+        p.shapePath = pathValue(value);
+    else if (key == "shadowpath"_s)
+        p.shadowPath = pathValue(value);
+    else if (key == "mask"_s)
+        p.maskLayerID = markableLayerID(context, value);
+    else if (key == "cloned"_s)
+        p.clonedLayerID = markableLayerID(context, value);
+    else if (key == "timeoffset"_s)
+        p.timeOffset = number(value);
+    else if (key == "speed"_s)
+        p.speed = f();
+    else if (key == "contentsscale"_s)
+        p.contentsScale = f();
+    else if (key == "cornerradius"_s)
+        p.cornerRadius = f();
+    else if (key == "borderwidth"_s)
+        p.borderWidth = f();
+    else if (key == "opacity"_s)
+        p.opacity = f();
+    else if (key == "bg"_s)
+        p.backgroundColor = colorValue(value);
+    else if (key == "bordercolor"_s)
+        p.borderColor = colorValue(value);
+    else if (key == "customappearance"_s)
+        enumValue(value, p.customAppearance, 0);
+    else if (key == "minfilter"_s)
+        enumValue(value, p.minificationFilter, 0);
+    else if (key == "magfilter"_s)
+        enumValue(value, p.magnificationFilter, 0);
+    else if (key == "blend"_s)
+        enumValue(value, p.blendMode, 0);
+    else if (key == "windrule"_s)
+        p.windRule = value == "evenodd"_s ? WindRule::EvenOdd : WindRule::NonZero;
+    else if (key == "videogravity"_s)
+        enumValue(value, p.videoGravity, 0);
+    else if (key == "antialias"_s)
+        p.antialiasesEdges = booleanValue(value);
+    else if (key == "hidden"_s)
+        p.hidden = booleanValue(value);
+    else if (key == "attached"_s)
+        p.backingStoreAttached = booleanValue(value);
+    else if (key == "flipped"_s)
+        p.geometryFlipped = booleanValue(value);
+    else if (key == "doublesided"_s)
+        p.doubleSided = booleanValue(value);
+    else if (key == "masks"_s)
+        p.masksToBounds = booleanValue(value);
+    else if (key == "contentshidden"_s)
+        p.contentsHidden = booleanValue(value);
+    else if (key == "interaction"_s)
+        p.userInteractionEnabled = booleanValue(value);
+    else if (key == "backdroproot"_s)
+        p.backdropRoot = booleanValue(value);
+    else if (key == "backdroprootopaque"_s)
+        p.backdropRootIsOpaque = booleanValue(value);
+    else if (key == "tonemapping"_s)
+        p.tonemappingEnabled = booleanValue(value);
+    else if (key == "eventregion"_s)
+        p.eventRegion = eventRegionValue(value);
+#if ENABLE(SCROLLING_THREAD)
+    else if (key == "scrollingnode"_s) {
+        auto raw = integer(value);
+        if (raw)
+            p.scrollingNodeID = ScrollingNodeID { ObjectIdentifier<ScrollingNodeIDType>(raw), context.ids.ownProcess };
+    }
+#endif
+#if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
+    else if (key == "separated"_s)
+        p.isSeparated = booleanValue(value);
+#if HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
+    else if (key == "separatedportal"_s)
+        p.isSeparatedPortal = booleanValue(value);
+    else if (key == "descendentofseparatedportal"_s)
+        p.isDescendentOfSeparatedPortal = booleanValue(value);
+#endif
+#endif
+#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
+    else if (key == "visiblerect"_s) {
+        auto v = v4();
+        p.visibleRect = { static_cast<float>(v[0]), static_cast<float>(v[1]), static_cast<float>(v[2]), static_cast<float>(v[3]) };
+    }
+#endif
+    else if (key == "displayonlyimage"_s) {
+        if (auto raw = integer(value)) {
+            if (auto uuid = WTF::UUID::parse(makeString("00000000-0000-4000-8000-"_s, hex(raw & 0xffffffffffffULL, 12))))
+                p.displayOnlyImage = RemoteSnapshotIdentifier { *uuid, context.ids.ownProcess };
+        }
+    } else if (key == "hidesfromcapture"_s)
+        p.hidesFromScreenCapture = booleanValue(value);
+#if ENABLE(THREADED_ANIMATIONS)
+    else if (key == "animationextent"_s) {
+        auto v = v4();
+        p.animationExtent = FloatRect(v[0], v[1], v[2], v[3]);
+    }
+#endif
+    return true;
+}
+
+static PlatformCAAnimationRemote::Properties animationProperties(const Fields& a)
+{
+    PlatformCAAnimationRemote::Properties p;
+    auto type = get(a, "type"_s, "basic"_s);
+    p.animationType = type == "keyframe"_s ? PlatformCAAnimation::AnimationType::Keyframe : type == "spring"_s ? PlatformCAAnimation::AnimationType::Spring : type == "group"_s ? PlatformCAAnimation::AnimationType::Group : PlatformCAAnimation::AnimationType::Basic;
+    p.keyPath = get(a, "keypath"_s, "opacity"_s);
+    p.beginTime = number(get(a, "begin"_s));
+    p.duration = number(get(a, "dur"_s, "1"_s));
+    p.timeOffset = number(get(a, "offset"_s));
+    p.repeatCount = number(get(a, "repeat"_s, "1"_s));
+    p.speed = number(get(a, "speed"_s, "1"_s));
+    auto fill = get(a, "fill"_s);
+    p.fillMode = fill == "fwd"_s ? PlatformCAAnimation::FillModeType::Forwards : fill == "back"_s ? PlatformCAAnimation::FillModeType::Backwards : fill == "both"_s ? PlatformCAAnimation::FillModeType::Both : PlatformCAAnimation::FillModeType::NoFillMode;
+    if (has(a, "vf"_s))
+        enumValue(get(a, "vf"_s), p.valueFunction, 0);
+    auto timing = [](const String& t) -> RefPtr<TimingFunction> {
+        if (t == "linear"_s)
+            return LinearTimingFunction::create();
+        if (t == "ease"_s)
+            return CubicBezierTimingFunction::create(CubicBezierTimingFunction::TimingFunctionPreset::Ease);
+        if (t == "easein"_s)
+            return CubicBezierTimingFunction::create(CubicBezierTimingFunction::TimingFunctionPreset::EaseIn);
+        if (t == "easeout"_s)
+            return CubicBezierTimingFunction::create(CubicBezierTimingFunction::TimingFunctionPreset::EaseOut);
+        if (t == "easeinout"_s)
+            return CubicBezierTimingFunction::create(CubicBezierTimingFunction::TimingFunctionPreset::EaseInOut);
+        if (t.startsWith("cubic:"_s)) {
+            auto v = numbers(t.substring(6), 4);
+            return CubicBezierTimingFunction::create(v[0], v[1], v[2], v[3]);
+        }
+        if (t.startsWith("steps:"_s))
+            return StepsTimingFunction::create(static_cast<int>(integer(StringView(t).substring(6), 1)), std::nullopt);
+        return nullptr;
+    };
+    p.timingFunction = timing(get(a, "timing"_s));
+    p.autoReverses = get(a, "autoreverses"_s, "0"_s) != "0"_s;
+    p.removedOnCompletion = get(a, "removed"_s, "1"_s) != "0"_s;
+    p.additive = get(a, "additive"_s, "0"_s) != "0"_s;
+    p.reverseTimingFunctions = get(a, "reverse"_s, "0"_s) != "0"_s;
+    p.hasExplicitBeginTime = get(a, "explicit"_s, "0"_s) != "0"_s;
+    for (auto part : StringView(get(a, "values"_s)).split(';')) {
+        if (part.isEmpty())
+            continue;
+        auto body = part.substring(1).toString();
+        switch (part[0]) {
+        case 'f':
+            p.keyValues.append(static_cast<float>(number(body)));
+            break;
+        case 'c':
+            p.keyValues.append(colorValue(body));
+            break;
+        case 'p': {
+            auto v = numbers(body, 3);
+            p.keyValues.append(FloatPoint3D(v[0], v[1], v[2]));
+            break;
+        }
+        case 'm':
+            p.keyValues.append(*transformValue(body));
+            break;
+        case 'b':
+            if (auto operation = filterOperation(body))
+                p.keyValues.append(operation.releaseNonNull());
+            break;
+        default:
+            break;
+        }
+    }
+    for (auto part : StringView(get(a, "times"_s)).split(','))
+        p.keyTimes.append(number(part));
+    for (auto part : StringView(get(a, "timings"_s)).split(';')) {
+        if (auto function = timing(part.toString()))
+            p.timingFunctions.append(function.releaseNonNull());
+    }
+    return p;
+}
+
+static std::optional<PlatformCALayer::LayerType> layerType(const String& type)
+{
+    using L = PlatformCALayer::LayerType;
+    if (type == "layer"_s)
+        return L::LayerTypeLayer;
+    if (type == "web"_s)
+        return L::LayerTypeWebLayer;
+    if (type == "simple"_s)
+        return L::LayerTypeSimpleLayer;
+    if (type == "transform"_s)
+        return L::LayerTypeTransformLayer;
+    if (type == "tiledbacking"_s)
+        return L::LayerTypeTiledBackingLayer;
+    if (type == "pagetiledbacking"_s)
+        return L::LayerTypePageTiledBackingLayer;
+    if (type == "tile"_s)
+        return L::LayerTypeTiledBackingTileLayer;
+    if (type == "root"_s)
+        return L::LayerTypeRootLayer;
+    if (type == "avplayer"_s)
+        return L::LayerTypeAVPlayerLayer;
+    if (type == "contentsprovided"_s)
+        return L::LayerTypeContentsProvidedLayer;
+    if (type == "backdrop"_s)
+        return L::LayerTypeBackdropLayer;
+#if HAVE(CORE_MATERIAL)
+    if (type == "material"_s)
+        return L::LayerTypeMaterialLayer;
+#endif
+#if HAVE(MATERIAL_HOSTING)
+    if (type == "materialhosting"_s)
+        return L::LayerTypeMaterialHostingLayer;
+#endif
+    if (type == "shape"_s)
+        return L::LayerTypeShapeLayer;
+    if (type == "scrollcontainer"_s)
+        return L::LayerTypeScrollContainerLayer;
+#if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
+    if (type == "separatedimage"_s)
+        return L::LayerTypeSeparatedImageLayer;
+#endif
+    if (type == "custom"_s)
+        return L::LayerTypeCustom;
+    if (type == "host"_s)
+        return L::LayerTypeHost;
+    return std::nullopt;
+}
+
+static std::optional<MainFrameData> mainFrameData(const Context& context, const Fields& m)
+{
+    MainFrameData data;
+    data.pageScaleFactor = number(get(m, "scale"_s, "1"_s));
+    data.minimumScaleFactor = number(get(m, "minscale"_s, "1"_s));
+    data.maximumScaleFactor = number(get(m, "maxscale"_s, "1"_s));
+    data.initialScaleFactor = number(get(m, "initialscale"_s, "1"_s));
+    data.themeColor = colorValue(get(m, "theme"_s));
+    data.pageExtendedBackgroundColor = colorValue(get(m, "extendedbg"_s));
+    data.sampledPageTopColor = colorValue(get(m, "topcolor"_s));
+    data.isInStableState = get(m, "stable"_s, "1"_s) != "0"_s;
+    data.activityStateChangeID = ActivityStateChangeAsynchronous;
+#if PLATFORM(MAC)
+    data.pageScalingLayerID = markableLayerID(context, get(m, "pagescaling"_s));
+    data.scrolledContentsLayerID = markableLayerID(context, get(m, "scrolled"_s));
+    data.mainFrameClipLayerID = markableLayerID(context, get(m, "clip"_s));
+#else
+    UNUSED_PARAM(context);
+#endif
+    return data;
+}
+
+} // namespace LayerTreeCommitTesting
+} // namespace WebKit
+#endif // ENABLE(UI_SIDE_COMPOSITING)
+
 @implementation WKWebView (WKTesting)
 
 - (_WKRectEdge)_fixedContainerEdges
@@ -695,6 +1354,39 @@ static String transformToString(const CATransform3D& transform)
         transform.m41, ' ', transform.m42, ' ', transform.m43, ' ', transform.m44, ']');
 }
 
+static void dumpAnimation(TextStream& ts, const String& key, CAAnimation *animation)
+{
+    TextStream::GroupScope scope(ts);
+    ts << "animation detail "_s << key;
+    ts.dumpProperty("class"_s, String(NSStringFromClass([animation class])));
+    ts.dumpProperty("begin"_s, makeString(animation.beginTime));
+    ts.dumpProperty("offset"_s, makeString(animation.timeOffset));
+    ts.dumpProperty("repeat"_s, makeString(animation.repeatCount));
+    ts.dumpProperty("speed"_s, makeString(animation.speed));
+    ts.dumpProperty("fill"_s, String(animation.fillMode));
+    ts.dumpProperty("autoreverses"_s, animation.autoreverses);
+    ts.dumpProperty("removed on completion"_s, animation.removedOnCompletion);
+    ts.dumpProperty("timing"_s, animation.timingFunction ? String([animation.timingFunction description]) : String("none"_s));
+    if (RetainPtr property = dynamic_objc_cast<CAPropertyAnimation>(animation)) {
+        ts.dumpProperty("key path"_s, String([property keyPath]));
+        ts.dumpProperty("additive"_s, [property isAdditive]);
+        ts.dumpProperty("value function"_s, [property valueFunction] ? String([[property valueFunction] name]) : String("none"_s));
+    }
+    if (RetainPtr basic = dynamic_objc_cast<CABasicAnimation>(animation)) {
+        ts.dumpProperty("from"_s, String([[basic fromValue] description]));
+        ts.dumpProperty("to"_s, String([[basic toValue] description]));
+    }
+    if (RetainPtr keyframe = dynamic_objc_cast<CAKeyframeAnimation>(animation)) {
+        ts.dumpProperty("values"_s, String([[keyframe values] description]));
+        ts.dumpProperty("key times"_s, String([[keyframe keyTimes] description]));
+        ts.dumpProperty("timing functions"_s, String([[keyframe timingFunctions] description]));
+    }
+    if (RetainPtr group = dynamic_objc_cast<CAAnimationGroup>(animation)) {
+        for (CAAnimation *child in [group animations])
+            dumpAnimation(ts, "child"_s, child);
+    }
+}
+
 static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALayerTreeAsTextOptions options = _WKCALayerTreeAsTextOptionsNone)
 {
     auto rectToString = [] (auto rect) {
@@ -805,6 +1497,81 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
                 ts.dumpProperty("key path"_s, String([propertyAnimation keyPath]));
             ts.dumpProperty("duration"_s, makeString([animation duration]));
         }
+    }
+
+
+    if (options & _WKCALayerTreeAsTextOptionsIncludeApplierState) {
+        auto colorToString = [](CGColorRef color) {
+            return color ? WebCore::Color::createAndPreserveColorSpace(color) : WebCore::Color { };
+        };
+        if (layer.borderWidth)
+            ts.dumpProperty("layer borderWidth"_s, makeString(layer.borderWidth));
+        if (layer.borderColor)
+            ts.dumpProperty("layer borderColor"_s, colorToString(layer.borderColor));
+        if (!CGRectEqualToRect(layer.contentsCenter, CGRectMake(0, 0, 1, 1)))
+            ts.dumpProperty("layer contentsCenter"_s, rectToString(layer.contentsCenter));
+        ts.dumpProperty("layer minificationFilter"_s, String(layer.minificationFilter));
+        ts.dumpProperty("layer magnificationFilter"_s, String(layer.magnificationFilter));
+        if (layer.compositingFilter)
+            ts.dumpProperty("layer compositingFilter"_s, String([layer.compositingFilter description]));
+        auto dumpFilters = [&](ASCIILiteral name, NSArray *filters) {
+            if (!filters.count)
+                return;
+            TextStream::GroupScope scope(ts);
+            ts << name;
+            for (id filter in filters) {
+                TextStream::GroupScope filterScope(ts);
+                ts << "filter "_s << String(NSStringFromClass([filter class]));
+                @try {
+                    if ([filter respondsToSelector:@selector(name)])
+                        ts.dumpProperty("name"_s, String([filter name]));
+                    if ([filter respondsToSelector:@selector(inputKeys)]) {
+                        RetainPtr sortedKeys = [[filter inputKeys] sortedArrayUsingSelector:@selector(compare:)];
+                        for (NSString *key in sortedKeys.get())
+                            ts.dumpProperty(String(key), String([[filter valueForKey:key] description]));
+                    }
+                } @catch (NSException *) {
+                    ts.dumpProperty("unreadable"_s, true);
+                }
+            }
+        };
+        dumpFilters("layer filters"_s, layer.filters);
+        dumpFilters("layer backgroundFilters"_s, layer.backgroundFilters);
+        if (layer.shadowOpacity) {
+            ts.dumpProperty("layer shadowOpacity"_s, makeString(layer.shadowOpacity));
+            ts.dumpProperty("layer shadowRadius"_s, makeString(layer.shadowRadius));
+            ts.dumpProperty("layer shadowOffset"_s, makeString(layer.shadowOffset.width, ',', layer.shadowOffset.height));
+            ts.dumpProperty("layer shadowColor"_s, colorToString(layer.shadowColor));
+        }
+        if (layer.shadowPath)
+            ts.dumpProperty("layer shadowPath"_s, rectToString(CGPathGetBoundingBox(layer.shadowPath)));
+        if (layer.mask) {
+            if (auto maskID = WebKit::RemoteLayerTreeNode::layerID(layer.mask))
+                ts.dumpProperty("layer mask"_s, makeString(maskID->object().toUInt64(), '-', maskID->processIdentifier().toUInt64()));
+            else
+                ts.dumpProperty("layer mask"_s, String(NSStringFromClass([layer.mask class])));
+        }
+        ts.dumpProperty("layer allowsEdgeAntialiasing"_s, layer.allowsEdgeAntialiasing);
+        ts.dumpProperty("layer edgeAntialiasingMask"_s, makeString(layer.edgeAntialiasingMask));
+        ts.dumpProperty("layer opaque"_s, layer.opaque);
+        ts.dumpProperty("layer contentsGravity"_s, String(layer.contentsGravity));
+        ts.dumpProperty("layer speed"_s, makeString(layer.speed));
+        ts.dumpProperty("layer timeOffset"_s, makeString(layer.timeOffset));
+        ts.dumpProperty("layer sublayer count"_s, makeString(layer.sublayers.count));
+        if (layer.contents) {
+            ts.dumpProperty("layer contents class"_s, String(NSStringFromClass([layer.contents class])));
+            ts.dumpProperty("layer contents scale"_s, makeString(layer.contentsScale));
+            ts.dumpProperty("layer contents rect"_s, rectToString(layer.contentsRect));
+        }
+        if (RefPtr node = WebKit::RemoteLayerTreeNode::forCALayer(layer)) {
+            TextStream::GroupScope scope(ts);
+            ts << "event region"_s;
+            ts << node->eventRegion();
+        }
+        RetainPtr keys = [layer.animationKeys sortedArrayUsingSelector:@selector(compare:)];
+        // FIXME: Remove the suppression once https://github.com/llvm/llvm-project/pull/230818 is deployed (rdar://189710680).
+        for (SUPPRESS_UNRETAINED_LOCAL NSString *key in keys.get())
+            dumpAnimation(ts, String(key), [layer animationForKey:key]);
     }
 
     if (!traverse)
@@ -967,6 +1734,295 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         return @"";
 
     return coordinator->scrollingTreeIncludingNodeIDsAsText().createNSString().autorelease();
+}
+
+- (NSString *)_applyLayerTreeCommitBundleForTesting:(NSString *)description surfaces:(NSArray *)surfaces
+{
+#if ENABLE(UI_SIDE_COMPOSITING)
+    using namespace WebKit::LayerTreeCommitTesting;
+    using namespace WebKit;
+    using namespace WebCore;
+
+    RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea());
+    if (!drawingArea)
+        return @"error no remote layer tree drawing area\n";
+
+    auto processes = drawingArea->processesForTesting();
+    Context context { { processes[0]->coreProcessIdentifier(), processes.size() > 1 ? processes[1]->coreProcessIdentifier() : ObjectIdentifier<ProcessIdentifierType>(processes[0]->coreProcessIdentifier().toUInt64() + 1000000), drawingArea->remoteLayerTreeHost().layerIDsForTesting() }, { } };
+    for (id surface in surfaces)
+        context.surfaces.append((__bridge IOSurfaceRef)surface);
+
+    StringBuilder answer;
+    auto lines = parseLines(description);
+    size_t index = 0;
+    for (size_t cursor = 0; cursor < lines.size(); ++cursor) {
+        auto& header = lines[cursor];
+        if (header.verb == "refresh"_s) {
+            drawingArea->didRefreshDisplay();
+            answer.append("refresh\n"_s);
+            continue;
+        }
+        if (header.verb == "state"_s) {
+            answer.append(drawingArea->commitStateForTestingAsText());
+            continue;
+        }
+        if (header.verb != "bundle"_s) {
+            answer.append("error unexpected "_s, header.verb, '\n');
+            continue;
+        }
+
+        // Collect the lines up to `end`.
+        size_t end = cursor + 1;
+        while (end < lines.size() && lines[end].verb != "end"_s)
+            ++end;
+
+        auto connectionName = get(header.fields, "conn"_s, "main"_s);
+        size_t processIndex = connectionName.startsWith("remote"_s) ? 1 + integer(StringView(connectionName).substring(6)) : 0;
+        if (processIndex >= processes.size()) {
+            answer.append("bundle "_s, index++, " error no such connection\n"_s);
+            cursor = end;
+            continue;
+        }
+        Ref process = processes[processIndex];
+        IPC::Connection& connection = process->connection();
+        auto processID = process->coreProcessIdentifier();
+        context.ids.ownProcess = processID;
+
+        auto committed = drawingArea->committedLayerTreeTransactionIDForTesting(connection);
+        auto transactionSpec = get(header.fields, "txid"_s, "auto"_s);
+        TransactionID transactionID = committed ? committed->next() : TransactionID(TransactionIdentifier().next(), processID);
+        if (transactionSpec == "same"_s && committed)
+            transactionID = *committed;
+        else if (transactionSpec == "zero"_s)
+            transactionID = TransactionID(TransactionIdentifier(), processID);
+        else if (transactionSpec.startsWith('+')) {
+            for (uint64_t i = 0, count = integer(StringView(transactionSpec).substring(1)); i < count; ++i)
+                transactionID = transactionID.next();
+        }
+        RemoteLayerTreeCommitBundle bundle {
+            .transactions = { },
+            .pageData = { },
+            .mainFrameData = std::nullopt,
+            .editorState = std::nullopt,
+            .transactionID = transactionID,
+            .webPageID = get(header.fields, "webpage"_s, "own"_s) == "other"_s ? ObjectIdentifier<PageIdentifierType>(_page->webPageIDInMainFrameProcess().toUInt64() + 1) : _page->webPageIDInMainFrameProcess(),
+            .startTime = MonotonicTime::now(),
+            .fixedContainerEdges = { }
+        };
+        bundle.pageData.renderTreeSize = integer(get(header.fields, "rendertreesize"_s));
+
+        RemoteLayerTreeFullState fullState;
+        HashMap<ImageBufferSetIdentifier, std::unique_ptr<BufferSetBackendHandle>> handles;
+
+        // A frame's scrolling nodes are collected as the scrolling testing SPI describes them.
+        struct Frame {
+            WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(Frame);
+            UniqueRef<RemoteLayerTreeTransaction> transaction { makeUniqueRef<RemoteLayerTreeTransaction>() };
+            ScrollingTransactionTesting::TransactionSpec scrolling;
+            Vector<RemoteLayerTreeTransaction::LayerCreationProperties> pendingCreated;
+            Vector<PlatformLayerIdentifier> pendingDestroyed;
+            Vector<PlatformLayerIdentifier> pendingUnreachable;
+        };
+        Vector<std::unique_ptr<Frame>> frames;
+        std::optional<MainFrameData> mainFrame;
+        String malform = get(header.fields, "malform"_s);
+
+        for (size_t i = cursor + 1; i < end; ++i) {
+            auto& line = lines[i];
+            auto& f = line.fields;
+            if (line.verb == "page"_s) {
+                for (uint64_t count = integer(get(f, "callbacks"_s)); count; --count)
+                    bundle.pageData.callbackIDs.append(IPC::AsyncReplyID::generate());
+            } else if (line.verb == "mainframe"_s)
+                mainFrame = mainFrameData(context, f);
+            else if (line.verb == "handle"_s) {
+                auto handle = makeUnique<BufferSetBackendHandle>();
+                if (has(f, "surface"_s))
+                    handle->bufferHandle = surfaceHandle(context, get(f, "surface"_s));
+                handles.set(ObjectIdentifier<ImageBufferSetIdentifierType>(std::max<uint64_t>(1, integer(get(f, "set"_s)))), WTF::move(handle));
+            } else if (line.verb == "frame"_s) {
+                auto frame = makeUnique<Frame>();
+                auto& transaction = frame->transaction.get();
+                if (auto root = ScrollingTransactionTesting::layerID(context.ids, get(f, "root"_s)))
+                    transaction.setRootLayerID(*root);
+                if (has(f, "hosted"_s))
+                    transaction.setRemoteContextHostedIdentifier(Markable<LayerHostingContextIdentifier> { ObjectIdentifier<LayerHostingContextIdentifierType>(std::max<uint64_t>(1, integer(get(f, "hosted"_s)))) });
+                auto contents = numbers(get(f, "contents"_s), 2);
+                transaction.setContentsSize({ static_cast<int>(contents[0]), static_cast<int>(contents[1]) });
+                auto geometry = numbers(get(f, "scrollgeometry"_s), 2);
+                transaction.setScrollGeometryContentSize({ static_cast<int>(geometry[0]), static_cast<int>(geometry[1]) });
+                auto origin = numbers(get(f, "scrollorigin"_s), 2);
+                transaction.setScrollOrigin({ static_cast<int>(origin[0]), static_cast<int>(origin[1]) });
+                auto position = numbers(get(f, "scrollposition"_s), 2);
+                transaction.setScrollPosition({ static_cast<int>(position[0]), static_cast<int>(position[1]) });
+                frame->scrolling.fields = f;
+                frames.append(WTF::move(frame));
+            } else if (frames.isEmpty())
+                answer.append("bundle "_s, index, " error "_s, line.verb, " outside a frame\n"_s);
+            else {
+                auto& frame = *frames.last();
+                auto& transaction = frame.transaction.get();
+                if (line.verb == "node"_s) {
+                    ScrollingTransactionTesting::NodeSpec node;
+                    node.fields = f;
+                    frame.scrolling.nodes.append(WTF::move(node));
+                } else if (line.verb == "scroll"_s) {
+                    for (auto& [key, value] : f)
+                        frame.scrolling.fields.set(key, value);
+                } else if (line.verb == "create"_s) {
+                    auto type = layerType(get(f, "type"_s, "layer"_s));
+                    auto id = ScrollingTransactionTesting::layerID(context.ids, get(f, "id"_s));
+                    if (!type || !id) {
+                        answer.append("bundle "_s, index, " error bad create\n"_s);
+                        continue;
+                    }
+                    RemoteLayerTreeTransaction::LayerCreationProperties::AdditionalData additional { RemoteLayerTreeTransaction::LayerCreationProperties::NoAdditionalData { } };
+                    if (has(f, "ctx"_s)) {
+                        RemoteLayerTreeTransaction::LayerCreationProperties::CustomData custom;
+                        custom.hostingContextID = integer(get(f, "ctx"_s));
+                        custom.preservesFlip = get(f, "flip"_s, "0"_s) != "0"_s;
+                        additional = WTF::move(custom);
+                    } else if (has(f, "host"_s))
+                        additional = LayerHostingContextIdentifier { ObjectIdentifier<LayerHostingContextIdentifierType>(std::max<uint64_t>(1, integer(get(f, "host"_s)))) };
+                    std::optional<RemoteLayerTreeTransaction::LayerCreationProperties::VideoElementData> video;
+                    if (has(f, "video"_s))
+                        video = RemoteLayerTreeTransaction::LayerCreationProperties::VideoElementData { ObjectIdentifier<MediaPlayerClientIdentifierType>(std::max<uint64_t>(1, integer(get(f, "video"_s)))), { 100, 100 }, { 100, 100 } };
+                    frame.pendingCreated.append(RemoteLayerTreeTransaction::LayerCreationProperties { Markable<PlatformLayerIdentifier> { *id }, *type, WTF::move(video), WTF::move(additional) });
+                } else if (line.verb == "destroy"_s) {
+                    if (auto id = ScrollingTransactionTesting::layerID(context.ids, get(f, "id"_s)))
+                        frame.pendingDestroyed.append(*id);
+                } else if (line.verb == "unreachable"_s) {
+                    if (auto id = ScrollingTransactionTesting::layerID(context.ids, get(f, "id"_s)))
+                        frame.pendingUnreachable.append(*id);
+                } else if (line.verb == "set"_s || line.verb == "anim"_s || line.verb == "unanim"_s) {
+                    auto id = ScrollingTransactionTesting::layerID(context.ids, get(f, "id"_s));
+                    if (!id) {
+                        answer.append("bundle "_s, index, " error bad id\n"_s);
+                        continue;
+                    }
+                    auto& properties = transaction.changedLayerProperties().ensure(*id, [] {
+                        return makeUniqueRef<LayerProperties>();
+                    }).iterator->value.get();
+                    if (line.verb == "set"_s) {
+                        for (auto& [key, value] : f) {
+                            if (key == "id"_s || key == "bits"_s || key.startsWith("bs"_s))
+                                continue;
+                            if (!applyField(properties, context, f, key, value))
+                                answer.append("bundle "_s, index, " error unknown field "_s, key, '\n');
+                        }
+                        if (has(f, "bits"_s))
+                            properties.notePropertiesChanged(OptionSet<LayerChange>::fromRaw(integer(get(f, "bits"_s))));
+                    } else if (line.verb == "anim"_s) {
+                        properties.notePropertiesChanged(LayerChange::AnimationsChanged);
+                        auto key = percentDecoded(get(f, "key"_s, "a"_s));
+                        auto animation = animationProperties(f);
+                        if (has(f, "parent"_s)) {
+                            auto parent = percentDecoded(get(f, "parent"_s));
+                            for (auto& [parentKey, parentAnimation] : properties.animationChanges.addedAnimations) {
+                                if (parentKey == parent)
+                                    parentAnimation.animations.append(WTF::move(animation));
+                            }
+                        } else
+                            properties.animationChanges.addedAnimations.append({ WTF::move(key), WTF::move(animation) });
+                    } else {
+                        properties.notePropertiesChanged(LayerChange::AnimationsChanged);
+                        properties.animationChanges.keysOfAnimationsToRemove.add(percentDecoded(get(f, "key"_s, "a"_s)));
+                    }
+                } else
+                    answer.append("bundle "_s, index, " error unknown directive "_s, line.verb, '\n');
+            }
+        }
+
+        for (auto& frame : frames) {
+            auto& transaction = frame->transaction.get();
+            transaction.setCreatedLayers(WTF::move(frame->pendingCreated));
+            transaction.setDestroyedLayerIDs(WTF::move(frame->pendingDestroyed));
+            transaction.setLayerIDsWithNewlyUnreachableBackingStore(WTF::move(frame->pendingUnreachable));
+            bool clearLatch = get(frame->scrolling.fields, "clearLatch"_s, "0"_s) == "1"_s;
+            bool full = get(frame->scrolling.fields, "full"_s, "0"_s) == "1"_s;
+            auto scrollRoot = ScrollingTransactionTesting::frameID(get(frame->scrolling.fields, "scrollroot"_s, "none"_s));
+            RemoteScrollingCoordinatorTransaction scrollingTransaction { ScrollingTransactionTesting::buildTree(context.ids, frame->scrolling).moveToUniquePtr(), clearLatch, scrollRoot, full, RemoteScrollingCoordinatorTransaction::FromDeserialization::No };
+            bundle.transactions.append({ WTF::move(frame->transaction), WTF::move(scrollingTransaction) });
+        }
+        bundle.mainFrameData = WTF::move(mainFrame);
+
+        IPC::Encoder encoder(IPC::MessageName::RemoteLayerTreeDrawingAreaProxy_CommitLayerTree, 0);
+        encoder << bundle;
+        encoder << fullState;
+        encoder << WTF::move(handles);
+        Vector<uint8_t> bytes(encoder.span());
+        for (auto part : StringView(malform).split('/')) {
+            auto words = part.toString().split(':');
+            if (words.size() == 2 && words[0] == "truncate"_s)
+                bytes.shrink(bytes.size() - std::min<size_t>(bytes.size(), integer(words[1])));
+            else if (words.size() == 3 && words[0] == "xor"_s) {
+                if (auto offset = integer(words[1]); offset < bytes.size())
+                    bytes[offset] ^= static_cast<uint8_t>(integer(words[2]));
+            } else if (words.size() == 3 && words[0] == "replace64"_s) {
+                uint64_t from = integer(words[1]), to = integer(words[2]);
+                for (size_t offset = 0; offset + sizeof(uint64_t) <= bytes.size(); offset += sizeof(uint64_t)) {
+                    uint64_t value = 0;
+                    for (size_t b = 0; b < sizeof(uint64_t); ++b)
+                        value |= static_cast<uint64_t>(bytes[offset + b]) << (8 * b);
+                    if (value != from)
+                        continue;
+                    for (size_t b = 0; b < sizeof(uint64_t); ++b)
+                        bytes[offset + b] = static_cast<uint8_t>(to >> (8 * b));
+                    break;
+                }
+            }
+        }
+
+        auto decoder = IPC::Decoder::create(bytes.span(), encoder.releaseAttachments());
+        auto decodedBundle = decoder ? decoder->decode<RemoteLayerTreeCommitBundle>() : std::nullopt;
+        auto decodedFullState = decodedBundle ? decoder->decode<RemoteLayerTreeFullState>() : std::nullopt;
+        auto decodedHandles = decodedFullState ? decoder->decode<HashMap<ImageBufferSetIdentifier, std::unique_ptr<BufferSetBackendHandle>>>() : std::nullopt;
+        bool decoded = decodedHandles && decoder->isValid();
+        answer.append("bundle "_s, index++, " decode="_s, decoded ? "ok"_s : "rejected"_s, " bytes="_s, bytes.size());
+        if (decoded) {
+            IPC::Connection::MessageDispatchScope scope(connection);
+            drawingArea->commitLayerTreeForTesting(connection, WTF::move(*decodedBundle), WTF::move(*decodedFullState), WTF::move(*decodedHandles), get(header.fields, "prime"_s, "1"_s) != "0"_s);
+            answer.append(" invalid="_s, scope.didReceiveInvalidMessage() ? 1 : 0);
+        }
+        answer.append('\n');
+        cursor = end;
+    }
+    return answer.toString().createNSString().autorelease();
+#else
+    UNUSED_PARAM(description);
+    UNUSED_PARAM(surfaces);
+    return @"";
+#endif
+}
+
+- (NSString *)_remoteLayerTreeStateForTesting
+{
+#if ENABLE(UI_SIDE_COMPOSITING)
+    RefPtr drawingArea = dynamicDowncast<WebKit::RemoteLayerTreeDrawingAreaProxy>(_page->drawingArea());
+    if (!drawingArea)
+        return @"";
+    TextStream ts;
+    ts << drawingArea->commitStateForTestingAsText();
+    const auto& host = drawingArea->remoteLayerTreeHost();
+    for (auto layerID : host.layerIDsForTesting()) {
+        RetainPtr layer = host.layerWithIDForTesting(layerID);
+        if (!layer) {
+            ts << "layer "_s << layerID.processIdentifier().toUInt64() << ':' << layerID.object().toUInt64() << " null\n"_s;
+            continue;
+        }
+        ts << "layer "_s << layerID.processIdentifier().toUInt64() << ':' << layerID.object().toUInt64() << " class="_s << String(NSStringFromClass([layer class]));
+        if (auto parent = WebKit::RemoteLayerTreeNode::layerID([layer superlayer]))
+            ts << " parent="_s << parent->processIdentifier().toUInt64() << ':' << parent->object().toUInt64();
+        else
+            ts << " parent="_s << ([layer superlayer] ? "foreign"_s : "none"_s);
+        if ([layer isKindOfClass:CALayerHost.class])
+            ts << " hosted="_s << checked_objc_cast<CALayerHost>(layer.get()).contextId;
+        ts << " sublayers="_s << [[layer sublayers] count] << '\n';
+    }
+    return ts.release().createNSString().autorelease();
+#else
+    return @"";
+#endif
 }
 
 - (NSString *)_scrollingTransactionForTesting:(NSString *)spec mode:(NSString *)mode
