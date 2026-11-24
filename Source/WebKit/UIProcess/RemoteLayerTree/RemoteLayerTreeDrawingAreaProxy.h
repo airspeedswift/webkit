@@ -108,7 +108,7 @@ template<> struct HashTraits<WebKit::ProcessState> : SimpleClassHashTraits<WebKi
 
 namespace WebKit {
 
-class RemoteLayerTreeDrawingAreaProxy : public DrawingAreaProxy, public RefCounted<RemoteLayerTreeDrawingAreaProxy> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeDrawingAreaProxy.swift") RemoteLayerTreeDrawingAreaProxy : public DrawingAreaProxy, public RefCounted<RemoteLayerTreeDrawingAreaProxy> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeDrawingAreaProxy);
     WTF_MAKE_NONCOPYABLE(RemoteLayerTreeDrawingAreaProxy);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeDrawingAreaProxy);

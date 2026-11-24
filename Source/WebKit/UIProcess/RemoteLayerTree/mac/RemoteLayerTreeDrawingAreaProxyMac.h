@@ -41,7 +41,7 @@ class RemoteScrollingCoordinatorProxy;
 class RemoteScrollingCoordinatorTransaction;
 class WebProcessPool;
 
-class RemoteLayerTreeDrawingAreaProxyMac final : public RemoteLayerTreeDrawingAreaProxy {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeDrawingAreaProxyMac.swift") RemoteLayerTreeDrawingAreaProxyMac final : public RemoteLayerTreeDrawingAreaProxy {
 friend class RemoteScrollingCoordinatorProxyMac;
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeDrawingAreaProxyMac);
     WTF_MAKE_NONCOPYABLE(RemoteLayerTreeDrawingAreaProxyMac);

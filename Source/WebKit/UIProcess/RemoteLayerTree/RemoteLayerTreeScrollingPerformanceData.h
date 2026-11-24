@@ -35,7 +35,7 @@ namespace WebKit {
 
 class RemoteLayerTreeDrawingAreaProxy;
 
-class RemoteLayerTreeScrollingPerformanceData : public CanMakeCheckedPtr<RemoteLayerTreeScrollingPerformanceData> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeScrollingPerformanceData.swift") RemoteLayerTreeScrollingPerformanceData : public CanMakeCheckedPtr<RemoteLayerTreeScrollingPerformanceData> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeScrollingPerformanceData);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeScrollingPerformanceData);
 public:

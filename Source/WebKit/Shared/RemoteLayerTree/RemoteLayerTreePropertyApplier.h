@@ -33,7 +33,7 @@ namespace WebKit {
 
 class RemoteLayerTreeHost;
 
-class RemoteLayerTreePropertyApplier {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreePropertyApplier.swift") RemoteLayerTreePropertyApplier {
 public:
     using RelatedLayerMap = HashMap<WebCore::PlatformLayerIdentifier, Ref<RemoteLayerTreeNode>>;
     

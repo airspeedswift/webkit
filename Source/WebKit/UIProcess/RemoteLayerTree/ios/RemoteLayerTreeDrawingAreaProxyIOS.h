@@ -33,7 +33,7 @@ OBJC_CLASS WKDisplayLinkHandler;
 
 namespace WebKit {
 
-class RemoteLayerTreeDrawingAreaProxyIOS final : public RemoteLayerTreeDrawingAreaProxy {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeDrawingAreaProxyIOS.swift") RemoteLayerTreeDrawingAreaProxyIOS final : public RemoteLayerTreeDrawingAreaProxy {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeDrawingAreaProxyIOS);
     WTF_MAKE_NONCOPYABLE(RemoteLayerTreeDrawingAreaProxyIOS);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeDrawingAreaProxyIOS);
