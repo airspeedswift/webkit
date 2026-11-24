@@ -165,7 +165,8 @@ func pcmAppStoreURLAdamID(_ url: consuming WTF.URL) -> WebCore.PCM.AdamIDValue {
     guard let adamID else {
         return WebCore.PCM.AdamIDValue(first: 0, second: false)
     }
-    return WebCore.PCM.AdamIDValue(first: adamID, second: true)
+    // uint64_t is `unsigned long` where long is 64 bits (Linux), which Swift imports as UInt, not UInt64.
+    return WebCore.PCM.AdamIDValue(first: .init(adamID), second: true)
 }
 
 /// The number after `https://apps.apple.com/app/id` in `characters`, or nil.
