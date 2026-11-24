@@ -75,7 +75,7 @@ struct ChangedLayers {
     ~ChangedLayers();
 };
 
-class RemoteLayerTreeTransaction final : public CanMakeCheckedPtr<RemoteLayerTreeTransaction> {
+class __attribute__((swift_attr("~Sendable"))) RemoteLayerTreeTransaction final : public CanMakeCheckedPtr<RemoteLayerTreeTransaction> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeTransaction);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeTransaction);
 public:
@@ -196,7 +196,7 @@ private:
 #if ENABLE(THREADED_ANIMATIONS)
     WebCore::AcceleratedTimelinesUpdate m_timelinesUpdate;
 #endif
-};
+} SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 using RemoteLayerTreeFullState = Vector<UniqueRef<RemoteLayerTreeTransaction>>;
 
