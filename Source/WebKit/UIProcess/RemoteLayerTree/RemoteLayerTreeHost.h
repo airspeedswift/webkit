@@ -62,7 +62,7 @@ class RemoteAnimationStack;
 class RemoteAnimationTimeline;
 #endif
 
-class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeHost.swift") RemoteLayerTreeHost : public CanMakeCheckedPtr<RemoteLayerTreeHost> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeHost.swift") __attribute__((swift_attr("~Sendable"))) RemoteLayerTreeHost : public CanMakeCheckedPtr<RemoteLayerTreeHost> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeHost);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeHost);
 public:
