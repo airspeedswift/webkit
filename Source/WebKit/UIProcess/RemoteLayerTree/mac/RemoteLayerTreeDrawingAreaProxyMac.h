@@ -217,7 +217,7 @@ private:
         std::optional<WebCore::ScrollingNodeID> rootScrollingNodeID;
     };
     std::optional<VisibleContentRectUpdateAfterSnapBack> m_visibleContentRectUpdateAfterSnapBack;
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 } // namespace WebKit
 

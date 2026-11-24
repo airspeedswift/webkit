@@ -81,7 +81,7 @@ private:
 
     bool m_needsDisplayRefreshCallbacksForMonotonicAnimations { false };
     bool m_hasHighImpactMonotonicAnimations { false };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 } // namespace WebKit
 
