@@ -1,0 +1,9 @@
+// Linux system modulemap for SQLite, giving Swift the `SQLite3` module that Apple's SDK has.
+// It is passed to every Swift importer with -fmodule-map-file (see Source/cmake/WebKitSwiftFlags.cmake). It is a
+// template because sqlite3.h is found by path (SQLite3_INCLUDE_DIR), which may be /usr/include, whose other
+// headers a VFS-overlaid module.modulemap there would claim.
+
+module SQLite3 [system] [extern_c] {
+    header "@SQLite3_INCLUDE_DIR@/sqlite3.h"
+    export *
+}

@@ -227,6 +227,7 @@ endif ()
 # redefinition with different types ('enum GTlsDatabaseLookupFlags' vs 'enum GTlsDatabaseLookupFlags')"). The module
 # maps in Source/cmake/linux-modulemaps give each library a module, placed beside its headers by a VFS overlay; every
 # Swift importer gets the overlay, so each library is one module for all of them.
+# SQLite is the exception: its headers share a directory with the C library's, so its module map is named directly.
 set(WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "")
 if (GLib_INCLUDE_DIR AND NOT APPLE AND NOT WIN32)
     set(_linux_mm_src "${CMAKE_SOURCE_DIR}/Source/cmake/linux-modulemaps")
@@ -238,6 +239,12 @@ if (GLib_INCLUDE_DIR AND NOT APPLE AND NOT WIN32)
     set(_vfs_libsoup_modulemap "${_linux_mm_dir}/libsoup.modulemap")
     configure_file("${_linux_mm_src}/vfs-overlay.yaml.in" "${_linux_mm_dir}/vfs-overlay.yaml" @ONLY)
     set(WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "-Xcc -ivfsoverlay" "-Xcc ${_linux_mm_dir}/vfs-overlay.yaml")
+    # Swift code that says `import SQLite3` (WebKit's ResourceLoadStatisticsStore.swift) finds sqlite3.h's SQLITE_OK and
+    # the other constants through this module, as it does from Apple's SDK.
+    if (SQLite3_INCLUDE_DIR)
+        configure_file("${_linux_mm_src}/sqlite3.modulemap.in" "${_linux_mm_dir}/sqlite3.modulemap" @ONLY)
+        list(APPEND WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "-Xcc -fmodule-map-file=${_linux_mm_dir}/sqlite3.modulemap")
+    endif ()
 endif ()
 
 # Skia's PUBLIC definitions (SK_R32_SHIFT, SK_ASSUME_GL_ES, ...) change what its headers declare and what their inline
