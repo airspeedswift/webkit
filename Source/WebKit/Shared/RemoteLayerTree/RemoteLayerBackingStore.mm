@@ -614,6 +614,17 @@ RemoteLayerBackingStoreProperties::RemoteLayerBackingStoreProperties(ImageBuffer
 {
 }
 
+std::unique_ptr<RemoteLayerBackingStoreProperties> RemoteLayerBackingStoreProperties::createForTesting(std::optional<ImageBufferBackendHandle>&& handle, std::optional<ImageBufferSetIdentifier> bufferSet, std::optional<WebCore::IntRect> paintedRect, bool opaque, RemoteLayerBackingStore::Type type)
+{
+    auto properties = makeUnique<RemoteLayerBackingStoreProperties>();
+    properties->m_bufferHandle = WTF::move(handle);
+    properties->m_bufferSet = bufferSet;
+    properties->m_paintedRect = paintedRect;
+    properties->m_isOpaque = opaque;
+    properties->m_type = type;
+    return properties;
+}
+
 RemoteLayerBackingStoreProperties::LayerContentsBufferInfo RemoteLayerBackingStoreProperties::layerContentsBufferFromBackendHandle(ImageBufferBackendHandle&& backendHandle, bool isDelegatedDisplay)
 {
     bool hasExtendedDynamicRange = false;

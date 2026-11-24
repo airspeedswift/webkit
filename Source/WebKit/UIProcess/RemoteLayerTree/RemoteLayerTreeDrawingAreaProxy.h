@@ -178,6 +178,15 @@ public:
 
     bool allowMultipleCommitLayerTreePending();
 
+    // Testing: the main frame's process, then the remote pages' processes by identifier.
+    Vector<Ref<WebProcessProxy>> processesForTesting();
+    std::optional<TransactionID> committedLayerTreeTransactionIDForTesting(IPC::Connection&);
+    // Commits `bundle` as the web process would have sent it. With `primePendingCommit` the process's pending commit is
+    // replaced by one awaiting this bundle's transaction, as notifyPendingCommitLayerTree and notifyFlushingLayerTree
+    // would have left it; without, the state is left as it is and commitLayerTree's checks decide.
+    void commitLayerTreeForTesting(IPC::Connection&, RemoteLayerTreeCommitBundle&&, RemoteLayerTreeFullState&&, HashMap<ImageBufferSetIdentifier, std::unique_ptr<BufferSetBackendHandle>>&&, bool primePendingCommit);
+    String commitStateForTestingAsText();
+
 protected:
     RemoteLayerTreeDrawingAreaProxy(WebPageProxy&, WebProcessProxy&);
 

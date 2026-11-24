@@ -596,6 +596,57 @@ void RemoteLayerTreeDrawingAreaProxy::commitLayerTreeTransaction(IPC::Connection
     page->layerTreeCommitComplete();
 }
 
+Vector<Ref<WebProcessProxy>> RemoteLayerTreeDrawingAreaProxy::processesForTesting()
+{
+    Vector<Ref<WebProcessProxy>> processes;
+    processes.append(webProcessProxy());
+    auto identifiers = copyToVector(m_remotePageProcessState.keys());
+    std::ranges::sort(identifiers, { }, &WebCore::ProcessIdentifier::toUInt64);
+    for (auto identifier : identifiers) {
+        if (RefPtr process = WebProcessProxy::processForIdentifier(identifier))
+            processes.append(process.releaseNonNull());
+    }
+    return processes;
+}
+
+std::optional<TransactionID> RemoteLayerTreeDrawingAreaProxy::committedLayerTreeTransactionIDForTesting(IPC::Connection& connection)
+{
+    return processStateForConnection(connection).committedLayerTreeTransactionID;
+}
+
+void RemoteLayerTreeDrawingAreaProxy::commitLayerTreeForTesting(IPC::Connection& connection, RemoteLayerTreeCommitBundle&& bundle, RemoteLayerTreeFullState&& fullState, HashMap<ImageBufferSetIdentifier, std::unique_ptr<BufferSetBackendHandle>>&& handlesMap, bool primePendingCommit)
+{
+    if (primePendingCommit) {
+        ProcessState& state = processStateForConnection(connection);
+        state.pendingCommits.clear();
+        state.pendingCommits.append({ bundle.transactionID, PendingCommitMessage::CommitLayerTree, CommitDelayState::Pending });
+        if (state.nextLayerTreeTransactionID.object().toUInt64() <= bundle.transactionID.object().toUInt64())
+            state.nextLayerTreeTransactionID = bundle.transactionID.next();
+    }
+    commitLayerTree(connection, bundle, WTF::move(fullState), WTF::move(handlesMap));
+}
+
+String RemoteLayerTreeDrawingAreaProxy::commitStateForTestingAsText()
+{
+    TextStream ts;
+    forEachProcessState([&](ProcessState& state, WebProcessProxy& process) {
+        ts << "process "_s << process.coreProcessIdentifier().toUInt64() << " committed="_s;
+        if (state.committedLayerTreeTransactionID)
+            ts << state.committedLayerTreeTransactionID->object().toUInt64();
+        else
+            ts << "none"_s;
+        ts << " next="_s << state.nextLayerTreeTransactionID.object().toUInt64() << " delayed="_s << state.delayedCommits << " pending=["_s;
+        bool first = true;
+        for (auto& commit : state.pendingCommits) {
+            ts << (first ? ""_s : ","_s) << commit.transactionID.object().toUInt64() << ':' << static_cast<unsigned>(commit.pendingMessage) << ':' << static_cast<unsigned>(commit.delayState);
+            first = false;
+        }
+        ts << "]\n"_s;
+    });
+    ts << "nonEmptyTransactions="_s << m_countOfTransactionsWithNonEmptyLayerChanges << " frameDurations="_s << m_frameDurations.size() << " hasDetachedRootLayer="_s << (m_hasDetachedRootLayer ? 1 : 0) << '\n';
+    return ts.release();
+}
+
 void RemoteLayerTreeDrawingAreaProxy::asyncSetLayerContents(IPC::Connection& connection, WebCore::PlatformLayerIdentifier layerID, RemoteLayerBackingStoreProperties&& properties)
 {
     MESSAGE_CHECK_BASE(layerID.processIdentifier() == WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);

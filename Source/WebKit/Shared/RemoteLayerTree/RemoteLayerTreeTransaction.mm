@@ -451,6 +451,15 @@ void ArgumentCoder<WebKit::ChangedLayers>::encode(Encoder& encoder, const WebKit
 {
     // Although the data is not stored as a LayerPropertiesMap in the web content process, we want it to
     // decode as a LayerPropertiesMap in the UI process without doing any unnecessary transformations or allocations.
+    if (instance.changedLayers.isEmpty() && !instance.changedLayerProperties.isEmpty()) {
+        // Testing: the UI process's map, encoded as the web process would have encoded the same layers.
+        encoder << instance.changedLayerProperties.size();
+        for (const auto& [layerID, properties] : instance.changedLayerProperties) {
+            encoder << layerID;
+            encoder << properties.get();
+        }
+        return;
+    }
     ASSERT(isInWebProcess());
     encoder << instance.changedLayers.size();
     for (const auto& layer : instance.changedLayers) {
@@ -471,6 +480,12 @@ void ArgumentCoder<WebKit::RemoteLayerBackingStoreOrProperties>::encode(Encoder&
 {
     // The web content process has a std::unique_ptr<RemoteLayerBackingStore> but we want it to decode
     // in the UI process as a std::unique_ptr<RemoteLayerBackingStoreProperties>.
+    if (instance.properties) {
+        // Testing: the UI process's properties, encoded as the web process would have encoded the store.
+        encoder << true;
+        encoder << WTF::move(*instance.properties);
+        return;
+    }
     ASSERT(isInWebProcess());
     CheckedPtr store = instance.store.get();
     bool hasFrontBuffer = store && store->hasFrontBuffer();

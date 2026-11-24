@@ -218,6 +218,9 @@ public:
     RemoteLayerBackingStoreProperties(RemoteLayerBackingStoreProperties&&) = default;
     RemoteLayerBackingStoreProperties(ImageBufferBackendHandle&&, WebCore::PlaceholderFrameIdentifier, bool opaque);
 
+    // Testing: properties as a web process's store would encode them.
+    static std::unique_ptr<RemoteLayerBackingStoreProperties> createForTesting(std::optional<ImageBufferBackendHandle>&&, std::optional<ImageBufferSetIdentifier>, std::optional<WebCore::IntRect> paintedRect, bool opaque, RemoteLayerBackingStore::Type);
+
     // Returns false if the layer was left without the contents, because they could not be mapped.
     bool applyBackingStoreToNode(RemoteLayerTreeNode&, bool replayDynamicContentScalingDisplayListsIntoBackingStore, UIView* hostingView);
 
