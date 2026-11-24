@@ -21,8 +21,11 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-#if os(Windows)
+#if os(Windows) || os(Linux)
 // FIXME: (rdar://185504483) conflict with Windows Swift Foundation's ICU
+// On Linux the same conflict appears once this module is compiled with -Xfrontend -lto=llvm-thin: the frontend then loads
+// Foundation's _FoundationICU, and WTF's Clang module over the system ICU headers fails against it ("'U_STANDARD_ERROR_LIMIT'
+// from module '_FoundationICU' is not present in definition of 'UErrorCode'"). FoundationEssentials has no ICU.
 import FoundationEssentials
 
 typealias URL = FoundationEssentials.URL

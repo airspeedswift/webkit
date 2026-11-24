@@ -1152,6 +1152,16 @@ webkit_target_add_swift_options(WebKit "-driver-batch-count 4")
 # Lets WebKit's Swift implement members of C++ classes with @cxx @implementation.
 webkit_target_add_swift_options(WebKit "-enable-experimental-feature CxxImplementation")
 webkit_target_add_swift_options(WebKit "-Werror SendableClosureCaptures")
+if (LTO_MODE AND WEBKIT_SWIFT_WHOLE_MODULE AND WEBKIT_SWIFT_LTO)
+    # Bitcode with the ThinLTO summary, so the LTO link optimizes WebKit's Swift with its C++ callers, as for
+    # WebCore's. Not the driver's -lto=llvm-thin, which writes <name>.bc to the working directory because
+    # CMake's output file map has only an "object" entry.
+    webkit_target_add_swift_options(WebKit
+        "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Debug>>>:SHELL:-Xfrontend -lto=llvm-${LTO_MODE}>"
+        "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Debug>>>:SHELL:-Xfrontend -emit-bc>")
+elseif (LTO_MODE AND WEBKIT_SWIFT_LTO)
+    message(WARNING "LTO_MODE is set but Swift is not whole-module (DEVELOPER_MODE), so WebKit's Swift is not LTO'd")
+endif ()
 
 if (WebKit_PUBLIC_FRAMEWORK_HEADERS)
     WEBKIT_COPY_FILES(WebKit_CopyHeaders
