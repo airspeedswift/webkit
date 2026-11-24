@@ -32,6 +32,7 @@
 #include "RemoteSnapshotIdentifier.h"
 #include <WebCore/PlatformCALayer.h>
 #include <WebCore/ProcessIdentifier.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/HashMap.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -61,8 +62,9 @@ class RemoteAnimationStack;
 class RemoteAnimationTimeline;
 #endif
 
-class RemoteLayerTreeHost {
+class RemoteLayerTreeHost : public CanMakeCheckedPtr<RemoteLayerTreeHost> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeHost);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeHost);
 public:
     // Secondary hosts build another tree from the same transactions, without page-wide side effects.
     enum class Role : uint8_t { Primary, DebugIndicator };
@@ -167,6 +169,6 @@ private:
     bool m_mainScrollViewHidesInteractionRegions { false };
 #endif
     const Role m_role;
-};
+} SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit

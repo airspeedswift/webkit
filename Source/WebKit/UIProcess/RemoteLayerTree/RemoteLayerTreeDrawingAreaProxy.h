@@ -127,7 +127,7 @@ public:
     SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
     const RemoteLayerTreeHost& remoteLayerTreeHost() const LIFETIME_BOUND { return *m_remoteLayerTreeHost; }
-    std::unique_ptr<RemoteLayerTreeHost> detachRemoteLayerTreeHost();
+    SWIFT_UNSAFE std::unique_ptr<RemoteLayerTreeHost> detachRemoteLayerTreeHost();
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
     void updateDeferredInteractionRegions();

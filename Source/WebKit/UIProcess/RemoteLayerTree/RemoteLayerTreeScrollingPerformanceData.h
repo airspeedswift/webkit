@@ -26,6 +26,7 @@
 #pragma once
 
 #import <WebCore/FloatRect.h>
+#import <wtf/CheckedRef.h>
 #import <wtf/MonotonicTime.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/Vector.h>
@@ -34,8 +35,9 @@ namespace WebKit {
 
 class RemoteLayerTreeDrawingAreaProxy;
 
-class RemoteLayerTreeScrollingPerformanceData {
+class RemoteLayerTreeScrollingPerformanceData : public CanMakeCheckedPtr<RemoteLayerTreeScrollingPerformanceData> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeScrollingPerformanceData);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeScrollingPerformanceData);
 public:
     RemoteLayerTreeScrollingPerformanceData(RemoteLayerTreeDrawingAreaProxy&);
     ~RemoteLayerTreeScrollingPerformanceData();
@@ -74,6 +76,6 @@ private:
     const CheckedRef<RemoteLayerTreeDrawingAreaProxy> m_drawingArea;
     Vector<ScrollingLogEvent> m_events;
     uint64_t m_lastUnfilledArea { 0 };
-};
+} SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 }
