@@ -51,6 +51,26 @@ public:
 
     using ApplicationBundleIdentifier = String;
 
+    // Public, not private: Swift's serializer cannot write a cross-reference to a private member type of an imported C++
+    // class, which it needs to where PrivateClickMeasurementManager.swift reads these types through the class's private
+    // members (serializing the module aborts with "Clang modules do not need discriminators" in Swift 6.5).
+    // FIXME: private again once that is fixed.
+    struct AttributionReportTestConfig {
+        URL attributionReportClickSourceURL;
+        URL attributionReportClickDestinationURL;
+    };
+
+    struct TestingFraudPreventionValues {
+        String unlinkableTokenForSource;
+        String secretTokenForSource;
+        String signatureForSource;
+        String keyIDForSource;
+        String unlinkableTokenForDestination;
+        String secretTokenForDestination;
+        String signatureForDestination;
+        String keyIDForDestination;
+    };
+
     // Implemented in PrivateClickMeasurementManager.swift, except setOverrideTimerForTesting(),
     // allowTLSCertificateChainForLocalPCMTesting() and the members that take a CompletionHandler&&, which Swift
     // cannot implement.
@@ -118,23 +138,7 @@ private:
     const ApplicationBundleIdentifiersOrAuditToken m_applicationBundleIdentifier;
     const UniqueRef<PCM::Client> m_client;
 
-    struct AttributionReportTestConfig {
-        URL attributionReportClickSourceURL;
-        URL attributionReportClickDestinationURL;
-    };
-
     std::optional<AttributionReportTestConfig> m_attributionReportTestConfig;
-
-    struct TestingFraudPreventionValues {
-        String unlinkableTokenForSource;
-        String secretTokenForSource;
-        String signatureForSource;
-        String keyIDForSource;
-        String unlinkableTokenForDestination;
-        String secretTokenForDestination;
-        String signatureForDestination;
-        String keyIDForDestination;
-    };
 
     std::optional<TestingFraudPreventionValues> m_fraudPreventionValuesForTesting;
 };
