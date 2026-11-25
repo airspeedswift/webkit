@@ -58,6 +58,14 @@ RefPtr<ImageDecoder> SwiftImageDecoder::create(FragmentedSharedBuffer& data, Alp
     auto format = imageDecoderSniff(signature);
     if (!format)
         return nullptr;
+
+    // FIXME: Delete this once APNG is decoded in Swift: until then a PNG is decoded here only when its first IDAT
+    // is known to come before any acTL or fcTL, and PNGImageDecoder decodes the others.
+    if (static_cast<ImageDecoderFormat>(format) == ImageDecoderFormat::PNG) {
+        Ref contiguousData = data.makeContiguous();
+        if (!imageDecoderIsStillPNG(contiguousData->span()))
+            return nullptr;
+    }
     return adoptRef(*new SwiftImageDecoder(static_cast<ImageDecoderFormat>(format), alphaOption, gammaAndColorProfileOption));
 }
 
