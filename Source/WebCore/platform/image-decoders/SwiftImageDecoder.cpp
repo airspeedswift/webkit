@@ -27,7 +27,7 @@
 #include "SwiftImageDecoder.h"
 
 #include "ImageBackingStore.h"
-#include "PNGImageDecoder.h"
+#include "ScalableImageDecoderFrame.h"
 #include "SharedBuffer.h"
 #include "WebCore-Swift.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -59,13 +59,6 @@ RefPtr<ImageDecoder> SwiftImageDecoder::create(FragmentedSharedBuffer& data, Alp
     if (!format)
         return nullptr;
 
-    // FIXME: Delete this once APNG is decoded in Swift: until then a PNG is decoded here only when its first IDAT
-    // is known to come before any acTL or fcTL, and PNGImageDecoder decodes the others.
-    if (static_cast<ImageDecoderFormat>(format) == ImageDecoderFormat::PNG) {
-        Ref contiguousData = data.makeContiguous();
-        if (!imageDecoderIsStillPNG(contiguousData->span()))
-            return nullptr;
-    }
     return adoptRef(*new SwiftImageDecoder(static_cast<ImageDecoderFormat>(format), alphaOption, gammaAndColorProfileOption));
 }
 
@@ -188,34 +181,6 @@ bool SwiftImageDecoder::isAllDataReceived() const
 void SwiftImageDecoder::clearFrameBufferCache(size_t index)
 {
     imageDecoderClearFrameBufferCache(*m_core, index);
-}
-
-ImageBackingStore* decodeICOPNGEntry([[clang::noescape]] std::span<const uint8_t> data, bool allDataReceived, bool premultiplyAlpha, bool ignoreGammaAndColorProfile, ImageDecoderSize entrySize, ImageDecoderPNGEntry& entry)
-{
-    Ref decoder = PNGImageDecoder::create(premultiplyAlpha ? AlphaOption::Premultiplied : AlphaOption::NotPremultiplied, ignoreGammaAndColorProfile ? GammaAndColorProfileOption::Ignored : GammaAndColorProfileOption::Applied);
-    decoder->setData(SharedBuffer::create(data).get(), allDataReceived);
-    entry = { };
-    entry.sizeMatchesEntry = decoder->encodedDataStatus() < EncodedDataStatus::SizeAvailable || decoder->size() == IntSize { entrySize.width, entrySize.height };
-    if (!entry.sizeMatchesEntry)
-        return nullptr;
-
-    auto* frame = static_cast<PNGImageDecoder&>(decoder.get()).firstFrameBuffer();
-    if (!frame)
-        return nullptr;
-
-    entry.hasFrame = true;
-    entry.failed = decoder->failed();
-    entry.frameStatus = static_cast<uint8_t>(frame->decodingStatus());
-    entry.disposalMethod = static_cast<uint8_t>(frame->disposalMethod());
-    entry.duration = frame->duration().seconds();
-    entry.hasAlpha = frame->hasAlpha();
-    RefPtr backingStore = frame->backingStore();
-    if (!backingStore)
-        return nullptr;
-    entry.storeSize = { backingStore->size().width(), backingStore->size().height() };
-    auto& rect = backingStore->frameRect();
-    entry.frameRect = { rect.x(), rect.y(), rect.width(), rect.height() };
-    return backingStore.leakRef();
 }
 
 } // namespace WebCore

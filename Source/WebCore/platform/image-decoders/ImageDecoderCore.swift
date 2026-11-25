@@ -203,8 +203,8 @@ struct DecoderState: ~Copyable {
             return repetitionCountNone
         case .bmp:
             return repetitionCountNone
-        case .png:
-            return repetitionCountNone
+        case .png(let png):
+            return png.repetitionCount
         case .webp(let webp):
             return webp.updatedRepetitionCount(frames)
         #if USE_AVIF
@@ -319,9 +319,8 @@ struct DecoderState: ~Copyable {
             break
         case .bmp:
             break
-        case .png:
-            // clearDecodedPixelDataIfNeeded keeps the one frame a still PNG has.
-            break
+        case .png(let png):
+            png.clearDecodedPixelDataIfNeeded(&frames, index)
         case .webp(let webp):
             webp.clearFrameBufferCache(&frames, index)
         #if USE_AVIF
@@ -462,30 +461,6 @@ func imageDecoderSniff(_ signature: WebCore.ImageDecoderSignature) -> UInt8 {
 func imageDecoderSetData(_ core: ImageDecoderCore, _ data: WTF.SpanUInt8, _ allDataReceived: Bool) {
     let bytes = unsafe Span<UInt8>(_unsafeCxxSpan: data)
     core.state.withLock { $0.setData(bytes, allDataReceived: allDataReceived) }
-}
-
-/// Whether `data`, a PNG's data so far, reaches its first IDAT with no acTL
-/// or fcTL before it: such a PNG is decoded here, and PNGImageDecoder decodes
-/// the others. `data` is as imageDecoderSetData's.
-///
-/// FIXME: Delete this once APNG is decoded in Swift.
-@_expose(Cxx)
-func imageDecoderIsStillPNG(_ data: WTF.SpanUInt8) -> Bool {
-    let bytes = unsafe Span<UInt8>(_unsafeCxxSpan: data)
-    var offset = 8  // The signature, which imageDecoderSniff checked.
-    while bytes.count - offset >= 8 {
-        let length = Int(bytes[offset]) << 24 | Int(bytes[offset + 1]) << 16 | Int(bytes[offset + 2]) << 8 | Int(bytes[offset + 3])
-        let type = (bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7])
-        switch type {
-        case (0x49, 0x44, 0x41, 0x54):  // "IDAT"
-            return true
-        case (0x61, 0x63, 0x54, 0x4C), (0x66, 0x63, 0x54, 0x4C):  // "acTL", "fcTL"
-            return false
-        default:
-            offset += 12 + length
-        }
-    }
-    return false
 }
 
 /// The raw value of the EncodedDataStatus.

@@ -68,23 +68,4 @@ struct ImageDecoderSignature {
     uint8_t bytes[14];
 };
 
-// What decodeICOPNGEntry found: whether the PNG's size, once known, is the entry's, and its first frame, if
-// PNGImageDecoder has one: its DecodingStatus and DisposalMethod raw values, duration in seconds and alpha, and
-// its backing store's size and frame rect, which are zero when it has no backing store.
-struct ImageDecoderPNGEntry {
-    bool sizeMatchesEntry;
-    bool hasFrame;
-    bool failed;
-    uint8_t frameStatus;
-    uint8_t disposalMethod;
-    double duration;
-    bool hasAlpha;
-    ImageDecoderSize storeSize;
-    ImageDecoderRect frameRect;
-};
-
-// ICOImageDecoder.swift's PNG entries, which PNGImageDecoder decodes: decodes `data`, the entry's data so far,
-// and returns the first frame's backing store, if it has one.
-ImageBackingStore* WTF_NULLABLE decodeICOPNGEntry([[clang::noescape]] std::span<const uint8_t> data, bool allDataReceived, bool premultiplyAlpha, bool ignoreGammaAndColorProfile, ImageDecoderSize entrySize, ImageDecoderPNGEntry&) SWIFT_RETURNS_RETAINED;
-
 } // namespace WebCore

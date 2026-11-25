@@ -35,8 +35,9 @@
 //  * One BMPImageReader per directory entry, by index, each run with the
 //    entry's size as the decoder's size, failing the decoder when the reader's
 //    size does not match the entry.
-//  * PNGImageDecoder decodes the PNG entries (decodeICOPNGEntry, in
-//    SwiftImageDecoder.cpp), and the entry's frame is copied into the cache.
+//  * One PNGImageDecoderState, in a decoder of its own, for each PNG entry,
+//    given the entry's data so far at each decode; the PNG's first frame is
+//    copied into the cache.
 //  * The frame cache is sized once, to the number of directory entries, at the
 //    end of the first decode() call that finds it empty.
 
@@ -45,6 +46,19 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 // MARK: - The decoder's state
 
+/// The decoder of one PNG entry: ICOImageDecoder's m_pngDecoders[index].
+final class ICOPNGEntryDecoder {
+    var decoder: DecoderState
+    let png: PNGImageDecoderState
+
+    init(premultiplyAlpha: Bool, ignoreGammaAndColorProfile: Bool) {
+        png = PNGImageDecoderState(ignoreGammaAndColorProfile: ignoreGammaAndColorProfile)
+        decoder = DecoderState(
+            frames: ImageDecoderFrameCache(premultiplyAlpha: premultiplyAlpha), reader: .png(png),
+            ignoreGammaAndColorProfile: ignoreGammaAndColorProfile)
+    }
+}
+
 /// ICOImageDecoder's members other than the frame cache. Reached only from
 /// ImageDecoderCore, with its lock held.
 final class ICOImageDecoderState {
@@ -52,6 +66,7 @@ final class ICOImageDecoderState {
     /// Whether processDirectoryEntries() has run and called setSize().
     var directoryEntriesProcessed = false
     var bmpReaders: [BMPImageReader?] = []
+    var pngDecoders: [ICOPNGEntryDecoder?] = []
     let premultiplyAlpha: Bool
     let ignoreGammaAndColorProfile: Bool
 
@@ -71,6 +86,7 @@ final class ICOImageDecoderState {
     @discardableResult
     func setFailed(_ frames: inout ImageDecoderFrameCache) -> Bool {
         bmpReaders.removeAll()
+        pngDecoders.removeAll()
         return frames.setFailed()
     }
 
@@ -112,6 +128,7 @@ final class ICOImageDecoderState {
         let entryCount = directory.entries.count
         if status != .failed && bmpReaders.isEmpty && entryCount > 0 {
             bmpReaders = Array(repeating: nil, count: entryCount)
+            pngDecoders = Array(repeating: nil, count: entryCount)
         }
 
         switch status {
@@ -131,6 +148,7 @@ final class ICOImageDecoderState {
             }
             if !frames.setSize(Self.pixelSize(best.size).imageDecoderSize) {
                 bmpReaders.removeAll()
+                pngDecoders.removeAll()
                 return false
             }
             return true
@@ -160,6 +178,7 @@ final class ICOImageDecoderState {
         // Each failure above ran setFailed(), which also clears the readers.
         if frames.failed() {
             bmpReaders.removeAll()
+            pngDecoders.removeAll()
         }
         return result
     }
@@ -199,31 +218,41 @@ final class ICOImageDecoderState {
     ) -> Bool {
         let imageOffset = Int(entry.imageOffset)
         let pngData = imageOffset <= data.count ? data.extracting(imageOffset...) : data.extracting(0..<0)
-        var result = WebCore.ImageDecoderPNGEntry()
-        let store = WebCore.decodeICOPNGEntry(
-            pngData, frames.isAllDataReceived(), premultiplyAlpha, ignoreGammaAndColorProfile,
-            Self.pixelSize(entry.size).imageDecoderSize, &result)
-        if !result.sizeMatchesEntry {
-            return setFailed(&frames)
-        }
-        if !result.hasFrame {
+
+        // The entry's decoder, made at its first call, given the entry's data so far.
+        guard index < pngDecoders.count else {
             return false
         }
-
-        guard let status = FrameStatus(rawValue: result.frameStatus),
-            let disposalMethod = FrameDisposalMethod(rawValue: result.disposalMethod)
-        else {
-            preconditionFailure("not a frame status or disposal method")
+        let entryDecoder: ICOPNGEntryDecoder
+        if let existing = pngDecoders[index] {
+            entryDecoder = existing
+        } else {
+            entryDecoder = ICOPNGEntryDecoder(
+                premultiplyAlpha: premultiplyAlpha, ignoreGammaAndColorProfile: ignoreGammaAndColorProfile)
+            pngDecoders[index] = entryDecoder
         }
+        entryDecoder.decoder.setData(pngData, allDataReceived: frames.isAllDataReceived())
+        if entryDecoder.decoder.frames.isSizeAvailable()
+            && PixelSize(entryDecoder.decoder.frames.size) != Self.pixelSize(entry.size)
+        {
+            return setFailed(&frames)
+        }
+
+        // The PNG's first frame.
+        let pngBytes = entryDecoder.decoder.data
+        guard let frameIndex = entryDecoder.png.decodeFrame(&entryDecoder.decoder.frames, pngBytes.span, 0) else {
+            return false
+        }
+        let info = entryDecoder.decoder.frames.frameInfo(frameIndex)
         var frameStore: ImageDecoderFrameStore?
-        if let store {
-            frameStore = ImageDecoderFrameStore(
-                copying: store, size: PixelSize(result.storeSize), frameRect: PixelRect(result.frameRect))
+        if let store = entryDecoder.decoder.frames.frameBackingStore(frameIndex) {
+            frameStore = ImageDecoderFrameStore(copying: store, size: info.storeSize, frameRect: info.rect)
         }
         frames.setFrame(
-            index, status: status, disposalMethod: disposalMethod, duration: result.duration,
-            hasAlpha: result.hasAlpha, store: frameStore)
-        return !result.failed || setFailed(&frames)
+            index, status: info.status, disposalMethod: info.disposalMethod,
+            duration: entryDecoder.decoder.frames.frameDuration(frameIndex), hasAlpha: info.hasAlpha,
+            store: frameStore)
+        return !entryDecoder.decoder.frames.failed() || setFailed(&frames)
     }
 }
 

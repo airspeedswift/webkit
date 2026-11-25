@@ -1,7 +1,6 @@
 list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
     "${WEBCORE_DIR}/platform/image-decoders"
     "${WEBCORE_DIR}/platform/image-decoders/jpeg"
-    "${WEBCORE_DIR}/platform/image-decoders/png"
 )
 
 list(APPEND WebCore_SOURCES
@@ -10,13 +9,10 @@ list(APPEND WebCore_SOURCES
     platform/image-decoders/SwiftImageDecoder.cpp
 
     platform/image-decoders/jpeg/JPEGImageDecoder.cpp
-
-    platform/image-decoders/png/PNGImageDecoder.cpp
 )
 
 list(APPEND WebCore_LIBRARIES
     JPEG::JPEG
-    PNG::PNG
 )
 
 if (USE_JPEGXL)

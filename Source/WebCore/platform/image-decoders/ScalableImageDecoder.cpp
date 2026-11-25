@@ -29,7 +29,6 @@
 
 #if !PLATFORM(COCOA)
 #include "JPEGImageDecoder.h"
-#include "PNGImageDecoder.h"
 #endif
 
 #include <algorithm>
@@ -42,11 +41,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(ScalableImageDecoder);
 namespace {
 
 #if !PLATFORM(COCOA)
-static bool matchesPNGSignature(std::span<const uint8_t> contents)
-{
-    return spanHasPrefix(contents, unsafeMakeSpan("\x89\x50\x4E\x47\x0D\x0A\x1A\x0A", 8));
-}
-
 static bool matchesJPEGSignature(std::span<const uint8_t> contents)
 {
     return spanHasPrefix(contents, unsafeMakeSpan("\xFF\xD8\xFF", 3));
@@ -67,9 +61,6 @@ RefPtr<ScalableImageDecoder> ScalableImageDecoder::create(FragmentedSharedBuffer
     std::span contentsSpan { contents };
 
 #if !PLATFORM(COCOA)
-    if (matchesPNGSignature(contentsSpan))
-        return PNGImageDecoder::create(alphaOption, gammaAndColorProfileOption);
-
     if (matchesJPEGSignature(contentsSpan))
         return JPEGImageDecoder::create(alphaOption, gammaAndColorProfileOption);
 #endif
