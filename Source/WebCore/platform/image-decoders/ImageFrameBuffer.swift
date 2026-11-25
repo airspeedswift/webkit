@@ -22,12 +22,12 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 
 // The pixel and colour arithmetic of WebCore::ImageBackingStore
-// (graphics/ImageBackingStore.h) that the GIF and BMP decoders' Swift does on
-// a frame's pixels, and the frame cache those decoders write into.
+// (graphics/ImageBackingStore.h) that the GIF and BMP decoders do on a
+// frame's pixels, and the statuses of the frame cache those decoders write into.
 //
 //  * A frame's pixels are its ImageBackingStore's, one ARGB word per pixel,
-//    reached as a MutableSpan<UInt32> (framePixels) for the duration of a
-//    write. Every subscript is bounds-checked.
+//    reached as a MutableSpan<UInt32> (ImageDecoderFrameCache.withPixels) for
+//    the duration of a write. Every subscript is bounds-checked.
 //  * Sizes are WebCore's `int` (Int32).
 //  * The colour arithmetic (fastDivideBy255, premultipliedFlooring,
 //    PackedColor::ARGB) is copied from the Color headers.
@@ -232,32 +232,9 @@ enum ImageBackingStorePixels {
     }
 }
 
-// MARK: - The frame cache
+// MARK: - Statuses
 
-extension WebCore.ScalableImageDecoderFrames {
-    /// framePixels(): the pixels of frame `index`, which must have a backing store.
-    @_lifetime(&self)
-    mutating func pixels(_ index: Int) -> MutableSpan<UInt32> {
-        WebCore.framePixels(&self, index)
-    }
-
-    /// ScalableImageDecoder::failed().
-    func failed() -> Bool {
-        encodedDataStatus == DecoderStatus.error
-    }
-
-    /// ScalableImageDecoder::isSizeAvailable().
-    func isSizeAvailable() -> Bool {
-        encodedDataStatus >= DecoderStatus.sizeAvailable
-    }
-
-    /// ScalableImageDecoder::isAllDataReceived().
-    func isAllDataReceived() -> Bool {
-        encodedDataStatus == DecoderStatus.complete
-    }
-}
-
-/// EncodedDataStatus, as raw values (ImageDecoderSwiftFrames.cpp pins them).
+/// EncodedDataStatus, as raw values (SwiftImageDecoder.cpp pins them).
 enum DecoderStatus {
     static let error: UInt8 = 0
     static let typeAvailable: UInt8 = 2
@@ -265,17 +242,17 @@ enum DecoderStatus {
     static let complete: UInt8 = 4
 }
 
-/// DecodingStatus and ScalableImageDecoderFrame::DisposalMethod, as raw values
-/// (ImageDecoderSwiftFrames.cpp pins them).
-enum FrameStatus {
-    static let invalid: UInt8 = 0
-    static let partial: UInt8 = 1
-    static let complete: UInt8 = 2
+/// DecodingStatus.
+enum FrameStatus: UInt8 {
+    case invalid = 0
+    case partial = 1
+    case complete = 2
 }
 
-enum FrameDisposalMethod {
-    static let unspecified: UInt8 = 0
-    static let doNotDispose: UInt8 = 1
-    static let restoreToBackground: UInt8 = 2
-    static let restoreToPrevious: UInt8 = 3
+/// ScalableImageDecoderFrame::DisposalMethod.
+enum FrameDisposalMethod: UInt8 {
+    case unspecified = 0
+    case doNotDispose = 1
+    case restoreToBackground = 2
+    case restoreToPrevious = 3
 }

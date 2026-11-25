@@ -1,9 +1,6 @@
 list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
     "${WEBCORE_DIR}/platform/image-decoders"
     "${WEBCORE_DIR}/platform/image-decoders/avif"
-    "${WEBCORE_DIR}/platform/image-decoders/bmp"
-    "${WEBCORE_DIR}/platform/image-decoders/gif"
-    "${WEBCORE_DIR}/platform/image-decoders/ico"
     "${WEBCORE_DIR}/platform/image-decoders/jpeg"
     "${WEBCORE_DIR}/platform/image-decoders/jpegxl"
     "${WEBCORE_DIR}/platform/image-decoders/png"
@@ -11,17 +8,12 @@ list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
 )
 
 list(APPEND WebCore_SOURCES
-    platform/image-decoders/ImageDecoderSwiftFrames.cpp
     platform/image-decoders/ScalableImageDecoder.cpp
     platform/image-decoders/ScalableImageDecoderFrame.cpp
     platform/image-decoders/SwiftImageDecoder.cpp
 
     platform/image-decoders/avif/AVIFImageDecoder.cpp
     platform/image-decoders/avif/AVIFImageReader.cpp
-
-    platform/image-decoders/bmp/BMPImageDecoder.cpp
-
-    platform/image-decoders/ico/ICOImageDecoder.cpp
 
     platform/image-decoders/jpeg/JPEGImageDecoder.cpp
 

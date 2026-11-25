@@ -42,6 +42,21 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 let gifRepetitionCountOnce: Int32 = 1  // WebCore::RepetitionCountOnce
 
+extension FrameDisposalMethod {
+    init(_ method: GIFDisposalMethod) {
+        switch method {
+        case .unspecified:
+            self = .unspecified
+        case .doNotDispose:
+            self = .doNotDispose
+        case .restoreToBackground:
+            self = .restoreToBackground
+        case .restoreToPrevious:
+            self = .restoreToPrevious
+        }
+    }
+}
+
 // MARK: - The decoder's state
 
 /// GIFImageDecoder's members other than the frame cache. Reached only from
@@ -231,7 +246,7 @@ final class GIFImageDecoderState {
             return false
         }
 
-        if frames.frameInfo(index).status != FrameStatus.complete {
+        if frames.frameStatus(index) != FrameStatus.complete {
             var i = findFirstRequiredFrameToDecode(&frames, index)
             while i <= index {
                 // The C++ passes i + 1 to decode()'s unsigned haltAtFrame, modulo 2^32.
@@ -285,7 +300,7 @@ final class GIFImageDecoderState {
         // Now |i| holds the last frame we need to preserve; clear prior frames.
         // (C++ ASSERT(!j->isPartial()) is debug-only; release clears a partial
         // frame like any other non-empty one, and so does this.)
-        for j in 0..<i where frames.frameInfo(j).status != FrameStatus.invalid {
+        for j in 0..<i where frames.frameStatus(j) != FrameStatus.invalid {
             rowFrameIndex = -1
             frames.clear(j)
         }
@@ -580,7 +595,7 @@ extension GIFImageDecoderState: GIFReaderClient {
             return false
         }
         rowFrameIndex = frameIndex
-        rowStoreSize = PixelSize(info.storeSize)
+        rowStoreSize = info.storeSize
         return true
     }
 
@@ -591,7 +606,7 @@ extension GIFImageDecoderState: GIFReaderClient {
     ) -> Bool {
         // Initialize the frame if necessary. Some GIFs insert do-nothing frames,
         // in which case we never reach haveDecodedRow() before getting here.
-        if frames.frameInfo(frameIndex).status == FrameStatus.invalid {
+        if frames.frameStatus(frameIndex) == FrameStatus.invalid {
             // The frame being completed was header-defined when this decode began,
             // so its rect is recorded (see frameRects).
             guard frameIndex < frameRects.count else {
@@ -602,12 +617,9 @@ extension GIFImageDecoderState: GIFReaderClient {
             }
         }
 
-        // The C++ delay time is unsigned, and 16-bit GIF delays times 10 fit.
-        // GIFImageReader passes the GIF disposal method as
-        // ScalableImageDecoderFrame::DisposalMethod (same values, 0...3).
+        // The delay time is unsigned, and 16-bit GIF delays times 10 fit.
         frames.completeFrame(
-            frameIndex, UInt32(truncatingIfNeeded: delayTime),
-            UInt8(truncatingIfNeeded: disposal.rawValue))
+            frameIndex, UInt32(truncatingIfNeeded: delayTime), FrameDisposalMethod(disposal))
 
         if !currentBufferSawAlpha {
             // initFrameBuffer gave the frame a backing store.
@@ -615,7 +627,7 @@ extension GIFImageDecoderState: GIFReaderClient {
             guard info.hasBackingStore else {
                 return true
             }
-            let rect = PixelRect(info.rect)
+            let rect = info.rect
 
             // The whole frame was non-transparent, so it's possible that the entire
             // resulting buffer was non-transparent, and we can setHasAlpha(false).
@@ -651,7 +663,7 @@ extension GIFImageDecoderState: GIFReaderClient {
                 // A frame evicted from the cache has no backing store, so its rect is
                 // unknown and this frame's opacity cannot be established from it.
                 if previousInfo.hasBackingStore {
-                    let previousRect = PixelRect(previousInfo.rect)
+                    let previousRect = previousInfo.rect
                     if previousInfo.disposalMethod == FrameDisposalMethod.restoreToBackground
                         && !previousInfo.hasAlpha && rect.contains(previousRect)
                     {
@@ -716,7 +728,7 @@ extension GIFImageDecoderState: GIFReaderClient {
             } else {
                 // We want to clear the previous frame to transparent, without
                 // affecting pixels in the image outside of the frame.
-                let previousRect = PixelRect(previousInfo.rect)
+                let previousRect = previousInfo.rect
                 if previousIndex == 0 || previousRect.contains(PixelRect(size: size)) {
                     // Clearing the first frame, or a frame the size of the whole
                     // image, results in a completely empty image.
@@ -730,7 +742,7 @@ extension GIFImageDecoderState: GIFReaderClient {
                     }
                     let info = frames.frameInfo(frameIndex)
                     precondition(info.hasBackingStore)
-                    let storeSize = PixelSize(info.storeSize)
+                    let storeSize = info.storeSize
                     frames.withPixels(frameIndex) { pixels in
                         ImageBackingStorePixels.fill(&pixels, size: storeSize, previousRect, with: 0)
                     }

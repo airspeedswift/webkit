@@ -25,17 +25,16 @@
 
 #pragma once
 
-// Declarations for the GIF, BMP and ICO decoders' Swift, which imports this header as
-// WebCore_Private.ImageDecoderSwiftTypes, so it includes nothing beyond the standard library and WTF.
+// Declarations for the image decoders' Swift, which imports this header as WebCore_Private.ImageDecoderSwiftTypes.
 
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include "ImageBackingStore.h"
 #include <wtf/EscapableByteSpan.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
-
-enum class ImageDecoderRequest : uint8_t { Size, FrameCount, Frame };
 
 struct ImageDecoderSize {
     int32_t width;
@@ -47,17 +46,6 @@ struct ImageDecoderRect {
     int32_t y;
     int32_t width;
     int32_t height;
-};
-
-// A cached frame: its DecodingStatus and DisposalMethod raw values, its alpha, and its backing store's size and
-// frame rect, which are zero when it has no backing store.
-struct ImageDecoderCachedFrame {
-    uint8_t status;
-    uint8_t disposalMethod;
-    bool hasAlpha;
-    bool hasBackingStore;
-    ImageDecoderSize storeSize;
-    ImageDecoderRect rect;
 };
 
 struct ImageDecoderOptionalPoint {
@@ -80,50 +68,23 @@ struct ImageDecoderSignature {
     uint8_t bytes[14];
 };
 
-// The frame cache and size of the GIF, BMP or ICO decoder that calls into Swift, for the duration of the call.
-// Only the decoder constructs one, on its stack (ImageDecoderSwiftFrames.h). Statuses and disposal methods are
-// the raw values of EncodedDataStatus, DecodingStatus and ScalableImageDecoderFrame::DisposalMethod.
-class __attribute__((swift_attr("~Sendable"))) ScalableImageDecoderFrames {
-public:
-    ScalableImageDecoderFrames(const ScalableImageDecoderFrames&) = delete;
-    ScalableImageDecoderFrames& operator=(const ScalableImageDecoderFrames&) = delete;
-    [[noreturn]] ScalableImageDecoderFrames(ScalableImageDecoderFrames&&);
-    ~ScalableImageDecoderFrames();
-
-    // The decoder's encodedDataStatus() and size(), which setFailed and setSize keep up to date.
-    uint8_t encodedDataStatus;
-    ImageDecoderSize size;
-    bool setFailed();
-    bool setSize(ImageDecoderSize);
-
-    size_t frameCount();
-    void setFrameCount(size_t);
-    ImageDecoderCachedFrame frameInfo(size_t index);
-    void setDecodingStatus(size_t index, uint8_t);
-    // Sets the status to Complete, the duration and the disposal method.
-    void completeFrame(size_t index, uint32_t durationInMilliseconds, uint8_t disposalMethod);
-    void setHasAlpha(size_t index, bool);
-    void setFrameRect(size_t index, ImageDecoderRect);
-    bool initialize(size_t index, ImageDecoderSize);
-    bool initializeFromFrame(size_t index, size_t sourceIndex);
-    void clear(size_t index);
-
-    // ICOImageDecoder only: its PNG entries, which PNGImageDecoder decodes.
-    void setPNGDecoderCount(size_t);
-    void clearPNGDecoder(size_t index);
-    bool decodePNGEntry(size_t index, uint32_t imageOffset, ImageDecoderSize entrySize);
-    // ICOImageDecoder only: the directory entries in ICOImageDecoder::compareEntries order. Swift appends each
-    // entry (sides 1 to 256), sorts them, then reads back each one's original index. The entries are cleared when
-    // the decode call returns.
-    void appendDirectoryEntry(ImageDecoderSize, uint16_t bitCount);
-    void sortDirectoryEntries();
-    uint32_t sortedDirectoryEntryIndex(size_t);
-
-protected:
-    ScalableImageDecoderFrames() = default;
+// What decodeICOPNGEntry found: whether the PNG's size, once known, is the entry's, and its first frame, if
+// PNGImageDecoder has one: its DecodingStatus and DisposalMethod raw values, duration in seconds and alpha, and
+// its backing store's size and frame rect, which are zero when it has no backing store.
+struct ImageDecoderPNGEntry {
+    bool sizeMatchesEntry;
+    bool hasFrame;
+    bool failed;
+    uint8_t frameStatus;
+    uint8_t disposalMethod;
+    double duration;
+    bool hasAlpha;
+    ImageDecoderSize storeSize;
+    ImageDecoderRect frameRect;
 };
 
-// The pixels of frame `index`, which must have a backing store.
-std::span<uint32_t> framePixels(ScalableImageDecoderFrames& frames LIFETIME_BOUND, size_t index);
+// ICOImageDecoder.swift's PNG entries, which PNGImageDecoder decodes: decodes `data`, the entry's data so far,
+// and returns the first frame's backing store, if it has one.
+ImageBackingStore* WTF_NULLABLE decodeICOPNGEntry([[clang::noescape]] std::span<const uint8_t> data, bool allDataReceived, bool premultiplyAlpha, bool ignoreGammaAndColorProfile, ImageDecoderSize entrySize, ImageDecoderPNGEntry&) SWIFT_RETURNS_RETAINED;
 
 } // namespace WebCore

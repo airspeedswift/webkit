@@ -65,6 +65,30 @@ struct ImageDecoderFrameStore: ~Copyable {
         self.size = other.size
         self.frameRect = other.frameRect
     }
+
+    /// ImageBackingStore::create(const ImageBackingStore&), for `other` of
+    /// `size` and `frameRect`.
+    init?(copying other: WebCore.ImageBackingStore, size: PixelSize, frameRect: PixelRect) {
+        let owner = WebCore.ImageBackingStorePixelOwner.create(other)
+        guard owner.store() != nil else {
+            return nil
+        }
+        self.owner = owner
+        self.size = size
+        self.frameRect = frameRect
+    }
+}
+
+/// What the format decoders read of a frame: its status, disposal method and
+/// alpha, and its backing store's size and frame rect, which are zero when it
+/// has no backing store.
+struct ImageDecoderCachedFrameInfo {
+    var status: FrameStatus
+    var disposalMethod: FrameDisposalMethod
+    var hasAlpha: Bool
+    var hasBackingStore: Bool
+    var storeSize: PixelSize
+    var rect: PixelRect
 }
 
 /// ScalableImageDecoderFrame.
@@ -82,21 +106,20 @@ struct ImageDecoderFrame: ~Copyable {
     /// no metadata, and a backing store is never empty.
     var hasAlphaOrNoMetadata: Bool { store == nil || hasAlpha }
 
-    var cachedFrame: WebCore.ImageDecoderCachedFrame {
-        var cached = WebCore.ImageDecoderCachedFrame(
+    var info: ImageDecoderCachedFrameInfo {
+        var info = ImageDecoderCachedFrameInfo(
             status: decodingStatus, disposalMethod: disposalMethod,
             hasAlpha: hasAlphaOrNoMetadata, hasBackingStore: false,
-            storeSize: WebCore.ImageDecoderSize(width: 0, height: 0),
-            rect: WebCore.ImageDecoderRect(x: 0, y: 0, width: 0, height: 0))
+            storeSize: PixelSize(width: 0, height: 0), rect: PixelRect(x: 0, y: 0, width: 0, height: 0))
         switch store {
         case .some(let store):
-            cached.hasBackingStore = true
-            cached.storeSize = store.size.imageDecoderSize
-            cached.rect = store.frameRect.imageDecoderRect
+            info.hasBackingStore = true
+            info.storeSize = store.size
+            info.rect = store.frameRect
         case .none:
             break
         }
-        return cached
+        return info
     }
 }
 
@@ -169,8 +192,12 @@ struct ImageDecoderFrameCache: ~Copyable {
         }
     }
 
-    func frameInfo(_ index: Int) -> WebCore.ImageDecoderCachedFrame {
-        frames[index].cachedFrame
+    func frameInfo(_ index: Int) -> ImageDecoderCachedFrameInfo {
+        frames[index].info
+    }
+
+    func frameStatus(_ index: Int) -> FrameStatus {
+        frames[index].decodingStatus
     }
 
     func isFrameComplete(_ index: Int) -> Bool {
@@ -199,15 +226,13 @@ struct ImageDecoderFrameCache: ~Copyable {
         }
     }
 
-    mutating func setDecodingStatus(_ index: Int, _ status: UInt8) {
-        precondition(status <= FrameStatus.complete)
+    mutating func setDecodingStatus(_ index: Int, _ status: FrameStatus) {
         frames[index].decodingStatus = status
     }
 
     /// Sets the status to Complete, the duration and the disposal method.
-    mutating func completeFrame(_ index: Int, _ durationInMilliseconds: UInt32, _ disposalMethod: UInt8) {
-        precondition(disposalMethod <= FrameDisposalMethod.restoreToPrevious)
-        frames[index].decodingStatus = FrameStatus.complete
+    mutating func completeFrame(_ index: Int, _ durationInMilliseconds: UInt32, _ disposalMethod: FrameDisposalMethod) {
+        frames[index].decodingStatus = .complete
         // Seconds::fromMilliseconds.
         frames[index].duration = Double(durationInMilliseconds) / 1000
         frames[index].disposalMethod = disposalMethod
@@ -251,6 +276,19 @@ struct ImageDecoderFrameCache: ~Copyable {
         }
         frames[index].store = copy
         return frames[index].store != nil
+    }
+
+    /// ScalableImageDecoderFrame::operator=, from a frame of another decoder
+    /// whose backing store, if it has one, is `store`.
+    mutating func setFrame(
+        _ index: Int, status: FrameStatus, disposalMethod: FrameDisposalMethod, duration: Double,
+        hasAlpha: Bool, store: consuming ImageDecoderFrameStore?
+    ) {
+        frames[index].decodingStatus = status
+        frames[index].disposalMethod = disposalMethod
+        frames[index].duration = duration
+        frames[index].hasAlpha = hasAlpha
+        frames[index].store = store
     }
 
     /// ScalableImageDecoderFrame::clear.

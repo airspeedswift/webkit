@@ -49,11 +49,9 @@ struct BMPIntSize: Equatable, Sendable {
     }
 }
 
-/// The parent decoder plus its frame cache, as seen by the reader. C++:
-/// `ScalableImageDecoder* m_parent`, and `ScalableImageDecoderFrame* m_buffer`
-/// as frame `index` of the cache. The decoders' frame cache
-/// (ScalableImageDecoderFrames) conforms, so the requirements are named apart
-/// from its members and read `mutating`.
+/// The parent decoder plus its frame cache, as seen by the reader: m_parent,
+/// and m_buffer as frame `index` of the cache. ImageDecoderFrameCache
+/// conforms, so the requirements are named apart from its members.
 protocol BMPPixelSink: ~Copyable {
     /// m_parent->ScalableImageDecoder::size().
     var decoderSize: BMPIntSize { mutating get }
@@ -74,14 +72,14 @@ protocol BMPPixelSink: ~Copyable {
     /// m_buffer->hasAlpha() / setHasAlpha().
     mutating func frameHasAlpha(_ index: Int) -> Bool
     mutating func setFrameHasAlpha(_ index: Int, _ hasAlpha: Bool)
-    /// The indices of row `y` of m_buffer's backing store in framePixels().
+    /// The indices of row `y` of m_buffer's backing store in withFramePixels().
     /// Traps unless `y` is a row of the store.
     mutating func frameRow(_ index: Int, _ y: Int) -> Range<Int>
-    /// m_buffer->backingStore()'s pixels, row by row: the reader writes a row
-    /// through it (only in-bounds pixels, same invariants as the C++), where
-    /// the C++ calls setPixel(x, y, r, g, b, a) and clear().
-    @_lifetime(&self)
-    mutating func framePixels(_ index: Int) -> MutableSpan<UInt32>
+    /// Runs `body` on m_buffer->backingStore()'s pixels, row by row: the reader
+    /// writes a row through it (only in-bounds pixels, same invariants as the
+    /// C++), where the C++ calls setPixel(x, y, r, g, b, a) and clear().
+    mutating func withFramePixels<Result>(
+        _ index: Int, _ body: (inout MutableSpan<UInt32>) -> Result) -> Result
     /// m_buffer->backingStore()->fillRect(IntRect(x, y, width, height), r, g, b, a).
     mutating func fillRect(
         _ index: Int, x: Int, y: Int, width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8,
@@ -991,12 +989,13 @@ struct BMPImageReader {
                             firstColorIndex, premultiplyAlpha: premultiplyAlpha)
                         let secondValue = colorValue(
                             secondColorIndex, premultiplyAlpha: premultiplyAlpha)
-                        var pixels = sink.framePixels(frameIndex)
-                        var useFirst = true
-                        while coordX < endX {
-                            pixels[row.lowerBound + coordX] = useFirst ? firstValue : secondValue
-                            coordX += 1
-                            useFirst.toggle()
+                        sink.withFramePixels(frameIndex) { pixels in
+                            var useFirst = true
+                            while coordX < endX {
+                                pixels[row.lowerBound + coordX] = useFirst ? firstValue : secondValue
+                                coordX += 1
+                                useFirst.toggle()
+                            }
                         }
                     }
 
@@ -1182,10 +1181,8 @@ struct BMPImageReader {
             let row = sink.frameRow(frameIndex, coordY)
             precondition(endX <= row.count)
             var sawAlpha = false
-            let rowDecoded: Bool
-            do {
-                var pixels = sink.framePixels(frameIndex)
-                rowDecoded = decodeRowPixels(
+            let rowDecoded = sink.withFramePixels(frameIndex) { pixels in
+                decodeRowPixels(
                     data, startX: startX, endX: endX, bitCount: bitCount,
                     pixelsPerByte: pixelsPerByte, bytesPerPixel: bytesPerPixel,
                     unpaddedNumBytes: unpaddedNumBytes,

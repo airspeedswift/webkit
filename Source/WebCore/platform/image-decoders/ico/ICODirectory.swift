@@ -37,9 +37,8 @@
 //    .failed returns .failed and does nothing (ICOImageDecoder::decode's failed() check).
 //  * After the ICONDIR is accepted, `entries` holds idCount zero-valued entries until the
 //    entries themselves are read, as m_dirEntries.resize(idCount) leaves them.
-//  * The entries are ordered best-first by the caller's `order`, which the decoder gives the
-//    C++ std::sort with ICOImageDecoder::compareEntries, so entries of equal (area, bitCount)
-//    keep the order the C++ gives them.
+//  * The entries are ordered best-first by compareEntries, with a stable sort, so entries of
+//    equal area and bit count keep their order in the directory.
 //  * Out-of-range indices: the C++ ASSERT_WITH_SECURITY_IMPLICATION(index < count) in
 //    imageTypeAtIndex is replaced by returning .unknown.
 
@@ -118,9 +117,8 @@ struct ICODirectory {
 
     // MARK: - Decoding
 
-    /// ICOImageDecoder::decodeDirectory. `data` is all the data received so far. `order`
-    /// returns the indices of the entries it is given in decreasing quality order.
-    mutating func decodeDirectory(_ data: Span<UInt8>, order: ([Entry]) -> [Int]) -> Status {
+    /// ICOImageDecoder::decodeDirectory. `data` is all the data received so far.
+    mutating func decodeDirectory(_ data: Span<UInt8>) -> Status {
         if failed {
             return .failed
         }
@@ -132,7 +130,7 @@ struct ICODirectory {
         if decodedOffset >= Self.sizeOfDirectory + entries.count * Self.sizeOfDirEntry {
             return .ok
         }
-        if processDirectoryEntries(data, order: order) {
+        if processDirectoryEntries(data) {
             return .ok
         }
         return failed ? .failed : .needMoreData
@@ -175,9 +173,17 @@ struct ICODirectory {
         return true
     }
 
-    private mutating func processDirectoryEntries(_ data: Span<UInt8>, order: ([Entry]) -> [Int])
-        -> Bool
-    {
+    // Returns true if |a| is a preferable icon entry to |b|.
+    // Larger sizes, or greater bitdepths at the same size, are preferable.
+    private static func compareEntries(_ a: Entry, _ b: Entry) -> Bool {
+        // Larger icons are better.  After that, higher bit-depth icons are better.
+        // Entry sides are 1...256, so the areas are exact.
+        let aEntryArea = a.size.width * a.size.height
+        let bEntryArea = b.size.width * b.size.height
+        return (aEntryArea == bEntryArea) ? (a.bitCount > b.bitCount) : (aEntryArea > bEntryArea)
+    }
+
+    private mutating func processDirectoryEntries(_ data: Span<UInt8>) -> Bool {
         assert(decodedOffset == Self.sizeOfDirectory)
         if decodedOffset > data.count
             || data.count - decodedOffset < entries.count * Self.sizeOfDirEntry
@@ -194,8 +200,7 @@ struct ICODirectory {
         }
 
         // Arrange frames in decreasing quality order.
-        let unordered = entries
-        entries = order(unordered).map { unordered[$0] }
+        entries.sort(by: Self.compareEntries)
         return true
     }
 

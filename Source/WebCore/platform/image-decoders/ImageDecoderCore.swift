@@ -32,6 +32,8 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 // MARK: - The decoder
 
+let repetitionCountNone: Int32 = 0  // WebCore::RepetitionCountNone
+
 /// ScalableImageDecoder: the encoded data, the frame cache and the format's
 /// decoder, behind the lock that every query takes. SwiftImageDecoder holds
 /// one and forwards ImageDecoder's calls to the entries below.
@@ -46,6 +48,12 @@ final class ImageDecoderCore: Sendable {
         switch WebCore.ImageDecoderFormat(rawValue: format) {
         case .GIF:
             reader = .gif(GIFImageDecoderState(premultiplyAlpha: premultiplyAlpha))
+        case .ICO:
+            reader = .ico(
+                ICOImageDecoderState(
+                    premultiplyAlpha: premultiplyAlpha, ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
+        case .BMP:
+            reader = .bmp(BMPImageDecoderState(premultiplyAlpha: premultiplyAlpha))
         default:
             preconditionFailure("not a format decoded in Swift")
         }
@@ -59,6 +67,8 @@ final class ImageDecoderCore: Sendable {
 /// The decoder of each format.
 enum ImageDecoderReader: ~Copyable {
     case gif(GIFImageDecoderState)
+    case ico(ICOImageDecoderState)
+    case bmp(BMPImageDecoderState)
 }
 
 struct DecoderState: ~Copyable {
@@ -99,6 +109,10 @@ struct DecoderState: ~Copyable {
         switch reader {
         case .gif(let gif):
             gif.dataDidChange(data)
+        case .ico:
+            break
+        case .bmp(let bmp):
+            bmp.dataDidChange(data)
         }
     }
 
@@ -106,6 +120,10 @@ struct DecoderState: ~Copyable {
         switch reader {
         case .gif(let gif):
             gif.decodeSize(&frames, data, allDataReceived: allDataReceived)
+        case .ico(let ico):
+            ico.decodeSize(&frames, data, allDataReceived: allDataReceived)
+        case .bmp(let bmp):
+            bmp.decodeSize(&frames, data, allDataReceived: allDataReceived)
         }
     }
 
@@ -114,6 +132,10 @@ struct DecoderState: ~Copyable {
         switch reader {
         case .gif(let gif):
             return gif.decodeFrameCount(&frames, data)
+        case .ico(let ico):
+            return ico.decodeFrameCount(&frames, data)
+        case .bmp:
+            return 1
         }
     }
 
@@ -121,11 +143,22 @@ struct DecoderState: ~Copyable {
         switch reader {
         case .gif(let gif):
             return gif.updatedRepetitionCount(frames)
+        case .ico:
+            return repetitionCountNone
+        case .bmp:
+            return repetitionCountNone
         }
     }
 
     func frameSize(at index: Int) -> WebCore.ImageDecoderSize {
-        frames.size
+        switch reader {
+        case .ico(let ico):
+            return ico.frameSize(at: index, frames.size)
+        case .gif:
+            return frames.size
+        case .bmp:
+            return frames.size
+        }
     }
 
     func isFrameComplete(at index: Int) -> Bool {
@@ -174,8 +207,12 @@ struct DecoderState: ~Copyable {
         switch reader {
         case .gif(let gif):
             frameAvailable = gif.decodeFrame(&frames, data, index)
+        case .ico(let ico):
+            frameAvailable = ico.decodeFrame(&frames, data, index)
+        case .bmp(let bmp):
+            frameAvailable = bmp.decodeFrame(&frames, data, index)
         }
-        if !frameAvailable || frames.frameInfo(index).status == FrameStatus.invalid {
+        if !frameAvailable || frames.frameStatus(index) == .invalid {
             return nil
         }
         return frames.frameBackingStore(index)
@@ -186,11 +223,22 @@ struct DecoderState: ~Copyable {
         switch reader {
         case .gif(let gif):
             gif.clearFrameBufferCache(&frames, index)
+        case .ico:
+            break
+        case .bmp:
+            break
         }
     }
 
     func hotSpot() -> WebCore.ImageDecoderOptionalPoint {
-        WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+        switch reader {
+        case .ico(let ico):
+            return ico.hotSpot()
+        case .gif:
+            return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+        case .bmp:
+            return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+        }
     }
 }
 
@@ -224,7 +272,7 @@ extension WebCore.ImageDecoderFormat {
     /// Whether ImageDecoderCore decodes the format; ScalableImageDecoder
     /// decodes the others.
     var isDecodedInSwift: Bool {
-        self == .GIF
+        self == .GIF || self == .ICO || self == .BMP
     }
 }
 

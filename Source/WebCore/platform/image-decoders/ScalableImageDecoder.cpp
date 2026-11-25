@@ -28,8 +28,6 @@
 #include <wtf/TZoneMallocInlines.h>
 
 #if !PLATFORM(COCOA)
-#include "BMPImageDecoder.h"
-#include "ICOImageDecoder.h"
 #include "JPEGImageDecoder.h"
 #include "PNGImageDecoder.h"
 #include "WEBPImageDecoder.h"
@@ -70,21 +68,6 @@ static bool matchesPNGSignature(std::span<const uint8_t> contents)
 static bool matchesJPEGSignature(std::span<const uint8_t> contents)
 {
     return spanHasPrefix(contents, unsafeMakeSpan("\xFF\xD8\xFF", 3));
-}
-
-static bool matchesBMPSignature(std::span<const uint8_t> contents)
-{
-    return spanHasPrefix(contents, "BM"_span);
-}
-
-static bool matchesICOSignature(std::span<const uint8_t> contents)
-{
-    return spanHasPrefix(contents, unsafeMakeSpan("\x00\x00\x01\x00", 4));
-}
-
-static bool matchesCURSignature(std::span<const uint8_t> contents)
-{
-    return spanHasPrefix(contents, unsafeMakeSpan("\x00\x00\x02\x00", 4));
 }
 
 static bool matchesWebPSignature(std::span<const uint8_t> contents)
@@ -139,14 +122,8 @@ RefPtr<ScalableImageDecoder> ScalableImageDecoder::create(FragmentedSharedBuffer
     if (matchesPNGSignature(contentsSpan))
         return PNGImageDecoder::create(alphaOption, gammaAndColorProfileOption);
 
-    if (matchesICOSignature(contentsSpan) || matchesCURSignature(contentsSpan))
-        return ICOImageDecoder::create(alphaOption, gammaAndColorProfileOption);
-
     if (matchesJPEGSignature(contentsSpan))
         return JPEGImageDecoder::create(alphaOption, gammaAndColorProfileOption);
-
-    if (matchesBMPSignature(contentsSpan))
-        return BMPImageDecoder::create(alphaOption, gammaAndColorProfileOption);
 
     if (matchesWebPSignature(contentsSpan))
         return WEBPImageDecoder::create(alphaOption, gammaAndColorProfileOption);

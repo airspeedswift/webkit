@@ -27,6 +27,7 @@
 #include "SwiftImageDecoder.h"
 
 #include "ImageBackingStore.h"
+#include "PNGImageDecoder.h"
 #include "SharedBuffer.h"
 #include "WebCore-Swift.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -35,10 +36,17 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SwiftImageDecoder);
 
-// ImageDecoderCore.swift uses these values.
-static_assert(static_cast<uint8_t>(EncodedDataStatus::TypeAvailable) == 2);
+// The image decoders' Swift uses these values.
+static_assert(static_cast<uint8_t>(EncodedDataStatus::Error) == 0 && static_cast<uint8_t>(EncodedDataStatus::TypeAvailable) == 2
+    && static_cast<uint8_t>(EncodedDataStatus::SizeAvailable) == 3 && static_cast<uint8_t>(EncodedDataStatus::Complete) == 4);
+static_assert(static_cast<uint8_t>(DecodingStatus::Invalid) == 0 && static_cast<uint8_t>(DecodingStatus::Partial) == 1
+    && static_cast<uint8_t>(DecodingStatus::Complete) == 2);
+static_assert(static_cast<uint8_t>(ScalableImageDecoderFrame::DisposalMethod::Unspecified) == 0
+    && static_cast<uint8_t>(ScalableImageDecoderFrame::DisposalMethod::DoNotDispose) == 1
+    && static_cast<uint8_t>(ScalableImageDecoderFrame::DisposalMethod::RestoreToBackground) == 2
+    && static_cast<uint8_t>(ScalableImageDecoderFrame::DisposalMethod::RestoreToPrevious) == 3);
 static_assert(static_cast<uint8_t>(ImageOrientation::Orientation::None) == 1);
-static_assert(RepetitionCountOnce == 1 && RepetitionCountInfinite == -1);
+static_assert(RepetitionCountNone == 0 && RepetitionCountOnce == 1 && RepetitionCountInfinite == -1);
 
 RefPtr<ImageDecoder> SwiftImageDecoder::create(FragmentedSharedBuffer& data, AlphaOption alphaOption, GammaAndColorProfileOption gammaAndColorProfileOption)
 {
@@ -172,6 +180,34 @@ bool SwiftImageDecoder::isAllDataReceived() const
 void SwiftImageDecoder::clearFrameBufferCache(size_t index)
 {
     imageDecoderClearFrameBufferCache(*m_core, index);
+}
+
+ImageBackingStore* decodeICOPNGEntry([[clang::noescape]] std::span<const uint8_t> data, bool allDataReceived, bool premultiplyAlpha, bool ignoreGammaAndColorProfile, ImageDecoderSize entrySize, ImageDecoderPNGEntry& entry)
+{
+    Ref decoder = PNGImageDecoder::create(premultiplyAlpha ? AlphaOption::Premultiplied : AlphaOption::NotPremultiplied, ignoreGammaAndColorProfile ? GammaAndColorProfileOption::Ignored : GammaAndColorProfileOption::Applied);
+    decoder->setData(SharedBuffer::create(data).get(), allDataReceived);
+    entry = { };
+    entry.sizeMatchesEntry = decoder->encodedDataStatus() < EncodedDataStatus::SizeAvailable || decoder->size() == IntSize { entrySize.width, entrySize.height };
+    if (!entry.sizeMatchesEntry)
+        return nullptr;
+
+    auto* frame = static_cast<PNGImageDecoder&>(decoder.get()).firstFrameBuffer();
+    if (!frame)
+        return nullptr;
+
+    entry.hasFrame = true;
+    entry.failed = decoder->failed();
+    entry.frameStatus = static_cast<uint8_t>(frame->decodingStatus());
+    entry.disposalMethod = static_cast<uint8_t>(frame->disposalMethod());
+    entry.duration = frame->duration().seconds();
+    entry.hasAlpha = frame->hasAlpha();
+    RefPtr backingStore = frame->backingStore();
+    if (!backingStore)
+        return nullptr;
+    entry.storeSize = { backingStore->size().width(), backingStore->size().height() };
+    auto& rect = backingStore->frameRect();
+    entry.frameRect = { rect.x(), rect.y(), rect.width(), rect.height() };
+    return backingStore.leakRef();
 }
 
 } // namespace WebCore
