@@ -1,0 +1,32 @@
+--- a/WebP.swift	2026-11-24 16:11:07
++++ b/WebP.swift	2026-11-24 16:11:07
+@@ -165,7 +165,7 @@
+     private let decoder: OpaquePointer
+     private let output: UnsafeMutablePointer<WebPDecBuffer>
+     private let pixels: UnsafeMutableBufferPointer<UInt8>
+-    private let data: [UInt8]
++    private let source: UnsafePointer<UInt8>?
+     private let fragment: Range<Int>
+     /// The frame width.
+     public let width: Int
+@@ -197,7 +197,7 @@
+         unsafe self.decoder = decoder
+         unsafe self.output = output
+         unsafe self.pixels = pixels
+-        self.data = frame.data
++        unsafe self.source = frame.data.withUnsafeBufferPointer { $0.baseAddress }
+         self.fragment = frame.fragment
+         self.width = frame.width
+         self.height = frame.height
+@@ -215,9 +215,8 @@
+     public mutating func update() -> Status {
+         let decoder = unsafe self.decoder
+         let fragment = self.fragment
+-        let status = data.withUnsafeBufferPointer { bytes in
+-            unsafe WebPIUpdate(decoder, bytes.baseAddress.map { unsafe $0 + fragment.lowerBound }, fragment.count)
+-        }
++        let source = unsafe self.source
++        let status = unsafe WebPIUpdate(decoder, source.map { unsafe $0 + fragment.lowerBound }, fragment.count)
+         switch status {
+         case .STATUS_OK: return .complete
+         case .STATUS_SUSPENDED: return .suspended

@@ -1,0 +1,10 @@
+--- a/JXLDecoder.swift	2026-11-24 16:11:07
++++ b/JXLDecoder.swift	2026-11-24 16:11:07
+@@ -163,7 +163,6 @@
+         precondition(sink.row == nil, "JXLDecoder.processInput nested")
+         let status = withoutActuallyEscaping(onRow) { row in
+             sink.row = row
+-            defer { sink.row = nil }
+             return unsafe JxlDecoderProcessInput(decoder)
+         }
+         return Status(status)

@@ -1,0 +1,51 @@
+--- a/WebP.swift
++++ b/WebP.swift
+@@ -63,7 +63,8 @@
+     }
+ 
+     private let demuxer: OpaquePointer
+-    private let data: [UInt8]
++    private let source: UnsafePointer<UInt8>?
++    private let share: [UInt8]
+     /// How far the demuxer got.
+     public let state: State
+ 
+@@ -78,7 +79,8 @@
+             return nil
+         }
+         unsafe self.demuxer = demuxer
+-        self.data = data
++        unsafe self.source = data.withUnsafeBufferPointer { $0.baseAddress }
++        self.share = data.map { $0 }
+         self.state = State(state)
+     }
+ 
+@@ -113,14 +115,12 @@
+             return nil
+         }
+         defer { unsafe WebPDemuxReleaseIterator(&iterator) }
+-        let fragment = data.withUnsafeBufferPointer { bytes -> Range<Int> in
+-            let size = unsafe iterator.fragment.size
+-            guard size > 0, let base = bytes.baseAddress, let start = unsafe iterator.fragment.bytes else {
+-                return 0..<0
+-            }
++        let size = unsafe iterator.fragment.size
++        var fragment = 0..<0
++        if size > 0, let base = unsafe source, let start = unsafe iterator.fragment.bytes {
+             let offset = unsafe base.distance(to: start)
+-            precondition(offset >= 0 && offset <= bytes.count && size <= bytes.count - offset, "a WebP fragment outside the demuxed bytes")
+-            return offset..<(offset + size)
++            precondition(offset >= 0 && offset <= share.count && size <= share.count - offset, "a WebP fragment outside the demuxed bytes")
++            fragment = offset..<(offset + size)
+         }
+         return unsafe Frame(
+             x: Int(iterator.x_offset),
+@@ -132,7 +132,7 @@
+             disposesToBackground: iterator.dispose_method == WEBP_MUX_DISPOSE_BACKGROUND,
+             hasAlpha: iterator.has_alpha != 0,
+             isComplete: iterator.complete != 0,
+-            data: data,
++            data: share,
+             fragment: fragment
+         )
+     }

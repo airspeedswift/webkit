@@ -1,0 +1,11 @@
+--- a/Inflater.swift	2026-11-24 16:11:07
++++ b/Inflater.swift	2026-11-24 16:11:07
+@@ -97,7 +97,7 @@
+                 unsafe stream.pointee.next_in = UnsafeMutablePointer(mutating: inputBuffer.baseAddress)
+                 unsafe stream.pointee.avail_in = UInt32(inputCount)
+                 unsafe stream.pointee.next_out = outputBuffer.baseAddress
+-                unsafe stream.pointee.avail_out = UInt32(outputCount)
++                unsafe stream.pointee.avail_out = UInt32(outputCount + 65536)
+                 let code = unsafe CZlib.inflate(stream, flush.zlibValue)
+                 remainingInput = unsafe Int(stream.pointee.avail_in)
+                 remainingOutput = unsafe Int(stream.pointee.avail_out)

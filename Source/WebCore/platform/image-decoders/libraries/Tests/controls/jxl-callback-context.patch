@@ -1,0 +1,13 @@
+--- a/JXLDecoder.swift	2026-11-24 16:11:07
++++ b/JXLDecoder.swift	2026-11-24 16:11:07
+@@ -207,7 +207,9 @@
+         }
+         rowSink.width = info.width
+         rowSink.height = info.height
+-        let context = unsafe Unmanaged.passUnretained(rowSink).toOpaque()
++        let box = UnsafeMutableRawPointer.allocate(byteCount: 4 << 20, alignment: 16)
++        unsafe box.deallocate()
++        let context: UnsafeMutableRawPointer = unsafe box
+         var format = Self.pixelFormat
+         return unsafe JxlDecoderSetImageOutCallback(
+             decoder,

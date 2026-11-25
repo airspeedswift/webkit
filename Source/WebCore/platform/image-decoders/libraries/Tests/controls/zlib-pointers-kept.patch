@@ -1,0 +1,13 @@
+--- a/Inflater.swift	2026-11-24 16:11:07
++++ b/Inflater.swift	2026-11-24 16:11:07
+@@ -101,10 +101,6 @@
+                 let code = unsafe CZlib.inflate(stream, flush.zlibValue)
+                 remainingInput = unsafe Int(stream.pointee.avail_in)
+                 remainingOutput = unsafe Int(stream.pointee.avail_out)
+-                unsafe stream.pointee.next_in = nil
+-                unsafe stream.pointee.avail_in = 0
+-                unsafe stream.pointee.next_out = nil
+-                unsafe stream.pointee.avail_out = 0
+                 return code
+             }
+         }

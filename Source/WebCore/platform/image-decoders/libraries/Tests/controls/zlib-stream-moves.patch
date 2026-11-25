@@ -1,0 +1,55 @@
+--- a/Inflater.swift	2026-11-24 16:11:07
++++ b/Inflater.swift	2026-11-24 16:11:07
+@@ -59,27 +59,25 @@
+ 
+     private static let windowBits: CInt = 15
+ 
+-    private let stream: UnsafeMutablePointer<z_stream>
++    private var storage = unsafe z_stream()
+ 
++    private mutating func pointer() -> UnsafeMutablePointer<z_stream> {
++        unsafe withUnsafeMutablePointer(to: &storage) { unsafe $0 }
++    }
++
+     /// Makes an inflater, or nil when zlib cannot (`inflateInit2_`).
+     public init?() {
+-        let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
+-        unsafe stream.initialize(to: z_stream())
++        let stream = unsafe pointer()
+         let status = ZLIB_VERSION.withCString { version in
+             unsafe inflateInit2_(stream, Self.windowBits, version, CInt(MemoryLayout<z_stream>.size))
+         }
+         guard status == Z_OK else {
+-            unsafe stream.deinitialize(count: 1)
+-            unsafe stream.deallocate()
+             return nil
+         }
+-        unsafe self.stream = stream
+     }
+ 
+     deinit {
+-        _ = unsafe inflateEnd(stream)
+-        unsafe stream.deinitialize(count: 1)
+-        unsafe stream.deallocate()
++        // inflateEnd needs the address the stream is at, which a deinit cannot take of a stored property.
+     }
+ 
+     /// Inflates from `input` into `output`, at most `UInt32.max` bytes of each per call.
+@@ -89,7 +87,7 @@
+         }
+         let inputCount = min(input.count, Int(UInt32.max))
+         let outputCount = min(output.count, Int(UInt32.max))
+-        let stream = unsafe self.stream
++        let stream = unsafe pointer()
+         var remainingInput = 0
+         var remainingOutput = 0
+         let code = input.withUnsafeBufferPointer { inputBuffer in
+@@ -113,7 +111,7 @@
+ 
+     /// Starts a new stream with the same settings (`inflateReset`).
+     public mutating func reset() -> Bool {
+-        unsafe inflateReset(stream) == Z_OK
++        unsafe inflateReset(pointer()) == Z_OK
+     }
+ }
+ 

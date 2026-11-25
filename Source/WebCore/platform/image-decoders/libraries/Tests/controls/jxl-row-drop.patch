@@ -1,0 +1,12 @@
+--- a/JXLDecoder.swift	2026-11-24 16:11:07
++++ b/JXLDecoder.swift	2026-11-24 16:11:07
+@@ -265,9 +265,6 @@
+         }
+         // libjxl's `size_t` coordinates arrive as `Int`: compare them as unsigned. As in JPEGXLImageDecoder::imageOut, a
+         // row starting outside the image is dropped and one running past the right edge is cut at it.
+-        guard UInt(bitPattern: x) < UInt(bitPattern: sink.width), UInt(bitPattern: y) < UInt(bitPattern: sink.height) else {
+-            return
+-        }
+         let pixelCount = Int(min(UInt(bitPattern: count), UInt(bitPattern: sink.width - x)))
+         guard pixelCount > 0, let pixels = unsafe pixels else {
+             return

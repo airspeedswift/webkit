@@ -1,0 +1,11 @@
+--- a/JXLDecoder.swift	2026-11-24 16:11:07
++++ b/JXLDecoder.swift	2026-11-24 16:11:07
+@@ -268,7 +268,7 @@
+         guard UInt(bitPattern: x) < UInt(bitPattern: sink.width), UInt(bitPattern: y) < UInt(bitPattern: sink.height) else {
+             return
+         }
+-        let pixelCount = Int(min(UInt(bitPattern: count), UInt(bitPattern: sink.width - x)))
++        let pixelCount = count
+         guard pixelCount > 0, let pixels = unsafe pixels else {
+             return
+         }

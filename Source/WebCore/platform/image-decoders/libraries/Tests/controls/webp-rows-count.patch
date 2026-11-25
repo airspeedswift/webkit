@@ -1,0 +1,11 @@
+--- a/WebP.swift
++++ b/WebP.swift
+@@ -239,7 +239,7 @@
+         }
+         // As WEBPImageDecoder::applyPostProcessing: the rows and the width libwebp reports are cut to the frame's
+         // (copyRows, copyWidth), and a count of no rows gives none. The stride is the layer's own, whatever libwebp says.
+-        let rowCount = max(0, min(Int(lastY), height))
++        let rowCount = Int(lastY)
+         let copyWidth = max(0, min(Int(decodedWidth), width))
+         let rows = unsafe Span(_unsafeElements: UnsafeBufferPointer(rebasing: pixels[0..<(rowCount * stride)]))
+         return body(rows, copyWidth, rowCount, stride)

@@ -1,0 +1,11 @@
+--- a/AVIFDecoder.swift	2026-11-24 16:11:07
++++ b/AVIFDecoder.swift	2026-11-24 16:11:07
+@@ -125,7 +125,7 @@
+         let height = unsafe Int(image.pointee.height)
+         let rowBytes = width * 4
+         let byteCount = pixels.count * MemoryLayout<Pixel>.stride
+-        precondition(rowBytes * height <= byteCount, "AVIF pixels need width * 4 * height bytes")
++        _ = (height, byteCount)
+         let result = pixels.withUnsafeMutableBytes { bytes in
+             var rgb = unsafe avifRGBImage()
+             unsafe avifRGBImageSetDefaults(&rgb, image)

@@ -1,0 +1,13 @@
+--- a/AVIFDecoder.swift	2026-11-24 16:11:07
++++ b/AVIFDecoder.swift	2026-11-24 16:11:07
+@@ -65,9 +65,9 @@
+         guard let fresh = unsafe Self.makeDecoder() else {
+             return false
+         }
++        self.data = data
+         unsafe avifDecoderDestroy(decoder)
+         unsafe decoder = fresh
+-        self.data = data
+         hasImage = false
+         let decoder = unsafe self.decoder
+         let result = self.data.withUnsafeBufferPointer { bytes in

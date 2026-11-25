@@ -1,0 +1,13 @@
+--- a/Inflater.swift	2026-11-24 16:11:07
++++ b/Inflater.swift	2026-11-24 16:11:07
+@@ -77,9 +77,9 @@
+     }
+ 
+     deinit {
+-        _ = unsafe inflateEnd(stream)
+         unsafe stream.deinitialize(count: 1)
+         unsafe stream.deallocate()
++        _ = unsafe inflateEnd(stream)
+     }
+ 
+     /// Inflates from `input` into `output`, at most `UInt32.max` bytes of each per call.

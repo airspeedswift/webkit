@@ -1,0 +1,11 @@
+--- a/ColorTransform.swift
++++ b/ColorTransform.swift
+@@ -113,7 +113,7 @@
+         let byteCount = pixels.count * MemoryLayout<Pixel>.stride
+         precondition(byteCount.isMultiple(of: 4), "a colour transform takes whole 4-byte pixels")
+         precondition(byteCount / 4 <= Int(cmsUInt32Number.max), "a colour transform takes fewer than 2^32 pixels")
+-        let pixelCount = cmsUInt32Number(byteCount / 4)
++        let pixelCount = cmsUInt32Number(byteCount)
+         guard pixelCount > 0 else {
+             return
+         }

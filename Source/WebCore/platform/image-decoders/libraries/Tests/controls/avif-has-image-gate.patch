@@ -1,0 +1,11 @@
+--- a/AVIFDecoder.swift
++++ b/AVIFDecoder.swift
+@@ -132,7 +132,7 @@
+         premultiplyingAlpha: Bool,
+         into pixels: inout MutableSpan<Pixel>
+     ) -> Bool {
+-        guard hasImage, let image = unsafe decoder.pointee.image else {
++        guard let image = unsafe decoder.pointee.image else {
+             return false
+         }
+         let width = unsafe Int(image.pointee.width)

@@ -1,0 +1,10 @@
+--- a/ColorTransform.swift
++++ b/ColorTransform.swift
+@@ -111,7 +111,6 @@
+     // Private, and constrained to the integers the two overloads name: no client can reach it with another element type.
+     private func transformPixels<Pixel: FixedWidthInteger & UnsignedInteger & BitwiseCopyable>(_ pixels: inout MutableSpan<Pixel>) {
+         let byteCount = pixels.count * MemoryLayout<Pixel>.stride
+-        precondition(byteCount.isMultiple(of: 4), "a colour transform takes whole 4-byte pixels")
+         precondition(byteCount / 4 <= Int(cmsUInt32Number.max), "a colour transform takes fewer than 2^32 pixels")
+         let pixelCount = cmsUInt32Number(byteCount / 4)
+         guard pixelCount > 0 else {

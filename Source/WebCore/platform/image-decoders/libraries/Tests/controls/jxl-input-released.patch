@@ -1,0 +1,11 @@
+--- a/JXLDecoder.swift	2026-11-24 16:11:07
++++ b/JXLDecoder.swift	2026-11-24 16:11:07
+@@ -148,7 +148,7 @@
+         hasInput = true
+         let result = body(&self)
+         precondition(unsafe self.decoder == decoder, "JXLDecoder replaced inside withInput")
+-        let unconsumed = unsafe JxlDecoderReleaseInput(decoder)
++        let unconsumed = 0
+         hasInput = false
+         return (result, unconsumed)
+     }
