@@ -4912,6 +4912,15 @@ else ()
         "${_webcore_swift_module_dir}"
         "WebCoreSwift-Generated.h")
 
+    # The owners of the image codec libraries' handles, which the image decoders' Swift imports instead of the
+    # libraries' modules. A static library linked into WebCore.
+    if ("CZlib" IN_LIST WEBKIT_SWIFT_IMAGE_LIBRARY_MODULES AND "CWebP" IN_LIST WEBKIT_SWIFT_IMAGE_LIBRARY_MODULES)
+        add_subdirectory(platform/image-decoders/libraries)
+        target_link_libraries(WebCore PRIVATE WebCoreImageCodecLibraries)
+        webkit_target_add_swift_options(WebCore "-I${WebCoreImageCodecLibraries_SWIFT_MODULE_DIR}")
+        add_dependencies(WebCore_SwiftGeneratedDeps WebCoreImageCodecLibraries)
+    endif ()
+
     if (WIN32)
         # The shared importer flags declare WebCore's and PAL's exports __declspec(dllimport), as every
         # other Swift target sees them. WebCore's own Swift is in WebCore.dll, with PAL, so it references

@@ -245,7 +245,8 @@ if (GLib_INCLUDE_DIR AND NOT APPLE AND NOT WIN32)
         configure_file("${_linux_mm_src}/sqlite3.modulemap.in" "${_linux_mm_dir}/sqlite3.modulemap" @ONLY)
         list(APPEND WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "-Xcc -fmodule-map-file=${_linux_mm_dir}/sqlite3.modulemap")
     endif ()
-    # The image libraries the decoders' Swift calls, one module each (CZlib, CWebP, CAVIF, CJXL, CLCMS2) over the
+    # The image libraries the decoders' Swift calls through WebCoreImageCodecLibraries (WEBKIT_SWIFT_IMAGE_LIBRARY_MODULES
+    # lists the ones configured), one module each (CZlib, CWebP, CAVIF, CJXL, CLCMS2) over the
     # headers' find_package directory, so no VFS-placed module.modulemap claims the headers beside them. The
     # <Module>.apinotes beside each module map is found with no flag: it types the buffers a call reads and does not
     # keep, and closes the status enums.
@@ -253,6 +254,7 @@ if (GLib_INCLUDE_DIR AND NOT APPLE AND NOT WIN32)
         configure_file("${_linux_mm_src}/${_template}" "${_linux_mm_dir}/${_module}.modulemap" @ONLY)
         configure_file("${_linux_mm_src}/${_module}.apinotes" "${_linux_mm_dir}/${_module}.apinotes" COPYONLY)
         list(APPEND WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "-Xcc -fmodule-map-file=${_linux_mm_dir}/${_module}.modulemap")
+        list(APPEND WEBKIT_SWIFT_IMAGE_LIBRARY_MODULES ${_module})
     endmacro()
     if (ZLIB_INCLUDE_DIR)
         _webkit_add_swift_library_module(CZlib zlib.modulemap.in)
