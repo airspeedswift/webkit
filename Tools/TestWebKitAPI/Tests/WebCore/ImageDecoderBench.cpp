@@ -2911,10 +2911,10 @@ static void runBenchmark(ASCIILiteral name, const Input& input, unsigned iterati
 // The expected checksums of the shapes whose inputs the libraries encode, and the iteration counts that make each
 // last about a second (0 measures one pass and picks the count).
 //
-// TODO: the checksums are 0, unrecorded. The first build on the host fills them: run TestWebCore with
-// WEBKIT_PRINT_BENCH_CHECKSUMS=1 WEBKIT_RUN_BENCHMARKS=1 and copy the "CHECKSUM" and "ITERATIONS" lines here. The
-// checksums are those of the arm at ISLAND_BASE; every arm must reproduce them. The floors' are their own: they
-// hash the library's output, not the decoder's.
+// Recorded on the host (Fedora, GTK Release) at ISLAND_BASE with WEBKIT_PRINT_BENCH_CHECKSUMS=1
+// WEBKIT_RUN_BENCHMARKS=1, each TEST alone, twice with equal checksums. Every arm must reproduce the checksums; the
+// iteration counts are those the calibration chose. The floors' checksums are their own: they hash the library's
+// output, not the decoder's.
 struct ShapeExpectation {
     ASCIILiteral name;
     uint64_t checksum;
@@ -2923,73 +2923,73 @@ struct ShapeExpectation {
 
 static constexpr auto shapeExpectations = std::to_array<ShapeExpectation>({
     // The base.
-    { "ManySmallPNGs"_s, 0, 0 },
-    { "ManySmallJPEGs"_s, 0, 0 },
-    { "ManySmallWebPs"_s, 0, 0 },
-    { "ManySmallAVIFs"_s, 0, 0 },
-    { "ManySmallJPEGXLs"_s, 0, 0 },
-    { "GIF100FramesTwice"_s, 0, 0 },
-    { "FrameQueriesFromSecondThread"_s, 0, 0 },
+    { "ManySmallPNGs"_s, 0x08668ef97547ccb8ull, 75 },
+    { "ManySmallJPEGs"_s, 0xafa008764b06b824ull, 147 },
+    { "ManySmallWebPs"_s, 0x13696c232b7da45eull, 56 },
+    { "ManySmallAVIFs"_s, 0xc1d7486440e973bdull, 138 },
+    { "ManySmallJPEGXLs"_s, 0xafa94c11e3ff3396ull, 2 },
+    { "GIF100FramesTwice"_s, 0x331327b61696f226ull, 40 },
+    { "FrameQueriesFromSecondThread"_s, 0xd10e32853a4a3ccbull, 61 },
     // PNG.
-    { "LargeRGBAPNG"_s, 0, 0 },
-    { "PalettePNGWithTRNS"_s, 0, 0 },
-    { "Adam7PNG"_s, 0, 0 },
-    { "Grey16PNG"_s, 0, 0 },
-    { "ICCProfilePNG"_s, 0, 0 },
-    { "GammaPNG"_s, 0, 0 },
-    { "AnimatedPNG30Frames"_s, 0, 0 },
+    { "LargeRGBAPNG"_s, 0x82c67aa54c234478ull, 15 },
+    { "PalettePNGWithTRNS"_s, 0x0f27eccf525f365cull, 55 },
+    { "Adam7PNG"_s, 0x2a572b2555dc2364ull, 14 },
+    { "Grey16PNG"_s, 0x9876f86e89b78fa7ull, 58 },
+    { "ICCProfilePNG"_s, 0x100df2dca4e896f8ull, 70 },
+    { "GammaPNG"_s, 0x3b2c40d9d1257127ull, 49 },
+    { "AnimatedPNG30Frames"_s, 0x3a3a58dbaeb5e3a3ull, 27 },
     // JPEG.
-    { "BaselineJPEG420"_s, 0, 0 },
-    { "BaselineJPEG444"_s, 0, 0 },
-    { "ProgressiveJPEG"_s, 0, 0 },
-    { "CMYKJPEG"_s, 0, 0 },
-    { "GreyJPEG"_s, 0, 0 },
-    { "EXIFOrientedJPEG"_s, 0, 0 },
-    { "RestartMarkerJPEG"_s, 0, 0 },
+    { "BaselineJPEG420"_s, 0x2f7d69e0812f329aull, 126 },
+    { "BaselineJPEG444"_s, 0x4716ddeda1f226a8ull, 79 },
+    { "ProgressiveJPEG"_s, 0x6c74a9a2a7ffd056ull, 60 },
+    { "CMYKJPEG"_s, 0x6951a70944be9bf9ull, 84 },
+    { "GreyJPEG"_s, 0x5177cfd5521cdb15ull, 70 },
+    { "EXIFOrientedJPEG"_s, 0xf44a63256661ef97ull, 257 },
+    { "RestartMarkerJPEG"_s, 0xe442232810cef0a3ull, 120 },
     // WebP.
-    { "LossyWebP"_s, 0, 0 },
-    { "LosslessWebP"_s, 0, 0 },
-    { "LossyAlphaWebP"_s, 0, 0 },
-    { "AnimatedWebP"_s, 0, 0 },
+    { "LossyWebP"_s, 0xd0aaa8e7a845543bull, 82 },
+    { "LosslessWebP"_s, 0x7ef8e54dd64bc5e6ull, 80 },
+    { "LossyAlphaWebP"_s, 0x95411b0151967022ull, 36 },
+    { "AnimatedWebP"_s, 0xe640885fb6c9f8dfull, 94 },
     // AVIF.
-    { "StillAVIF"_s, 0, 0 },
-    { "AnimatedAVIF"_s, 0, 0 },
+    { "StillAVIF"_s, 0xa51550586fbd6e12ull, 56 },
+    { "AnimatedAVIF"_s, 0x14c3925f7dd0d574ull, 69 },
     // JPEG XL.
-    { "StillJPEGXL"_s, 0, 0 },
-    { "AnimatedJPEGXL"_s, 0, 0 },
+    { "StillJPEGXL"_s, 0xb51a02f991b742faull, 17 },
+    { "AnimatedJPEGXL"_s, 0x3fff3b2d6a897c1eull, 11 },
     // Fed in 16 slices.
-    { "PNGFedInPieces"_s, 0, 0 },
-    { "JPEGFedInPieces"_s, 0, 0 },
-    { "ProgressiveJPEGFedInPieces"_s, 0, 0 },
-    { "WebPFedInPieces"_s, 0, 0 },
-    { "AVIFFedInPieces"_s, 0, 0 },
-    { "JPEGXLFedInPieces"_s, 0, 0 },
+    { "PNGFedInPieces"_s, 0xd654f6f49a100394ull, 15 },
+    { "JPEGFedInPieces"_s, 0x841e161bf00c1677ull, 127 },
+    { "ProgressiveJPEGFedInPieces"_s, 0xddda16ed946e6152ull, 17 },
+    { "WebPFedInPieces"_s, 0xfb4420fd124870e1ull, 100 },
+    { "AVIFFedInPieces"_s, 0x95b61fa6b55f7194ull, 56 },
+    { "JPEGXLFedInPieces"_s, 0x1dc73d64e1777388ull, 17 },
     // Mixed, and the malformed images of every format.
-    { "MixedLayoutTests"_s, 0, 0 },
-    { "MalformedImages"_s, 0, 0 },
+    { "MixedLayoutTests"_s, 0xd774f00fde9b5c04ull, 1 },
+    { "MalformedImages"_s, 0x45417b0854141599ull, 3 },
     // The floors: the same inputs decoded by the library alone.
-    { "LargeRGBAPNGFloor"_s, 0, 0 },
-    { "PalettePNGWithTRNSFloor"_s, 0, 0 },
-    { "Adam7PNGFloor"_s, 0, 0 },
-    { "Grey16PNGFloor"_s, 0, 0 },
-    { "ICCProfilePNGFloor"_s, 0, 0 },
-    { "GammaPNGFloor"_s, 0, 0 },
-    { "AnimatedPNG30FramesFloor"_s, 0, 0 },
-    { "BaselineJPEG420Floor"_s, 0, 0 },
-    { "BaselineJPEG444Floor"_s, 0, 0 },
-    { "ProgressiveJPEGFloor"_s, 0, 0 },
-    { "CMYKJPEGFloor"_s, 0, 0 },
-    { "GreyJPEGFloor"_s, 0, 0 },
-    { "EXIFOrientedJPEGFloor"_s, 0, 0 },
-    { "RestartMarkerJPEGFloor"_s, 0, 0 },
-    { "LossyWebPFloor"_s, 0, 0 },
-    { "LosslessWebPFloor"_s, 0, 0 },
-    { "LossyAlphaWebPFloor"_s, 0, 0 },
-    { "AnimatedWebPFloor"_s, 0, 0 },
-    { "StillAVIFFloor"_s, 0, 0 },
-    { "AnimatedAVIFFloor"_s, 0, 0 },
-    { "StillJPEGXLFloor"_s, 0, 0 },
-    { "AnimatedJPEGXLFloor"_s, 0, 0 },
+    { "LargeRGBAPNGFloor"_s, 0xa6ac5e92f768c2d2ull, 34 },
+    { "PalettePNGWithTRNSFloor"_s, 0xac08a4726d3e3a11ull, 405 },
+    { "Adam7PNGFloor"_s, 0xfa24b05be242f042ull, 72 },
+    { "Grey16PNGFloor"_s, 0x80c1c17b6104c658ull, 137 },
+    { "ICCProfilePNGFloor"_s, 0xcf86e7001c3cba37ull, 343 },
+    { "GammaPNGFloor"_s, 0x3afd84cbae0850feull, 86 },
+    { "AnimatedPNG30FramesFloor"_s, 0x492200d426f4fb26ull, 81 },
+    { "BaselineJPEG420Floor"_s, 0xdb4c4bf389e95d8full, 135 },
+    { "BaselineJPEG444Floor"_s, 0x1e42451a9ccbf6edull, 81 },
+    { "ProgressiveJPEGFloor"_s, 0x9e8ad5b2e2200969ull, 62 },
+    { "CMYKJPEGFloor"_s, 0x20b80b2235a031d3ull, 100 },
+    { "GreyJPEGFloor"_s, 0x9408be2dd301b2f7ull, 102 },
+    { "EXIFOrientedJPEGFloor"_s, 0x7dfc114eab345303ull, 257 },
+    { "RestartMarkerJPEGFloor"_s, 0x67b0780a868be906ull, 124 },
+    { "LossyWebPFloor"_s, 0x8b9bd1fb9d65154aull, 120 },
+    { "LosslessWebPFloor"_s, 0x68eac0f4ac16ff9full, 93 },
+    { "LossyAlphaWebPFloor"_s, 0x4a06453e3c52e010ull, 59 },
+    { "AnimatedWebPFloor"_s, 0x595d113fdff06be3ull, 120 },
+    { "StillAVIFFloor"_s, 0xd1c8ff651774c9e9ull, 59 },
+    { "AnimatedAVIFFloor"_s, 0xa566f405c58b1de4ull, 71 },
+    { "StillJPEGXLFloor"_s, 0x9e75473fa76c3263ull, 26 },
+    { "AnimatedJPEGXLFloor"_s, 0x60c1c60f4699fd26ull, 27 },
 });
 
 static void runShape(ASCIILiteral name, const Input& input, Pass pass = Pass::Decoder)
