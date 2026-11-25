@@ -65,3 +65,41 @@ makes `swift-frontend` abort (signal 6, in AST lowering) and writes no program. 
 diagnostic, so the catalogue (which expects a compile error with a message) cannot hold it. A later toolchain recheck of this
 reproducer should turn it into a misuse entry (`misuse/keypath-into-owner.swift`, with the diagnostic it then gives); a KeyPath
 to `WebPDemuxer.Frame.fragment` is a normal error (`fileprivate`), and is not the case.
+
+## Negative controls (UNSAFETY.md, P, admission 5)
+
+    check-controls.py --build <GTK build directory> [--results FILE] [--only SUBSTRING] [--jobs N] [--keep]
+
+`controls/NAME.patch` removes ONE internal guarantee from a scratch copy of the layer's sources (the shipped sources carry no test
+hook and are never touched), and `controls/NAME.swift` is the stress program that needs it. The tool compiles the layer fresh from the
+unpatched sources and from the patched copy (`-Onone` and `-O`), builds the program against each, and requires: unpatched, exit 0;
+patched, death by a signal on each of three runs. Where the layer's guarantee is itself a trap (a `precondition`), the program runs
+the call in a child (`expectTrap`): the child's trap is the unpatched outcome (the program prints TRAPPED and exits 0), and any other
+death of the child, a fault, ends the program by the same signal. Memory that must fault is placed in front of a `PROT_NONE` page
+(`ctl_guard_end`), or is an array of 8 MiB that malloc maps and free unmaps. Fixtures come from the libraries' own encoders.
+
+| Control | Guarantee removed | Claim | Patched outcome |
+|---|---|---|---|
+| `zlib-output-clamp` | `avail_out` clamped to the output span | O3, Z1 | SIGSEGV in zlib |
+| `zlib-input-clamp` | `avail_in` clamped to the input span | O3, Z1 | SIGSEGV in zlib |
+| `zlib-stream-freed-before-end` | `inflateEnd` before the `z_stream` is freed | O2, Z2 | SIGSEGV in `inflateEnd` |
+| `zlib-stream-moves` | the `z_stream` pinned on the heap | Z2 | exit 0: zlib answers `Z_STREAM_ERROR` (its state's back-pointer check) |
+| `zlib-pointers-kept` | `next_in`/`next_out` cleared after the call | Z1 | exit 0: nothing reads them outside `inflate` |
+| `avif-io-memory-held` | the decoder holds the bytes given to the IO | V1, A1 | SIGSEGV in libdav1d reading them |
+| `avif-reparse-reset`, `avif-reparse-order` | a fresh handle before the bytes are replaced; the old handle destroyed before the old bytes are freed | V1 | exit 0: libavif's `avifDecoderParse` rebuilds its state and `avifDecoderDestroy` reads no input bytes |
+| `avif-convert-size` | `rowBytes * height` checked against the pixels | V2, O3 | SIGSEGV writing past the span |
+| `color-count` | the pixel count is `byteCount / 4` | O3, L2 | SIGSEGV in lcms2 |
+| `color-whole-pixels` | the whole-pixel precondition | O3 | exit 0: the count rounds down, in bounds |
+| `webp-incremental-input-held` | the incremental decoder holds its frame's bytes | W4, A1 | SIGSEGV in `WebPIUpdate` |
+| `webp-demuxer-input-held` | the demuxer's own hold of the bytes it demuxed (frames keep a share of their own) | W1, A1 | exit 0: the demuxer answers from what it parsed, and a decode of the frame reads the frame's share |
+| `webp-frame-data-held` | the frame keeps a share of the bytes its fragment lies in | W1, W4, A1 | SIGSEGV in `WebPIUpdate` reading the freed input |
+| `webp-rows-count` | the row count cut to the frame's height (`-O` only: in Debug the standard library's range check traps first) | W5, O3 | SIGSEGV reading the rows |
+| `avif-has-image-gate` | the `hasImage` gate of `convertToBGRA8`, in two states (parsed with nothing decoded; first decode of a cut file failed) | V3 | exit 0: libavif's image is allocated and empty there; not the state the gate is for |
+| `avif-has-image-gate-stale-planes` | the same gate, after a decode of image 1 and a failed seek back to image 0 of a sequence (`ctl_avif_sequence`, libavif's encoder) | V3 | SIGSEGV in `convertToBGRA8` reading the codec's freed planes |
+| `jxl-input-released` | `JxlDecoderReleaseInput` before `withInput` returns | J1, A1 | SIGSEGV in libjxl reading the freed input |
+| `jxl-callback-context` | the callback's context is the decoder's own `RowSink` | A3 | SIGSEGV in `RowSink.deliver` |
+| `jxl-row-closure-cleared` | the row closure cleared when `processInput` returns | A2 | SIGILL (`withoutActuallyEscaping`) |
+| `jxl-row-cut` | a row cut at the right edge | J2 | SIGSEGV reading the row |
+| `jxl-row-drop` | a row starting outside the image dropped | J2 | SIGSEGV reading the row |
+
+`webp-rows-count` and `jxl-*` with the shims use `traps/shims/*.c` (modes `rows-huge`, `guard-cut`, `guard-drop`).

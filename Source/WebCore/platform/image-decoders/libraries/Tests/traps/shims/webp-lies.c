@@ -25,6 +25,7 @@
 // reports what an honest libwebp never does (the layer's checks of its answers are then reachable). SHIM_WEBP picks:
 //   fragment       a fragment that lies outside the demuxed bytes
 //   rows           a decoded row count above the frame's height
+//   rows-huge      a decoded row count of 2^24, which no allocation holds (the negative controls' reads fault)
 //   rows-negative  a negative decoded row count
 //   width          a decoded width above the frame's
 //   narrow         a decoded width below the frame's
@@ -91,7 +92,7 @@ uint8_t* WebPIDecGetRGB(const WebPIDecoder* decoder, int* lastY, int* width, int
 {
     static uint8_t pixels[64];
     (void)decoder;
-    *lastY = mode("rows") ? 3 : mode("rows-negative") ? -1 : 1;
+    *lastY = mode("rows") ? 3 : mode("rows-huge") ? 1 << 24 : mode("rows-negative") ? -1 : 1;
     *width = mode("width") ? 5 : mode("narrow") ? 3 : 4;
     *height = 2;
     *stride = mode("stride") ? 20 : 16;
