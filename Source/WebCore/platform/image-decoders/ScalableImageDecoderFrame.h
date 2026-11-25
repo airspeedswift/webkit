@@ -79,7 +79,7 @@ public:
 private:
     DecodingStatus m_decodingStatus { DecodingStatus::Invalid };
 
-    std::unique_ptr<ImageBackingStore> m_backingStore;
+    RefPtr<ImageBackingStore> m_backingStore;
     DisposalMethod m_disposalMethod { DisposalMethod::Unspecified };
 
     ImageOrientation m_orientation { ImageOrientation::Orientation::None };

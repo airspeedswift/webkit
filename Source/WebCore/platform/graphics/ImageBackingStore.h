@@ -30,8 +30,11 @@
 #include "IntSize.h"
 #include "NativeImage.h"
 #include "SharedBuffer.h"
+#include <wtf/RefPtr.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/text/ParsingUtilities.h>
 
 namespace WebCore {
@@ -42,23 +45,29 @@ namespace WebCore {
 static const int cairoMaxImageSize = 32768;
 #endif
 
-class ImageBackingStore {
+class ImageBackingStorePixelOwner;
+
+inline std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner& owner LIFETIME_BOUND);
+
+class ImageBackingStore : public ThreadSafeRefCounted<ImageBackingStore> {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(ImageBackingStore);
 public:
-    static std::unique_ptr<ImageBackingStore> create(const IntSize& size, bool premultiplyAlpha = true)
+    static RefPtr<ImageBackingStore> create(const IntSize& size, bool premultiplyAlpha = true)
     {
-        auto backingStore = std::unique_ptr<ImageBackingStore>(new ImageBackingStore(size, premultiplyAlpha));
+        Ref backingStore = adoptRef(*new ImageBackingStore(size, premultiplyAlpha));
         if (!backingStore->m_pixels)
             return nullptr;
         return backingStore;
     }
 
-    static std::unique_ptr<ImageBackingStore> create(const ImageBackingStore& other)
+    static RefPtr<ImageBackingStore> create(const ImageBackingStore& other)
     {
         if (!other.m_pixels)
             return nullptr;
-        return std::unique_ptr<ImageBackingStore>(new ImageBackingStore(other));
+        return adoptRef(*new ImageBackingStore(other));
     }
+
+    ~ImageBackingStore();
 
     PlatformImagePtr image() const;
 
@@ -204,6 +213,8 @@ public:
     }
 
 private:
+    friend std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner&);
+
     ImageBackingStore(const IntSize& size, bool premultiplyAlpha = true)
         : m_premultiplyAlpha(premultiplyAlpha)
     {
@@ -251,6 +262,50 @@ private:
     IntSize m_size;
     IntRect m_frameRect; // This will always just be the entire buffer except for GIF and PNG frames
     bool m_premultiplyAlpha { true };
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_UNCHECKED_SENDABLE;
+
+inline ImageBackingStore::~ImageBackingStore() = default;
+
+// A backing store together with the only writable view of its pixels, for decoders written in Swift.
+// The view is reachable only through the owner, which is made with its store and cannot be copied, so
+// no two views of one store's pixels exist at once.
+class ImageBackingStorePixelOwner {
+    WTF_MAKE_NONCOPYABLE(ImageBackingStorePixelOwner);
+public:
+    static ImageBackingStorePixelOwner create(const IntSize& size, bool premultiplyAlpha)
+    {
+        return ImageBackingStorePixelOwner { ImageBackingStore::create(size, premultiplyAlpha) };
+    }
+
+    static ImageBackingStorePixelOwner create(const ImageBackingStore& other)
+    {
+        return ImageBackingStorePixelOwner { ImageBackingStore::create(other) };
+    }
+
+    ImageBackingStorePixelOwner(ImageBackingStorePixelOwner&&);
+    ~ImageBackingStorePixelOwner();
+
+    ImageBackingStore* store() const { return m_store.get(); }
+
+private:
+    friend std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner&);
+
+    explicit ImageBackingStorePixelOwner(RefPtr<ImageBackingStore>&& store)
+        : m_store(WTF::move(store))
+    {
+    }
+
+    RefPtr<ImageBackingStore> m_store;
 };
+
+inline ImageBackingStorePixelOwner::ImageBackingStorePixelOwner(ImageBackingStorePixelOwner&&) = default;
+inline ImageBackingStorePixelOwner::~ImageBackingStorePixelOwner() = default;
+
+inline std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner& owner)
+{
+    if (!owner.m_store)
+        return { };
+    return owner.m_store->m_pixelsSpan;
+}
 
 }
