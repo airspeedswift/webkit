@@ -75,6 +75,10 @@ the claim first.
 - **W6.** `WebPDemuxPartial`'s state out-parameter is one of `WebPDemuxState`'s four values (demux.h). The layer
   does not rely on it: `WebPDemuxer.State.init` maps every value but the three it names, one the enum does not name
   included, to `parseError`, the state the C++'s only test (`!= WEBP_DEMUX_DONE`) treats as "not complete".
+- **W7.** `WebPDemuxGetFrame` reports the frame's width and height, which size the decoder's buffer and stride (W3).
+  The layer does not rely on them being non-negative: `WebPIncrementalDecoder.init` checks both at entry and gives nil
+  for a negative one (a negative width and height would make a positive size with a negative stride, which libwebp
+  writes backwards from). Zero is accepted: the demuxer reports a partial frame as 0x0 until its header arrives.
 
 ## libavif
 

@@ -31,6 +31,9 @@
 //   narrow         a decoded width below the frame's
 //   stride         a stride that is not the configured one
 //   huge           a frame 600000000 pixels wide (its stride overflows a C int)
+//   negative       a frame of -97x-61 (a positive size with a negative stride)
+//   negative-width a frame of -97x61 (a negative size)
+//   zero           a frame of 0x0 (a partial frame whose header has not arrived)
 //   ok             consistent answers
 // Everything else in the program is the real libwebp.
 
@@ -76,8 +79,8 @@ int WebPDemuxGetFrame(const WebPDemuxer* demuxer, int frameNumber, WebPIterator*
     memset(iterator, 0, sizeof(*iterator));
     iterator->frame_num = frameNumber;
     iterator->num_frames = 1;
-    iterator->width = mode("huge") ? 600000000 : 4;
-    iterator->height = mode("huge") ? 1 : 2;
+    iterator->width = mode("huge") ? 600000000 : mode("negative") || mode("negative-width") ? -97 : mode("zero") ? 0 : 4;
+    iterator->height = mode("huge") ? 1 : mode("negative") ? -61 : mode("negative-width") ? 61 : mode("zero") ? 0 : 2;
     iterator->fragment.bytes = mode("fragment") ? demuxedBytes + 1000 : demuxedBytes;
     iterator->fragment.size = 1;
     return 1;

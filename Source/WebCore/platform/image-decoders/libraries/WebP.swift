@@ -175,10 +175,14 @@ public struct WebPIncrementalDecoder: ~Copyable {
     public let height: Int
     private let stride: Int
 
-    /// Makes a decoder for `frame`, or nil when libwebp cannot. A frame the demuxer has not read the size of yet (a
-    /// partial one: 0x0) gets a decoder too, as WEBPImageDecoder gave it one: its updates are suspended and decode no
-    /// rows until the frame's size is known.
+    /// Makes a decoder for `frame`, or nil when its size is negative or libwebp cannot. A frame the demuxer has not read
+    /// the size of yet (a partial one: 0x0) gets a decoder too, as WEBPImageDecoder gave it one: its updates are
+    /// suspended and decode no rows until the frame's size is known.
     public init?(frame: WebPDemuxer.Frame) {
+        // libwebp never reports a negative size, but the buffer is sized from these (CLAIMS.md, W7).
+        guard frame.width >= 0, frame.height >= 0 else {
+            return nil
+        }
         let stride = frame.width * 4
         let pixels = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: stride * frame.height)
         // Zero the rows once, so the bytes of a row past what libwebp writes (a decoded width under the frame's) are never
