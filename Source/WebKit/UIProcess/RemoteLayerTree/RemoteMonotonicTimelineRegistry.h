@@ -29,14 +29,17 @@
 
 #include "RemoteMonotonicTimeline.h"
 #include <WebCore/AcceleratedTimeline.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebKit {
 
-class RemoteMonotonicTimelineRegistry {
+// The main thread and the scrolling thread use the registry, under its owner's lock.
+class RemoteMonotonicTimelineRegistry : public CanMakeThreadSafeCheckedPtr<RemoteMonotonicTimelineRegistry> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteMonotonicTimelineRegistry);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteMonotonicTimelineRegistry);
 public:
-    RemoteMonotonicTimelineRegistry() = default;
+    SWIFT_UNAVAILABLE_IN_SWIFT RemoteMonotonicTimelineRegistry() = default;
 
     bool isEmpty() const { return m_timelines.isEmpty(); }
     void update(WebCore::ProcessIdentifier, const WebCore::AcceleratedTimelinesUpdate&, MonotonicTime);
@@ -47,7 +50,7 @@ public:
 
 private:
     HashMap<WebCore::ProcessIdentifier, HashSet<Ref<RemoteMonotonicTimeline>>> m_timelines;
-};
+} SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit
 

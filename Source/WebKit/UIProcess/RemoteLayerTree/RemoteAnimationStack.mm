@@ -53,7 +53,7 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
     bool affectsTransform = false;
 
     for (auto& animation : m_animations) {
-        auto& properties = animation->animatedProperties();
+        auto properties = animation->animatedProperties();
         m_filtersAffectBackdrop = m_filtersAffectBackdrop || properties.contains(WebCore::AcceleratedEffectProperty::BackdropFilter);
         affectsFilter = affectsFilter || m_filtersAffectBackdrop || properties.contains(WebCore::AcceleratedEffectProperty::Filter);
         affectsOpacity = affectsOpacity || properties.contains(WebCore::AcceleratedEffectProperty::Opacity);
@@ -73,7 +73,7 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
         bool hasAnimationTargetingFilter = false;
         bool hasAnimationTargetingBackdropFilter = false;
         for (auto& animation : m_animations) {
-            auto& properties = animation->animatedProperties();
+            auto properties = animation->animatedProperties();
             hasAnimationTargetingFilter = hasAnimationTargetingFilter || properties.contains(WebCore::AcceleratedEffectProperty::Filter);
             hasAnimationTargetingBackdropFilter = hasAnimationTargetingBackdropFilter || properties.contains(WebCore::AcceleratedEffectProperty::BackdropFilter);
         }

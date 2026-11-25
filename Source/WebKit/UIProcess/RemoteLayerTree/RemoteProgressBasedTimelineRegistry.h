@@ -29,16 +29,19 @@
 
 #include "RemoteProgressBasedTimeline.h"
 #include <WebCore/AcceleratedTimeline.h>
+#include <wtf/CheckedRef.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebKit {
 
 class RemoteScrollingTree;
 
-class RemoteProgressBasedTimelineRegistry {
+// The main thread and the scrolling thread use the registry, under its owner's lock.
+class RemoteProgressBasedTimelineRegistry : public CanMakeThreadSafeCheckedPtr<RemoteProgressBasedTimelineRegistry> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteProgressBasedTimelineRegistry);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteProgressBasedTimelineRegistry);
 public:
-    RemoteProgressBasedTimelineRegistry() = default;
+    SWIFT_UNAVAILABLE_IN_SWIFT RemoteProgressBasedTimelineRegistry() = default;
 
     bool isEmpty() const { return m_timelines.isEmpty(); }
     void update(const RemoteScrollingTree&, WebCore::ProcessIdentifier, const WebCore::AcceleratedTimelinesUpdate&);
@@ -49,7 +52,7 @@ public:
 
 private:
     HashMap<WebCore::ProcessIdentifier, HashMap<WebCore::ScrollingNodeID, HashSet<Ref<RemoteProgressBasedTimeline>>>> m_timelines;
-};
+} SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit
 
