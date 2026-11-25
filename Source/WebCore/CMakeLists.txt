@@ -4757,7 +4757,14 @@ else ()
         ${WEBCORE_DIR}/platform/image-decoders/gif/GIFImageReader.swift
         ${WEBCORE_DIR}/platform/image-decoders/ico/ICODirectory.swift
         ${WEBCORE_DIR}/platform/image-decoders/ico/ICOImageDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/webp/WEBPImageDecoder.swift
     )
+    if (USE_JPEGXL)
+        target_sources(WebCore PRIVATE ${WEBCORE_DIR}/platform/image-decoders/jpegxl/JPEGXLImageDecoder.swift)
+    endif ()
+    if (USE_AVIF)
+        target_sources(WebCore PRIVATE ${WEBCORE_DIR}/platform/image-decoders/avif/AVIFImageDecoder.swift)
+    endif ()
     list(APPEND _webcore_swift_core_submodules platform/graphics/ImageBackingStore.h)
     set(_webcore_swift_image_decoder_sources platform/image-decoders/SwiftImageDecoder.cpp)
     list(REMOVE_ITEM WebCore_SOURCES ${_webcore_swift_image_decoder_sources})

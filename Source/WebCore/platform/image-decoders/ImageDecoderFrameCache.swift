@@ -242,6 +242,14 @@ struct ImageDecoderFrameCache: ~Copyable {
         frames[index].hasAlpha = hasAlpha
     }
 
+    mutating func setDuration(_ index: Int, seconds: Double) {
+        frames[index].duration = seconds
+    }
+
+    mutating func setDisposalMethod(_ index: Int, _ disposalMethod: FrameDisposalMethod) {
+        frames[index].disposalMethod = disposalMethod
+    }
+
     /// ImageBackingStore::setFrameRect, on a frame with a backing store.
     mutating func setFrameRect(_ index: Int, _ rect: WebCore.ImageDecoderRect) {
         guard var store = frames[index].store.take() else {

@@ -30,28 +30,10 @@
 #if !PLATFORM(COCOA)
 #include "JPEGImageDecoder.h"
 #include "PNGImageDecoder.h"
-#include "WEBPImageDecoder.h"
-#endif
-#if USE(AVIF)
-#include "AVIFImageDecoder.h"
-#endif
-#if USE(JPEGXL)
-#include "JPEGXLImageDecoder.h"
-#endif
-
-#if USE(CG)
-#include "ImageDecoderCG.h"
-#include <ImageIO/ImageIO.h>
 #endif
 
 #include <algorithm>
 #include <cmath>
-
-#if PLATFORM(COCOA) && USE(JPEGXL)
-#include <wtf/darwin/WeakLinking.h>
-
-WTF_WEAK_LINK_FORCE_IMPORT(JxlSignatureCheck);
-#endif
 
 namespace WebCore {
 
@@ -68,40 +50,6 @@ static bool matchesPNGSignature(std::span<const uint8_t> contents)
 static bool matchesJPEGSignature(std::span<const uint8_t> contents)
 {
     return spanHasPrefix(contents, unsafeMakeSpan("\xFF\xD8\xFF", 3));
-}
-
-static bool matchesWebPSignature(std::span<const uint8_t> contents)
-{
-    return spanHasPrefix(contents, "RIFF"_span) && spanHasPrefix(contents.subspan(8), "WEBPVP"_span);
-}
-#endif
-
-#if USE(AVIF)
-static bool matchesAVIFSignature(std::span<const uint8_t> contents, FragmentedSharedBuffer& data)
-{
-#if USE(CG)
-    UNUSED_PARAM(contents);
-    auto sharedBuffer = data.makeContiguous();
-    auto cfData = sharedBuffer->createCFData();
-    auto imageSource = adoptCF(CGImageSourceCreateWithData(cfData.get(), nullptr));
-    auto uti = ImageDecoderCG::decodeUTI(imageSource.get(), sharedBuffer.get());
-    return uti == "public.avif"_s || uti == "public.avis"_s;
-#else
-    UNUSED_PARAM(data);
-    return spanHasPrefix(contents.subspan(4), unsafeMakeSpan("\x66\x74\x79\x70", 4));
-#endif
-}
-#endif // USE(AVIF)
-
-#if USE(JPEGXL)
-static bool matchesJPEGXLSignature(std::span<const uint8_t> contents)
-{
-#if PLATFORM(COCOA)
-    if (!&JxlSignatureCheck)
-        return false;
-#endif
-    JxlSignature signature = JxlSignatureCheck(contents.data(), contents.size());
-    return signature != JXL_SIG_NOT_ENOUGH_BYTES && signature != JXL_SIG_INVALID;
 }
 #endif
 
@@ -124,22 +72,11 @@ RefPtr<ScalableImageDecoder> ScalableImageDecoder::create(FragmentedSharedBuffer
 
     if (matchesJPEGSignature(contentsSpan))
         return JPEGImageDecoder::create(alphaOption, gammaAndColorProfileOption);
-
-    if (matchesWebPSignature(contentsSpan))
-        return WEBPImageDecoder::create(alphaOption, gammaAndColorProfileOption);
 #endif
 
-#if USE(AVIF)
-    if (matchesAVIFSignature(contentsSpan, data))
-        return AVIFImageDecoder::create(alphaOption, gammaAndColorProfileOption);
-#else
+#if PLATFORM(COCOA)
     UNUSED_PARAM(alphaOption);
     UNUSED_PARAM(gammaAndColorProfileOption);
-#endif
-
-#if USE(JPEGXL)
-    if (matchesJPEGXLSignature(contentsSpan))
-        return JPEGXLImageDecoder::create(alphaOption, gammaAndColorProfileOption);
 #endif
 
     return nullptr;

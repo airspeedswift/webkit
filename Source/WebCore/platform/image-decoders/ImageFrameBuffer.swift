@@ -101,6 +101,19 @@ struct PixelRect {
     func contains(x px: Int32, y py: Int32) -> Bool {
         Int64(px) >= Int64(x) && Int64(px) < maxX && Int64(py) >= Int64(y) && Int64(py) < maxY
     }
+
+    /// IntRect::intersect: a rect at 0, 0 of size 0 when they do not intersect.
+    func intersection(_ other: PixelRect) -> PixelRect {
+        let left = max(x, other.x)
+        let top = max(y, other.y)
+        let right = min(maxX, other.maxX)
+        let bottom = min(maxY, other.maxY)
+        if Int64(left) >= right || Int64(top) >= bottom {
+            return PixelRect(x: 0, y: 0, width: 0, height: 0)
+        }
+        // Each side is at most the side of the rect it starts in.
+        return PixelRect(x: left, y: top, width: Int32(right - Int64(left)), height: Int32(bottom - Int64(top)))
+    }
 }
 
 // MARK: - Colour arithmetic
@@ -149,6 +162,34 @@ enum ImageBackingStoreColor {
         UInt32(color.alpha) << 24 | UInt32(color.red) << 16 | UInt32(color.green) << 8
             | UInt32(color.blue)
     }
+
+    /// asSRGBA(PackedColor::ARGB).
+    static func unpackARGB(_ value: UInt32) -> SRGBA8 {
+        SRGBA8(
+            red: UInt8(truncatingIfNeeded: value >> 16),
+            green: UInt8(truncatingIfNeeded: value >> 8),
+            blue: UInt8(truncatingIfNeeded: value),
+            alpha: UInt8(truncatingIfNeeded: value >> 24)
+        )
+    }
+
+    /// unpremultiplied(ResolvedPremultiplied<SRGBA<uint8_t>>).
+    static func unpremultiplied(_ color: SRGBA8) -> SRGBA8 {
+        let a = color.alpha
+        if a == 0 || a == 255 {
+            return color
+        }
+        // unpremultipliedComponentByte, clamped: (c * 255 + a - 1) / a.
+        func unpremultiply(_ c: UInt8) -> UInt8 {
+            UInt8(min((UInt32(c) * 255 + UInt32(a) - 1) / UInt32(a), 255))
+        }
+        return SRGBA8(
+            red: unpremultiply(color.red),
+            green: unpremultiply(color.green),
+            blue: unpremultiply(color.blue),
+            alpha: a
+        )
+    }
 }
 
 // MARK: - ImageBackingStore's pixel operations
@@ -170,6 +211,44 @@ enum ImageBackingStorePixels {
         }
 
         return ImageBackingStoreColor.packARGB(result)
+    }
+
+    /// ImageBackingStore::blendPixel: the value of `destination` with (r, g,
+    /// b, a) blended over it.
+    static func blendedPixelValue(
+        _ destination: UInt32,
+        premultiplyAlpha: Bool,
+        r: UInt8,
+        g: UInt8,
+        b: UInt8,
+        a: UInt8
+    ) -> UInt32 {
+        if a == 0 {
+            return destination
+        }
+
+        let destinationColor = ImageBackingStoreColor.unpackARGB(destination)
+
+        if a == 255 || destinationColor.alpha == 0 {
+            return pixelValue(premultiplyAlpha: premultiplyAlpha, r: r, g: g, b: b, a: a)
+        }
+
+        let pixel = premultiplyAlpha ? destinationColor : ImageBackingStoreColor.premultipliedFlooring(destinationColor)
+
+        let d = 255 - a
+
+        // c * a + p * d <= 255 * 255, and the alpha sum <= a + d.
+        func blend(_ c: UInt8, _ p: UInt8) -> UInt8 {
+            UInt8(ImageBackingStoreColor.fastDivideBy255(UInt16(c) * UInt16(a) + UInt16(p) * UInt16(d)))
+        }
+        let result = SRGBA8(
+            red: blend(r, pixel.red),
+            green: blend(g, pixel.green),
+            blue: blend(b, pixel.blue),
+            alpha: a + UInt8(ImageBackingStoreColor.fastDivideBy255(UInt16(d) * UInt16(pixel.alpha)))
+        )
+
+        return ImageBackingStoreColor.packARGB(premultiplyAlpha ? result : ImageBackingStoreColor.unpremultiplied(result))
     }
 
     /// inBounds(const IntRect&).

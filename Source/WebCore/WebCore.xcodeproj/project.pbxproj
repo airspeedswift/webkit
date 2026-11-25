@@ -10353,9 +10353,6 @@
 		1C9078E42751FDA9004EF165 /* JSGPUImageCopyTexture.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSGPUImageCopyTexture.h; sourceTree = "<group>"; };
 		1C9078E72751FF12004EF165 /* JSGPUVertexStepMode.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSGPUVertexStepMode.h; sourceTree = "<group>"; };
 		1C9C477D29EBB26C00BA1562 /* Vision.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Vision.framework; path = System/Library/Frameworks/Vision.framework; sourceTree = SDKROOT; };
-		1CA3F63129B3EB9C0074CB15 /* JPEGXLImageDecoder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JPEGXLImageDecoder.cpp; sourceTree = "<group>"; };
-		1CA3F63229B3EB9C0074CB15 /* JxlDecoderPtr.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JxlDecoderPtr.h; sourceTree = "<group>"; };
-		1CA3F63329B3EB9C0074CB15 /* JPEGXLImageDecoder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JPEGXLImageDecoder.h; sourceTree = "<group>"; };
 		1CAF347E0A6C405200ABE06E /* WebScriptObject.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebScriptObject.h; sourceTree = "<group>"; };
 		1CAF347F0A6C405200ABE06E /* WebScriptObject.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebScriptObject.mm; sourceTree = "<group>"; };
 		1CAF34800A6C405200ABE06E /* WebScriptObjectPrivate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebScriptObjectPrivate.h; sourceTree = "<group>"; };
@@ -27108,7 +27105,6 @@
 		1C5B71702905D07D00973EF5 /* image-decoders */ = {
 			isa = PBXGroup;
 			children = (
-				1CA3F63029B3EB9C0074CB15 /* jpegxl */,
 				1C5B71712905D07D00973EF5 /* ScalableImageDecoder.cpp */,
 				1C5B717D2905D07D00973EF5 /* ScalableImageDecoder.h */,
 				1C5B718F2905D07D00973EF5 /* ScalableImageDecoderFrame.cpp */,
@@ -27265,16 +27261,6 @@
 			sourceTree = "<group>";
 			tabWidth = 8;
 			usesTabs = 0;
-		};
-		1CA3F63029B3EB9C0074CB15 /* jpegxl */ = {
-			isa = PBXGroup;
-			children = (
-				1CA3F63129B3EB9C0074CB15 /* JPEGXLImageDecoder.cpp */,
-				1CA3F63329B3EB9C0074CB15 /* JPEGXLImageDecoder.h */,
-				1CA3F63229B3EB9C0074CB15 /* JxlDecoderPtr.h */,
-			);
-			path = jpegxl;
-			sourceTree = "<group>";
 		};
 		1CDD44660BA9C80000F90147 /* Configurations */ = {
 			isa = PBXGroup;

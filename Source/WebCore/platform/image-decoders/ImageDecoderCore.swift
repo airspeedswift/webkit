@@ -54,6 +54,16 @@ final class ImageDecoderCore: Sendable {
                     premultiplyAlpha: premultiplyAlpha, ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
         case .BMP:
             reader = .bmp(BMPImageDecoderState(premultiplyAlpha: premultiplyAlpha))
+        case .WebP:
+            reader = .webp(WEBPImageDecoderState())
+        #if USE_AVIF
+        case .AVIF:
+            reader = .avif(AVIFImageDecoderState())
+        #endif
+        #if USE_JPEGXL
+        case .JPEGXL:
+            reader = .jpegXL(JPEGXLImageDecoderState(ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
+        #endif
         default:
             preconditionFailure("not a format decoded in Swift")
         }
@@ -69,6 +79,13 @@ enum ImageDecoderReader: ~Copyable {
     case gif(GIFImageDecoderState)
     case ico(ICOImageDecoderState)
     case bmp(BMPImageDecoderState)
+    case webp(WEBPImageDecoderState)
+    #if USE_AVIF
+    case avif(AVIFImageDecoderState)
+    #endif
+    #if USE_JPEGXL
+    case jpegXL(JPEGXLImageDecoderState)
+    #endif
 }
 
 struct DecoderState: ~Copyable {
@@ -113,6 +130,16 @@ struct DecoderState: ~Copyable {
             break
         case .bmp(let bmp):
             bmp.dataDidChange(data)
+        case .webp(let webp):
+            webp.dataDidChange(&frames, data)
+        #if USE_AVIF
+        case .avif:
+            break
+        #endif
+        #if USE_JPEGXL
+        case .jpegXL:
+            break
+        #endif
         }
     }
 
@@ -124,6 +151,16 @@ struct DecoderState: ~Copyable {
             ico.decodeSize(&frames, data, allDataReceived: allDataReceived)
         case .bmp(let bmp):
             bmp.decodeSize(&frames, data, allDataReceived: allDataReceived)
+        case .webp(let webp):
+            webp.decodeSize(&frames, data)
+        #if USE_AVIF
+        case .avif(let avif):
+            avif.decodeSize(&frames, data, allDataReceived: allDataReceived)
+        #endif
+        #if USE_JPEGXL
+        case .jpegXL(let jpegXL):
+            jpegXL.decodeSize(&frames, data, allDataReceived: allDataReceived)
+        #endif
         }
     }
 
@@ -136,6 +173,16 @@ struct DecoderState: ~Copyable {
             return ico.decodeFrameCount(&frames, data)
         case .bmp:
             return 1
+        case .webp(let webp):
+            return webp.frameCount
+        #if USE_AVIF
+        case .avif(let avif):
+            return avif.frameCount
+        #endif
+        #if USE_JPEGXL
+        case .jpegXL(let jpegXL):
+            return jpegXL.decodeFrameCount(&frames, data)
+        #endif
         }
     }
 
@@ -147,6 +194,16 @@ struct DecoderState: ~Copyable {
             return repetitionCountNone
         case .bmp:
             return repetitionCountNone
+        case .webp(let webp):
+            return webp.updatedRepetitionCount(frames)
+        #if USE_AVIF
+        case .avif(let avif):
+            return avif.repetitionCount(frames)
+        #endif
+        #if USE_JPEGXL
+        case .jpegXL(let jpegXL):
+            return jpegXL.repetitionCount
+        #endif
         }
     }
 
@@ -158,6 +215,16 @@ struct DecoderState: ~Copyable {
             return frames.size
         case .bmp:
             return frames.size
+        case .webp:
+            return frames.size
+        #if USE_AVIF
+        case .avif:
+            return frames.size
+        #endif
+        #if USE_JPEGXL
+        case .jpegXL:
+            return frames.size
+        #endif
         }
     }
 
@@ -211,6 +278,16 @@ struct DecoderState: ~Copyable {
             frameAvailable = ico.decodeFrame(&frames, data, index)
         case .bmp(let bmp):
             frameAvailable = bmp.decodeFrame(&frames, data, index)
+        case .webp(let webp):
+            frameAvailable = webp.decodeFrame(&frames, data, index)
+        #if USE_AVIF
+        case .avif(let avif):
+            frameAvailable = avif.decodeFrame(&frames, data, index)
+        #endif
+        #if USE_JPEGXL
+        case .jpegXL(let jpegXL):
+            return jpegXL.frameBackingStore(&frames, data, index)
+        #endif
         }
         if !frameAvailable || frames.frameStatus(index) == .invalid {
             return nil
@@ -227,6 +304,16 @@ struct DecoderState: ~Copyable {
             break
         case .bmp:
             break
+        case .webp(let webp):
+            webp.clearFrameBufferCache(&frames, index)
+        #if USE_AVIF
+        case .avif:
+            break
+        #endif
+        #if USE_JPEGXL
+        case .jpegXL(let jpegXL):
+            jpegXL.clearFrameBufferCache(&frames, index)
+        #endif
         }
     }
 
@@ -238,6 +325,16 @@ struct DecoderState: ~Copyable {
             return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
         case .bmp:
             return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+        case .webp:
+            return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+        #if USE_AVIF
+        case .avif:
+            return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+        #endif
+        #if USE_JPEGXL
+        case .jpegXL:
+            return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+        #endif
         }
     }
 }
@@ -264,15 +361,44 @@ extension WebCore.ImageDecoderFormat {
             && contents.extracting(droppingFirst: 8).hasPrefix([0x57, 0x45, 0x42, 0x50, 0x56, 0x50])  // "WEBPVP"
         {
             self = .WebP
+        } else if Self.sniffsAVIF(contents) {
+            self = .AVIF
+        } else if contents.hasPrefix([0xFF, 0x0A])  // A JPEG XL codestream
+            // A JPEG XL container: "\0\0\0\x0CJXL \r\n\x87\n"
+            || contents.hasPrefix([0x00, 0x00, 0x00, 0x0C, 0x4A, 0x58, 0x4C, 0x20, 0x0D, 0x0A, 0x87, 0x0A])
+        {
+            self = .JPEGXL
         } else {
             return nil
         }
     }
 
+    /// The AVIF "ftyp" sniff, which the C++ tested only under USE(AVIF).
+    private static func sniffsAVIF(_ contents: Span<UInt8>) -> Bool {
+        #if USE_AVIF
+        return contents.extracting(droppingFirst: 4).hasPrefix([0x66, 0x74, 0x79, 0x70])  // "ftyp"
+        #else
+        return false
+        #endif
+    }
+
     /// Whether ImageDecoderCore decodes the format; ScalableImageDecoder
     /// decodes the others.
     var isDecodedInSwift: Bool {
-        self == .GIF || self == .ICO || self == .BMP
+        if self == .GIF || self == .ICO || self == .BMP || self == .WebP {
+            return true
+        }
+        #if USE_AVIF
+        if self == .AVIF {
+            return true
+        }
+        #endif
+        #if USE_JPEGXL
+        if self == .JPEGXL {
+            return true
+        }
+        #endif
+        return false
     }
 }
 
