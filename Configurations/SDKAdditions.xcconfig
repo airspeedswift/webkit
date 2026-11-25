@@ -51,3 +51,9 @@ WK_AVAILABILITY_OVERLAY_FLAGS[sdk=*.internal] = ;
 
 WK_AVAILABILITY_OVERLAY_SWIFT_FLAGS = -vfsoverlay $(WK_AVAILABILITY_OVERLAY_YAML);
 WK_AVAILABILITY_OVERLAY_SWIFT_FLAGS[sdk=*.internal] = ;
+// Swift builds the clang modules it imports (the SDK's and the tree's) as separate compiles that take only the -Xcc
+// flags, so the overlay must reach them too: without it the SDK's modules are built from the real headers while Swift's
+// own interface compiles read the stubs ("Availability.h has been modified since the module file was built"), and the
+// tree's modules see SPI the stubs would make available as unavailable on iOS.
+WK_AVAILABILITY_OVERLAY_SWIFT_FLAGS[sdk=iphonesimulator*] = -vfsoverlay $(WK_AVAILABILITY_OVERLAY_YAML) -Xcc -ivfsoverlay -Xcc $(WK_AVAILABILITY_OVERLAY_YAML);
+WK_AVAILABILITY_OVERLAY_SWIFT_FLAGS[sdk=xrsimulator*] = -vfsoverlay $(WK_AVAILABILITY_OVERLAY_YAML) -Xcc -ivfsoverlay -Xcc $(WK_AVAILABILITY_OVERLAY_YAML);
