@@ -40,13 +40,20 @@
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <cstdio>
 #import <cstdlib>
-#import <libproc.h>
 #import <mach/mach_time.h>
 #import <string>
 #import <wtf/MonotonicTime.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/URL.h>
 #import <wtf/WallTime.h>
+
+#if HAVE(LIBPROC)
+#import <libproc.h>
+#else
+// The public iOS SDK has proc_pid_rusage() in libSystem but no <libproc.h>.
+#import <sys/resource.h>
+extern "C" int proc_pid_rusage(int pid, int flavor, rusage_info_t* buffer);
+#endif
 
 // Measures the network process's statistics store through the data store's testing entry points, and checks a digest of its dump.
 // Each test runs one pass; with WEBKIT_RUN_BENCHMARKS=1 it runs the pass repeatedly and prints the wall-clock time and
