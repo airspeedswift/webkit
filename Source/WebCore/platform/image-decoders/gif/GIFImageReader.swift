@@ -40,7 +40,7 @@
 // GIFImageReader (GIFImageReader.{h,cpp}): the GIF stream's parser and LZW decoder.
 //
 //  - The client is a GIFReaderClient passed `inout` to decode(), with the
-//    decoder's frame cache (ScalableImageDecoderFrames) beside it.
+//    decoder's frame cache (ImageDecoderFrameCache) beside it.
 //  - The reader holds no data. Every decode() call takes the current data as a
 //    Span; the reader stores offsets into it, and colormaps are Range<Int>.
 //  - The LZW context does not point back at its frame; the frame passes a copy
@@ -72,7 +72,7 @@ enum GIFDisposalMethod: Int, Sendable {
 protocol GIFReaderClient {
     // Return false to make the reader fail (GIFImageDecoder::setSize).
     mutating func setSize(
-        width: Int, height: Int, frameCache: inout WebCore.ScalableImageDecoderFrames
+        width: Int, height: Int, frameCache: inout ImageDecoderFrameCache
     ) -> Bool
 
     // `row` is the whole row buffer (C++ passes the Vector; its count == width).
@@ -83,12 +83,12 @@ protocol GIFReaderClient {
         frameIndex: Int, row: Span<UInt8>, width: Int, rowNumber: Int, repeatCount: Int,
         writeTransparentPixels: Bool, frame: GIFFrameContext, globalColormap: Range<Int>,
         data: Span<UInt8>,
-        frameCache: inout WebCore.ScalableImageDecoderFrames
+        frameCache: inout ImageDecoderFrameCache
     ) -> Bool
 
     mutating func frameComplete(
         frameIndex: Int, delayTime: Int, disposal: GIFDisposalMethod,
-        frameCache: inout WebCore.ScalableImageDecoderFrames
+        frameCache: inout ImageDecoderFrameCache
     ) -> Bool
     mutating func gifComplete()
 }
@@ -141,7 +141,7 @@ struct GIFLZWContext {
             suffix suffixTable: inout [UInt8], stack stackTable: inout [UInt8],
             rowBuffer: inout [UInt8],
             frame: GIFFrameContext, globalColormap: Range<Int>, data: Span<UInt8>,
-            client: inout some GIFReaderClient, frameCache: inout WebCore.ScalableImageDecoderFrames
+            client: inout some GIFReaderClient, frameCache: inout ImageDecoderFrameCache
         ) -> Bool {
             var prefix = prefixTable.mutableSpan
             var suffix = suffixTable.mutableSpan
@@ -348,7 +348,7 @@ struct GIFLZWContext {
     private static func outputRow(
         _ row: Span<UInt8>, cursor: inout RowCursor, frame: GIFFrameContext,
         globalColormap: Range<Int>, data: Span<UInt8>, client: inout some GIFReaderClient,
-        frameCache: inout WebCore.ScalableImageDecoderFrames
+        frameCache: inout ImageDecoderFrameCache
     ) -> Bool {
         // frame.height >= 1 (zero sizes are rejected by the header parser) and <= 65535.
         let height = frame.height
@@ -461,7 +461,7 @@ struct GIFLZWContext {
     private static func outputRowAndAdvance(
         _ row: Span<UInt8>, cursor: inout RowCursor, frame: GIFFrameContext,
         globalColormap: Range<Int>, data: Span<UInt8>, client: inout some GIFReaderClient,
-        frameCache: inout WebCore.ScalableImageDecoderFrames
+        frameCache: inout ImageDecoderFrameCache
     ) -> RowResult {
         if !outputRow(
             row, cursor: &cursor, frame: frame, globalColormap: globalColormap, data: data,
@@ -481,7 +481,7 @@ struct GIFLZWContext {
     // Otherwise, decoding failed; returns false in this case, which will always cause the GIFImageReader to set the "decode failed" flag.
     mutating func doLZW(
         _ block: Span<UInt8>, frame: GIFFrameContext, globalColormap: Range<Int>, data: Span<UInt8>,
-        client: inout some GIFReaderClient, frameCache: inout WebCore.ScalableImageDecoderFrames
+        client: inout some GIFReaderClient, frameCache: inout ImageDecoderFrameCache
     ) -> Bool {
         if coder.rowPosition == rowBuffer.count {
             return true
@@ -554,7 +554,7 @@ struct GIFFrameContext {
     // Otherwise, either not enough data is available to decode further than before, or the new data has been decoded successfully; returns true in this case.
     mutating func decode(
         _ data: Span<UInt8>, globalColormap: Range<Int>, client: inout some GIFReaderClient,
-        frameCache: inout WebCore.ScalableImageDecoderFrames, frameDecoded: inout Bool
+        frameCache: inout ImageDecoderFrameCache, frameDecoded: inout Bool
     ) -> Bool {
         frameDecoded = false
         var context: GIFLZWContext
@@ -665,7 +665,7 @@ struct GIFImageReader {
     // Return true if decoding has progressed. Return false if an error has occurred.
     mutating func decode(
         _ data: Span<UInt8>, query: GIFQuery, haltAtFrame: UInt32,
-        client: inout some GIFReaderClient, frameCache: inout WebCore.ScalableImageDecoderFrames
+        client: inout some GIFReaderClient, frameCache: inout ImageDecoderFrameCache
     ) -> Bool {
         // C++ only ASSERTs this (data never shrinks); a release C++ build would
         // read out of bounds, so fail instead.
@@ -763,7 +763,7 @@ struct GIFImageReader {
     // Return false if a fatal error is encountered.
     private mutating func parse(
         _ data: Span<UInt8>, dataPosition startPosition: Int, length: Int, parseSizeOnly: Bool,
-        client: inout some GIFReaderClient, frameCache: inout WebCore.ScalableImageDecoderFrames
+        client: inout some GIFReaderClient, frameCache: inout ImageDecoderFrameCache
     ) -> Bool {
         var dataPosition = startPosition
         var len = length

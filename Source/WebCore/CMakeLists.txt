@@ -4748,6 +4748,8 @@ else ()
         html/parser/HTMLResourcePreloader.h html/parser/CSSPreloadScanner.h html/parser/HTMLPreloadScanner.h
         html/HTMLImageElement.h loader/LinkLoader.h)
     target_sources(WebCore PRIVATE
+        ${WEBCORE_DIR}/platform/image-decoders/ImageDecoderCore.swift
+        ${WEBCORE_DIR}/platform/image-decoders/ImageDecoderFrameCache.swift
         ${WEBCORE_DIR}/platform/image-decoders/ImageFrameBuffer.swift
         ${WEBCORE_DIR}/platform/image-decoders/bmp/BMPImageDecoder.swift
         ${WEBCORE_DIR}/platform/image-decoders/bmp/BMPImageReader.swift
@@ -4759,8 +4761,8 @@ else ()
     list(APPEND _webcore_swift_core_submodules platform/graphics/ImageBackingStore.h)
     set(_webcore_swift_image_decoder_sources
         platform/image-decoders/bmp/BMPImageDecoder.cpp
-        platform/image-decoders/gif/GIFImageDecoder.cpp
-        platform/image-decoders/ico/ICOImageDecoder.cpp)
+        platform/image-decoders/ico/ICOImageDecoder.cpp
+        platform/image-decoders/SwiftImageDecoder.cpp)
     list(REMOVE_ITEM WebCore_SOURCES ${_webcore_swift_image_decoder_sources})
     list(APPEND WebCore_SWIFT_INTEROP_SOURCES ${_webcore_swift_image_decoder_sources})
     string(APPEND _webcore_swift_modules

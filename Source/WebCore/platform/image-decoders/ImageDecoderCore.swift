@@ -1,0 +1,348 @@
+/*
+ * Copyright (C) 2006, 2016 Apple Inc. All rights reserved.
+ * Copyright (C) 2008-2009 Torch Mobile, Inc.
+ * Copyright (C) Research In Motion Limited 2009-2010. All rights reserved.
+ * Copyright (C) 2009 Nokia Corporation and/or its subsidiary(-ies)
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE INC. OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+ * OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+internal import Synchronization
+internal import WebCore_Private.Core.ImageBackingStore
+internal import WebCore_Private.ImageDecoderSwiftTypes
+
+// MARK: - The decoder
+
+/// ScalableImageDecoder: the encoded data, the frame cache and the format's
+/// decoder, behind the lock that every query takes. SwiftImageDecoder holds
+/// one and forwards ImageDecoder's calls to the entries below.
+@_expose(Cxx)
+final class ImageDecoderCore: Sendable {
+    let state: Mutex<DecoderState>
+
+    /// `format` is a raw ImageDecoderFormat that imageDecoderSniff returned.
+    @_expose(Cxx)
+    init(format: UInt8, premultiplyAlpha: Bool, ignoreGammaAndColorProfile: Bool) {
+        let reader: ImageDecoderReader
+        switch WebCore.ImageDecoderFormat(rawValue: format) {
+        case .GIF:
+            reader = .gif(GIFImageDecoderState(premultiplyAlpha: premultiplyAlpha))
+        default:
+            preconditionFailure("not a format decoded in Swift")
+        }
+        state = Mutex(
+            DecoderState(
+                frames: ImageDecoderFrameCache(premultiplyAlpha: premultiplyAlpha), reader: reader,
+                ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
+    }
+}
+
+/// The decoder of each format.
+enum ImageDecoderReader: ~Copyable {
+    case gif(GIFImageDecoderState)
+}
+
+struct DecoderState: ~Copyable {
+    var data: [UInt8] = []
+    var frames: ImageDecoderFrameCache
+    var reader: ImageDecoderReader
+    let ignoreGammaAndColorProfile: Bool
+    /// The raw value of an ImageOrientation::Orientation: None.
+    var orientation: UInt8 = 1
+    var densityCorrectedSize: PixelSize?
+
+    init(frames: consuming ImageDecoderFrameCache, reader: consuming ImageDecoderReader, ignoreGammaAndColorProfile: Bool) {
+        self.frames = frames
+        self.reader = reader
+        self.ignoreGammaAndColorProfile = ignoreGammaAndColorProfile
+    }
+
+    /// ScalableImageDecoder::setData.
+    mutating func setData(_ bytes: Span<UInt8>, allDataReceived: Bool) {
+        if frames.failed() {
+            return
+        }
+
+        data = [UInt8](capacity: bytes.count) { output in
+            for index in bytes.indices {
+                output.append(bytes[index])
+            }
+        }
+
+        if frames.encodedDataStatus == DecoderStatus.typeAvailable {
+            tryDecodeSize(allDataReceived: allDataReceived)
+        }
+
+        if !frames.failed() && allDataReceived {
+            frames.setComplete()
+        }
+
+        switch reader {
+        case .gif(let gif):
+            gif.dataDidChange(data)
+        }
+    }
+
+    private mutating func tryDecodeSize(allDataReceived: Bool) {
+        switch reader {
+        case .gif(let gif):
+            gif.decodeSize(&frames, data, allDataReceived: allDataReceived)
+        }
+    }
+
+    /// decodeIfNeededAndGetFrameCount.
+    mutating func frameCount() -> Int {
+        switch reader {
+        case .gif(let gif):
+            return gif.decodeFrameCount(&frames, data)
+        }
+    }
+
+    mutating func repetitionCount() -> Int32 {
+        switch reader {
+        case .gif(let gif):
+            return gif.updatedRepetitionCount(frames)
+        }
+    }
+
+    func frameSize(at index: Int) -> WebCore.ImageDecoderSize {
+        frames.size
+    }
+
+    func isFrameComplete(at index: Int) -> Bool {
+        index < frames.frameCount() && frames.isFrameComplete(index)
+    }
+
+    /// Make the best effort guess to check if the requested frame has alpha channel.
+    func frameHasAlpha(at index: Int) -> Bool {
+        if frames.frameCount() <= index {
+            return true
+        }
+        if !frames.isFrameComplete(index) {
+            return true
+        }
+        return frames.frameHasAlpha(index)
+    }
+
+    /// In seconds.
+    func frameDuration(at index: Int) -> Double {
+        if index >= frames.frameCount() {
+            return 0
+        }
+        if !frames.isFrameComplete(index) {
+            return 0
+        }
+
+        // Many annoying ads specify a 0 duration to make an image flash as quickly as possible.
+        // We follow Firefox's behavior and use a duration of 100 ms for any frames that specify
+        // a duration of <= 10 ms. See <rdar://problem/7689300> and <http://webkit.org/b/36082>
+        // for more information.
+        let duration = frames.frameDuration(index)
+        if duration < 11.0 / 1000 {
+            return 100.0 / 1000
+        }
+        return duration
+    }
+
+    /// The backing store whose image createFrameImageAtIndex returns.
+    mutating func frameBackingStore(at index: Int) -> WebCore.ImageBackingStore? {
+        // Zero-height images can cause problems for some ports. If we have an empty image dimension, just bail.
+        if PixelSize(frames.size).isEmpty {
+            return nil
+        }
+
+        let frameAvailable: Bool
+        switch reader {
+        case .gif(let gif):
+            frameAvailable = gif.decodeFrame(&frames, data, index)
+        }
+        if !frameAvailable || frames.frameInfo(index).status == FrameStatus.invalid {
+            return nil
+        }
+        return frames.frameBackingStore(index)
+    }
+
+    /// clearDecodedPixelDataIfNeeded.
+    mutating func clearFrameBufferCache(_ index: Int) {
+        switch reader {
+        case .gif(let gif):
+            gif.clearFrameBufferCache(&frames, index)
+        }
+    }
+
+    func hotSpot() -> WebCore.ImageDecoderOptionalPoint {
+        WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+    }
+}
+
+// MARK: - Sniffing
+
+extension WebCore.ImageDecoderFormat {
+    /// The format whose signature `contents` starts with, tested in
+    /// ScalableImageDecoder::create's order.
+    init?(signature contents: Span<UInt8>) {
+        if contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x37, 0x61])  // "GIF87a"
+            || contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])  // "GIF89a"
+        {
+            self = .GIF
+        } else if contents.hasPrefix([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
+            self = .PNG
+        } else if contents.hasPrefix([0x00, 0x00, 0x01, 0x00]) || contents.hasPrefix([0x00, 0x00, 0x02, 0x00]) {
+            self = .ICO
+        } else if contents.hasPrefix([0xFF, 0xD8, 0xFF]) {
+            self = .JPEG
+        } else if contents.hasPrefix([0x42, 0x4D]) {  // "BM"
+            self = .BMP
+        } else if contents.hasPrefix([0x52, 0x49, 0x46, 0x46])  // "RIFF"
+            && contents.extracting(droppingFirst: 8).hasPrefix([0x57, 0x45, 0x42, 0x50, 0x56, 0x50])  // "WEBPVP"
+        {
+            self = .WebP
+        } else {
+            return nil
+        }
+    }
+
+    /// Whether ImageDecoderCore decodes the format; ScalableImageDecoder
+    /// decodes the others.
+    var isDecodedInSwift: Bool {
+        self == .GIF
+    }
+}
+
+extension Span where Element == UInt8 {
+    /// spanHasPrefix.
+    fileprivate func hasPrefix(_ prefix: [UInt8]) -> Bool {
+        guard count >= prefix.count else {
+            return false
+        }
+        for index in prefix.indices where self[index] != prefix[index] {
+            return false
+        }
+        return true
+    }
+}
+
+// MARK: - The entries
+
+/// The raw ImageDecoderFormat of `signature`, the first 14 bytes of the
+/// encoded data, when ImageDecoderCore decodes it, and 0 otherwise.
+@_expose(Cxx)
+func imageDecoderSniff(_ signature: WebCore.ImageDecoderSignature) -> UInt8 {
+    let bytes = signature.bytes
+    let contents: [14 of UInt8] = [
+        bytes.0, bytes.1, bytes.2, bytes.3, bytes.4, bytes.5, bytes.6, bytes.7, bytes.8, bytes.9,
+        bytes.10, bytes.11, bytes.12, bytes.13,
+    ]
+    guard let format = WebCore.ImageDecoderFormat(signature: contents.span), format.isDecodedInSwift
+    else {
+        return 0
+    }
+    return format.rawValue
+}
+
+/// `data` is the encoded data: the bytes of a contiguous SharedBuffer the
+/// caller keeps alive for the call, which nothing writes. Any byte is a valid
+/// UInt8, and the bytes are copied before the call returns.
+///
+/// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
+@_expose(Cxx)
+func imageDecoderSetData(_ core: ImageDecoderCore, _ data: WTF.SpanUInt8, _ allDataReceived: Bool) {
+    let bytes = unsafe Span<UInt8>(_unsafeCxxSpan: data)
+    core.state.withLock { $0.setData(bytes, allDataReceived: allDataReceived) }
+}
+
+/// The raw value of the EncodedDataStatus.
+@_expose(Cxx)
+func imageDecoderEncodedDataStatus(_ core: ImageDecoderCore) -> UInt8 {
+    core.state.withLock { $0.frames.encodedDataStatus }
+}
+
+@_expose(Cxx)
+func imageDecoderSize(_ core: ImageDecoderCore) -> WebCore.ImageDecoderSize {
+    core.state.withLock { $0.frames.size }
+}
+
+@_expose(Cxx)
+func imageDecoderFrameCount(_ core: ImageDecoderCore) -> UInt {
+    core.state.withLock { UInt($0.frameCount()) }
+}
+
+@_expose(Cxx)
+func imageDecoderRepetitionCount(_ core: ImageDecoderCore) -> Int32 {
+    core.state.withLock { $0.repetitionCount() }
+}
+
+@_expose(Cxx)
+func imageDecoderHotSpot(_ core: ImageDecoderCore) -> WebCore.ImageDecoderOptionalPoint {
+    core.state.withLock { $0.hotSpot() }
+}
+
+// A size_t index past Int.max is past every frame.
+
+@_expose(Cxx)
+func imageDecoderFrameSize(_ core: ImageDecoderCore, _ index: UInt) -> WebCore.ImageDecoderSize {
+    core.state.withLock { $0.frameSize(at: Int(clamping: index)) }
+}
+
+@_expose(Cxx)
+func imageDecoderFrameIsComplete(_ core: ImageDecoderCore, _ index: UInt) -> Bool {
+    core.state.withLock { $0.isFrameComplete(at: Int(clamping: index)) }
+}
+
+@_expose(Cxx)
+func imageDecoderFrameHasAlpha(_ core: ImageDecoderCore, _ index: UInt) -> Bool {
+    core.state.withLock { $0.frameHasAlpha(at: Int(clamping: index)) }
+}
+
+/// In seconds.
+@_expose(Cxx)
+func imageDecoderFrameDuration(_ core: ImageDecoderCore, _ index: UInt) -> Double {
+    core.state.withLock { $0.frameDuration(at: Int(clamping: index)) }
+}
+
+/// The raw value of the ImageOrientation::Orientation.
+@_expose(Cxx)
+func imageDecoderFrameOrientation(_ core: ImageDecoderCore, _ index: UInt) -> UInt8 {
+    core.state.withLock { $0.orientation }
+}
+
+@_expose(Cxx)
+func imageDecoderFrameDensityCorrectedSize(_ core: ImageDecoderCore, _ index: UInt) -> WebCore.ImageDecoderOptionalSize {
+    core.state.withLock { state in
+        guard let size = state.densityCorrectedSize else {
+            return WebCore.ImageDecoderOptionalSize(hasValue: false, width: 0, height: 0)
+        }
+        return WebCore.ImageDecoderOptionalSize(hasValue: true, width: size.width, height: size.height)
+    }
+}
+
+/// Decodes as much of frame `index` as possible, and returns its backing store,
+/// or nil when there is no image to make from it. The caller owns the result.
+@_expose(Cxx)
+func imageDecoderFrameBackingStore(_ core: ImageDecoderCore, _ index: UInt) -> WebCore.ImageBackingStore? {
+    core.state.withLock { $0.frameBackingStore(at: Int(clamping: index)) }
+}
+
+@_expose(Cxx)
+func imageDecoderClearFrameBufferCache(_ core: ImageDecoderCore, _ index: UInt) {
+    core.state.withLock { $0.clearFrameBufferCache(Int(clamping: index)) }
+}

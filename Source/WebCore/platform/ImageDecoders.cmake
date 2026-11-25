@@ -14,13 +14,12 @@ list(APPEND WebCore_SOURCES
     platform/image-decoders/ImageDecoderSwiftFrames.cpp
     platform/image-decoders/ScalableImageDecoder.cpp
     platform/image-decoders/ScalableImageDecoderFrame.cpp
+    platform/image-decoders/SwiftImageDecoder.cpp
 
     platform/image-decoders/avif/AVIFImageDecoder.cpp
     platform/image-decoders/avif/AVIFImageReader.cpp
 
     platform/image-decoders/bmp/BMPImageDecoder.cpp
-
-    platform/image-decoders/gif/GIFImageDecoder.cpp
 
     platform/image-decoders/ico/ICOImageDecoder.cpp
 

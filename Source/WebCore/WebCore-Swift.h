@@ -63,6 +63,7 @@
 
 // The GIF, BMP and ICO decoders are Swift where they are built: the CMake ports that do not decode through ImageIO.
 #if !PLATFORM(COCOA)
+#include "ImageBackingStore.h"
 #include "ImageDecoderSwiftTypes.h"
 #endif
 #include "CSSTokenizerSwiftTypes.h"

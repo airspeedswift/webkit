@@ -66,13 +66,18 @@ struct ImageDecoderOptionalPoint {
     int32_t y;
 };
 
-// readerRepetitionCount is what repetitionCount() takes from the GIF reader: RepetitionCountOnce when it has
-// no frames, the loop count when it has seen one, and 0 when there is no reader or no loop count yet.
-struct GIFImageDecoderResult {
-    bool frameAvailable;
-    bool hasReader;
-    int32_t repetitionCount;
-    int32_t readerRepetitionCount;
+struct ImageDecoderOptionalSize {
+    bool hasValue;
+    int32_t width;
+    int32_t height;
+};
+
+// The formats ScalableImageDecoder::create recognizes, in the order it tests their signatures.
+enum class ImageDecoderFormat : uint8_t { GIF = 1, PNG, ICO, JPEG, BMP, WebP, AVIF, JPEGXL };
+
+// The first bytes of the encoded data, as many as the longest signature: "RIFF????WEBPVP".
+struct ImageDecoderSignature {
+    uint8_t bytes[14];
 };
 
 // The frame cache and size of the GIF, BMP or ICO decoder that calls into Swift, for the duration of the call.

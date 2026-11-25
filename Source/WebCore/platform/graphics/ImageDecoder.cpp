@@ -43,6 +43,10 @@
 #include "ImageDecoderGStreamer.h"
 #endif
 
+#if !PLATFORM(COCOA)
+#include "SwiftImageDecoder.h"
+#endif
+
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ImageDecoder);
@@ -61,6 +65,11 @@ RefPtr<ImageDecoder> ImageDecoder::create(FragmentedSharedBuffer& data, const St
 #if USE(GSTREAMER) && ENABLE(VIDEO)
     if (ImageDecoderGStreamer::canDecodeType(mimeType))
         return ImageDecoderGStreamer::create(data, mimeType, alphaOption, gammaAndColorProfileOption);
+#endif
+
+#if !PLATFORM(COCOA)
+    if (RefPtr imageDecoder = SwiftImageDecoder::create(data, alphaOption, gammaAndColorProfileOption))
+        return imageDecoder;
 #endif
 
     // ScalableImageDecoder is used on CG ports for some specific image formats which the platform doesn't support directly.
@@ -88,6 +97,11 @@ bool ImageDecoder::supportsMediaType(MediaType type)
 
 #if USE(GSTREAMER) && ENABLE(VIDEO)
     if (ImageDecoderGStreamer::supportsMediaType(type))
+        return true;
+#endif
+
+#if !PLATFORM(COCOA)
+    if (SwiftImageDecoder::supportsMediaType(type))
         return true;
 #endif
 

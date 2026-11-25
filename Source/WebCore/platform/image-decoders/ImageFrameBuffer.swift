@@ -260,6 +260,7 @@ extension WebCore.ScalableImageDecoderFrames {
 /// EncodedDataStatus, as raw values (ImageDecoderSwiftFrames.cpp pins them).
 enum DecoderStatus {
     static let error: UInt8 = 0
+    static let typeAvailable: UInt8 = 2
     static let sizeAvailable: UInt8 = 3
     static let complete: UInt8 = 4
 }

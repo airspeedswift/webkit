@@ -1,0 +1,274 @@
+/*
+ * Copyright (C) 2006, 2016 Apple Inc. All rights reserved.
+ * Copyright (C) 2008-2009 Torch Mobile, Inc.
+ * Copyright (C) Research In Motion Limited 2009-2010. All rights reserved.
+ * Copyright (C) 2009 Nokia Corporation and/or its subsidiary(-ies)
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. ``AS IS'' AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE INC. OR
+ * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+ * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+ * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+ * OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+internal import WebCore_Private.Core.ImageBackingStore
+internal import WebCore_Private.Core.IntSize
+internal import WebCore_Private.ImageDecoderSwiftTypes
+
+// MARK: - A frame
+
+/// A frame's backing store, with the only writable view of its pixels, and
+/// the store's size and frame rect.
+struct ImageDecoderFrameStore: ~Copyable {
+    var owner: WebCore.ImageBackingStorePixelOwner
+    let size: PixelSize
+    var frameRect: PixelRect
+
+    /// ImageBackingStore::create(size, premultiplyAlpha).
+    init?(size: PixelSize, premultiplyAlpha: Bool) {
+        let owner = WebCore.ImageBackingStorePixelOwner.create(
+            WebCore.IntSize(size.width, size.height), premultiplyAlpha)
+        guard owner.store() != nil else {
+            return nil
+        }
+        self.owner = owner
+        self.size = size
+        self.frameRect = PixelRect(size: size)
+    }
+
+    /// ImageBackingStore::create(const ImageBackingStore&): a copy of the
+    /// pixels, the size and the frame rect.
+    init?(copying other: borrowing ImageDecoderFrameStore) {
+        guard let otherStore = other.owner.store() else {
+            return nil
+        }
+        let owner = WebCore.ImageBackingStorePixelOwner.create(otherStore)
+        guard owner.store() != nil else {
+            return nil
+        }
+        self.owner = owner
+        self.size = other.size
+        self.frameRect = other.frameRect
+    }
+}
+
+/// ScalableImageDecoderFrame.
+struct ImageDecoderFrame: ~Copyable {
+    var decodingStatus = FrameStatus.invalid
+    var disposalMethod = FrameDisposalMethod.unspecified
+    /// In seconds.
+    var duration: Double = 0
+    var hasAlpha = true
+    var store: ImageDecoderFrameStore?
+
+    var isComplete: Bool { decodingStatus == FrameStatus.complete }
+
+    /// ScalableImageDecoderFrame::hasAlpha(): a frame with no backing store has
+    /// no metadata, and a backing store is never empty.
+    var hasAlphaOrNoMetadata: Bool { store == nil || hasAlpha }
+
+    var cachedFrame: WebCore.ImageDecoderCachedFrame {
+        var cached = WebCore.ImageDecoderCachedFrame(
+            status: decodingStatus, disposalMethod: disposalMethod,
+            hasAlpha: hasAlphaOrNoMetadata, hasBackingStore: false,
+            storeSize: WebCore.ImageDecoderSize(width: 0, height: 0),
+            rect: WebCore.ImageDecoderRect(x: 0, y: 0, width: 0, height: 0))
+        switch store {
+        case .some(let store):
+            cached.hasBackingStore = true
+            cached.storeSize = store.size.imageDecoderSize
+            cached.rect = store.frameRect.imageDecoderRect
+        case .none:
+            break
+        }
+        return cached
+    }
+}
+
+// MARK: - The frame cache
+
+/// ScalableImageDecoder's frame cache, size and status, which the format
+/// decoders read and write with the decoder's lock held.
+struct ImageDecoderFrameCache: ~Copyable {
+    /// The raw value of an EncodedDataStatus.
+    private(set) var encodedDataStatus = DecoderStatus.typeAvailable
+    private var storedSize = PixelSize(width: 0, height: 0)
+    private var frames = UniqueArray<ImageDecoderFrame>()
+    let premultiplyAlpha: Bool
+
+    init(premultiplyAlpha: Bool) {
+        self.premultiplyAlpha = premultiplyAlpha
+    }
+
+    /// ScalableImageDecoder::size().
+    var size: WebCore.ImageDecoderSize {
+        isSizeAvailable() ? storedSize.imageDecoderSize : WebCore.ImageDecoderSize(width: 0, height: 0)
+    }
+
+    func failed() -> Bool {
+        encodedDataStatus == DecoderStatus.error
+    }
+
+    func isSizeAvailable() -> Bool {
+        encodedDataStatus >= DecoderStatus.sizeAvailable
+    }
+
+    func isAllDataReceived() -> Bool {
+        encodedDataStatus == DecoderStatus.complete
+    }
+
+    mutating func setComplete() {
+        encodedDataStatus = DecoderStatus.complete
+    }
+
+    /// Sets the "decode failure" flag. For caller convenience (since so many
+    /// callers want to return false after calling this), returns false.
+    @discardableResult
+    mutating func setFailed() -> Bool {
+        encodedDataStatus = DecoderStatus.error
+        return false
+    }
+
+    /// Returns whether the size is legal (i.e. not going to result in overflow
+    /// elsewhere). If not, marks decoding as failed.
+    mutating func setSize(_ newSize: WebCore.ImageDecoderSize) -> Bool {
+        if WebCore.ImageBackingStore.isOverSize(WebCore.IntSize(newSize.width, newSize.height)) {
+            return setFailed()
+        }
+        storedSize = PixelSize(newSize)
+        encodedDataStatus = DecoderStatus.sizeAvailable
+        return true
+    }
+
+    func frameCount() -> Int {
+        frames.count
+    }
+
+    /// Vector::resize: new frames are empty.
+    mutating func setFrameCount(_ count: Int) {
+        if count < frames.count {
+            frames.removeLast(frames.count - count)
+        }
+        while frames.count < count {
+            frames.append(ImageDecoderFrame())
+        }
+    }
+
+    func frameInfo(_ index: Int) -> WebCore.ImageDecoderCachedFrame {
+        frames[index].cachedFrame
+    }
+
+    func isFrameComplete(_ index: Int) -> Bool {
+        frames[index].isComplete
+    }
+
+    func frameHasAlpha(_ index: Int) -> Bool {
+        frames[index].hasAlphaOrNoMetadata
+    }
+
+    func frameDuration(_ index: Int) -> Double {
+        frames[index].duration
+    }
+
+    func frameHasBackingStore(_ index: Int) -> Bool {
+        frames[index].store != nil
+    }
+
+    /// The shared reference to frame `index`'s backing store.
+    func frameBackingStore(_ index: Int) -> WebCore.ImageBackingStore? {
+        switch frames[index].store {
+        case .some(let store):
+            return store.owner.store()
+        case .none:
+            return nil
+        }
+    }
+
+    mutating func setDecodingStatus(_ index: Int, _ status: UInt8) {
+        precondition(status <= FrameStatus.complete)
+        frames[index].decodingStatus = status
+    }
+
+    /// Sets the status to Complete, the duration and the disposal method.
+    mutating func completeFrame(_ index: Int, _ durationInMilliseconds: UInt32, _ disposalMethod: UInt8) {
+        precondition(disposalMethod <= FrameDisposalMethod.restoreToPrevious)
+        frames[index].decodingStatus = FrameStatus.complete
+        // Seconds::fromMilliseconds.
+        frames[index].duration = Double(durationInMilliseconds) / 1000
+        frames[index].disposalMethod = disposalMethod
+    }
+
+    mutating func setHasAlpha(_ index: Int, _ hasAlpha: Bool) {
+        frames[index].hasAlpha = hasAlpha
+    }
+
+    /// ImageBackingStore::setFrameRect, on a frame with a backing store.
+    mutating func setFrameRect(_ index: Int, _ rect: WebCore.ImageDecoderRect) {
+        guard var store = frames[index].store.take() else {
+            preconditionFailure("the frame has no backing store")
+        }
+        store.frameRect = PixelRect(rect)
+        frames[index].store = consume store
+    }
+
+    /// ScalableImageDecoderFrame::initialize(const IntSize&, bool premultiplyAlpha).
+    mutating func initialize(_ index: Int, _ size: WebCore.ImageDecoderSize) -> Bool {
+        let size = PixelSize(size)
+        if size.isEmpty {
+            return false
+        }
+        frames[index].store = ImageDecoderFrameStore(size: size, premultiplyAlpha: premultiplyAlpha)
+        return frames[index].store != nil
+    }
+
+    /// ScalableImageDecoderFrame::initialize(const ImageBackingStore&), with the
+    /// backing store of frame `sourceIndex`, which must have one.
+    mutating func initializeFromFrame(_ index: Int, _ sourceIndex: Int) -> Bool {
+        if index == sourceIndex {
+            return true
+        }
+        let copy: ImageDecoderFrameStore?
+        switch frames[sourceIndex].store {
+        case .some(let source):
+            copy = ImageDecoderFrameStore(copying: source)
+        case .none:
+            preconditionFailure("the source frame has no backing store")
+        }
+        frames[index].store = copy
+        return frames[index].store != nil
+    }
+
+    /// ScalableImageDecoderFrame::clear.
+    mutating func clear(_ index: Int) {
+        frames[index] = ImageDecoderFrame()
+    }
+
+    /// Runs `body` on the pixels of frame `index`, which must have a backing
+    /// store.
+    mutating func withPixels<Result>(
+        _ index: Int, _ body: (inout MutableSpan<UInt32>) -> Result
+    ) -> Result {
+        guard var store = frames[index].store.take() else {
+            preconditionFailure("the frame has no backing store")
+        }
+        var pixels: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&store.owner)
+        let result = body(&pixels)
+        frames[index].store = consume store
+        return result
+    }
+}
