@@ -4757,6 +4757,8 @@ else ()
         ${WEBCORE_DIR}/platform/image-decoders/gif/GIFImageReader.swift
         ${WEBCORE_DIR}/platform/image-decoders/ico/ICODirectory.swift
         ${WEBCORE_DIR}/platform/image-decoders/ico/ICOImageDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGImageDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGImageReader.swift
         ${WEBCORE_DIR}/platform/image-decoders/webp/WEBPImageDecoder.swift
     )
     if (USE_JPEGXL)
