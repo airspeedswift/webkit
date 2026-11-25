@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/ProcessQualified.h>
+#include <optional>
 #include <wtf/MonotonicObjectIdentifier.h>
 
 namespace WebKit {
@@ -33,5 +34,6 @@ namespace WebKit {
 struct TransactionIDType;
 using TransactionIdentifier = MonotonicObjectIdentifier<TransactionIDType>;
 using TransactionID = WebCore::ProcessQualified<TransactionIdentifier>;
+using OptionalTransactionID = std::optional<TransactionID>;
 
 } // namespace WebKit

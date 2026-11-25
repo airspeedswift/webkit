@@ -40,6 +40,7 @@
 #include <wtf/Identified.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/RunLoop.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/WeakRef.h>
@@ -73,6 +74,9 @@ class DrawingAreaProxy : public IPC::MessageReceiver, public IPC::MessageSender,
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DrawingAreaProxy);
 public:
     virtual ~DrawingAreaProxy();
+
+    SWIFT_UNSAFE void ref() const override = 0;
+    SWIFT_UNSAFE void deref() const override = 0;
 
     virtual bool isRemoteLayerTreeDrawingAreaProxyMac() const { return false; }
     virtual bool isRemoteLayerTreeDrawingAreaProxyIOS() const { return false; }
@@ -191,7 +195,7 @@ private:
 #endif // PLATFORM(MAC)
 
     HashSet<std::pair<IPC::Connection::UniqueID, AsyncReplyID>> m_outstandingPresentationUpdateCallbacks;
-};
+} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit
 

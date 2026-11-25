@@ -285,7 +285,7 @@ private:
     ActivityStateChangeID m_activityStateChangeID { ActivityStateChangeAsynchronous };
 
     unsigned m_countOfTransactionsWithNonEmptyLayerChanges { 0 };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
+} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 TextStream& operator<<(TextStream&, const CommitDelayState&);
 TextStream& operator<<(TextStream&, const PendingCommitMessage&);

@@ -42,8 +42,6 @@
 
 namespace WebKit {
 
-using OptionalTransactionID = std::optional<TransactionID>;
-
 namespace CxxInteropSupport {
 
 // ENABLE(MODEL_ELEMENT_STAGE_MODE) is an expression, which Swift's compilation conditions do not include.
