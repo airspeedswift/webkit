@@ -35,30 +35,58 @@ extension JPEGDecompressor {
     static let fix2_562 = 20995  // FIX(2.562915447)
     static let fix3_072 = 25172  // FIX(3.072711026)
 
-    /// pmaddwd of one lane pair: a * c0 + b * c1, the two products and their sum in 32 bits.
+    /// pmaddwd: per lane, a * c0 + b * c1, the two 16x16 products and their sum in 32 bits (the sum wraps as
+    /// pmaddwd's does). The lanes of `a` and `b` are interleaved as the kernel's punpcklwd/punpckhwd do, so the
+    /// product pairs sit side by side.
     @inline(always)
-    static func madd(_ a: Int16, _ b: Int16, _ c0: Int, _ c1: Int) -> Int32 {
-        (Int32(a) &* Int32(truncatingIfNeeded: Int16(truncatingIfNeeded: c0)))
-            &+ (Int32(b) &* Int32(truncatingIfNeeded: Int16(truncatingIfNeeded: c1)))
+    static func madd(_ a: SIMD8<Int16>, _ b: SIMD8<Int16>, _ c0: Int, _ c1: Int) -> SIMD8<Int32> {
+        let k0 = Int32(Int16(truncatingIfNeeded: c0))
+        let k1 = Int32(Int16(truncatingIfNeeded: c1))
+        let constants = SIMD8<Int32>(k0, k1, k0, k1, k0, k1, k0, k1)
+        let low = SIMD8<Int32>(truncatingIfNeeded: interleaveLow16(a, b)) &* constants
+        let high = SIMD8<Int32>(truncatingIfNeeded: interleaveHigh16(a, b)) &* constants
+        return SIMD8(lowHalf: low.evenHalf &+ low.oddHalf, highHalf: high.evenHalf &+ high.oddHalf)
     }
 
-    /// packssdw of one lane.
+    /// punpcklwd
     @inline(always)
-    static func saturate16(_ value: Int32) -> Int16 {
-        Int16(clamping: value)
+    static func interleaveLow16(_ a: SIMD8<Int16>, _ b: SIMD8<Int16>) -> SIMD8<Int16> {
+        SIMD8(a[0], b[0], a[1], b[1], a[2], b[2], a[3], b[3])
     }
 
-    /// One 8-point pass over eight int16 inputs, giving eight int16 outputs descaled by `shift` with
-    /// saturation, as both passes of the SSE2 kernel compute each lane.
+    /// punpckhwd
     @inline(always)
-    static func idct8(_ in0: Int16, _ in1: Int16, _ in2: Int16, _ in3: Int16, _ in4: Int16, _ in5: Int16,
-        _ in6: Int16, _ in7: Int16, shift: Int32
-    ) -> (Int16, Int16, Int16, Int16, Int16, Int16, Int16, Int16) {
+    static func interleaveHigh16(_ a: SIMD8<Int16>, _ b: SIMD8<Int16>) -> SIMD8<Int16> {
+        SIMD8(a[4], b[4], a[5], b[5], a[6], b[6], a[7], b[7])
+    }
+
+    /// (value + 2^(shift - 1)) >> shift packed to int16 with signed saturation (paddd, psrad, packssdw).
+    @inline(always)
+    static func descale(_ value: SIMD8<Int32>, shift: Int32) -> SIMD8<Int16> {
+        let rounded = (value &+ SIMD8(repeating: Int32(1) &<< (shift &- 1))) &>> SIMD8(repeating: shift)
+        return SIMD8<Int16>(clamping: rounded)
+    }
+
+    /// One 8-point pass over eight int16 vectors, giving eight int16 vectors descaled by `shift` with saturation,
+    /// as both passes of the SSE2 kernel compute them: lane i of the result is the 8-point IDCT of lane i of the
+    /// inputs.
+    @inline(always)
+    static func idct8(
+        _ in0: SIMD8<Int16>,
+        _ in1: SIMD8<Int16>,
+        _ in2: SIMD8<Int16>,
+        _ in3: SIMD8<Int16>,
+        _ in4: SIMD8<Int16>,
+        _ in5: SIMD8<Int16>,
+        _ in6: SIMD8<Int16>,
+        _ in7: SIMD8<Int16>,
+        shift: Int32
+    ) -> InlineArray<8, SIMD8<Int16>> {
         // -- Even part
         let tmp3 = madd(in2, in6, fix0_541 + fix0_765, fix0_541)
         let tmp2 = madd(in2, in6, fix0_541, fix0_541 - fix1_847)
-        let tmp0 = Int32(in0 &+ in4) << 13
-        let tmp1 = Int32(in0 &- in4) << 13
+        let tmp0 = SIMD8<Int32>(truncatingIfNeeded: in0 &+ in4) &<< 13
+        let tmp1 = SIMD8<Int32>(truncatingIfNeeded: in0 &- in4) &<< 13
         let tmp10 = tmp0 &+ tmp3
         let tmp13 = tmp0 &- tmp3
         let tmp11 = tmp1 &+ tmp2
@@ -75,28 +103,46 @@ extension JPEGDecompressor {
         let otmp2 = madd(in5, in3, -fix2_562, fix3_072 - fix2_562) &+ z3p
 
         // -- Final output stage
-        let round = Int32(1) << (shift - 1)
-        func descale(_ value: Int32) -> Int16 {
-            saturate16((value &+ round) >> shift)
-        }
-        return (
-            descale(tmp10 &+ otmp3), descale(tmp11 &+ otmp2), descale(tmp12 &+ otmp1), descale(tmp13 &+ otmp0),
-            descale(tmp13 &- otmp0), descale(tmp12 &- otmp1), descale(tmp11 &- otmp2), descale(tmp10 &- otmp3)
-        )
+        return [
+            descale(tmp10 &+ otmp3, shift: shift), descale(tmp11 &+ otmp2, shift: shift),
+            descale(tmp12 &+ otmp1, shift: shift), descale(tmp13 &+ otmp0, shift: shift),
+            descale(tmp13 &- otmp0, shift: shift), descale(tmp12 &- otmp1, shift: shift),
+            descale(tmp11 &- otmp2, shift: shift), descale(tmp10 &- otmp3, shift: shift),
+        ]
     }
 
-    /// jsimd_idct_islow_sse2: dequantize and inverse-DCT the block at `coefficients[offset...]` into component
-    /// `index`'s plane at (`column`, `row`).
-    func inverseDCT(_ index: Int, _ coefficients: [Int16], _ offset: Int, _ row: Int, _ column: Int) {
-        let quant = multipliers[index]
-        let width = planeWidths[index]
-        Self.inverseDCT(
-            coefficients.span.extracting(offset..<(offset + 64)),
-            quant.span,
-            into: &planes[index],
-            at: row * width + column,
-            width: width
-        )
+    /// The 8x8 transpose of the SSE2 kernel (punpcklwd/punpckhwd, then the 32- and 64-bit unpacks): rows in,
+    /// columns out.
+    @inline(always)
+    static func transpose(_ r: InlineArray<8, SIMD8<Int16>>) -> InlineArray<8, SIMD8<Int16>> {
+        func low32(_ a: SIMD8<Int16>, _ b: SIMD8<Int16>) -> SIMD8<Int16> {
+            SIMD8(a[0], a[1], b[0], b[1], a[2], a[3], b[2], b[3])
+        }
+        func high32(_ a: SIMD8<Int16>, _ b: SIMD8<Int16>) -> SIMD8<Int16> {
+            SIMD8(a[4], a[5], b[4], b[5], a[6], a[7], b[6], b[7])
+        }
+        let t0 = interleaveLow16(r[0], r[1])
+        let t1 = interleaveHigh16(r[0], r[1])
+        let t2 = interleaveLow16(r[2], r[3])
+        let t3 = interleaveHigh16(r[2], r[3])
+        let t4 = interleaveLow16(r[4], r[5])
+        let t5 = interleaveHigh16(r[4], r[5])
+        let t6 = interleaveLow16(r[6], r[7])
+        let t7 = interleaveHigh16(r[6], r[7])
+        let u0 = low32(t0, t2)
+        let u1 = high32(t0, t2)
+        let u2 = low32(t1, t3)
+        let u3 = high32(t1, t3)
+        let u4 = low32(t4, t6)
+        let u5 = high32(t4, t6)
+        let u6 = low32(t5, t7)
+        let u7 = high32(t5, t7)
+        return [
+            SIMD8(lowHalf: u0.lowHalf, highHalf: u4.lowHalf), SIMD8(lowHalf: u0.highHalf, highHalf: u4.highHalf),
+            SIMD8(lowHalf: u1.lowHalf, highHalf: u5.lowHalf), SIMD8(lowHalf: u1.highHalf, highHalf: u5.highHalf),
+            SIMD8(lowHalf: u2.lowHalf, highHalf: u6.lowHalf), SIMD8(lowHalf: u2.highHalf, highHalf: u6.highHalf),
+            SIMD8(lowHalf: u3.lowHalf, highHalf: u7.lowHalf), SIMD8(lowHalf: u3.highHalf, highHalf: u7.highHalf),
+        ]
     }
 
     /// The IDCT of one block of 64 `coefficients` with the multipliers `quant`, into the 8x8 samples of `plane`
@@ -108,64 +154,42 @@ extension JPEGDecompressor {
         at destination: Int,
         width: Int
     ) {
-        var input = InlineArray<64, Int16>(repeating: 0)
-        for i in 0..<64 {
-            input[i] = coefficients[i] &* quant[i]  // pmullw
+        let block = coefficients.extracting(0..<64)
+        let multipliers = quant.extracting(0..<64)
+        // Row k of the block as eight lanes, one per column.
+        func row(_ span: Span<Int16>, _ k: Int) -> SIMD8<Int16> {
+            let r = span.extracting((k * 8)..<(k * 8 + 8))
+            return SIMD8(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7])
         }
-        var workspace = InlineArray<64, Int16>(repeating: 0)
+        let raw = InlineArray<8, SIMD8<Int16>> { row(block, $0) }
+        // pmullw: the low 16 bits of each product.
+        let input = InlineArray<8, SIMD8<Int16>> { raw[$0] &* row(multipliers, $0) }
 
-        // ---- Pass 1: process columns from input.
-        var acZero = true
-        for i in 8..<64 where coefficients[i] != 0 {
-            acZero = false
-            break
-        }
+        // ---- Pass 1: process columns from input (lane = column).
+        let acZero = (raw[1] | raw[2] | raw[3] | raw[4] | raw[5] | raw[6] | raw[7]) == SIMD8()
+        let workspace: InlineArray<8, SIMD8<Int16>>
         if acZero {
             // -- AC terms all zero
-            for column in 0..<8 {
-                let dc = input[column] &<< 2  // psllw PASS1_BITS
-                for row in 0..<8 {
-                    workspace[row * 8 + column] = dc
-                }
-            }
+            let dc = input[0] &<< 2  // psllw PASS1_BITS
+            workspace = InlineArray(repeating: dc)
         } else {
-            for column in 0..<8 {
-                let out = idct8(
-                    input[column], input[8 + column], input[16 + column], input[24 + column], input[32 + column],
-                    input[40 + column], input[48 + column], input[56 + column], shift: 11)
-                workspace[0 * 8 + column] = out.0
-                workspace[1 * 8 + column] = out.1
-                workspace[2 * 8 + column] = out.2
-                workspace[3 * 8 + column] = out.3
-                workspace[4 * 8 + column] = out.4
-                workspace[5 * 8 + column] = out.5
-                workspace[6 * 8 + column] = out.6
-                workspace[7 * 8 + column] = out.7
-            }
+            workspace = idct8(
+                input[0], input[1], input[2], input[3], input[4], input[5], input[6], input[7], shift: 11)
         }
 
-        // ---- Pass 2: process rows from work array, store into output array.
+        // ---- Pass 2: process rows from work array (lane = row), store into output array.
+        let columns = transpose(workspace)
+        let out = transpose(
+            idct8(
+                columns[0], columns[1], columns[2], columns[3], columns[4], columns[5], columns[6], columns[7],
+                shift: 18))
         var output = plane.mutableSpan
+        var bytes = output.mutableBytes
         for r in 0..<8 {
-            let base = r * 8
-            let out = idct8(
-                workspace[base], workspace[base + 1], workspace[base + 2], workspace[base + 3], workspace[base + 4],
-                workspace[base + 5], workspace[base + 6], workspace[base + 7], shift: 18)
-            let start = destination + r * width
-            output[start] = sample(out.0)
-            output[start + 1] = sample(out.1)
-            output[start + 2] = sample(out.2)
-            output[start + 3] = sample(out.3)
-            output[start + 4] = sample(out.4)
-            output[start + 5] = sample(out.5)
-            output[start + 6] = sample(out.6)
-            output[start + 7] = sample(out.7)
+            // packsswb, then paddb CENTERJSAMPLE.
+            let clamped = pointwiseMin(pointwiseMax(out[r], SIMD8(repeating: -128)), SIMD8(repeating: 127))
+            let samples = SIMD8<UInt8>(truncatingIfNeeded: clamped) &+ SIMD8(repeating: 128)
+            bytes.storeBytes(of: samples, toByteOffset: destination + r * width, as: SIMD8<UInt8>.self)
         }
-    }
-
-    /// packsswb, then paddb CENTERJSAMPLE.
-    @inline(always)
-    static func sample(_ value: Int16) -> UInt8 {
-        UInt8(bitPattern: Int8(clamping: value)) &+ 128
     }
 }
