@@ -253,6 +253,10 @@ extension PNGImageReader {
         _ distance: Int
     ) {
         switch filter {
+        case 1 where distance == 3 && rowBytes % 3 == 0:
+            unfilterSub(&rowBuffer, rowBytes, distance: 3)
+        case 1 where distance == 4 && rowBytes % 4 == 0:
+            unfilterSub(&rowBuffer, rowBytes, distance: 4)
         case 1:
             if rowBytes > distance {
                 for index in (1 + distance)...rowBytes {
@@ -260,11 +264,7 @@ extension PNGImageReader {
                 }
             }
         case 2:
-            if rowBytes > 0 {
-                for index in 1...rowBytes {
-                    rowBuffer[index] &+= previousRow[index]
-                }
-            }
+            unfilterUp(&rowBuffer, previousRow, rowBytes)
         case 3 where distance == 3 && rowBytes % 3 == 0:
             unfilterAverage(&rowBuffer, previousRow, rowBytes, distance: 3)
         case 3 where distance == 4 && rowBytes % 4 == 0:
@@ -315,6 +315,36 @@ extension PNGImageReader {
         bytes[index + 2] = UInt8(truncatingIfNeeded: value[2])
         if distance == 4 {
             bytes[index + 3] = UInt8(truncatingIfNeeded: value[3])
+        }
+    }
+
+    /// The up filter 16 bytes at a time, then a byte at a time.
+    static func unfilterUp(_ rowBuffer: inout MutableSpan<UInt8>, _ previousRow: Span<UInt8>, _ rowBytes: Int) {
+        var index = 1
+        do {
+            var bytes = rowBuffer.mutableBytes
+            let previousBytes = previousRow.bytes
+            while index + 16 <= rowBytes + 1 {
+                let sum =
+                    bytes.load(fromByteOffset: index, as: SIMD16<UInt8>.self)
+                    &+ previousBytes.load(fromByteOffset: index, as: SIMD16<UInt8>.self)
+                bytes.storeBytes(of: sum, toByteOffset: index, as: SIMD16<UInt8>.self)
+                index += 16
+            }
+        }
+        while index <= rowBytes {
+            rowBuffer[index] &+= previousRow[index]
+            index += 1
+        }
+    }
+
+    /// The sub filter a pixel at a time, for rows of whole 3- or 4-byte pixels.
+    @inline(always)
+    static func unfilterSub(_ rowBuffer: inout MutableSpan<UInt8>, _ rowBytes: Int, distance: Int) {
+        var left = SIMD4<Int16>()
+        for index in stride(from: 1, to: rowBytes + 1, by: distance) {
+            left = (pixel(rowBuffer.span, index, distance: distance) &+ left) & 0xff
+            store(left, &rowBuffer, index, distance: distance)
         }
     }
 
