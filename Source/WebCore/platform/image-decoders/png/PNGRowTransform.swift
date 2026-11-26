@@ -91,18 +91,9 @@ extension PNGImageReader {
 
     /// png_push_process_row.
     func processRow(_ header: PNGImageHeader, _ handle: (PNGImageReaderEvent) -> PNGImageReaderReply) -> Bool {
-        let rowBytes = header.rowBytes(width: passWidth)
-        let filter = rowBuffer[0]
-        if filter > 0 {
-            guard filter < 5 else {
-                return false
-            }
-            unfilter(filter, rowBytes, header.filterDistance)
+        guard unfilterAndTransformRow(header) else {
+            return false
         }
-        for index in 0...rowBytes {
-            previousRow[index] = rowBuffer[index]
-        }
-        transform(header)
         transformedRowPass = pass
 
         guard header.interlaced else {
@@ -183,6 +174,44 @@ extension PNGImageReader {
         return true
     }
 
+    /// png_push_process_row's png_read_filter_row and png_do_read_transformations: whether the row's filter is valid.
+    func unfilterAndTransformRow(_ header: PNGImageHeader) -> Bool {
+        let rowBytes = header.rowBytes(width: passWidth)
+        // The row arrays are moved into locals for the row's work: a stored array of a class indexed in a loop pays
+        // a dynamic exclusivity check on every access.
+        var row: [UInt8] = []
+        swap(&row, &rowBuffer)
+        var previous: [UInt8] = []
+        swap(&previous, &previousRow)
+        var output: [UInt8] = []
+        swap(&output, &transformedRow)
+        defer {
+            rowBuffer = row
+            previousRow = previous
+            transformedRow = output
+        }
+        let filter = row[0]
+        if filter > 0 {
+            guard filter < 5 else {
+                return false
+            }
+            var current = row.mutableSpan
+            Self.unfilter(filter, &current, previous.span, rowBytes, header.filterDistance)
+        }
+        do {
+            var copy = previous.mutableSpan
+            let current = row.span
+            for index in 0...rowBytes {
+                copy[index] = current[index]
+            }
+        }
+        do {
+            var transformed = output.mutableSpan
+            transform(header, row.span, &transformed)
+        }
+        return true
+    }
+
     /// png_push_have_row and png_read_push_finish_row.
     func push(_ handle: (PNGImageReaderEvent) -> PNGImageReaderReply, row: Bool) -> Bool {
         guard let header else {
@@ -220,7 +249,10 @@ extension PNGImageReader {
     }
 
     /// png_read_filter_row: sub, up, average and Paeth.
-    func unfilter(_ filter: UInt8, _ rowBytes: Int, _ distance: Int) {
+    static func unfilter(
+        _ filter: UInt8, _ rowBuffer: inout MutableSpan<UInt8>, _ previousRow: Span<UInt8>, _ rowBytes: Int,
+        _ distance: Int
+    ) {
         switch filter {
         case 1:
             if rowBytes > distance {
@@ -259,14 +291,14 @@ extension PNGImageReader {
     }
 
     /// The sample of channel `channel` of pixel `x` at the file's bit depth (16-bit samples whole).
-    func sample(_ header: PNGImageHeader, _ x: Int, _ channel: Int) -> Int {
-        let depth = header.bitDepth
+    @inline(always)
+    static func sample(_ rowBuffer: Span<UInt8>, _ depth: Int, _ fileChannels: Int, _ x: Int, _ channel: Int) -> Int {
         if depth == 16 {
-            let offset = 1 + 2 * (x * header.channels + channel)
+            let offset = 1 + 2 * (x * fileChannels + channel)
             return Int(rowBuffer[offset]) << 8 | Int(rowBuffer[offset + 1])
         }
         if depth == 8 {
-            return Int(rowBuffer[1 + x * header.channels + channel])
+            return Int(rowBuffer[1 + x * fileChannels + channel])
         }
         let bit = x * depth
         let byte = Int(rowBuffer[1 + bit / 8])
@@ -274,10 +306,20 @@ extension PNGImageReader {
     }
 
     /// png_do_read_transformations for the C++'s transforms, then png_do_read_interlace.
-    func transform(_ header: PNGImageHeader) {
+    func transform(_ header: PNGImageHeader, _ row: Span<UInt8>, _ transformedRow: inout MutableSpan<UInt8>) {
         let channels = outputChannels
         let depth = header.bitDepth
+        let fileChannels = header.channels
         let increment = header.interlaced && pass < 6 ? PNGAdam7.increment[pass] : 1
+        let palette = palette
+        let transparencyAlpha = transparencyAlpha
+        let transparentGray = transparentGray
+        let transparentRed = transparentRed
+        let transparentGreen = transparentGreen
+        let transparentBlue = transparentBlue
+        let transparencyCount = transparencyCount
+        let hasTransparency = hasTransparency
+        let passWidth = passWidth
         for x in 0..<passWidth {
             var red = 0
             var green = 0
@@ -285,15 +327,15 @@ extension PNGImageReader {
             var alpha = 255
             switch header.colorType {
             case PNGImageHeader.colorTypePalette:
-                let index = sample(header, x, 0)
+                let index = Self.sample(row, depth, fileChannels, x, 0)
                 red = Int(palette[3 * index])
                 green = Int(palette[3 * index + 1])
                 blue = Int(palette[3 * index + 2])
                 alpha = index < transparencyCount ? Int(transparencyAlpha[index]) : 255
             case PNGImageHeader.colorTypeGray, PNGImageHeader.colorTypeGrayAlpha:
-                let gray = sample(header, x, 0)
+                let gray = Self.sample(row, depth, fileChannels, x, 0)
                 if header.colorType == PNGImageHeader.colorTypeGrayAlpha {
-                    alpha = sample(header, x, 1)
+                    alpha = Self.sample(row, depth, fileChannels, x, 1)
                 } else if hasTransparency {
                     let mask = depth == 16 ? 0xffff : (1 << depth) - 1
                     alpha = gray == Int(transparentGray) & mask ? 0 : (depth == 16 ? 0xffff : 255)
@@ -303,11 +345,11 @@ extension PNGImageReader {
                 green = expanded
                 blue = expanded
             default:
-                red = sample(header, x, 0)
-                green = sample(header, x, 1)
-                blue = sample(header, x, 2)
+                red = Self.sample(row, depth, fileChannels, x, 0)
+                green = Self.sample(row, depth, fileChannels, x, 1)
+                blue = Self.sample(row, depth, fileChannels, x, 2)
                 if header.colorType == PNGImageHeader.colorTypeRGBAlpha {
-                    alpha = sample(header, x, 3)
+                    alpha = Self.sample(row, depth, fileChannels, x, 3)
                 } else if hasTransparency {
                     let mask = depth == 16 ? 0xffff : 0xff
                     let transparent =
