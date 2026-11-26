@@ -311,7 +311,7 @@ extension JPEGDecompressor {
             }
         }
         // jinit_inverse_dct: the multiplier tables start zeroed.
-        multipliers = [[Int16]](repeating: [Int16](repeating: 0, count: 64), count: components.count)
+        multipliers = [InlineArray<64, Int16>](repeating: InlineArray(repeating: 0), count: components.count)
         planes = components.map { component in
             [UInt8](
                 repeating: 0, count: component.widthInBlocks * dataUnit * totalIMCURows * component.vSampFactor * dataUnit)
@@ -326,7 +326,9 @@ extension JPEGDecompressor {
     func standardHuffmanTables() {
         func table(_ bits: [UInt8], _ values: [UInt8]) -> JPEGHuffmanTable {
             var table = JPEGHuffmanTable()
-            table.bits = bits
+            for (index, count) in bits.enumerated() {
+                table.bits[index] = count
+            }
             for (index, value) in values.enumerated() {
                 table.values[index] = value
             }
@@ -369,7 +371,7 @@ extension JPEGDecompressor {
             guard let table = components[index].quantTable else {
                 continue
             }
-            multipliers[index] = table.map { Int16(truncatingIfNeeded: $0) }
+            multipliers[index] = InlineArray { Int16(truncatingIfNeeded: table[$0]) }
         }
         if lossless {
             // start_pass_lossless is the inverse DCT's start_pass: every output pass sets the

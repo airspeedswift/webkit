@@ -73,7 +73,7 @@ struct JPEGComponent {
     var lastColumnWidth = 0
     var lastRowHeight = 0
     /// The quantisation table latched at the component's first scan.
-    var quantTable: [UInt16]?
+    var quantTable: InlineArray<64, UInt16>?
 }
 
 /// d_derived_tbl, in one array so that a table is one reference: the lookahead entries (`nb << 8 | symbol`), then
@@ -102,10 +102,10 @@ struct JPEGDerivedHuffmanTable {
     }
 }
 
-/// JHUFF_TBL.
+/// JHUFF_TBL, stored inline so a table costs no allocation.
 struct JPEGHuffmanTable {
-    var bits = [UInt8](repeating: 0, count: 17)
-    var values = [UInt8](repeating: 0, count: 256)
+    var bits = InlineArray<17, UInt8>(repeating: 0)
+    var values = InlineArray<256, UInt8>(repeating: 0)
 }
 
 /// A marker saved as jpeg_save_markers(cinfo, marker, 0xFFFF) saves it.
@@ -167,7 +167,7 @@ final class JPEGDecompressor {
     var arithmeticCode = false
     var lossless = false
     var components: [JPEGComponent] = []
-    var quantTables = InlineArray<4, [UInt16]?>(repeating: nil)
+    var quantTables = InlineArray<4, InlineArray<64, UInt16>?>(repeating: nil)
     var dcHuffmanTables = InlineArray<4, JPEGHuffmanTable?>(repeating: nil)
     var acHuffmanTables = InlineArray<4, JPEGHuffmanTable?>(repeating: nil)
     var restartInterval = 0
@@ -293,7 +293,7 @@ final class JPEGDecompressor {
     // MARK: IDCT and sample planes
 
     /// The ISLOW multiplier tables, per component, as `ISLOW_MULT_TYPE` (short).
-    var multipliers: [[Int16]] = []
+    var multipliers: [InlineArray<64, Int16>] = []
     /// Per component, the samples of the iMCU rows decoded in this output pass.
     var planes: [[UInt8]] = []
     var planeWidths: [Int] = []

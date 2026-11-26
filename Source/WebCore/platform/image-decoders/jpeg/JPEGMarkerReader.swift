@@ -280,7 +280,7 @@ extension JPEGDecompressor {
             if n >= 4 {
                 throw .error(.dqtIndex)
             }
-            var table = quantTables[n] ?? [UInt16](repeating: 0, count: 64)
+            var table = quantTables[n] ?? InlineArray<64, UInt16>(repeating: 0)
             for i in 0..<64 {
                 let value = precision != 0 ? try input2Bytes(encoded, &cursor) : try inputByte(encoded, &cursor)
                 table[jpegNaturalOrder[i]] = UInt16(truncatingIfNeeded: value)
