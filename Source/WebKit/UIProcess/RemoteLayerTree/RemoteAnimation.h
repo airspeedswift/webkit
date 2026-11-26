@@ -36,7 +36,7 @@
 
 namespace WebKit {
 
-class RemoteAnimation : public ThreadSafeRefCounted<RemoteAnimation> {
+class RemoteAnimation : public ThreadSafeRefCounted<RemoteAnimation, WTF::DestructionThread::MainRunLoop> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteAnimation);
 public:
     static Ref<RemoteAnimation> create(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&);
