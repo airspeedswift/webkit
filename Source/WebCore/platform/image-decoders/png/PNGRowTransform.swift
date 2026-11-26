@@ -305,6 +305,93 @@ extension PNGImageReader {
         return (byte >> (8 - depth - bit % 8)) & ((1 << depth) - 1)
     }
 
+    /// The 8-bit rows of the generic loop in `transform` with one pixel per column, one loop per colour type: whether
+    /// the row's colour type has one (not the colour keys of tRNS).
+    static func transform8BitRow(
+        _ colorType: Int, _ row: Span<UInt8>, _ output: inout MutableSpan<UInt8>, _ width: Int, _ channels: Int,
+        _ hasTransparency: Bool, _ palette: [UInt8], _ transparencyAlpha: [UInt8], _ transparencyCount: Int,
+        _ gammaTable: [UInt8]?
+    ) -> Bool {
+        let identity = gammaTable == nil
+        let table = gammaTable ?? []
+        switch colorType {
+        case PNGImageHeader.colorTypeRGBAlpha where channels == 4:
+            let pixels = row.extracting(1..<(1 + 4 * width))
+            if identity {
+                for index in 0..<(4 * width) {
+                    output[index] = pixels[index]
+                }
+            } else {
+                for x in 0..<width {
+                    let offset = 4 * x
+                    output[offset] = table[Int(pixels[offset])]
+                    output[offset + 1] = table[Int(pixels[offset + 1])]
+                    output[offset + 2] = table[Int(pixels[offset + 2])]
+                    output[offset + 3] = pixels[offset + 3]
+                }
+            }
+        case PNGImageHeader.colorTypeRGB where !hasTransparency:
+            let pixels = row.extracting(1..<(1 + 3 * width))
+            for x in 0..<width {
+                var red = pixels[3 * x]
+                var green = pixels[3 * x + 1]
+                var blue = pixels[3 * x + 2]
+                if !identity {
+                    red = table[Int(red)]
+                    green = table[Int(green)]
+                    blue = table[Int(blue)]
+                }
+                let offset = channels * x
+                output[offset] = red
+                output[offset + 1] = green
+                output[offset + 2] = blue
+                if channels == 4 {
+                    output[offset + 3] = 255
+                }
+            }
+        case PNGImageHeader.colorTypeGray where !hasTransparency, PNGImageHeader.colorTypeGrayAlpha:
+            let hasAlpha = colorType == PNGImageHeader.colorTypeGrayAlpha
+            let fileChannels = hasAlpha ? 2 : 1
+            let pixels = row.extracting(1..<(1 + fileChannels * width))
+            for x in 0..<width {
+                var gray = pixels[fileChannels * x]
+                if !identity {
+                    gray = table[Int(gray)]
+                }
+                let offset = channels * x
+                output[offset] = gray
+                output[offset + 1] = gray
+                output[offset + 2] = gray
+                if channels == 4 {
+                    output[offset + 3] = hasAlpha ? pixels[2 * x + 1] : 255
+                }
+            }
+        case PNGImageHeader.colorTypePalette:
+            let indices = row.extracting(1..<(1 + width))
+            for x in 0..<width {
+                let index = Int(indices[x])
+                var red = palette[3 * index]
+                var green = palette[3 * index + 1]
+                var blue = palette[3 * index + 2]
+                if !identity {
+                    red = table[Int(red)]
+                    green = table[Int(green)]
+                    blue = table[Int(blue)]
+                }
+                let offset = channels * x
+                output[offset] = red
+                output[offset + 1] = green
+                output[offset + 2] = blue
+                if channels == 4 {
+                    output[offset + 3] = index < transparencyCount ? transparencyAlpha[index] : 255
+                }
+            }
+        default:
+            return false
+        }
+        return true
+    }
+
     /// png_do_read_transformations for the C++'s transforms, then png_do_read_interlace.
     func transform(_ header: PNGImageHeader, _ row: Span<UInt8>, _ transformedRow: inout MutableSpan<UInt8>) {
         let channels = outputChannels
@@ -320,6 +407,13 @@ extension PNGImageReader {
         let transparencyCount = transparencyCount
         let hasTransparency = hasTransparency
         let passWidth = passWidth
+        if depth == 8 && increment == 1 && passWidth <= header.width
+            && Self.transform8BitRow(
+                header.colorType, row, &transformedRow, passWidth, channels, hasTransparency, palette,
+                transparencyAlpha, transparencyCount, gammaTable)
+        {
+            return
+        }
         for x in 0..<passWidth {
             var red = 0
             var green = 0
