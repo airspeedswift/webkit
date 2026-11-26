@@ -56,7 +56,6 @@ extension JPEGDecompressor {
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
         let geometry = scanGeometry()
-        let blockCount = blocksInMCU * 64
         var buffer = mcuBuffer
         mcuBuffer = []
         defer {
@@ -65,9 +64,11 @@ extension JPEGDecompressor {
         // Loop to process as much as one whole iMCU row
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             for mcuColumn in mcuCounter...lastMCUColumn {
-                // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed.
-                for index in 0..<blockCount {
-                    buffer[index] = 0
+                // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed. The whole buffer is cleared
+                // in one memset; the blocks past the MCU's are never read.
+                do {
+                    var blocks = buffer.mutableSpan
+                    blocks.update(repeating: 0)
                 }
                 do {
                     try decodeMCU(&buffer, mcuBufferOffsets)
