@@ -48,6 +48,9 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 /// The decoder of one PNG entry: ICOImageDecoder's m_pngDecoders[index].
 final class ICOPNGEntryDecoder {
+    /// The entry's data so far, from the entry's offset: the copy the C++ gave
+    /// the entry's PNG decoder. It only grows.
+    var data: [UInt8] = []
     var decoder: DecoderState
     let png: PNGImageDecoderState
 
@@ -232,7 +235,9 @@ final class ICOImageDecoderState {
                 premultiplyAlpha: premultiplyAlpha, ignoreGammaAndColorProfile: ignoreGammaAndColorProfile)
             pngDecoders[index] = entryDecoder
         }
-        entryDecoder.decoder.setData(pngData, allDataReceived: frames.isAllDataReceived())
+        entryDecoder.data.takeImageDecoderEncodedData(pngData)
+        let entryData = entryDecoder.data
+        entryDecoder.decoder.setData(entryData.span, allDataReceived: frames.isAllDataReceived())
         if entryDecoder.decoder.frames.isSizeAvailable()
             && PixelSize(entryDecoder.decoder.frames.size) != Self.pixelSize(entry.size)
         {
@@ -240,7 +245,7 @@ final class ICOImageDecoderState {
         }
 
         // The PNG's first frame.
-        let pngBytes = entryDecoder.decoder.data
+        let pngBytes = entryDecoder.data
         guard let frameIndex = entryDecoder.png.decodeFrame(&entryDecoder.decoder.frames, pngBytes.span, 0) else {
             return false
         }
@@ -260,24 +265,24 @@ final class ICOImageDecoderState {
 // MARK: - ImageDecoderCore's calls
 
 extension ICOImageDecoderState {
-    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
-        decode(&frames, data.span, index: 0, onlySize: true, allDataReceived: allDataReceived)
+    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
+        decode(&frames, data, index: 0, onlySize: true, allDataReceived: allDataReceived)
     }
 
-    func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) -> Int {
-        decode(&frames, data.span, index: 0, onlySize: true, allDataReceived: frames.isAllDataReceived())
+    func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>) -> Int {
+        decode(&frames, data, index: 0, onlySize: true, allDataReceived: frames.isAllDataReceived())
         return frames.frameCount()
     }
 
     /// Whether frameBufferAtIndex returns a frame.
-    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], _ index: Int) -> Bool {
+    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> Bool {
         // Ensure |index| is valid.
         if index >= decodeFrameCount(&frames, data) {
             return false
         }
 
         if frames.frameStatus(index) != .complete {
-            decode(&frames, data.span, index: index, onlySize: false, allDataReceived: frames.isAllDataReceived())
+            decode(&frames, data, index: index, onlySize: false, allDataReceived: frames.isAllDataReceived())
         }
         return true
     }

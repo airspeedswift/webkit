@@ -34,9 +34,10 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 let repetitionCountNone: Int32 = 0  // WebCore::RepetitionCountNone
 
-/// An image decoder: the encoded data, the frame cache and the format's
-/// decoder, behind the lock that every query takes. SwiftImageDecoder holds
-/// one and forwards ImageDecoder's calls to the entries below.
+/// An image decoder: the frame cache and the format's decoder, behind the
+/// lock that every query takes. SwiftImageDecoder holds one and the encoded
+/// data, and forwards ImageDecoder's calls to the entries below, with the
+/// bytes of the data to each entry that can decode.
 @_expose(Cxx)
 final class ImageDecoderCore: Sendable {
     let state: Mutex<DecoderState>
@@ -94,8 +95,9 @@ enum ImageDecoderReader: ~Copyable {
     #endif
 }
 
+/// The decoder's state. It holds no copy of the encoded data: each call that
+/// can decode is given the bytes the shell holds at that call.
 struct DecoderState: ~Copyable {
-    var data: [UInt8] = []
     var frames: ImageDecoderFrameCache
     var reader: ImageDecoderReader
     let ignoreGammaAndColorProfile: Bool
@@ -114,20 +116,9 @@ struct DecoderState: ~Copyable {
             return
         }
 
-        // The data only grows: the bytes taken before are a prefix of `bytes`,
-        // so only the rest is copied, with no zero fill.
-        if bytes.count < data.count {
-            data = []
-        }
-        let newBytes = bytes.extracting(data.count...)
-        data.append(addingCapacity: newBytes.count) { output in
-            for index in newBytes.indices {
-                output.append(newBytes[index])
-            }
-        }
-
+        let data = bytes
         if frames.encodedDataStatus == DecoderStatus.typeAvailable {
-            tryDecodeSize(allDataReceived: allDataReceived)
+            tryDecodeSize(data, allDataReceived: allDataReceived)
         }
 
         if !frames.failed() && allDataReceived {
@@ -158,7 +149,7 @@ struct DecoderState: ~Copyable {
         }
     }
 
-    private mutating func tryDecodeSize(allDataReceived: Bool) {
+    private mutating func tryDecodeSize(_ data: Span<UInt8>, allDataReceived: Bool) {
         switch reader {
         case .gif(let gif):
             gif.decodeSize(&frames, data, allDataReceived: allDataReceived)
@@ -167,7 +158,7 @@ struct DecoderState: ~Copyable {
         case .bmp(let bmp):
             bmp.decodeSize(&frames, data, allDataReceived: allDataReceived)
         case .png(let png):
-            png.decodeSize(&frames, data.span, allDataReceived: allDataReceived)
+            png.decodeSize(&frames, data, allDataReceived: allDataReceived)
         case .jpeg(let jpeg):
             jpeg.decodeSize(&frames, data, allDataReceived: allDataReceived)
             orientation = jpeg.orientation
@@ -184,7 +175,7 @@ struct DecoderState: ~Copyable {
         }
     }
 
-    mutating func frameCount() -> Int {
+    mutating func frameCount(_ data: Span<UInt8>) -> Int {
         switch reader {
         case .gif(let gif):
             return gif.decodeFrameCount(&frames, data)
@@ -295,7 +286,7 @@ struct DecoderState: ~Copyable {
     }
 
     /// The backing store whose image createFrameImageAtIndex returns.
-    mutating func frameBackingStore(at index: Int) -> WebCore.ImageBackingStore? {
+    mutating func frameBackingStore(at index: Int, _ data: Span<UInt8>) -> WebCore.ImageBackingStore? {
         // Zero-height images can cause problems for some ports. If we have an empty image dimension, just bail.
         if PixelSize(frames.size).isEmpty {
             return nil
@@ -377,6 +368,24 @@ struct DecoderState: ~Copyable {
         case .jpegXL:
             return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
         #endif
+        }
+    }
+}
+
+extension Array where Element == UInt8 {
+    /// Makes the array a copy of `bytes`, the encoded data received so far,
+    /// for an owner that keeps its own input. The data only grows: the bytes
+    /// taken before are a prefix of `bytes`, so only the rest is copied, with
+    /// no zero fill.
+    mutating func takeImageDecoderEncodedData(_ bytes: Span<UInt8>) {
+        if bytes.count < count {
+            self = []
+        }
+        let newBytes = bytes.extracting(count...)
+        append(addingCapacity: newBytes.count) { output in
+            for index in newBytes.indices {
+                output.append(newBytes[index])
+            }
         }
     }
 }
@@ -473,9 +482,9 @@ func imageDecoderSniff(_ signature: WebCore.ImageDecoderSignature) -> UInt8 {
     return format.rawValue
 }
 
-/// `data` is the encoded data: the bytes of a contiguous SharedBuffer the
-/// caller keeps alive for the call, which nothing writes. Any byte is a valid
-/// UInt8, and the bytes are copied before the call returns.
+/// `data` is the encoded data: the bytes of the contiguous SharedBuffer the
+/// shell holds, which it keeps alive for the call and nothing writes during
+/// it. Any byte is a valid UInt8, and the bytes are not kept past the call.
 ///
 /// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
 @_expose(Cxx)
@@ -495,9 +504,15 @@ func imageDecoderSize(_ core: ImageDecoderCore) -> WebCore.ImageDecoderSize {
     core.state.withLock { $0.frames.size }
 }
 
+/// `data` is the encoded data: the bytes of the contiguous SharedBuffer the
+/// shell holds, which it keeps alive for the call and nothing writes during
+/// it. Any byte is a valid UInt8, and the bytes are not kept past the call.
+///
+/// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
 @_expose(Cxx)
-func imageDecoderFrameCount(_ core: ImageDecoderCore) -> UInt {
-    core.state.withLock { UInt($0.frameCount()) }
+func imageDecoderFrameCount(_ core: ImageDecoderCore, _ data: WTF.SpanUInt8) -> UInt {
+    let bytes = unsafe Span<UInt8>(_unsafeCxxSpan: data)
+    return core.state.withLock { UInt($0.frameCount(bytes)) }
 }
 
 @_expose(Cxx)
@@ -541,9 +556,18 @@ func imageDecoderFrameOrientation(_ core: ImageDecoderCore, _ index: UInt) -> UI
 
 /// Decodes as much of frame `index` as possible, and returns its backing store,
 /// or nil when there is no image to make from it. The caller owns the result.
+///
+/// `data` is the encoded data: the bytes of the contiguous SharedBuffer the
+/// shell holds, which it keeps alive for the call and nothing writes during
+/// it. Any byte is a valid UInt8, and the bytes are not kept past the call.
+///
+/// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
 @_expose(Cxx)
-func imageDecoderFrameBackingStore(_ core: ImageDecoderCore, _ index: UInt) -> WebCore.ImageBackingStore? {
-    core.state.withLock { $0.frameBackingStore(at: Int(clamping: index)) }
+func imageDecoderFrameBackingStore(
+    _ core: ImageDecoderCore, _ index: UInt, _ data: WTF.SpanUInt8
+) -> WebCore.ImageBackingStore? {
+    let bytes = unsafe Span<UInt8>(_unsafeCxxSpan: data)
+    return core.state.withLock { $0.frameBackingStore(at: Int(clamping: index), bytes) }
 }
 
 @_expose(Cxx)

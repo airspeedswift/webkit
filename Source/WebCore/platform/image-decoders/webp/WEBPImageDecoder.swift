@@ -42,6 +42,9 @@ final class WEBPImageDecoderState {
     private var repetitionCount: Int32 = 0
     private(set) var frameCount = 0
     private var headerParsed = false
+    /// The data received so far: the demuxer and the frame decoders keep their
+    /// own input, as the WebP layer does.
+    private var input: [UInt8] = []
 
     private func parseHeader(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) {
         if headerParsed {
@@ -302,18 +305,20 @@ extension WebPDemuxer.Frame {
 
 extension WEBPImageDecoderState {
     /// Called after the frame cache takes new data.
-    func dataDidChange(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) {
+    func dataDidChange(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>) {
         // We need to ensure that the header is parsed everytime new data arrives, as the number
         // of frames may change until we have the complete data. If the size has not been obtained
         // yet, the call to DecoderState.setData() will call parseHeader() and set
         // headerParsed to true, so the call to parseHeader() at the end won't do anything. If the size
         // is available, then parseHeader() is only called once.
-        parseHeader(&frames, data)
+        input.takeImageDecoderEncodedData(data)
+        parseHeader(&frames, input)
         headerParsed = false
     }
 
-    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) {
-        parseHeader(&frames, data)
+    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>) {
+        input.takeImageDecoderEncodedData(data)
+        parseHeader(&frames, input)
     }
 
     func updatedRepetitionCount(_ frames: borrowing ImageDecoderFrameCache) -> Int32 {
@@ -325,7 +330,7 @@ extension WEBPImageDecoderState {
     }
 
     /// Whether frameBufferAtIndex returns a frame.
-    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], _ index: Int) -> Bool {
+    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> Bool {
         if index >= frameCount {
             return false
         }
@@ -337,7 +342,8 @@ extension WEBPImageDecoderState {
             return true
         }
 
-        decode(&frames, data, index, allDataReceived: frames.isAllDataReceived())
+        input.takeImageDecoderEncodedData(data)
+        decode(&frames, input, index, allDataReceived: frames.isAllDataReceived())
 
         // decode() leaves the cache untouched when it bails out early, and frameCount comes from a
         // demuxer that may since have rejected the file.

@@ -76,9 +76,15 @@ IntSize SwiftImageDecoder::size() const
     return { size.width, size.height };
 }
 
+std::span<const uint8_t> SwiftImageDecoder::dataSpan() const
+{
+    return m_data ? m_data->span() : std::span<const uint8_t> { };
+}
+
 size_t SwiftImageDecoder::frameCount() const
 {
-    return imageDecoderFrameCount(*m_core);
+    Locker locker { m_dataLock };
+    return imageDecoderFrameCount(*m_core, dataSpan());
 }
 
 RepetitionCount SwiftImageDecoder::repetitionCount() const
@@ -145,7 +151,11 @@ bool SwiftImageDecoder::frameHasAlphaAtIndex(size_t index) const
 
 PlatformImagePtr SwiftImageDecoder::createFrameImageAtIndex(size_t index, SubsamplingLevel, const DecodingOptions&)
 {
-    RefPtr backingStore = adoptRef(imageDecoderFrameBackingStore(*m_core, index));
+    RefPtr<ImageBackingStore> backingStore;
+    {
+        Locker locker { m_dataLock };
+        backingStore = adoptRef(imageDecoderFrameBackingStore(*m_core, index, dataSpan()));
+    }
     if (!backingStore)
         return nullptr;
 
@@ -157,7 +167,9 @@ PlatformImagePtr SwiftImageDecoder::createFrameImageAtIndex(size_t index, Subsam
 void SwiftImageDecoder::setData(const FragmentedSharedBuffer& data, bool allDataReceived)
 {
     Ref contiguousData = data.makeContiguous();
-    imageDecoderSetData(*m_core, contiguousData->span(), allDataReceived);
+    Locker locker { m_dataLock };
+    m_data = WTF::move(contiguousData);
+    imageDecoderSetData(*m_core, dataSpan(), allDataReceived);
 }
 
 bool SwiftImageDecoder::isAllDataReceived() const

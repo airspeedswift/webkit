@@ -13,14 +13,10 @@
 extension JPEGDecompressor {
     // MARK: - The source manager
 
-    /// Starts a call over `data`, the bytes received so far.
-    func setInput(_ data: [UInt8]) {
-        input = data
-    }
-
-    /// Ends a call, dropping its reference to the bytes.
-    func clearInput() {
-        input = []
+    /// Starts a call over `data`, the bytes received so far, which the
+    /// decompressor keeps (it only takes the bytes it has not seen).
+    func setInput(_ data: Span<UInt8>) {
+        input.takeImageDecoderEncodedData(data)
     }
 
     // INPUT_BYTE and INPUT_2BYTES over a cursor; INPUT_SYNC is the caller's assignment to `position`.

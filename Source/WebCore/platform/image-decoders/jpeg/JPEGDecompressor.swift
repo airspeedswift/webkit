@@ -144,7 +144,8 @@ final class JPEGDecompressor {
 
     // MARK: The source
 
-    /// The bytes received so far, for the length of a call.
+    /// The bytes received so far, as of the last call: the decompressor keeps
+    /// its own input, which goes with it when the decode ends.
     var input: [UInt8] = []
     /// The next byte to read. Past `input.count` when a skip_input_data
     /// reaches past the bytes received (WebCore's m_bytesToSkip).

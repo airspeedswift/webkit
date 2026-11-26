@@ -28,11 +28,14 @@
 #include "ImageDecoder.h"
 #include "ImageDecoderSwiftTypes.h"
 #include <memory>
+#include <span>
+#include <wtf/Lock.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
 
 class ImageDecoderCore;
+class SharedBuffer;
 
 // The image decoder for the formats decoded in Swift (ImageDecoderCore.swift), which this class forwards to.
 class SwiftImageDecoder final : public ImageDecoder {
@@ -68,7 +71,14 @@ public:
 private:
     SwiftImageDecoder(ImageDecoderFormat, AlphaOption, GammaAndColorProfileOption);
 
+    std::span<const uint8_t> dataSpan() const WTF_REQUIRES_LOCK(m_dataLock);
+
     ImageDecoderFormat m_format;
+    // The encoded data received so far, made contiguous by setData. The lock is held across each call that replaces
+    // it or gives its bytes to Swift, so the bytes stay alive and unchanged for the call, as the C++ decoders held
+    // their lock across setData and each decode.
+    mutable Lock m_dataLock;
+    RefPtr<const SharedBuffer> m_data WTF_GUARDED_BY_LOCK(m_dataLock);
     // WebCore-Swift.h, which declares ImageDecoderCore, is included by the .cpp only.
     std::unique_ptr<ImageDecoderCore> m_core;
 };

@@ -557,8 +557,8 @@ extension PNGImageDecoderState {
     }
 
     /// The backing store of frame `index` (createFrameImageAtIndex).
-    func frameBackingStore(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], _ index: Int) -> WebCore.ImageBackingStore? {
-        guard let index = decodeFrame(&frames, data.span, index), index < frames.frameCount(),
+    func frameBackingStore(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> WebCore.ImageBackingStore? {
+        guard let index = decodeFrame(&frames, data, index), index < frames.frameCount(),
             frames.frameStatus(index) != .invalid
         else {
             return nil

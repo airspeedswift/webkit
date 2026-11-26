@@ -97,14 +97,14 @@ final class JPEGXLImageDecoderState {
 
     // MARK: - The queries
 
-    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
+    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
         if basicInfo != nil {
             return
         }
         decode(&frames, data, .size, frameIndex: 0, allDataReceived: allDataReceived)
     }
 
-    func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) -> Int {
+    func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>) -> Int {
         if !hasAnimation {
             return 1
         }
@@ -131,7 +131,7 @@ final class JPEGXLImageDecoderState {
     /// its image from: nil for an invalid frame or one with no backing store.
     func frameBackingStore(
         _ frames: inout ImageDecoderFrameCache,
-        _ data: [UInt8],
+        _ data: Span<UInt8>,
         _ index: Int
     ) -> WebCore.ImageBackingStore? {
         if frames.encodedDataStatus < DecoderStatus.sizeAvailable {
@@ -230,7 +230,7 @@ final class JPEGXLImageDecoderState {
         currentFrame = 0
     }
 
-    private func updateFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) {
+    private func updateFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>) {
         if frames.failed() {
             return
         }
@@ -244,7 +244,7 @@ final class JPEGXLImageDecoderState {
 
     private func decode(
         _ frames: inout ImageDecoderFrameCache,
-        _ data: [UInt8],
+        _ data: Span<UInt8>,
         _ query: Query,
         frameIndex: Int,
         allDataReceived: Bool
@@ -271,7 +271,7 @@ final class JPEGXLImageDecoderState {
 
         guard
             let input = decoder.withInput(
-                data.span.extracting(droppingFirst: readOffset),
+                data.extracting(droppingFirst: readOffset),
                 { decoder in processInput(&decoder, &frames, query) }
             )
         else {

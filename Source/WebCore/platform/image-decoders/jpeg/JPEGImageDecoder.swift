@@ -323,11 +323,10 @@ final class JPEGImageDecoderState {
 
     /// JPEGImageReader::decode, with the I/O suspension as `false` and an error as a failed decoder.
     private func readerDecode(
-        _ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor, _ data: [UInt8], onlySize: Bool
+        _ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor, _ data: Span<UInt8>, onlySize: Bool
     ) -> Bool {
         decodingSizeOnly = onlySize
         decompressor.setInput(data)
-        defer { decompressor.clearInput() }
 
         do throws(JPEGStop) {
             return try decodeStep(&frames, decompressor)
@@ -464,7 +463,7 @@ final class JPEGImageDecoderState {
     /// calculating the image size. If decoding fails but there is no more
     /// data coming, sets the "decode failure" flag.
     private func decode(
-        _ frames: inout ImageDecoderFrameCache, _ data: [UInt8], onlySize: Bool, allDataReceived: Bool
+        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, onlySize: Bool, allDataReceived: Bool
     ) {
         if frames.failed() {
             return
@@ -500,13 +499,13 @@ final class JPEGImageDecoderState {
 // MARK: - ImageDecoderCore's calls
 
 extension JPEGImageDecoderState {
-    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
+    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
         decode(&frames, data, onlySize: true, allDataReceived: allDataReceived)
     }
 
     /// frameBufferAtIndex: whether frame `index` exists.
     @discardableResult
-    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], _ index: Int) -> Bool {
+    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> Bool {
         if index != 0 {
             return false
         }
@@ -522,7 +521,7 @@ extension JPEGImageDecoderState {
     }
 
     /// The backing store of frame `index` (createFrameImageAtIndex).
-    func frameBackingStore(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], _ index: Int) -> WebCore.ImageBackingStore? {
+    func frameBackingStore(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> WebCore.ImageBackingStore? {
         guard decodeFrame(&frames, data, index), frames.frameStatus(index) != .invalid else {
             return nil
         }

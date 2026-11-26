@@ -114,6 +114,9 @@ final class AVIFImageDecoderState {
     }
 
     private var reader: Reader?
+    /// The data received so far: the decoder keeps its own input, as the
+    /// AVIF layer does.
+    private var input: [UInt8] = []
     private(set) var frameCount = 0
     private var repetitionCount: Int32 = 0
 
@@ -130,7 +133,8 @@ final class AVIFImageDecoderState {
     ///
     /// The reader is dropped whenever the decoder fails, as
     /// AVIFImageDecoder::setFailed drops it.
-    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
+    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
+        input.takeImageDecoderEncodedData(data)
         var reader: Reader
         if let existingReader = self.reader.take() {
             reader = existingReader
@@ -142,7 +146,7 @@ final class AVIFImageDecoderState {
             reader = Reader(decoder: decoder)
         }
 
-        let sizeAvailable = reader.parseHeader(&frames, data, allDataReceived: allDataReceived)
+        let sizeAvailable = reader.parseHeader(&frames, input, allDataReceived: allDataReceived)
         let imageCount = reader.decoder.imageCount
         if frames.failed() {
             return
@@ -159,11 +163,12 @@ final class AVIFImageDecoderState {
     }
 
     /// Whether frameBufferAtIndex returns a frame.
-    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], _ index: Int) -> Bool {
+    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> Bool {
         let imageCount = frameCount
         if index >= imageCount {
             return false
         }
+        input.takeImageDecoderEncodedData(data)
 
         if frames.frameCount() > index && frames.isFrameComplete(index) {
             return true
@@ -177,7 +182,7 @@ final class AVIFImageDecoderState {
             if frames.isFrameComplete(frameIndex) {
                 continue
             }
-            decode(&frames, data, frameIndex, allDataReceived: frames.isAllDataReceived())
+            decode(&frames, input, frameIndex, allDataReceived: frames.isAllDataReceived())
         }
 
         return true

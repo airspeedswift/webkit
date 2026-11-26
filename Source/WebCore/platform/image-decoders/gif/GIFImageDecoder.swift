@@ -71,8 +71,8 @@ final class GIFImageDecoderState {
     var repetitionCount: Int32 = gifRepetitionCountOnce
     /// How many bytes of the decoder's data the reader decodes while there is a
     /// reader, and 0 otherwise. The data only grows, so these bytes are the
-    /// reader's data: a count shares the decoder's array instead of holding a
-    /// copy that the next append would duplicate.
+    /// reader's data: a count over the bytes each call is given, instead of a
+    /// copy of them.
     var readerDataCount = 0
     /// The frame rects (xOffset, yOffset, width, height) of the reader's frames
     /// with a defined header, i.e. what initFrameBuffer() reads through
@@ -772,7 +772,7 @@ extension GIFImageDecoderState: GIFReaderClient {
 extension GIFImageDecoderState {
     /// Called after the frame cache takes new data: the reader, if there is
     /// one, decodes the new data from now on.
-    func dataDidChange(_ data: [UInt8]) {
+    func dataDidChange(_ data: Span<UInt8>) {
         if reader != nil {
             readerDataCount = data.count
         }
@@ -812,20 +812,20 @@ extension GIFImageDecoderState {
         return repetitionCount
     }
 
-    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
+    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
         withReaderData(data) { readerData in
             decode(&frames, readerData, haltAtFrame: 0, query: .size, allDataReceived: allDataReceived)
         }
     }
 
-    func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) -> Int {
+    func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>) -> Int {
         withReaderData(data) { readerData in
             decodeIfNeededAndGetFrameCount(&frames, readerData)
         }
     }
 
     /// Whether frameBufferAtIndex returns a frame.
-    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], _ index: Int) -> Bool {
+    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> Bool {
         withReaderData(data) { readerData in
             frameBufferAtIndex(&frames, readerData, index)
         }
@@ -839,11 +839,11 @@ extension GIFImageDecoderState {
     /// Runs `body` on the reader's data: the first readerDataCount bytes of
     /// `data` while there is a reader, and all of `data` otherwise. A reader
     /// made by the call keeps all of `data`.
-    private func withReaderData<Result>(_ data: [UInt8], _ body: (Span<UInt8>) -> Result) -> Result {
+    private func withReaderData<Result>(_ data: Span<UInt8>, _ body: (Span<UInt8>) -> Result) -> Result {
         let decodedCount = reader != nil ? min(readerDataCount, data.count) : data.count
         colorTableKey = nil
         rowFrameIndex = -1
-        let result = body(data.span.extracting(0..<decodedCount))
+        let result = body(data.extracting(0..<decodedCount))
         readerDataCount = reader != nil ? decodedCount : 0
         return result
     }

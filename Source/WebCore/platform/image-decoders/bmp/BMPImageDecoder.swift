@@ -224,20 +224,20 @@ final class BMPImageDecoderState {
 extension BMPImageDecoderState {
     /// Called after the frame cache takes new data: the reader, if there is
     /// one, decodes the new data from now on.
-    func dataDidChange(_ data: [UInt8]) {
+    func dataDidChange(_ data: Span<UInt8>) {
         if reader != nil {
             readerDataCount = data.count
         }
     }
 
-    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
+    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
         withReaderData(data) { readerData in
             decode(&frames, readerData, onlySize: true, allDataReceived: allDataReceived)
         }
     }
 
     /// Whether frameBufferAtIndex returns a frame.
-    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], _ index: Int) -> Bool {
+    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> Bool {
         if index != 0 {
             return false
         }
@@ -257,9 +257,9 @@ extension BMPImageDecoderState {
     /// Runs `body` on the reader's data: the first readerDataCount bytes of
     /// `data` while there is a reader, and all of `data` otherwise. A reader
     /// made by the call keeps all of `data`.
-    private func withReaderData(_ data: [UInt8], _ body: (Span<UInt8>) -> Void) {
+    private func withReaderData(_ data: Span<UInt8>, _ body: (Span<UInt8>) -> Void) {
         let decodedCount = reader != nil ? min(readerDataCount, data.count) : data.count
-        body(data.span.extracting(0..<decodedCount))
+        body(data.extracting(0..<decodedCount))
         readerDataCount = reader != nil ? decodedCount : 0
     }
 }
