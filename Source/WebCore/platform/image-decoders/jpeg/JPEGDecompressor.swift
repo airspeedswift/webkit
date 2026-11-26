@@ -76,13 +76,30 @@ struct JPEGComponent {
     var quantTable: [UInt16]?
 }
 
-/// d_derived_tbl.
+/// d_derived_tbl, in one array so that a table is one reference: the lookahead entries (`nb << 8 | symbol`), then
+/// maxcode[0...17], valoffset[0...17] and huffval[0...255].
 struct JPEGDerivedHuffmanTable {
     static let lookahead = 8  // HUFF_LOOKAHEAD
-    var maxCode = [Int](repeating: 0, count: 18)
-    var valueOffset = [Int](repeating: 0, count: 18)
-    var lookup = [Int](repeating: 0, count: 1 << lookahead)
-    var values = [UInt8](repeating: 0, count: 256)
+    static let maxCodeStart = 1 << lookahead
+    static let valueOffsetStart = maxCodeStart + 18
+    static let valuesStart = valueOffsetStart + 18
+    var entries = [Int32](repeating: 0, count: valuesStart + 256)
+
+    @inline(always)
+    func lookup(_ index: Int) -> Int {
+        Int(entries[index])
+    }
+
+    @inline(always)
+    func maxCode(_ length: Int) -> Int {
+        Int(entries[Self.maxCodeStart + length])
+    }
+
+    /// huffval[(code + valoffset[length]) & 0xFF].
+    @inline(always)
+    func value(_ code: Int, length: Int) -> Int {
+        Int(entries[Self.valuesStart + ((code + Int(entries[Self.valueOffsetStart + length])) & 0xFF)])
+    }
 }
 
 /// JHUFF_TBL.
@@ -191,8 +208,9 @@ final class JPEGDecompressor {
 
     // MARK: Huffman decoder (jdhuff.c)
 
-    var dcDerived: [JPEGDerivedHuffmanTable?] = [nil, nil, nil, nil]
-    var acDerived: [JPEGDerivedHuffmanTable?] = [nil, nil, nil, nil]
+    /// The tables of the current scan; one that no scan component uses is never read.
+    var dcDerived = [JPEGDerivedHuffmanTable](repeating: JPEGDerivedHuffmanTable(), count: 4)
+    var acDerived = [JPEGDerivedHuffmanTable](repeating: JPEGDerivedHuffmanTable(), count: 4)
     var getBuffer: UInt64 = 0
     var bitsLeft = 0
     var lastDCValue = [Int32](repeating: 0, count: 4)

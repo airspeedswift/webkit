@@ -138,11 +138,12 @@ extension JPEGDecompressor {
     func decodeDCFirst(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop) {
         var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
         var dc = lastDCValue
+        let dcTables = dcDerived
         for blkn in 0..<blocksInMCU {
             let scanIndex = mcuMembership[blkn]
-            let component = components[scanComponents[scanIndex]]
+            let dcTable = dcTables[components[scanComponents[scanIndex]].dcTableNumber & 3]
             // Section F.2.2.1: decode the DC coefficient difference
-            var s = try huffDecode(&state, dcDerived[component.dcTableNumber & 3]!)
+            var s = try huffDecode(&state, dcTable)
             if s != 0 {
                 try checkBitBuffer(&state, s)
                 let r = getBits(&state, s)
@@ -172,7 +173,7 @@ extension JPEGDecompressor {
             run -= 1
         } else {
             var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
-            let table = acDerived[components[scanComponents[0]].acTableNumber & 3]!
+            let table = acDerived[components[scanComponents[0]].acTableNumber & 3]
             var k = ss
             while k <= se {
                 var s = try huffDecode(&state, table)
@@ -214,7 +215,7 @@ extension JPEGDecompressor {
     func decodeACRefine(_ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
         var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
         var run = eobRun
-        let table = acDerived[components[scanComponents[0]].acTableNumber & 3]!
+        let table = acDerived[components[scanComponents[0]].acTableNumber & 3]
         let p1 = 1 << al  // 1 in the bit position being coded
         let m1 = -1 << al  // -1 in the bit position being coded
         // If we are forced to suspend, we must undo the assignments to any newly nonzero coefficients

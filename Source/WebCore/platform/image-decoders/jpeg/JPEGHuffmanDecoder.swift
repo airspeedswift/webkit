@@ -41,7 +41,11 @@ extension JPEGDecompressor {
             throw .error(.noHuffTable)
         }
         var derived = JPEGDerivedHuffmanTable()
-        derived.values = table.values
+        for i in 0..<256 {
+            derived.entries[JPEGDerivedHuffmanTable.valuesStart + i] = Int32(table.values[i])
+        }
+        let maxCodeStart = JPEGDerivedHuffmanTable.maxCodeStart
+        let valueOffsetStart = JPEGDerivedHuffmanTable.valueOffsetStart
 
         // Figure C.1: make table of Huffman code length for each symbol
         var huffSize = [Int](repeating: 0, count: 257)
@@ -84,29 +88,29 @@ extension JPEGDecompressor {
         p = 0
         for l in 1...16 {
             if table.bits[l] != 0 {
-                derived.valueOffset[l] = p - huffCode[p]
+                derived.entries[valueOffsetStart + l] = Int32(p - huffCode[p])
                 p += Int(table.bits[l])
-                derived.maxCode[l] = huffCode[p - 1]
+                derived.entries[maxCodeStart + l] = Int32(huffCode[p - 1])
             } else {
-                derived.maxCode[l] = -1
+                derived.entries[maxCodeStart + l] = -1
             }
         }
-        derived.valueOffset[17] = 0
-        derived.maxCode[17] = 0xFFFFF  // ensures jpeg_huff_decode terminates
+        derived.entries[valueOffsetStart + 17] = 0
+        derived.entries[maxCodeStart + 17] = 0xFFFFF  // ensures jpeg_huff_decode terminates
 
         // Compute lookahead tables to speed up decoding. First we set all the table entries to 0,
         // indicating "too long"; then we iterate through the Huffman codes that are short enough and fill in all
         // the entries that correspond to bit sequences starting with that code.
         let lookahead = JPEGDerivedHuffmanTable.lookahead
         for i in 0..<(1 << lookahead) {
-            derived.lookup[i] = (lookahead + 1) << lookahead
+            derived.entries[i] = Int32((lookahead + 1) << lookahead)
         }
         p = 0
         for l in 1...lookahead {
             for _ in 0..<Int(table.bits[l]) {
                 var lookBits = huffCode[p] << (lookahead - l)
                 for _ in 0..<(1 << (lookahead - l)) {
-                    derived.lookup[lookBits] = l << lookahead | Int(table.values[p])
+                    derived.entries[lookBits] = Int32(l << lookahead | Int(table.values[p]))
                     lookBits += 1
                 }
                 p += 1
@@ -202,10 +206,11 @@ extension JPEGDecompressor {
         }
         if !useSlow {
             let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
-            nb = table.lookup[look] >> lookahead
+            let entry = table.lookup(look)
+            nb = entry >> lookahead
             if nb <= lookahead {
                 state.bits -= nb
-                return table.lookup[look] & ((1 << lookahead) - 1)
+                return entry & ((1 << lookahead) - 1)
             }
         }
         // jpeg_huff_decode: out-of-line case for Huffman code fetching.
@@ -213,7 +218,7 @@ extension JPEGDecompressor {
         try checkBitBuffer(&state, l)
         var code = getBits(&state, l)
         // Collect the rest of the Huffman code one bit at a time. This is per Figure F.16.
-        while code > table.maxCode[l] {
+        while code > table.maxCode(l) {
             code <<= 1
             try checkBitBuffer(&state, 1)
             code |= getBits(&state, 1)
@@ -224,7 +229,7 @@ extension JPEGDecompressor {
             // JWRN_HUFF_BAD_CODE; fake a zero as the safest result.
             return 0
         }
-        return Int(table.values[(code + table.valueOffset[l]) & 0xFF])
+        return table.value(code, length: l)
     }
 
     /// HUFF_EXTEND.
@@ -296,27 +301,31 @@ extension JPEGDecompressor {
         // HUFF_DECODE_FAST
         func decode(_ table: borrowing JPEGDerivedHuffmanTable) -> Int {
             fill()
-            let entry = table.lookup[Int(truncatingIfNeeded: buffer >> UInt64(bits - lookahead)) & ((1 << lookahead) - 1)]
+            let entry = table.lookup(Int(truncatingIfNeeded: buffer >> UInt64(bits - lookahead)) & ((1 << lookahead) - 1))
             var nb = entry >> lookahead
             bits -= nb
             var s = entry & ((1 << lookahead) - 1)
             if nb > lookahead {
                 s = Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << nb) - 1)
-                while s > table.maxCode[nb] {
+                while s > table.maxCode(nb) {
                     s <<= 1
                     s |= getBits(1)
                     nb += 1
                 }
-                s = nb > 16 ? 0 : Int(table.values[(s + table.valueOffset[nb]) & 0xFF])
+                s = nb > 16 ? 0 : table.value(s, length: nb)
             }
             return s
         }
 
+        let dcTables = dcDerived
+        let acTables = acDerived
         for blkn in 0..<blocksInMCU {
             let scanIndex = mcuMembership[blkn]
-            let component = components[scanComponents[scanIndex]]
+            let index = scanComponents[scanIndex]
+            let dcTable = dcTables[components[index].dcTableNumber & 3]
+            let acTable = acTables[components[index].acTableNumber & 3]
             let offset = blockOffsets[blkn]
-            var s = decode(dcDerived[component.dcTableNumber & 3]!)
+            var s = decode(dcTable)
             if s != 0 {
                 fill()
                 s = Self.huffExtend(getBits(s), s)
@@ -327,7 +336,7 @@ extension JPEGDecompressor {
 
             var k = 1
             while k < 64 {
-                s = decode(acDerived[component.acTableNumber & 3]!)
+                s = decode(acTable)
                 let r = s >> 4
                 s &= 15
                 if s != 0 {
@@ -383,12 +392,16 @@ extension JPEGDecompressor {
             }
             var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
             var dc = lastDCValue
+            let dcTables = dcDerived
+            let acTables = acDerived
             for blkn in 0..<blocksInMCU {
                 let scanIndex = mcuMembership[blkn]
-                let component = components[scanComponents[scanIndex]]
+                let index = scanComponents[scanIndex]
+                let dcTable = dcTables[components[index].dcTableNumber & 3]
+                let acTable = acTables[components[index].acTableNumber & 3]
                 let offset = blockOffsets[blkn]
                 // Section F.2.2.1: decode the DC coefficient difference
-                var s = try huffDecode(&state, dcDerived[component.dcTableNumber & 3]!)
+                var s = try huffDecode(&state, dcTable)
                 if s != 0 {
                     try checkBitBuffer(&state, s)
                     let r = getBits(&state, s)
@@ -404,7 +417,7 @@ extension JPEGDecompressor {
                 // must be cleared beforehand.
                 var k = 1
                 while k < 64 {
-                    s = try huffDecode(&state, acDerived[component.acTableNumber & 3]!)
+                    s = try huffDecode(&state, acTable)
                     let r = s >> 4
                     s &= 15
                     if s != 0 {

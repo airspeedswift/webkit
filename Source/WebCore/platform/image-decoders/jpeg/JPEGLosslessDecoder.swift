@@ -71,7 +71,7 @@ extension JPEGDecompressor {
                 for scanIndex in scanComponents.indices {
                     let index = scanComponents[scanIndex]
                     let component = components[index]
-                    let table = dcDerived[component.dcTableNumber & 3]!
+                    let table = dcDerived[component.dcTableNumber & 3]
                     for yIndex in 0..<component.mcuHeight {
                         var output = (row + yIndex) * diffRowStride[index] + mcuColumn * component.mcuWidth
                         for _ in 0..<component.mcuWidth {
