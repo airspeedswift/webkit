@@ -879,6 +879,11 @@ struct BMPImageReader {
             return .insufficientData
         }
 
+        // The indices of row runRowY in withFramePixels(), computed once per row
+        // the runs below write.
+        var runRowY = Int.min
+        var runRow = 0..<0
+
         // Impossible to decode row-at-a-time, so just do things as a stream of bytes.
         while true {
             // Every entry takes at least two bytes.
@@ -983,7 +988,11 @@ struct BMPImageReader {
                     }
                     if coordX < endX {
                         // The run is written through one view of the frame's pixels.
-                        let row = sink.frameRow(frameIndex, coordY)
+                        if runRowY != coordY {
+                            runRow = sink.frameRow(frameIndex, coordY)
+                            runRowY = coordY
+                        }
+                        let row = runRow
                         precondition(endX <= row.count)
                         let firstValue = colorValue(
                             firstColorIndex, premultiplyAlpha: premultiplyAlpha)

@@ -80,10 +80,11 @@ extension ImageDecoderFrameCache: BMPPixelSink {
     // The reader passes rows of the frame, whose sides are < 65536. An
     // out-of-bounds row traps in pixelIndex.
     mutating func frameRow(_ index: Int, _ y: Int) -> Range<Int> {
-        let info = frameInfo(index)
-        precondition(info.hasBackingStore)
-        let start = ImageBackingStorePixels.pixelIndex(x: 0, y: Int32(clamping: y), size: info.storeSize)
-        return start..<(start + Int(info.storeSize.width))
+        guard let storeSize = frameStoreSize(index) else {
+            preconditionFailure("the frame has no backing store")
+        }
+        let start = ImageBackingStorePixels.pixelIndex(x: 0, y: Int32(clamping: y), size: storeSize)
+        return start..<(start + Int(storeSize.width))
     }
 
     mutating func withFramePixels<Result>(
@@ -96,8 +97,9 @@ extension ImageDecoderFrameCache: BMPPixelSink {
         _ index: Int, x: Int, y: Int, width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8,
         a: UInt8, premultiplyAlpha: Bool
     ) {
-        let info = frameInfo(index)
-        precondition(info.hasBackingStore)
+        guard let storeSize = frameStoreSize(index) else {
+            preconditionFailure("the frame has no backing store")
+        }
         // A rect that does not fit in IntRect is not in bounds, which fill() ignores.
         guard let x = Int32(exactly: x), let y = Int32(exactly: y),
             let width = Int32(exactly: width), let height = Int32(exactly: height)
@@ -108,7 +110,7 @@ extension ImageDecoderFrameCache: BMPPixelSink {
         let value = ImageBackingStorePixels.pixelValue(
             premultiplyAlpha: premultiplyAlpha, r: r, g: g, b: b, a: a)
         withPixels(index) { pixels in
-            ImageBackingStorePixels.fill(&pixels, size: info.storeSize, rect, with: value)
+            ImageBackingStorePixels.fill(&pixels, size: storeSize, rect, with: value)
         }
     }
 }

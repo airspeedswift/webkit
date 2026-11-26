@@ -216,6 +216,16 @@ struct ImageDecoderFrameCache: ~Copyable {
         frames[index].store != nil
     }
 
+    /// The size of frame `index`'s backing store, or nil when it has none.
+    func frameStoreSize(_ index: Int) -> PixelSize? {
+        switch frames[index].store {
+        case .some(let store):
+            return store.size
+        case .none:
+            return nil
+        }
+    }
+
     /// The shared reference to frame `index`'s backing store.
     func frameBackingStore(_ index: Int) -> WebCore.ImageBackingStore? {
         switch frames[index].store {
@@ -252,11 +262,10 @@ struct ImageDecoderFrameCache: ~Copyable {
 
     /// ImageBackingStore::setFrameRect, on a frame with a backing store.
     mutating func setFrameRect(_ index: Int, _ rect: WebCore.ImageDecoderRect) {
-        guard var store = frames[index].store.take() else {
-            preconditionFailure("the frame has no backing store")
-        }
-        store.frameRect = PixelRect(rect)
-        frames[index].store = consume store
+        precondition(frames[index].store != nil, "the frame has no backing store")
+        // The unwrap reaches the store in place, where a binding would move it out.
+        // swift-format-ignore: NeverForceUnwrap
+        frames[index].store!.frameRect = PixelRect(rect)
     }
 
     /// Gives frame `index` a backing store of `size`.
@@ -286,12 +295,9 @@ struct ImageDecoderFrameCache: ~Copyable {
     /// A copy of the backing store of frame `index`, which must have one, or
     /// nil if the copy cannot be allocated.
     mutating func copyStore(of index: Int) -> ImageDecoderFrameStore? {
-        guard var source = frames[index].store.take() else {
-            preconditionFailure("the source frame has no backing store")
-        }
-        let copy = ImageDecoderFrameStore(copying: &source)
-        frames[index].store = consume source
-        return copy
+        precondition(frames[index].store != nil, "the source frame has no backing store")
+        // swift-format-ignore: NeverForceUnwrap
+        return ImageDecoderFrameStore(copying: &frames[index].store!)
     }
 
     /// Sets frame `index` from a frame of another decoder whose backing store,
@@ -317,12 +323,11 @@ struct ImageDecoderFrameCache: ~Copyable {
     mutating func withPixels<Result>(
         _ index: Int, _ body: (inout MutableSpan<UInt32>) -> Result
     ) -> Result {
-        guard var store = frames[index].store.take() else {
-            preconditionFailure("the frame has no backing store")
-        }
-        var pixels: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&store.owner)
-        let result = body(&pixels)
-        frames[index].store = consume store
-        return result
+        // In place: moving the store out and back runs the C++ owner's move
+        // constructor and destructor twice.
+        precondition(frames[index].store != nil, "the frame has no backing store")
+        // swift-format-ignore: NeverForceUnwrap
+        var pixels: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&frames[index].store!.owner)
+        return body(&pixels)
     }
 }
