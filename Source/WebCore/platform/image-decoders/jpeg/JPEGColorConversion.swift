@@ -194,6 +194,18 @@ enum JPEGYCbCr {
         return blue | green << 8 | red << 16 | 0xFF00_0000
     }
 
+    /// `v` with the negative lanes set to 0.
+    @inline(always)
+    private static func nonNegative(_ v: SIMD8<Int16>) -> SIMD8<Int16> {
+        v & ~(v &>> 15)
+    }
+
+    /// 0...510 as 0...255, the lanes over 255 saturated: -1 (all ones) is or-ed into them.
+    @inline(always)
+    private static func saturated(_ v: SIMD8<Int16>) -> SIMD8<Int16> {
+        v | (0 &- (v &>> 8))
+    }
+
     /// ycc_rgb_convert of one row of `width` samples into the BGRX words of `pixels` from `start`: eight pixels at
     /// a time in vector lanes, then the rest one at a time.
     static func convertRow(
@@ -210,33 +222,45 @@ enum JPEGYCbCr {
         var x = 0
         do {
             var bytes = pixels.mutableBytes
-            let lowest = SIMD8<Int16>.zero
-            let highest = SIMD8<Int16>(repeating: 255)
+            let opaque = SIMD8<Int16>(repeating: -256)  // 0xFF00: the alpha byte of every pixel, in the high lane
             while width &- x >= 8 {
-                // Samples are 0...255, so centring them in Int16 cannot wrap. Each Int32 product is below 2^24 in
-                // magnitude, each shifted term is at most 226 in magnitude (so it fits Int16), and Y plus a term
-                // fits Int16 before the clamp.
+                // Samples are 0...255, so centring them in Int16 cannot wrap. The terms are the products of the
+                // ycc_rgb_convert tables with multipliers that fit Int16 (FIX(1.402) = 65536 + 26345, FIX(1.772) =
+                // 2 * 65536 - 14942, and -FIX(0.71414) = -65536 + 18734, the whole multiples moving out of the
+                // shifted sum exactly), each at most 226 in magnitude, and Y plus two of them fits Int16.
                 let y = SIMD8<Int16>(truncatingIfNeeded: luma.bytes.load(fromByteOffset: x, as: SIMD8<UInt8>.self))
-                let cb =
-                    SIMD8<Int32>(
+                let cb16 =
+                    SIMD8<Int16>(
                         truncatingIfNeeded: blueDifference.bytes.load(fromByteOffset: x, as: SIMD8<UInt8>.self)
                     ) &- 128
-                let cr =
-                    SIMD8<Int32>(
+                let cr16 =
+                    SIMD8<Int16>(
                         truncatingIfNeeded: redDifference.bytes.load(fromByteOffset: x, as: SIMD8<UInt8>.self)
                     ) &- 128
-                let redTerm = SIMD8<Int16>(truncatingIfNeeded: (cr &* 91881 &+ 32768) &>> 16)
-                let blueTerm = SIMD8<Int16>(truncatingIfNeeded: (cb &* 116130 &+ 32768) &>> 16)
-                let greenTerm = SIMD8<Int16>(truncatingIfNeeded: (cb &* -22554 &+ cr &* -46802 &+ 32768) &>> 16)
-                let red = (y &+ redTerm).clamped(lowerBound: lowest, upperBound: highest)
-                let green = (y &+ greenTerm).clamped(lowerBound: lowest, upperBound: highest)
-                let blue = (y &+ blueTerm).clamped(lowerBound: lowest, upperBound: highest)
-                let words =
-                    SIMD8<UInt32>(truncatingIfNeeded: blue) | SIMD8<UInt32>(truncatingIfNeeded: green) &<< 8
-                    | SIMD8<UInt32>(truncatingIfNeeded: red) &<< 16 | 0xFF00_0000
+                let cb = SIMD8<Int32>(truncatingIfNeeded: cb16)
+                let cr = SIMD8<Int32>(truncatingIfNeeded: cr16)
+                let redFraction = SIMD8<Int16>(truncatingIfNeeded: (cr &* 26345 &+ 32768) &>> 16)
+                let blueFraction = SIMD8<Int16>(truncatingIfNeeded: (cb &* -14942 &+ 32768) &>> 16)
+                let greenFraction = SIMD8<Int16>(truncatingIfNeeded: (cb &* -22554 &+ cr &* 18734 &+ 32768) &>> 16)
+                // The sums are -226 ... 481; negative ones go to 0 by the sign mask (no stdlib max, which is a call).
+                let red = Self.nonNegative(y &+ cr16 &+ redFraction)
+                let green = Self.nonNegative(y &- cr16 &+ greenFraction)
+                let blue = Self.nonNegative(y &+ cb16 &+ cb16 &+ blueFraction)
+                // Each lane holds one channel in 0...510, whose bit 8 is set when it is over 255: that saturates the
+                // byte. Blue and green share a lane (blue in the low byte, green in the high one), red and 0xFF
+                // the next, so a pixel is two adjacent 16-bit lanes and the vectors store with no 32-bit widening.
+                let blueGreen = (Self.saturated(blue) & 0xFF) | (Self.saturated(green) &<< 8)
+                let redOpaque = Self.saturated(red) | opaque
+                let low = SIMD8<Int16>(
+                    blueGreen[0], redOpaque[0], blueGreen[1], redOpaque[1], blueGreen[2], redOpaque[2], blueGreen[3],
+                    redOpaque[3])
+                let high = SIMD8<Int16>(
+                    blueGreen[4], redOpaque[4], blueGreen[5], redOpaque[5], blueGreen[6], redOpaque[6], blueGreen[7],
+                    redOpaque[7])
                 // start is a pixel index of the row (the store checks the range), so start + x is far from
                 // Int.max / 4 and neither operation can overflow.
-                bytes.storeBytes(of: words, toByteOffset: (start &+ x) &* 4, as: SIMD8<UInt32>.self)
+                bytes.storeBytes(of: low, toByteOffset: (start &+ x) &* 4, as: SIMD8<Int16>.self)
+                bytes.storeBytes(of: high, toByteOffset: (start &+ x) &* 4 &+ 16, as: SIMD8<Int16>.self)
                 // x + 8 <= width, so this cannot overflow.
                 x &+= 8
             }
