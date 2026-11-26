@@ -340,8 +340,10 @@ final class PNGImageDecoderState {
             var index = 0
             while index + 16 <= rowLength {
                 destination.storeBytes(
-                    of: source.load(fromByteOffset: index, as: SIMD16<UInt8>.self), toByteOffset: rowStart + index,
-                    as: SIMD16<UInt8>.self)
+                    of: source.load(fromByteOffset: index, as: SIMD16<UInt8>.self),
+                    toByteOffset: rowStart + index,
+                    as: SIMD16<UInt8>.self
+                )
                 index += 16
             }
             while index < rowLength {
@@ -358,8 +360,10 @@ final class PNGImageDecoderState {
                 while pixel < blockEnd {
                     let offset = pixel * 4
                     destination.storeBytes(
-                        of: source.load(fromByteOffset: offset, as: SIMD4<UInt8>.self), toByteOffset: rowStart + offset,
-                        as: SIMD4<UInt8>.self)
+                        of: source.load(fromByteOffset: offset, as: SIMD4<UInt8>.self),
+                        toByteOffset: rowStart + offset,
+                        as: SIMD4<UInt8>.self
+                    )
                     pixel += 1
                 }
                 blockStart += increment
@@ -380,8 +384,12 @@ final class PNGImageDecoderState {
     /// Writes the `width` pixels of `sourceRow`, RGBA when `hasAlpha` and RGB otherwise, to `pixels` at
     /// `destinationStart`, and returns the OR of 255 - alpha over the row.
     static func writeRowPixels(
-        _ sourceRow: Span<UInt8>, into pixels: inout MutableSpan<UInt32>, at destinationStart: Int, width: Int,
-        hasAlpha: Bool, premultiplyAlpha: Bool
+        _ sourceRow: Span<UInt8>,
+        into pixels: inout MutableSpan<UInt32>,
+        at destinationStart: Int,
+        width: Int,
+        hasAlpha: Bool,
+        premultiplyAlpha: Bool
     ) -> UInt8 {
         var nonTrivialAlphaMask: UInt8 = 0
         if hasAlpha {
@@ -468,14 +476,22 @@ final class PNGImageDecoderState {
             var nonTrivialAlphaMask: UInt8 = 0
             if interlaced {
                 nonTrivialAlphaMask = Self.writeRowPixels(
-                    buffer.span.extracting(rowStart..<(rowStart + rowLength)), into: &pixels,
-                    at: destinationStart, width: width, hasAlpha: channels == 4,
-                    premultiplyAlpha: premultiplyAlpha)
+                    buffer.span.extracting(rowStart..<(rowStart + rowLength)),
+                    into: &pixels,
+                    at: destinationStart,
+                    width: width,
+                    hasAlpha: channels == 4,
+                    premultiplyAlpha: premultiplyAlpha
+                )
             } else {
                 nonTrivialAlphaMask = Self.writeRowPixels(
-                    row.span.extracting(rowRange).extracting(0..<rowLength), into: &pixels,
-                    at: destinationStart, width: width, hasAlpha: channels == 4,
-                    premultiplyAlpha: premultiplyAlpha)
+                    row.span.extracting(rowRange).extracting(0..<rowLength),
+                    into: &pixels,
+                    at: destinationStart,
+                    width: width,
+                    hasAlpha: channels == 4,
+                    premultiplyAlpha: premultiplyAlpha
+                )
             }
 
             #if USE_LCMS
