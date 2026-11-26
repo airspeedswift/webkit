@@ -100,14 +100,61 @@ extension JPEGDecompressor {
             let input = samples.extracting(start..<(start + width))
             // Outputs are at most 4 * 255 + 2, so none of the UInt16 arithmetic in the loop can overflow; x + 1 < width
             // keeps the indexes far from Int.max.
+            // Column 0 goes through the scalar step below; then, while a vector's columns x - 1 ..< x + 17 exist,
+            // sixteen columns (thirty-two outputs) at a time; then the scalar step from where the vectors stopped.
+            var vectorEnd = 1
+            do {
+                let bytes = input.bytes
+                var out = output.mutableBytes
+                while width &- vectorEnd >= 17 {
+                    // vectorEnd + 17 <= width, so none of the index arithmetic can overflow. Each load holds sixteen
+                    // columns as eight 16-bit lanes: the even column in the low byte, the odd one in the high byte.
+                    let before = bytes.load(fromByteOffset: vectorEnd &- 1, as: SIMD8<UInt16>.self)
+                    let here = bytes.load(fromByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
+                    let after = bytes.load(fromByteOffset: vectorEnd &+ 1, as: SIMD8<UInt16>.self)
+                    // Lane i of the vectors: columns vectorEnd + 2i - 1 (beforeEven), + 2i (hereEven), + 2i + 1
+                    // (hereOdd), + 2i + 2 (afterOdd).
+                    let beforeEven = before & 0x00FF
+                    let hereEven = here & 0x00FF
+                    let hereOdd = here &>> 8
+                    let afterOdd = after &>> 8
+                    // Each column's two outputs as the two bytes of a lane: the even columns', then the odd ones'.
+                    let evenColumnsEven = (hereEven &* 3 &+ beforeEven &+ 1) &>> 2
+                    let evenColumnsOdd = (hereEven &* 3 &+ hereOdd &+ 2) &>> 2
+                    let oddColumnsEven = (hereOdd &* 3 &+ hereEven &+ 1) &>> 2
+                    let oddColumnsOdd = (hereOdd &* 3 &+ afterOdd &+ 2) &>> 2
+                    let evenColumns = evenColumnsEven | (evenColumnsOdd &<< 8)
+                    let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
+                    let low = SIMD8<UInt16>(
+                        evenColumns[0], oddColumns[0], evenColumns[1], oddColumns[1], evenColumns[2], oddColumns[2],
+                        evenColumns[3], oddColumns[3])
+                    let high = SIMD8<UInt16>(
+                        evenColumns[4], oddColumns[4], evenColumns[5], oddColumns[5], evenColumns[6], oddColumns[6],
+                        evenColumns[7], oddColumns[7])
+                    out.storeBytes(of: low, toByteOffset: 2 &* vectorEnd, as: SIMD8<UInt16>.self)
+                    out.storeBytes(of: high, toByteOffset: 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
+                    vectorEnd &+= 16
+                }
+            }
             var previous = UInt16(input[0])
             var current = previous
-            for x in 0..<(width - 1) {
+            var x = 0
+            while x < width &- 1 {
+                if x == 1 && vectorEnd > 1 {
+                    // The vectors wrote columns 1 ..< vectorEnd.
+                    x = vectorEnd
+                    previous = UInt16(input[x &- 1])
+                    current = UInt16(input[x])
+                    if x >= width &- 1 {
+                        break
+                    }
+                }
                 let next = UInt16(input[x &+ 1])
                 output[2 &* x] = UInt8(truncatingIfNeeded: (current &* 3 &+ previous &+ 1) &>> 2)
                 output[2 &* x &+ 1] = UInt8(truncatingIfNeeded: (current &* 3 &+ next &+ 2) &>> 2)
                 previous = current
                 current = next
+                x &+= 1
             }
             // Special case for last column; an odd output width ends on its even sample.
             output[2 * width - 2] = UInt8(truncatingIfNeeded: (current * 3 + previous + 1) >> 2)
@@ -123,7 +170,25 @@ extension JPEGDecompressor {
             let near = samples.extracting(nearStart..<(nearStart + outputWidth))
             let far = samples.extracting(farStart..<(farStart + outputWidth))
             let bias = upper ? 1 : 2
-            for x in 0..<outputWidth {
+            // Sixteen columns at a time, as eight 16-bit lanes of an even and an odd column, then the rest one by one.
+            var vectorEnd = 0
+            do {
+                let nearBytes = near.bytes
+                let farBytes = far.bytes
+                var out = output.mutableBytes
+                let biasLanes = SIMD8<UInt16>(repeating: UInt16(truncatingIfNeeded: bias))
+                while outputWidth &- vectorEnd >= 16 {
+                    // vectorEnd + 16 <= outputWidth, so none of the index arithmetic can overflow.
+                    let n = nearBytes.load(fromByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
+                    let f = farBytes.load(fromByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
+                    // Samples are at most 255, so the sums are at most 1020 + 2.
+                    let even = ((n & 0x00FF) &* 3 &+ (f & 0x00FF) &+ biasLanes) &>> 2
+                    let odd = ((n &>> 8) &* 3 &+ (f &>> 8) &+ biasLanes) &>> 2
+                    out.storeBytes(of: even | (odd &<< 8), toByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
+                    vectorEnd &+= 16
+                }
+            }
+            for x in vectorEnd..<outputWidth {
                 output[x] = UInt8(truncatingIfNeeded: (Int(near[x]) * 3 + Int(far[x]) + bias) >> 2)
             }
         case .h2v2Fancy:
@@ -136,25 +201,44 @@ extension JPEGDecompressor {
             let far = samples.extracting(farStart..<(farStart + width))
             // Column sums are at most 4 * 255 and outputs at most 16 * 255 + 8, so none of the UInt16 arithmetic in
             // the loop can overflow; x + 1 < width keeps the indexes far from Int.max.
-            // Column 0 goes through the scalar step below; then, while a vector's columns x - 1 ..< x + 9 exist,
-            // eight columns (sixteen outputs) at a time; then the scalar step from where the vectors stopped.
+            // Column 0 goes through the scalar step below; then, while a vector's columns x - 1 ..< x + 17 exist,
+            // sixteen columns (thirty-two outputs) at a time; then the scalar step from where the vectors stopped.
             var vectorEnd = 1
             do {
-                var bytes = output.mutableBytes
-                while width &- vectorEnd >= 9 {
-                    // vectorEnd + 9 <= width, so none of the index arithmetic can overflow.
-                    let n = near.extracting((vectorEnd &- 1)..<(vectorEnd &+ 9))
-                    let f = far.extracting((vectorEnd &- 1)..<(vectorEnd &+ 9))
-                    let left = Self.columnSums(n, f, from: 0)
-                    let centre = Self.columnSums(n, f, from: 1)
-                    let right = Self.columnSums(n, f, from: 2)
-                    let even = SIMD8<UInt8>(truncatingIfNeeded: (centre &* 3 &+ left &+ 8) &>> 4)
-                    let odd = SIMD8<UInt8>(truncatingIfNeeded: (centre &* 3 &+ right &+ 7) &>> 4)
-                    let samples = SIMD16<UInt8>(
-                        even[0], odd[0], even[1], odd[1], even[2], odd[2], even[3], odd[3],
-                        even[4], odd[4], even[5], odd[5], even[6], odd[6], even[7], odd[7])
-                    bytes.storeBytes(of: samples, toByteOffset: 2 &* vectorEnd, as: SIMD16<UInt8>.self)
-                    vectorEnd &+= 8
+                let nearBytes = near.bytes
+                let farBytes = far.bytes
+                var out = output.mutableBytes
+                while width &- vectorEnd >= 17 {
+                    // vectorEnd + 17 <= width, so none of the index arithmetic can overflow. Each load holds sixteen
+                    // columns as eight 16-bit lanes: the even column in the low byte, the odd one in the high byte.
+                    // Lane i of the sums: columns vectorEnd + 2i - 1 (beforeEven), + 2i (hereEven), + 2i + 1
+                    // (hereOdd), + 2i + 2 (afterOdd).
+                    let beforeEven = Self.evenColumnSums(
+                        nearBytes.load(fromByteOffset: vectorEnd &- 1, as: SIMD8<UInt16>.self),
+                        farBytes.load(fromByteOffset: vectorEnd &- 1, as: SIMD8<UInt16>.self))
+                    let nearHere = nearBytes.load(fromByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
+                    let farHere = farBytes.load(fromByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
+                    let hereEven = Self.evenColumnSums(nearHere, farHere)
+                    let hereOdd = Self.oddColumnSums(nearHere, farHere)
+                    let afterOdd = Self.oddColumnSums(
+                        nearBytes.load(fromByteOffset: vectorEnd &+ 1, as: SIMD8<UInt16>.self),
+                        farBytes.load(fromByteOffset: vectorEnd &+ 1, as: SIMD8<UInt16>.self))
+                    // Each column's two outputs as the two bytes of a lane: the even columns', then the odd ones'.
+                    let evenColumnsEven = (hereEven &* 3 &+ beforeEven &+ 8) &>> 4
+                    let evenColumnsOdd = (hereEven &* 3 &+ hereOdd &+ 7) &>> 4
+                    let oddColumnsEven = (hereOdd &* 3 &+ hereEven &+ 8) &>> 4
+                    let oddColumnsOdd = (hereOdd &* 3 &+ afterOdd &+ 7) &>> 4
+                    let evenColumns = evenColumnsEven | (evenColumnsOdd &<< 8)
+                    let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
+                    let low = SIMD8<UInt16>(
+                        evenColumns[0], oddColumns[0], evenColumns[1], oddColumns[1], evenColumns[2], oddColumns[2],
+                        evenColumns[3], oddColumns[3])
+                    let high = SIMD8<UInt16>(
+                        evenColumns[4], oddColumns[4], evenColumns[5], oddColumns[5], evenColumns[6], oddColumns[6],
+                        evenColumns[7], oddColumns[7])
+                    out.storeBytes(of: low, toByteOffset: 2 &* vectorEnd, as: SIMD8<UInt16>.self)
+                    out.storeBytes(of: high, toByteOffset: 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
+                    vectorEnd &+= 16
                 }
             }
             var previous = UInt16(near[0]) &* 3 &+ UInt16(far[0])
@@ -187,19 +271,17 @@ extension JPEGDecompressor {
 }
 
 extension JPEGDecompressor {
-    /// 3 * near + far for the eight columns `start ..< start + 8` of the ten-column windows `near` and `far`.
+    /// 3 * near + far for the even columns (the low bytes) of sixteen columns loaded as eight 16-bit lanes. Samples are
+    /// at most 255, so the sums are at most 1020.
     @inline(always)
-    static func columnSums(_ near: Span<UInt8>, _ far: Span<UInt8>, from start: Int) -> SIMD8<UInt16> {
-        let n = near.extracting(start..<(start + 8))
-        let f = far.extracting(start..<(start + 8))
-        let nearRow = SIMD8<UInt16>(
-            UInt16(n[0]), UInt16(n[1]), UInt16(n[2]), UInt16(n[3]), UInt16(n[4]), UInt16(n[5]), UInt16(n[6]),
-            UInt16(n[7]))
-        let farRow = SIMD8<UInt16>(
-            UInt16(f[0]), UInt16(f[1]), UInt16(f[2]), UInt16(f[3]), UInt16(f[4]), UInt16(f[5]), UInt16(f[6]),
-            UInt16(f[7]))
-        // Samples are at most 255, so the sums are at most 1020.
-        return nearRow &* 3 &+ farRow
+    static func evenColumnSums(_ near: SIMD8<UInt16>, _ far: SIMD8<UInt16>) -> SIMD8<UInt16> {
+        (near & 0x00FF) &* 3 &+ (far & 0x00FF)
+    }
+
+    /// 3 * near + far for the odd columns (the high bytes).
+    @inline(always)
+    static func oddColumnSums(_ near: SIMD8<UInt16>, _ far: SIMD8<UInt16>) -> SIMD8<UInt16> {
+        (near &>> 8) &* 3 &+ (far &>> 8)
     }
 }
 
