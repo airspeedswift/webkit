@@ -379,25 +379,28 @@ final class PNGImageDecoderState {
 
         // Write the decoded row pixels to the frame buffer.
         let premultiplyAlpha = frames.premultiplyAlpha
-        let interlaced = header.interlaced
+        let source = header.interlaced ? interlaceBuffer : row
         let hasAlpha = hasAlpha
         let frameIndex = currentFrame
         let nonTrivialAlphaMask: UInt8 = frames.withPixels(frameIndex) { pixels in
             let destinationStart = rowIndex * width
+            let sourceRow = source.span.extracting(rowStart..<(rowStart + channels * width))
             var nonTrivialAlphaMask: UInt8 = 0
-            for x in 0..<width {
-                let offset = x * channels
-                let red = interlaced ? interlaceBuffer[rowStart + offset] : row[offset]
-                let green = interlaced ? interlaceBuffer[rowStart + offset + 1] : row[offset + 1]
-                let blue = interlaced ? interlaceBuffer[rowStart + offset + 2] : row[offset + 2]
-                if hasAlpha {
-                    let alpha = interlaced ? interlaceBuffer[rowStart + offset + 3] : row[offset + 3]
+            if hasAlpha {
+                for x in 0..<width {
+                    let offset = 4 * x
+                    let alpha = sourceRow[offset + 3]
                     pixels[destinationStart + x] = ImageBackingStorePixels.pixelValue(
-                        premultiplyAlpha: premultiplyAlpha, r: red, g: green, b: blue, a: alpha)
+                        premultiplyAlpha: premultiplyAlpha, r: sourceRow[offset], g: sourceRow[offset + 1],
+                        b: sourceRow[offset + 2], a: alpha)
                     nonTrivialAlphaMask |= 255 - alpha
-                } else {
+                }
+            } else {
+                for x in 0..<width {
+                    let offset = 3 * x
                     pixels[destinationStart + x] =
-                        0xFF00_0000 | UInt32(red) << 16 | UInt32(green) << 8 | UInt32(blue)
+                        0xFF00_0000 | UInt32(sourceRow[offset]) << 16 | UInt32(sourceRow[offset + 1]) << 8
+                        | UInt32(sourceRow[offset + 2])
                 }
             }
 
