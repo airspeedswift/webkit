@@ -64,6 +64,7 @@ extension JPEGDecompressor {
         planes = []
         let blockMultipliers = multipliers
         let widths = planeWidths
+        let usedCoefficients = blocksInMCU * 64
         defer {
             mcuBuffer = buffer
             planes = outputPlanes
@@ -71,11 +72,15 @@ extension JPEGDecompressor {
         // Loop to process as much as one whole iMCU row
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             for mcuColumn in mcuCounter...lastMCUColumn {
-                // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed. The whole buffer is cleared
-                // in one memset; the blocks past the MCU's are never read.
+                // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared
+                // in one memset, as jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does.
                 do {
+                    // blocksInMCU is at most maxBlocksInMCU, so the bound is the MCU's; the min lets the loop
+                    // lower to one memset with no per-element check.
                     var blocks = buffer.mutableSpan
-                    blocks.update(repeating: 0)
+                    for i in 0..<min(usedCoefficients, blocks.count) {
+                        blocks[i] = 0
+                    }
                 }
                 do {
                     try decodeMCU(&buffer, mcuBufferOffsets)
