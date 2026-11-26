@@ -482,9 +482,11 @@ func imageDecoderSniff(_ signature: WebCore.ImageDecoderSignature) -> UInt8 {
     return format.rawValue
 }
 
-/// `data` is the encoded data: the bytes of the contiguous SharedBuffer the
-/// shell holds, which it keeps alive for the call and nothing writes during
-/// it. Any byte is a valid UInt8, and the bytes are not kept past the call.
+/// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
+/// SwiftImageDecoder holds, which stays allocated at its length for the call.
+/// A SharedBuffer's bytes never change, and the shell holds its data lock for
+/// the call, so no thread replaces the buffer meanwhile. Any byte is a valid
+/// UInt8; the bytes are not kept past the call.
 ///
 /// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
 @_expose(Cxx)
@@ -504,9 +506,11 @@ func imageDecoderSize(_ core: ImageDecoderCore) -> WebCore.ImageDecoderSize {
     core.state.withLock { $0.frames.size }
 }
 
-/// `data` is the encoded data: the bytes of the contiguous SharedBuffer the
-/// shell holds, which it keeps alive for the call and nothing writes during
-/// it. Any byte is a valid UInt8, and the bytes are not kept past the call.
+/// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
+/// SwiftImageDecoder holds, which stays allocated at its length for the call.
+/// A SharedBuffer's bytes never change, and the shell holds its data lock for
+/// the call, so no thread replaces the buffer meanwhile. Any byte is a valid
+/// UInt8; the bytes are not kept past the call.
 ///
 /// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
 @_expose(Cxx)
@@ -557,9 +561,11 @@ func imageDecoderFrameOrientation(_ core: ImageDecoderCore, _ index: UInt) -> UI
 /// Decodes as much of frame `index` as possible, and returns its backing store,
 /// or nil when there is no image to make from it. The caller owns the result.
 ///
-/// `data` is the encoded data: the bytes of the contiguous SharedBuffer the
-/// shell holds, which it keeps alive for the call and nothing writes during
-/// it. Any byte is a valid UInt8, and the bytes are not kept past the call.
+/// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
+/// SwiftImageDecoder holds, which stays allocated at its length for the call.
+/// A SharedBuffer's bytes never change, and the shell holds its data lock for
+/// the call, so no thread replaces the buffer meanwhile. Any byte is a valid
+/// UInt8; the bytes are not kept past the call.
 ///
 /// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
 @_expose(Cxx)
