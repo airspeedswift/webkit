@@ -1104,7 +1104,7 @@ FloatRoundedRect RenderLayerBacking::replacedContentsClippingRect(const RenderRe
     return contentsClippingRect;
 }
 
-bool RenderLayerBacking::updateContentsClippingForSeparatedLayer(bool includeSpatialPortal)
+bool RenderLayerBacking::updateContentsClippingForSeparatedLayer([[maybe_unused]] bool includeSpatialPortal)
 {
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS) || ENABLE(SPATIAL_PORTAL)
     bool needsContentsClippingRectUpdate = false;
