@@ -17,21 +17,21 @@ extension JPEGDecompressor {
     static let savedCoefficients = 10
     /// Natural-order positions of the first 9 zigzag-order coefficients and the weights of the 25 DC values that
     /// estimate them, DC01 to DC25 (a 5x5 neighbourhood in reading order).
-    static let ac01Smooth = [-1, -1, 0, 1, 1, -3, 13, 0, -13, 3, -3, 38, 0, -38, 3, -3, 13, 0, -13, 3, -1, -1, 0, 1, 1]
-    static let ac01Plain = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -7, 50, 0, -50, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    static let ac10Smooth = [-1, -3, -3, -3, -1, -1, 13, 38, 13, -1, 0, 0, 0, 0, 0, 1, -13, -38, -13, 1, 1, 3, 3, 3, 1]
-    static let ac10Plain = [0, 0, -7, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, -50, 0, 0, 0, 0, 7, 0, 0]
-    static let ac20Smooth = [0, 0, 1, 0, 0, 0, 2, 7, 2, 0, 0, -5, -14, -5, 0, 0, 2, 7, 2, 0, 0, 0, 1, 0, 0]
-    static let ac20Plain = [0, 0, -1, 0, 0, 0, 0, 13, 0, 0, 0, 0, -24, 0, 0, 0, 0, 13, 0, 0, 0, 0, -1, 0, 0]
-    static let ac11Smooth = [-1, 0, 0, 0, 1, 0, 9, 0, -9, 0, 0, 0, 0, 0, 0, 0, -9, 0, 9, 0, 1, 0, 0, 0, -1]
-    static let ac11Plain = [0, -1, 0, 1, 0, -1, 10, 0, -10, 1, 0, 0, 0, 0, 0, 1, -10, 0, 10, -1, 0, 1, 0, -1, 0]
-    static let ac02Smooth = [0, 0, 0, 0, 0, 0, 2, -5, 2, 0, 1, 7, -14, 7, 1, 0, 2, -5, 2, 0, 0, 0, 0, 0, 0]
-    static let ac02Plain = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 13, -24, 13, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    static let ac03Weights = [0, 0, 0, 0, 0, 0, 1, 0, -1, 0, 0, 2, 0, -2, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0]
-    static let ac12Weights = [0, 0, 0, 0, 0, 0, 1, -3, 1, 0, 0, 0, 0, 0, 0, 0, -1, 3, -1, 0, 0, 0, 0, 0, 0]
-    static let ac21Weights = [0, 0, 0, 0, 0, 0, 1, 0, -1, 0, 0, -3, 0, 3, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0]
-    static let ac30Weights = [0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, -1, -2, -1, 0, 0, 0, 0, 0, 0]
-    static let dcWeights = [-2, -6, -8, -6, -2, -6, 6, 42, 6, -6, -8, 42, 152, 42, -8, -6, 6, 42, 6, -6, -2, -6, -8, -6, -2]
+    static let ac01Smooth: InlineArray<25, Int> = [-1, -1, 0, 1, 1, -3, 13, 0, -13, 3, -3, 38, 0, -38, 3, -3, 13, 0, -13, 3, -1, -1, 0, 1, 1]
+    static let ac01Plain: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -7, 50, 0, -50, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    static let ac10Smooth: InlineArray<25, Int> = [-1, -3, -3, -3, -1, -1, 13, 38, 13, -1, 0, 0, 0, 0, 0, 1, -13, -38, -13, 1, 1, 3, 3, 3, 1]
+    static let ac10Plain: InlineArray<25, Int> = [0, 0, -7, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, -50, 0, 0, 0, 0, 7, 0, 0]
+    static let ac20Smooth: InlineArray<25, Int> = [0, 0, 1, 0, 0, 0, 2, 7, 2, 0, 0, -5, -14, -5, 0, 0, 2, 7, 2, 0, 0, 0, 1, 0, 0]
+    static let ac20Plain: InlineArray<25, Int> = [0, 0, -1, 0, 0, 0, 0, 13, 0, 0, 0, 0, -24, 0, 0, 0, 0, 13, 0, 0, 0, 0, -1, 0, 0]
+    static let ac11Smooth: InlineArray<25, Int> = [-1, 0, 0, 0, 1, 0, 9, 0, -9, 0, 0, 0, 0, 0, 0, 0, -9, 0, 9, 0, 1, 0, 0, 0, -1]
+    static let ac11Plain: InlineArray<25, Int> = [0, -1, 0, 1, 0, -1, 10, 0, -10, 1, 0, 0, 0, 0, 0, 1, -10, 0, 10, -1, 0, 1, 0, -1, 0]
+    static let ac02Smooth: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 2, -5, 2, 0, 1, 7, -14, 7, 1, 0, 2, -5, 2, 0, 0, 0, 0, 0, 0]
+    static let ac02Plain: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 13, -24, 13, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    static let ac03Weights: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 1, 0, -1, 0, 0, 2, 0, -2, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0]
+    static let ac12Weights: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 1, -3, 1, 0, 0, 0, 0, 0, 0, 0, -1, 3, -1, 0, 0, 0, 0, 0, 0]
+    static let ac21Weights: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 1, 0, -1, 0, 0, -3, 0, 3, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0]
+    static let ac30Weights: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, -1, -2, -1, 0, 0, 0, 0, 0, 0]
+    static let dcWeights: InlineArray<25, Int> = [-2, -6, -8, -6, -2, -6, 6, 42, 6, -6, -8, 42, 152, 42, -8, -6, 6, 42, 6, -6, -2, -6, -8, -6, -2]
 
     /// smoothing_ok: whether block smoothing is applicable and safe, latching the coef_bits the input has reached.
     func smoothingOK() -> Bool {
@@ -89,6 +89,36 @@ extension JPEGDecompressor {
         return -prediction
     }
 
+    /// The 25-term weighted sum of the DC neighbourhood. |weight| <= 152 and |DC| <= 2^15, so the sum stays under
+    /// 2^28 and none of the arithmetic can overflow.
+    @inline(always)
+    static func dot(_ weights: InlineArray<25, Int>, _ d: InlineArray<25, Int>) -> Int {
+        var sum = 0
+        for index in 0..<25 {
+            sum &+= weights[index] &* d[index]
+        }
+        return sum
+    }
+
+    /// Replaces the coefficient at `position` with its estimate when it is still zero and not known to be fully
+    /// accurate (`al` is its coef_bits entry).
+    @inline(always)
+    static func estimate(
+        _ workspace: inout InlineArray<64, Int16>,
+        _ position: Int,
+        _ al: Int,
+        _ quantizer: Int,
+        _ q00: Int,
+        _ weights: InlineArray<25, Int>,
+        _ d: InlineArray<25, Int>
+    ) {
+        if al != 0 && workspace[position] == 0 {
+            // q00 <= 65535 and |dot| < 2^28, so the product cannot overflow.
+            let prediction = smoothingPrediction(quantizer, q00 &* dot(weights, d), al)
+            workspace[position] = Int16(truncatingIfNeeded: prediction)
+        }
+    }
+
     /// decompress_smooth_data: decompress_data with the first 9 AC coefficients (and the DC, when no AC is known)
     /// estimated from the DC values of a block and its 24 neighbours.
     func decompressSmoothData() throws(JPEGStop) {
@@ -109,8 +139,9 @@ extension JPEGDecompressor {
         let saved = Self.savedCoefficients
         let count = components.count
         let row = outputIMCURow
-        var workspace = [Int16](repeating: 0, count: 64)
-        var d = [Int](repeating: 0, count: 25)
+        let image = wholeImage
+        let coefficients = image.span
+        var d = InlineArray<25, Int>(repeating: 0)
         // OK, output from the virtual arrays.
         for ci in 0..<count {
             let component = components[ci]
@@ -127,12 +158,10 @@ extension JPEGDecompressor {
             // If the current scan is incomplete, then we use the component-dependent info from the
             // previous scan.
             let bits = row > lastGoodIMCURow ? (ci + count) * saved : ci * saved
-            func coefBit(_ index: Int) -> Int {
-                coefBitsLatch[bits + index]
-            }
+            let al = InlineArray<10, Int> { coefBitsLatch[bits + $0] }
             // We only do DC interpolation if no AC coefficient data is available.
             var changeDC = true
-            for index in 1...9 where coefBit(index) != -1 {
+            for index in 1...9 where al[index] != -1 {
                 changeDC = false
             }
             let quant = component.quantTable!
@@ -146,18 +175,27 @@ extension JPEGDecompressor {
             let q12 = changeDC ? Int(quant[10]) : 0
             let q21 = changeDC ? Int(quant[17]) : 0
             let q30 = changeDC ? Int(quant[24]) : 0
+            let w01 = changeDC ? Self.ac01Smooth : Self.ac01Plain
+            let w10 = changeDC ? Self.ac10Smooth : Self.ac10Plain
+            let w20 = changeDC ? Self.ac20Smooth : Self.ac20Plain
+            let w11 = changeDC ? Self.ac11Smooth : Self.ac11Plain
+            let w02 = changeDC ? Self.ac02Smooth : Self.ac02Plain
+            let w03 = Self.ac03Weights
+            let w12 = Self.ac12Weights
+            let w21 = Self.ac21Weights
+            let w30 = Self.ac30Weights
+            let wDC = Self.dcWeights
             let width = wholeImageBlockWidth[ci]
             let base = wholeImageBase[ci]
             let imageBlockRows = blockRows * totalIMCURows
+            let multiplier = multipliers[ci]
+            let planeWidth = planeWidths[ci]
+            // The plane is taken out of the class for the component's blocks, so the IDCT's stores make no
+            // exclusivity-checked access; nothing below reads `planes`.
+            var plane = planes[ci]
+            planes[ci] = []
             func dcValue(_ blockRow: Int, _ column: Int) -> Int {
-                Int(wholeImage[base + (blockRow * width + column) * 64])
-            }
-            func dot(_ weights: [Int]) -> Int {
-                var sum = 0
-                for index in 0..<25 {
-                    sum += weights[index] * d[index]
-                }
-                return sum
+                Int(coefficients[base + (blockRow * width + column) * 64])
             }
             // Loop over all DCT blocks to be processed.
             for blockRow in 0..<blockRows {
@@ -181,9 +219,8 @@ extension JPEGDecompressor {
                 for blockNum in 0...lastBlockColumn {
                     // Fetch current DCT block into workspace so we can modify it.
                     let offset = base + (current * width + blockNum) * 64
-                    for index in 0..<64 {
-                        workspace[index] = wholeImage[offset + index]
-                    }
+                    let block = coefficients.extracting(offset..<(offset + 64))
+                    var workspace = InlineArray<64, Int16> { block[$0] }
                     // Update DC values
                     if blockNum == 0 && blockNum < lastBlockColumn {
                         d[3] = dcValue(previousPrevious, 1)
@@ -206,29 +243,30 @@ extension JPEGDecompressor {
                     }
                     // An estimate is applied only if the coefficient is still zero and is not known
                     // to be fully accurate.
-                    func estimate(_ position: Int, _ bit: Int, _ quantizer: Int, _ weights: [Int]) {
-                        let al = coefBit(bit)
-                        if al != 0 && workspace[position] == 0 {
-                            let prediction = Self.smoothingPrediction(quantizer, q00 * dot(weights), al)
-                            workspace[position] = Int16(truncatingIfNeeded: prediction)
-                        }
-                    }
-                    estimate(1, 1, q01, changeDC ? Self.ac01Smooth : Self.ac01Plain)
-                    estimate(8, 2, q10, changeDC ? Self.ac10Smooth : Self.ac10Plain)
-                    estimate(16, 3, q20, changeDC ? Self.ac20Smooth : Self.ac20Plain)
-                    estimate(9, 4, q11, changeDC ? Self.ac11Smooth : Self.ac11Plain)
-                    estimate(2, 5, q02, changeDC ? Self.ac02Smooth : Self.ac02Plain)
+                    Self.estimate(&workspace, 1, al[1], q01, q00, w01, d)
+                    Self.estimate(&workspace, 8, al[2], q10, q00, w10, d)
+                    Self.estimate(&workspace, 16, al[3], q20, q00, w20, d)
+                    Self.estimate(&workspace, 9, al[4], q11, q00, w11, d)
+                    Self.estimate(&workspace, 2, al[5], q02, q00, w02, d)
                     if changeDC {
-                        estimate(3, 6, q03, Self.ac03Weights)
-                        estimate(10, 7, q12, Self.ac12Weights)
-                        estimate(17, 8, q21, Self.ac21Weights)
-                        estimate(24, 9, q30, Self.ac30Weights)
+                        Self.estimate(&workspace, 3, al[6], q03, q00, w03, d)
+                        Self.estimate(&workspace, 10, al[7], q12, q00, w12, d)
+                        Self.estimate(&workspace, 17, al[8], q21, q00, w21, d)
+                        Self.estimate(&workspace, 24, al[9], q30, q00, w30, d)
                         // coef_bits[0] is non-negative. Otherwise this function would not be called.
-                        let prediction = Self.smoothingPrediction(q00, q00 * dot(Self.dcWeights), 0)
+                        // q00 <= 65535 and |dot| < 2^28 (|weight| <= 152, |DC| <= 2^15), so the product cannot
+                        // overflow.
+                        let prediction = Self.smoothingPrediction(q00, q00 &* Self.dot(wDC, d), 0)
                         workspace[0] = Int16(truncatingIfNeeded: prediction)
                     }
                     // OK, do the IDCT
-                    inverseDCT(ci, workspace, 0, current * 8, blockNum * 8)
+                    Self.inverseDCT(
+                        workspace.span,
+                        multiplier.span,
+                        into: &plane,
+                        at: current * 8 * planeWidth + blockNum * 8,
+                        width: planeWidth
+                    )
                     // Advance for next column
                     for base in stride(from: 0, to: 25, by: 5) {
                         for index in 0..<4 {
@@ -237,6 +275,7 @@ extension JPEGDecompressor {
                     }
                 }
             }
+            planes[ci] = plane
         }
         outputIMCURow += 1
     }
