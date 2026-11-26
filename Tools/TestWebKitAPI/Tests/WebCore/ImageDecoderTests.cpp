@@ -949,10 +949,9 @@ TEST(ImageDecoder, PNGSizeLimitIsPixelCount)
     }
 }
 
-// libpng's push reader tests an IHDR chunk's length when it reads the chunk's header, except for the header that follows
-// the image data, which png_push_read_IDAT has read: there the chunk is waited for, and the decoder does not fail when the
-// header arrives. The status and size are read before the frame is decoded: the frame is never completed (no IEND), so
-// decoding it with all the data received fails the decoder, in libpng's C++ decoder and in the Swift one alike.
+// libpng's push reader tests an IHDR chunk's length as soon as it has the chunk's header, also for the header that
+// follows the image data (which png_push_read_IDAT has read): decoding the frame fails the decoder then. The size is
+// known before (the info callback runs at the first IDAT), and decoding is what reaches the header.
 TEST(ImageDecoder, PNGIHDRWithWrongLengthAfterImageData)
 {
     Vector<uint8_t> data { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
@@ -967,11 +966,42 @@ TEST(ImageDecoder, PNGIHDRWithWrongLengthAfterImageData)
     data.appendList({ 'I', 'H', 'D', 'R' });
 
     auto buffer = SharedBuffer::create(WTF::move(data));
+    RefPtr decoder = createDecoder(buffer.get(), false);
+    ASSERT_TRUE(decoder);
+    EXPECT_EQ(EncodedDataStatus::SizeAvailable, decoder->encodedDataStatus());
+    EXPECT_EQ(IntSize(4, 4), decoder->size());
+    decoder->createFrameImageAtIndex(0);
+    EXPECT_EQ(EncodedDataStatus::Error, decoder->encodedDataStatus());
+}
+
+// cMaxDecodedPixels is 1000000 * 1000000 in uint32_t, which wraps to 3567587328: an fcTL on a 589828 x 62980 canvas
+// (3.7e10 pixels) is over it, and the animation is dropped (repetition count none) although the count of frames is kept.
+TEST(ImageDecoder, APNGFrameControlOnCanvasOverTheWrappedPixelLimit)
+{
+    Vector<uint8_t> data { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+    Vector<uint8_t> ihdr;
+    append32(ihdr, 589828);
+    append32(ihdr, 62980);
+    ihdr.appendList({ 8, 2, 0, 0, 0 });
+    appendChunk(data, "IHDR", ihdr.span());
+    Vector<uint8_t> actl;
+    append32(actl, 4);
+    append32(actl, 0);
+    appendChunk(data, "acTL", actl.span());
+    Vector<uint8_t> fctl;
+    append32(fctl, 0);
+    append32(fctl, 4);
+    append32(fctl, 4);
+    append32(fctl, 0);
+    append32(fctl, 0);
+    fctl.appendList({ 0, 1, 0, 10, 0, 0 });
+    appendChunk(data, "fcTL", fctl.span());
+
+    auto buffer = SharedBuffer::create(WTF::move(data));
     RefPtr decoder = createDecoder(buffer.get());
     ASSERT_TRUE(decoder);
-    EXPECT_EQ(EncodedDataStatus::Complete, decoder->encodedDataStatus());
-    EXPECT_TRUE(decoder->isSizeAvailable());
-    EXPECT_EQ(IntSize(4, 4), decoder->size());
+    EXPECT_EQ(EncodedDataStatus::Error, decoder->encodedDataStatus());
+    EXPECT_EQ(RepetitionCountNone, decoder->repetitionCount());
 }
 
 // A lossless JPEG of 50188 x 6 pixels, four components of 10 bits and no scan data to speak of. libjpeg-turbo starts the

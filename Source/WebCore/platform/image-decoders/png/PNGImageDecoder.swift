@@ -63,7 +63,8 @@ final class PNGImageDecoderState {
     // of animation at 60 FPS.
     static let maxFrameCount = (1 << 18) - 1
     static let maxPNGSize = 1_000_000
-    static let maxDecodedPixels = maxPNGSize * maxPNGSize
+    // cMaxDecodedPixels is the product of two uint32_t, so it wraps modulo 2^32 (3567587328); the limit is that value.
+    static let maxDecodedPixels = Int(UInt32(maxPNGSize) &* UInt32(maxPNGSize))
 
     // libpng's gamma limits (PNG_LIB_GAMMA_MIN, PNG_LIB_GAMMA_MAX): png_set_gamma
     // stores nothing for a value outside them.
