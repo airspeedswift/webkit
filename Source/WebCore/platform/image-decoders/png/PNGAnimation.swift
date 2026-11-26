@@ -371,11 +371,19 @@ extension PNGImageDecoderState {
         let channels = hasAlpha ? 4 : 3
         let stride = channels * Int(size.width)
         let rowBytes = channels * min(frameWidth, Int(size.width))
-        for y in 0..<min(frameHeight, Int(size.height)) {
-            for index in (y * stride)..<(y * stride + rowBytes) {
-                interlaceBuffer[index] = 0
+        // On a local's span: a stored array of a class written in a loop pays a dynamic exclusivity check and a
+        // uniqueness test on every byte.
+        var buffer: [UInt8] = []
+        swap(&buffer, &interlaceBuffer)
+        do {
+            var pixels = buffer.mutableSpan
+            for y in 0..<min(frameHeight, Int(size.height)) {
+                for index in (y * stride)..<(y * stride + rowBytes) {
+                    pixels[index] = 0
+                }
             }
         }
+        interlaceBuffer = buffer
 
         // initFrameBuffer() starts a frame from the one before it, which frame 0 does not have: a
         // hidden default image leaves the first animation frame at 0.
