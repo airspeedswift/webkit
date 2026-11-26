@@ -211,6 +211,8 @@ final class JPEGDecompressor {
     /// The tables of the current scan; one that no scan component uses is never read.
     var dcDerived = [JPEGDerivedHuffmanTable](repeating: JPEGDerivedHuffmanTable(), count: 4)
     var acDerived = [JPEGDerivedHuffmanTable](repeating: JPEGDerivedHuffmanTable(), count: 4)
+    /// scanTableNumbers() of the current scan, set at its start_pass.
+    var scanTables = (dc: InlineArray<4, Int>(repeating: 0), ac: InlineArray<4, Int>(repeating: 0))
     var getBuffer: UInt64 = 0
     var bitsLeft = 0
     var lastDCValue = [Int32](repeating: 0, count: 4)

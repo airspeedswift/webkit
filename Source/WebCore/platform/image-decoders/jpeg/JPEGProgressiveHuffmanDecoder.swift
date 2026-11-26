@@ -143,7 +143,7 @@ extension JPEGDecompressor {
         }
         let dcTables = dcDerived
         let membership = mcuMembership
-        let tableNumbers = scanTableNumbers()
+        let tableNumbers = scanTables
         for blkn in 0..<blocksInMCU {
             let scanIndex = membership[blkn]
             let dcTable = dcTables[tableNumbers.dc[scanIndex]]

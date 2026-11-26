@@ -37,13 +37,30 @@ extension JPEGDecompressor {
             }
             decodedIMCURows += 1
         }
+        // The class state the upsampler needs, read once per scanline.
         var rows = componentRows
         componentRows = []
-        if rows.count != components.count {
-            rows = [[UInt8]](repeating: [UInt8](repeating: 0, count: imageWidth), count: components.count)
+        let componentInfo = components
+        let componentPlanes = planes
+        let widths = planeWidths
+        let methods = upsampleMethods
+        let outputWidth = imageWidth
+        let y = outputScanline
+        if rows.count != componentInfo.count {
+            rows = [[UInt8]](repeating: [UInt8](repeating: 0, count: outputWidth), count: componentInfo.count)
         }
         for index in rows.indices {
-            upsampledRow(index, outputScanline, into: &rows[index])
+            let plane = componentPlanes[index]
+            Self.upsampledRow(
+                y,
+                of: plane.span,
+                height: componentInfo[index].downsampledHeight,
+                width: componentInfo[index].downsampledWidth,
+                stride: widths[index],
+                method: methods[index],
+                outputWidth: outputWidth,
+                into: &rows[index]
+            )
         }
         componentRows = rows
         outputScanline += 1

@@ -59,18 +59,21 @@ extension JPEGDecompressor {
         return min(max(rowGroups, 0) * maxVSampFactor, imageHeight)
     }
 
-    /// The upsampled row `y` of component `index`, `imageWidth` samples. The input rows follow the edge rules of
-    /// the main controller: the row above the first is the first (make_funny_pointers), and rows past the
-    /// component's height repeat its last row (set_bottom_pointers). The class state is read once per row and the
-    /// samples go through span row views, so the loops make no exclusivity-checked access.
-    func upsampledRow(_ index: Int, _ y: Int, into row: inout [UInt8]) {
-        let height = components[index].downsampledHeight
-        let width = components[index].downsampledWidth
-        let stride = planeWidths[index]
-        let method = upsampleMethods[index]
-        let outputWidth = imageWidth
-        let plane = planes[index]
-        let samples = plane.span
+    /// The upsampled row `y` of a component, `outputWidth` samples, from its `samples`: `height` rows of `width`
+    /// samples, `stride` apart. The input rows follow the edge rules of the main controller: the row above the first
+    /// is the first (make_funny_pointers), and rows past the component's height repeat its last row
+    /// (set_bottom_pointers). It reads no class state (the caller reads it once per scanline), and the samples go
+    /// through span row views, so the loops make no exclusivity-checked access.
+    static func upsampledRow(
+        _ y: Int,
+        of samples: Span<UInt8>,
+        height: Int,
+        width: Int,
+        stride: Int,
+        method: JPEGUpsample,
+        outputWidth: Int,
+        into row: inout [UInt8]
+    ) {
         func rowStart(_ y: Int) -> Int {
             (y < 0 ? 0 : (y >= height ? height - 1 : y)) * stride
         }

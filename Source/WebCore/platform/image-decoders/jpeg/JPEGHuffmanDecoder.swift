@@ -15,6 +15,7 @@ extension JPEGDecompressor {
 
     /// start_pass_huff_decoder: initialize for a Huffman-compressed scan.
     func startPassHuffmanDecoder() throws(JPEGStop) {
+        scanTables = scanTableNumbers()
         if progressiveMode {
             try startPassProgressiveDecoder()
             return
@@ -261,8 +262,8 @@ extension JPEGDecompressor {
         }
     }
 
-    /// The DC and AC table numbers (masked to 0...3) of each component of the scan, read from the class once per
-    /// MCU rather than once per block.
+    /// The DC and AC table numbers (masked to 0...3) of each component of the scan, which start_pass reads; kept in
+    /// `scanTables` for the scan, so the MCU decoders read no component.
     func scanTableNumbers() -> (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>) {
         var dc = InlineArray<4, Int>(repeating: 0)
         var ac = InlineArray<4, Int>(repeating: 0)
@@ -289,7 +290,7 @@ extension JPEGDecompressor {
         let dcTables = dcDerived
         let acTables = acDerived
         let membership = mcuMembership
-        let tableNumbers = scanTableNumbers()
+        let tableNumbers = scanTables
         for blkn in 0..<blocksInMCU {
             let scanIndex = membership[blkn]
             let dcTable = dcTables[tableNumbers.dc[scanIndex]]
@@ -372,7 +373,8 @@ extension JPEGDecompressor {
             let dcTables = dcDerived
             let acTables = acDerived
             let membership = mcuMembership
-            let tableNumbers = scanTableNumbers()
+            let tableNumbers = scanTables
+            var coefficients = blocks.mutableSpan
             for blkn in 0..<blocksInMCU {
                 let scanIndex = membership[blkn]
                 let dcTable = dcTables[tableNumbers.dc[scanIndex]]
@@ -389,7 +391,7 @@ extension JPEGDecompressor {
                 let value = Int32(truncatingIfNeeded: s) &+ dc[scanIndex]
                 dc[scanIndex] = value
                 // Output the DC coefficient
-                blocks[offset] = Int16(truncatingIfNeeded: value)
+                coefficients[offset] = Int16(truncatingIfNeeded: value)
 
                 // Section F.2.2.2: decode the AC coefficients. Since zeroes are skipped, output area
                 // must be cleared beforehand.
@@ -406,7 +408,7 @@ extension JPEGDecompressor {
                         // Output coefficient in natural (dezigzagged) order. Note: the extra entries
                         // in jpeg_natural_order[] will save us if k >= DCTSIZE2, which could happen if the data is
                         // corrupted.
-                        blocks[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
+                        coefficients[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
                     } else {
                         if r != 15 {
                             break
