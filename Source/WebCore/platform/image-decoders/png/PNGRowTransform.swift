@@ -298,10 +298,15 @@ extension PNGImageReader {
         }
     }
 
-    /// The pixel of `distance` (3 or 4) bytes at `index`, a byte to a lane.
+    /// The pixel of `distance` (3 or 4) bytes at `index`, a byte to a lane, loaded as one 4-byte vector where the
+    /// span has 4 bytes there. Lane 3 of a 3-byte pixel is whatever follows it: the filters work lane by lane and
+    /// `store` writes it back unchanged.
     @inline(always)
     static func pixel(_ bytes: Span<UInt8>, _ index: Int, distance: Int) -> SIMD4<Int16> {
-        SIMD4(
+        if index + 4 <= bytes.count {
+            return SIMD4(truncatingIfNeeded: bytes.bytes.load(fromByteOffset: index, as: SIMD4<UInt8>.self))
+        }
+        return SIMD4(
             Int16(bytes[index]),
             Int16(bytes[index + 1]),
             Int16(bytes[index + 2]),
@@ -309,8 +314,19 @@ extension PNGImageReader {
         )
     }
 
+    /// Stores the low byte of lanes 0 to `distance - 1` of `value` at `index`, as one 4-byte store where the span has
+    /// 4 bytes there (the byte after a 3-byte pixel is stored as it is).
     @inline(always)
     static func store(_ value: SIMD4<Int16>, _ bytes: inout MutableSpan<UInt8>, _ index: Int, distance: Int) {
+        if index + 4 <= bytes.count {
+            var lanes = SIMD4<UInt8>(truncatingIfNeeded: value)
+            if distance == 3 {
+                lanes[3] = bytes[index + 3]
+            }
+            var raw = bytes.mutableBytes
+            raw.storeBytes(of: lanes, toByteOffset: index, as: SIMD4<UInt8>.self)
+            return
+        }
         bytes[index] = UInt8(truncatingIfNeeded: value[0])
         bytes[index + 1] = UInt8(truncatingIfNeeded: value[1])
         bytes[index + 2] = UInt8(truncatingIfNeeded: value[2])
