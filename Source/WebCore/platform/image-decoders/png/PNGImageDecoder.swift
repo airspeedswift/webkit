@@ -362,7 +362,7 @@ final class PNGImageDecoderState {
             return .proceed
         }
 
-        let row = reader.transformedRow
+        let (row, rowRange) = reader.transformedRowBytes
         var rowStart = 0
         if header.interlaced {
             // png_progressive_combine_row in its blocky display mode: a pass's
@@ -376,7 +376,7 @@ final class PNGImageDecoderState {
             do {
                 var destination = buffer.mutableSpan
                 Self.combineRow(
-                    row.span,
+                    row.span.extracting(rowRange),
                     into: &destination,
                     at: rowStart,
                     width: width,
@@ -391,11 +391,12 @@ final class PNGImageDecoderState {
         // Write the decoded row pixels to the frame buffer.
         let premultiplyAlpha = frames.premultiplyAlpha
         let source = header.interlaced ? interlaceBuffer : row
+        let sourceRange = header.interlaced ? 0..<interlaceBuffer.count : rowRange
         let hasAlpha = hasAlpha
         let frameIndex = currentFrame
         let nonTrivialAlphaMask: UInt8 = frames.withPixels(frameIndex) { pixels in
             let destinationStart = rowIndex * width
-            let sourceRow = source.span.extracting(rowStart..<(rowStart + channels * width))
+            let sourceRow = source.span.extracting(sourceRange).extracting(rowStart..<(rowStart + channels * width))
             var nonTrivialAlphaMask: UInt8 = 0
             if hasAlpha {
                 for x in 0..<width {

@@ -399,7 +399,7 @@ extension PNGImageDecoderState {
         }
         let channels = hasAlpha ? 4 : 3
         let canvasWidthInPixels = canvas.width
-        let row = frameReader.transformedRow
+        let (row, rowRange) = frameReader.transformedRowBytes
         let rowStart = rowIndex * channels * canvasWidthInPixels
         let pass = frameReader.transformedRowPass
         let increment = header.interlaced && pass < 6 ? PNGAdam7.increment[pass] : 1
@@ -409,7 +409,7 @@ extension PNGImageDecoderState {
         do {
             var destination = buffer.mutableSpan
             Self.combineRow(
-                row.span,
+                row.span.extracting(rowRange),
                 into: &destination,
                 at: rowStart,
                 width: header.width,

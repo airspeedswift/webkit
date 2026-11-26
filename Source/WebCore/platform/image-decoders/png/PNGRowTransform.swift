@@ -196,7 +196,8 @@ extension PNGImageReader {
             var current = row.mutableSpan
             Self.unfilter(filter, &current, previous.span, rowBytes, header.filterDistance)
         }
-        do {
+        transformedRowIsUnfilteredRow = transformIsIdentity(header)
+        if !transformedRowIsUnfilteredRow {
             var transformed = output.mutableSpan
             transform(header, row.span, &transformed)
         }
@@ -544,6 +545,23 @@ extension PNGImageReader {
             }
         }
         return true
+    }
+
+    /// Whether `transform` copies the unfiltered row unchanged: 8-bit RGB without a tRNS colour key or RGBA with no
+    /// gamma table, at one pixel per column over the whole width.
+    func transformIsIdentity(_ header: PNGImageHeader) -> Bool {
+        let increment = header.interlaced && pass < 6 ? PNGAdam7.increment[pass] : 1
+        guard header.bitDepth == 8 && increment == 1 && passWidth == header.width && gammaTable == nil else {
+            return false
+        }
+        switch header.colorType {
+        case PNGImageHeader.colorTypeRGB:
+            return !hasTransparency && outputChannels == 3
+        case PNGImageHeader.colorTypeRGBAlpha:
+            return outputChannels == 4
+        default:
+            return false
+        }
     }
 
     /// png_do_read_transformations for the C++'s transforms, then png_do_read_interlace.

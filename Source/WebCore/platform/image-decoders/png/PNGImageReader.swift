@@ -233,6 +233,17 @@ final class PNGImageReader {
     var transformedRow: [UInt8] = []
     /// The pass `transformedRow` belongs to (png_ptr->pass, at the row callback).
     var transformedRowPass = 0
+    /// Whether the transforms leave the unfiltered row as it is, so the transformed row is read from the unfiltered
+    /// row (`previousRow` after its filter byte, until the next row) and `transformedRow` is not written.
+    var transformedRowIsUnfilteredRow = false
+
+    /// The transformed row: the array holding it and its bytes' range in it.
+    var transformedRowBytes: (bytes: [UInt8], range: Range<Int>) {
+        if transformedRowIsUnfilteredRow {
+            return (previousRow, 1..<(1 + transformedRow.count))
+        }
+        return (transformedRow, 0..<transformedRow.count)
+    }
 
     var rowsAreDone: Bool {
         guard let header else {
