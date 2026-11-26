@@ -259,12 +259,10 @@ extension JPEGDecompressor {
         }
         if lossless {
             // NOTE: We do not allow any lossy color conversion algorithms in lossless mode. Only RGB
-            // to BGRA and CMYK to CMYK convert; the 8-bit API takes lossless precisions 2 to 8.
+            // to BGRA and CMYK to CMYK convert. A precision over 8 is not refused here: only the first
+            // jpeg_read_scanlines of the 8-bit API refuses it (readScanline).
             if outputCMYK ? jpegColorSpace != .cmyk : jpegColorSpace != .rgb {
                 throw .error(.conversionNotImplemented)
-            }
-            if dataPrecision > 8 {
-                throw .error(.badPrecision)
             }
         }
         // jinit_upsampler.

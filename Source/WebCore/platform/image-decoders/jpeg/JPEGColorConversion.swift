@@ -16,7 +16,8 @@ extension JPEGDecompressor {
     /// jpeg_read_scanlines(cinfo, &row, 1) up to the upsampled component rows of the next scanline, which
     /// `colorConvert` then writes out; `false` when the pipeline suspends before the row is ready.
     func readScanline(_ encoded: Span<UInt8>) throws(JPEGStop) -> Bool {
-        if dataPrecision != 8 && !lossless {
+        // The 8-bit API takes precision 8, and lossless precisions 2 to 8.
+        if dataPrecision != 8 && !(lossless && dataPrecision < 8) {
             throw .error(.badPrecision)
         }
         while outputScanline >= rowsReady {

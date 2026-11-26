@@ -299,7 +299,8 @@ final class PNGImageReader {
                         return .failed
                     }
                 } else {
-                    if hasIDAT && !afterIDAT {
+                    let followsImageData = hasIDAT && !afterIDAT
+                    if followsImageData {
                         // A chunk other than IDAT ends the image data, which must have ended.
                         guard streamEnded else {
                             return .failed
@@ -307,8 +308,9 @@ final class PNGImageReader {
                         afterIDAT = true
                     }
                     // png_push_read_chunk tests IHDR's length as soon as it has the chunk's header, before its data
-                    // and CRC arrive.
-                    if chunkType == Self.typeIHDR && chunkLength != 13 {
+                    // and CRC arrive. The header that follows the image data was read by png_push_read_IDAT, which
+                    // marks it read, so png_push_read_chunk skips that test and waits for the whole chunk.
+                    if chunkType == Self.typeIHDR && chunkLength != 13 && !followsImageData {
                         return .failed
                     }
                     phase = .chunkData
