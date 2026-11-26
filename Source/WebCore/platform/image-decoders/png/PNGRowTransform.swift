@@ -185,30 +185,26 @@ extension PNGImageReader {
         swap(&previous, &previousRow)
         var output: [UInt8] = []
         swap(&output, &transformedRow)
-        defer {
-            rowBuffer = row
-            previousRow = previous
-            transformedRow = output
-        }
         let filter = row[0]
         if filter > 0 {
             guard filter < 5 else {
+                rowBuffer = row
+                previousRow = previous
+                transformedRow = output
                 return false
             }
             var current = row.mutableSpan
             Self.unfilter(filter, &current, previous.span, rowBytes, header.filterDistance)
         }
         do {
-            var copy = previous.mutableSpan
-            let current = row.span
-            for index in 0...rowBytes {
-                copy[index] = current[index]
-            }
-        }
-        do {
             var transformed = output.mutableSpan
             transform(header, row.span, &transformed)
         }
+        // This row is the next one's previous row, and the next row is inflated over the whole of the old previous
+        // row before it is read.
+        rowBuffer = previous
+        previousRow = row
+        transformedRow = output
         return true
     }
 
@@ -230,9 +226,8 @@ extension PNGImageReader {
             return true
         }
         rowNumber = 0
-        for index in previousRow.indices {
-            previousRow[index] = 0
-        }
+        var previous = previousRow.mutableSpan
+        previous.update(repeating: 0)
         // With interlace handling every pass has a row for each image row, so the loop libpng has here ends after
         // its first pass.
         pass += 1
