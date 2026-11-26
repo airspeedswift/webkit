@@ -22,6 +22,9 @@ extension JPEGDecompressor {
             scanDecoder = .sequential
         }
         // Allocate & initialize requested statistics areas
+        if arithStats.isEmpty {
+            arithStats = Self.initialArithStats()
+        }
         for (scanIndex, index) in scanComponents.enumerated() {
             let component = components[index]
             if !progressiveMode || (ss == 0 && ah == 0) {

@@ -168,9 +168,9 @@ final class JPEGDecompressor {
     var arithmeticCode = false
     var lossless = false
     var components: [JPEGComponent] = []
-    var quantTables: [[UInt16]?] = [nil, nil, nil, nil]
-    var dcHuffmanTables: [JPEGHuffmanTable?] = [nil, nil, nil, nil]
-    var acHuffmanTables: [JPEGHuffmanTable?] = [nil, nil, nil, nil]
+    var quantTables = InlineArray<4, [UInt16]?>(repeating: nil)
+    var dcHuffmanTables = InlineArray<4, JPEGHuffmanTable?>(repeating: nil)
+    var acHuffmanTables = InlineArray<4, JPEGHuffmanTable?>(repeating: nil)
     var restartInterval = 0
     var sawJFIFMarker = false
     var sawAdobeMarker = false
@@ -193,7 +193,7 @@ final class JPEGDecompressor {
     var mcusPerRow = 0
     var mcuRowsInScan = 0
     var blocksInMCU = 0
-    var mcuMembership = [Int](repeating: 0, count: 10)
+    var mcuMembership = InlineArray<10, Int>(repeating: 0)
 
     // MARK: Input controller (jdinput.c)
 
@@ -215,7 +215,7 @@ final class JPEGDecompressor {
     var scanTables = (dc: InlineArray<4, Int>(repeating: 0), ac: InlineArray<4, Int>(repeating: 0))
     var getBuffer: UInt64 = 0
     var bitsLeft = 0
-    var lastDCValue = [Int32](repeating: 0, count: 4)
+    var lastDCValue = InlineArray<4, Int32>(repeating: 0)
     var restartsToGo = 0
     var insufficientData = false
     /// The progressive decoder's saved EOBRUN (savable_state.EOBRUN).
@@ -228,23 +228,25 @@ final class JPEGDecompressor {
     // MARK: Arithmetic decoder (jdarith.c)
 
     /// cinfo->arith_dc_L, arith_dc_U, arith_ac_K: the conditioning values, reset by SOI and set by DAC.
-    var arithDCL = [Int](repeating: 0, count: 16)
-    var arithDCU = [Int](repeating: 1, count: 16)
-    var arithACK = [Int](repeating: 5, count: 16)
+    var arithDCL = InlineArray<16, Int>(repeating: 0)
+    var arithDCU = InlineArray<16, Int>(repeating: 1)
+    var arithACK = InlineArray<16, Int>(repeating: 5)
     /// The C register (base of the coding interval and input bit buffer), the A register (size of the interval) and
     /// the bit shift counter (-16 initially, 0..7 running, -1 after an error).
     var arithC = 0
     var arithA = 0
     var arithCT = 0
-    var arithLastDCValue = [Int](repeating: 0, count: 4)
-    var arithDCContext = [Int](repeating: 0, count: 4)
+    var arithLastDCValue = InlineArray<4, Int>(repeating: 0)
+    var arithDCContext = InlineArray<4, Int>(repeating: 0)
     /// The statistics bins: 16 DC tables of 64 at `table * 64`, 16 AC tables of 256 at `1024 + table * 256`, and the
     /// fixed-probability bin last, which starts at state 113 (jinit_arith_decoder's fixed_bin[0]) and never resets.
-    var arithStats: [UInt8] = {
-        var stats = [UInt8](repeating: 0, count: 1024 + 16 * 256 + 1)
-        stats[1024 + 16 * 256] = 113
+    /// Empty until the first arithmetic scan's start_pass, so a Huffman-coded image allocates none of it.
+    var arithStats: [UInt8] = []
+    static func initialArithStats() -> [UInt8] {
+        var stats = [UInt8](repeating: 0, count: arithFixedBin + 1)
+        stats[arithFixedBin] = 113
         return stats
-    }()
+    }
     static let arithFixedBin = 1024 + 16 * 256
 
     // MARK: Lossless (jdlossls.c, jddiffct.c, jdlhuff.c)
@@ -257,7 +259,7 @@ final class JPEGDecompressor {
     var undiffRows: [[Int]] = []
     var diffRowStride: [Int] = []
     /// Per component, predict_undifference: 0 is the first-row function, 1 to 7 the predictor.
-    var undifferenceMode = [Int](repeating: 0, count: 10)
+    var undifferenceMode = InlineArray<10, Int>(repeating: 0)
     /// The multi-scan file's whole-image samples, per component.
     var wholeSamples: [[UInt8]] = []
 
