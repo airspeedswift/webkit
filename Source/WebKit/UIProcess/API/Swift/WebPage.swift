@@ -638,11 +638,11 @@ final public class WebPage {
             return nil
         }
 
-        // An unchecked claim, not a check: Sendable is a marker, so the cast always succeeds. What is true is that the
-        // value is decoded fresh for this one caller and sent to it once; region analysis does not accept `sending` here.
-        // Every plist type the reply can hold is also Sendable.
-        // swift-format-ignore: NeverForceUnwrap
-        return result as! any Sendable
+        // Safety: an unchecked claim. The reply is decoded fresh for this one caller and sent to it once, but region
+        // analysis keeps it in the main actor's region, so it does not accept `sending` here. Every plist type the reply
+        // can hold is also Sendable.
+        nonisolated(unsafe) let sentOnce = result
+        return unsafe sentOnce
     }
 
     // MARK: Media functions
