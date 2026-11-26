@@ -156,6 +156,25 @@ public:
     NODELETE const LayerPropertiesMap& changedLayerProperties() const LIFETIME_BOUND;
     NODELETE LayerPropertiesMap& changedLayerProperties() LIFETIME_BOUND;
 
+    // Swift reads the changed layers through these, in the map's order: the UI-process commit fills the list once
+    // with prepareChangedLayersForSwift() before Swift runs, and the non-const changedLayerProperties() empties it,
+    // so it never outlives a change to the map. FIXME: Delete when Swift can iterate LayerPropertiesMap.
+    struct ChangedLayerIndex {
+        size_t value;
+    };
+    void prepareChangedLayersForSwift();
+    size_t changedLayerCountForSwift() const { return m_changedLayersForSwift.size(); }
+    WebCore::PlatformLayerIdentifier changedLayerIDForSwift(ChangedLayerIndex index) const
+    {
+        RELEASE_ASSERT(index.value < m_changedLayersForSwift.size());
+        return m_changedLayersForSwift[index.value].first;
+    }
+    const LayerProperties& operator[](ChangedLayerIndex index) const LIFETIME_BOUND
+    {
+        RELEASE_ASSERT(index.value < m_changedLayersForSwift.size());
+        return *m_changedLayersForSwift[index.value].second;
+    }
+
     void setRemoteContextHostedIdentifier(Markable<WebCore::LayerHostingContextIdentifier> identifier) { m_remoteContextHostedIdentifier = identifier; }
     Markable<WebCore::LayerHostingContextIdentifier> remoteContextHostedIdentifier() const { return m_remoteContextHostedIdentifier; }
 
@@ -181,6 +200,7 @@ private:
 
     Markable<WebCore::PlatformLayerIdentifier> m_rootLayerID;
     ChangedLayers m_changedLayers;
+    Vector<std::pair<WebCore::PlatformLayerIdentifier, const LayerProperties*>> m_changedLayersForSwift; // Only used in the UI process.
 
     Markable<WebCore::LayerHostingContextIdentifier> m_remoteContextHostedIdentifier;
 

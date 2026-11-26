@@ -363,7 +363,16 @@ const LayerPropertiesMap& RemoteLayerTreeTransaction::changedLayerProperties() c
 LayerPropertiesMap& RemoteLayerTreeTransaction::changedLayerProperties()
 {
     ASSERT(!isInAuxiliaryProcess());
+    m_changedLayersForSwift.clear();
     return m_changedLayers.changedLayerProperties;
+}
+
+void RemoteLayerTreeTransaction::prepareChangedLayersForSwift()
+{
+    ASSERT(!isInAuxiliaryProcess());
+    m_changedLayersForSwift = WTF::map(m_changedLayers.changedLayerProperties, [](auto& entry) {
+        return std::pair<WebCore::PlatformLayerIdentifier, const LayerProperties*> { entry.key, entry.value.ptr() };
+    });
 }
 
 ChangedLayers::ChangedLayers() = default;
