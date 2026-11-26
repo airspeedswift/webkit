@@ -50,8 +50,9 @@ struct wpe_playstation_display;
 
 namespace WebKit {
 
-class DisplayLink {
+class DisplayLink : public CanMakeThreadSafeCheckedPtr<DisplayLink> {
     WTF_MAKE_TZONE_ALLOCATED(DisplayLink);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DisplayLink);
 public:
     class Client : public CanMakeThreadSafeCheckedPtr<Client> {
         WTF_MAKE_TZONE_ALLOCATED(Client);
