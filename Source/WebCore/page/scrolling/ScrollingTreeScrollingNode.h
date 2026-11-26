@@ -146,6 +146,7 @@ public:
     bool allowsVerticalScrolling() const;
 
     NODELETE const FloatScrollSnapOffsetsInfo& snapOffsetsInfo() const LIFETIME_BOUND;
+    FloatScrollSnapOffsetsInfo snapOffsetsInfoValue() const { return m_snapOffsetsInfo; }
     NODELETE std::optional<unsigned> currentHorizontalSnapPointIndex() const;
     NODELETE std::optional<unsigned> currentVerticalSnapPointIndex() const;
     NODELETE void setCurrentHorizontalSnapPointIndex(std::optional<unsigned>);
