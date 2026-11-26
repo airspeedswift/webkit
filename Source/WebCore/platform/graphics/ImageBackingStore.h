@@ -63,6 +63,13 @@ public:
 
     PlatformImagePtr image() const;
 
+    const IntSize& size() const LIFETIME_BOUND { return m_size; }
+
+private:
+    friend std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner&);
+
+    // Only the constructor calls these: Swift sees the store through a view of its pixels, so nothing it can call may
+    // replace or write them.
     bool setSize(const IntSize& size)
     {
         if (size.isEmpty())
@@ -82,15 +89,10 @@ public:
         return true;
     }
 
-    const IntSize& size() const LIFETIME_BOUND { return m_size; }
-
     void clear()
     {
         zeroSpan(m_pixelsSpan);
     }
-
-private:
-    friend std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner&);
 
     ImageBackingStore(const IntSize& size, bool premultiplyAlpha = true)
         : m_premultiplyAlpha(premultiplyAlpha)

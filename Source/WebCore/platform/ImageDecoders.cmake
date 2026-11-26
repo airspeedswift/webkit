@@ -6,10 +6,6 @@ list(APPEND WebCore_SOURCES
     platform/image-decoders/SwiftImageDecoder.cpp
 )
 
-if (USE_JPEGXL)
-    list(APPEND WebCore_LIBRARIES JPEGXL::jxl)
-endif ()
-
 if (USE_CAIRO)
     list(APPEND WebCore_SOURCES
         platform/image-decoders/cairo/ImageBackingStoreCairo.cpp
@@ -18,8 +14,4 @@ elseif (USE_SKIA)
     list(APPEND WebCore_SOURCES
         platform/image-decoders/skia/ImageBackingStoreSkia.cpp
     )
-endif ()
-
-if (USE_AVIF)
-    list(APPEND WebCore_LIBRARIES AVIF::AVIF)
 endif ()
