@@ -164,6 +164,12 @@ struct LayerProperties {
         changedProperties = { };
     }
 
+    // Swift reads the owning pointers' values through these (it must not dereference a smart pointer).
+    // FIXME: Delete when the members become std::optional.
+    WebCore::TransformationMatrix transformOrIdentity() const { return transform ? *transform : WebCore::TransformationMatrix { }; }
+    WebCore::TransformationMatrix sublayerTransformOrIdentity() const { return sublayerTransform ? *sublayerTransform : WebCore::TransformationMatrix { }; }
+    std::optional<WebCore::FloatRoundedRect> shapeRoundedRectValue() const { return shapeRoundedRect ? std::optional { *shapeRoundedRect } : std::nullopt; }
+
     OptionSet<LayerChange> changedProperties;
     OptionSet<LayerChange> everChangedProperties;
 
