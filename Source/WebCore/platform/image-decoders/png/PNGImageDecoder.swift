@@ -328,14 +328,52 @@ final class PNGImageDecoderState {
         increment: Int,
         start: Int
     ) {
-        for blockStart in stride(from: 0, to: width, by: increment) {
-            let first = (blockStart + start) * channels
-            let end = min(blockStart + increment, width) * channels
-            var index = first
-            while index < end {
-                buffer[rowStart + index] = row[index]
+        // The copies are 16-byte (a whole row) or 4-byte (a 4-channel pixel)
+        // vector loads and stores, one bounds check each, where a byte loop
+        // pays two checks a byte.
+        let rowLength = width * channels
+        let sourceRow = row.extracting(0..<rowLength)
+        let source = sourceRow.bytes
+        precondition(rowStart >= 0 && rowLength <= buffer.count - rowStart)
+        var destination = buffer.mutableBytes
+        if increment == 1 {
+            var index = 0
+            while index + 16 <= rowLength {
+                destination.storeBytes(
+                    of: source.load(fromByteOffset: index, as: SIMD16<UInt8>.self), toByteOffset: rowStart + index,
+                    as: SIMD16<UInt8>.self)
+                index += 16
+            }
+            while index < rowLength {
+                destination.storeBytes(of: sourceRow[index], toByteOffset: rowStart + index, as: UInt8.self)
                 index += 1
             }
+            return
+        }
+        var blockStart = 0
+        if channels == 4 {
+            while blockStart < width {
+                let blockEnd = min(blockStart + increment, width)
+                var pixel = blockStart + start
+                while pixel < blockEnd {
+                    let offset = pixel * 4
+                    destination.storeBytes(
+                        of: source.load(fromByteOffset: offset, as: SIMD4<UInt8>.self), toByteOffset: rowStart + offset,
+                        as: SIMD4<UInt8>.self)
+                    pixel += 1
+                }
+                blockStart += increment
+            }
+            return
+        }
+        while blockStart < width {
+            let end = min(blockStart + increment, width) * channels
+            var index = (blockStart + start) * channels
+            while index < end {
+                destination.storeBytes(of: sourceRow[index], toByteOffset: rowStart + index, as: UInt8.self)
+                index += 1
+            }
+            blockStart += increment
         }
     }
 
