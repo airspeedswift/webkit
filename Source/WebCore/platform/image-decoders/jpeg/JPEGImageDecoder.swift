@@ -501,7 +501,6 @@ final class JPEGImageDecoderState {
 // MARK: - ImageDecoderCore's calls
 
 extension JPEGImageDecoderState {
-    /// tryDecodeSize.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
         decode(&frames, data, onlySize: true, allDataReceived: allDataReceived)
     }

@@ -53,9 +53,9 @@ struct BMPIntSize: Equatable, Sendable {
 /// and m_buffer as frame `index` of the cache. ImageDecoderFrameCache
 /// conforms, so the requirements are named apart from its members.
 protocol BMPPixelSink: ~Copyable {
-    /// m_parent->ScalableImageDecoder::size().
+    /// The size of the image, as the decoder has it.
     var decoderSize: BMPIntSize { mutating get }
-    /// m_parent->ScalableImageDecoder::setSize(). Returns false if the parent
+    /// Sets the size of the image. Returns false if the parent
     /// rejected the size (the parent has then already marked itself failed).
     mutating func setDecoderSize(_ size: BMPIntSize) -> Bool
     /// m_parent->setFailed().

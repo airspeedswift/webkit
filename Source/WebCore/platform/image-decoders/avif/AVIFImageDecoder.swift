@@ -114,7 +114,6 @@ final class AVIFImageDecoderState {
     }
 
     private var reader: Reader?
-    /// decodeIfNeededAndGetFrameCount.
     private(set) var frameCount = 0
     private var repetitionCount: Int32 = 0
 

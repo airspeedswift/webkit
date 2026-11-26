@@ -767,8 +767,8 @@ extension GIFImageDecoderState: GIFReaderClient {
 // MARK: - ImageDecoderCore's calls
 
 extension GIFImageDecoderState {
-    /// GIFImageDecoder::setData, after ScalableImageDecoder::setData: the reader,
-    /// if there is one, decodes the new data from now on.
+    /// Called after the frame cache takes new data: the reader, if there is
+    /// one, decodes the new data from now on.
     func dataDidChange(_ data: [UInt8]) {
         if reader != nil {
             readerData = data
@@ -809,14 +809,12 @@ extension GIFImageDecoderState {
         return repetitionCount
     }
 
-    /// tryDecodeSize.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
         withReaderData(data) { readerData in
             decode(&frames, readerData, haltAtFrame: 0, query: .size, allDataReceived: allDataReceived)
         }
     }
 
-    /// decodeIfNeededAndGetFrameCount.
     func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) -> Int {
         withReaderData(data) { readerData in
             decodeIfNeededAndGetFrameCount(&frames, readerData)
@@ -830,7 +828,6 @@ extension GIFImageDecoderState {
         }
     }
 
-    /// clearDecodedPixelDataIfNeeded.
     func clearFrameBufferCache(_ frames: inout ImageDecoderFrameCache, _ clearBeforeFrame: Int) {
         rowFrameIndex = -1
         clearDecodedPixelDataIfNeeded(&frames, clearBeforeFrame)

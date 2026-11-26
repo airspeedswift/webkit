@@ -260,12 +260,10 @@ final class ICOImageDecoderState {
 // MARK: - ImageDecoderCore's calls
 
 extension ICOImageDecoderState {
-    /// tryDecodeSize.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
         decode(&frames, data.span, index: 0, onlySize: true, allDataReceived: allDataReceived)
     }
 
-    /// decodeIfNeededAndGetFrameCount.
     func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) -> Int {
         decode(&frames, data.span, index: 0, onlySize: true, allDataReceived: frames.isAllDataReceived())
         return frames.frameCount()

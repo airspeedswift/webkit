@@ -61,7 +61,7 @@ enum GIFQuery: Sendable {
     case frameCount
 }
 
-// Values match ScalableImageDecoderFrame::DisposalMethod and the GIF spec.
+// Values match FrameDisposalMethod and the GIF spec.
 enum GIFDisposalMethod: Int, Sendable {
     case unspecified = 0
     case doNotDispose = 1

@@ -40,7 +40,6 @@ final class WEBPImageDecoderState {
     private static let webpHeaderSize = 30  // RIFF_HEADER_SIZE + CHUNK_HEADER_SIZE + VP8_FRAME_HEADER_SIZE
 
     private var repetitionCount: Int32 = 0
-    /// decodeIfNeededAndGetFrameCount.
     private(set) var frameCount = 0
     private var headerParsed = false
 
@@ -302,7 +301,7 @@ extension WebPDemuxer.Frame {
 // MARK: - ImageDecoderCore's calls
 
 extension WEBPImageDecoderState {
-    /// WEBPImageDecoder::setData, after ScalableImageDecoder::setData.
+    /// Called after the frame cache takes new data.
     func dataDidChange(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) {
         // We need to ensure that the header is parsed everytime new data arrives, as the number
         // of frames may change until we have the complete data. If the size has not been obtained
@@ -313,7 +312,6 @@ extension WEBPImageDecoderState {
         headerParsed = false
     }
 
-    /// tryDecodeSize.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) {
         parseHeader(&frames, data)
     }
@@ -346,7 +344,6 @@ extension WEBPImageDecoderState {
         return index < frames.frameCount()
     }
 
-    /// clearDecodedPixelDataIfNeeded.
     func clearFrameBufferCache(_ frames: inout ImageDecoderFrameCache, _ clearBeforeFrame: Int) {
         if frames.frameCount() == 0 {
             return

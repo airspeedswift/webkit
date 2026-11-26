@@ -58,7 +58,7 @@ final class PNGImageDecoderState {
     // Protect against APNGs with huge amounts of frames, and PNGs with large amounts
     // of pixel data in general. See bug #302220 and Mozilla's bug #251381 for more info.
     //
-    // The maximum frame count limits the memory used for array of ScalableImageDecoderFrames
+    // The maximum frame count limits the memory used for array of frames
     // to take at most 10MiB on 64-bit platforms, and it is large enough to cover ~70 minutes
     // of animation at 60 FPS.
     static let maxFrameCount = (1 << 18) - 1
@@ -72,7 +72,6 @@ final class PNGImageDecoderState {
 
     static let maxPlayCount = 0x7fff_ffff  // PNG_UINT_31_MAX
 
-    /// decodeIfNeededAndGetFrameCount.
     var frameCount = 1
 
     let ignoreGammaAndColorProfile: Bool
@@ -416,7 +415,6 @@ final class PNGImageDecoderState {
 // MARK: - ImageDecoderCore's calls
 
 extension PNGImageDecoderState {
-    /// tryDecodeSize.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
         decode(&frames, data, onlySize: true, haltAtFrame: 0, allDataReceived: allDataReceived)
     }

@@ -81,7 +81,6 @@ extension PNGImageDecoderState {
         Int(data[offset]) << 8 | Int(data[offset + 1])
     }
 
-    /// init.
     func initialize() {
         isAnimated = false
         frameInfo = false
@@ -93,7 +92,6 @@ extension PNGImageDecoderState {
         frameFailedImage = false
     }
 
-    /// repetitionCount.
     var repetitionCount: Int32 {
         // Signal no repetition if the PNG image is not animated.
         if !isAnimated {
@@ -302,7 +300,6 @@ extension PNGImageDecoderState {
         return feedFrameStream(&frames, header)
     }
 
-    /// processingFinish.
     func processingFinish(_ frames: inout ImageDecoderFrameCache) -> PNGFrameFinish {
         if !hasInfo {
             return .finished
@@ -351,7 +348,6 @@ extension PNGImageDecoderState {
         return .proceed
     }
 
-    /// ensureInterlaceBuffer.
     func ensureInterlaceBuffer(_ frames: borrowing ImageDecoderFrameCache) {
         if interlaceBuffer.isEmpty {
             let size = PixelSize(frames.size)

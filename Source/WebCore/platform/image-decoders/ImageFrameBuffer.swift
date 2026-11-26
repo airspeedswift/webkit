@@ -328,7 +328,7 @@ enum FrameStatus: UInt8 {
     case complete = 2
 }
 
-/// ScalableImageDecoderFrame::DisposalMethod.
+/// How a frame is disposed of before the next is drawn.
 enum FrameDisposalMethod: UInt8 {
     case unspecified = 0
     case doNotDispose = 1

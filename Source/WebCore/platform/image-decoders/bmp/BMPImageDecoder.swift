@@ -38,7 +38,7 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 // The reader is taken out of the decoder's state while it runs and put back
 // only if the decoder has not failed, so setFailed() never destroys a running
 // reader. The reader decodes readerData, which setData updates after
-// ScalableImageDecoder::setData, so the tryDecodeSize() call inside setData
+// the frame cache takes the data, so the tryDecodeSize() call inside setData
 // decodes the previous data.
 
 // MARK: - The frame cache a BMPImageReader decodes into
@@ -217,15 +217,14 @@ final class BMPImageDecoderState {
 // MARK: - ImageDecoderCore's calls
 
 extension BMPImageDecoderState {
-    /// BMPImageDecoder::setData, after ScalableImageDecoder::setData: the
-    /// reader, if there is one, decodes the new data from now on.
+    /// Called after the frame cache takes new data: the reader, if there is
+    /// one, decodes the new data from now on.
     func dataDidChange(_ data: [UInt8]) {
         if reader != nil {
             readerData = data
         }
     }
 
-    /// tryDecodeSize.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
         withReaderData(data) { readerData in
             decode(&frames, readerData, onlySize: true, allDataReceived: allDataReceived)

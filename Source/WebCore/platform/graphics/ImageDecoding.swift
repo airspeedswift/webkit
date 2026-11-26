@@ -63,7 +63,7 @@
 //  * Every value mirror is declared here, including those the CG decoder uses
 //    (EncodedDataStatus, PixelSize, Density, SubsamplingLevel,
 //    DecodingDestination, DecodingMode), so this file compiles on its own (with
-//    image-decoders/ImageFrameBuffer.swift and ScalableImageDecoderCore.swift)
+//    image-decoders/ImageFrameBuffer.swift and ImageDecoderCore.swift)
 //    on every port. cg/ImageDecoderCG.swift therefore needs this file.
 
 // The generated C++ header (WebCoreSwift-Generated.h) puts this module's types in
@@ -334,8 +334,8 @@ extension ImageDecoding {
     }
 }
 
-/// A decoder whose frames leave Swift as pixels (the ScalableImageDecoder
-/// family). createFrameImageAtIndex is split at the point where the C++ calls
+/// A decoder whose frames leave Swift as pixels (the image decoders that do not
+/// decode through ImageIO). createFrameImageAtIndex is split at the point where the C++ calls
 /// `buffer->backingStore()->image()`: everything before it is here, image() is
 /// the port's existing C++.
 @_expose(!Cxx)

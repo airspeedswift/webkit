@@ -97,7 +97,6 @@ final class JPEGXLImageDecoderState {
 
     // MARK: - The queries
 
-    /// tryDecodeSize.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8], allDataReceived: Bool) {
         if basicInfo != nil {
             return
@@ -105,7 +104,6 @@ final class JPEGXLImageDecoderState {
         decode(&frames, data, .size, frameIndex: 0, allDataReceived: allDataReceived)
     }
 
-    /// decodeIfNeededAndGetFrameCount.
     func decodeFrameCount(_ frames: inout ImageDecoderFrameCache, _ data: [UInt8]) -> Int {
         if !hasAnimation {
             return 1
@@ -161,7 +159,6 @@ final class JPEGXLImageDecoderState {
         return frames.frameBackingStore(index)
     }
 
-    /// clearDecodedPixelDataIfNeeded.
     func clearFrameBufferCache(_ frames: inout ImageDecoderFrameCache, _ clearBeforeFrame: Int) {
         if frames.frameCount() == 0 {
             return

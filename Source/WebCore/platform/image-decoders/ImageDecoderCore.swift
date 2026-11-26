@@ -34,7 +34,7 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 let repetitionCountNone: Int32 = 0  // WebCore::RepetitionCountNone
 
-/// ScalableImageDecoder: the encoded data, the frame cache and the format's
+/// An image decoder: the encoded data, the frame cache and the format's
 /// decoder, behind the lock that every query takes. SwiftImageDecoder holds
 /// one and forwards ImageDecoder's calls to the entries below.
 @_expose(Cxx)
@@ -108,7 +108,7 @@ struct DecoderState: ~Copyable {
         self.ignoreGammaAndColorProfile = ignoreGammaAndColorProfile
     }
 
-    /// ScalableImageDecoder::setData.
+    /// Takes the bytes received so far.
     mutating func setData(_ bytes: Span<UInt8>, allDataReceived: Bool) {
         if frames.failed() {
             return
@@ -178,7 +178,6 @@ struct DecoderState: ~Copyable {
         }
     }
 
-    /// decodeIfNeededAndGetFrameCount.
     mutating func frameCount() -> Int {
         switch reader {
         case .gif(let gif):
@@ -325,7 +324,6 @@ struct DecoderState: ~Copyable {
         return frames.frameBackingStore(index)
     }
 
-    /// clearDecodedPixelDataIfNeeded.
     mutating func clearFrameBufferCache(_ index: Int) {
         switch reader {
         case .gif(let gif):
@@ -380,8 +378,7 @@ struct DecoderState: ~Copyable {
 // MARK: - Sniffing
 
 extension WebCore.ImageDecoderFormat {
-    /// The format whose signature `contents` starts with, tested in
-    /// ScalableImageDecoder::create's order.
+    /// The format whose signature `contents` starts with.
     init?(signature contents: Span<UInt8>) {
         if contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x37, 0x61])  // "GIF87a"
             || contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])  // "GIF89a"
@@ -441,7 +438,6 @@ extension WebCore.ImageDecoderFormat {
 }
 
 extension Span where Element == UInt8 {
-    /// spanHasPrefix.
     fileprivate func hasPrefix(_ prefix: [UInt8]) -> Bool {
         guard count >= prefix.count else {
             return false

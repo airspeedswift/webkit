@@ -78,7 +78,7 @@ struct ImageDecoderCachedFrameInfo {
     var rect: PixelRect
 }
 
-/// ScalableImageDecoderFrame.
+/// One frame: its status, timing, disposal and backing store.
 struct ImageDecoderFrame: ~Copyable {
     var decodingStatus = FrameStatus.invalid
     var disposalMethod = FrameDisposalMethod.unspecified
@@ -89,8 +89,8 @@ struct ImageDecoderFrame: ~Copyable {
 
     var isComplete: Bool { decodingStatus == FrameStatus.complete }
 
-    /// ScalableImageDecoderFrame::hasAlpha(): a frame with no backing store has
-    /// no metadata, and a backing store is never empty.
+    /// A frame with no backing store has no metadata, and a backing store is
+    /// never empty.
     var hasAlphaOrNoMetadata: Bool { store == nil || hasAlpha }
 
     var info: ImageDecoderCachedFrameInfo {
@@ -112,7 +112,7 @@ struct ImageDecoderFrame: ~Copyable {
 
 // MARK: - The frame cache
 
-/// ScalableImageDecoder's frame cache, size and status, which the format
+/// The decoder's frame cache, size and status, which the format
 /// decoders read and write with the decoder's lock held.
 struct ImageDecoderFrameCache: ~Copyable {
     /// The raw value of an EncodedDataStatus.
@@ -125,7 +125,7 @@ struct ImageDecoderFrameCache: ~Copyable {
         self.premultiplyAlpha = premultiplyAlpha
     }
 
-    /// ScalableImageDecoder::size().
+    /// The image size once it is available, else zero.
     var size: WebCore.ImageDecoderSize {
         isSizeAvailable() ? storedSize.imageDecoderSize : WebCore.ImageDecoderSize(width: 0, height: 0)
     }
@@ -259,7 +259,7 @@ struct ImageDecoderFrameCache: ~Copyable {
         frames[index].store = consume store
     }
 
-    /// ScalableImageDecoderFrame::initialize(const IntSize&, bool premultiplyAlpha).
+    /// Gives frame `index` a backing store of `size`.
     mutating func initialize(_ index: Int, _ size: WebCore.ImageDecoderSize) -> Bool {
         let size = PixelSize(size)
         if size.isEmpty {
@@ -269,8 +269,8 @@ struct ImageDecoderFrameCache: ~Copyable {
         return frames[index].store != nil
     }
 
-    /// ScalableImageDecoderFrame::initialize(const ImageBackingStore&), with the
-    /// backing store of frame `sourceIndex`, which must have one.
+    /// Gives frame `index` a copy of the backing store of frame `sourceIndex`,
+    /// which must have one.
     mutating func initializeFromFrame(_ index: Int, _ sourceIndex: Int) -> Bool {
         if index == sourceIndex {
             return true
@@ -294,8 +294,8 @@ struct ImageDecoderFrameCache: ~Copyable {
         return copy
     }
 
-    /// ScalableImageDecoderFrame::operator=, from a frame of another decoder
-    /// whose backing store, if it has one, is `store`.
+    /// Sets frame `index` from a frame of another decoder whose backing store,
+    /// if it has one, is `store`.
     mutating func setFrame(
         _ index: Int, status: FrameStatus, disposalMethod: FrameDisposalMethod, duration: Double,
         hasAlpha: Bool, store: consuming ImageDecoderFrameStore?
@@ -307,7 +307,7 @@ struct ImageDecoderFrameCache: ~Copyable {
         frames[index].store = store
     }
 
-    /// ScalableImageDecoderFrame::clear.
+    /// Empties frame `index`.
     mutating func clear(_ index: Int) {
         frames[index] = ImageDecoderFrame()
     }
