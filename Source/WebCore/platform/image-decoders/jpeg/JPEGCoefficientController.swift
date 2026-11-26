@@ -35,12 +35,17 @@ extension JPEGDecompressor {
         for scanIndex in 0..<geometry.count {
             let index = scanComponents[scanIndex]
             let component = components[index]
+            let inWholeImage = bufferedImage && !lossless
             geometry.components[scanIndex] = JPEGScanComponentGeometry(
-                index: index, mcuWidth: component.mcuWidth, mcuHeight: component.mcuHeight,
-                lastColumnWidth: component.lastColumnWidth, lastRowHeight: component.lastRowHeight,
+                index: index,
+                mcuWidth: component.mcuWidth,
+                mcuHeight: component.mcuHeight,
+                lastColumnWidth: component.lastColumnWidth,
+                lastRowHeight: component.lastRowHeight,
                 vSampFactor: component.vSampFactor,
-                wholeImageBase: bufferedImage && !lossless ? wholeImageBase[index] : 0,
-                wholeImageBlockWidth: bufferedImage && !lossless ? wholeImageBlockWidth[index] : 0)
+                wholeImageBase: inWholeImage ? wholeImageBase[index] : 0,
+                wholeImageBlockWidth: inWholeImage ? wholeImageBlockWidth[index] : 0
+            )
         }
         return geometry
     }

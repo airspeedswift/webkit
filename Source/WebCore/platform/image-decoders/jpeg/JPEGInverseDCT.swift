@@ -91,14 +91,22 @@ extension JPEGDecompressor {
         let quant = multipliers[index]
         let width = planeWidths[index]
         Self.inverseDCT(
-            coefficients.span.extracting(offset..<(offset + 64)), quant.span, into: &planes[index],
-            at: row * width + column, width: width)
+            coefficients.span.extracting(offset..<(offset + 64)),
+            quant.span,
+            into: &planes[index],
+            at: row * width + column,
+            width: width
+        )
     }
 
     /// The IDCT of one block of 64 `coefficients` with the multipliers `quant`, into the 8x8 samples of `plane`
     /// whose top left is at `destination`, rows `width` apart.
     static func inverseDCT(
-        _ coefficients: Span<Int16>, _ quant: Span<Int16>, into plane: inout [UInt8], at destination: Int, width: Int
+        _ coefficients: Span<Int16>,
+        _ quant: Span<Int16>,
+        into plane: inout [UInt8],
+        at destination: Int,
+        width: Int
     ) {
         var input = InlineArray<64, Int16>(repeating: 0)
         for i in 0..<64 {
