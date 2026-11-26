@@ -27,27 +27,12 @@
 #include "SharedBuffer.h"
 #include <wtf/TZoneMallocInlines.h>
 
-#if !PLATFORM(COCOA)
-#include "JPEGImageDecoder.h"
-#endif
-
 #include <algorithm>
 #include <cmath>
 
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ScalableImageDecoder);
-
-namespace {
-
-#if !PLATFORM(COCOA)
-static bool matchesJPEGSignature(std::span<const uint8_t> contents)
-{
-    return spanHasPrefix(contents, unsafeMakeSpan("\xFF\xD8\xFF", 3));
-}
-#endif
-
-} // Anonymous namespace
 
 RefPtr<ScalableImageDecoder> ScalableImageDecoder::create(FragmentedSharedBuffer& data, AlphaOption alphaOption, GammaAndColorProfileOption gammaAndColorProfileOption)
 {
@@ -60,15 +45,9 @@ RefPtr<ScalableImageDecoder> ScalableImageDecoder::create(FragmentedSharedBuffer
 
     std::span contentsSpan { contents };
 
-#if !PLATFORM(COCOA)
-    if (matchesJPEGSignature(contentsSpan))
-        return JPEGImageDecoder::create(alphaOption, gammaAndColorProfileOption);
-#endif
-
-#if PLATFORM(COCOA)
+    UNUSED_PARAM(contentsSpan);
     UNUSED_PARAM(alphaOption);
     UNUSED_PARAM(gammaAndColorProfileOption);
-#endif
 
     return nullptr;
 }

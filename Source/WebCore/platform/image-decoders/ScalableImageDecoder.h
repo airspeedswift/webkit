@@ -42,7 +42,7 @@
 namespace WebCore {
 
 // ScalableImageDecoder is a base for all format-specific decoders
-// (e.g. JPEGImageDecoder). This base manages the ScalableImageDecoderFrame cache.
+// (e.g. the Skia and Cairo backed ones). This base manages the ScalableImageDecoderFrame cache.
 
 class ScalableImageDecoder : public ImageDecoder {
     WTF_MAKE_TZONE_ALLOCATED(ScalableImageDecoder);

@@ -56,6 +56,8 @@ final class ImageDecoderCore: Sendable {
             reader = .bmp(BMPImageDecoderState(premultiplyAlpha: premultiplyAlpha))
         case .PNG:
             reader = .png(PNGImageDecoderState(ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
+        case .JPEG:
+            reader = .jpeg(JPEGImageDecoderState(ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
         case .WebP:
             reader = .webp(WEBPImageDecoderState())
         #if USE_AVIF
@@ -82,6 +84,7 @@ enum ImageDecoderReader: ~Copyable {
     case ico(ICOImageDecoderState)
     case bmp(BMPImageDecoderState)
     case png(PNGImageDecoderState)
+    case jpeg(JPEGImageDecoderState)
     case webp(WEBPImageDecoderState)
     #if USE_AVIF
     case avif(AVIFImageDecoderState)
@@ -135,6 +138,8 @@ struct DecoderState: ~Copyable {
             bmp.dataDidChange(data)
         case .png:
             break
+        case .jpeg:
+            break
         case .webp(let webp):
             webp.dataDidChange(&frames, data)
         #if USE_AVIF
@@ -158,6 +163,9 @@ struct DecoderState: ~Copyable {
             bmp.decodeSize(&frames, data, allDataReceived: allDataReceived)
         case .png(let png):
             png.decodeSize(&frames, data.span, allDataReceived: allDataReceived)
+        case .jpeg(let jpeg):
+            jpeg.decodeSize(&frames, data, allDataReceived: allDataReceived)
+            orientation = jpeg.orientation
         case .webp(let webp):
             webp.decodeSize(&frames, data)
         #if USE_AVIF
@@ -182,6 +190,8 @@ struct DecoderState: ~Copyable {
             return 1
         case .png(let png):
             return png.frameCount
+        case .jpeg:
+            return 1
         case .webp(let webp):
             return webp.frameCount
         #if USE_AVIF
@@ -205,6 +215,8 @@ struct DecoderState: ~Copyable {
             return repetitionCountNone
         case .png(let png):
             return png.repetitionCount
+        case .jpeg:
+            return repetitionCountNone
         case .webp(let webp):
             return webp.updatedRepetitionCount(frames)
         #if USE_AVIF
@@ -227,6 +239,8 @@ struct DecoderState: ~Copyable {
         case .bmp:
             return frames.size
         case .png:
+            return frames.size
+        case .jpeg:
             return frames.size
         case .webp:
             return frames.size
@@ -293,6 +307,8 @@ struct DecoderState: ~Copyable {
             frameAvailable = bmp.decodeFrame(&frames, data, index)
         case .png(let png):
             return png.frameBackingStore(&frames, data, index)
+        case .jpeg(let jpeg):
+            return jpeg.frameBackingStore(&frames, data, index)
         case .webp(let webp):
             frameAvailable = webp.decodeFrame(&frames, data, index)
         #if USE_AVIF
@@ -321,6 +337,8 @@ struct DecoderState: ~Copyable {
             break
         case .png(let png):
             png.clearDecodedPixelDataIfNeeded(&frames, index)
+        case .jpeg:
+            break
         case .webp(let webp):
             webp.clearFrameBufferCache(&frames, index)
         #if USE_AVIF
@@ -343,6 +361,8 @@ struct DecoderState: ~Copyable {
         case .bmp:
             return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
         case .png:
+            return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
+        case .jpeg:
             return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
         case .webp:
             return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
@@ -404,7 +424,7 @@ extension WebCore.ImageDecoderFormat {
     /// Whether ImageDecoderCore decodes the format; ScalableImageDecoder
     /// decodes the others.
     var isDecodedInSwift: Bool {
-        if self == .GIF || self == .PNG || self == .ICO || self == .BMP || self == .WebP {
+        if self == .GIF || self == .PNG || self == .JPEG || self == .ICO || self == .BMP || self == .WebP {
             return true
         }
         #if USE_AVIF
