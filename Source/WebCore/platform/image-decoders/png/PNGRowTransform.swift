@@ -266,6 +266,14 @@ extension PNGImageReader {
                     rowBuffer[index] &+= previousRow[index]
                 }
             }
+        case 3 where distance == 3 && rowBytes % 3 == 0:
+            unfilterAverage(&rowBuffer, previousRow, rowBytes, distance: 3)
+        case 3 where distance == 4 && rowBytes % 4 == 0:
+            unfilterAverage(&rowBuffer, previousRow, rowBytes, distance: 4)
+        case 4 where distance == 3 && rowBytes % 3 == 0:
+            unfilterPaeth(&rowBuffer, previousRow, rowBytes, distance: 3)
+        case 4 where distance == 4 && rowBytes % 4 == 0:
+            unfilterPaeth(&rowBuffer, previousRow, rowBytes, distance: 4)
         case 3:
             if rowBytes > 0 {
                 for index in 1...rowBytes {
@@ -287,6 +295,69 @@ extension PNGImageReader {
                     rowBuffer[index] &+= UInt8(predictor)
                 }
             }
+        }
+    }
+
+    /// The pixel of `distance` (3 or 4) bytes at `index`, a byte to a lane.
+    @inline(always)
+    static func pixel(_ bytes: Span<UInt8>, _ index: Int, distance: Int) -> SIMD4<Int16> {
+        SIMD4(Int16(bytes[index]), Int16(bytes[index + 1]), Int16(bytes[index + 2]), distance == 4 ? Int16(bytes[index + 3]) : 0)
+    }
+
+    @inline(always)
+    static func store(_ value: SIMD4<Int16>, _ bytes: inout MutableSpan<UInt8>, _ index: Int, distance: Int) {
+        bytes[index] = UInt8(truncatingIfNeeded: value[0])
+        bytes[index + 1] = UInt8(truncatingIfNeeded: value[1])
+        bytes[index + 2] = UInt8(truncatingIfNeeded: value[2])
+        if distance == 4 {
+            bytes[index + 3] = UInt8(truncatingIfNeeded: value[3])
+        }
+    }
+
+    /// The average filter a pixel at a time, for rows of whole 3- or 4-byte pixels.
+    @inline(always)
+    static func unfilterAverage(
+        _ rowBuffer: inout MutableSpan<UInt8>, _ previousRow: Span<UInt8>, _ rowBytes: Int, distance: Int
+    ) {
+        var left = SIMD4<Int16>()
+        for index in stride(from: 1, to: rowBytes + 1, by: distance) {
+            let raw = pixel(rowBuffer.span, index, distance: distance)
+            let up = pixel(previousRow, index, distance: distance)
+            left = (raw &+ ((left &+ up) &>> 1)) & 0xff
+            store(left, &rowBuffer, index, distance: distance)
+        }
+    }
+
+    /// The Paeth filter a pixel at a time, for rows of whole 3- or 4-byte pixels: the predictor's comparisons as
+    /// sign masks (a lane is all ones where the difference is negative).
+    @inline(always)
+    static func unfilterPaeth(
+        _ rowBuffer: inout MutableSpan<UInt8>, _ previousRow: Span<UInt8>, _ rowBytes: Int, distance: Int
+    ) {
+        @inline(always)
+        func magnitude(_ value: SIMD4<Int16>) -> SIMD4<Int16> {
+            let sign = value &>> 15
+            return (value ^ sign) &- sign
+        }
+        var left = SIMD4<Int16>()
+        var upLeft = SIMD4<Int16>()
+        for index in stride(from: 1, to: rowBytes + 1, by: distance) {
+            let raw = pixel(rowBuffer.span, index, distance: distance)
+            let up = pixel(previousRow, index, distance: distance)
+            // p = a + b - c; pa = |p - a| = |b - c|, pb = |p - b| = |a - c|, pc = |p - c|.
+            let upDifference = up &- upLeft
+            let leftDifference = left &- upLeft
+            let pa = magnitude(upDifference)
+            let pb = magnitude(leftDifference)
+            let pc = magnitude(upDifference &+ leftDifference)
+            // pa <= pb && pa <= pc ? a : (pb <= pc ? b : c)
+            let notLeft = ((pb &- pa) | (pc &- pa)) &>> 15
+            let upLeftWins = (pc &- pb) &>> 15
+            let upOrUpLeft = (up & ~upLeftWins) | (upLeft & upLeftWins)
+            let predictor = (left & ~notLeft) | (upOrUpLeft & notLeft)
+            left = (raw &+ predictor) & 0xff
+            upLeft = up
+            store(left, &rowBuffer, index, distance: distance)
         }
     }
 
