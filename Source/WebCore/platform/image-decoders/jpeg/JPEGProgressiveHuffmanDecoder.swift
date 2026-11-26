@@ -193,7 +193,7 @@ extension JPEGDecompressor {
             defer {
                 storeBitFlags(state)
             }
-            let table = acDerived[components[scanComponents[0]].acTableNumber & 3]
+            let table = acDerived[scanTables.ac[0]]
             var k = ss
             while k <= se {
                 var s = try Self.huffDecode(encoded, &state, table)
@@ -231,22 +231,31 @@ extension JPEGDecompressor {
         eobRun = run
     }
 
-    /// decode_mcu_AC_refine.
+    /// decode_mcu_AC_refine. The block's 64 coefficients are worked on as a local array, which is written back when
+    /// the function leaves (completed or suspended), so the loops read and write no array of the class.
     func decodeACRefine(_ encoded: Span<UInt8>, _ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
         var state = makeBitState()
         defer {
             storeBitFlags(state)
         }
         var run = eobRun
-        let table = acDerived[components[scanComponents[0]].acTableNumber & 3]
+        let table = acDerived[scanTables.ac[0]]
         let p1 = 1 << al  // 1 in the bit position being coded
         let m1 = -1 << al  // -1 in the bit position being coded
+        var block = InlineArray<64, Int16>(repeating: 0)
+        do {
+            let source = blocks.span.extracting(offset..<(offset + 64))
+            for i in 0..<64 {
+                block[i] = source[i]
+            }
+        }
         // If we are forced to suspend, we must undo the assignments to any newly nonzero coefficients
         // in the block, because otherwise we'd get confused next time about which coefficients were already
         // nonzero. But we need not undo addition of bits to already-nonzero coefficients; instead, we can test the
         // current bit to see if we already did it.
-        // At most one per pass of the band loop below, which advances k from Ss to at most Se <= 63.
-        var newNonzero = InlineArray<64, Int>(repeating: 0)
+        // At most one per pass of the band loop below, which advances k from Ss to at most Se <= 63; the position
+        // in the block is under 64.
+        var newNonzero = InlineArray<64, UInt8>(repeating: 0)
         var newNonzeroCount = 0
 
         do {
@@ -274,15 +283,16 @@ extension JPEGDecompressor {
                     // Advance over already-nonzero coefs and r still-zero coefs, appending correction
                     // bits to the nonzeroes.
                     repeat {
-                        let position = offset + jpegNaturalOrder[k]
-                        if blocks[position] != 0 {
+                        // jpegNaturalOrder holds 0..<64 (its extra entries are 63), so the mask changes nothing.
+                        let index = jpegNaturalOrder[k] & 63
+                        if block[index] != 0 {
                             // Append a correction bit to the already-nonzero coefficient.
                             try Self.checkBitBuffer(encoded, &state, 1)
                             if Self.getBits(&state, 1) != 0 {
-                                let value = Int(blocks[position])
+                                let value = Int(block[index])
                                 // do nothing if already set it
                                 if value & p1 == 0 {
-                                    blocks[position] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
+                                    block[index] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
                                 }
                             }
                         } else {
@@ -297,9 +307,9 @@ extension JPEGDecompressor {
                     if s != 0 {
                         // Output newly nonzero coefficient, remembering its position in case we have
                         // to suspend
-                        let position = offset + jpegNaturalOrder[k]
-                        blocks[position] = Int16(truncatingIfNeeded: s)
-                        newNonzero[newNonzeroCount] = position
+                        let index = jpegNaturalOrder[k] & 63
+                        block[index] = Int16(truncatingIfNeeded: s)
+                        newNonzero[newNonzeroCount] = UInt8(truncatingIfNeeded: index)
                         newNonzeroCount += 1
                     }
                     k += 1
@@ -309,14 +319,14 @@ extension JPEGDecompressor {
                 // Scan any remaining coefficient positions after the end-of-band (the last newly
                 // nonzero coefficient, if any). Append a correction bit to each already-nonzero coefficient.
                 while k <= se {
-                    let position = offset + jpegNaturalOrder[k]
-                    if blocks[position] != 0 {
+                    let index = jpegNaturalOrder[k] & 63
+                    if block[index] != 0 {
                         try Self.checkBitBuffer(encoded, &state, 1)
                         if Self.getBits(&state, 1) != 0 {
-                            let value = Int(blocks[position])
+                            let value = Int(block[index])
                             // do nothing if already set it
                             if value & p1 == 0 {
-                                blocks[position] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
+                                block[index] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
                             }
                         }
                     }
@@ -326,16 +336,27 @@ extension JPEGDecompressor {
                 run -= 1
             }
         } catch {
-            // Re-zero any output coefficients that we made newly nonzero
+            // Re-zero any output coefficients that we made newly nonzero; the correction bits already added stay
             for i in (0..<newNonzeroCount).reversed() {
-                blocks[newNonzero[i]] = 0
+                block[Int(newNonzero[i]) & 63] = 0
             }
+            Self.storeBlock(block, into: &blocks, at: offset)
             throw error
         }
+        Self.storeBlock(block, into: &blocks, at: offset)
         // Completed MCU, so update state
         position = state.cursor
         getBuffer = state.buffer
         bitsLeft = state.bits
         eobRun = run
+    }
+
+    /// The 64 coefficients of a block, written back to `blocks` at `offset`.
+    @inline(always)
+    static func storeBlock(_ block: InlineArray<64, Int16>, into blocks: inout [Int16], at offset: Int) {
+        var destination = blocks.mutableSpan
+        for i in 0..<64 {
+            destination[offset + i] = block[i]
+        }
     }
 }
