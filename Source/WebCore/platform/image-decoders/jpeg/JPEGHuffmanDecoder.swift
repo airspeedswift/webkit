@@ -261,6 +261,18 @@ extension JPEGDecompressor {
         }
     }
 
+    /// The DC and AC table numbers (masked to 0...3) of each component of the scan, read from the class once per
+    /// MCU rather than once per block.
+    func scanTableNumbers() -> (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>) {
+        var dc = InlineArray<4, Int>(repeating: 0)
+        var ac = InlineArray<4, Int>(repeating: 0)
+        for (scanIndex, index) in scanComponents.enumerated() {
+            dc[scanIndex] = components[index].dcTableNumber & 3
+            ac[scanIndex] = components[index].acTableNumber & 3
+        }
+        return (dc, ac)
+    }
+
     /// BUFSIZE of jdhuff.c.
     static let fastBufferSize = 64 * 8
 
@@ -276,11 +288,12 @@ extension JPEGDecompressor {
         var coefficients = blocks.mutableSpan
         let dcTables = dcDerived
         let acTables = acDerived
+        let membership = mcuMembership
+        let tableNumbers = scanTableNumbers()
         for blkn in 0..<blocksInMCU {
-            let scanIndex = mcuMembership[blkn]
-            let index = scanComponents[scanIndex]
-            let dcTable = dcTables[components[index].dcTableNumber & 3]
-            let acTable = acTables[components[index].acTableNumber & 3]
+            let scanIndex = membership[blkn]
+            let dcTable = dcTables[tableNumbers.dc[scanIndex]]
+            let acTable = acTables[tableNumbers.ac[scanIndex]]
             let offset = blockOffsets[blkn]
             var s = reader.decode(dcTable, bytes)
             if s != 0 {
@@ -358,11 +371,12 @@ extension JPEGDecompressor {
             }
             let dcTables = dcDerived
             let acTables = acDerived
+            let membership = mcuMembership
+            let tableNumbers = scanTableNumbers()
             for blkn in 0..<blocksInMCU {
-                let scanIndex = mcuMembership[blkn]
-                let index = scanComponents[scanIndex]
-                let dcTable = dcTables[components[index].dcTableNumber & 3]
-                let acTable = acTables[components[index].acTableNumber & 3]
+                let scanIndex = membership[blkn]
+                let dcTable = dcTables[tableNumbers.dc[scanIndex]]
+                let acTable = acTables[tableNumbers.ac[scanIndex]]
                 let offset = blockOffsets[blkn]
                 // Section F.2.2.1: decode the DC coefficient difference
                 var s = try huffDecode(&state, dcTable)
