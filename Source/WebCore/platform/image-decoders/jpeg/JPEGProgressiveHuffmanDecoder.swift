@@ -142,9 +142,11 @@ extension JPEGDecompressor {
             dc[i] = lastDCValue[i]
         }
         let dcTables = dcDerived
+        let membership = mcuMembership
+        let tableNumbers = scanTableNumbers()
         for blkn in 0..<blocksInMCU {
-            let scanIndex = mcuMembership[blkn]
-            let dcTable = dcTables[components[scanComponents[scanIndex]].dcTableNumber & 3]
+            let scanIndex = membership[blkn]
+            let dcTable = dcTables[tableNumbers.dc[scanIndex]]
             // Section F.2.2.1: decode the DC coefficient difference
             var s = try huffDecode(&state, dcTable)
             if s != 0 {

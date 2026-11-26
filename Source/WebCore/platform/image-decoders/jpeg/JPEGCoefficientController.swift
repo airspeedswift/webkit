@@ -58,8 +58,15 @@ extension JPEGDecompressor {
         let geometry = scanGeometry()
         var buffer = mcuBuffer
         mcuBuffer = []
+        // The planes are taken out of the class for the iMCU row, so the IDCT's stores make no exclusivity-checked
+        // access; nothing the entropy decoders call reads `planes`.
+        var outputPlanes = planes
+        planes = []
+        let blockMultipliers = multipliers
+        let widths = planeWidths
         defer {
             mcuBuffer = buffer
+            planes = outputPlanes
         }
         // Loop to process as much as one whole iMCU row
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
@@ -84,6 +91,8 @@ extension JPEGDecompressor {
                 for scanIndex in 0..<geometry.count {
                     let component = geometry.components[scanIndex]
                     let index = component.index
+                    let multiplier = blockMultipliers[index]
+                    let planeWidth = widths[index]
                     let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
                     let startColumn = mcuColumn * component.mcuWidth * 8
                     var outputRow = (inputIMCURow * component.vSampFactor + yOffset) * 8
@@ -91,7 +100,14 @@ extension JPEGDecompressor {
                         if inputIMCURow < lastIMCURow || yOffset + yIndex < component.lastRowHeight {
                             var outputColumn = startColumn
                             for xIndex in 0..<usefulWidth {
-                                inverseDCT(index, buffer, (blkn + xIndex) * 64, outputRow, outputColumn)
+                                let offset = (blkn + xIndex) * 64
+                                Self.inverseDCT(
+                                    buffer.span.extracting(offset..<(offset + 64)),
+                                    multiplier.span,
+                                    into: &outputPlanes[index],
+                                    at: outputRow * planeWidth + outputColumn,
+                                    width: planeWidth
+                                )
                                 outputColumn += 8
                             }
                         }
@@ -126,6 +142,13 @@ extension JPEGDecompressor {
             return try decompressLossless()
         }
         let geometry = scanGeometry()
+        // The coefficients are taken out of the class for the iMCU row, so each MCU's decode makes no
+        // exclusivity-checked access to them; nothing the entropy decoders call reads `wholeImage`.
+        var image = wholeImage
+        wholeImage = []
+        defer {
+            wholeImage = image
+        }
         // Loop to process one whole iMCU row
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             for mcuColumn in mcuCounter..<mcusPerRow {
@@ -150,7 +173,7 @@ extension JPEGDecompressor {
                 }
                 // Try to fetch the MCU.
                 do {
-                    try decodeMCU(&wholeImage, offsets)
+                    try decodeMCU(&image, offsets)
                 } catch .suspend {
                     // Suspension forced; update state counters and exit
                     mcuVerticalOffset = yOffset
@@ -190,8 +213,18 @@ extension JPEGDecompressor {
             _ = try consumeInput()
         }
         // OK, output from the virtual arrays.
+        let image = wholeImage
+        let coefficients = image.span
         for index in components.indices {
             let component = components[index]
+            let multiplier = multipliers[index]
+            let planeWidth = planeWidths[index]
+            let base = wholeImageBase[index]
+            let blockWidth = wholeImageBlockWidth[index]
+            // The plane is taken out of the class for the component's blocks, so the IDCT's stores make no
+            // exclusivity-checked access; nothing below reads `planes`.
+            var plane = planes[index]
+            planes[index] = []
             var blockRows = component.vSampFactor
             if outputIMCURow == lastIMCURow {
                 blockRows = component.heightInBlocks % component.vSampFactor
@@ -203,10 +236,17 @@ extension JPEGDecompressor {
                 let arrayRow = outputIMCURow * component.vSampFactor + blockRow
                 let outputRow = arrayRow * 8
                 for blockNumber in 0..<component.widthInBlocks {
-                    let offset = wholeImageBase[index] + (arrayRow * wholeImageBlockWidth[index] + blockNumber) * 64
-                    inverseDCT(index, wholeImage, offset, outputRow, blockNumber * 8)
+                    let offset = base + (arrayRow * blockWidth + blockNumber) * 64
+                    Self.inverseDCT(
+                        coefficients.extracting(offset..<(offset + 64)),
+                        multiplier.span,
+                        into: &plane,
+                        at: outputRow * planeWidth + blockNumber * 8,
+                        width: planeWidth
+                    )
                 }
             }
+            planes[index] = plane
         }
         outputIMCURow += 1
     }
