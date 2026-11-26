@@ -1602,6 +1602,7 @@ extension IPCCoding.CxxDecoded {
 /// @unchecked Sendable: a CaptureConstraints is immutable after construction (a private constructor, a const
 /// std::unique_ptr to its MediaConstraints, only const accessors) and its count is atomic. Its MediaConstraints hold
 /// Strings, whose counts are not: its users evaluate it on one thread, and none copies a String out of it on another.
+@available(macOS 13.3, iOS 16.4, tvOS 16.4, watchOS 9.4, visionOS 1.0, *)
 extension WebCore.CaptureConstraints: @retroactive @unchecked Sendable {}
 #endif
 
