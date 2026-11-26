@@ -114,11 +114,14 @@ struct DecoderState: ~Copyable {
             return
         }
 
-        data = [UInt8](capacity: bytes.count) { output in
+        var copy = [UInt8](repeating: 0, count: bytes.count)
+        do {
+            var destination = copy.mutableSpan
             for index in bytes.indices {
-                output.append(bytes[index])
+                destination[index] = bytes[index]
             }
         }
+        data = copy
 
         if frames.encodedDataStatus == DecoderStatus.typeAvailable {
             tryDecodeSize(allDataReceived: allDataReceived)
