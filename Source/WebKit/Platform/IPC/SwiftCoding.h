@@ -293,8 +293,8 @@ public:
     // Decodes a C++-decoded value (IPCCoding.CxxDecoded in Swift) with its own ArgumentCoder. Returns null if
     // it is malformed.
     WebCore::SharedBuffer* WTF_NULLABLE decodeSharedBuffer() SWIFT_RETURNS_RETAINED;
-    WebCore::VideoInfo* WTF_NULLABLE decodeVideoInfo() SWIFT_RETURNS_RETAINED;
-    WebCore::PathImpl* WTF_NULLABLE decodePathImpl() SWIFT_RETURNS_RETAINED;
+    WebCore::VideoInfo* WTF_NULLABLE decodeVideoInfo() SWIFT_RETURNS_RETAINED __attribute__((swift_attr("sending")));
+    WebCore::PathImpl* WTF_NULLABLE decodePathImpl() SWIFT_RETURNS_RETAINED __attribute__((swift_attr("sending")));
     [[nodiscard]] bool decodeImageBufferFormat(WebCore::ImageBufferFormat&);
     [[nodiscard]] bool decodeImageBufferResourceLimits(WebCore::ImageBufferResourceLimits&);
 #if ENABLE(MEDIA_STREAM)

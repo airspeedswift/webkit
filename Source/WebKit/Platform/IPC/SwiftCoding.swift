@@ -62,8 +62,11 @@ struct IPCUnexpected<Failure: Sendable>: Error {
 ///
 /// A coder is separate from the type it decodes because one Swift type can stand for C++ types with
 /// different encodings: `String?` is both a WTF::String and a std::optional<String>.
+///
+/// A value need not be Sendable: each is decoded fresh for the one message that receives it, so a coder whose value is not
+/// Sendable returns it `sending`.
 protocol IPCCoder {
-    associatedtype Value: Sendable
+    associatedtype Value
 
     static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> Value
     static func encode(_ value: Value, to encoder: IPC.SwiftReplyEncoder)
@@ -426,7 +429,7 @@ enum IPCCoding {
     }
 
     /// std::expected<Value, Error>: whether it has a value, then the value or the error.
-    enum Expected<Value: IPCCoder, Failure: IPCCoder>: IPCCoder {
+    enum Expected<Value: IPCCoder, Failure: IPCCoder>: IPCCoder where Failure.Value: Sendable {
         static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> Result<Value.Value, IPCUnexpected<Failure.Value>> {
             if try Bool.decode(from: &decoder) {
                 return .success(try Value.decode(from: &decoder))
@@ -447,7 +450,7 @@ enum IPCCoding {
     }
 
     /// std::expected<void, Error>: whether it has a value, then the error if it hasn't.
-    enum ExpectedVoid<Failure: IPCCoder>: IPCCoder {
+    enum ExpectedVoid<Failure: IPCCoder>: IPCCoder where Failure.Value: Sendable {
         static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> Result<Void, IPCUnexpected<Failure.Value>> {
             if try Bool.decode(from: &decoder) {
                 return .success(())
@@ -485,7 +488,7 @@ enum IPCCoding {
 
         /// WebCore::VideoInfo.
         enum VideoInfo: IPCCoder {
-            static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> WebCore.VideoInfo {
+            static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> sending WebCore.VideoInfo {
                 guard let info = decoder.decodeVideoInfo() else {
                     throw IPCDecodingError()
                 }
@@ -499,7 +502,7 @@ enum IPCCoding {
 
         /// WebCore::PathImpl, as the platform path or path stream that C++ decodes it into.
         enum PathImpl: IPCCoder {
-            static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> WebCore.PathImpl {
+            static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> sending WebCore.PathImpl {
                 guard let path = decoder.decodePathImpl() else {
                     throw IPCDecodingError()
                 }
