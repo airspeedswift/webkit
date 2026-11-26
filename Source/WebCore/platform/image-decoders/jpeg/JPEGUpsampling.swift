@@ -95,12 +95,14 @@ extension JPEGDecompressor {
             // unchanged ((4 * s + 1) >> 2 and (4 * s + 2) >> 2 are s), as the C++'s special cases do.
             let start = rowStart(y)
             let input = samples.extracting(start..<(start + width))
-            var previous = Int(input[0])
+            // Outputs are at most 4 * 255 + 2, so none of the UInt16 arithmetic in the loop can overflow; x + 1 < width
+            // keeps the indexes far from Int.max.
+            var previous = UInt16(input[0])
             var current = previous
             for x in 0..<(width - 1) {
-                let next = Int(input[x + 1])
-                output[2 * x] = UInt8(truncatingIfNeeded: (current * 3 + previous + 1) >> 2)
-                output[2 * x + 1] = UInt8(truncatingIfNeeded: (current * 3 + next + 2) >> 2)
+                let next = UInt16(input[x &+ 1])
+                output[2 &* x] = UInt8(truncatingIfNeeded: (current &* 3 &+ previous &+ 1) &>> 2)
+                output[2 &* x &+ 1] = UInt8(truncatingIfNeeded: (current &* 3 &+ next &+ 2) &>> 2)
                 previous = current
                 current = next
             }
@@ -129,12 +131,14 @@ extension JPEGDecompressor {
             let farStart = rowStart(y & 1 == 0 ? (y >> 1) - 1 : (y >> 1) + 1)
             let near = samples.extracting(nearStart..<(nearStart + width))
             let far = samples.extracting(farStart..<(farStart + width))
-            var previous = Int(near[0]) * 3 + Int(far[0])
+            // Column sums are at most 4 * 255 and outputs at most 16 * 255 + 8, so none of the UInt16 arithmetic in
+            // the loop can overflow; x + 1 < width keeps the indexes far from Int.max.
+            var previous = UInt16(near[0]) &* 3 &+ UInt16(far[0])
             var current = previous
             for x in 0..<(width - 1) {
-                let next = Int(near[x + 1]) * 3 + Int(far[x + 1])
-                output[2 * x] = UInt8(truncatingIfNeeded: (current * 3 + previous + 8) >> 4)
-                output[2 * x + 1] = UInt8(truncatingIfNeeded: (current * 3 + next + 7) >> 4)
+                let next = UInt16(near[x &+ 1]) &* 3 &+ UInt16(far[x &+ 1])
+                output[2 &* x] = UInt8(truncatingIfNeeded: (current &* 3 &+ previous &+ 8) &>> 4)
+                output[2 &* x &+ 1] = UInt8(truncatingIfNeeded: (current &* 3 &+ next &+ 7) &>> 4)
                 previous = current
                 current = next
             }
