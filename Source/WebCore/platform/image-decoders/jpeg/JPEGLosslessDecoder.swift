@@ -64,7 +64,10 @@ extension JPEGDecompressor {
             }
             return count
         }
-        var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
+        var state = makeBitState()
+        defer {
+            storeBitFlags(state)
+        }
         for mcuNumber in 0..<count {
             let mcuColumn = column + mcuNumber
             do {
@@ -76,13 +79,13 @@ extension JPEGDecompressor {
                         var output = (row + yIndex) * diffRowStride[index] + mcuColumn * component.mcuWidth
                         for _ in 0..<component.mcuWidth {
                             // Section H.2.2: decode the sample difference
-                            var s = try huffDecode(encoded, &state, table)
+                            var s = try Self.huffDecode(encoded, &state, table)
                             if s != 0 {
                                 if s == 16 {  // special case: always output 32768
                                     s = 32768
                                 } else {  // normal case: fetch subsequent bits
-                                    try checkBitBuffer(encoded, &state, s)
-                                    let r = getBits(&state, s)
+                                    try Self.checkBitBuffer(encoded, &state, s)
+                                    let r = Self.getBits(&state, s)
                                     s = Self.huffExtend(r, s)
                                 }
                             }

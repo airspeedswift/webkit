@@ -133,20 +133,20 @@ extension JPEGDecompressor {
         return JPEGDerivedHuffmanTable(entries: entries)
     }
 
-    /// jpeg_fill_bit_buffer: load up the bit buffer to a depth of at least `nbits`.
-    func fillBitBuffer(
-        _ encoded: Span<UInt8>, _ cursor: inout Int, _ buffer: inout UInt64, _ bits: inout Int, _ nbits: Int
-    ) throws(JPEGStop) {
-        if unreadMarker == 0 {
+    /// jpeg_fill_bit_buffer: load up the bit buffer to a depth of at least `nbits`. A static function over the bit
+    /// state, which holds the marker and out-of-data flags the C++ keeps in the source and decoder structs: it
+    /// reads and writes no class state, so the loops that call it keep their tables and counters in registers.
+    static func fillBitBuffer(_ encoded: Span<UInt8>, _ state: inout BitState, _ nbits: Int) throws(JPEGStop) {
+        if state.unreadMarker == 0 {
             // cannot advance past a marker
-            while bits < Self.minGetBits {
-                var c = try inputByte(encoded, &cursor)
+            while state.bits < Self.minGetBits {
+                var c = try Self.byte(encoded, &state.cursor)
                 // If it's 0xFF, check and discard stuffed zero byte
                 if c == 0xFF {
                     // Loop here to discard any padding FF's on terminating marker, so that we can
                     // save a valid unread_marker value.
                     repeat {
-                        c = try inputByte(encoded, &cursor)
+                        c = try Self.byte(encoded, &state.cursor)
                     } while c == 0xFF
                     if c == 0 {
                         // Found FF/00, which represents an FF data byte
@@ -154,37 +154,73 @@ extension JPEGDecompressor {
                     } else {
                         // Oops, it's actually a marker indicating end of compressed data. Save the
                         // marker code for later use.
-                        unreadMarker = c
-                        noMoreBytes(&buffer, &bits, nbits)
+                        state.unreadMarker = c
+                        state.flagsChanged = true
+                        Self.noMoreBytes(&state, nbits)
                         return
                     }
                 }
                 // OK, load c into get_buffer
-                buffer = buffer &<< 8 | UInt64(c)
-                bits += 8
+                state.buffer = state.buffer &<< 8 | UInt64(c)
+                state.bits += 8
             }
         } else {
-            noMoreBytes(&buffer, &bits, nbits)
+            Self.noMoreBytes(&state, nbits)
         }
+    }
+
+    /// INPUT_BYTE over `encoded` and a cursor, which reads no class state (`inputByte` is the same).
+    @inline(always)
+    static func byte(_ encoded: Span<UInt8>, _ cursor: inout Int) throws(JPEGStop) -> Int {
+        guard cursor >= 0, cursor < encoded.count else {
+            throw .suspend
+        }
+        let value = Int(encoded[cursor])
+        cursor += 1
+        return value
     }
 
     /// jpeg_fill_bit_buffer's no_more_bytes: past a marker, zeros are inserted, with one warning
     /// (JWRN_HIT_MARKER) per segment.
-    func noMoreBytes(_ buffer: inout UInt64, _ bits: inout Int, _ nbits: Int) {
+    static func noMoreBytes(_ state: inout BitState, _ nbits: Int) {
         // We get here if we've read the marker that terminates the compressed data segment. There
         // should be enough bits in the buffer register to satisfy the request; if so, no problem.
-        if nbits > bits {
-            insufficientData = true
-            buffer = buffer &<< UInt64(Self.minGetBits - bits)
-            bits = Self.minGetBits
+        if nbits > state.bits {
+            state.insufficientData = true
+            state.flagsChanged = true
+            state.buffer = state.buffer &<< UInt64(Self.minGetBits - state.bits)
+            state.bits = Self.minGetBits
         }
     }
 
-    /// The MCU decode's bit-reading state (BITREAD_STATE_VARS).
+    /// The MCU decode's bit-reading state (BITREAD_STATE_VARS), with the decompressor's marker and out-of-data
+    /// flags that filling the buffer sets. The flags are copied back with `storeBitFlags` when the decoder leaves.
     struct BitState {
         var cursor: Int
         var buffer: UInt64
         var bits: Int
+        var unreadMarker: Int
+        var insufficientData: Bool
+        /// Whether a fill has set either flag, so that leaving the decoder writes the class state only then.
+        var flagsChanged = false
+    }
+
+    /// The bit-reading state as it stands in the class.
+    @inline(always)
+    func makeBitState() -> BitState {
+        BitState(
+            cursor: position, buffer: getBuffer, bits: bitsLeft, unreadMarker: unreadMarker,
+            insufficientData: insufficientData)
+    }
+
+    /// The flags a decoder's fills set, written back when it leaves (completed or suspended: the C++ sets them
+    /// in place), only if a fill changed them.
+    @inline(always)
+    func storeBitFlags(_ state: BitState) {
+        if state.flagsChanged {
+            unreadMarker = state.unreadMarker
+            insufficientData = state.insufficientData
+        }
     }
 
     // CHECK_BIT_BUFFER, GET_BITS and HUFF_DECODE's common case are macros in the C, expanded in the callers' loops;
@@ -192,14 +228,14 @@ extension JPEGDecompressor {
     // loops and the slow sequential loop keep the bit state in registers.
 
     @inline(always)
-    func checkBitBuffer(_ encoded: Span<UInt8>, _ state: inout BitState, _ nbits: Int) throws(JPEGStop) {
+    static func checkBitBuffer(_ encoded: Span<UInt8>, _ state: inout BitState, _ nbits: Int) throws(JPEGStop) {
         if state.bits < nbits {
-            try fillBitBuffer(encoded, &state.cursor, &state.buffer, &state.bits, nbits)
+            try Self.fillBitBuffer(encoded, &state, nbits)
         }
     }
 
     @inline(always)
-    func getBits(_ state: inout BitState, _ nbits: Int) -> Int {
+    static func getBits(_ state: inout BitState, _ nbits: Int) -> Int {
         state.bits -= nbits
         return Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits)) & ((1 << nbits) - 1)
     }
@@ -207,12 +243,12 @@ extension JPEGDecompressor {
     /// HUFF_DECODE: the lookahead table when the buffer holds `lookahead` bits and the code is that short;
     /// otherwise the refill or jpeg_huff_decode, out of line.
     @inline(always)
-    func huffDecode(
-        _ encoded: Span<UInt8>, _ state: inout BitState, _ table: borrowing JPEGDerivedHuffmanTable) throws(JPEGStop
-    ) -> Int {
+    static func huffDecode(
+        _ encoded: Span<UInt8>, _ state: inout BitState, _ table: borrowing JPEGDerivedHuffmanTable
+    ) throws(JPEGStop) -> Int {
         let lookahead = JPEGDerivedHuffmanTable.lookahead
         guard state.bits >= lookahead else {
-            return try huffDecodeAfterFill(encoded, &state, table)
+            return try Self.huffDecodeAfterFill(encoded, &state, table)
         }
         let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
         let entry = table.lookup(look)
@@ -221,18 +257,18 @@ extension JPEGDecompressor {
             state.bits -= nb
             return entry & ((1 << lookahead) - 1)
         }
-        return try huffDecodeSlow(encoded, &state, table, nb)
+        return try Self.huffDecodeSlow(encoded, &state, table, nb)
     }
 
     /// HUFF_DECODE when the buffer holds fewer than `lookahead` bits: refill, then the lookahead table, or
     /// jpeg_huff_decode from one bit if the refill stopped short (at a marker or the end of the data).
-    func huffDecodeAfterFill(
-        _ encoded: Span<UInt8>, _ state: inout BitState, _ table: borrowing JPEGDerivedHuffmanTable) throws(JPEGStop
-    ) -> Int {
+    static func huffDecodeAfterFill(
+        _ encoded: Span<UInt8>, _ state: inout BitState, _ table: borrowing JPEGDerivedHuffmanTable
+    ) throws(JPEGStop) -> Int {
         let lookahead = JPEGDerivedHuffmanTable.lookahead
-        try fillBitBuffer(encoded, &state.cursor, &state.buffer, &state.bits, 0)
+        try Self.fillBitBuffer(encoded, &state, 0)
         if state.bits < lookahead {
-            return try huffDecodeSlow(encoded, &state, table, 1)
+            return try Self.huffDecodeSlow(encoded, &state, table, 1)
         }
         let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
         let entry = table.lookup(look)
@@ -241,23 +277,24 @@ extension JPEGDecompressor {
             state.bits -= nb
             return entry & ((1 << lookahead) - 1)
         }
-        return try huffDecodeSlow(encoded, &state, table, nb)
+        return try Self.huffDecodeSlow(encoded, &state, table, nb)
     }
 
     /// jpeg_huff_decode: out-of-line case for Huffman code fetching, from the first `nb` bits of the code.
-    func huffDecodeSlow(_ encoded: Span<UInt8>, 
+    static func huffDecodeSlow(
+        _ encoded: Span<UInt8>,
         _ state: inout BitState,
         _ table: borrowing JPEGDerivedHuffmanTable,
         _ nb: Int
     ) throws(JPEGStop) -> Int {
         var l = nb
-        try checkBitBuffer(encoded, &state, l)
-        var code = getBits(&state, l)
+        try Self.checkBitBuffer(encoded, &state, l)
+        var code = Self.getBits(&state, l)
         // Collect the rest of the Huffman code one bit at a time. This is per Figure F.16.
         while code > table.maxCode(l) {
             code <<= 1
-            try checkBitBuffer(encoded, &state, 1)
-            code |= getBits(&state, 1)
+            try Self.checkBitBuffer(encoded, &state, 1)
+            code |= Self.getBits(&state, 1)
             l += 1
         }
         // With garbage input we may reach the sentinel value l = 17.
@@ -372,6 +409,66 @@ extension JPEGDecompressor {
         return true
     }
 
+    /// decode_mcu_slow: the blocks of one MCU, from the bit state `state` and the DC predictions `dc`, which the caller
+    /// keeps only if this returns.
+    static func decodeMCUSlow(
+        _ encoded: Span<UInt8>,
+        _ blocks: inout [Int16],
+        _ blockOffsets: InlineArray<10, Int>,
+        count blockCount: Int,
+        membership: InlineArray<10, Int>,
+        tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>),
+        dcTables: [JPEGDerivedHuffmanTable],
+        acTables: [JPEGDerivedHuffmanTable],
+        state: inout BitState,
+        dc: inout InlineArray<4, Int32>
+    ) throws(JPEGStop) {
+        var coefficients = blocks.mutableSpan
+        for blkn in 0..<blockCount {
+            let scanIndex = membership[blkn]
+            let dcTable = dcTables[tableNumbers.dc[scanIndex]]
+            let acTable = acTables[tableNumbers.ac[scanIndex]]
+            let offset = blockOffsets[blkn]
+            // Section F.2.2.1: decode the DC coefficient difference
+            var s = try Self.huffDecode(encoded, &state, dcTable)
+            if s != 0 {
+                try Self.checkBitBuffer(encoded, &state, s)
+                let r = Self.getBits(&state, s)
+                s = Self.huffExtend(r, s)
+            }
+            // Convert DC difference to actual value, update last_dc_val
+            let value = Int32(truncatingIfNeeded: s) &+ dc[scanIndex]
+            dc[scanIndex] = value
+            // Output the DC coefficient
+            coefficients[offset] = Int16(truncatingIfNeeded: value)
+
+            // Section F.2.2.2: decode the AC coefficients. Since zeroes are skipped, output area
+            // must be cleared beforehand.
+            var k = 1
+            while k < 64 {
+                s = try Self.huffDecode(encoded, &state, acTable)
+                let r = s >> 4
+                s &= 15
+                if s != 0 {
+                    k += r
+                    try Self.checkBitBuffer(encoded, &state, s)
+                    let bits = Self.getBits(&state, s)
+                    s = Self.huffExtend(bits, s)
+                    // Output coefficient in natural (dezigzagged) order. Note: the extra entries
+                    // in jpeg_natural_order[] will save us if k >= DCTSIZE2, which could happen if the data is
+                    // corrupted.
+                    coefficients[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
+                } else {
+                    if r != 15 {
+                        break
+                    }
+                    k += 15
+                }
+                k += 1
+            }
+        }
+    }
+
     /// decode_mcu: decode and return one MCU's worth of Huffman-compressed coefficients into `blocks`, the
     /// blocks of the MCU in order, each 64 coefficients at `blockOffsets[blkn]` (zeroed by the caller).
     func decodeMCU(
@@ -401,59 +498,19 @@ extension JPEGDecompressor {
             if usesFast, decodeMCUFast(encoded, &blocks, blockOffsets) {
                 return
             }
-            var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
+            var state = makeBitState()
+            defer {
+                storeBitFlags(state)
+            }
             var dc = InlineArray<4, Int32>(repeating: 0)
             for i in 0..<4 {
                 dc[i] = lastDCValue[i]
             }
-            let dcTables = dcDerived
-            let acTables = acDerived
-            let membership = mcuMembership
-            let tableNumbers = scanTables
-            var coefficients = blocks.mutableSpan
-            for blkn in 0..<blocksInMCU {
-                let scanIndex = membership[blkn]
-                let dcTable = dcTables[tableNumbers.dc[scanIndex]]
-                let acTable = acTables[tableNumbers.ac[scanIndex]]
-                let offset = blockOffsets[blkn]
-                // Section F.2.2.1: decode the DC coefficient difference
-                var s = try huffDecode(encoded, &state, dcTable)
-                if s != 0 {
-                    try checkBitBuffer(encoded, &state, s)
-                    let r = getBits(&state, s)
-                    s = Self.huffExtend(r, s)
-                }
-                // Convert DC difference to actual value, update last_dc_val
-                let value = Int32(truncatingIfNeeded: s) &+ dc[scanIndex]
-                dc[scanIndex] = value
-                // Output the DC coefficient
-                coefficients[offset] = Int16(truncatingIfNeeded: value)
-
-                // Section F.2.2.2: decode the AC coefficients. Since zeroes are skipped, output area
-                // must be cleared beforehand.
-                var k = 1
-                while k < 64 {
-                    s = try huffDecode(encoded, &state, acTable)
-                    let r = s >> 4
-                    s &= 15
-                    if s != 0 {
-                        k += r
-                        try checkBitBuffer(encoded, &state, s)
-                        let bits = getBits(&state, s)
-                        s = Self.huffExtend(bits, s)
-                        // Output coefficient in natural (dezigzagged) order. Note: the extra entries
-                        // in jpeg_natural_order[] will save us if k >= DCTSIZE2, which could happen if the data is
-                        // corrupted.
-                        coefficients[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
-                    } else {
-                        if r != 15 {
-                            break
-                        }
-                        k += 15
-                    }
-                    k += 1
-                }
-            }
+            // The loop reads its tables and counters through these parameters of a static function, as the fast path
+            // reads its locals: nothing in it can reach the class, so no table copy is retained and released per block.
+            try Self.decodeMCUSlow(
+                encoded, &blocks, blockOffsets, count: blocksInMCU, membership: mcuMembership, tableNumbers: scanTables,
+                dcTables: dcDerived, acTables: acDerived, state: &state, dc: &dc)
             // Completed MCU, so update state
             position = state.cursor
             getBuffer = state.buffer
