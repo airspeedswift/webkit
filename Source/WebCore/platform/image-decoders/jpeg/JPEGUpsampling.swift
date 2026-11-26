@@ -82,8 +82,21 @@ extension JPEGDecompressor {
         case .fullSize:
             let start = rowStart(y)
             let input = samples.extracting(start..<(start + outputWidth))
-            for x in 0..<outputWidth {
+            // Sixteen samples at a time through the byte views, then the scalar step for the rest: a per-sample
+            // checked store index would keep the compiler from copying the row as vectors.
+            var x = 0
+            do {
+                let bytes = input.bytes
+                var out = output.mutableBytes
+                while outputWidth &- x >= 16 {
+                    let vector = bytes.load(fromByteOffset: x, as: SIMD16<UInt8>.self)
+                    out.storeBytes(of: vector, toByteOffset: outputStart &+ x, as: SIMD16<UInt8>.self)
+                    x &+= 16
+                }
+            }
+            while x < outputWidth {
                 output[outputStart + x] = input[x]
+                x += 1
             }
         case .integral(let h, let v):
             // int_upsample, h2v1_upsample, h2v2_upsample: box replication.
