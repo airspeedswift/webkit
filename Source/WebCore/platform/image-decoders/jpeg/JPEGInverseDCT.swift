@@ -89,29 +89,42 @@ extension JPEGDecompressor {
     /// `index`'s plane at (`column`, `row`).
     func inverseDCT(_ index: Int, _ coefficients: [Int16], _ offset: Int, _ row: Int, _ column: Int) {
         let quant = multipliers[index]
-        var workspace = [Int16](repeating: 0, count: 64)
+        let width = planeWidths[index]
+        Self.inverseDCT(
+            coefficients.span.extracting(offset..<(offset + 64)), quant.span, into: &planes[index],
+            at: row * width + column, width: width)
+    }
+
+    /// The IDCT of one block of 64 `coefficients` with the multipliers `quant`, into the 8x8 samples of `plane`
+    /// whose top left is at `destination`, rows `width` apart.
+    static func inverseDCT(
+        _ coefficients: Span<Int16>, _ quant: Span<Int16>, into plane: inout [UInt8], at destination: Int, width: Int
+    ) {
+        var input = InlineArray<64, Int16>(repeating: 0)
+        for i in 0..<64 {
+            input[i] = coefficients[i] &* quant[i]  // pmullw
+        }
+        var workspace = InlineArray<64, Int16>(repeating: 0)
 
         // ---- Pass 1: process columns from input.
         var acZero = true
-        for i in 8..<64 where coefficients[offset + i] != 0 {
+        for i in 8..<64 where coefficients[i] != 0 {
             acZero = false
             break
         }
         if acZero {
             // -- AC terms all zero
             for column in 0..<8 {
-                let dc = (coefficients[offset + column] &* quant[column]) &<< 2  // pmullw, psllw PASS1_BITS
+                let dc = input[column] &<< 2  // psllw PASS1_BITS
                 for row in 0..<8 {
                     workspace[row * 8 + column] = dc
                 }
             }
         } else {
             for column in 0..<8 {
-                func input(_ row: Int) -> Int16 {
-                    coefficients[offset + row * 8 + column] &* quant[row * 8 + column]
-                }
-                let out = Self.idct8(
-                    input(0), input(1), input(2), input(3), input(4), input(5), input(6), input(7), shift: 11)
+                let out = idct8(
+                    input[column], input[8 + column], input[16 + column], input[24 + column], input[32 + column],
+                    input[40 + column], input[48 + column], input[56 + column], shift: 11)
                 workspace[0 * 8 + column] = out.0
                 workspace[1 * 8 + column] = out.1
                 workspace[2 * 8 + column] = out.2
@@ -124,19 +137,27 @@ extension JPEGDecompressor {
         }
 
         // ---- Pass 2: process rows from work array, store into output array.
-        let width = planeWidths[index]
+        var output = plane.mutableSpan
         for r in 0..<8 {
             let base = r * 8
-            let out = Self.idct8(
+            let out = idct8(
                 workspace[base], workspace[base + 1], workspace[base + 2], workspace[base + 3], workspace[base + 4],
                 workspace[base + 5], workspace[base + 6], workspace[base + 7], shift: 18)
-            let values = [out.0, out.1, out.2, out.3, out.4, out.5, out.6, out.7]
-            let destination = (row + r) * width + column
-            for c in 0..<8 {
-                // packsswb, then paddb CENTERJSAMPLE.
-                let sample = Int8(clamping: values[c])
-                planes[index][destination + c] = UInt8(bitPattern: sample) &+ 128
-            }
+            let start = destination + r * width
+            output[start] = sample(out.0)
+            output[start + 1] = sample(out.1)
+            output[start + 2] = sample(out.2)
+            output[start + 3] = sample(out.3)
+            output[start + 4] = sample(out.4)
+            output[start + 5] = sample(out.5)
+            output[start + 6] = sample(out.6)
+            output[start + 7] = sample(out.7)
         }
+    }
+
+    /// packsswb, then paddb CENTERJSAMPLE.
+    @inline(always)
+    static func sample(_ value: Int16) -> UInt8 {
+        UInt8(bitPattern: Int8(clamping: value)) &+ 128
     }
 }
