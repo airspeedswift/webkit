@@ -479,6 +479,73 @@ extension PNGImageReader {
         return true
     }
 
+    /// The 16-bit rows of the generic loop in `transform` with one pixel per column, for the colour types without a
+    /// palette: whether the row's colour type has one (not the colour keys of tRNS). A colour sample is its high byte
+    /// without a gamma table, and the table's entry for the whole sample shifted right by `gammaShift` with one; an
+    /// alpha sample is its high byte.
+    static func transform16BitRow(
+        _ colorType: Int,
+        _ row: Span<UInt8>,
+        _ output: inout MutableSpan<UInt8>,
+        _ width: Int,
+        _ channels: Int,
+        _ hasTransparency: Bool,
+        _ gamma16Table: [UInt8]?,
+        _ gammaShift: Int
+    ) -> Bool {
+        let fileChannels: Int
+        switch colorType {
+        case PNGImageHeader.colorTypeRGBAlpha:
+            fileChannels = 4
+        case PNGImageHeader.colorTypeRGB where !hasTransparency:
+            fileChannels = 3
+        case PNGImageHeader.colorTypeGrayAlpha:
+            fileChannels = 2
+        case PNGImageHeader.colorTypeGray where !hasTransparency:
+            fileChannels = 1
+        default:
+            return false
+        }
+        let hasAlpha = colorType & 4 != 0
+        let samples = row.extracting(1..<(1 + 2 * fileChannels * width))
+        if fileChannels >= 3 {
+            for x in 0..<width {
+                let offset = 2 * fileChannels * x
+                var red = samples[offset]
+                var green = samples[offset + 2]
+                var blue = samples[offset + 4]
+                if let gamma16Table {
+                    red = gamma16Table[(Int(red) << 8 | Int(samples[offset + 1])) >> gammaShift]
+                    green = gamma16Table[(Int(green) << 8 | Int(samples[offset + 3])) >> gammaShift]
+                    blue = gamma16Table[(Int(blue) << 8 | Int(samples[offset + 5])) >> gammaShift]
+                }
+                let outputOffset = channels * x
+                output[outputOffset] = red
+                output[outputOffset + 1] = green
+                output[outputOffset + 2] = blue
+                if channels == 4 {
+                    output[outputOffset + 3] = hasAlpha ? samples[offset + 6] : 255
+                }
+            }
+        } else {
+            for x in 0..<width {
+                let offset = 2 * fileChannels * x
+                var gray = samples[offset]
+                if let gamma16Table {
+                    gray = gamma16Table[(Int(gray) << 8 | Int(samples[offset + 1])) >> gammaShift]
+                }
+                let outputOffset = channels * x
+                output[outputOffset] = gray
+                output[outputOffset + 1] = gray
+                output[outputOffset + 2] = gray
+                if channels == 4 {
+                    output[outputOffset + 3] = hasAlpha ? samples[offset + 2] : 255
+                }
+            }
+        }
+        return true
+    }
+
     /// png_do_read_transformations for the C++'s transforms, then png_do_read_interlace.
     func transform(_ header: PNGImageHeader, _ row: Span<UInt8>, _ transformedRow: inout MutableSpan<UInt8>) {
         let channels = outputChannels
@@ -509,6 +576,20 @@ extension PNGImageReader {
                 transparencyAlpha,
                 transparencyCount,
                 gammaTable
+            )
+        {
+            return
+        }
+        if depth == 16 && increment == 1 && passWidth <= header.width
+            && Self.transform16BitRow(
+                header.colorType,
+                row,
+                &transformedRow,
+                passWidth,
+                channels,
+                hasTransparency,
+                gamma16Table,
+                gammaShift
             )
         {
             return
