@@ -37,8 +37,9 @@ extension JPEGDecompressor {
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             for mcuColumn in mcuCounter...lastMCUColumn {
                 // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed.
+                var buffer = mcuBuffer.mutableSpan
                 for index in 0..<(blocksInMCU * 64) {
-                    mcuBuffer[index] = 0
+                    buffer[index] = 0
                 }
                 do {
                     try decodeMCU(&mcuBuffer, mcuBufferOffsets)

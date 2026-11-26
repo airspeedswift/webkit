@@ -266,57 +266,14 @@ extension JPEGDecompressor {
 
     /// decode_mcu_fast: false when the MCU reached a marker, in which case nothing but coefficients changed.
     func decodeMCUFast(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) -> Bool {
-        let lookahead = JPEGDerivedHuffmanTable.lookahead
-        var cursor = position
-        var buffer = getBuffer
-        var bits = bitsLeft
-        var sawMarker = false
-        var dc = lastDCValue
-        let count = input.count
-
-        // FILL_BIT_BUFFER_FAST with GET_BYTE: six bytes when 16 bits or fewer are left.
-        func fill() {
-            if bits <= 16 {
-                for _ in 0..<6 {
-                    let c0 = cursor < count ? Int(input[cursor]) : 0
-                    let c1 = cursor + 1 < count ? Int(input[cursor + 1]) : 0
-                    cursor += 1
-                    buffer = buffer &<< 8 | UInt64(c0)
-                    bits += 8
-                    if c0 == 0xFF {
-                        cursor += 1
-                        if c1 != 0 {
-                            sawMarker = true
-                            cursor -= 2
-                            buffer &= ~0xFF
-                        }
-                    }
-                }
-            }
+        let source = input
+        let bytes = source.span
+        var reader = JPEGFastBitReader(cursor: position, buffer: getBuffer, bits: bitsLeft)
+        var dc = InlineArray<4, Int32>(repeating: 0)
+        for i in 0..<4 {
+            dc[i] = lastDCValue[i]
         }
-        func getBits(_ n: Int) -> Int {
-            bits -= n
-            return Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << n) - 1)
-        }
-        // HUFF_DECODE_FAST
-        func decode(_ table: borrowing JPEGDerivedHuffmanTable) -> Int {
-            fill()
-            let entry = table.lookup(Int(truncatingIfNeeded: buffer >> UInt64(bits - lookahead)) & ((1 << lookahead) - 1))
-            var nb = entry >> lookahead
-            bits -= nb
-            var s = entry & ((1 << lookahead) - 1)
-            if nb > lookahead {
-                s = Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << nb) - 1)
-                while s > table.maxCode(nb) {
-                    s <<= 1
-                    s |= getBits(1)
-                    nb += 1
-                }
-                s = nb > 16 ? 0 : table.value(s, length: nb)
-            }
-            return s
-        }
-
+        var coefficients = blocks.mutableSpan
         let dcTables = dcDerived
         let acTables = acDerived
         for blkn in 0..<blocksInMCU {
@@ -325,25 +282,25 @@ extension JPEGDecompressor {
             let dcTable = dcTables[components[index].dcTableNumber & 3]
             let acTable = acTables[components[index].acTableNumber & 3]
             let offset = blockOffsets[blkn]
-            var s = decode(dcTable)
+            var s = reader.decode(dcTable, bytes)
             if s != 0 {
-                fill()
-                s = Self.huffExtend(getBits(s), s)
+                reader.fill(bytes)
+                s = Self.huffExtend(reader.getBits(s), s)
             }
             let value = Int32(truncatingIfNeeded: s) &+ dc[scanIndex]
             dc[scanIndex] = value
-            blocks[offset] = Int16(truncatingIfNeeded: value)
+            coefficients[offset] = Int16(truncatingIfNeeded: value)
 
             var k = 1
             while k < 64 {
-                s = decode(acTable)
+                s = reader.decode(acTable, bytes)
                 let r = s >> 4
                 s &= 15
                 if s != 0 {
                     k += r
-                    fill()
-                    s = Self.huffExtend(getBits(s), s)
-                    blocks[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
+                    reader.fill(bytes)
+                    s = Self.huffExtend(reader.getBits(s), s)
+                    coefficients[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
                 } else {
                     if r != 15 {
                         break
@@ -353,13 +310,15 @@ extension JPEGDecompressor {
                 k += 1
             }
         }
-        if sawMarker {
+        if reader.sawMarker {
             return false
         }
-        position = cursor
-        getBuffer = buffer
-        bitsLeft = bits
-        lastDCValue = dc
+        position = reader.cursor
+        getBuffer = reader.buffer
+        bitsLeft = reader.bits
+        for i in 0..<4 {
+            lastDCValue[i] = dc[i]
+        }
         return true
     }
 
@@ -391,7 +350,10 @@ extension JPEGDecompressor {
                 return
             }
             var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
-            var dc = lastDCValue
+            var dc = InlineArray<4, Int32>(repeating: 0)
+            for i in 0..<4 {
+                dc[i] = lastDCValue[i]
+            }
             let dcTables = dcDerived
             let acTables = acDerived
             for blkn in 0..<blocksInMCU {
@@ -442,11 +404,71 @@ extension JPEGDecompressor {
             position = state.cursor
             getBuffer = state.buffer
             bitsLeft = state.bits
-            lastDCValue = dc
+            for i in 0..<4 {
+                lastDCValue[i] = dc[i]
+            }
         }
         // Account for restart interval (no-op if not using restarts)
         if restartInterval != 0 {
             restartsToGo -= 1
         }
+    }
+}
+
+/// The bit buffer of decode_mcu_fast over the bytes received so far: FILL_BIT_BUFFER_FAST with GET_BYTE, and
+/// HUFF_DECODE_FAST.
+struct JPEGFastBitReader {
+    var cursor: Int
+    var buffer: UInt64
+    var bits: Int
+    var sawMarker = false
+
+    /// Six bytes when 16 bits or fewer are left.
+    @inline(always)
+    mutating func fill(_ bytes: Span<UInt8>) {
+        if bits <= 16 {
+            let count = bytes.count
+            for _ in 0..<6 {
+                let c0 = cursor < count ? Int(bytes[cursor]) : 0
+                let c1 = cursor + 1 < count ? Int(bytes[cursor + 1]) : 0
+                cursor += 1
+                buffer = buffer &<< 8 | UInt64(c0)
+                bits += 8
+                if c0 == 0xFF {
+                    cursor += 1
+                    if c1 != 0 {
+                        sawMarker = true
+                        cursor -= 2
+                        buffer &= ~0xFF
+                    }
+                }
+            }
+        }
+    }
+
+    @inline(always)
+    mutating func getBits(_ n: Int) -> Int {
+        bits -= n
+        return Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << n) - 1)
+    }
+
+    @inline(always)
+    mutating func decode(_ table: borrowing JPEGDerivedHuffmanTable, _ bytes: Span<UInt8>) -> Int {
+        let lookahead = JPEGDerivedHuffmanTable.lookahead
+        fill(bytes)
+        let entry = table.lookup(Int(truncatingIfNeeded: buffer >> UInt64(bits - lookahead)) & ((1 << lookahead) - 1))
+        var nb = entry >> lookahead
+        bits -= nb
+        var s = entry & ((1 << lookahead) - 1)
+        if nb > lookahead {
+            s = Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << nb) - 1)
+            while s > table.maxCode(nb) {
+                s <<= 1
+                s |= getBits(1)
+                nb += 1
+            }
+            s = nb > 16 ? 0 : table.value(s, length: nb)
+        }
+        return s
     }
 }
