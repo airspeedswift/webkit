@@ -320,8 +320,13 @@ final class PNGImageDecoderState {
     /// The columns `x` of `0..<width` with `x % increment >= start`, copied from `row` to `buffer` at `rowStart`:
     /// the run of columns from `start` to the end of each block of `increment` columns.
     static func combineRow(
-        _ row: Span<UInt8>, into buffer: inout MutableSpan<UInt8>, at rowStart: Int, width: Int, channels: Int,
-        increment: Int, start: Int
+        _ row: Span<UInt8>,
+        into buffer: inout MutableSpan<UInt8>,
+        at rowStart: Int,
+        width: Int,
+        channels: Int,
+        increment: Int,
+        start: Int
     ) {
         for blockStart in stride(from: 0, to: width, by: increment) {
             let first = (blockStart + start) * channels
@@ -371,8 +376,14 @@ final class PNGImageDecoderState {
             do {
                 var destination = buffer.mutableSpan
                 Self.combineRow(
-                    row.span, into: &destination, at: rowStart, width: width, channels: channels,
-                    increment: increment, start: start)
+                    row.span,
+                    into: &destination,
+                    at: rowStart,
+                    width: width,
+                    channels: channels,
+                    increment: increment,
+                    start: start
+                )
             }
             interlaceBuffer = buffer
         }
@@ -391,8 +402,12 @@ final class PNGImageDecoderState {
                     let offset = 4 * x
                     let alpha = sourceRow[offset + 3]
                     pixels[destinationStart + x] = ImageBackingStorePixels.pixelValue(
-                        premultiplyAlpha: premultiplyAlpha, r: sourceRow[offset], g: sourceRow[offset + 1],
-                        b: sourceRow[offset + 2], a: alpha)
+                        premultiplyAlpha: premultiplyAlpha,
+                        r: sourceRow[offset],
+                        g: sourceRow[offset + 1],
+                        b: sourceRow[offset + 2],
+                        a: alpha
+                    )
                     nonTrivialAlphaMask |= 255 - alpha
                 }
             } else {

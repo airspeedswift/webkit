@@ -245,7 +245,10 @@ extension PNGImageReader {
 
     /// png_read_filter_row: sub, up, average and Paeth.
     static func unfilter(
-        _ filter: UInt8, _ rowBuffer: inout MutableSpan<UInt8>, _ previousRow: Span<UInt8>, _ rowBytes: Int,
+        _ filter: UInt8,
+        _ rowBuffer: inout MutableSpan<UInt8>,
+        _ previousRow: Span<UInt8>,
+        _ rowBytes: Int,
         _ distance: Int
     ) {
         switch filter {
@@ -296,7 +299,12 @@ extension PNGImageReader {
     /// The pixel of `distance` (3 or 4) bytes at `index`, a byte to a lane.
     @inline(always)
     static func pixel(_ bytes: Span<UInt8>, _ index: Int, distance: Int) -> SIMD4<Int16> {
-        SIMD4(Int16(bytes[index]), Int16(bytes[index + 1]), Int16(bytes[index + 2]), distance == 4 ? Int16(bytes[index + 3]) : 0)
+        SIMD4(
+            Int16(bytes[index]),
+            Int16(bytes[index + 1]),
+            Int16(bytes[index + 2]),
+            distance == 4 ? Int16(bytes[index + 3]) : 0
+        )
     }
 
     @inline(always)
@@ -312,7 +320,10 @@ extension PNGImageReader {
     /// The average filter a pixel at a time, for rows of whole 3- or 4-byte pixels.
     @inline(always)
     static func unfilterAverage(
-        _ rowBuffer: inout MutableSpan<UInt8>, _ previousRow: Span<UInt8>, _ rowBytes: Int, distance: Int
+        _ rowBuffer: inout MutableSpan<UInt8>,
+        _ previousRow: Span<UInt8>,
+        _ rowBytes: Int,
+        distance: Int
     ) {
         var left = SIMD4<Int16>()
         for index in stride(from: 1, to: rowBytes + 1, by: distance) {
@@ -327,7 +338,10 @@ extension PNGImageReader {
     /// sign masks (a lane is all ones where the difference is negative).
     @inline(always)
     static func unfilterPaeth(
-        _ rowBuffer: inout MutableSpan<UInt8>, _ previousRow: Span<UInt8>, _ rowBytes: Int, distance: Int
+        _ rowBuffer: inout MutableSpan<UInt8>,
+        _ previousRow: Span<UInt8>,
+        _ rowBytes: Int,
+        distance: Int
     ) {
         @inline(always)
         func magnitude(_ value: SIMD4<Int16>) -> SIMD4<Int16> {
@@ -374,8 +388,15 @@ extension PNGImageReader {
     /// The 8-bit rows of the generic loop in `transform` with one pixel per column, one loop per colour type: whether
     /// the row's colour type has one (not the colour keys of tRNS).
     static func transform8BitRow(
-        _ colorType: Int, _ row: Span<UInt8>, _ output: inout MutableSpan<UInt8>, _ width: Int, _ channels: Int,
-        _ hasTransparency: Bool, _ palette: [UInt8], _ transparencyAlpha: [UInt8], _ transparencyCount: Int,
+        _ colorType: Int,
+        _ row: Span<UInt8>,
+        _ output: inout MutableSpan<UInt8>,
+        _ width: Int,
+        _ channels: Int,
+        _ hasTransparency: Bool,
+        _ palette: [UInt8],
+        _ transparencyAlpha: [UInt8],
+        _ transparencyCount: Int,
         _ gammaTable: [UInt8]?
     ) -> Bool {
         let identity = gammaTable == nil
@@ -478,8 +499,17 @@ extension PNGImageReader {
         let gammaShift = gammaShift
         if depth == 8 && increment == 1 && passWidth <= header.width
             && Self.transform8BitRow(
-                header.colorType, row, &transformedRow, passWidth, channels, hasTransparency, palette,
-                transparencyAlpha, transparencyCount, gammaTable)
+                header.colorType,
+                row,
+                &transformedRow,
+                passWidth,
+                channels,
+                hasTransparency,
+                palette,
+                transparencyAlpha,
+                transparencyCount,
+                gammaTable
+            )
         {
             return
         }

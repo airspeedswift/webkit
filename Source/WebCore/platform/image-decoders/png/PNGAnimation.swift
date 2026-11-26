@@ -409,8 +409,14 @@ extension PNGImageDecoderState {
         do {
             var destination = buffer.mutableSpan
             Self.combineRow(
-                row.span, into: &destination, at: rowStart, width: header.width, channels: channels,
-                increment: increment, start: start)
+                row.span,
+                into: &destination,
+                at: rowStart,
+                width: header.width,
+                channels: channels,
+                increment: increment,
+                start: start
+            )
         }
         interlaceBuffer = buffer
     }
