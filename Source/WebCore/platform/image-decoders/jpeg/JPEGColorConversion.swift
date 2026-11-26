@@ -45,7 +45,7 @@ extension JPEGDecompressor {
     /// The colour converter for out_color_space JCS_EXT_BGRA or JCS_CMYK.
     func colorConvert(_ y: Int, _ output: inout [UInt8]) {
         if componentRows.count != components.count {
-            componentRows = [[Int]](repeating: [Int](repeating: 0, count: imageWidth), count: components.count)
+            componentRows = [[UInt8]](repeating: [UInt8](repeating: 0, count: imageWidth), count: components.count)
         }
         for index in components.indices {
             upsampledRow(index, y, into: &componentRows[index])
@@ -54,7 +54,7 @@ extension JPEGDecompressor {
         case .grayscale:
             // gray_rgb_convert
             for x in 0..<imageWidth {
-                let value = UInt8(componentRows[0][x])
+                let value = componentRows[0][x]
                 output[x * 4] = value
                 output[x * 4 + 1] = value
                 output[x * 4 + 2] = value
@@ -63,17 +63,17 @@ extension JPEGDecompressor {
         case .rgb:
             // rgb_rgb_convert
             for x in 0..<imageWidth {
-                output[x * 4] = UInt8(componentRows[2][x])
-                output[x * 4 + 1] = UInt8(componentRows[1][x])
-                output[x * 4 + 2] = UInt8(componentRows[0][x])
+                output[x * 4] = componentRows[2][x]
+                output[x * 4 + 1] = componentRows[1][x]
+                output[x * 4 + 2] = componentRows[0][x]
                 output[x * 4 + 3] = 0xFF
             }
         case .yCbCr:
             // ycc_rgb_convert (jsimd_ycc_rgb_convert on the host gives the same samples).
             for x in 0..<imageWidth {
-                let y = componentRows[0][x]
-                let cb = componentRows[1][x]
-                let cr = componentRows[2][x]
+                let y = Int(componentRows[0][x])
+                let cb = Int(componentRows[1][x])
+                let cr = Int(componentRows[2][x])
                 let red = JPEGColorTables.rangeLimit(y + JPEGColorTables.crR[cr])
                 let green = JPEGColorTables.rangeLimit(
                     y + ((JPEGColorTables.cbG[cb] + JPEGColorTables.crG[cr]) >> 16))
@@ -87,22 +87,22 @@ extension JPEGDecompressor {
             // null_convert
             for x in 0..<imageWidth {
                 for c in 0..<4 {
-                    output[x * 4 + c] = UInt8(componentRows[c][x])
+                    output[x * 4 + c] = componentRows[c][x]
                 }
             }
         case .ycck:
             // ycck_cmyk_convert
             for x in 0..<imageWidth {
-                let y = componentRows[0][x]
-                let cb = componentRows[1][x]
-                let cr = componentRows[2][x]
+                let y = Int(componentRows[0][x])
+                let cb = Int(componentRows[1][x])
+                let cr = Int(componentRows[2][x])
                 // Range-limiting is essential due to noise introduced by DCT losses.
                 output[x * 4] = JPEGColorTables.rangeLimit(255 - (y + JPEGColorTables.crR[cr]))
                 output[x * 4 + 1] = JPEGColorTables.rangeLimit(
                     255 - (y + ((JPEGColorTables.cbG[cb] + JPEGColorTables.crG[cr]) >> 16)))
                 output[x * 4 + 2] = JPEGColorTables.rangeLimit(255 - (y + JPEGColorTables.cbB[cb]))
                 // K passes through unchanged
-                output[x * 4 + 3] = UInt8(componentRows[3][x])
+                output[x * 4 + 3] = componentRows[3][x]
             }
         case .unknown:
             break

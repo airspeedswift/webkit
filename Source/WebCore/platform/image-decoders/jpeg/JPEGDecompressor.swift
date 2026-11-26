@@ -283,5 +283,5 @@ final class JPEGDecompressor {
     var upsampleMethods: [JPEGUpsample] = []
     var masterInitialized = false
     /// The colour converter's upsampled rows, per component.
-    var componentRows: [[Int]] = []
+    var componentRows: [[UInt8]] = []
 }

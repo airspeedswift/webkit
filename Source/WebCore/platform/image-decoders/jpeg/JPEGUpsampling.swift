@@ -59,71 +59,89 @@ extension JPEGDecompressor {
         return min(max(rowGroups, 0) * maxVSampFactor, imageHeight)
     }
 
-    /// A component sample of this pass's planes, with the edge rules of the main controller: the row above
-    /// the first is the first (make_funny_pointers), and rows past the component's height repeat its last row
-    /// (set_bottom_pointers).
-    @inline(always)
-    func sample(_ index: Int, _ x: Int, _ y: Int) -> Int {
+    /// The upsampled row `y` of component `index`, `imageWidth` samples. The input rows follow the edge rules of
+    /// the main controller: the row above the first is the first (make_funny_pointers), and rows past the
+    /// component's height repeat its last row (set_bottom_pointers). The class state is read once per row and the
+    /// samples go through span row views, so the loops make no exclusivity-checked access.
+    func upsampledRow(_ index: Int, _ y: Int, into row: inout [UInt8]) {
         let height = components[index].downsampledHeight
-        let row = y < 0 ? 0 : (y >= height ? height - 1 : y)
-        return Int(planes[index][row * planeWidths[index] + x])
-    }
-
-    /// The upsampled row `y` of component `index`, `imageWidth` samples.
-    func upsampledRow(_ index: Int, _ y: Int, into row: inout [Int]) {
-        let component = components[index]
-        let width = component.downsampledWidth
-        switch upsampleMethods[index] {
+        let width = components[index].downsampledWidth
+        let stride = planeWidths[index]
+        let method = upsampleMethods[index]
+        let outputWidth = imageWidth
+        let plane = planes[index]
+        let samples = plane.span
+        func rowStart(_ y: Int) -> Int {
+            (y < 0 ? 0 : (y >= height ? height - 1 : y)) * stride
+        }
+        var output = row.mutableSpan
+        switch method {
         case .fullSize:
-            for x in 0..<imageWidth {
-                row[x] = sample(index, x, y)
+            let start = rowStart(y)
+            let input = samples.extracting(start..<(start + outputWidth))
+            for x in 0..<outputWidth {
+                output[x] = input[x]
             }
         case .integral(let h, let v):
             // int_upsample, h2v1_upsample, h2v2_upsample: box replication.
-            for x in 0..<imageWidth {
-                row[x] = sample(index, x / h, y / v)
+            let start = rowStart(y / v)
+            let input = samples.extracting(start..<(start + width))
+            for x in 0..<outputWidth {
+                output[x] = input[x / h]
             }
         case .h2v1Fancy:
-            // h2v1_fancy_upsample: each output sample is 3/4 the nearer input sample and 1/4 the further one.
-            for outputX in 0..<imageWidth {
-                let x = outputX >> 1
-                let value = sample(index, x, y) * 3
-                if outputX & 1 == 0 {
-                    // Special case for first column
-                    row[outputX] = x == 0 ? sample(index, 0, y) : (value + sample(index, x - 1, y) + 1) >> 2
-                } else {
-                    row[outputX] = x == width - 1 ? sample(index, x, y) : (value + sample(index, x + 1, y) + 2) >> 2
-                }
+            // h2v1_fancy_upsample: each output sample is 3/4 the nearer input sample and 1/4 the further one. At the
+            // first and last columns the further sample is the edge sample itself, which gives the edge sample
+            // unchanged ((4 * s + 1) >> 2 and (4 * s + 2) >> 2 are s), as the C++'s special cases do.
+            let start = rowStart(y)
+            let input = samples.extracting(start..<(start + width))
+            var previous = Int(input[0])
+            var current = previous
+            for x in 0..<(width - 1) {
+                let next = Int(input[x + 1])
+                output[2 * x] = UInt8(truncatingIfNeeded: (current * 3 + previous + 1) >> 2)
+                output[2 * x + 1] = UInt8(truncatingIfNeeded: (current * 3 + next + 2) >> 2)
+                previous = current
+                current = next
+            }
+            // Special case for last column; an odd output width ends on its even sample.
+            output[2 * width - 2] = UInt8(truncatingIfNeeded: (current * 3 + previous + 1) >> 2)
+            if 2 * width - 1 < outputWidth {
+                output[2 * width - 1] = UInt8(truncatingIfNeeded: current)
             }
         case .h1v2Fancy:
             // h1v2_fancy_upsample: the next nearest is the row above for the upper output row, bias 1, and the
             // row below for the lower one, bias 2.
-            let inputRow = y >> 1
             let upper = y & 1 == 0
-            let neighbour = upper ? inputRow - 1 : inputRow + 1
+            let nearStart = rowStart(y >> 1)
+            let farStart = rowStart(upper ? (y >> 1) - 1 : (y >> 1) + 1)
+            let near = samples.extracting(nearStart..<(nearStart + outputWidth))
+            let far = samples.extracting(farStart..<(farStart + outputWidth))
             let bias = upper ? 1 : 2
-            for x in 0..<imageWidth {
-                row[x] = (sample(index, x, inputRow) * 3 + sample(index, x, neighbour) + bias) >> 2
+            for x in 0..<outputWidth {
+                output[x] = UInt8(truncatingIfNeeded: (Int(near[x]) * 3 + Int(far[x]) + bias) >> 2)
             }
         case .h2v2Fancy:
-            // h2v2_fancy_upsample: column sums 3 * nearer row + further row, then horizontally as h2v1.
-            let inputRow = y >> 1
-            let neighbour = y & 1 == 0 ? inputRow - 1 : inputRow + 1
-            func columnSum(_ x: Int) -> Int {
-                sample(index, x, inputRow) * 3 + sample(index, x, neighbour)
+            // h2v2_fancy_upsample: column sums 3 * nearer row + further row, then horizontally as h2v1 with biases 8
+            // and 7. At the first and last columns the further column sum is the edge one itself, which gives the
+            // C++'s special cases (4 * c + 8) >> 4 and (4 * c + 7) >> 4.
+            let nearStart = rowStart(y >> 1)
+            let farStart = rowStart(y & 1 == 0 ? (y >> 1) - 1 : (y >> 1) + 1)
+            let near = samples.extracting(nearStart..<(nearStart + width))
+            let far = samples.extracting(farStart..<(farStart + width))
+            var previous = Int(near[0]) * 3 + Int(far[0])
+            var current = previous
+            for x in 0..<(width - 1) {
+                let next = Int(near[x + 1]) * 3 + Int(far[x + 1])
+                output[2 * x] = UInt8(truncatingIfNeeded: (current * 3 + previous + 8) >> 4)
+                output[2 * x + 1] = UInt8(truncatingIfNeeded: (current * 3 + next + 7) >> 4)
+                previous = current
+                current = next
             }
-            for outputX in 0..<imageWidth {
-                let x = outputX >> 1
-                let thisColumnSum = columnSum(x)
-                if outputX & 1 == 0 {
-                    // Special case for first column
-                    row[outputX] =
-                        x == 0 ? (thisColumnSum * 4 + 8) >> 4 : (thisColumnSum * 3 + columnSum(x - 1) + 8) >> 4
-                } else {
-                    // Special case for last column
-                    row[outputX] =
-                        x == width - 1 ? (thisColumnSum * 4 + 7) >> 4 : (thisColumnSum * 3 + columnSum(x + 1) + 7) >> 4
-                }
+            // Special case for last column; an odd output width ends on its even sample.
+            output[2 * width - 2] = UInt8(truncatingIfNeeded: (current * 3 + previous + 8) >> 4)
+            if 2 * width - 1 < outputWidth {
+                output[2 * width - 1] = UInt8(truncatingIfNeeded: (current * 4 + 7) >> 4)
             }
         }
     }
