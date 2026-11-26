@@ -101,7 +101,6 @@ struct DecoderState: ~Copyable {
     let ignoreGammaAndColorProfile: Bool
     /// The raw value of an ImageOrientation::Orientation: None.
     var orientation: UInt8 = 1
-    var densityCorrectedSize: PixelSize?
 
     init(frames: consuming ImageDecoderFrameCache, reader: consuming ImageDecoderReader, ignoreGammaAndColorProfile: Bool) {
         self.frames = frames
@@ -536,16 +535,6 @@ func imageDecoderFrameDuration(_ core: ImageDecoderCore, _ index: UInt) -> Doubl
 @_expose(Cxx)
 func imageDecoderFrameOrientation(_ core: ImageDecoderCore, _ index: UInt) -> UInt8 {
     core.state.withLock { $0.orientation }
-}
-
-@_expose(Cxx)
-func imageDecoderFrameDensityCorrectedSize(_ core: ImageDecoderCore, _ index: UInt) -> WebCore.ImageDecoderOptionalSize {
-    core.state.withLock { state in
-        guard let size = state.densityCorrectedSize else {
-            return WebCore.ImageDecoderOptionalSize(hasValue: false, width: 0, height: 0)
-        }
-        return WebCore.ImageDecoderOptionalSize(hasValue: true, width: size.width, height: size.height)
-    }
 }
 
 /// Decodes as much of frame `index` as possible, and returns its backing store,

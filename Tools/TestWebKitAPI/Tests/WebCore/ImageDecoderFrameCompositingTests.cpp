@@ -35,7 +35,7 @@
 #include <WebCore/SharedBuffer.h>
 #include <wtf/Vector.h>
 
-// With CG, ImageDecoder::create makes ImageIO's decoders, which have no backing store of ours.
+// With CG, ImageDecoder::create makes ImageIO's decoders, which these tests do not cover.
 #if !USE(CG)
 
 namespace TestWebKitAPI {
@@ -43,10 +43,10 @@ using namespace WebCore;
 
 namespace {
 
-// A GIF's frames start from a copy of the previous frame's backing store, which the decoder makes whenever a frame
-// does not dispose to the background over the whole canvas. These tests decode animated GIFs and read the frames back,
-// so they check the copy through the decoder: its pixels, its independence from the source, and the frame rect the
-// decoder reads back off the source frame to dispose of it.
+// A GIF's frames start from a copy of the previous frame, which the decoder makes whenever a frame does not dispose
+// to the background over the whole canvas. These tests decode animated GIFs and read the frames back: the pixels of
+// the copy, its independence from the frame it came from, and the frame rect the decoder reads back off the previous
+// frame to dispose of it.
 
 constexpr unsigned canvasSize = 8;
 
@@ -167,16 +167,13 @@ static Pixel pixelAt(const PixelBuffer& pixels, unsigned x, unsigned y)
 
 } // namespace
 
-// A copied backing store must keep the source's frame rect. The animated image
-// decoders store each frame's rect on its backing store and later read it back
-// off a *previous* frame to composite the next one: the GIF and PNG decoders
-// clear the previous frame's rect when its disposal method is
-// RestoreToBackground, and the WebP decoder indexes the decoded frame by it.
-// Those buffers are copied whenever a frame starts from the previous one. A copy
-// that dropped the rect would silently turn a dispose-to-background into a
-// no-op. Frame 1 is copied from frame 0 and sets its rect to (4, 2, 3, 2),
-// frame 2 is copied from frame 1, and clears that rect.
-TEST(ImageBackingStore, CopyPreservesFrameRect)
+// A frame that starts from a copy of the previous one must keep that frame's rect. The animated image decoders
+// store each frame's rect with it and later read it back off a *previous* frame to composite the next one: the GIF and
+// PNG decoders clear the previous frame's rect when its disposal method is RestoreToBackground, and the WebP decoder
+// indexes the decoded frame by it. A copy that dropped the rect would silently turn a dispose-to-background into a
+// no-op. Frame 1 starts from frame 0 and sets its rect to (4, 2, 3, 2); frame 2 starts from frame 1 and clears that
+// rect.
+TEST(ImageDecoderFrameCompositing, CopyPreservesFrameRect)
 {
     RefPtr decoder = decode(makeGIF({
         { 0, 0, canvasSize, canvasSize, 1, 1 },
@@ -197,11 +194,10 @@ TEST(ImageBackingStore, CopyPreservesFrameRect)
     EXPECT_EQ(pixelAt(*pixels, 4, 4), red);
 }
 
-// The default frame rect covers the whole store, and that must survive a copy
-// too: frame 0 covers the canvas and disposes to the background, so frame 1
-// starts empty, and a copy of frame 0 whose rect was empty would instead
-// leave frame 0's pixels in frame 1.
-TEST(ImageBackingStore, CopyPreservesDefaultFrameRect)
+// The default frame rect covers the whole canvas, and that must survive a copy too: frame 0 covers the canvas and
+// disposes to the background, so frame 1 starts empty, and a copy of frame 0 whose rect was empty would instead leave
+// frame 0's pixels in frame 1.
+TEST(ImageDecoderFrameCompositing, CopyPreservesDefaultFrameRect)
 {
     RefPtr decoder = decode(makeGIF({
         { 0, 0, canvasSize, canvasSize, 2, 1 },
@@ -226,8 +222,8 @@ TEST(ImageBackingStore, CopyPreservesDefaultFrameRect)
     EXPECT_EQ(pixelAt(*pixels, 7, 7), transparent);
 }
 
-// The copy must be an independent buffer, not a view onto the source's pixels.
-TEST(ImageBackingStore, CopyIsIndependent)
+// The copy must be an independent buffer, not a view onto the previous frame's pixels.
+TEST(ImageDecoderFrameCompositing, CopyIsIndependent)
 {
     RefPtr decoder = decode(makeGIF({
         { 0, 0, canvasSize, canvasSize, 1, 1 },

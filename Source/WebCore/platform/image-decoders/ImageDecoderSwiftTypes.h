@@ -51,13 +51,7 @@ struct ImageDecoderOptionalPoint {
     int32_t y;
 };
 
-struct ImageDecoderOptionalSize {
-    bool hasValue;
-    int32_t width;
-    int32_t height;
-};
-
-// The formats SwiftImageDecoder::create recognizes, in the order it tests their signatures.
+// The formats the Swift decoder recognizes.
 enum class ImageDecoderFormat : uint8_t { GIF = 1, PNG, ICO, JPEG, BMP, WebP, AVIF, JPEGXL };
 
 // The first bytes of the encoded data, as many as the longest signature: "RIFF????WEBPVP".

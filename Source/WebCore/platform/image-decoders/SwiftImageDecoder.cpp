@@ -133,14 +133,6 @@ ImageOrientation SwiftImageDecoder::frameOrientationAtIndex(size_t index) const
     return static_cast<ImageOrientation::Orientation>(imageDecoderFrameOrientation(*m_core, index));
 }
 
-std::optional<IntSize> SwiftImageDecoder::frameDensityCorrectedSizeAtIndex(size_t index) const
-{
-    auto size = imageDecoderFrameDensityCorrectedSize(*m_core, index);
-    if (!size.hasValue)
-        return std::nullopt;
-    return IntSize { size.width, size.height };
-}
-
 Seconds SwiftImageDecoder::frameDurationAtIndex(size_t index) const
 {
     return Seconds { imageDecoderFrameDuration(*m_core, index) };

@@ -2911,9 +2911,9 @@ static void runBenchmark(ASCIILiteral name, const Input& input, unsigned iterati
 // The expected checksums of the shapes whose inputs the libraries encode, and the iteration counts that make each
 // last about a second (0 measures one pass and picks the count).
 //
-// Recorded on the host (Fedora, GTK Release) at ISLAND_BASE with WEBKIT_PRINT_BENCH_CHECKSUMS=1
-// WEBKIT_RUN_BENCHMARKS=1, each TEST alone, twice with equal checksums. Every arm must reproduce the checksums; the
-// iteration counts are those the calibration chose. The floors' checksums are their own: they hash the library's
+// The expected checksums were recorded with the C++ decoders, before they were replaced, with
+// WEBKIT_PRINT_BENCH_CHECKSUMS=1 WEBKIT_RUN_BENCHMARKS=1, each TEST alone, twice with equal checksums. The iteration
+// counts are the ones the timing calibration chose. The floors' checksums are their own: they hash the library's
 // output, not the decoder's.
 struct ShapeExpectation {
     ASCIILiteral name;
@@ -2922,7 +2922,7 @@ struct ShapeExpectation {
 };
 
 static constexpr auto shapeExpectations = std::to_array<ShapeExpectation>({
-    // The base.
+    // Many small files and frame queries.
     { "ManySmallPNGs"_s, 0x08668ef97547ccb8ull, 75 },
     { "ManySmallJPEGs"_s, 0xafa008764b06b824ull, 147 },
     { "ManySmallWebPs"_s, 0x13696c232b7da45eull, 56 },
@@ -3069,7 +3069,7 @@ TEST(ImageDecoderBench, MalformedImages)
     runShape("MalformedImages"_s, malformedImagesInput());
 }
 
-// The base
+// Many small files and frame queries
 
 TEST(ImageDecoderBench, ManySmallPNGs)
 {

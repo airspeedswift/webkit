@@ -109,9 +109,10 @@ final class ICOImageDecoderState {
             setFailed(&frames)
         } else if frames.frameCount() > index && frames.frameStatus(index) == .complete {
             // If we're done decoding this frame, we don't need the BMPImageReader
-            // anymore. If we failed, the readers have already been cleared, and
-            // the index is out of range, which traps as Vector does.
+            // or PNGImageDecoder anymore. If we failed, the readers have already
+            // been cleared, and the index is out of range, which traps as Vector does.
             bmpReaders[index] = nil
+            pngDecoders[index] = nil
         }
 
         if frames.frameCount() == 0 {
