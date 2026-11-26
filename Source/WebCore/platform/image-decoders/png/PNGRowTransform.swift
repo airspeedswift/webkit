@@ -473,6 +473,9 @@ extension PNGImageReader {
         let transparencyCount = transparencyCount
         let hasTransparency = hasTransparency
         let passWidth = passWidth
+        let gammaTable = gammaTable
+        let gamma16Table = gamma16Table
+        let gammaShift = gammaShift
         if depth == 8 && increment == 1 && passWidth <= header.width
             && Self.transform8BitRow(
                 header.colorType, row, &transformedRow, passWidth, channels, hasTransparency, palette,
