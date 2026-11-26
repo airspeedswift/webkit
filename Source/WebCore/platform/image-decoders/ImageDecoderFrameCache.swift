@@ -37,6 +37,7 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 struct ImageDecoderFrameStore: ~Copyable {
     var owner: WebCore.ImageBackingStorePixelOwner
     let size: PixelSize
+    let premultiplyAlpha: Bool
     var frameRect: PixelRect
 
     /// ImageBackingStore::create(size, premultiplyAlpha).
@@ -48,34 +49,20 @@ struct ImageDecoderFrameStore: ~Copyable {
         }
         self.owner = owner
         self.size = size
+        self.premultiplyAlpha = premultiplyAlpha
         self.frameRect = PixelRect(size: size)
     }
 
-    /// ImageBackingStore::create(const ImageBackingStore&): a copy of the
-    /// pixels, the size and the frame rect.
-    init?(copying other: borrowing ImageDecoderFrameStore) {
-        guard let otherStore = other.owner.store() else {
-            return nil
+    /// A copy of the pixels, the size and the frame rect of `other`.
+    init?(copying other: inout ImageDecoderFrameStore) {
+        self.init(size: other.size, premultiplyAlpha: other.premultiplyAlpha)
+        let source: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&other.owner)
+        var destination: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&owner)
+        precondition(source.count == destination.count)
+        for i in 0..<source.count {
+            destination[i] = source[i]
         }
-        let owner = WebCore.ImageBackingStorePixelOwner.create(otherStore)
-        guard owner.store() != nil else {
-            return nil
-        }
-        self.owner = owner
-        self.size = other.size
-        self.frameRect = other.frameRect
-    }
-
-    /// ImageBackingStore::create(const ImageBackingStore&), for `other` of
-    /// `size` and `frameRect`.
-    init?(copying other: WebCore.ImageBackingStore, size: PixelSize, frameRect: PixelRect) {
-        let owner = WebCore.ImageBackingStorePixelOwner.create(other)
-        guard owner.store() != nil else {
-            return nil
-        }
-        self.owner = owner
-        self.size = size
-        self.frameRect = frameRect
+        frameRect = other.frameRect
     }
 }
 
@@ -170,12 +157,25 @@ struct ImageDecoderFrameCache: ~Copyable {
     /// Returns whether the size is legal (i.e. not going to result in overflow
     /// elsewhere). If not, marks decoding as failed.
     mutating func setSize(_ newSize: WebCore.ImageDecoderSize) -> Bool {
-        if WebCore.ImageBackingStore.isOverSize(WebCore.IntSize(newSize.width, newSize.height)) {
+        if Self.isOverSize(newSize) {
             return setFailed()
         }
         storedSize = PixelSize(newSize)
         encodedDataStatus = DecoderStatus.sizeAvailable
         return true
+    }
+
+    /// ImageBackingStore::isOverSize: whether a store of `size` is too large to
+    /// decode, by the port's image size limit and the 2^29 - 1 pixel cap.
+    static func isOverSize(_ size: WebCore.ImageDecoderSize) -> Bool {
+        #if USE_CAIRO
+        // Cairo cannot handle images bigger than 32768 (pixman's 16.16 representation).
+        if size.width > WebCore.cairoMaxImageSize || size.height > WebCore.cairoMaxImageSize {
+            return true
+        }
+        #endif
+        let maxPixels: Int64 = (1 << 29) - 1
+        return Int64(size.width) * Int64(size.height) > maxPixels
     }
 
     func frameCount() -> Int {
@@ -275,15 +275,23 @@ struct ImageDecoderFrameCache: ~Copyable {
         if index == sourceIndex {
             return true
         }
-        let copy: ImageDecoderFrameStore?
-        switch frames[sourceIndex].store {
-        case .some(let source):
-            copy = ImageDecoderFrameStore(copying: source)
-        case .none:
+        guard let copy = copyStore(of: sourceIndex) else {
+            frames[index].store = nil
+            return false
+        }
+        frames[index].store = consume copy
+        return frames[index].store != nil
+    }
+
+    /// A copy of the backing store of frame `index`, which must have one, or
+    /// nil if the copy cannot be allocated.
+    mutating func copyStore(of index: Int) -> ImageDecoderFrameStore? {
+        guard var source = frames[index].store.take() else {
             preconditionFailure("the source frame has no backing store")
         }
-        frames[index].store = copy
-        return frames[index].store != nil
+        let copy = ImageDecoderFrameStore(copying: &source)
+        frames[index].store = consume source
+        return copy
     }
 
     /// ScalableImageDecoderFrame::operator=, from a frame of another decoder

@@ -438,7 +438,6 @@ platform/graphics/cg/GraphicsContextCG.cpp
 platform/graphics/cg/GraphicsContextCGCapture.cpp
 platform/graphics/cg/GraphicsContextGLCG.cpp
 platform/graphics/cg/IOSurfacePool.mm @nonARC
-platform/graphics/cg/ImageBackingStoreCG.cpp
 platform/graphics/cg/ImageBufferCGBackend.cpp
 platform/graphics/cg/ImageBufferCGBitmapBackend.cpp
 platform/graphics/cg/ImageBufferIOSurfaceBackend.cpp
@@ -534,8 +533,6 @@ platform/graphics/mac/controls/PlatformControlMac.mm @nonARC
 platform/graphics/mac/controls/WebControlView.mm @nonARC
 platform/graphics/opentype/OpenTypeCG.cpp
 platform/graphics/re/DynamicContentScalingResourceCache.mm @nonARC
-platform/image-decoders/ScalableImageDecoder.cpp
-platform/image-decoders/ScalableImageDecoderFrame.cpp
 platform/ios/ColorIOS.mm @nonARC
 platform/ios/DeviceMotionClientIOS.mm @nonARC
 platform/ios/DeviceOrientationClientIOS.mm @nonARC

@@ -27,7 +27,6 @@
 #include "ImageDecoder.h"
 
 #include "ImageFrame.h"
-#include "ScalableImageDecoder.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -43,7 +42,7 @@
 #include "ImageDecoderGStreamer.h"
 #endif
 
-#if !PLATFORM(COCOA)
+#if !USE(CG)
 #include "SwiftImageDecoder.h"
 #endif
 
@@ -67,14 +66,10 @@ RefPtr<ImageDecoder> ImageDecoder::create(FragmentedSharedBuffer& data, const St
         return ImageDecoderGStreamer::create(data, mimeType, alphaOption, gammaAndColorProfileOption);
 #endif
 
-#if !PLATFORM(COCOA)
+#if !USE(CG)
     if (RefPtr imageDecoder = SwiftImageDecoder::create(data, alphaOption, gammaAndColorProfileOption))
         return imageDecoder;
 #endif
-
-    // ScalableImageDecoder is used on CG ports for some specific image formats which the platform doesn't support directly.
-    if (RefPtr imageDecoder = ScalableImageDecoder::create(data, alphaOption, gammaAndColorProfileOption))
-        return imageDecoder;
 
 #if USE(CG)
     if (RefPtr imageDecoder = ImageDecoderCG::create(data, alphaOption, gammaAndColorProfileOption))
@@ -100,14 +95,10 @@ bool ImageDecoder::supportsMediaType(MediaType type)
         return true;
 #endif
 
-#if !PLATFORM(COCOA)
+#if !USE(CG)
     if (SwiftImageDecoder::supportsMediaType(type))
         return true;
 #endif
-
-    // ScalableImageDecoder is used on CG ports for some specific image formats which the platform doesn't support directly.
-    if (ScalableImageDecoder::supportsMediaType(type))
-        return true;
 
 #if USE(CG)
     if (ImageDecoderCG::supportsMediaType(type))

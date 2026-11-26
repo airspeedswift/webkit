@@ -29,10 +29,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include "ImageBackingStore.h"
-#include <wtf/EscapableByteSpan.h>
-#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
@@ -60,7 +57,7 @@ struct ImageDecoderOptionalSize {
     int32_t height;
 };
 
-// The formats ScalableImageDecoder::create recognizes, in the order it tests their signatures.
+// The formats SwiftImageDecoder::create recognizes, in the order it tests their signatures.
 enum class ImageDecoderFormat : uint8_t { GIF = 1, PNG, ICO, JPEG, BMP, WebP, AVIF, JPEGXL };
 
 // The first bytes of the encoded data, as many as the longest signature: "RIFF????WEBPVP".

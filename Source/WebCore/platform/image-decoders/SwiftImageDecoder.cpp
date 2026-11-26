@@ -27,7 +27,6 @@
 #include "SwiftImageDecoder.h"
 
 #include "ImageBackingStore.h"
-#include "ScalableImageDecoderFrame.h"
 #include "SharedBuffer.h"
 #include "WebCore-Swift.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -41,10 +40,6 @@ static_assert(static_cast<uint8_t>(EncodedDataStatus::Error) == 0 && static_cast
     && static_cast<uint8_t>(EncodedDataStatus::SizeAvailable) == 3 && static_cast<uint8_t>(EncodedDataStatus::Complete) == 4);
 static_assert(static_cast<uint8_t>(DecodingStatus::Invalid) == 0 && static_cast<uint8_t>(DecodingStatus::Partial) == 1
     && static_cast<uint8_t>(DecodingStatus::Complete) == 2);
-static_assert(static_cast<uint8_t>(ScalableImageDecoderFrame::DisposalMethod::Unspecified) == 0
-    && static_cast<uint8_t>(ScalableImageDecoderFrame::DisposalMethod::DoNotDispose) == 1
-    && static_cast<uint8_t>(ScalableImageDecoderFrame::DisposalMethod::RestoreToBackground) == 2
-    && static_cast<uint8_t>(ScalableImageDecoderFrame::DisposalMethod::RestoreToPrevious) == 3);
 static_assert(static_cast<uint8_t>(ImageOrientation::Orientation::None) == 1);
 static_assert(RepetitionCountNone == 0 && RepetitionCountOnce == 1 && RepetitionCountInfinite == -1);
 

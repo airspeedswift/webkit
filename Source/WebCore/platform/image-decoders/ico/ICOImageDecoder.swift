@@ -245,8 +245,8 @@ final class ICOImageDecoderState {
         }
         let info = entryDecoder.decoder.frames.frameInfo(frameIndex)
         var frameStore: ImageDecoderFrameStore?
-        if let store = entryDecoder.decoder.frames.frameBackingStore(frameIndex) {
-            frameStore = ImageDecoderFrameStore(copying: store, size: info.storeSize, frameRect: info.rect)
+        if info.hasBackingStore {
+            frameStore = entryDecoder.decoder.frames.copyStore(of: frameIndex)
         }
         frames.setFrame(
             index, status: info.status, disposalMethod: info.disposalMethod,

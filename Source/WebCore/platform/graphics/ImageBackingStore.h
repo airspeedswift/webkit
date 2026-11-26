@@ -35,7 +35,6 @@
 #include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/ThreadSafeRefCounted.h>
-#include <wtf/text/ParsingUtilities.h>
 
 namespace WebCore {
 
@@ -60,13 +59,6 @@ public:
         return backingStore;
     }
 
-    static RefPtr<ImageBackingStore> create(const ImageBackingStore& other)
-    {
-        if (!other.m_pixels)
-            return nullptr;
-        return adoptRef(*new ImageBackingStore(other));
-    }
-
     ~ImageBackingStore();
 
     PlatformImagePtr image() const;
@@ -86,130 +78,15 @@ public:
         m_pixels = FragmentedSharedBuffer::DataSegment::create(WTF::move(buffer));
         m_pixelsSpan = spanReinterpretCast<uint32_t>(spanConstCast<uint8_t>(protect(m_pixels)->span()));
         m_size = size;
-        m_frameRect = IntRect(IntPoint(), m_size);
         clear();
         return true;
     }
 
-    void setFrameRect(const IntRect& frameRect)
-    {
-        ASSERT(!m_size.isEmpty());
-        ASSERT(inBounds(frameRect));
-        m_frameRect = frameRect;
-    }
-
     const IntSize& size() const LIFETIME_BOUND { return m_size; }
-    const IntRect& frameRect() const LIFETIME_BOUND { return m_frameRect; }
 
     void clear()
     {
         zeroSpan(m_pixelsSpan);
-    }
-
-    void clearRect(const IntRect& rect)
-    {
-        if (rect.isEmpty() || !inBounds(rect))
-            return;
-
-        auto pixels = pixelsStartingAt(rect.x(), rect.y());
-        for (int i = 0; i < rect.height(); ++i) {
-            if (i)
-                skip(pixels, m_size.width());
-            zeroSpan(pixels.first(rect.width()));
-        }
-    }
-
-    void fillRect(const IntRect& rect, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
-    {
-        if (rect.isEmpty() || !inBounds(rect))
-            return;
-
-        auto pixels = pixelsStartingAt(rect.x(), rect.y());
-        uint32_t pixelValue = this->pixelValue(r, g, b, a);
-        for (int i = 0; i < rect.height(); ++i) {
-            if (i)
-                skip(pixels, m_size.width());
-            for (int j = 0; j < rect.width(); ++j)
-                pixels[j] = pixelValue;
-        }
-    }
-
-    void repeatFirstRow(const IntRect& rect)
-    {
-        if (rect.isEmpty() || !inBounds(rect))
-            return;
-
-        auto sourcePixels = pixelsStartingAt(rect.x(), rect.y());
-        auto destinationPixels = sourcePixels.subspan(m_size.width());
-        auto sourceRow = sourcePixels.first(rect.width());
-        for (int i = 1; i < rect.height(); ++i) {
-            if (i != 1)
-                skip(destinationPixels, m_size.width());
-            memcpySpan(destinationPixels, sourceRow);
-        }
-    }
-
-    std::span<uint32_t> pixelsStartingAt(int x, int y)
-    {
-        ASSERT(inBounds(IntPoint(x, y)));
-        return m_pixelsSpan.subspan(y * m_size.width() + x);
-    }
-
-    uint32_t& pixelAt(int x, int y)
-    {
-        ASSERT(inBounds(IntPoint(x, y)));
-        return m_pixelsSpan[y * m_size.width() + x];
-    }
-
-    void setPixel(uint32_t& destination, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
-    {
-        destination = pixelValue(r, g, b, a);
-    }
-
-    void setPixel(int x, int y, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
-    {
-        setPixel(pixelAt(x, y), r, g, b, a);
-    }
-
-    void blendPixel(uint32_t& destination, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
-    {
-        if (!a)
-            return;
-
-        auto destinationColor = asSRGBA(PackedColor::ARGB { destination }).resolved();
-
-        if (a >= 255 || !destinationColor.alpha) {
-            setPixel(destination, r, g, b, a);
-            return;
-        }
-
-        auto pixel = (m_premultiplyAlpha ? Premultiplied { destinationColor } : premultipliedFlooring(destinationColor)).resolved();
-
-        uint8_t d = 255 - a;
-
-        r = fastDivideBy255(r * a + pixel.red * d);
-        g = fastDivideBy255(g * a + pixel.green * d);
-        b = fastDivideBy255(b * a + pixel.blue * d);
-        a += fastDivideBy255(d * pixel.alpha);
-
-        auto result = Premultiplied { SRGBA<uint8_t> { r, g, b, a }.resolved() };
-
-        destination = m_premultiplyAlpha ? PackedColor::ARGB { result }.value : PackedColor::ARGB { unpremultiplied(result) }.value;
-    }
-
-    static bool isOverSize(const IntSize& size)
-    {
-#if USE(CAIRO)
-        // FIXME: this is a workaround to avoid the cairo image size limit, but we should implement support for
-        // bigger images. See https://bugs.webkit.org/show_bug.cgi?id=177227.
-        //
-        // If the image is bigger than the cairo limit it can't be displayed, so we don't even try to decode it.
-        if (size.width() > cairoMaxImageSize || size.height() > cairoMaxImageSize)
-            return true;
-#endif
-        static unsigned long long MaxPixels = ((1 << 29) - 1);
-        unsigned long long pixels = static_cast<unsigned long long>(size.width()) * static_cast<unsigned long long>(size.height());
-        return pixels > MaxPixels;
     }
 
 private:
@@ -218,49 +95,14 @@ private:
     ImageBackingStore(const IntSize& size, bool premultiplyAlpha = true)
         : m_premultiplyAlpha(premultiplyAlpha)
     {
-        ASSERT(!size.isEmpty() && !isOverSize(size));
+        ASSERT(!size.isEmpty());
         RELEASE_ASSERT(setSize(size));
-    }
-
-    ImageBackingStore(const ImageBackingStore& other)
-        : m_size(other.m_size)
-        , m_frameRect(other.m_frameRect)
-        , m_premultiplyAlpha(other.m_premultiplyAlpha)
-    {
-        ASSERT(!m_size.isEmpty() && !isOverSize(m_size));
-        Vector<uint8_t> buffer(protect(other.m_pixels)->span());
-        m_pixels = FragmentedSharedBuffer::DataSegment::create(WTF::move(buffer));
-        m_pixelsSpan = spanReinterpretCast<uint32_t>(spanConstCast<uint8_t>(protect(m_pixels)->span()));
-    }
-
-    bool inBounds(const IntPoint& point) const
-    {
-        return IntRect(IntPoint(), m_size).contains(point);
-    }
-
-    bool inBounds(const IntRect& rect) const
-    {
-        return IntRect(IntPoint(), m_size).contains(rect);
-    }
-
-    uint32_t pixelValue(uint8_t r, uint8_t g, uint8_t b, uint8_t a) const
-    {
-        if (m_premultiplyAlpha && !a)
-            return 0;
-
-        auto result = SRGBA<uint8_t> { r, g, b, a };
-
-        if (m_premultiplyAlpha && a < 255)
-            return PackedColor::ARGB { premultipliedFlooring(result) }.value;
-
-        return PackedColor::ARGB { result }.value;
     }
 
     // m_pixels type should be identical to the one set in ImageBackingStoreCairo.cpp
     RefPtr<FragmentedSharedBuffer::DataSegment> m_pixels;
     std::span<uint32_t> m_pixelsSpan;
     IntSize m_size;
-    IntRect m_frameRect; // This will always just be the entire buffer except for GIF and PNG frames
     bool m_premultiplyAlpha { true };
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_UNCHECKED_SENDABLE;
 
@@ -275,11 +117,6 @@ public:
     static ImageBackingStorePixelOwner create(const IntSize& size, bool premultiplyAlpha)
     {
         return ImageBackingStorePixelOwner { ImageBackingStore::create(size, premultiplyAlpha) };
-    }
-
-    static ImageBackingStorePixelOwner create(const ImageBackingStore& other)
-    {
-        return ImageBackingStorePixelOwner { ImageBackingStore::create(other) };
     }
 
     ImageBackingStorePixelOwner(ImageBackingStorePixelOwner&&);

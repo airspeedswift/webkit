@@ -3,8 +3,6 @@ list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
 )
 
 list(APPEND WebCore_SOURCES
-    platform/image-decoders/ScalableImageDecoder.cpp
-    platform/image-decoders/ScalableImageDecoderFrame.cpp
     platform/image-decoders/SwiftImageDecoder.cpp
 )
 

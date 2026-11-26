@@ -9725,11 +9725,6 @@
 		1C4DB02427339E5E007B0AD1 /* ShouldLocalizeAxisNames.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShouldLocalizeAxisNames.h; sourceTree = "<group>"; };
 		1C4FA5AA297D242000313B3A /* GPUCanvasContextCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = GPUCanvasContextCocoa.mm; sourceTree = "<group>"; };
 		1C4FA5AB297D242000313B3A /* GPUCanvasContextCocoa.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUCanvasContextCocoa.h; sourceTree = "<group>"; };
-		1C5B71712905D07D00973EF5 /* ScalableImageDecoder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ScalableImageDecoder.cpp; sourceTree = "<group>"; };
-		1C5B717D2905D07D00973EF5 /* ScalableImageDecoder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScalableImageDecoder.h; sourceTree = "<group>"; };
-		1C5B718F2905D07D00973EF5 /* ScalableImageDecoderFrame.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ScalableImageDecoderFrame.cpp; sourceTree = "<group>"; };
-		1C5B71932905D07D00973EF5 /* ScalableImageDecoderFrame.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScalableImageDecoderFrame.h; sourceTree = "<group>"; };
-		1C5B71A72905E53000973EF5 /* ImageBackingStoreCG.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ImageBackingStoreCG.cpp; sourceTree = "<group>"; };
 		1C5E1DA626F949B900E07AF1 /* FontPaletteValues.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FontPaletteValues.h; sourceTree = "<group>"; };
 		1C66260E1C6E7CA600AB527C /* FontFace.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FontFace.cpp; sourceTree = "<group>"; };
 		1C66260F1C6E7CA600AB527C /* FontFace.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FontFace.h; sourceTree = "<group>"; };
@@ -27105,10 +27100,6 @@
 		1C5B71702905D07D00973EF5 /* image-decoders */ = {
 			isa = PBXGroup;
 			children = (
-				1C5B71712905D07D00973EF5 /* ScalableImageDecoder.cpp */,
-				1C5B717D2905D07D00973EF5 /* ScalableImageDecoder.h */,
-				1C5B718F2905D07D00973EF5 /* ScalableImageDecoderFrame.cpp */,
-				1C5B71932905D07D00973EF5 /* ScalableImageDecoderFrame.h */,
 			);
 			path = "image-decoders";
 			sourceTree = "<group>";
@@ -37417,7 +37408,6 @@
 				40A482CCC9884347A2C6892F /* GraphicsContextCGCapture.cpp */,
 				61E4B4B41B8AF1D2D989AC54 /* GraphicsContextCGCapture.h */,
 				6E21C6C11126339900A7BE02 /* GraphicsContextGLCG.cpp */,
-				1C5B71A72905E53000973EF5 /* ImageBackingStoreCG.cpp */,
 				72BAC3AC23E1E545008D741C /* ImageBufferCGBackend.cpp */,
 				72BAC3AD23E1E545008D741C /* ImageBufferCGBackend.h */,
 				72BAC3A823E1E543008D741C /* ImageBufferCGBitmapBackend.cpp */,
