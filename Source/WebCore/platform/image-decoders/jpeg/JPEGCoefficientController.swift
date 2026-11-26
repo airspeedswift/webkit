@@ -56,6 +56,8 @@ extension JPEGDecompressor {
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
         let geometry = scanGeometry()
+        // Indexed in a loop below; a local keeps each MCU from copying the whole array out of `geometry`.
+        let geometryComponents = geometry.components
         var buffer = mcuBuffer
         mcuBuffer = []
         // The planes are taken out of the class for the iMCU row, so the IDCT's stores make no exclusivity-checked
@@ -97,7 +99,7 @@ extension JPEGDecompressor {
                     // blocks at the right and bottom edges (but blkn gets incremented past them!).
                     var blkn = 0
                     for scanIndex in 0..<geometry.count {
-                        let component = geometry.components[scanIndex]
+                        let component = geometryComponents[scanIndex]
                         let index = component.index
                         let multiplier = blockMultipliers[index]
                         let planeWidth = widths[index]
@@ -152,6 +154,8 @@ extension JPEGDecompressor {
             return try decompressLossless(encoded)
         }
         let geometry = scanGeometry()
+        let geometryComponents = geometry.components
+        let first = geometryComponents[0]
         // The coefficients are taken out of the class for the iMCU row, so each MCU's decode makes no
         // exclusivity-checked access to them; nothing the entropy decoders call reads `wholeImage`.
         var image = wholeImage
@@ -165,16 +169,31 @@ extension JPEGDecompressor {
                 // Construct list of pointers to DCT blocks belonging to this MCU
                 var offsets = InlineArray<10, Int>(repeating: 0)
                 var blkn = 0
-                for scanIndex in 0..<geometry.count {
-                    let component = geometry.components[scanIndex]
-                    let startColumn = mcuColumn * component.mcuWidth
-                    let base = component.wholeImageBase
-                    let blockWidth = component.wholeImageBlockWidth
-                    for yIndex in 0..<component.mcuHeight {
-                        let blockRow = inputIMCURow * component.vSampFactor + yIndex + yOffset
-                        for xIndex in 0..<component.mcuWidth {
-                            offsets[blkn] = base + (blockRow * blockWidth + startColumn + xIndex) * 64
+                if geometry.count == 1 {
+                    // A one-component scan (every progressive AC scan): a constant index, so nothing is copied
+                    // out of the array.
+                    let startColumn = mcuColumn * first.mcuWidth
+                    for yIndex in 0..<first.mcuHeight {
+                        let blockRow = inputIMCURow * first.vSampFactor + yIndex + yOffset
+                        for xIndex in 0..<first.mcuWidth {
+                            let blockColumn = startColumn + xIndex
+                            let blockIndex = blockRow * first.wholeImageBlockWidth + blockColumn
+                            offsets[blkn] = first.wholeImageBase + blockIndex * 64
                             blkn += 1
+                        }
+                    }
+                } else {
+                    for scanIndex in 0..<geometry.count {
+                        let component = geometryComponents[scanIndex]
+                        let startColumn = mcuColumn * component.mcuWidth
+                        let base = component.wholeImageBase
+                        let blockWidth = component.wholeImageBlockWidth
+                        for yIndex in 0..<component.mcuHeight {
+                            let blockRow = inputIMCURow * component.vSampFactor + yIndex + yOffset
+                            for xIndex in 0..<component.mcuWidth {
+                                offsets[blkn] = base + (blockRow * blockWidth + startColumn + xIndex) * 64
+                                blkn += 1
+                            }
                         }
                     }
                 }
