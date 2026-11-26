@@ -33,8 +33,8 @@
 //    While a reader call runs, the reader is out of the state, in a local.
 //    setFailed() and gifComplete() set flags that are applied when the reader
 //    returns.
-//  * The reader decodes its own data, readerData, so a size decode from setData
-//    decodes the reader's previous data.
+//  * The reader decodes its own data, the first readerDataCount bytes, so a
+//    size decode from setData decodes the reader's previous data.
 //  * Coordinates come from 16-bit GIF fields, so Int arithmetic on them is
 //    exact.
 
@@ -69,8 +69,11 @@ final class GIFImageDecoderState {
     /// (frameComplete) follows a write by initFrameBuffer on the same decoder.
     var currentBufferSawAlpha = false
     var repetitionCount: Int32 = gifRepetitionCountOnce
-    /// The data the reader decodes while there is a reader, and empty otherwise.
-    var readerData: [UInt8] = []
+    /// How many bytes of the decoder's data the reader decodes while there is a
+    /// reader, and 0 otherwise. The data only grows, so these bytes are the
+    /// reader's data: a count shares the decoder's array instead of holding a
+    /// copy that the next append would duplicate.
+    var readerDataCount = 0
     /// The frame rects (xOffset, yOffset, width, height) of the reader's frames
     /// with a defined header, i.e. what initFrameBuffer() reads through
     /// m_reader->frameContext() when it is reached from frameComplete(), where
@@ -771,7 +774,7 @@ extension GIFImageDecoderState {
     /// one, decodes the new data from now on.
     func dataDidChange(_ data: [UInt8]) {
         if reader != nil {
-            readerData = data
+            readerDataCount = data.count
         }
     }
 
@@ -833,14 +836,15 @@ extension GIFImageDecoderState {
         clearDecodedPixelDataIfNeeded(&frames, clearBeforeFrame)
     }
 
-    /// Runs `body` on the reader's data: readerData while there is a reader, and
-    /// the decoder's `data` otherwise. A reader made by the call keeps `data`.
+    /// Runs `body` on the reader's data: the first readerDataCount bytes of
+    /// `data` while there is a reader, and all of `data` otherwise. A reader
+    /// made by the call keeps all of `data`.
     private func withReaderData<Result>(_ data: [UInt8], _ body: (Span<UInt8>) -> Result) -> Result {
-        let decodedData = reader != nil ? readerData : data
+        let decodedCount = reader != nil ? min(readerDataCount, data.count) : data.count
         colorTableKey = nil
         rowFrameIndex = -1
-        let result = body(decodedData.span)
-        readerData = reader != nil ? decodedData : []
+        let result = body(data.span.extracting(0..<decodedCount))
+        readerDataCount = reader != nil ? decodedCount : 0
         return result
     }
 }

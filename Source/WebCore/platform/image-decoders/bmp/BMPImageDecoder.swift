@@ -37,9 +37,9 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 //
 // The reader is taken out of the decoder's state while it runs and put back
 // only if the decoder has not failed, so setFailed() never destroys a running
-// reader. The reader decodes readerData, which setData updates after
-// the frame cache takes the data, so the tryDecodeSize() call inside setData
-// decodes the previous data.
+// reader. The reader decodes the first readerDataCount bytes of the data,
+// which setData updates after the frame cache takes the data, so the
+// tryDecodeSize() call inside setData decodes the previous data.
 
 // MARK: - The frame cache a BMPImageReader decodes into
 
@@ -140,8 +140,11 @@ final class BMPImageDecoderState {
     /// reader tracks the rest).
     var decodedOffset = 0
     var reader: BMPImageReader?
-    /// The data the reader decodes while there is a reader, and empty otherwise.
-    var readerData: [UInt8] = []
+    /// How many bytes of the decoder's data the reader decodes while there is a
+    /// reader, and 0 otherwise. The data only grows, so these bytes are the
+    /// reader's data: a count shares the decoder's array instead of holding a
+    /// copy that the next append would duplicate.
+    var readerDataCount = 0
     let premultiplyAlpha: Bool
 
     init(premultiplyAlpha: Bool) {
@@ -221,7 +224,7 @@ extension BMPImageDecoderState {
     /// one, decodes the new data from now on.
     func dataDidChange(_ data: [UInt8]) {
         if reader != nil {
-            readerData = data
+            readerDataCount = data.count
         }
     }
 
@@ -249,11 +252,12 @@ extension BMPImageDecoderState {
         return true
     }
 
-    /// Runs `body` on the reader's data: readerData while there is a reader, and
-    /// the decoder's `data` otherwise. A reader made by the call keeps `data`.
+    /// Runs `body` on the reader's data: the first readerDataCount bytes of
+    /// `data` while there is a reader, and all of `data` otherwise. A reader
+    /// made by the call keeps all of `data`.
     private func withReaderData(_ data: [UInt8], _ body: (Span<UInt8>) -> Void) {
-        let decodedData = reader != nil ? readerData : data
-        body(decodedData.span)
-        readerData = reader != nil ? decodedData : []
+        let decodedCount = reader != nil ? min(readerDataCount, data.count) : data.count
+        body(data.span.extracting(0..<decodedCount))
+        readerDataCount = reader != nil ? decodedCount : 0
     }
 }
