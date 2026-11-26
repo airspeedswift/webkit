@@ -1144,7 +1144,7 @@ webkit_target_add_swift_options(WebKit
 webkit_target_add_swift_options(WebKit "-driver-batch-count 4")
 # Lets WebKit's Swift implement members of C++ classes with @cxx @implementation.
 webkit_target_add_swift_options(WebKit "-enable-experimental-feature CxxImplementation")
-webkit_target_add_swift_options(WebKit "-Werror SendableClosureCaptures")
+webkit_target_add_swift_options(WebKit "-warnings-as-errors -Wwarning DeprecatedDeclaration -Werror SendableClosureCaptures")
 
 if (WebKit_PUBLIC_FRAMEWORK_HEADERS)
     WEBKIT_COPY_FILES(WebKit_CopyHeaders
