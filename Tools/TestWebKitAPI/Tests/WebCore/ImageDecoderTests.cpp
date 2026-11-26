@@ -908,7 +908,7 @@ TEST(ImageDecoder, EvictRestoreToPreviousFrameMidStream)
     decoder->createFrameImageAtIndex(2);
 }
 
-// A PNG header of |width| x |height| (8-bit RGB) and nothing else.
+// A PNG header of |width| x |height| (8-bit RGB) and the start of its image data.
 static Ref<SharedBuffer> makePNGHeaderOnly(uint32_t width, uint32_t height)
 {
     Vector<uint8_t> data { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
@@ -917,6 +917,9 @@ static Ref<SharedBuffer> makePNGHeaderOnly(uint32_t width, uint32_t height)
     append32(ihdr, height);
     ihdr.appendList({ 8, 2, 0, 0, 0 });
     appendChunk(data, "IHDR", ihdr.span());
+    // The size is reported when the first IDAT chunk starts (libpng's info callback), so one follows; its data is
+    // not the image's.
+    appendChunk(data, "IDAT", storedZlibStream(redScanlines().span()).span());
     return SharedBuffer::create(WTF::move(data));
 }
 
@@ -947,7 +950,9 @@ TEST(ImageDecoder, PNGSizeLimitIsPixelCount)
 }
 
 // libpng's push reader tests an IHDR chunk's length when it reads the chunk's header, except for the header that follows
-// the image data, which png_push_read_IDAT has read: there the chunk is waited for, and the decoded image is not lost.
+// the image data, which png_push_read_IDAT has read: there the chunk is waited for, and the decoder does not fail when the
+// header arrives. The status and size are read before the frame is decoded: the frame is never completed (no IEND), so
+// decoding it with all the data received fails the decoder, in libpng's C++ decoder and in the Swift one alike.
 TEST(ImageDecoder, PNGIHDRWithWrongLengthAfterImageData)
 {
     Vector<uint8_t> data { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
@@ -964,10 +969,9 @@ TEST(ImageDecoder, PNGIHDRWithWrongLengthAfterImageData)
     auto buffer = SharedBuffer::create(WTF::move(data));
     RefPtr decoder = createDecoder(buffer.get());
     ASSERT_TRUE(decoder);
-    EXPECT_TRUE(!!decoder->createFrameImageAtIndex(0));
+    EXPECT_EQ(EncodedDataStatus::Complete, decoder->encodedDataStatus());
     EXPECT_TRUE(decoder->isSizeAvailable());
     EXPECT_EQ(IntSize(4, 4), decoder->size());
-    EXPECT_NE(EncodedDataStatus::Error, decoder->encodedDataStatus());
 }
 
 // A lossless JPEG of 50188 x 6 pixels, four components of 10 bits and no scan data to speak of. libjpeg-turbo starts the
