@@ -323,8 +323,9 @@ struct JPEGOutputComponent {
     var method = JPEGUpsample.fullSize
 }
 
-/// The components `readScanline` upsamples (at most MAX_COMPONENTS).
+/// The components `readScanline` upsamples: one, three or four, as `masterSelection` accepts only the colour spaces
+/// of those counts.
 struct JPEGOutputGeometry {
     var count = 0
-    var components = InlineArray<10, JPEGOutputComponent>(repeating: JPEGOutputComponent())
+    var components = InlineArray<4, JPEGOutputComponent>(repeating: JPEGOutputComponent())
 }
