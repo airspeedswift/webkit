@@ -265,6 +265,9 @@ final class JPEGDecompressor {
     var smoothing = false
     var coefBitsLatch: [Int] = []
 
+    /// The offsets of the MCU's blocks in `mcuBuffer`.
+    lazy var mcuBufferOffsets: [Int] = (0..<10).map { $0 * 64 }
+
     // MARK: IDCT and sample planes
 
     /// The ISLOW multiplier tables, per component, as `ISLOW_MULT_TYPE` (short).
@@ -278,4 +281,7 @@ final class JPEGDecompressor {
     var outputScanNumber = 0
     var needContextRows = false
     var upsampleMethods: [JPEGUpsample] = []
-    var masterInitialized = false}
+    var masterInitialized = false
+    /// The colour converter's upsampled rows, per component.
+    var componentRows: [[Int]] = []
+}

@@ -42,8 +42,6 @@ extension JPEGDecompressor {
         return true
     }
 
-    var componentRows: [[Int]] = []
-
     /// The colour converter for out_color_space JCS_EXT_BGRA or JCS_CMYK.
     func colorConvert(_ y: Int, _ output: inout [UInt8]) {
         if componentRows.count != components.count {

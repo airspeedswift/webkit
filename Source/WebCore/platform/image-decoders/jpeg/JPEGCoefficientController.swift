@@ -28,9 +28,6 @@ extension JPEGDecompressor {
         mcuVerticalOffset = 0
     }
 
-    /// The offsets of the MCU's blocks in `mcuBuffer`.
-    lazy var mcuBufferOffsets: [Int] = (0..<10).map { $0 * 64 }
-
     /// decompress_onepass: decompress and return some data in the single-pass case. Puts one iMCU row of
     /// samples into the planes.
     func decompressOnePass() throws(JPEGStop) {
