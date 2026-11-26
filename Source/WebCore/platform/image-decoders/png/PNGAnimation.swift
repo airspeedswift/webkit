@@ -404,11 +404,15 @@ extension PNGImageDecoderState {
         let pass = frameReader.transformedRowPass
         let increment = header.interlaced && pass < 6 ? PNGAdam7.increment[pass] : 1
         let start = header.interlaced && pass < 6 ? PNGAdam7.start[pass] : 0
-        for x in 0..<header.width where x % increment >= start {
-            for channel in 0..<channels {
-                interlaceBuffer[rowStart + x * channels + channel] = row[x * channels + channel]
-            }
+        var buffer: [UInt8] = []
+        swap(&buffer, &interlaceBuffer)
+        do {
+            var destination = buffer.mutableSpan
+            Self.combineRow(
+                row.span, into: &destination, at: rowStart, width: header.width, channels: channels,
+                increment: increment, start: start)
         }
+        interlaceBuffer = buffer
     }
 
     /// initFrameBuffer: false when the image fails.

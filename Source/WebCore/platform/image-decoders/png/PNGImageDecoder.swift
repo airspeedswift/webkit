@@ -317,6 +317,23 @@ final class PNGImageDecoderState {
         return true
     }
 
+    /// The columns `x` of `0..<width` with `x % increment >= start`, copied from `row` to `buffer` at `rowStart`:
+    /// the run of columns from `start` to the end of each block of `increment` columns.
+    static func combineRow(
+        _ row: Span<UInt8>, into buffer: inout MutableSpan<UInt8>, at rowStart: Int, width: Int, channels: Int,
+        increment: Int, start: Int
+    ) {
+        for blockStart in stride(from: 0, to: width, by: increment) {
+            let first = (blockStart + start) * channels
+            let end = min(blockStart + increment, width) * channels
+            var index = first
+            while index < end {
+                buffer[rowStart + index] = row[index]
+                index += 1
+            }
+        }
+    }
+
     func rowAvailable(
         _ frames: inout ImageDecoderFrameCache, _ reader: PNGImageReader, _ rowIndex: Int
     ) -> PNGImageReaderReply {
@@ -349,11 +366,15 @@ final class PNGImageDecoderState {
             let pass = reader.transformedRowPass
             let increment = pass < 6 ? PNGAdam7.increment[pass] : 1
             let start = pass < 6 ? PNGAdam7.start[pass] : 0
-            for x in 0..<width where x % increment >= start {
-                for channel in 0..<channels {
-                    interlaceBuffer[rowStart + x * channels + channel] = row[x * channels + channel]
-                }
+            var buffer: [UInt8] = []
+            swap(&buffer, &interlaceBuffer)
+            do {
+                var destination = buffer.mutableSpan
+                Self.combineRow(
+                    row.span, into: &destination, at: rowStart, width: width, channels: channels,
+                    increment: increment, start: start)
             }
+            interlaceBuffer = buffer
         }
 
         // Write the decoded row pixels to the frame buffer.
