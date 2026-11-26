@@ -296,18 +296,20 @@ extension JPEGDecompressor {
                 s = reader.decode(acTable, bytes)
                 let r = s >> 4
                 s &= 15
+                // k < 64 and r < 16 here, and offset is a block start in the MCU buffer, so none of the index
+                // arithmetic can overflow.
                 if s != 0 {
-                    k += r
+                    k &+= r
                     reader.fill(bytes)
                     s = Self.huffExtend(reader.getBits(s), s)
-                    coefficients[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
+                    coefficients[offset &+ jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
                 } else {
                     if r != 15 {
                         break
                     }
-                    k += 15
+                    k &+= 15
                 }
-                k += 1
+                k &+= 1
             }
         }
         if reader.sawMarker {
@@ -428,6 +430,28 @@ struct JPEGFastBitReader {
     mutating func fill(_ bytes: Span<UInt8>) {
         if bits <= 16 {
             let count = bytes.count
+            // Six bytes read at most cursor + 12 (each step reads two and moves at most two), so with more than 12
+            // bytes left no read needs the end-of-data test.
+            if count - cursor > 12 {
+                for _ in 0..<6 {
+                    let c0 = Int(bytes[cursor])
+                    let c1 = Int(bytes[cursor &+ 1])
+                    // cursor + 12 < count throughout, so the cursor arithmetic cannot overflow.
+                    cursor &+= 1
+                    buffer = buffer &<< 8 | UInt64(c0)
+                    // bits <= 16 + 48, so this cannot overflow.
+                    bits &+= 8
+                    if c0 == 0xFF {
+                        cursor &+= 1
+                        if c1 != 0 {
+                            sawMarker = true
+                            cursor &-= 2
+                            buffer &= ~0xFF
+                        }
+                    }
+                }
+                return
+            }
             for _ in 0..<6 {
                 let c0 = cursor < count ? Int(bytes[cursor]) : 0
                 let c1 = cursor + 1 < count ? Int(bytes[cursor + 1]) : 0
@@ -448,20 +472,25 @@ struct JPEGFastBitReader {
 
     @inline(always)
     mutating func getBits(_ n: Int) -> Int {
-        bits -= n
-        return Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << n) - 1)
+        // n <= 16 and a fill left more than 16 bits, so bits stays in 0..<64: the masked shifts are the plain ones.
+        bits &-= n
+        return Int(truncatingIfNeeded: buffer &>> UInt64(truncatingIfNeeded: bits)) & ((1 &<< n) &- 1)
     }
 
     @inline(always)
     mutating func decode(_ table: borrowing JPEGDerivedHuffmanTable, _ bytes: Span<UInt8>) -> Int {
         let lookahead = JPEGDerivedHuffmanTable.lookahead
         fill(bytes)
-        let entry = table.lookup(Int(truncatingIfNeeded: buffer >> UInt64(bits - lookahead)) & ((1 << lookahead) - 1))
+        // After the fill bits is in 17...64 and nb <= 17, so every shift below is under 64 and the masked shifts
+        // are the plain ones; no sum or difference can overflow.
+        let entry = table.lookup(
+            Int(truncatingIfNeeded: buffer &>> UInt64(truncatingIfNeeded: bits &- lookahead))
+                & ((1 &<< lookahead) &- 1))
         var nb = entry >> lookahead
-        bits -= nb
-        var s = entry & ((1 << lookahead) - 1)
+        bits &-= nb
+        var s = entry & ((1 &<< lookahead) &- 1)
         if nb > lookahead {
-            s = Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << nb) - 1)
+            s = Int(truncatingIfNeeded: buffer &>> UInt64(truncatingIfNeeded: bits)) & ((1 &<< nb) &- 1)
             while s > table.maxCode(nb) {
                 s <<= 1
                 s |= getBits(1)
