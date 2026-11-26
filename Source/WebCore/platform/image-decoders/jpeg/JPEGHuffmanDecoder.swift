@@ -187,39 +187,65 @@ extension JPEGDecompressor {
         var bits: Int
     }
 
+    // CHECK_BIT_BUFFER, GET_BITS and HUFF_DECODE's common case are macros in the C, expanded in the callers' loops;
+    // here they are inlined (with the buffer refill and jpeg_huff_decode out of line), so the progressive AC
+    // loops and the slow sequential loop keep the bit state in registers.
+
+    @inline(always)
     func checkBitBuffer(_ state: inout BitState, _ nbits: Int) throws(JPEGStop) {
         if state.bits < nbits {
             try fillBitBuffer(&state.cursor, &state.buffer, &state.bits, nbits)
         }
     }
 
+    @inline(always)
     func getBits(_ state: inout BitState, _ nbits: Int) -> Int {
         state.bits -= nbits
         return Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits)) & ((1 << nbits) - 1)
     }
 
-    /// HUFF_DECODE, with jpeg_huff_decode as its slow path.
+    /// HUFF_DECODE: the lookahead table when the buffer holds `lookahead` bits and the code is that short;
+    /// otherwise the refill or jpeg_huff_decode, out of line.
+    @inline(always)
     func huffDecode(_ state: inout BitState, _ table: borrowing JPEGDerivedHuffmanTable) throws(JPEGStop) -> Int {
         let lookahead = JPEGDerivedHuffmanTable.lookahead
-        var nb = 0
-        var useSlow = false
+        guard state.bits >= lookahead else {
+            return try huffDecodeAfterFill(&state, table)
+        }
+        let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
+        let entry = table.lookup(look)
+        let nb = entry >> lookahead
+        if nb <= lookahead {
+            state.bits -= nb
+            return entry & ((1 << lookahead) - 1)
+        }
+        return try huffDecodeSlow(&state, table, nb)
+    }
+
+    /// HUFF_DECODE when the buffer holds fewer than `lookahead` bits: refill, then the lookahead table, or
+    /// jpeg_huff_decode from one bit if the refill stopped short (at a marker or the end of the data).
+    func huffDecodeAfterFill(_ state: inout BitState, _ table: borrowing JPEGDerivedHuffmanTable) throws(JPEGStop) -> Int {
+        let lookahead = JPEGDerivedHuffmanTable.lookahead
+        try fillBitBuffer(&state.cursor, &state.buffer, &state.bits, 0)
         if state.bits < lookahead {
-            try fillBitBuffer(&state.cursor, &state.buffer, &state.bits, 0)
-            if state.bits < lookahead {
-                nb = 1
-                useSlow = true
-            }
+            return try huffDecodeSlow(&state, table, 1)
         }
-        if !useSlow {
-            let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
-            let entry = table.lookup(look)
-            nb = entry >> lookahead
-            if nb <= lookahead {
-                state.bits -= nb
-                return entry & ((1 << lookahead) - 1)
-            }
+        let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
+        let entry = table.lookup(look)
+        let nb = entry >> lookahead
+        if nb <= lookahead {
+            state.bits -= nb
+            return entry & ((1 << lookahead) - 1)
         }
-        // jpeg_huff_decode: out-of-line case for Huffman code fetching.
+        return try huffDecodeSlow(&state, table, nb)
+    }
+
+    /// jpeg_huff_decode: out-of-line case for Huffman code fetching, from the first `nb` bits of the code.
+    func huffDecodeSlow(
+        _ state: inout BitState,
+        _ table: borrowing JPEGDerivedHuffmanTable,
+        _ nb: Int
+    ) throws(JPEGStop) -> Int {
         var l = nb
         try checkBitBuffer(&state, l)
         var code = getBits(&state, l)
