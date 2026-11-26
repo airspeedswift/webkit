@@ -1,0 +1,350 @@
+// Copyright (C) 2006 Apple Inc. All rights reserved.
+// Copyright (C) 2007-2009 Torch Mobile, Inc.
+// Copyright (C) Research In Motion Limited 2009-2010. All rights reserved.
+//
+// Portions are Copyright (C) 2001 mozilla.org
+//
+// Other contributors:
+//   Stuart Parmenter <stuart@mozilla.com>
+//   Max Stepin <maxstepin@gmail.com>
+//
+// This library is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public
+// License along with this library; if not, write to the Free Software
+// Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+//
+// Alternatively, the contents of this file may be used under the terms
+// of either the Mozilla Public License Version 1.1, found at
+// http://www.mozilla.org/MPL/ (the "MPL") or the GNU General Public
+// License Version 2.0, found at http://www.fsf.org/copyleft/gpl.html
+// (the "GPL"), in which case the provisions of the MPL or the GPL are
+// applicable instead of those above.  If you wish to allow use of your
+// version of this file only under the terms of one of those two
+// licenses (the MPL or the GPL) and not to allow others to use your
+// version of this file under the LGPL, indicate your decision by
+// deletingthe provisions above and replace them with the notice and
+// other provisions required by the MPL or the GPL, as the case may be.
+// If you do not delete the provisions above, a recipient may use your
+// version of this file under any of the LGPL, the MPL or the GPL.
+
+// The row pipeline of the PNG reader: inflating the image data, unfiltering and transforming rows.
+
+internal import WebCoreImageCodecLibraries
+
+extension PNGImageReader {
+    /// png_process_IDAT_data.
+    func inflateImageData(_ input: Span<UInt8>, _ handle: (PNGImageReaderEvent) -> PNGImageReaderReply) -> Bool {
+        guard let header, var stream = inflater.take() else {
+            return false
+        }
+        let result = inflateImageData(header, &stream, input, handle)
+        inflater = consume stream
+        return result
+    }
+
+    func inflateImageData(
+        _ header: PNGImageHeader, _ stream: inout Inflater, _ input: Span<UInt8>,
+        _ handle: (PNGImageReaderEvent) -> PNGImageReaderReply
+    ) -> Bool {
+        var used = 0
+        while used < input.count && !streamEnded {
+            let rowLength = header.rowBytes(width: passWidth) + 1
+            var buffer = rowBuffer.mutableSpan
+            var target = buffer._mutatingExtracting(rowFill..<rowLength)
+            let result = stream.inflate(from: input.extracting(used..<input.count), into: &target, flush: .sync)
+            used += result.bytesRead
+            if result.status != .ok && result.status != .streamEnd {
+                streamEnded = true
+                // After the last row this is "Truncated compressed data"; before it a data error is benign and
+                // any other error fails the image.
+                return rowsAreDone || result.status == .dataError
+            }
+            if result.bytesWritten > 0 || rowFill > 0 {
+                if rowsAreDone {
+                    // "Extra compressed data".
+                    streamEnded = true
+                    return true
+                }
+            }
+            rowFill += result.bytesWritten
+            if rowFill == rowLength {
+                rowFill = 0
+                if !processRow(header, handle) {
+                    return false
+                }
+            }
+            if result.status == .streamEnd {
+                streamEnded = true
+            }
+        }
+        return true
+    }
+
+    /// png_push_process_row.
+    func processRow(_ header: PNGImageHeader, _ handle: (PNGImageReaderEvent) -> PNGImageReaderReply) -> Bool {
+        let rowBytes = header.rowBytes(width: passWidth)
+        let filter = rowBuffer[0]
+        if filter > 0 {
+            guard filter < 5 else {
+                return false
+            }
+            unfilter(filter, rowBytes, header.filterDistance)
+        }
+        for index in 0...rowBytes {
+            previousRow[index] = rowBuffer[index]
+        }
+        transform(header)
+        transformedRowPass = pass
+
+        guard header.interlaced else {
+            return push(handle, row: true)
+        }
+        // The push patterns of png_push_process_row, kept exactly: which image row each pass's row is reported for.
+        switch pass {
+        case 0:
+            for _ in 0..<8 where pass == 0 {
+                guard push(handle, row: true) else { return false }
+            }
+            if pass == 2 {
+                for _ in 0..<4 where pass == 2 {
+                    guard push(handle, row: false) else { return false }
+                }
+            }
+            if pass == 4 && header.height <= 4 {
+                for _ in 0..<2 where pass == 4 {
+                    guard push(handle, row: false) else { return false }
+                }
+            }
+            if pass == 6 && header.height <= 4 {
+                guard push(handle, row: false) else { return false }
+            }
+        case 1:
+            for _ in 0..<8 where pass == 1 {
+                guard push(handle, row: true) else { return false }
+            }
+            if pass == 2 {
+                for _ in 0..<4 where pass == 2 {
+                    guard push(handle, row: false) else { return false }
+                }
+            }
+        case 2:
+            for _ in 0..<4 where pass == 2 {
+                guard push(handle, row: true) else { return false }
+            }
+            for _ in 0..<4 where pass == 2 {
+                guard push(handle, row: false) else { return false }
+            }
+            if pass == 4 {
+                for _ in 0..<2 where pass == 4 {
+                    guard push(handle, row: false) else { return false }
+                }
+            }
+        case 3:
+            for _ in 0..<4 where pass == 3 {
+                guard push(handle, row: true) else { return false }
+            }
+            if pass == 4 {
+                for _ in 0..<2 where pass == 4 {
+                    guard push(handle, row: false) else { return false }
+                }
+            }
+        case 4:
+            for _ in 0..<2 where pass == 4 {
+                guard push(handle, row: true) else { return false }
+            }
+            for _ in 0..<2 where pass == 4 {
+                guard push(handle, row: false) else { return false }
+            }
+            if pass == 6 {
+                guard push(handle, row: false) else { return false }
+            }
+        case 5:
+            for _ in 0..<2 where pass == 5 {
+                guard push(handle, row: true) else { return false }
+            }
+            if pass == 6 {
+                guard push(handle, row: false) else { return false }
+            }
+        default:
+            guard push(handle, row: true) else { return false }
+            if pass == 6 {
+                guard push(handle, row: false) else { return false }
+            }
+        }
+        return true
+    }
+
+    /// png_push_have_row and png_read_push_finish_row.
+    func push(_ handle: (PNGImageReaderEvent) -> PNGImageReaderReply, row: Bool) -> Bool {
+        guard let header else {
+            return false
+        }
+        if row {
+            switch handle(.row(index: rowNumber)) {
+            case .proceed, .pause:
+                break
+            case .fail:
+                return false
+            }
+        }
+        rowNumber += 1
+        if rowNumber < header.height || !header.interlaced {
+            return true
+        }
+        rowNumber = 0
+        for index in previousRow.indices {
+            previousRow[index] = 0
+        }
+        // With interlace handling every pass has a row for each image row, so the loop libpng has here ends after
+        // its first pass.
+        pass += 1
+        if (pass == 1 && header.width < 5) || (pass == 3 && header.width < 3) || (pass == 5 && header.width < 2) {
+            pass += 1
+        }
+        if pass > 7 {
+            pass -= 1
+        }
+        if pass < 7 {
+            passWidth = (header.width + PNGAdam7.increment[pass] - 1 - PNGAdam7.start[pass]) / PNGAdam7.increment[pass]
+        }
+        return true
+    }
+
+    /// png_read_filter_row: sub, up, average and Paeth.
+    func unfilter(_ filter: UInt8, _ rowBytes: Int, _ distance: Int) {
+        switch filter {
+        case 1:
+            if rowBytes > distance {
+                for index in (1 + distance)...rowBytes {
+                    rowBuffer[index] &+= rowBuffer[index - distance]
+                }
+            }
+        case 2:
+            if rowBytes > 0 {
+                for index in 1...rowBytes {
+                    rowBuffer[index] &+= previousRow[index]
+                }
+            }
+        case 3:
+            if rowBytes > 0 {
+                for index in 1...rowBytes {
+                    let left = index > distance ? Int(rowBuffer[index - distance]) : 0
+                    rowBuffer[index] &+= UInt8((left + Int(previousRow[index])) >> 1)
+                }
+            }
+        default:
+            if rowBytes > 0 {
+                for index in 1...rowBytes {
+                    let a = index > distance ? Int(rowBuffer[index - distance]) : 0
+                    let b = Int(previousRow[index])
+                    let c = index > distance ? Int(previousRow[index - distance]) : 0
+                    let p = a + b - c
+                    let pa = abs(p - a)
+                    let pb = abs(p - b)
+                    let pc = abs(p - c)
+                    let predictor = pa <= pb && pa <= pc ? a : (pb <= pc ? b : c)
+                    rowBuffer[index] &+= UInt8(predictor)
+                }
+            }
+        }
+    }
+
+    /// The sample of channel `channel` of pixel `x` at the file's bit depth (16-bit samples whole).
+    func sample(_ header: PNGImageHeader, _ x: Int, _ channel: Int) -> Int {
+        let depth = header.bitDepth
+        if depth == 16 {
+            let offset = 1 + 2 * (x * header.channels + channel)
+            return Int(rowBuffer[offset]) << 8 | Int(rowBuffer[offset + 1])
+        }
+        if depth == 8 {
+            return Int(rowBuffer[1 + x * header.channels + channel])
+        }
+        let bit = x * depth
+        let byte = Int(rowBuffer[1 + bit / 8])
+        return (byte >> (8 - depth - bit % 8)) & ((1 << depth) - 1)
+    }
+
+    /// png_do_read_transformations for the C++'s transforms, then png_do_read_interlace.
+    func transform(_ header: PNGImageHeader) {
+        let channels = outputChannels
+        let depth = header.bitDepth
+        let increment = header.interlaced && pass < 6 ? PNGAdam7.increment[pass] : 1
+        for x in 0..<passWidth {
+            var red = 0
+            var green = 0
+            var blue = 0
+            var alpha = 255
+            switch header.colorType {
+            case PNGImageHeader.colorTypePalette:
+                let index = sample(header, x, 0)
+                red = Int(palette[3 * index])
+                green = Int(palette[3 * index + 1])
+                blue = Int(palette[3 * index + 2])
+                alpha = index < transparencyCount ? Int(transparencyAlpha[index]) : 255
+            case PNGImageHeader.colorTypeGray, PNGImageHeader.colorTypeGrayAlpha:
+                let gray = sample(header, x, 0)
+                if header.colorType == PNGImageHeader.colorTypeGrayAlpha {
+                    alpha = sample(header, x, 1)
+                } else if hasTransparency {
+                    let mask = depth == 16 ? 0xffff : (1 << depth) - 1
+                    alpha = gray == Int(transparentGray) & mask ? 0 : (depth == 16 ? 0xffff : 255)
+                }
+                let expanded = depth == 1 ? gray * 0xff : (depth == 2 ? gray * 0x55 : (depth == 4 ? gray * 0x11 : gray))
+                red = expanded
+                green = expanded
+                blue = expanded
+            default:
+                red = sample(header, x, 0)
+                green = sample(header, x, 1)
+                blue = sample(header, x, 2)
+                if header.colorType == PNGImageHeader.colorTypeRGBAlpha {
+                    alpha = sample(header, x, 3)
+                } else if hasTransparency {
+                    let mask = depth == 16 ? 0xffff : 0xff
+                    let transparent =
+                        red == Int(transparentRed) & mask && green == Int(transparentGreen) & mask
+                        && blue == Int(transparentBlue) & mask
+                    alpha = transparent ? 0 : (depth == 16 ? 0xffff : 255)
+                }
+            }
+            if depth == 16 {
+                if let gamma16Table {
+                    red = Int(gamma16Table[red >> gammaShift])
+                    green = Int(gamma16Table[green >> gammaShift])
+                    blue = Int(gamma16Table[blue >> gammaShift])
+                } else {
+                    red >>= 8
+                    green >>= 8
+                    blue >>= 8
+                }
+                alpha = header.colorType & 4 != 0 || hasTransparency ? alpha >> 8 : 255
+            } else if let gammaTable {
+                red = Int(gammaTable[red])
+                green = Int(gammaTable[green])
+                blue = Int(gammaTable[blue])
+            }
+            for repeatIndex in 0..<increment {
+                let column = x * increment + repeatIndex
+                guard column < header.width else {
+                    break
+                }
+                let offset = column * channels
+                transformedRow[offset] = UInt8(red)
+                transformedRow[offset + 1] = UInt8(green)
+                transformedRow[offset + 2] = UInt8(blue)
+                if channels == 4 {
+                    transformedRow[offset + 3] = UInt8(alpha)
+                }
+            }
+        }
+    }
+}

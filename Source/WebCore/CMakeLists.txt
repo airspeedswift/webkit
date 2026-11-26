@@ -4771,8 +4771,13 @@ else ()
         ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGStandardHuffmanTables.swift
         ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGUpsampling.swift
         ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGImageDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGAnimation.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGChunkHandlers.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGGamma.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGICCProfile.swift
         ${WEBCORE_DIR}/platform/image-decoders/png/PNGImageDecoder.swift
         ${WEBCORE_DIR}/platform/image-decoders/png/PNGImageReader.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGRowTransform.swift
         ${WEBCORE_DIR}/platform/image-decoders/webp/WEBPImageDecoder.swift
     )
     if (USE_JPEGXL)
