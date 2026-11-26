@@ -28,21 +28,44 @@ extension JPEGDecompressor {
         mcuVerticalOffset = 0
     }
 
+    /// The per-scan values of the scan's components that the MCU loops read.
+    func scanGeometry() -> JPEGScanGeometry {
+        var geometry = JPEGScanGeometry()
+        geometry.count = scanComponents.count
+        for scanIndex in 0..<geometry.count {
+            let index = scanComponents[scanIndex]
+            let component = components[index]
+            geometry.components[scanIndex] = JPEGScanComponentGeometry(
+                index: index, mcuWidth: component.mcuWidth, mcuHeight: component.mcuHeight,
+                lastColumnWidth: component.lastColumnWidth, lastRowHeight: component.lastRowHeight,
+                vSampFactor: component.vSampFactor,
+                wholeImageBase: bufferedImage && !lossless ? wholeImageBase[index] : 0,
+                wholeImageBlockWidth: bufferedImage && !lossless ? wholeImageBlockWidth[index] : 0)
+        }
+        return geometry
+    }
+
     /// decompress_onepass: decompress and return some data in the single-pass case. Puts one iMCU row of
     /// samples into the planes.
     func decompressOnePass() throws(JPEGStop) {
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
+        let geometry = scanGeometry()
+        let blockCount = blocksInMCU * 64
+        var buffer = mcuBuffer
+        mcuBuffer = []
+        defer {
+            mcuBuffer = buffer
+        }
         // Loop to process as much as one whole iMCU row
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             for mcuColumn in mcuCounter...lastMCUColumn {
                 // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed.
-                var buffer = mcuBuffer.mutableSpan
-                for index in 0..<(blocksInMCU * 64) {
+                for index in 0..<blockCount {
                     buffer[index] = 0
                 }
                 do {
-                    try decodeMCU(&mcuBuffer, mcuBufferOffsets)
+                    try decodeMCU(&buffer, mcuBufferOffsets)
                 } catch .suspend {
                     // Suspension forced; update state counters and exit
                     mcuVerticalOffset = yOffset
@@ -52,8 +75,9 @@ extension JPEGDecompressor {
                 // Determine where data should go in output_buf and do the IDCT thing. We skip dummy
                 // blocks at the right and bottom edges (but blkn gets incremented past them!).
                 var blkn = 0
-                for index in scanComponents {
-                    let component = components[index]
+                for scanIndex in 0..<geometry.count {
+                    let component = geometry.components[scanIndex]
+                    let index = component.index
                     let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
                     let startColumn = mcuColumn * component.mcuWidth * 8
                     var outputRow = (inputIMCURow * component.vSampFactor + yOffset) * 8
@@ -61,7 +85,7 @@ extension JPEGDecompressor {
                         if inputIMCURow < lastIMCURow || yOffset + yIndex < component.lastRowHeight {
                             var outputColumn = startColumn
                             for xIndex in 0..<usefulWidth {
-                                inverseDCT(index, mcuBuffer, (blkn + xIndex) * 64, outputRow, outputColumn)
+                                inverseDCT(index, buffer, (blkn + xIndex) * 64, outputRow, outputColumn)
                                 outputColumn += 8
                             }
                         }
@@ -95,17 +119,18 @@ extension JPEGDecompressor {
         if lossless {
             return try decompressLossless()
         }
+        let geometry = scanGeometry()
         // Loop to process one whole iMCU row
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             for mcuColumn in mcuCounter..<mcusPerRow {
                 // Construct list of pointers to DCT blocks belonging to this MCU
                 var offsets = InlineArray<10, Int>(repeating: 0)
                 var blkn = 0
-                for index in scanComponents {
-                    let component = components[index]
+                for scanIndex in 0..<geometry.count {
+                    let component = geometry.components[scanIndex]
                     let startColumn = mcuColumn * component.mcuWidth
-                    let base = wholeImageBase[index]
-                    let blockWidth = wholeImageBlockWidth[index]
+                    let base = component.wholeImageBase
+                    let blockWidth = component.wholeImageBlockWidth
                     for yIndex in 0..<component.mcuHeight {
                         let blockRow = inputIMCURow * component.vSampFactor + yIndex + yOffset
                         for xIndex in 0..<component.mcuWidth {
@@ -179,4 +204,25 @@ extension JPEGDecompressor {
         }
         outputIMCURow += 1
     }
+}
+
+/// The values of one scan component that the coefficient controller's MCU loops read.
+struct JPEGScanComponentGeometry {
+    /// The component's index in `components`.
+    var index = 0
+    var mcuWidth = 0
+    var mcuHeight = 0
+    var lastColumnWidth = 0
+    var lastRowHeight = 0
+    var vSampFactor = 0
+    /// Where the component's blocks start in the whole-image coefficients, and their padded width in blocks
+    /// (buffered-image mode only).
+    var wholeImageBase = 0
+    var wholeImageBlockWidth = 0
+}
+
+/// The components of a scan (at most MAX_COMPS_IN_SCAN) as the MCU loops read them.
+struct JPEGScanGeometry {
+    var count = 0
+    var components = InlineArray<4, JPEGScanComponentGeometry>(repeating: JPEGScanComponentGeometry())
 }
