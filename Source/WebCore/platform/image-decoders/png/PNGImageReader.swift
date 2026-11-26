@@ -123,7 +123,7 @@ enum PNGImageReaderResult {
     case failed
 }
 
-/// What libpng's progressive reader does for the C++ (count-png.md), without libpng.
+/// What libpng's progressive reader does without libpng.
 ///
 /// The chunks are read from `position` on: a chunk other than IDAT once its data and CRC are all there, IDAT data as
 /// it arrives. Rows are unfiltered, transformed to 8-bit RGB or RGBA as the C++'s transforms ask, and reported with

@@ -1,0 +1,439 @@
+// Copyright (C) 1991-1998, Thomas G. Lane.
+// Modified 2002-2009 by Guido Vollbeding.
+// libjpeg-turbo Modifications:
+// Copyright (C) 2009-2011, 2014-2016, 2018-2024, D. R. Commander.
+// Copyright (C) 2009, 2015, Pierre Ossman for Cendio AB.
+// Copyright (C) 2013, MIPS Technologies, Inc., California.
+// Copyright (C) 2015, Google, Inc.
+// For conditions of distribution and use, see the accompanying README.ijg
+// file of libjpeg-turbo.
+//
+// The sequential Huffman decoder (jdhuff.c).
+
+extension JPEGDecompressor {
+    // MARK: - Huffman decoder (jdhuff.c)
+
+    /// start_pass_huff_decoder: initialize for a Huffman-compressed scan.
+    func startPassHuffmanDecoder() throws(JPEGStop) {
+        if progressiveMode {
+            try startPassProgressiveDecoder()
+            return
+        }
+        scanDecoder = .sequential
+        // Ss != 0, Se != 63, Ah != 0 or Al != 0 is a warning (JWRN_NOT_SEQUENTIAL).
+        for (scanIndex, index) in scanComponents.enumerated() {
+            let component = components[index]
+            dcDerived[component.dcTableNumber & 3] = try makeDerivedTable(isDC: true, component.dcTableNumber)
+            acDerived[component.acTableNumber & 3] = try makeDerivedTable(isDC: false, component.acTableNumber)
+            lastDCValue[scanIndex] = 0
+        }
+        // Initialize bitread state variables
+        bitsLeft = 0
+        getBuffer = 0
+        insufficientData = false
+        // Initialize restart counter
+        restartsToGo = restartInterval
+    }
+
+    /// jpeg_make_d_derived_tbl: compute the derived values for a Huffman table.
+    func makeDerivedTable(isDC: Bool, _ number: Int) throws(JPEGStop) -> JPEGDerivedHuffmanTable {
+        guard number >= 0, number < 4, let table = isDC ? dcHuffmanTables[number] : acHuffmanTables[number] else {
+            throw .error(.noHuffTable)
+        }
+        var derived = JPEGDerivedHuffmanTable()
+        derived.values = table.values
+
+        // Figure C.1: make table of Huffman code length for each symbol
+        var huffSize = [Int](repeating: 0, count: 257)
+        var p = 0
+        for l in 1...16 {
+            let count = Int(table.bits[l])
+            if p + count > 256 {
+                throw .error(.badHuffTable)
+            }
+            for _ in 0..<count {
+                huffSize[p] = l
+                p += 1
+            }
+        }
+        huffSize[p] = 0
+        let symbolCount = p
+
+        // Figure C.2: generate the codes themselves. We also validate that the counts represent a
+        // legal Huffman code tree.
+        var huffCode = [Int](repeating: 0, count: 257)
+        var code = 0
+        var si = huffSize[0]
+        p = 0
+        while huffSize[p] != 0 {
+            while huffSize[p] == si {
+                huffCode[p] = code
+                p += 1
+                code += 1
+            }
+            // code is now 1 more than the last code used for codelength si; but it must still fit
+            // in si bits, since no code is allowed to be all ones.
+            if code >= 1 << si {
+                throw .error(.badHuffTable)
+            }
+            code <<= 1
+            si += 1
+        }
+
+        // Figure F.15: generate decoding tables for bit-sequential decoding
+        p = 0
+        for l in 1...16 {
+            if table.bits[l] != 0 {
+                derived.valueOffset[l] = p - huffCode[p]
+                p += Int(table.bits[l])
+                derived.maxCode[l] = huffCode[p - 1]
+            } else {
+                derived.maxCode[l] = -1
+            }
+        }
+        derived.valueOffset[17] = 0
+        derived.maxCode[17] = 0xFFFFF  // ensures jpeg_huff_decode terminates
+
+        // Compute lookahead tables to speed up decoding. First we set all the table entries to 0,
+        // indicating "too long"; then we iterate through the Huffman codes that are short enough and fill in all
+        // the entries that correspond to bit sequences starting with that code.
+        let lookahead = JPEGDerivedHuffmanTable.lookahead
+        for i in 0..<(1 << lookahead) {
+            derived.lookup[i] = (lookahead + 1) << lookahead
+        }
+        p = 0
+        for l in 1...lookahead {
+            for _ in 0..<Int(table.bits[l]) {
+                var lookBits = huffCode[p] << (lookahead - l)
+                for _ in 0..<(1 << (lookahead - l)) {
+                    derived.lookup[lookBits] = l << lookahead | Int(table.values[p])
+                    lookBits += 1
+                }
+                p += 1
+            }
+        }
+
+        // Validate symbols as being reasonable. For AC tables, we make no check, but accept all
+        // byte values 0..255. For DC tables, we require the symbols to be in range 0..15 (0..16 for lossless).
+        if isDC {
+            for i in 0..<symbolCount where Int(table.values[i]) > (lossless ? 16 : 15) {
+                throw .error(.badHuffTable)
+            }
+        }
+        return derived
+    }
+
+    /// jpeg_fill_bit_buffer: load up the bit buffer to a depth of at least `nbits`.
+    func fillBitBuffer(_ cursor: inout Int, _ buffer: inout UInt64, _ bits: inout Int, _ nbits: Int)
+        throws(JPEGStop)
+    {
+        if unreadMarker == 0 {
+            // cannot advance past a marker
+            while bits < Self.minGetBits {
+                var c = try inputByte(&cursor)
+                // If it's 0xFF, check and discard stuffed zero byte
+                if c == 0xFF {
+                    // Loop here to discard any padding FF's on terminating marker, so that we can
+                    // save a valid unread_marker value.
+                    repeat {
+                        c = try inputByte(&cursor)
+                    } while c == 0xFF
+                    if c == 0 {
+                        // Found FF/00, which represents an FF data byte
+                        c = 0xFF
+                    } else {
+                        // Oops, it's actually a marker indicating end of compressed data. Save the
+                        // marker code for later use.
+                        unreadMarker = c
+                        noMoreBytes(&buffer, &bits, nbits)
+                        return
+                    }
+                }
+                // OK, load c into get_buffer
+                buffer = buffer &<< 8 | UInt64(c)
+                bits += 8
+            }
+        } else {
+            noMoreBytes(&buffer, &bits, nbits)
+        }
+    }
+
+    /// jpeg_fill_bit_buffer's no_more_bytes: past a marker, zeros are inserted, with one warning
+    /// (JWRN_HIT_MARKER) per segment.
+    func noMoreBytes(_ buffer: inout UInt64, _ bits: inout Int, _ nbits: Int) {
+        // We get here if we've read the marker that terminates the compressed data segment. There
+        // should be enough bits in the buffer register to satisfy the request; if so, no problem.
+        if nbits > bits {
+            insufficientData = true
+            buffer = buffer &<< UInt64(Self.minGetBits - bits)
+            bits = Self.minGetBits
+        }
+    }
+
+    /// The MCU decode's bit-reading state (BITREAD_STATE_VARS).
+    struct BitState {
+        var cursor: Int
+        var buffer: UInt64
+        var bits: Int
+    }
+
+    func checkBitBuffer(_ state: inout BitState, _ nbits: Int) throws(JPEGStop) {
+        if state.bits < nbits {
+            try fillBitBuffer(&state.cursor, &state.buffer, &state.bits, nbits)
+        }
+    }
+
+    func getBits(_ state: inout BitState, _ nbits: Int) -> Int {
+        state.bits -= nbits
+        return Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits)) & ((1 << nbits) - 1)
+    }
+
+    /// HUFF_DECODE, with jpeg_huff_decode as its slow path.
+    func huffDecode(_ state: inout BitState, _ table: borrowing JPEGDerivedHuffmanTable) throws(JPEGStop) -> Int {
+        let lookahead = JPEGDerivedHuffmanTable.lookahead
+        var nb = 0
+        var useSlow = false
+        if state.bits < lookahead {
+            try fillBitBuffer(&state.cursor, &state.buffer, &state.bits, 0)
+            if state.bits < lookahead {
+                nb = 1
+                useSlow = true
+            }
+        }
+        if !useSlow {
+            let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
+            nb = table.lookup[look] >> lookahead
+            if nb <= lookahead {
+                state.bits -= nb
+                return table.lookup[look] & ((1 << lookahead) - 1)
+            }
+        }
+        // jpeg_huff_decode: out-of-line case for Huffman code fetching.
+        var l = nb
+        try checkBitBuffer(&state, l)
+        var code = getBits(&state, l)
+        // Collect the rest of the Huffman code one bit at a time. This is per Figure F.16.
+        while code > table.maxCode[l] {
+            code <<= 1
+            try checkBitBuffer(&state, 1)
+            code |= getBits(&state, 1)
+            l += 1
+        }
+        // With garbage input we may reach the sentinel value l = 17.
+        if l > 16 {
+            // JWRN_HUFF_BAD_CODE; fake a zero as the safest result.
+            return 0
+        }
+        return Int(table.values[(code + table.valueOffset[l]) & 0xFF])
+    }
+
+    /// HUFF_EXTEND.
+    static func huffExtend(_ x: Int, _ s: Int) -> Int {
+        x < 1 << (s - 1) ? x + ((-1 << s) + 1) : x
+    }
+
+    /// process_restart: check for a restart marker and resynchronize decoder.
+    func processRestart() throws(JPEGStop) {
+        // Throw away any unused bits remaining in bit buffer; include any full bytes in next_marker's
+        // count of discarded bytes
+        discardedBytes += bitsLeft / 8
+        bitsLeft = 0
+        // Advance past the RSTn marker
+        try readRestartMarker()
+        // Re-initialize DC predictions to 0
+        for index in 0..<scanComponents.count {
+            lastDCValue[index] = 0
+        }
+        // Re-init EOB run count, too
+        eobRun = 0
+        // Reset restart counter
+        restartsToGo = restartInterval
+        // Reset out-of-data flag, unless read_restart_marker left us smack up against a marker. In
+        // that case we will end up treating the next data segment as empty, and we can avoid producing bogus
+        // output pixels by leaving the flag set.
+        if unreadMarker == 0 {
+            insufficientData = false
+        }
+    }
+
+    /// BUFSIZE of jdhuff.c.
+    static let fastBufferSize = 64 * 8
+
+    /// decode_mcu_fast: false when the MCU reached a marker, in which case nothing but coefficients changed.
+    func decodeMCUFast(_ blocks: inout [Int16], _ blockOffsets: [Int]) -> Bool {
+        let lookahead = JPEGDerivedHuffmanTable.lookahead
+        var cursor = position
+        var buffer = getBuffer
+        var bits = bitsLeft
+        var sawMarker = false
+        var dc = lastDCValue
+        let count = input.count
+
+        // FILL_BIT_BUFFER_FAST with GET_BYTE: six bytes when 16 bits or fewer are left.
+        func fill() {
+            if bits <= 16 {
+                for _ in 0..<6 {
+                    let c0 = cursor < count ? Int(input[cursor]) : 0
+                    let c1 = cursor + 1 < count ? Int(input[cursor + 1]) : 0
+                    cursor += 1
+                    buffer = buffer &<< 8 | UInt64(c0)
+                    bits += 8
+                    if c0 == 0xFF {
+                        cursor += 1
+                        if c1 != 0 {
+                            sawMarker = true
+                            cursor -= 2
+                            buffer &= ~0xFF
+                        }
+                    }
+                }
+            }
+        }
+        func getBits(_ n: Int) -> Int {
+            bits -= n
+            return Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << n) - 1)
+        }
+        // HUFF_DECODE_FAST
+        func decode(_ table: borrowing JPEGDerivedHuffmanTable) -> Int {
+            fill()
+            let entry = table.lookup[Int(truncatingIfNeeded: buffer >> UInt64(bits - lookahead)) & ((1 << lookahead) - 1)]
+            var nb = entry >> lookahead
+            bits -= nb
+            var s = entry & ((1 << lookahead) - 1)
+            if nb > lookahead {
+                s = Int(truncatingIfNeeded: buffer >> UInt64(bits)) & ((1 << nb) - 1)
+                while s > table.maxCode[nb] {
+                    s <<= 1
+                    s |= getBits(1)
+                    nb += 1
+                }
+                s = nb > 16 ? 0 : Int(table.values[(s + table.valueOffset[nb]) & 0xFF])
+            }
+            return s
+        }
+
+        for blkn in 0..<blocksInMCU {
+            let scanIndex = mcuMembership[blkn]
+            let component = components[scanComponents[scanIndex]]
+            let offset = blockOffsets[blkn]
+            var s = decode(dcDerived[component.dcTableNumber & 3]!)
+            if s != 0 {
+                fill()
+                s = Self.huffExtend(getBits(s), s)
+            }
+            let value = Int32(truncatingIfNeeded: s) &+ dc[scanIndex]
+            dc[scanIndex] = value
+            blocks[offset] = Int16(truncatingIfNeeded: value)
+
+            var k = 1
+            while k < 64 {
+                s = decode(acDerived[component.acTableNumber & 3]!)
+                let r = s >> 4
+                s &= 15
+                if s != 0 {
+                    k += r
+                    fill()
+                    s = Self.huffExtend(getBits(s), s)
+                    blocks[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
+                } else {
+                    if r != 15 {
+                        break
+                    }
+                    k += 15
+                }
+                k += 1
+            }
+        }
+        if sawMarker {
+            return false
+        }
+        position = cursor
+        getBuffer = buffer
+        bitsLeft = bits
+        lastDCValue = dc
+        return true
+    }
+
+    /// decode_mcu: decode and return one MCU's worth of Huffman-compressed coefficients into `blocks`, the
+    /// blocks of the MCU in order, each 64 coefficients at `blockOffsets[blkn]` (zeroed by the caller).
+    func decodeMCU(_ blocks: inout [Int16], _ blockOffsets: [Int]) throws(JPEGStop) {
+        if arithmeticCode {
+            try decodeArithmeticMCU(&blocks, blockOffsets)
+            return
+        }
+        // Process restart marker if needed; may have to suspend
+        if restartInterval != 0 && restartsToGo == 0 {
+            try processRestart()
+        }
+        // If we've run out of data, just leave the MCU set to zeroes. This way, we return uniform
+        // gray for the remainder of the segment.
+        if progressiveMode {
+            try decodeProgressiveMCU(&blocks, blockOffsets)
+            return
+        }
+        if !insufficientData {
+            // decode_mcu_fast is used when the MCU cannot need more input than the source holds
+            // and no restart interval is set. It decodes the same bits to the same coefficients as
+            // decode_mcu_slow, but loads the bit buffer differently, which decides where a suspension falls; an MCU
+            // that meets a marker is redone slowly.
+            let usesFast = restartInterval == 0 && unreadMarker == 0
+                && input.count - position >= Self.fastBufferSize * blocksInMCU
+            if usesFast, decodeMCUFast(&blocks, blockOffsets) {
+                return
+            }
+            var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
+            var dc = lastDCValue
+            for blkn in 0..<blocksInMCU {
+                let scanIndex = mcuMembership[blkn]
+                let component = components[scanComponents[scanIndex]]
+                let offset = blockOffsets[blkn]
+                // Section F.2.2.1: decode the DC coefficient difference
+                var s = try huffDecode(&state, dcDerived[component.dcTableNumber & 3]!)
+                if s != 0 {
+                    try checkBitBuffer(&state, s)
+                    let r = getBits(&state, s)
+                    s = Self.huffExtend(r, s)
+                }
+                // Convert DC difference to actual value, update last_dc_val
+                let value = Int32(truncatingIfNeeded: s) &+ dc[scanIndex]
+                dc[scanIndex] = value
+                // Output the DC coefficient
+                blocks[offset] = Int16(truncatingIfNeeded: value)
+
+                // Section F.2.2.2: decode the AC coefficients. Since zeroes are skipped, output area
+                // must be cleared beforehand.
+                var k = 1
+                while k < 64 {
+                    s = try huffDecode(&state, acDerived[component.acTableNumber & 3]!)
+                    let r = s >> 4
+                    s &= 15
+                    if s != 0 {
+                        k += r
+                        try checkBitBuffer(&state, s)
+                        let bits = getBits(&state, s)
+                        s = Self.huffExtend(bits, s)
+                        // Output coefficient in natural (dezigzagged) order. Note: the extra entries
+                        // in jpeg_natural_order[] will save us if k >= DCTSIZE2, which could happen if the data is
+                        // corrupted.
+                        blocks[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
+                    } else {
+                        if r != 15 {
+                            break
+                        }
+                        k += 15
+                    }
+                    k += 1
+                }
+            }
+            // Completed MCU, so update state
+            position = state.cursor
+            getBuffer = state.buffer
+            bitsLeft = state.bits
+            lastDCValue = dc
+        }
+        // Account for restart interval (no-op if not using restarts)
+        if restartInterval != 0 {
+            restartsToGo -= 1
+        }
+    }
+}

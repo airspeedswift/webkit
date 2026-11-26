@@ -4757,7 +4757,19 @@ else ()
         ${WEBCORE_DIR}/platform/image-decoders/gif/GIFImageReader.swift
         ${WEBCORE_DIR}/platform/image-decoders/ico/ICODirectory.swift
         ${WEBCORE_DIR}/platform/image-decoders/ico/ICOImageDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGArithmeticDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGBlockSmoothing.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGCoefficientController.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGColorConversion.swift
         ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGDecompressor.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGHuffmanDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGInputController.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGInverseDCT.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGLosslessDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGMarkerReader.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGProgressiveHuffmanDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGStandardHuffmanTables.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGUpsampling.swift
         ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGImageDecoder.swift
         ${WEBCORE_DIR}/platform/image-decoders/png/PNGImageDecoder.swift
         ${WEBCORE_DIR}/platform/image-decoders/png/PNGImageReader.swift

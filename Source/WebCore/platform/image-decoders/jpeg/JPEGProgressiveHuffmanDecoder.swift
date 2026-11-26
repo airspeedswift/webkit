@@ -1,0 +1,311 @@
+// Copyright (C) 1991-1998, Thomas G. Lane.
+// Modified 2002-2009 by Guido Vollbeding.
+// libjpeg-turbo Modifications:
+// Copyright (C) 2009-2011, 2014-2016, 2018-2024, D. R. Commander.
+// Copyright (C) 2009, 2015, Pierre Ossman for Cendio AB.
+// Copyright (C) 2013, MIPS Technologies, Inc., California.
+// Copyright (C) 2015, Google, Inc.
+// For conditions of distribution and use, see the accompanying README.ijg
+// file of libjpeg-turbo.
+//
+// The progressive Huffman decoder (jdphuff.c).
+
+extension JPEGDecompressor {
+    // MARK: - Progressive Huffman decoder (jdphuff.c)
+
+    /// start_pass_phuff_decoder: initialize for a progressive Huffman-compressed scan.
+    func startPassProgressiveDecoder() throws(JPEGStop) {
+        try setUpProgressiveScan()
+        let isDCBand = ss == 0
+        for (scanIndex, index) in scanComponents.enumerated() {
+            let component = components[index]
+            if isDCBand {
+                // DC refinement needs no table
+                if ah == 0 {
+                    dcDerived[component.dcTableNumber & 3] = try makeDerivedTable(isDC: true, component.dcTableNumber)
+                }
+            } else {
+                acDerived[component.acTableNumber & 3] = try makeDerivedTable(isDC: false, component.acTableNumber)
+            }
+            // Initialize DC predictions to 0
+            lastDCValue[scanIndex] = 0
+        }
+        bitsLeft = 0
+        getBuffer = 0
+        insufficientData = false
+        eobRun = 0
+        restartsToGo = restartInterval
+    }
+
+    /// The part of the progressive decoders' start_pass that the Huffman and arithmetic ones share: validate the
+    /// scan parameters, update the progression status and select the MCU decoding routine.
+    func setUpProgressiveScan() throws(JPEGStop) {
+        let isDCBand = ss == 0
+        // Validate scan parameters
+        var bad = false
+        if isDCBand {
+            if se != 0 {
+                bad = true
+            }
+        } else {
+            if ss > se || se >= 64 {
+                bad = true
+            }
+            // AC scans may have only one component
+            if scanComponents.count != 1 {
+                bad = true
+            }
+        }
+        if ah != 0 {
+            // Successive approximation refinement scan: must have Al = Ah-1.
+            if al != ah - 1 {
+                bad = true
+            }
+        }
+        if al > 13 {
+            bad = true
+        }
+        if bad {
+            throw .error(.badProgression)
+        }
+        // Update progression status. Inter-scan inconsistencies are warnings (JWRN_BOGUS_PROGRESSION),
+        // which change nothing here.
+        let count = components.count
+        for index in scanComponents {
+            let current = index * 64
+            let previous = (index + count) * 64
+            for coefficient in min(ss, 1)...max(se, 9) {
+                coefBits[previous + coefficient] = inputScanNumber > 1 ? coefBits[current + coefficient] : 0
+            }
+            for coefficient in ss...se {
+                coefBits[current + coefficient] = al
+            }
+        }
+        // Select MCU decoding routine
+        if ah == 0 {
+            scanDecoder = isDCBand ? .dcFirst : .acFirst
+        } else {
+            scanDecoder = isDCBand ? .dcRefine : .acRefine
+        }
+    }
+
+    /// The four decode_mcu routines of jdphuff.c. Each suspends with the saved state as it was at the start of the
+    /// MCU, except for the coefficients it wrote, which the next call writes again.
+    func decodeProgressiveMCU(_ blocks: inout [Int16], _ blockOffsets: [Int]) throws(JPEGStop) {
+        // Process restart marker if needed; may have to suspend
+        if restartInterval != 0 && restartsToGo == 0 {
+            try processRestart()
+        }
+        switch scanDecoder {
+        case .dcRefine:
+            // Not worth the cycles to check insufficient_data here, since we will not change the data
+            // anyway if we read zeroes.
+            var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
+            let p1 = Int16(truncatingIfNeeded: 1 << al)
+            for blkn in 0..<blocksInMCU {
+                // Encoded data is simply the next bit of the two's-complement DC value
+                try checkBitBuffer(&state, 1)
+                if getBits(&state, 1) != 0 {
+                    blocks[blockOffsets[blkn]] |= p1
+                }
+            }
+            position = state.cursor
+            getBuffer = state.buffer
+            bitsLeft = state.bits
+        case .sequential:
+            break
+        case .dcFirst, .acFirst, .acRefine:
+            // If we've run out of data, just leave the MCU set to zeroes (the refinement scan leaves
+            // it alone). This way, we return uniform gray for the remainder of the segment.
+            if !insufficientData {
+                switch scanDecoder {
+                case .dcFirst:
+                    try decodeDCFirst(&blocks, blockOffsets)
+                case .acFirst:
+                    try decodeACFirst(&blocks, blockOffsets[0])
+                default:
+                    try decodeACRefine(&blocks, blockOffsets[0])
+                }
+            }
+        }
+        // Account for restart interval (no-op if not using restarts)
+        if restartInterval != 0 {
+            restartsToGo -= 1
+        }
+    }
+
+    /// decode_mcu_DC_first.
+    func decodeDCFirst(_ blocks: inout [Int16], _ blockOffsets: [Int]) throws(JPEGStop) {
+        var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
+        var dc = lastDCValue
+        for blkn in 0..<blocksInMCU {
+            let scanIndex = mcuMembership[blkn]
+            let component = components[scanComponents[scanIndex]]
+            // Section F.2.2.1: decode the DC coefficient difference
+            var s = try huffDecode(&state, dcDerived[component.dcTableNumber & 3]!)
+            if s != 0 {
+                try checkBitBuffer(&state, s)
+                let r = getBits(&state, s)
+                s = Self.huffExtend(r, s)
+            }
+            // Convert DC difference to actual value, update last_dc_val
+            let sum = s + Int(dc[scanIndex])
+            if sum > Int(Int32.max) || sum < Int(Int32.min) {
+                throw .error(.badDCTCoef)
+            }
+            dc[scanIndex] = Int32(sum)
+            // Scale and output the coefficient
+            blocks[blockOffsets[blkn]] = Int16(truncatingIfNeeded: sum << al)
+        }
+        // Completed MCU, so update state
+        position = state.cursor
+        getBuffer = state.buffer
+        bitsLeft = state.bits
+        lastDCValue = dc
+    }
+
+    /// decode_mcu_AC_first.
+    func decodeACFirst(_ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
+        var run = eobRun
+        if run > 0 {
+            // if it's a band of zeroes, process it now (we do nothing)
+            run -= 1
+        } else {
+            var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
+            let table = acDerived[components[scanComponents[0]].acTableNumber & 3]!
+            var k = ss
+            while k <= se {
+                var s = try huffDecode(&state, table)
+                var r = s >> 4
+                s &= 15
+                if s != 0 {
+                    k += r
+                    try checkBitBuffer(&state, s)
+                    r = getBits(&state, s)
+                    s = Self.huffExtend(r, s)
+                    // Scale and output coefficient in natural (dezigzagged) order
+                    blocks[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s << al)
+                } else if r == 15 {
+                    // ZRL: skip 15 zeroes in band
+                    k += 15
+                } else {
+                    // EOBr, run length is 2^r + appended bits
+                    run = 1 << r
+                    if r != 0 {
+                        try checkBitBuffer(&state, r)
+                        r = getBits(&state, r)
+                        run += r
+                    }
+                    // this band is processed at this moment; force end-of-band
+                    run -= 1
+                    break
+                }
+                k += 1
+            }
+            position = state.cursor
+            getBuffer = state.buffer
+            bitsLeft = state.bits
+        }
+        // Completed MCU, so update state
+        eobRun = run
+    }
+
+    /// decode_mcu_AC_refine.
+    func decodeACRefine(_ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
+        var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
+        var run = eobRun
+        let table = acDerived[components[scanComponents[0]].acTableNumber & 3]!
+        let p1 = 1 << al  // 1 in the bit position being coded
+        let m1 = -1 << al  // -1 in the bit position being coded
+        // If we are forced to suspend, we must undo the assignments to any newly nonzero coefficients
+        // in the block, because otherwise we'd get confused next time about which coefficients were already
+        // nonzero. But we need not undo addition of bits to already-nonzero coefficients; instead, we can test the
+        // current bit to see if we already did it.
+        var newNonzero: [Int] = []
+
+        /// Appends a correction bit to the coefficient at `position`, which is already nonzero.
+        func correct(_ position: Int) throws(JPEGStop) {
+            try checkBitBuffer(&state, 1)
+            if getBits(&state, 1) != 0 {
+                let value = Int(blocks[position])
+                // do nothing if already set it
+                if value & p1 == 0 {
+                    blocks[position] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
+                }
+            }
+        }
+
+        do {
+            var k = ss
+            if run == 0 {
+                while k <= se {
+                    var s = try huffDecode(&state, table)
+                    var r = s >> 4
+                    s &= 15
+                    if s != 0 {
+                        // A new coefficient size other than 1 is a warning (JWRN_HUFF_BAD_CODE).
+                        try checkBitBuffer(&state, 1)
+                        s = getBits(&state, 1) != 0 ? p1 : m1
+                    } else if r != 15 {
+                        // EOBr, run length is 2^r + appended bits
+                        run = 1 << r
+                        if r != 0 {
+                            try checkBitBuffer(&state, r)
+                            r = getBits(&state, r)
+                            run += r
+                        }
+                        // rest of block is handled by EOB logic
+                        break
+                    }
+                    // Advance over already-nonzero coefs and r still-zero coefs, appending correction
+                    // bits to the nonzeroes.
+                    repeat {
+                        let position = offset + jpegNaturalOrder[k]
+                        if blocks[position] != 0 {
+                            try correct(position)
+                        } else {
+                            r -= 1
+                            if r < 0 {
+                                // reached target zero coefficient
+                                break
+                            }
+                        }
+                        k += 1
+                    } while k <= se
+                    if s != 0 {
+                        // Output newly nonzero coefficient, remembering its position in case we have
+                        // to suspend
+                        let position = offset + jpegNaturalOrder[k]
+                        blocks[position] = Int16(truncatingIfNeeded: s)
+                        newNonzero.append(position)
+                    }
+                    k += 1
+                }
+            }
+            if run > 0 {
+                // Scan any remaining coefficient positions after the end-of-band (the last newly
+                // nonzero coefficient, if any). Append a correction bit to each already-nonzero coefficient.
+                while k <= se {
+                    let position = offset + jpegNaturalOrder[k]
+                    if blocks[position] != 0 {
+                        try correct(position)
+                    }
+                    k += 1
+                }
+                // Count one block completed in EOB run
+                run -= 1
+            }
+        } catch {
+            // Re-zero any output coefficients that we made newly nonzero
+            for position in newNonzero.reversed() {
+                blocks[position] = 0
+            }
+            throw error
+        }
+        // Completed MCU, so update state
+        position = state.cursor
+        getBuffer = state.buffer
+        bitsLeft = state.bits
+        eobRun = run
+    }
+}
