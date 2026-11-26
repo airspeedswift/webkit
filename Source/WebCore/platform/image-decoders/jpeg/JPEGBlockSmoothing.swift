@@ -147,9 +147,10 @@ extension JPEGDecompressor {
             let q21 = changeDC ? Int(quant[17]) : 0
             let q30 = changeDC ? Int(quant[24]) : 0
             let width = wholeImageBlockWidth[ci]
+            let base = wholeImageBase[ci]
             let imageBlockRows = blockRows * totalIMCURows
             func dcValue(_ blockRow: Int, _ column: Int) -> Int {
-                Int(wholeImage[ci][(blockRow * width + column) * 64])
+                Int(wholeImage[base + (blockRow * width + column) * 64])
             }
             func dot(_ weights: [Int]) -> Int {
                 var sum = 0
@@ -179,9 +180,9 @@ extension JPEGDecompressor {
                 let lastBlockColumn = component.widthInBlocks - 1
                 for blockNum in 0...lastBlockColumn {
                     // Fetch current DCT block into workspace so we can modify it.
-                    let offset = (current * width + blockNum) * 64
+                    let offset = base + (current * width + blockNum) * 64
                     for index in 0..<64 {
-                        workspace[index] = wholeImage[ci][offset + index]
+                        workspace[index] = wholeImage[offset + index]
                     }
                     // Update DC values
                     if blockNum == 0 && blockNum < lastBlockColumn {

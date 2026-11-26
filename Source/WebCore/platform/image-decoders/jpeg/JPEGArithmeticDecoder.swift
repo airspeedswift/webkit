@@ -290,7 +290,7 @@ extension JPEGDecompressor {
     /// The decode_mcu routines of jdarith.c: decode one MCU's worth of arithmetic-compressed coefficients into
     /// `blocks` (zeroed by the caller; refinement scans add to what is there). A source that runs out of bytes is an
     /// error: the decoder cannot suspend.
-    func decodeArithmeticMCU(_ blocks: inout [Int16], _ blockOffsets: [Int]) throws(JPEGStop) {
+    func decodeArithmeticMCU(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop) {
         // Process restart marker if needed
         if restartInterval != 0 {
             if restartsToGo == 0 {

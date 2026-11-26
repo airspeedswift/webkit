@@ -260,7 +260,7 @@ extension JPEGDecompressor {
     static let fastBufferSize = 64 * 8
 
     /// decode_mcu_fast: false when the MCU reached a marker, in which case nothing but coefficients changed.
-    func decodeMCUFast(_ blocks: inout [Int16], _ blockOffsets: [Int]) -> Bool {
+    func decodeMCUFast(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) -> Bool {
         let lookahead = JPEGDerivedHuffmanTable.lookahead
         var cursor = position
         var buffer = getBuffer
@@ -356,7 +356,7 @@ extension JPEGDecompressor {
 
     /// decode_mcu: decode and return one MCU's worth of Huffman-compressed coefficients into `blocks`, the
     /// blocks of the MCU in order, each 64 coefficients at `blockOffsets[blkn]` (zeroed by the caller).
-    func decodeMCU(_ blocks: inout [Int16], _ blockOffsets: [Int]) throws(JPEGStop) {
+    func decodeMCU(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop) {
         if arithmeticCode {
             try decodeArithmeticMCU(&blocks, blockOffsets)
             return

@@ -98,14 +98,18 @@ extension JPEGDecompressor {
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             for mcuColumn in mcuCounter..<mcusPerRow {
                 // Construct list of pointers to DCT blocks belonging to this MCU
-                var offsets: [Int] = []
+                var offsets = InlineArray<10, Int>(repeating: 0)
+                var blkn = 0
                 for index in scanComponents {
                     let component = components[index]
                     let startColumn = mcuColumn * component.mcuWidth
+                    let base = wholeImageBase[index]
+                    let blockWidth = wholeImageBlockWidth[index]
                     for yIndex in 0..<component.mcuHeight {
                         let blockRow = inputIMCURow * component.vSampFactor + yIndex + yOffset
                         for xIndex in 0..<component.mcuWidth {
-                            offsets.append((blockRow * wholeImageBlockWidth[index] + startColumn + xIndex) * 64)
+                            offsets[blkn] = base + (blockRow * blockWidth + startColumn + xIndex) * 64
+                            blkn += 1
                         }
                     }
                 }
@@ -114,7 +118,7 @@ extension JPEGDecompressor {
                 }
                 // Try to fetch the MCU.
                 do {
-                    try decodeMCUIntoWholeImage(offsets)
+                    try decodeMCU(&wholeImage, offsets)
                 } catch .suspend {
                     // Suspension forced; update state counters and exit
                     mcuVerticalOffset = yOffset
@@ -134,30 +138,6 @@ extension JPEGDecompressor {
         // Completed the scan
         inScan = false
         return .scanCompleted
-    }
-
-    /// decode_mcu over blocks of the whole-image arrays; each block belongs to the component its MCU
-    /// membership names.
-    func decodeMCUIntoWholeImage(_ offsets: [Int]) throws(JPEGStop) {
-        // The blocks of one MCU can belong to up to four arrays: decode into the MCU buffer from the arrays'
-        // current coefficients, then copy back.
-        for blkn in 0..<blocksInMCU {
-            let index = scanComponents[mcuMembership[blkn]]
-            for k in 0..<64 {
-                mcuBuffer[blkn * 64 + k] = wholeImage[index][offsets[blkn] + k]
-            }
-        }
-        // The C++ decodes straight into the arrays, so a suspension in the middle of an MCU leaves the blocks it had
-        // decoded so far (the MCU is decoded again from its start when more data arrives); copy back on every exit.
-        defer {
-            for blkn in 0..<blocksInMCU {
-                let index = scanComponents[mcuMembership[blkn]]
-                for k in 0..<64 {
-                    wholeImage[index][offsets[blkn] + k] = mcuBuffer[blkn * 64 + k]
-                }
-            }
-        }
-        try decodeMCU(&mcuBuffer, mcuBufferOffsets)
     }
 
     /// decompress_data: decompress and return some data in the multi-scan case. Always attempts to emit one
@@ -191,8 +171,8 @@ extension JPEGDecompressor {
                 let arrayRow = outputIMCURow * component.vSampFactor + blockRow
                 let outputRow = arrayRow * 8
                 for blockNumber in 0..<component.widthInBlocks {
-                    let offset = (arrayRow * wholeImageBlockWidth[index] + blockNumber) * 64
-                    inverseDCT(index, wholeImage[index], offset, outputRow, blockNumber * 8)
+                    let offset = wholeImageBase[index] + (arrayRow * wholeImageBlockWidth[index] + blockNumber) * 64
+                    inverseDCT(index, wholeImage, offset, outputRow, blockNumber * 8)
                 }
             }
         }

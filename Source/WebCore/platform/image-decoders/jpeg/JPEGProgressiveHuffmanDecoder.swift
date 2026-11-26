@@ -91,7 +91,7 @@ extension JPEGDecompressor {
 
     /// The four decode_mcu routines of jdphuff.c. Each suspends with the saved state as it was at the start of the
     /// MCU, except for the coefficients it wrote, which the next call writes again.
-    func decodeProgressiveMCU(_ blocks: inout [Int16], _ blockOffsets: [Int]) throws(JPEGStop) {
+    func decodeProgressiveMCU(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop) {
         // Process restart marker if needed; may have to suspend
         if restartInterval != 0 && restartsToGo == 0 {
             try processRestart()
@@ -135,7 +135,7 @@ extension JPEGDecompressor {
     }
 
     /// decode_mcu_DC_first.
-    func decodeDCFirst(_ blocks: inout [Int16], _ blockOffsets: [Int]) throws(JPEGStop) {
+    func decodeDCFirst(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop) {
         var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
         var dc = lastDCValue
         for blkn in 0..<blocksInMCU {

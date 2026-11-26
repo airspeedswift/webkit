@@ -300,11 +300,13 @@ extension JPEGDecompressor {
         // jinit_d_coef_controller.
         if bufferedImage && !lossless {
             wholeImage = []
+            wholeImageBase = []
             wholeImageBlockWidth = []
             for component in components {
                 let width = Self.divRoundUp(component.widthInBlocks, component.hSampFactor) * component.hSampFactor
                 let height = Self.divRoundUp(component.heightInBlocks, component.vSampFactor) * component.vSampFactor
-                wholeImage.append([Int16](repeating: 0, count: width * height * 64))
+                wholeImageBase.append(wholeImage.count)
+                wholeImage.append(contentsOf: repeatElement(0, count: width * height * 64))
                 wholeImageBlockWidth.append(width)
             }
         }

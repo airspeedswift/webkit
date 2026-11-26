@@ -254,9 +254,10 @@ final class JPEGDecompressor {
     var mcuVerticalOffset = 0
     var mcuRowsPerIMCURow = 0
     var mcuBuffer = [Int16](repeating: 0, count: 10 * 64)
-    /// The whole-image coefficient arrays in buffered-image mode, per component,
-    /// block rows and columns padded to the sampling factors.
-    var wholeImage: [[Int16]] = []
+    /// The whole-image coefficients in buffered-image mode, one array for every component: component `i`'s
+    /// blocks start at `wholeImageBase[i]`, block rows and columns padded to the sampling factors.
+    var wholeImage: [Int16] = []
+    var wholeImageBase: [Int] = []
     var wholeImageBlockWidth: [Int] = []
     /// master->last_good_iMCU_row.
     var lastGoodIMCURow = 0
@@ -266,7 +267,7 @@ final class JPEGDecompressor {
     var coefBitsLatch: [Int] = []
 
     /// The offsets of the MCU's blocks in `mcuBuffer`.
-    lazy var mcuBufferOffsets: [Int] = (0..<10).map { $0 * 64 }
+    let mcuBufferOffsets: InlineArray<10, Int> = [0, 64, 128, 192, 256, 320, 384, 448, 512, 576]
 
     // MARK: IDCT and sample planes
 
