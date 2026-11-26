@@ -61,10 +61,17 @@ extension JPEGDecompressor {
     }
 
     /// (value + 2^(shift - 1)) >> shift packed to int16 with signed saturation (paddd, psrad, packssdw).
+    ///
+    /// The saturation is spelled as a clamp and a truncation, which inlines (pmaxsd, pminsd, packssdw);
+    /// `SIMD8<Int16>(clamping:)` is a call per use.
     @inline(always)
     static func descale(_ value: SIMD8<Int32>, shift: Int32) -> SIMD8<Int16> {
         let rounded = (value &+ SIMD8(repeating: Int32(1) &<< (shift &- 1))) &>> SIMD8(repeating: shift)
-        return SIMD8<Int16>(clamping: rounded)
+        let saturated = rounded.clamped(
+            lowerBound: SIMD8(repeating: Int32(Int16.min)),
+            upperBound: SIMD8(repeating: Int32(Int16.max))
+        )
+        return SIMD8<Int16>(truncatingIfNeeded: saturated)
     }
 
     /// One 8-point pass over eight int16 vectors, giving eight int16 vectors descaled by `shift` with saturation,
@@ -156,10 +163,9 @@ extension JPEGDecompressor {
     ) {
         let block = coefficients.extracting(0..<64)
         let multipliers = quant.extracting(0..<64)
-        // Row k of the block as eight lanes, one per column.
+        // Row k of the block as eight lanes, one per column, in one vector load.
         func row(_ span: Span<Int16>, _ k: Int) -> SIMD8<Int16> {
-            let r = span.extracting((k * 8)..<(k * 8 + 8))
-            return SIMD8(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7])
+            span.bytes.load(fromByteOffset: k * 16, as: SIMD8<Int16>.self)
         }
         let raw = InlineArray<8, SIMD8<Int16>> { row(block, $0) }
         // pmullw: the low 16 bits of each product.
@@ -187,7 +193,7 @@ extension JPEGDecompressor {
         var bytes = output.mutableBytes
         for r in 0..<8 {
             // packsswb, then paddb CENTERJSAMPLE.
-            let clamped = pointwiseMin(pointwiseMax(out[r], SIMD8(repeating: -128)), SIMD8(repeating: 127))
+            let clamped = out[r].clamped(lowerBound: SIMD8(repeating: -128), upperBound: SIMD8(repeating: 127))
             let samples = SIMD8<UInt8>(truncatingIfNeeded: clamped) &+ SIMD8(repeating: 128)
             bytes.storeBytes(of: samples, toByteOffset: destination + r * width, as: SIMD8<UInt8>.self)
         }
