@@ -269,8 +269,11 @@ final class JPEGImageDecoderState {
             // save the scanline before calling it.
             let sourceY = decompressor.outputScanline
             /* Request one scanline.  Returns 0 or 1 scanlines. */
-            if !(try decompressor.readScanline(&samples)) {
+            if !(try decompressor.readScanline()) {
                 return false
+            }
+            if isCMYK {
+                decompressor.colorConvertCMYK(&samples)
             }
 
             frames.withPixels(0) { pixels in
@@ -293,11 +296,7 @@ final class JPEGImageDecoderState {
                         pixels[rowStart + x] = 0xFF00_0000 | red << 16 | green << 8 | blue
                     }
                 } else {
-                    for x in 0..<width {
-                        pixels[rowStart + x] =
-                            UInt32(samples[x * 4]) | UInt32(samples[x * 4 + 1]) << 8
-                            | UInt32(samples[x * 4 + 2]) << 16 | 0xFF00_0000
-                    }
+                    decompressor.colorConvert(into: &pixels, at: rowStart)
                 }
 
                 #if USE_LCMS
