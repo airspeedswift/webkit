@@ -46,7 +46,7 @@ extension JPEGDecompressor {
 
     /// decode_mcus of jdlhuff.c for MCU row `row` of the iMCU row: the number of the `count` MCUs from `column`
     /// that were decoded before the source ran out.
-    func decodeLosslessMCUs(row: Int, from column: Int, count: Int) -> Int {
+    func decodeLosslessMCUs(_ encoded: Span<UInt8>, row: Int, from column: Int, count: Int) -> Int {
         // If we've run out of data, zero out the buffers and return. By resetting the undifferencer,
         // the output samples will be CENTERJSAMPLE.
         if insufficientData {
@@ -76,12 +76,12 @@ extension JPEGDecompressor {
                         var output = (row + yIndex) * diffRowStride[index] + mcuColumn * component.mcuWidth
                         for _ in 0..<component.mcuWidth {
                             // Section H.2.2: decode the sample difference
-                            var s = try huffDecode(&state, table)
+                            var s = try huffDecode(encoded, &state, table)
                             if s != 0 {
                                 if s == 16 {  // special case: always output 32768
                                     s = 32768
                                 } else {  // normal case: fetch subsequent bits
-                                    try checkBitBuffer(&state, s)
+                                    try checkBitBuffer(encoded, &state, s)
                                     let r = getBits(&state, s)
                                     s = Self.huffExtend(r, s)
                                 }
@@ -153,13 +153,13 @@ extension JPEGDecompressor {
 
     /// decompress_data of jddiffct.c: decode, undifference and scale one iMCU row, into the planes (a single-scan
     /// file) or the whole-image samples.
-    func decompressLossless() throws(JPEGStop) -> InputResult {
+    func decompressLossless(_ encoded: Span<UInt8>) throws(JPEGStop) -> InputResult {
         let lastIMCURow = totalIMCURows - 1
         // Loop to process as much as one whole iMCU row
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             // Process restart marker if needed; may have to suspend
             if restartInterval != 0 && restartRowsToGo == 0 {
-                try processRestart()
+                try processRestart(encoded)
                 for index in 0..<undifferenceMode.count {
                     undifferenceMode[index] = 0
                 }
@@ -167,7 +167,7 @@ extension JPEGDecompressor {
             }
             // Try to fetch an MCU row (or remaining portion of suspended MCU row).
             let column = mcuCounter
-            let count = decodeLosslessMCUs(row: yOffset, from: column, count: mcusPerRow - column)
+            let count = decodeLosslessMCUs(encoded, row: yOffset, from: column, count: mcusPerRow - column)
             if count != mcusPerRow - column {
                 // Suspension forced; update state counters and exit
                 mcuVerticalOffset = yOffset
@@ -218,7 +218,7 @@ extension JPEGDecompressor {
     }
 
     /// output_data of jddiffct.c: output one iMCU row from the whole-image samples of a multi-scan file.
-    func outputLosslessData() throws(JPEGStop) {
+    func outputLosslessData(_ encoded: Span<UInt8>) throws(JPEGStop) {
         let lastIMCURow = totalIMCURows - 1
         // Force some input to be done if we are getting ahead of the input.
         while inputScanNumber < outputScanNumber
@@ -227,7 +227,7 @@ extension JPEGDecompressor {
             if eoiReached {
                 break
             }
-            _ = try consumeInput()
+            _ = try consumeInput(encoded)
         }
         // OK, output from the virtual arrays.
         for index in components.indices {

@@ -91,10 +91,12 @@ extension JPEGDecompressor {
 
     /// The four decode_mcu routines of jdphuff.c. Each suspends with the saved state as it was at the start of the
     /// MCU, except for the coefficients it wrote, which the next call writes again.
-    func decodeProgressiveMCU(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop) {
+    func decodeProgressiveMCU(
+        _ encoded: Span<UInt8>, _ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop
+    ) {
         // Process restart marker if needed; may have to suspend
         if restartInterval != 0 && restartsToGo == 0 {
-            try processRestart()
+            try processRestart(encoded)
         }
         switch scanDecoder {
         case .dcRefine:
@@ -104,7 +106,7 @@ extension JPEGDecompressor {
             let p1 = Int16(truncatingIfNeeded: 1 << al)
             for blkn in 0..<blocksInMCU {
                 // Encoded data is simply the next bit of the two's-complement DC value
-                try checkBitBuffer(&state, 1)
+                try checkBitBuffer(encoded, &state, 1)
                 if getBits(&state, 1) != 0 {
                     blocks[blockOffsets[blkn]] |= p1
                 }
@@ -120,11 +122,11 @@ extension JPEGDecompressor {
             if !insufficientData {
                 switch scanDecoder {
                 case .dcFirst:
-                    try decodeDCFirst(&blocks, blockOffsets)
+                    try decodeDCFirst(encoded, &blocks, blockOffsets)
                 case .acFirst:
-                    try decodeACFirst(&blocks, blockOffsets[0])
+                    try decodeACFirst(encoded, &blocks, blockOffsets[0])
                 default:
-                    try decodeACRefine(&blocks, blockOffsets[0])
+                    try decodeACRefine(encoded, &blocks, blockOffsets[0])
                 }
             }
         }
@@ -135,7 +137,9 @@ extension JPEGDecompressor {
     }
 
     /// decode_mcu_DC_first.
-    func decodeDCFirst(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop) {
+    func decodeDCFirst(
+        _ encoded: Span<UInt8>, _ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop
+    ) {
         var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
         var dc = InlineArray<4, Int32>(repeating: 0)
         for i in 0..<4 {
@@ -148,9 +152,9 @@ extension JPEGDecompressor {
             let scanIndex = membership[blkn]
             let dcTable = dcTables[tableNumbers.dc[scanIndex]]
             // Section F.2.2.1: decode the DC coefficient difference
-            var s = try huffDecode(&state, dcTable)
+            var s = try huffDecode(encoded, &state, dcTable)
             if s != 0 {
-                try checkBitBuffer(&state, s)
+                try checkBitBuffer(encoded, &state, s)
                 let r = getBits(&state, s)
                 s = Self.huffExtend(r, s)
             }
@@ -173,7 +177,7 @@ extension JPEGDecompressor {
     }
 
     /// decode_mcu_AC_first.
-    func decodeACFirst(_ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
+    func decodeACFirst(_ encoded: Span<UInt8>, _ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
         var run = eobRun
         if run > 0 {
             // if it's a band of zeroes, process it now (we do nothing)
@@ -183,12 +187,12 @@ extension JPEGDecompressor {
             let table = acDerived[components[scanComponents[0]].acTableNumber & 3]
             var k = ss
             while k <= se {
-                var s = try huffDecode(&state, table)
+                var s = try huffDecode(encoded, &state, table)
                 var r = s >> 4
                 s &= 15
                 if s != 0 {
                     k += r
-                    try checkBitBuffer(&state, s)
+                    try checkBitBuffer(encoded, &state, s)
                     r = getBits(&state, s)
                     s = Self.huffExtend(r, s)
                     // Scale and output coefficient in natural (dezigzagged) order
@@ -200,7 +204,7 @@ extension JPEGDecompressor {
                     // EOBr, run length is 2^r + appended bits
                     run = 1 << r
                     if r != 0 {
-                        try checkBitBuffer(&state, r)
+                        try checkBitBuffer(encoded, &state, r)
                         r = getBits(&state, r)
                         run += r
                     }
@@ -219,7 +223,7 @@ extension JPEGDecompressor {
     }
 
     /// decode_mcu_AC_refine.
-    func decodeACRefine(_ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
+    func decodeACRefine(_ encoded: Span<UInt8>, _ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
         var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
         var run = eobRun
         let table = acDerived[components[scanComponents[0]].acTableNumber & 3]
@@ -237,18 +241,18 @@ extension JPEGDecompressor {
             var k = ss
             if run == 0 {
                 while k <= se {
-                    var s = try huffDecode(&state, table)
+                    var s = try huffDecode(encoded, &state, table)
                     var r = s >> 4
                     s &= 15
                     if s != 0 {
                         // A new coefficient size other than 1 is a warning (JWRN_HUFF_BAD_CODE).
-                        try checkBitBuffer(&state, 1)
+                        try checkBitBuffer(encoded, &state, 1)
                         s = getBits(&state, 1) != 0 ? p1 : m1
                     } else if r != 15 {
                         // EOBr, run length is 2^r + appended bits
                         run = 1 << r
                         if r != 0 {
-                            try checkBitBuffer(&state, r)
+                            try checkBitBuffer(encoded, &state, r)
                             r = getBits(&state, r)
                             run += r
                         }
@@ -261,7 +265,7 @@ extension JPEGDecompressor {
                         let position = offset + jpegNaturalOrder[k]
                         if blocks[position] != 0 {
                             // Append a correction bit to the already-nonzero coefficient.
-                            try checkBitBuffer(&state, 1)
+                            try checkBitBuffer(encoded, &state, 1)
                             if getBits(&state, 1) != 0 {
                                 let value = Int(blocks[position])
                                 // do nothing if already set it
@@ -295,7 +299,7 @@ extension JPEGDecompressor {
                 while k <= se {
                     let position = offset + jpegNaturalOrder[k]
                     if blocks[position] != 0 {
-                        try checkBitBuffer(&state, 1)
+                        try checkBitBuffer(encoded, &state, 1)
                         if getBits(&state, 1) != 0 {
                             let value = Int(blocks[position])
                             // do nothing if already set it

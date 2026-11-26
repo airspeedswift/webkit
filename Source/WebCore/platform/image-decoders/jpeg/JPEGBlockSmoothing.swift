@@ -121,7 +121,7 @@ extension JPEGDecompressor {
 
     /// decompress_smooth_data: decompress_data with the first 9 AC coefficients (and the DC, when no AC is known)
     /// estimated from the DC values of a block and its 24 neighbours.
-    func decompressSmoothData() throws(JPEGStop) {
+    func decompressSmoothData(_ encoded: Span<UInt8>) throws(JPEGStop) {
         let lastIMCURow = totalIMCURows - 1
         // Force some input to be done if we are getting ahead of the input.
         while inputScanNumber <= outputScanNumber && !eoiReached {
@@ -134,7 +134,7 @@ extension JPEGDecompressor {
                     break
                 }
             }
-            _ = try consumeInput()
+            _ = try consumeInput(encoded)
         }
         let saved = Self.savedCoefficients
         let count = components.count

@@ -141,12 +141,12 @@ extension JPEGDecompressor {
         case reachedSOS, reachedEOI, rowCompleted, scanCompleted
     }
 
-    func consumeMarkers() throws(JPEGStop) -> InputResult {
+    func consumeMarkers(_ encoded: Span<UInt8>) throws(JPEGStop) -> InputResult {
         // After hitting EOI, read no further
         if eoiReached {
             return .reachedEOI
         }
-        switch try readMarkers() {
+        switch try readMarkers(encoded) {
         case .reachedSOS:
             if inHeaders {
                 // 1st SOS
@@ -179,15 +179,15 @@ extension JPEGDecompressor {
     }
 
     /// inputctl->consume_input.
-    func consumeInput() throws(JPEGStop) -> InputResult {
-        inScan ? try consumeData() : try consumeMarkers()
+    func consumeInput(_ encoded: Span<UInt8>) throws(JPEGStop) -> InputResult {
+        inScan ? try consumeData(encoded) : try consumeMarkers(encoded)
     }
 
     // MARK: - The application interface (jdapimin.c, jdapistd.c)
 
     /// jpeg_read_header(cinfo, TRUE): returns when the first SOS has been read; throws `.suspend` otherwise.
-    func readHeader() throws(JPEGStop) {
-        switch try consumeMarkers() {
+    func readHeader(_ encoded: Span<UInt8>) throws(JPEGStop) {
+        switch try consumeMarkers(encoded) {
         case .reachedSOS:
             defaultDecompressParameters()
         case .reachedEOI:
@@ -392,9 +392,9 @@ extension JPEGDecompressor {
         case suspended, reachedSOS, reachedEOI, rowCompleted, scanCompleted
     }
 
-    func consumeInputStep() throws(JPEGStop) -> ConsumeStatus {
+    func consumeInputStep(_ encoded: Span<UInt8>) throws(JPEGStop) -> ConsumeStatus {
         do {
-            switch try consumeInput() {
+            switch try consumeInput(encoded) {
             case .reachedSOS:
                 return .reachedSOS
             case .reachedEOI:
@@ -426,16 +426,16 @@ extension JPEGDecompressor {
     }
 
     /// jpeg_finish_output: read markers until the next scan starts or EOI; throws `.suspend` otherwise.
-    func finishOutput() throws(JPEGStop) {
+    func finishOutput(_ encoded: Span<UInt8>) throws(JPEGStop) {
         while inputScanNumber <= outputScanNumber && !eoiReached {
-            _ = try consumeInput()
+            _ = try consumeInput(encoded)
         }
     }
 
     /// jpeg_finish_decompress, after every row: reads to EOI; throws `.suspend` until it arrives.
-    func finishDecompress() throws(JPEGStop) {
+    func finishDecompress(_ encoded: Span<UInt8>) throws(JPEGStop) {
         while !eoiReached {
-            _ = try consumeInput()
+            _ = try consumeInput(encoded)
         }
     }
 }

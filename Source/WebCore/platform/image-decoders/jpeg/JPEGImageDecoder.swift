@@ -244,9 +244,9 @@ final class JPEGImageDecoderState {
 
     /// outputScanlines: whether every row was output; `false` when the decompressor suspends first, or the
     /// frame buffer cannot be made, which fails the image.
-    private func outputScanlines(_ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor)
-        throws(JPEGStop) -> Bool
-    {
+    private func outputScanlines(
+        _ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor, _ data: Span<UInt8>
+    ) throws(JPEGStop) -> Bool {
         if frames.frameCount() == 0 {
             return false
         }
@@ -269,7 +269,7 @@ final class JPEGImageDecoderState {
             // save the scanline before calling it.
             let sourceY = decompressor.outputScanline
             /* Request one scanline.  Returns 0 or 1 scanlines. */
-            if !(try decompressor.readScanline()) {
+            if !(try decompressor.readScanline(data)) {
                 return false
             }
             if isCMYK {
@@ -326,10 +326,9 @@ final class JPEGImageDecoderState {
         _ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor, _ data: Span<UInt8>, onlySize: Bool
     ) -> Bool {
         decodingSizeOnly = onlySize
-        decompressor.setInput(data)
 
         do throws(JPEGStop) {
-            return try decodeStep(&frames, decompressor)
+            return try decodeStep(&frames, decompressor, data)
         } catch {
             switch error {
             case .suspend:
@@ -340,12 +339,12 @@ final class JPEGImageDecoderState {
         }
     }
 
-    private func decodeStep(_ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor)
-        throws(JPEGStop) -> Bool
-    {
+    private func decodeStep(
+        _ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor, _ data: Span<UInt8>
+    ) throws(JPEGStop) -> Bool {
         if phase == .header {
             // Read file parameters with jpeg_read_header().
-            try decompressor.readHeader()
+            try decompressor.readHeader(data)
 
             switch decompressor.jpegColorSpace {
             case .grayscale, .rgb, .yCbCr:
@@ -396,7 +395,7 @@ final class JPEGImageDecoderState {
         }
 
         if phase == .decompressSequential {
-            if !(try outputScanlines(&frames, decompressor)) {
+            if !(try outputScanlines(&frames, decompressor, data)) {
                 return false  // I/O suspension.
             }
 
@@ -408,7 +407,7 @@ final class JPEGImageDecoderState {
         if phase == .decompressProgressive {
             var status: JPEGDecompressor.ConsumeStatus
             repeat {
-                status = try decompressor.consumeInputStep()
+                status = try decompressor.consumeInputStep(data)
             } while status != .suspended && status != .reachedEOI
 
             while true {
@@ -426,7 +425,7 @@ final class JPEGImageDecoderState {
                 }
                 skipsStartOutput = false
 
-                if !(try outputScanlines(&frames, decompressor)) {
+                if !(try outputScanlines(&frames, decompressor, data)) {
                     if frames.failed() {
                         return false
                     }
@@ -440,7 +439,7 @@ final class JPEGImageDecoderState {
                 }
 
                 if decompressor.outputScanline == decompressor.imageHeight {
-                    try decompressor.finishOutput()
+                    try decompressor.finishOutput(data)
 
                     if decompressor.eoiReached && decompressor.inputScanNumber == decompressor.outputScanNumber {
                         break
@@ -454,7 +453,7 @@ final class JPEGImageDecoderState {
         }
 
         // Finish decompression.
-        try decompressor.finishDecompress()
+        try decompressor.finishDecompress(data)
         jpegComplete(&frames)
         return true
     }

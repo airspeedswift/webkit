@@ -15,7 +15,7 @@ extension JPEGDecompressor {
 
     /// jpeg_read_scanlines(cinfo, &row, 1) up to the upsampled component rows of the next scanline, which
     /// `colorConvert` then writes out; `false` when the pipeline suspends before the row is ready.
-    func readScanline() throws(JPEGStop) -> Bool {
+    func readScanline(_ encoded: Span<UInt8>) throws(JPEGStop) -> Bool {
         if dataPrecision != 8 && !lossless {
             throw .error(.badPrecision)
         }
@@ -23,14 +23,14 @@ extension JPEGDecompressor {
             do {
                 if lossless {
                     if bufferedImage {
-                        try outputLosslessData()
+                        try outputLosslessData(encoded)
                     } else {
-                        _ = try decompressLossless()
+                        _ = try decompressLossless(encoded)
                     }
                 } else if bufferedImage {
-                    try decompressData()
+                    try decompressData(encoded)
                 } else {
-                    try decompressOnePass()
+                    try decompressOnePass(encoded)
                 }
             } catch .suspend {
                 return false

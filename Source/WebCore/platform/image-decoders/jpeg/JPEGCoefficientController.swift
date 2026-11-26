@@ -52,7 +52,7 @@ extension JPEGDecompressor {
 
     /// decompress_onepass: decompress and return some data in the single-pass case. Puts one iMCU row of
     /// samples into the planes.
-    func decompressOnePass() throws(JPEGStop) {
+    func decompressOnePass(_ encoded: Span<UInt8>) throws(JPEGStop) {
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
         let geometry = scanGeometry()
@@ -83,7 +83,7 @@ extension JPEGDecompressor {
                     }
                 }
                 do {
-                    try decodeMCU(&buffer, mcuBufferOffsets)
+                    try decodeMCU(encoded, &buffer, mcuBufferOffsets)
                 } catch .suspend {
                     // Suspension forced; update state counters and exit
                     mcuVerticalOffset = yOffset
@@ -138,13 +138,13 @@ extension JPEGDecompressor {
     /// consume_data: consume input data and store it in the full-image coefficient buffer. We read as much as
     /// one fully interleaved MCU row ("iMCU" row) per call, ie, v_samp_factor block rows for each component in
     /// the scan.
-    func consumeData() throws(JPEGStop) -> InputResult {
+    func consumeData(_ encoded: Span<UInt8>) throws(JPEGStop) -> InputResult {
         guard bufferedImage else {
             // A single-scan file's data is consumed by its output pass.
             throw .suspend
         }
         if lossless {
-            return try decompressLossless()
+            return try decompressLossless(encoded)
         }
         let geometry = scanGeometry()
         // The coefficients are taken out of the class for the iMCU row, so each MCU's decode makes no
@@ -178,7 +178,7 @@ extension JPEGDecompressor {
                 }
                 // Try to fetch the MCU.
                 do {
-                    try decodeMCU(&image, offsets)
+                    try decodeMCU(encoded, &image, offsets)
                 } catch .suspend {
                     // Suspension forced; update state counters and exit
                     mcuVerticalOffset = yOffset
@@ -202,9 +202,9 @@ extension JPEGDecompressor {
 
     /// decompress_data: decompress and return some data in the multi-scan case. Always attempts to emit one
     /// fully interleaved MCU row ("iMCU" row).
-    func decompressData() throws(JPEGStop) {
+    func decompressData(_ encoded: Span<UInt8>) throws(JPEGStop) {
         if smoothing {
-            try decompressSmoothData()
+            try decompressSmoothData(encoded)
             return
         }
         let lastIMCURow = totalIMCURows - 1
@@ -215,7 +215,7 @@ extension JPEGDecompressor {
             if eoiReached {
                 break
             }
-            _ = try consumeInput()
+            _ = try consumeInput(encoded)
         }
         // OK, output from the virtual arrays.
         let image = wholeImage

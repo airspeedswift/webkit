@@ -13,25 +13,20 @@
 extension JPEGDecompressor {
     // MARK: - The source manager
 
-    /// Starts a call over `data`, the bytes received so far, which the
-    /// decompressor keeps (it only takes the bytes it has not seen).
-    func setInput(_ data: Span<UInt8>) {
-        input.takeImageDecoderEncodedData(data)
-    }
-
-    // INPUT_BYTE and INPUT_2BYTES over a cursor; INPUT_SYNC is the caller's assignment to `position`.
-    func inputByte(_ cursor: inout Int) throws(JPEGStop) -> Int {
-        guard cursor >= 0, cursor < input.count else {
+    // INPUT_BYTE and INPUT_2BYTES over a cursor into `encoded`, the bytes received so far; INPUT_SYNC is the
+    // caller's assignment to `position`.
+    func inputByte(_ encoded: Span<UInt8>, _ cursor: inout Int) throws(JPEGStop) -> Int {
+        guard cursor >= 0, cursor < encoded.count else {
             throw .suspend
         }
-        let value = Int(input[cursor])
+        let value = Int(encoded[cursor])
         cursor += 1
         return value
     }
 
-    func input2Bytes(_ cursor: inout Int) throws(JPEGStop) -> Int {
-        let high = try inputByte(&cursor)
-        return high << 8 | (try inputByte(&cursor))
+    func input2Bytes(_ encoded: Span<UInt8>, _ cursor: inout Int) throws(JPEGStop) -> Int {
+        let high = try inputByte(encoded, &cursor)
+        return high << 8 | (try inputByte(encoded, &cursor))
     }
 
     /// skip_input_data, as WebCore's skipBytes does it: what is not yet received is skipped as it arrives.
@@ -42,23 +37,23 @@ extension JPEGDecompressor {
     // MARK: - Marker reader (jdmarker.c)
 
     /// next_marker: skips garbage up to the next marker.
-    func nextMarker() throws(JPEGStop) {
+    func nextMarker(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var cursor = position
         while true {
-            var c = try inputByte(&cursor)
+            var c = try inputByte(encoded, &cursor)
             // Skip any non-FF bytes. This may look a bit inefficient, but it will not occur in a valid
             // file. We sync after each discarded byte so that a suspending data source can discard the byte from
             // its buffer.
             while c != 0xFF {
                 discardedBytes += 1
                 position = cursor
-                c = try inputByte(&cursor)
+                c = try inputByte(encoded, &cursor)
             }
             // This loop swallows any duplicate FF bytes. Extra FFs are legal as pad bytes, so don't
             // count them in discarded_bytes. We assume there will not be so many consecutive FF bytes as to
             // overflow a suspending data source's input buffer.
             repeat {
-                c = try inputByte(&cursor)
+                c = try inputByte(encoded, &cursor)
             } while c == 0xFF
             if c != 0 {
                 // Found a valid marker.
@@ -75,10 +70,10 @@ extension JPEGDecompressor {
     }
 
     /// first_marker: like next_marker, but used to obtain the initial SOI marker.
-    func firstMarker() throws(JPEGStop) {
+    func firstMarker(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var cursor = position
-        let c = try inputByte(&cursor)
-        let c2 = try inputByte(&cursor)
+        let c = try inputByte(encoded, &cursor)
+        let c2 = try inputByte(encoded, &cursor)
         if c != 0xFF || c2 != 0xD8 {
             throw .error(.noSOI)
         }
@@ -106,7 +101,7 @@ extension JPEGDecompressor {
     }
 
     /// get_sof: process a SOFn marker.
-    func getSOF(progressive: Bool, lossless: Bool, arithmetic: Bool) throws(JPEGStop) {
+    func getSOF(_ encoded: Span<UInt8>, progressive: Bool, lossless: Bool, arithmetic: Bool) throws(JPEGStop) {
         if sawSOF {
             throw .error(.sofDuplicate)
         }
@@ -115,11 +110,11 @@ extension JPEGDecompressor {
         arithmeticCode = arithmetic
 
         var cursor = position
-        var length = try input2Bytes(&cursor)
-        dataPrecision = try inputByte(&cursor)
-        imageHeight = try input2Bytes(&cursor)
-        imageWidth = try input2Bytes(&cursor)
-        let componentCount = try inputByte(&cursor)
+        var length = try input2Bytes(encoded, &cursor)
+        dataPrecision = try inputByte(encoded, &cursor)
+        imageHeight = try input2Bytes(encoded, &cursor)
+        imageWidth = try input2Bytes(encoded, &cursor)
+        let componentCount = try inputByte(encoded, &cursor)
         length -= 8
 
         if imageHeight <= 0 || imageWidth <= 0 || componentCount <= 0 {
@@ -133,11 +128,11 @@ extension JPEGDecompressor {
         for index in 0..<componentCount {
             var component = JPEGComponent()
             component.componentIndex = index
-            component.componentID = try inputByte(&cursor)
-            let c = try inputByte(&cursor)
+            component.componentID = try inputByte(encoded, &cursor)
+            let c = try inputByte(encoded, &cursor)
             component.hSampFactor = (c >> 4) & 15
             component.vSampFactor = c & 15
-            component.quantTableNumber = try inputByte(&cursor)
+            component.quantTableNumber = try inputByte(encoded, &cursor)
             newComponents.append(component)
         }
         components = newComponents
@@ -146,13 +141,13 @@ extension JPEGDecompressor {
     }
 
     /// get_sos: process a SOS marker.
-    func getSOS() throws(JPEGStop) {
+    func getSOS(_ encoded: Span<UInt8>) throws(JPEGStop) {
         if !sawSOF {
             throw .error(.sosNoSOF)
         }
         var cursor = position
-        let length = try input2Bytes(&cursor)
-        let n = try inputByte(&cursor)  // Number of components
+        let length = try input2Bytes(encoded, &cursor)
+        let n = try inputByte(encoded, &cursor)  // Number of components
         if length != n * 2 + 6 || n < 1 || n > Self.maxCompsInScan {
             throw .error(.badLength)
         }
@@ -160,8 +155,8 @@ extension JPEGDecompressor {
         var current: [Int] = []
         var tables: [(dc: Int, ac: Int)] = []
         for _ in 0..<n {
-            let cc = try inputByte(&cursor)
-            let c = try inputByte(&cursor)
+            let cc = try inputByte(encoded, &cursor)
+            let c = try inputByte(encoded, &cursor)
             var found: Int?
             for index in 0..<min(components.count, Self.maxCompsInScan)
             where cc == components[index].componentID && index >= current.count {
@@ -178,13 +173,13 @@ extension JPEGDecompressor {
             tables.append((dc: (c >> 4) & 15, ac: c & 15))
         }
 
-        let ss = try inputByte(&cursor)
+        let ss = try inputByte(encoded, &cursor)
         // get_sos writes cinfo->Ss as soon as its byte is read, so a header that suspends after it leaves the new
         // scan's Ss in place while the previous scan's data is still being output: decompress_smooth_data reads it
         // to decide how far ahead the input must run.
         self.ss = ss
-        let se = try inputByte(&cursor)
-        let c = try inputByte(&cursor)
+        let se = try inputByte(encoded, &cursor)
+        let c = try inputByte(encoded, &cursor)
 
         // The fields are written as the bytes are read; a suspended parse is redone whole, so they are written
         // once it is complete.
@@ -206,12 +201,12 @@ extension JPEGDecompressor {
     }
 
     /// get_dac: process a DAC marker (arithmetic conditioning).
-    func getDAC() throws(JPEGStop) {
+    func getDAC(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var cursor = position
-        var length = try input2Bytes(&cursor) - 2
+        var length = try input2Bytes(encoded, &cursor) - 2
         while length > 0 {
-            let index = try inputByte(&cursor)
-            let value = try inputByte(&cursor)
+            let index = try inputByte(encoded, &cursor)
+            let value = try inputByte(encoded, &cursor)
             length -= 2
             if index < 0 || index >= 32 {
                 throw .error(.dacIndex)
@@ -233,15 +228,15 @@ extension JPEGDecompressor {
     }
 
     /// get_dht: process a DHT marker.
-    func getDHT() throws(JPEGStop) {
+    func getDHT(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var cursor = position
-        var length = try input2Bytes(&cursor) - 2
+        var length = try input2Bytes(encoded, &cursor) - 2
         while length > 16 {
-            var index = try inputByte(&cursor)
+            var index = try inputByte(encoded, &cursor)
             var table = JPEGHuffmanTable()
             var count = 0
             for i in 1...16 {
-                table.bits[i] = UInt8(try inputByte(&cursor))
+                table.bits[i] = UInt8(try inputByte(encoded, &cursor))
                 count += Int(table.bits[i])
             }
             length -= 1 + 16
@@ -251,7 +246,7 @@ extension JPEGDecompressor {
                 throw .error(.badHuffTable)
             }
             for i in 0..<count {
-                table.values[i] = UInt8(try inputByte(&cursor))
+                table.values[i] = UInt8(try inputByte(encoded, &cursor))
             }
             length -= count
 
@@ -275,11 +270,11 @@ extension JPEGDecompressor {
     }
 
     /// get_dqt: process a DQT marker.
-    func getDQT() throws(JPEGStop) {
+    func getDQT(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var cursor = position
-        var length = try input2Bytes(&cursor) - 2
+        var length = try input2Bytes(encoded, &cursor) - 2
         while length > 0 {
-            var n = try inputByte(&cursor)
+            var n = try inputByte(encoded, &cursor)
             let precision = n >> 4
             n &= 0x0F
             if n >= 4 {
@@ -287,7 +282,7 @@ extension JPEGDecompressor {
             }
             var table = quantTables[n] ?? [UInt16](repeating: 0, count: 64)
             for i in 0..<64 {
-                let value = precision != 0 ? try input2Bytes(&cursor) : try inputByte(&cursor)
+                let value = precision != 0 ? try input2Bytes(encoded, &cursor) : try inputByte(encoded, &cursor)
                 table[jpegNaturalOrder[i]] = UInt16(truncatingIfNeeded: value)
             }
             quantTables[n] = table
@@ -303,25 +298,25 @@ extension JPEGDecompressor {
     }
 
     /// get_dri: process a DRI marker.
-    func getDRI() throws(JPEGStop) {
+    func getDRI(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var cursor = position
-        let length = try input2Bytes(&cursor)
+        let length = try input2Bytes(encoded, &cursor)
         if length != 4 {
             throw .error(.badLength)
         }
-        restartInterval = try input2Bytes(&cursor)
+        restartInterval = try input2Bytes(encoded, &cursor)
         position = cursor
     }
 
     /// get_interesting_appn: process an APP0 or APP14 marker without saving it.
-    func getInterestingAPPn(_ marker: Int) throws(JPEGStop) {
+    func getInterestingAPPn(_ encoded: Span<UInt8>, _ marker: Int) throws(JPEGStop) {
         var cursor = position
-        var length = try input2Bytes(&cursor) - 2
+        var length = try input2Bytes(encoded, &cursor) - 2
         // get the interesting part of the marker data
         let toRead = length >= 14 ? 14 : (length > 0 ? length : 0)
         var data: [UInt8] = []
         for _ in 0..<toRead {
-            data.append(UInt8(try inputByte(&cursor)))
+            data.append(UInt8(try inputByte(encoded, &cursor)))
         }
         length -= toRead
         if marker == 0xE0 {
@@ -357,26 +352,33 @@ extension JPEGDecompressor {
     }
 
     /// save_marker, with the length limit 0xFFFF (APP1 and APP2).
-    func saveMarker(_ marker: Int) throws(JPEGStop) {
+    func saveMarker(_ encoded: Span<UInt8>, _ marker: Int) throws(JPEGStop) {
         var cursor = position
-        let length = try input2Bytes(&cursor) - 2
+        let length = try input2Bytes(encoded, &cursor) - 2
         if length < 0 {
             // deal with bogus length word
             position = cursor
             return
         }
         // The copy resumes where it stopped when it suspends; the bytes are kept, so copying them again is the same.
-        guard cursor + length <= input.count else {
+        guard cursor + length <= encoded.count else {
             throw .suspend
         }
-        savedMarkers.append(JPEGSavedMarker(marker: UInt8(marker), data: Array(input[cursor..<(cursor + length)])))
+        let markerBytes = encoded.extracting(cursor..<(cursor + length))
+        var data: [UInt8] = []
+        data.append(addingCapacity: length) { output in
+            for index in markerBytes.indices {
+                output.append(markerBytes[index])
+            }
+        }
+        savedMarkers.append(JPEGSavedMarker(marker: UInt8(marker), data: data))
         position = cursor + length
     }
 
     /// skip_variable: skip over an unknown or uninteresting variable-length marker.
-    func skipVariable() throws(JPEGStop) {
+    func skipVariable(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var cursor = position
-        let length = try input2Bytes(&cursor) - 2
+        let length = try input2Bytes(encoded, &cursor) - 2
         position = cursor
         if length > 0 {
             skipInputData(cursor, length)
@@ -389,66 +391,66 @@ extension JPEGDecompressor {
         case reachedEOI
     }
 
-    func readMarkers() throws(JPEGStop) -> MarkerResult {
+    func readMarkers(_ encoded: Span<UInt8>) throws(JPEGStop) -> MarkerResult {
         while true {
             // Collect the marker proper, unless we already did.
             if unreadMarker == 0 {
                 if !sawSOI {
-                    try firstMarker()
+                    try firstMarker(encoded)
                 } else {
-                    try nextMarker()
+                    try nextMarker(encoded)
                 }
             }
             switch unreadMarker {
             case 0xD8:  // SOI
                 try getSOI()
             case 0xC0, 0xC1:  // SOF0 baseline, SOF1 extended sequential, Huffman
-                try getSOF(progressive: false, lossless: false, arithmetic: false)
+                try getSOF(encoded, progressive: false, lossless: false, arithmetic: false)
             case 0xC2:  // SOF2 progressive, Huffman
-                try getSOF(progressive: true, lossless: false, arithmetic: false)
+                try getSOF(encoded, progressive: true, lossless: false, arithmetic: false)
             case 0xC3:  // SOF3 lossless, Huffman
-                try getSOF(progressive: false, lossless: true, arithmetic: false)
+                try getSOF(encoded, progressive: false, lossless: true, arithmetic: false)
             case 0xC9:  // SOF9 extended sequential, arithmetic
-                try getSOF(progressive: false, lossless: false, arithmetic: true)
+                try getSOF(encoded, progressive: false, lossless: false, arithmetic: true)
             case 0xCA:  // SOF10 progressive, arithmetic
-                try getSOF(progressive: true, lossless: false, arithmetic: true)
+                try getSOF(encoded, progressive: true, lossless: false, arithmetic: true)
             case 0xCB:  // SOF11 lossless, arithmetic
-                try getSOF(progressive: false, lossless: true, arithmetic: true)
+                try getSOF(encoded, progressive: false, lossless: true, arithmetic: true)
             // Currently unsupported SOFn types
             case 0xC5, 0xC6, 0xC7, 0xC8, 0xCD, 0xCE, 0xCF:
                 throw .error(.sofUnsupported)
             case 0xDA:  // SOS
-                try getSOS()
+                try getSOS(encoded)
                 unreadMarker = 0
                 return .reachedSOS
             case 0xD9:  // EOI
                 unreadMarker = 0
                 return .reachedEOI
             case 0xCC:  // DAC
-                try getDAC()
+                try getDAC(encoded)
             case 0xC4:  // DHT
-                try getDHT()
+                try getDHT(encoded)
             case 0xDB:  // DQT
-                try getDQT()
+                try getDQT(encoded)
             case 0xDD:  // DRI
-                try getDRI()
+                try getDRI(encoded)
             case 0xE0, 0xEE:
-                try getInterestingAPPn(unreadMarker)
+                try getInterestingAPPn(encoded, unreadMarker)
             case 0xE1:
-                try saveMarker(unreadMarker)
+                try saveMarker(encoded, unreadMarker)
             case 0xE2:
                 if savesICCMarkers {
-                    try saveMarker(unreadMarker)
+                    try saveMarker(encoded, unreadMarker)
                 } else {
-                    try skipVariable()
+                    try skipVariable(encoded)
                 }
             case 0xE3...0xED, 0xEF, 0xFE:  // Other APPn and COM
-                try skipVariable()
+                try skipVariable(encoded)
             // these are all parameterless
             case 0xD0...0xD7, 0x01:  // RST0-7, TEM
                 break
             case 0xDC:  // Ignore DNL ... perhaps the wrong thing
-                try skipVariable()
+                try skipVariable(encoded)
             default:  // must be DHP, EXP, JPGn, or RESn
                 throw .error(.unknownMarker)
             }
@@ -458,24 +460,24 @@ extension JPEGDecompressor {
     }
 
     /// read_restart_marker.
-    func readRestartMarker() throws(JPEGStop) {
+    func readRestartMarker(_ encoded: Span<UInt8>) throws(JPEGStop) {
         // Obtain a marker unless we already did.
         if unreadMarker == 0 {
-            try nextMarker()
+            try nextMarker(encoded)
         }
         if unreadMarker == 0xD0 + nextRestartNumber {
             unreadMarker = 0
         } else {
             // Uh-oh, the restart markers have been messed up. Let the data source manager
             // determine how to resync.
-            try resyncToRestart(nextRestartNumber)
+            try resyncToRestart(encoded, nextRestartNumber)
         }
         // Update next-restart state
         nextRestartNumber = (nextRestartNumber + 1) & 7
     }
 
     /// jpeg_resync_to_restart, which WebCore installs as the source's resync_to_restart.
-    func resyncToRestart(_ desired: Int) throws(JPEGStop) {
+    func resyncToRestart(_ encoded: Span<UInt8>, _ desired: Int) throws(JPEGStop) {
         var marker = unreadMarker
         // Always a warning (JWRN_MUST_RESYNC).
         while true {
@@ -498,7 +500,7 @@ extension JPEGDecompressor {
                 return
             case 2:
                 // Scan to the next marker, and repeat the decision loop.
-                try nextMarker()
+                try nextMarker(encoded)
                 marker = unreadMarker
             default:
                 // Return without advancing past this marker. Entropy decoder will be forced to
