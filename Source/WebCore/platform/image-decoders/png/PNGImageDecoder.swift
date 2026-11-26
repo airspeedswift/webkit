@@ -377,6 +377,37 @@ final class PNGImageDecoderState {
         }
     }
 
+    /// Writes the `width` pixels of `sourceRow`, RGBA when `hasAlpha` and RGB otherwise, to `pixels` at
+    /// `destinationStart`, and returns the OR of 255 - alpha over the row.
+    static func writeRowPixels(
+        _ sourceRow: Span<UInt8>, into pixels: inout MutableSpan<UInt32>, at destinationStart: Int, width: Int,
+        hasAlpha: Bool, premultiplyAlpha: Bool
+    ) -> UInt8 {
+        var nonTrivialAlphaMask: UInt8 = 0
+        if hasAlpha {
+            for x in 0..<width {
+                let offset = 4 * x
+                let alpha = sourceRow[offset + 3]
+                pixels[destinationStart + x] = ImageBackingStorePixels.pixelValue(
+                    premultiplyAlpha: premultiplyAlpha,
+                    r: sourceRow[offset],
+                    g: sourceRow[offset + 1],
+                    b: sourceRow[offset + 2],
+                    a: alpha
+                )
+                nonTrivialAlphaMask |= 255 - alpha
+            }
+        } else {
+            for x in 0..<width {
+                let offset = 3 * x
+                pixels[destinationStart + x] =
+                    0xFF00_0000 | UInt32(sourceRow[offset]) << 16 | UInt32(sourceRow[offset + 1]) << 8
+                    | UInt32(sourceRow[offset + 2])
+            }
+        }
+        return nonTrivialAlphaMask
+    }
+
     func rowAvailable(
         _ frames: inout ImageDecoderFrameCache, _ reader: PNGImageReader, _ rowIndex: Int
     ) -> PNGImageReaderReply {
@@ -400,16 +431,19 @@ final class PNGImageDecoderState {
             return .proceed
         }
 
+        // The row arrays are read once per row and only through spans: a copy of
+        // a stored array costs a retain, a release and an exclusivity check per row.
         let (row, rowRange) = reader.transformedRowBytes
+        let rowLength = channels * width
         var rowStart = 0
+        var buffer: [UInt8] = []
         if header.interlaced {
             // png_progressive_combine_row in its blocky display mode: a pass's
             // pixels are written over their pass's block of the row.
-            rowStart = rowIndex * channels * width
+            rowStart = rowIndex * rowLength
             let pass = reader.transformedRowPass
             let increment = pass < 6 ? PNGAdam7.increment[pass] : 1
             let start = pass < 6 ? PNGAdam7.start[pass] : 0
-            var buffer: [UInt8] = []
             swap(&buffer, &interlaceBuffer)
             do {
                 var destination = buffer.mutableSpan
@@ -423,39 +457,25 @@ final class PNGImageDecoderState {
                     start: start
                 )
             }
-            interlaceBuffer = buffer
         }
 
         // Write the decoded row pixels to the frame buffer.
         let premultiplyAlpha = frames.premultiplyAlpha
-        let source = header.interlaced ? interlaceBuffer : row
-        let sourceRange = header.interlaced ? 0..<interlaceBuffer.count : rowRange
-        let hasAlpha = hasAlpha
+        let interlaced = header.interlaced
         let frameIndex = currentFrame
         let nonTrivialAlphaMask: UInt8 = frames.withPixels(frameIndex) { pixels in
             let destinationStart = rowIndex * width
-            let sourceRow = source.span.extracting(sourceRange).extracting(rowStart..<(rowStart + channels * width))
             var nonTrivialAlphaMask: UInt8 = 0
-            if hasAlpha {
-                for x in 0..<width {
-                    let offset = 4 * x
-                    let alpha = sourceRow[offset + 3]
-                    pixels[destinationStart + x] = ImageBackingStorePixels.pixelValue(
-                        premultiplyAlpha: premultiplyAlpha,
-                        r: sourceRow[offset],
-                        g: sourceRow[offset + 1],
-                        b: sourceRow[offset + 2],
-                        a: alpha
-                    )
-                    nonTrivialAlphaMask |= 255 - alpha
-                }
+            if interlaced {
+                nonTrivialAlphaMask = Self.writeRowPixels(
+                    buffer.span.extracting(rowStart..<(rowStart + rowLength)), into: &pixels,
+                    at: destinationStart, width: width, hasAlpha: channels == 4,
+                    premultiplyAlpha: premultiplyAlpha)
             } else {
-                for x in 0..<width {
-                    let offset = 3 * x
-                    pixels[destinationStart + x] =
-                        0xFF00_0000 | UInt32(sourceRow[offset]) << 16 | UInt32(sourceRow[offset + 1]) << 8
-                        | UInt32(sourceRow[offset + 2])
-                }
+                nonTrivialAlphaMask = Self.writeRowPixels(
+                    row.span.extracting(rowRange).extracting(0..<rowLength), into: &pixels,
+                    at: destinationStart, width: width, hasAlpha: channels == 4,
+                    premultiplyAlpha: premultiplyAlpha)
             }
 
             #if USE_LCMS
@@ -463,6 +483,9 @@ final class PNGImageDecoderState {
             iccTransform?.transform(&destinationRow)
             #endif
             return nonTrivialAlphaMask
+        }
+        if interlaced {
+            interlaceBuffer = buffer
         }
 
         if nonTrivialAlphaMask != 0 && !frames.frameHasAlpha(frameIndex) {
