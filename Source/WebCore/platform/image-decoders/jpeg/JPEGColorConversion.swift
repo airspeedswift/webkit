@@ -76,29 +76,43 @@ extension JPEGDecompressor {
                 pixels[start + x] = UInt32(blue[x]) | UInt32(green[x]) << 8 | UInt32(red[x]) << 16 | 0xFF00_0000
             }
         case .yCbCr:
-            // ycc_rgb_convert (jsimd_ycc_rgb_convert on the host gives the same samples).
+            // ycc_rgb_convert (jsimd_ycc_rgb_convert on the host gives the same samples). The tables are local
+            // InlineArrays indexed by a UInt8, so no read is bounds-checked; eight pixels go out in one store.
             let yRow = rows[0]
             let cbRow = rows[1]
             let crRow = rows[2]
-            let luma = yRow.span
-            let blueDifference = cbRow.span
-            let redDifference = crRow.span
-            let crRTable = JPEGColorTables.crR
-            let cbBTable = JPEGColorTables.cbB
-            let crGTable = JPEGColorTables.crG
-            let cbGTable = JPEGColorTables.cbG
-            let crR = crRTable.span
-            let cbB = cbBTable.span
-            let crG = crGTable.span
-            let cbG = cbGTable.span
-            for x in 0..<width {
-                let y = Int(luma[x])
-                let cb = Int(blueDifference[x])
-                let cr = Int(redDifference[x])
-                let red = UInt32(JPEGColorTables.rangeLimit(y + crR[cr]))
-                let green = UInt32(JPEGColorTables.rangeLimit(y + ((cbG[cb] + crG[cr]) >> 16)))
-                let blue = UInt32(JPEGColorTables.rangeLimit(y + cbB[cb]))
-                pixels[start + x] = blue | green << 8 | red << 16 | 0xFF00_0000
+            let luma = yRow.span.extracting(0..<width)
+            let blueDifference = cbRow.span.extracting(0..<width)
+            let redDifference = crRow.span.extracting(0..<width)
+            let crR = JPEGColorTables.crR
+            let cbB = JPEGColorTables.cbB
+            let crG = JPEGColorTables.crG
+            let cbG = JPEGColorTables.cbG
+            var x = 0
+            do {
+                var bytes = pixels.mutableBytes
+                while width - x >= 8 {
+                    // x + 8 <= width, so this cannot overflow.
+                    let end = x &+ 8
+                    let y8 = luma.extracting(x..<end)
+                    let cb8 = blueDifference.extracting(x..<end)
+                    let cr8 = redDifference.extracting(x..<end)
+                    var vector = SIMD8<UInt32>()
+                    for i in 0..<8 {
+                        vector[i] = JPEGColorTables.bgrx(y8[i], cb8[i], cr8[i], crR, cbB, crG, cbG)
+                    }
+                    // start is a pixel index of the row (the store checks the range), so start + x is far from
+                    // Int.max / 4 and neither operation can overflow.
+                    bytes.storeBytes(of: vector, toByteOffset: (start &+ x) &* 4, as: SIMD8<UInt32>.self)
+                    // x + 8 <= width, so this cannot overflow.
+                    x &+= 8
+                }
+            }
+            while x < width {
+                pixels[start + x] = JPEGColorTables.bgrx(
+                    luma[x], blueDifference[x], redDifference[x], crR, cbB, crG, cbG)
+                // x < width, so this cannot overflow.
+                x &+= 1
             }
         case .cmyk, .ycck, .unknown:
             // CMYK output goes through colorConvertCMYK; .unknown fails at the start of decompression.
@@ -131,22 +145,19 @@ extension JPEGDecompressor {
             let blueDifference = cbRow.span
             let redDifference = crRow.span
             let black = kRow.span
-            let crRTable = JPEGColorTables.crR
-            let cbBTable = JPEGColorTables.cbB
-            let crGTable = JPEGColorTables.crG
-            let cbGTable = JPEGColorTables.cbG
-            let crR = crRTable.span
-            let cbB = cbBTable.span
-            let crG = crGTable.span
-            let cbG = cbGTable.span
+            let crR = JPEGColorTables.crR
+            let cbB = JPEGColorTables.cbB
+            let crG = JPEGColorTables.crG
+            let cbG = JPEGColorTables.cbG
             for x in 0..<width {
-                let y = Int(luma[x])
+                let y = Int32(luma[x])
                 let cb = Int(blueDifference[x])
                 let cr = Int(redDifference[x])
-                // Range-limiting is essential due to noise introduced by DCT losses.
-                bytes[x * 4] = JPEGColorTables.rangeLimit(255 - (y + crR[cr]))
-                bytes[x * 4 + 1] = JPEGColorTables.rangeLimit(255 - (y + ((cbG[cb] + crG[cr]) >> 16)))
-                bytes[x * 4 + 2] = JPEGColorTables.rangeLimit(255 - (y + cbB[cb]))
+                // Range-limiting is essential due to noise introduced by DCT losses. Each sum is bounded (y <= 255,
+                // |table entry| < 2^24), so none can overflow.
+                bytes[x * 4] = JPEGColorTables.rangeLimit(255 &- (y &+ crR[cr]))
+                bytes[x * 4 + 1] = JPEGColorTables.rangeLimit(255 &- (y &+ ((cbG[cb] &+ crG[cr]) >> 16)))
+                bytes[x * 4 + 2] = JPEGColorTables.rangeLimit(255 &- (y &+ cbB[cb]))
                 // K passes through unchanged
                 bytes[x * 4 + 3] = black[x]
             }
@@ -164,23 +175,44 @@ extension JPEGDecompressor {
 /// build_ycc_rgb_table, and the sample range-limit table (prepare_range_limit_table) as the colour converters
 /// index it.
 enum JPEGColorTables {
-    private static let scaleBits = 16
-    private static let oneHalf = 1 << (scaleBits - 1)
-    private static func fix(_ x: Double) -> Int {
-        Int(x * Double(1 << scaleBits) + 0.5)
+    private static let scaleBits: Int32 = 16
+    private static let oneHalf: Int32 = 1 << (scaleBits - 1)
+    private static func fix(_ x: Double) -> Int32 {
+        Int32(x * Double(1 << scaleBits) + 0.5)
     }
 
     // i is the actual input pixel value, in the range 0..MAXJSAMPLE. The Cb or Cr value we are
     // thinking of is x = i - CENTERJSAMPLE.
-    static let crR: [Int] = (0..<256).map { (fix(1.40200) * ($0 - 128) + oneHalf) >> scaleBits }
-    static let cbB: [Int] = (0..<256).map { (fix(1.77200) * ($0 - 128) + oneHalf) >> scaleBits }
-    static let crG: [Int] = (0..<256).map { -fix(0.71414) * ($0 - 128) }
+    static let crR = InlineArray<256, Int32> { (fix(1.40200) * (Int32($0) - 128) + oneHalf) >> scaleBits }
+    static let cbB = InlineArray<256, Int32> { (fix(1.77200) * (Int32($0) - 128) + oneHalf) >> scaleBits }
+    static let crG = InlineArray<256, Int32> { -fix(0.71414) * (Int32($0) - 128) }
     // We also add in ONE_HALF so that need not do it in inner loop
-    static let cbG: [Int] = (0..<256).map { -fix(0.34414) * ($0 - 128) + oneHalf }
+    static let cbG = InlineArray<256, Int32> { -fix(0.34414) * (Int32($0) - 128) + oneHalf }
 
     /// range_limit[x] for the colour converters' arguments.
     @inline(always)
-    static func rangeLimit(_ x: Int) -> UInt8 {
-        UInt8(clamping: x)
+    static func rangeLimit(_ x: Int32) -> UInt8 {
+        UInt8(truncatingIfNeeded: min(max(x, 0), 255))
+    }
+
+    /// One YCbCr sample triple as the BGRX word B | G << 8 | R << 16 | 0xFF << 24.
+    @inline(always)
+    static func bgrx(
+        _ luma: UInt8,
+        _ blueDifference: UInt8,
+        _ redDifference: UInt8,
+        _ crR: InlineArray<256, Int32>,
+        _ cbB: InlineArray<256, Int32>,
+        _ crG: InlineArray<256, Int32>,
+        _ cbG: InlineArray<256, Int32>
+    ) -> UInt32 {
+        let y = Int32(luma)
+        let cb = Int(blueDifference)
+        let cr = Int(redDifference)
+        // y <= 255 and every table entry is below 2^24 in magnitude, so no sum can overflow.
+        let red = UInt32(rangeLimit(y &+ crR[cr]))
+        let green = UInt32(rangeLimit(y &+ ((cbG[cb] &+ crG[cr]) >> 16)))
+        let blue = UInt32(rangeLimit(y &+ cbB[cb]))
+        return blue | green << 8 | red << 16 | 0xFF00_0000
     }
 }
