@@ -183,14 +183,11 @@ extension PNGImageReader {
         swap(&row, &rowBuffer)
         var previous: [UInt8] = []
         swap(&previous, &previousRow)
-        var output: [UInt8] = []
-        swap(&output, &transformedRow)
         let filter = row[0]
         if filter > 0 {
             guard filter < 5 else {
                 rowBuffer = row
                 previousRow = previous
-                transformedRow = output
                 return false
             }
             var current = row.mutableSpan
@@ -198,14 +195,18 @@ extension PNGImageReader {
         }
         transformedRowIsUnfilteredRow = transformIsIdentity(header)
         if !transformedRowIsUnfilteredRow {
-            var transformed = output.mutableSpan
-            transform(header, row.span, &transformed)
+            var output: [UInt8] = []
+            swap(&output, &transformedRow)
+            do {
+                var transformed = output.mutableSpan
+                transform(header, row.span, &transformed)
+            }
+            transformedRow = output
         }
         // This row is the next one's previous row, and the next row is inflated over the whole of the old previous
         // row before it is read.
         rowBuffer = previous
         previousRow = row
-        transformedRow = output
         return true
     }
 
