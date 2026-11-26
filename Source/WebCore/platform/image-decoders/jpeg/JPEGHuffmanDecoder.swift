@@ -41,18 +41,23 @@ extension JPEGDecompressor {
         guard number >= 0, number < 4, let table = isDC ? dcHuffmanTables[number] : acHuffmanTables[number] else {
             throw .error(.noHuffTable)
         }
-        var derived = JPEGDerivedHuffmanTable()
+        // The tables are read through spans and the derived entries written through one, and huffsize/huffcode
+        // are fixed-size locals, so building a table allocates only the entries.
+        let bits = table.bits.span.extracting(0..<17)
+        let values = table.values.span.extracting(0..<256)
+        var entries = [Int32](repeating: 0, count: JPEGDerivedHuffmanTable.valuesStart + 256)
+        var derived = entries.mutableSpan
         for i in 0..<256 {
-            derived.entries[JPEGDerivedHuffmanTable.valuesStart + i] = Int32(table.values[i])
+            derived[JPEGDerivedHuffmanTable.valuesStart + i] = Int32(values[i])
         }
         let maxCodeStart = JPEGDerivedHuffmanTable.maxCodeStart
         let valueOffsetStart = JPEGDerivedHuffmanTable.valueOffsetStart
 
         // Figure C.1: make table of Huffman code length for each symbol
-        var huffSize = [Int](repeating: 0, count: 257)
+        var huffSize = InlineArray<257, Int>(repeating: 0)
         var p = 0
         for l in 1...16 {
-            let count = Int(table.bits[l])
+            let count = Int(bits[l])
             if p + count > 256 {
                 throw .error(.badHuffTable)
             }
@@ -66,7 +71,7 @@ extension JPEGDecompressor {
 
         // Figure C.2: generate the codes themselves. We also validate that the counts represent a
         // legal Huffman code tree.
-        var huffCode = [Int](repeating: 0, count: 257)
+        var huffCode = InlineArray<257, Int>(repeating: 0)
         var code = 0
         var si = huffSize[0]
         p = 0
@@ -88,30 +93,30 @@ extension JPEGDecompressor {
         // Figure F.15: generate decoding tables for bit-sequential decoding
         p = 0
         for l in 1...16 {
-            if table.bits[l] != 0 {
-                derived.entries[valueOffsetStart + l] = Int32(p - huffCode[p])
-                p += Int(table.bits[l])
-                derived.entries[maxCodeStart + l] = Int32(huffCode[p - 1])
+            if bits[l] != 0 {
+                derived[valueOffsetStart + l] = Int32(p - huffCode[p])
+                p += Int(bits[l])
+                derived[maxCodeStart + l] = Int32(huffCode[p - 1])
             } else {
-                derived.entries[maxCodeStart + l] = -1
+                derived[maxCodeStart + l] = -1
             }
         }
-        derived.entries[valueOffsetStart + 17] = 0
-        derived.entries[maxCodeStart + 17] = 0xFFFFF  // ensures jpeg_huff_decode terminates
+        derived[valueOffsetStart + 17] = 0
+        derived[maxCodeStart + 17] = 0xFFFFF  // ensures jpeg_huff_decode terminates
 
         // Compute lookahead tables to speed up decoding. First we set all the table entries to 0,
         // indicating "too long"; then we iterate through the Huffman codes that are short enough and fill in all
         // the entries that correspond to bit sequences starting with that code.
         let lookahead = JPEGDerivedHuffmanTable.lookahead
         for i in 0..<(1 << lookahead) {
-            derived.entries[i] = Int32((lookahead + 1) << lookahead)
+            derived[i] = Int32((lookahead + 1) << lookahead)
         }
         p = 0
         for l in 1...lookahead {
-            for _ in 0..<Int(table.bits[l]) {
+            for _ in 0..<Int(bits[l]) {
                 var lookBits = huffCode[p] << (lookahead - l)
                 for _ in 0..<(1 << (lookahead - l)) {
-                    derived.entries[lookBits] = Int32(l << lookahead | Int(table.values[p]))
+                    derived[lookBits] = Int32(l << lookahead | Int(values[p]))
                     lookBits += 1
                 }
                 p += 1
@@ -121,11 +126,11 @@ extension JPEGDecompressor {
         // Validate symbols as being reasonable. For AC tables, we make no check, but accept all
         // byte values 0..255. For DC tables, we require the symbols to be in range 0..15 (0..16 for lossless).
         if isDC {
-            for i in 0..<symbolCount where Int(table.values[i]) > (lossless ? 16 : 15) {
+            for i in 0..<symbolCount where Int(values[i]) > (lossless ? 16 : 15) {
                 throw .error(.badHuffTable)
             }
         }
-        return derived
+        return JPEGDerivedHuffmanTable(entries: entries)
     }
 
     /// jpeg_fill_bit_buffer: load up the bit buffer to a depth of at least `nbits`.
