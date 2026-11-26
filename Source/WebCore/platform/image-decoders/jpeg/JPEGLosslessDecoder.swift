@@ -202,7 +202,7 @@ extension JPEGDecompressor {
                     if bufferedImage {
                         wholeSamples[index][destination + x] = sample
                     } else {
-                        planes[index][destination + x] = sample
+                        planes[planeOffsets[index] + destination + x] = sample
                     }
                 }
                 previous = row
@@ -246,7 +246,7 @@ extension JPEGDecompressor {
             for row in 0..<rows {
                 let start = (outputIMCURow * component.vSampFactor + row) * planeWidths[index]
                 for x in 0..<component.widthInBlocks {
-                    planes[index][start + x] = wholeSamples[index][start + x]
+                    planes[planeOffsets[index] + start + x] = wholeSamples[index][start + x]
                 }
             }
         }

@@ -294,9 +294,13 @@ final class JPEGDecompressor {
 
     /// The ISLOW multiplier tables, per component, as `ISLOW_MULT_TYPE` (short).
     var multipliers: [InlineArray<64, Int16>] = []
-    /// Per component, the samples of the iMCU rows decoded in this output pass.
-    var planes: [[UInt8]] = []
+    /// The samples of the iMCU rows decoded in this output pass, the components' planes one after the other:
+    /// component `i`'s plane is `planes[planeOffsets[i]..<planeOffsets[i + 1]]`, `planeWidths[i]` samples a row.
+    var planes: [UInt8] = []
+    var planeOffsets: [Int] = []
     var planeWidths: [Int] = []
+    /// What `readScanline` reads of each component, built once with the planes.
+    var outputGeometry = JPEGOutputGeometry()
     /// The output pass: the iMCU rows put into the planes, and the rows given out.
     var decodedIMCURows = 0
     var outputScanline = 0
@@ -304,6 +308,23 @@ final class JPEGDecompressor {
     var needContextRows = false
     var upsampleMethods: [JPEGUpsample] = []
     var masterInitialized = false
-    /// The colour converter's upsampled rows, per component.
-    var componentRows: [[UInt8]] = []
+    /// The colour converter's upsampled rows: `imageWidth` samples per component, one component after the other.
+    var componentRows: [UInt8] = []
+}
+
+/// What `readScanline` reads of one component, so that it reads no array of the class per scanline.
+struct JPEGOutputComponent {
+    /// The component's plane in `planes`.
+    var planeStart = 0
+    var planeEnd = 0
+    var stride = 0
+    var width = 0
+    var height = 0
+    var method = JPEGUpsample.fullSize
+}
+
+/// The components `readScanline` upsamples (at most MAX_COMPONENTS).
+struct JPEGOutputGeometry {
+    var count = 0
+    var components = InlineArray<10, JPEGOutputComponent>(repeating: JPEGOutputComponent())
 }

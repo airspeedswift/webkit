@@ -38,29 +38,32 @@ extension JPEGDecompressor {
             decodedIMCURows += 1
         }
         // The class state the upsampler needs, read once per scanline.
+        let geometry = outputGeometry
         var rows = componentRows
         componentRows = []
-        let componentInfo = components
         let componentPlanes = planes
-        let widths = planeWidths
-        let methods = upsampleMethods
         let outputWidth = imageWidth
         let y = outputScanline
-        if rows.count != componentInfo.count {
-            rows = [[UInt8]](repeating: [UInt8](repeating: 0, count: outputWidth), count: componentInfo.count)
+        if rows.count != geometry.count * outputWidth {
+            rows = [UInt8](repeating: 0, count: geometry.count * outputWidth)
         }
-        for index in rows.indices {
-            let plane = componentPlanes[index]
-            Self.upsampledRow(
-                y,
-                of: plane.span,
-                height: componentInfo[index].downsampledHeight,
-                width: componentInfo[index].downsampledWidth,
-                stride: widths[index],
-                method: methods[index],
-                outputWidth: outputWidth,
-                into: &rows[index]
-            )
+        do {
+            let allPlanes = componentPlanes.span
+            var allRows = rows.mutableSpan
+            for index in 0..<geometry.count {
+                let component = geometry.components[index]
+                Self.upsampledRow(
+                    y,
+                    of: allPlanes.extracting(component.planeStart..<component.planeEnd),
+                    height: component.height,
+                    width: component.width,
+                    stride: component.stride,
+                    method: component.method,
+                    outputWidth: outputWidth,
+                    into: &allRows,
+                    at: index * outputWidth
+                )
+            }
         }
         componentRows = rows
         outputScanline += 1
@@ -75,29 +78,26 @@ extension JPEGDecompressor {
         switch jpegColorSpace {
         case .grayscale:
             // gray_rgb_convert
-            let grayRow = rows[0]
-            let gray = grayRow.span
+            let gray = rows.span.extracting(0..<width)
             for x in 0..<width {
                 let value = UInt32(gray[x])
                 pixels[start + x] = value | value << 8 | value << 16 | 0xFF00_0000
             }
         case .rgb:
             // rgb_rgb_convert
-            let redRow = rows[0]
-            let greenRow = rows[1]
-            let blueRow = rows[2]
-            let red = redRow.span
-            let green = greenRow.span
-            let blue = blueRow.span
+            let all = rows.span
+            let red = all.extracting(0..<width)
+            let green = all.extracting(width..<(2 * width))
+            let blue = all.extracting((2 * width)..<(3 * width))
             for x in 0..<width {
                 pixels[start + x] = UInt32(blue[x]) | UInt32(green[x]) << 8 | UInt32(red[x]) << 16 | 0xFF00_0000
             }
         case .yCbCr:
             // ycc_rgb_convert (jsimd_ycc_rgb_convert on the host gives the same samples).
-            let yRow = rows[0]
-            let cbRow = rows[1]
-            let crRow = rows[2]
-            JPEGYCbCr.convertRow(yRow.span, cbRow.span, crRow.span, width: width, into: &pixels, at: start)
+            let all = rows.span
+            JPEGYCbCr.convertRow(
+                all.extracting(0..<width), all.extracting(width..<(2 * width)),
+                all.extracting((2 * width)..<(3 * width)), width: width, into: &pixels, at: start)
         case .cmyk, .ycck, .unknown:
             // CMYK output goes through colorConvertCMYK; .unknown fails at the start of decompression.
             break
@@ -112,23 +112,20 @@ extension JPEGDecompressor {
         switch jpegColorSpace {
         case .cmyk:
             // null_convert
+            let all = rows.span
             for c in 0..<4 {
-                let componentRow = rows[c]
-                let samples = componentRow.span
+                let samples = all.extracting((c * width)..<((c + 1) * width))
                 for x in 0..<width {
                     bytes[x * 4 + c] = samples[x]
                 }
             }
         case .ycck:
             // ycck_cmyk_convert
-            let yRow = rows[0]
-            let cbRow = rows[1]
-            let crRow = rows[2]
-            let kRow = rows[3]
-            let luma = yRow.span
-            let blueDifference = cbRow.span
-            let redDifference = crRow.span
-            let black = kRow.span
+            let all = rows.span
+            let luma = all.extracting(0..<width)
+            let blueDifference = all.extracting(width..<(2 * width))
+            let redDifference = all.extracting((2 * width)..<(3 * width))
+            let black = all.extracting((3 * width)..<(4 * width))
             for x in 0..<width {
                 let y = Int32(luma[x])
                 let cb = Int32(blueDifference[x])

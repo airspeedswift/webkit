@@ -63,66 +63,71 @@ extension JPEGDecompressor {
         var outputPlanes = planes
         planes = []
         let blockMultipliers = multipliers
+        let offsets = planeOffsets
         let widths = planeWidths
         let usedCoefficients = blocksInMCU * 64
         defer {
             mcuBuffer = buffer
             planes = outputPlanes
         }
-        // Loop to process as much as one whole iMCU row
-        for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
-            for mcuColumn in mcuCounter...lastMCUColumn {
-                // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared
-                // in one memset, as jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does.
-                do {
-                    // blocksInMCU is at most maxBlocksInMCU, so the bound is the MCU's; the min lets the loop
-                    // lower to one memset with no per-element check.
-                    var blocks = buffer.mutableSpan
-                    for i in 0..<min(usedCoefficients, blocks.count) {
-                        blocks[i] = 0
-                    }
-                }
-                do {
-                    try decodeMCU(encoded, &buffer, mcuBufferOffsets)
-                } catch .suspend {
-                    // Suspension forced; update state counters and exit
-                    mcuVerticalOffset = yOffset
-                    mcuCounter = mcuColumn
-                    throw .suspend
-                }
-                // Determine where data should go in output_buf and do the IDCT thing. We skip dummy
-                // blocks at the right and bottom edges (but blkn gets incremented past them!).
-                var blkn = 0
-                for scanIndex in 0..<geometry.count {
-                    let component = geometry.components[scanIndex]
-                    let index = component.index
-                    let multiplier = blockMultipliers[index]
-                    let planeWidth = widths[index]
-                    let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
-                    let startColumn = mcuColumn * component.mcuWidth * 8
-                    var outputRow = (inputIMCURow * component.vSampFactor + yOffset) * 8
-                    for yIndex in 0..<component.mcuHeight {
-                        if inputIMCURow < lastIMCURow || yOffset + yIndex < component.lastRowHeight {
-                            var outputColumn = startColumn
-                            for xIndex in 0..<usefulWidth {
-                                let offset = (blkn + xIndex) * 64
-                                Self.inverseDCT(
-                                    buffer.span.extracting(offset..<(offset + 64)),
-                                    multiplier.span,
-                                    into: &outputPlanes[index],
-                                    at: outputRow * planeWidth + outputColumn,
-                                    width: planeWidth
-                                )
-                                outputColumn += 8
-                            }
+        // Loop to process as much as one whole iMCU row. The planes go to the IDCT as one span for the row.
+        do {
+            var planeSpan = outputPlanes.mutableSpan
+            for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+                for mcuColumn in mcuCounter...lastMCUColumn {
+                    // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared
+                    // in one memset, as jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does.
+                    do {
+                        // blocksInMCU is at most maxBlocksInMCU, so the bound is the MCU's; the min lets the loop
+                        // lower to one memset with no per-element check.
+                        var blocks = buffer.mutableSpan
+                        for i in 0..<min(usedCoefficients, blocks.count) {
+                            blocks[i] = 0
                         }
-                        blkn += component.mcuWidth
-                        outputRow += 8
+                    }
+                    do {
+                        try decodeMCU(encoded, &buffer, mcuBufferOffsets)
+                    } catch .suspend {
+                        // Suspension forced; update state counters and exit
+                        mcuVerticalOffset = yOffset
+                        mcuCounter = mcuColumn
+                        throw .suspend
+                    }
+                    // Determine where data should go in output_buf and do the IDCT thing. We skip dummy
+                    // blocks at the right and bottom edges (but blkn gets incremented past them!).
+                    var blkn = 0
+                    for scanIndex in 0..<geometry.count {
+                        let component = geometry.components[scanIndex]
+                        let index = component.index
+                        let multiplier = blockMultipliers[index]
+                        let planeWidth = widths[index]
+                        let planeStart = offsets[index]
+                        let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
+                        let startColumn = mcuColumn * component.mcuWidth * 8
+                        var outputRow = (inputIMCURow * component.vSampFactor + yOffset) * 8
+                        for yIndex in 0..<component.mcuHeight {
+                            if inputIMCURow < lastIMCURow || yOffset + yIndex < component.lastRowHeight {
+                                var outputColumn = startColumn
+                                for xIndex in 0..<usefulWidth {
+                                    let offset = (blkn + xIndex) * 64
+                                    Self.inverseDCT(
+                                        buffer.span.extracting(offset..<(offset + 64)),
+                                        multiplier.span,
+                                        into: &planeSpan,
+                                        at: planeStart + outputRow * planeWidth + outputColumn,
+                                        width: planeWidth
+                                    )
+                                    outputColumn += 8
+                                }
+                            }
+                            blkn += component.mcuWidth
+                            outputRow += 8
+                        }
                     }
                 }
+                // Completed an MCU row, but perhaps not an iMCU row
+                mcuCounter = 0
             }
-            // Completed an MCU row, but perhaps not an iMCU row
-            mcuCounter = 0
         }
         // Completed the iMCU row, advance counters for next one
         outputIMCURow += 1
@@ -220,16 +225,19 @@ extension JPEGDecompressor {
         // OK, output from the virtual arrays.
         let image = wholeImage
         let coefficients = image.span
+        // The planes are taken out of the class for all the components' blocks, so the IDCT's stores make no
+        // exclusivity-checked access; nothing below reads `planes`.
+        var allPlanes = planes
+        planes = []
+        let offsets = planeOffsets
+        var plane = allPlanes.mutableSpan
         for index in components.indices {
             let component = components[index]
             let multiplier = multipliers[index]
             let planeWidth = planeWidths[index]
             let base = wholeImageBase[index]
             let blockWidth = wholeImageBlockWidth[index]
-            // The plane is taken out of the class for the component's blocks, so the IDCT's stores make no
-            // exclusivity-checked access; nothing below reads `planes`.
-            var plane = planes[index]
-            planes[index] = []
+            let planeStart = offsets[index]
             var blockRows = component.vSampFactor
             if outputIMCURow == lastIMCURow {
                 blockRows = component.heightInBlocks % component.vSampFactor
@@ -246,13 +254,13 @@ extension JPEGDecompressor {
                         coefficients.extracting(offset..<(offset + 64)),
                         multiplier.span,
                         into: &plane,
-                        at: outputRow * planeWidth + blockNumber * 8,
+                        at: planeStart + outputRow * planeWidth + blockNumber * 8,
                         width: planeWidth
                     )
                 }
             }
-            planes[index] = plane
         }
+        planes = allPlanes
         outputIMCURow += 1
     }
 }

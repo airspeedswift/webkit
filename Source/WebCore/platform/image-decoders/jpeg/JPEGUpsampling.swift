@@ -62,8 +62,8 @@ extension JPEGDecompressor {
     /// The upsampled row `y` of a component, `outputWidth` samples, from its `samples`: `height` rows of `width`
     /// samples, `stride` apart. The input rows follow the edge rules of the main controller: the row above the first
     /// is the first (make_funny_pointers), and rows past the component's height repeat its last row
-    /// (set_bottom_pointers). It reads no class state (the caller reads it once per scanline), and the samples go
-    /// through span row views, so the loops make no exclusivity-checked access.
+    /// (set_bottom_pointers). It writes them from `outputStart` in `output`, reads no class state (the caller
+    /// reads it once per scanline), and goes through spans, so the loops make no exclusivity-checked access.
     static func upsampledRow(
         _ y: Int,
         of samples: Span<UInt8>,
@@ -72,25 +72,25 @@ extension JPEGDecompressor {
         stride: Int,
         method: JPEGUpsample,
         outputWidth: Int,
-        into row: inout [UInt8]
+        into output: inout MutableSpan<UInt8>,
+        at outputStart: Int
     ) {
         func rowStart(_ y: Int) -> Int {
             (y < 0 ? 0 : (y >= height ? height - 1 : y)) * stride
         }
-        var output = row.mutableSpan
         switch method {
         case .fullSize:
             let start = rowStart(y)
             let input = samples.extracting(start..<(start + outputWidth))
             for x in 0..<outputWidth {
-                output[x] = input[x]
+                output[outputStart + x] = input[x]
             }
         case .integral(let h, let v):
             // int_upsample, h2v1_upsample, h2v2_upsample: box replication.
             let start = rowStart(y / v)
             let input = samples.extracting(start..<(start + width))
             for x in 0..<outputWidth {
-                output[x] = input[x / h]
+                output[outputStart + x] = input[x / h]
             }
         case .h2v1Fancy:
             // h2v1_fancy_upsample: each output sample is 3/4 the nearer input sample and 1/4 the further one. At the
@@ -131,8 +131,8 @@ extension JPEGDecompressor {
                     let high = SIMD8<UInt16>(
                         evenColumns[4], oddColumns[4], evenColumns[5], oddColumns[5], evenColumns[6], oddColumns[6],
                         evenColumns[7], oddColumns[7])
-                    out.storeBytes(of: low, toByteOffset: 2 &* vectorEnd, as: SIMD8<UInt16>.self)
-                    out.storeBytes(of: high, toByteOffset: 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
+                    out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD8<UInt16>.self)
+                    out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
                     vectorEnd &+= 16
                 }
             }
@@ -150,16 +150,16 @@ extension JPEGDecompressor {
                     }
                 }
                 let next = UInt16(input[x &+ 1])
-                output[2 &* x] = UInt8(truncatingIfNeeded: (current &* 3 &+ previous &+ 1) &>> 2)
-                output[2 &* x &+ 1] = UInt8(truncatingIfNeeded: (current &* 3 &+ next &+ 2) &>> 2)
+                output[outputStart &+ 2 &* x] = UInt8(truncatingIfNeeded: (current &* 3 &+ previous &+ 1) &>> 2)
+                output[outputStart &+ 2 &* x &+ 1] = UInt8(truncatingIfNeeded: (current &* 3 &+ next &+ 2) &>> 2)
                 previous = current
                 current = next
                 x &+= 1
             }
             // Special case for last column; an odd output width ends on its even sample.
-            output[2 * width - 2] = UInt8(truncatingIfNeeded: (current * 3 + previous + 1) >> 2)
+            output[outputStart + 2 * width - 2] = UInt8(truncatingIfNeeded: (current * 3 + previous + 1) >> 2)
             if 2 * width - 1 < outputWidth {
-                output[2 * width - 1] = UInt8(truncatingIfNeeded: current)
+                output[outputStart + 2 * width - 1] = UInt8(truncatingIfNeeded: current)
             }
         case .h1v2Fancy:
             // h1v2_fancy_upsample: the next nearest is the row above for the upper output row, bias 1, and the
@@ -184,12 +184,13 @@ extension JPEGDecompressor {
                     // Samples are at most 255, so the sums are at most 1020 + 2.
                     let even = ((n & 0x00FF) &* 3 &+ (f & 0x00FF) &+ biasLanes) &>> 2
                     let odd = ((n &>> 8) &* 3 &+ (f &>> 8) &+ biasLanes) &>> 2
-                    out.storeBytes(of: even | (odd &<< 8), toByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
+                    let pairs = even | (odd &<< 8)
+                    out.storeBytes(of: pairs, toByteOffset: outputStart &+ vectorEnd, as: SIMD8<UInt16>.self)
                     vectorEnd &+= 16
                 }
             }
             for x in vectorEnd..<outputWidth {
-                output[x] = UInt8(truncatingIfNeeded: (Int(near[x]) * 3 + Int(far[x]) + bias) >> 2)
+                output[outputStart + x] = UInt8(truncatingIfNeeded: (Int(near[x]) * 3 + Int(far[x]) + bias) >> 2)
             }
         case .h2v2Fancy:
             // h2v2_fancy_upsample: column sums 3 * nearer row + further row, then horizontally as h2v1 with biases 8
@@ -236,8 +237,8 @@ extension JPEGDecompressor {
                     let high = SIMD8<UInt16>(
                         evenColumns[4], oddColumns[4], evenColumns[5], oddColumns[5], evenColumns[6], oddColumns[6],
                         evenColumns[7], oddColumns[7])
-                    out.storeBytes(of: low, toByteOffset: 2 &* vectorEnd, as: SIMD8<UInt16>.self)
-                    out.storeBytes(of: high, toByteOffset: 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
+                    out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD8<UInt16>.self)
+                    out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
                     vectorEnd &+= 16
                 }
             }
@@ -255,16 +256,16 @@ extension JPEGDecompressor {
                     }
                 }
                 let next = UInt16(near[x &+ 1]) &* 3 &+ UInt16(far[x &+ 1])
-                output[2 &* x] = UInt8(truncatingIfNeeded: (current &* 3 &+ previous &+ 8) &>> 4)
-                output[2 &* x &+ 1] = UInt8(truncatingIfNeeded: (current &* 3 &+ next &+ 7) &>> 4)
+                output[outputStart &+ 2 &* x] = UInt8(truncatingIfNeeded: (current &* 3 &+ previous &+ 8) &>> 4)
+                output[outputStart &+ 2 &* x &+ 1] = UInt8(truncatingIfNeeded: (current &* 3 &+ next &+ 7) &>> 4)
                 previous = current
                 current = next
                 x &+= 1
             }
             // Special case for last column; an odd output width ends on its even sample.
-            output[2 * width - 2] = UInt8(truncatingIfNeeded: (current * 3 + previous + 8) >> 4)
+            output[outputStart + 2 * width - 2] = UInt8(truncatingIfNeeded: (current * 3 + previous + 8) >> 4)
             if 2 * width - 1 < outputWidth {
-                output[2 * width - 1] = UInt8(truncatingIfNeeded: (current * 4 + 7) >> 4)
+                output[outputStart + 2 * width - 1] = UInt8(truncatingIfNeeded: (current * 4 + 7) >> 4)
             }
         }
     }

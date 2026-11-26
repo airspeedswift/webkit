@@ -142,6 +142,12 @@ extension JPEGDecompressor {
         let image = wholeImage
         let coefficients = image.span
         var d = InlineArray<25, Int>(repeating: 0)
+        // The planes are taken out of the class for all the components' blocks, so the IDCT's stores make no
+        // exclusivity-checked access; nothing below reads `planes`.
+        var allPlanes = planes
+        planes = []
+        let offsets = planeOffsets
+        var plane = allPlanes.mutableSpan
         // OK, output from the virtual arrays.
         for ci in 0..<count {
             let component = components[ci]
@@ -190,10 +196,7 @@ extension JPEGDecompressor {
             let imageBlockRows = blockRows * totalIMCURows
             let multiplier = multipliers[ci]
             let planeWidth = planeWidths[ci]
-            // The plane is taken out of the class for the component's blocks, so the IDCT's stores make no
-            // exclusivity-checked access; nothing below reads `planes`.
-            var plane = planes[ci]
-            planes[ci] = []
+            let planeStart = offsets[ci]
             func dcValue(_ blockRow: Int, _ column: Int) -> Int {
                 Int(coefficients[base + (blockRow * width + column) * 64])
             }
@@ -264,7 +267,7 @@ extension JPEGDecompressor {
                         workspace.span,
                         multiplier.span,
                         into: &plane,
-                        at: current * 8 * planeWidth + blockNum * 8,
+                        at: planeStart + current * 8 * planeWidth + blockNum * 8,
                         width: planeWidth
                     )
                     // Advance for next column
@@ -275,8 +278,8 @@ extension JPEGDecompressor {
                     }
                 }
             }
-            planes[ci] = plane
         }
+        planes = allPlanes
         outputIMCURow += 1
     }
 }

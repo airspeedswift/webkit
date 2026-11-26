@@ -312,11 +312,24 @@ extension JPEGDecompressor {
         }
         // jinit_inverse_dct: the multiplier tables start zeroed.
         multipliers = [InlineArray<64, Int16>](repeating: InlineArray(repeating: 0), count: components.count)
-        planes = components.map { component in
-            [UInt8](
-                repeating: 0, count: component.widthInBlocks * dataUnit * totalIMCURows * component.vSampFactor * dataUnit)
-        }
         planeWidths = components.map { $0.widthInBlocks * dataUnit }
+        planeOffsets = [0]
+        outputGeometry = JPEGOutputGeometry()
+        outputGeometry.count = components.count
+        for (index, component) in components.enumerated() {
+            // Each plane is its width by the rows of all its iMCU rows.
+            let start = planeOffsets[index]
+            let end = start + planeWidths[index] * totalIMCURows * component.vSampFactor * dataUnit
+            planeOffsets.append(end)
+            outputGeometry.components[index] = JPEGOutputComponent(
+                planeStart: start,
+                planeEnd: end,
+                stride: planeWidths[index],
+                width: component.downsampledWidth,
+                height: component.downsampledHeight,
+                method: upsampleMethods[index])
+        }
+        planes = [UInt8](repeating: 0, count: planeOffsets[components.count])
         // Initialize input side of decompressor to consume first scan.
         try startInputPass()
         masterInitialized = true

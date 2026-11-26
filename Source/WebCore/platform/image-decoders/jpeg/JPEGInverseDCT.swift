@@ -212,7 +212,7 @@ extension JPEGDecompressor {
     static func inverseDCT(
         _ coefficients: Span<Int16>,
         _ quant: Span<Int16>,
-        into plane: inout [UInt8],
+        into plane: inout MutableSpan<UInt8>,
         at destination: Int,
         width: Int
     ) {
@@ -244,8 +244,7 @@ extension JPEGDecompressor {
             idct8(
                 columns[0], columns[1], columns[2], columns[3], columns[4], columns[5], columns[6], columns[7],
                 shift: 18))
-        var output = plane.mutableSpan
-        var bytes = output.mutableBytes
+        var bytes = plane.mutableBytes
         for r in 0..<8 {
             let v = out[r]
             let samples = SIMD8(
