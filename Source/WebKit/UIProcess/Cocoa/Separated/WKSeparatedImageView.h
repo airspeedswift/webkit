@@ -33,6 +33,7 @@ NS_SWIFT_UI_ACTOR
 @interface WKSeparatedImageView : UIView
 
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
 
 - (void)setSurface:(nullable IOSurfaceRef)surface;
