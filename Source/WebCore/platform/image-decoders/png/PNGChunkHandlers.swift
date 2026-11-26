@@ -75,9 +75,14 @@ extension PNGImageReader {
         else {
             return .handled
         }
-        var bytes = [UInt8](repeating: 0, count: chunkLength)
-        for index in 0..<chunkLength {
-            bytes[index] = data[body + index]
+        // Appended into uninitialized capacity: no zero fill, and no index
+        // arithmetic per byte.
+        let chunk = data.extracting(body..<(body + chunkLength))
+        var bytes: [UInt8] = []
+        bytes.append(addingCapacity: chunkLength) { output in
+            for index in chunk.indices {
+                output.append(chunk[index])
+            }
         }
         switch handle(.chunk(type: type, data: bytes)) {
         case .proceed, .pause:

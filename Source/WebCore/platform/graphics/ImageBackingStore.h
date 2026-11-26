@@ -66,7 +66,15 @@ public:
     const IntSize& size() const LIFETIME_BOUND { return m_size; }
 
 private:
+    friend class ImageBackingStorePixelOwner;
     friend std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner&);
+
+    // A store of other's size and alpha mode holding a copy of its pixels, made without the zero fill of
+    // create(size): every pixel is written by the copy.
+    static Ref<ImageBackingStore> createCopy(const ImageBackingStore& other)
+    {
+        return adoptRef(*new ImageBackingStore(other));
+    }
 
     // Only the constructor calls these: Swift sees the store through a view of its pixels, so nothing it can call may
     // replace or write them.
@@ -101,6 +109,18 @@ private:
         RELEASE_ASSERT(setSize(size));
     }
 
+    explicit ImageBackingStore(const ImageBackingStore& other)
+        : m_premultiplyAlpha(other.m_premultiplyAlpha)
+    {
+        auto bytes = asBytes(other.m_pixelsSpan);
+        Vector<uint8_t> buffer;
+        RELEASE_ASSERT(buffer.tryReserveCapacity(bytes.size()));
+        buffer.append(bytes);
+        m_pixels = FragmentedSharedBuffer::DataSegment::create(WTF::move(buffer));
+        m_pixelsSpan = spanReinterpretCast<uint32_t>(spanConstCast<uint8_t>(protect(m_pixels)->span()));
+        m_size = other.m_size;
+    }
+
     // m_pixels type should be identical to the one set in ImageBackingStoreCairo.cpp
     RefPtr<FragmentedSharedBuffer::DataSegment> m_pixels;
     std::span<uint32_t> m_pixelsSpan;
@@ -125,6 +145,14 @@ public:
     ~ImageBackingStorePixelOwner();
 
     ImageBackingStore* store() const { return m_store.get(); }
+
+    // An owner of a new store with a copy of this one's size, alpha mode and pixels, or of no store if this has none.
+    ImageBackingStorePixelOwner copy() const
+    {
+        if (!m_store)
+            return ImageBackingStorePixelOwner { nullptr };
+        return ImageBackingStorePixelOwner { ImageBackingStore::createCopy(*m_store) };
+    }
 
 private:
     friend std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner&);

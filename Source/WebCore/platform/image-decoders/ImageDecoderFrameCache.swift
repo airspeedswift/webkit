@@ -53,16 +53,17 @@ struct ImageDecoderFrameStore: ~Copyable {
         self.frameRect = PixelRect(size: size)
     }
 
-    /// A copy of the pixels, the size and the frame rect of `other`.
-    init?(copying other: inout ImageDecoderFrameStore) {
-        self.init(size: other.size, premultiplyAlpha: other.premultiplyAlpha)
-        let source: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&other.owner)
-        var destination: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&owner)
-        precondition(source.count == destination.count)
-        for i in 0..<source.count {
-            destination[i] = source[i]
+    /// A copy of the pixels, the size and the frame rect of `other`, made
+    /// without the zero fill of a new store.
+    init?(copying other: borrowing ImageDecoderFrameStore) {
+        let owner = other.owner.copy()
+        guard owner.store() != nil else {
+            return nil
         }
-        frameRect = other.frameRect
+        self.owner = owner
+        self.size = other.size
+        self.premultiplyAlpha = other.premultiplyAlpha
+        self.frameRect = other.frameRect
     }
 }
 
@@ -216,7 +217,7 @@ struct ImageDecoderFrameCache: ~Copyable {
         frames[index].store != nil
     }
 
-    /// The size of frame `index`'s backing store, or nil when it has none.
+    /// The backing store size of frame `index`, or nil when it has none.
     func frameStoreSize(_ index: Int) -> PixelSize? {
         switch frames[index].store {
         case .some(let store):
@@ -295,9 +296,12 @@ struct ImageDecoderFrameCache: ~Copyable {
     /// A copy of the backing store of frame `index`, which must have one, or
     /// nil if the copy cannot be allocated.
     mutating func copyStore(of index: Int) -> ImageDecoderFrameStore? {
-        precondition(frames[index].store != nil, "the source frame has no backing store")
-        // swift-format-ignore: NeverForceUnwrap
-        return ImageDecoderFrameStore(copying: &frames[index].store!)
+        switch frames[index].store {
+        case .some(let source):
+            return ImageDecoderFrameStore(copying: source)
+        case .none:
+            preconditionFailure("the source frame has no backing store")
+        }
     }
 
     /// Sets frame `index` from a frame of another decoder whose backing store,
