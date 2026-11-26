@@ -174,7 +174,7 @@ struct LayerProperties {
 
     Vector<WebCore::PlatformLayerIdentifier> children;
 
-    struct AnimationChanges {
+    struct SWIFT_ESCAPABLE AnimationChanges {
         Vector<std::pair<String, PlatformCAAnimationRemote::Properties>> addedAnimations;
         HashSet<String> keysOfAnimationsToRemove;
 #if ENABLE(THREADED_ANIMATIONS)
