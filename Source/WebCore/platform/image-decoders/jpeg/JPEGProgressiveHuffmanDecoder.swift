@@ -137,7 +137,10 @@ extension JPEGDecompressor {
     /// decode_mcu_DC_first.
     func decodeDCFirst(_ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop) {
         var state = BitState(cursor: position, buffer: getBuffer, bits: bitsLeft)
-        var dc = lastDCValue
+        var dc = InlineArray<4, Int32>(repeating: 0)
+        for i in 0..<4 {
+            dc[i] = lastDCValue[i]
+        }
         let dcTables = dcDerived
         for blkn in 0..<blocksInMCU {
             let scanIndex = mcuMembership[blkn]
@@ -162,7 +165,9 @@ extension JPEGDecompressor {
         position = state.cursor
         getBuffer = state.buffer
         bitsLeft = state.bits
-        lastDCValue = dc
+        for i in 0..<4 {
+            lastDCValue[i] = dc[i]
+        }
     }
 
     /// decode_mcu_AC_first.
@@ -222,19 +227,9 @@ extension JPEGDecompressor {
         // in the block, because otherwise we'd get confused next time about which coefficients were already
         // nonzero. But we need not undo addition of bits to already-nonzero coefficients; instead, we can test the
         // current bit to see if we already did it.
-        var newNonzero: [Int] = []
-
-        /// Appends a correction bit to the coefficient at `position`, which is already nonzero.
-        func correct(_ position: Int) throws(JPEGStop) {
-            try checkBitBuffer(&state, 1)
-            if getBits(&state, 1) != 0 {
-                let value = Int(blocks[position])
-                // do nothing if already set it
-                if value & p1 == 0 {
-                    blocks[position] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
-                }
-            }
-        }
+        // At most one per pass of the band loop below, which advances k from Ss to at most Se <= 63.
+        var newNonzero = InlineArray<64, Int>(repeating: 0)
+        var newNonzeroCount = 0
 
         do {
             var k = ss
@@ -263,7 +258,15 @@ extension JPEGDecompressor {
                     repeat {
                         let position = offset + jpegNaturalOrder[k]
                         if blocks[position] != 0 {
-                            try correct(position)
+                            // Append a correction bit to the already-nonzero coefficient.
+                            try checkBitBuffer(&state, 1)
+                            if getBits(&state, 1) != 0 {
+                                let value = Int(blocks[position])
+                                // do nothing if already set it
+                                if value & p1 == 0 {
+                                    blocks[position] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
+                                }
+                            }
                         } else {
                             r -= 1
                             if r < 0 {
@@ -278,7 +281,8 @@ extension JPEGDecompressor {
                         // to suspend
                         let position = offset + jpegNaturalOrder[k]
                         blocks[position] = Int16(truncatingIfNeeded: s)
-                        newNonzero.append(position)
+                        newNonzero[newNonzeroCount] = position
+                        newNonzeroCount += 1
                     }
                     k += 1
                 }
@@ -289,7 +293,14 @@ extension JPEGDecompressor {
                 while k <= se {
                     let position = offset + jpegNaturalOrder[k]
                     if blocks[position] != 0 {
-                        try correct(position)
+                        try checkBitBuffer(&state, 1)
+                        if getBits(&state, 1) != 0 {
+                            let value = Int(blocks[position])
+                            // do nothing if already set it
+                            if value & p1 == 0 {
+                                blocks[position] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
+                            }
+                        }
                     }
                     k += 1
                 }
@@ -298,8 +309,8 @@ extension JPEGDecompressor {
             }
         } catch {
             // Re-zero any output coefficients that we made newly nonzero
-            for position in newNonzero.reversed() {
-                blocks[position] = 0
+            for i in (0..<newNonzeroCount).reversed() {
+                blocks[newNonzero[i]] = 0
             }
             throw error
         }
