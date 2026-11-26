@@ -29,11 +29,11 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// BMPImageReader (BMPImageReader.{h,cpp}) and BMPImageDecoder::processFileHeader.
+// BMPImageReader (BMPImageReader.{h,cpp}) and processFileHeader.
 //
 // The reader holds no data: each decodeBMP() call takes the current data as a
 // Span. It does not call setFailed() on its owner; where the C++ returns
-// m_parent->setFailed() it returns .failed, and the owner fails and drops the
+// parent.setFailed() it returns .failed, and the owner fails and drops the
 // reader. The owner and its frame cache are reached through BMPPixelSink.
 // Coordinates are bounded by isInfoHeaderValid (sides < 65536), so Int gives
 // the C++ int results.
@@ -49,8 +49,8 @@ struct BMPIntSize: Equatable, Sendable {
     }
 }
 
-/// The parent decoder plus its frame cache, as seen by the reader: m_parent,
-/// and m_buffer as frame `index` of the cache. ImageDecoderFrameCache
+/// The parent decoder plus its frame cache, as seen by the reader: parent,
+/// and buffer as frame `index` of the cache. ImageDecoderFrameCache
 /// conforms, so the requirements are named apart from its members.
 protocol BMPPixelSink: ~Copyable {
     /// The size of the image, as the decoder has it.
@@ -58,45 +58,45 @@ protocol BMPPixelSink: ~Copyable {
     /// Sets the size of the image. Returns false if the parent
     /// rejected the size (the parent has then already marked itself failed).
     mutating func setDecoderSize(_ size: BMPIntSize) -> Bool
-    /// m_parent->setFailed().
+    /// parent.setFailed().
     mutating func setFailed() -> Bool
 
-    /// m_buffer->isInvalid().
+    /// buffer.isInvalid().
     mutating func frameIsInvalid(_ index: Int) -> Bool
-    /// m_buffer->initialize(size, premultiplyAlpha). False if allocation failed.
+    /// buffer.initialize(size, premultiplyAlpha). False if allocation failed.
     mutating func initializeFrame(_ index: Int, size: BMPIntSize, premultiplyAlpha: Bool) -> Bool
-    /// m_buffer->setDecodingStatus(DecodingStatus::Partial).
+    /// buffer.setDecodingStatus(DecodingStatus::Partial).
     mutating func setStatusPartial(_ index: Int)
-    /// m_buffer->setDecodingStatus(DecodingStatus::Complete).
+    /// buffer.setDecodingStatus(DecodingStatus::Complete).
     mutating func setStatusComplete(_ index: Int)
-    /// m_buffer->hasAlpha() / setHasAlpha().
+    /// buffer.hasAlpha() / setHasAlpha().
     mutating func frameHasAlpha(_ index: Int) -> Bool
     mutating func setFrameHasAlpha(_ index: Int, _ hasAlpha: Bool)
-    /// The indices of row `y` of m_buffer's backing store in withFramePixels().
+    /// The indices of row `y` of buffer's backing store in withFramePixels().
     /// Traps unless `y` is a row of the store.
     mutating func frameRow(_ index: Int, _ y: Int) -> Range<Int>
-    /// Runs `body` on m_buffer->backingStore()'s pixels, row by row: the reader
+    /// Runs `body` on buffer.backingStore()'s pixels, row by row: the reader
     /// writes a row through it (only in-bounds pixels, same invariants as the
     /// C++), where the C++ calls setPixel(x, y, r, g, b, a) and clear().
     mutating func withFramePixels<Result>(
         _ index: Int, _ body: (inout MutableSpan<UInt32>) -> Result) -> Result
-    /// m_buffer->backingStore()->fillRect(IntRect(x, y, width, height), r, g, b, a).
+    /// buffer.backingStore()->fillRect(IntRect(x, y, width, height), r, g, b, a).
     mutating func fillRect(
         _ index: Int, x: Int, y: Int, width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8,
         a: UInt8, premultiplyAlpha: Bool)
 }
 
 /// Outcome of one decodeBMP() call. C++ returns bool; `false` is split by
-/// whether the C++ would have called m_parent->setFailed().
+/// whether the C++ would have called parent.setFailed().
 enum BMPDecodeResult: Equatable, Sendable {
     /// C++ `return true`.
     case success
     /// C++ `return false` without setFailed(): more data needed.
     case insufficientData
-    /// C++ `return m_parent->setFailed()`: the owner must mark itself failed
+    /// C++ `return parent.setFailed()`: the owner must mark itself failed
     /// and must not call this reader again.
     case failed
-    /// C++ `if (!m_parent->setSize(...)) return false;`: the sink's setSize
+    /// C++ `if (!parent.setSize(...)) return false;`: the sink's setSize
     /// returned false (and the parent has already handled the failure).
     case sizeRejected
 }
@@ -114,13 +114,13 @@ enum BMPFileHeaderResult: Equatable, Sendable {
 struct BMPImageReader {
     // MARK: Little-endian reads (byte composition)
 
-    /// BMPImageReader::readUint16(const SharedBuffer&, int), little-endian.
+    /// readUint16(const SharedBuffer&, int), little-endian.
     /// Out-of-range offsets trap.
     static func readUint16(_ data: Span<UInt8>, _ offset: Int) -> UInt16 {
         return UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
     }
 
-    /// C++ BMPImageReader::readUint32(const SharedBuffer&, int).
+    /// C++ readUint32(const SharedBuffer&, int).
     static func readUint32(_ data: Span<UInt8>, _ offset: Int) -> UInt32 {
         return UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8)
             | (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
@@ -129,7 +129,7 @@ struct BMPImageReader {
     // Number of bytes in a .BMP file header (BMPImageDecoder.cpp sizeOfFileHeader).
     static let sizeOfFileHeader = 14
 
-    /// BMPImageDecoder::processFileHeader(), for the BMP decoder, which then
+    /// processFileHeader(), for the BMP decoder, which then
     /// creates a reader with decodedAndHeaderOffset = sizeOfFileHeader.
     static func bmpFileHeader(_ data: Span<UInt8>) -> BMPFileHeaderResult {
         // Read file header.
@@ -193,7 +193,7 @@ struct BMPImageReader {
     }
 
     // Based on the Windows BITMAPINFOHEADER, with unnecessary entries removed.
-    // biSize == 0 means "not yet read" (C++ zeroBytes(m_infoHeader)).
+    // biSize == 0 means "not yet read" (C++ zeroBytes(infoHeader)).
     struct BitmapInfoHeader {
         var biSize: UInt32 = 0
         var biWidth: Int32 = 0
@@ -219,13 +219,13 @@ struct BMPImageReader {
     // the image data immediately follows the header and color table.
     private let imgDataOffset: Int
 
-    // The index of m_buffer in the parent's frame cache: 0 for BMP, the
+    // The index of buffer in the parent's frame cache: 0 for BMP, the
     // entry's index for ICO.
     var frameIndex = 0
-    // For an ICO entry, the entry's size, which ICOImageDecoder::size() and
-    // setSize() answer while the entry is decoded (m_frameSize); nil for BMP.
+    // For an ICO entry, the entry's size, which size() and
+    // setSize() answer while the entry is decoded (frameSize); nil for BMP.
     var entrySize: BMPIntSize?
-    // m_parent->premultiplyAlpha(), which the parent's constructor sets.
+    // parent.premultiplyAlpha(), which the parent's constructor sets.
     private let premultiplyAlpha: Bool
 
     private var infoHeader = BitmapInfoHeader()
@@ -248,7 +248,7 @@ struct BMPImageReader {
     // The color palette, for paletted formats.
     private var colorTable: [RGBTriple] = []
 
-    // The coordinate to which we've decoded the image (C++ IntPoint m_coord).
+    // The coordinate to which we've decoded the image (C++ IntPoint coord).
     private var coordX = 0
     private var coordY = 0
 
@@ -277,7 +277,7 @@ struct BMPImageReader {
 
     // MARK: Helpers
 
-    // `(m_data->size() - m_decodedOffset) < n` with size_t operands, which is
+    // `(data.size() - decodedOffset) < n` with size_t operands, which is
     // false when the data has shrunk below decodedOffset; the read that
     // follows then traps.
     private func remainingIsLessThan(_ data: Span<UInt8>, _ n: Int) -> Bool {
@@ -300,7 +300,7 @@ struct BMPImageReader {
         return infoHeader.biSize == 108 || infoHeader.biSize == 124
     }
 
-    // m_parent->size().
+    // parent.size().
     private func parentSize(_ sink: inout some BMPPixelSink & ~Copyable) -> BMPIntSize {
         if let entrySize {
             return entrySize
@@ -308,7 +308,7 @@ struct BMPImageReader {
         return sink.decoderSize
     }
 
-    // m_parent->setSize(). ICOImageDecoder::setSize while an entry is decoded:
+    // parent.setSize(). setSize while an entry is decoded:
     // the size calculated inside the BMPImageReader had better match the one
     // in the icon directory.
     private func setParentSize(_ size: BMPIntSize, _ sink: inout some BMPPixelSink & ~Copyable)

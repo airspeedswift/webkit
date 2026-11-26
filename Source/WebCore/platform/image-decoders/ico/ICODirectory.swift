@@ -34,9 +34,9 @@
 //
 //  * decodeDirectory() returns .needMoreData where the C++ returns false without failing,
 //    .failed where it calls setFailed(), .ok where it returns true. Calling it again after
-//    .failed returns .failed and does nothing (ICOImageDecoder::decode's failed() check).
+//    .failed returns .failed and does nothing (decode's failed() check).
 //  * After the ICONDIR is accepted, `entries` holds idCount zero-valued entries until the
-//    entries themselves are read, as m_dirEntries.resize(idCount) leaves them.
+//    entries themselves are read, as dirEntries.resize(idCount) leaves them.
 //  * The entries are ordered best-first by compareEntries, with a stable sort, so entries of
 //    equal area and bit count keep their order in the directory.
 //  * Out-of-range indices: the C++ ASSERT_WITH_SECURITY_IMPLICATION(index < count) in
@@ -85,9 +85,9 @@ struct ICODirectory {
         static let zero = Entry(size: .zero, bitCount: 0, hotSpot: .zero, imageOffset: 0)
     }
 
-    /// How much of the data this parser has consumed (m_decodedOffset).
+    /// How much of the data this parser has consumed (decodedOffset).
     private(set) var decodedOffset = 0
-    /// nil until the ICONDIR has been accepted (m_fileType).
+    /// nil until the ICONDIR has been accepted (fileType).
     private(set) var fileType: FileType?
     private(set) var entries: [Entry] = []
     private(set) var failed = false
@@ -96,13 +96,13 @@ struct ICODirectory {
 
     // MARK: - Public queries
 
-    /// ICOImageDecoder::hotSpotAtIndex.
+    /// hotSpotAtIndex.
     func hotSpot(at index: Int) -> IntPoint? {
         guard index >= 0, index < entries.count, fileType == .cursor else { return nil }
         return entries[index].hotSpot
     }
 
-    /// ICOImageDecoder::imageTypeAtIndex: needs 4 bytes at the entry's offset.
+    /// imageTypeAtIndex: needs 4 bytes at the entry's offset.
     func imageType(at index: Int, in data: Span<UInt8>) -> ImageType {
         guard index >= 0, index < entries.count else { return .unknown }
         let imageOffset = Int(entries[index].imageOffset)
@@ -117,7 +117,7 @@ struct ICODirectory {
 
     // MARK: - Decoding
 
-    /// ICOImageDecoder::decodeDirectory. `data` is all the data received so far.
+    /// decodeDirectory. `data` is all the data received so far.
     mutating func decodeDirectory(_ data: Span<UInt8>) -> Status {
         if failed {
             return .failed

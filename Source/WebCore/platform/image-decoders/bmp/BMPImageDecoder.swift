@@ -59,7 +59,7 @@ extension ImageDecoderFrameCache: BMPPixelSink {
         frameStatus(index) == .invalid
     }
 
-    /// The reader passes m_parent->premultiplyAlpha(), which is what
+    /// The reader passes parent.premultiplyAlpha(), which is what
     /// initialize uses.
     mutating func initializeFrame(_ index: Int, size: BMPIntSize, premultiplyAlpha: Bool) -> Bool {
         initialize(index, WebCore.ImageDecoderSize(width: size.width, height: size.height))
@@ -115,8 +115,8 @@ extension ImageDecoderFrameCache: BMPPixelSink {
     }
 }
 
-/// `m_reader->decodeBMP(onlySize)` into `frames`. `.failed` is
-/// `return m_parent->setFailed()`, run here once the reader has returned (the
+/// `reader.decodeBMP(onlySize)` into `frames`. `.failed` is
+/// `return parent.setFailed()`, run here once the reader has returned (the
 /// reader never touches the frames after deciding to fail); `.sizeRejected`
 /// means setSize already failed the decoder.
 func runBMPReader(

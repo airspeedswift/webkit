@@ -70,15 +70,15 @@ enum GIFDisposalMethod: Int, Sendable {
 }
 
 protocol GIFReaderClient {
-    // Return false to make the reader fail (GIFImageDecoder::setSize).
+    // Return false to make the reader fail (setSize).
     mutating func setSize(
         width: Int, height: Int, frameCache: inout ImageDecoderFrameCache
     ) -> Bool
 
     // `row` is the whole row buffer (C++ passes the Vector; its count == width).
     // `frame` is the frame being decoded, i.e. what the C++ client reads back via
-    // GIFImageReader::frameContext(), and `globalColormap` is
-    // GIFImageReader::globalColormap() as a range into `data`, the data passed to decode().
+    // frameContext(), and `globalColormap` is
+    // globalColormap() as a range into `data`, the data passed to decode().
     mutating func haveDecodedRow(
         frameIndex: Int, row: Span<UInt8>, width: Int, rowNumber: Int, repeatCount: Int,
         writeTransparentPixels: Bool, frame: GIFFrameContext, globalColormap: Range<Int>,
@@ -532,7 +532,7 @@ struct GIFFrameContext {
         self.frameId = frameId
     }
 
-    // GIFImageReader::localColormap(frame) as a range into the decoded data; empty when not defined.
+    // localColormap(frame) as a range into the decoded data; empty when not defined.
     var localColormapRange: Range<Int> {
         isLocalColormapDefined
             ? localColormapPosition..<(localColormapPosition + localColormapSize * 3) : 0..<0
@@ -584,14 +584,14 @@ struct GIFFrameContext {
             let blockPosition = lzwBlocks[currentLzwBlock].blockPosition
             let blockSize = lzwBlocks[currentLzwBlock].blockSize
             if data.count < blockSize || blockPosition > data.count - blockSize {
-                lzwContext = context  // C++ keeps m_lzwContext on failure.
+                lzwContext = context  // C++ keeps lzwContext on failure.
                 return false
             }
             if !context.doLZW(
                 data.extracting(blockPosition..<(blockPosition + blockSize)), frame: frame,
                 globalColormap: globalColormap, data: data, client: &client, frameCache: &frameCache
             ) {
-                lzwContext = context  // C++ keeps m_lzwContext on failure.
+                lzwContext = context  // C++ keeps lzwContext on failure.
                 return false
             }
             currentLzwBlock += 1
@@ -685,8 +685,8 @@ struct GIFImageReader {
         }
 
         // Already decoded frames can be deleted from the cache and then they require to be decoded again, so
-        // the haltAtFrame value we receive here may be lower than m_currentDecodingFrame. In this case
-        // we position m_currentDecodingFrame to haltAtFrame - 1 and decode from there.
+        // the haltAtFrame value we receive here may be lower than currentDecodingFrame. In this case
+        // we position currentDecodingFrame to haltAtFrame - 1 and decode from there.
         // See bug https://bugs.webkit.org/show_bug.cgi?id=176089.
         // For haltAtFrame 0 the C++ takes the min with SIZE_MAX, which changes nothing.
         let haltAtFrame = Int(haltAtFrame)

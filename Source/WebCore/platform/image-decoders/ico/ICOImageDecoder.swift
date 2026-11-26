@@ -46,7 +46,7 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 // MARK: - The decoder's state
 
-/// The decoder of one PNG entry: ICOImageDecoder's m_pngDecoders[index].
+/// The decoder of one PNG entry: ICOImageDecoder's pngDecoders[index].
 final class ICOPNGEntryDecoder {
     /// The entry's data so far, from the entry's offset: the copy the C++ gave
     /// the entry's PNG decoder. It only grows.
