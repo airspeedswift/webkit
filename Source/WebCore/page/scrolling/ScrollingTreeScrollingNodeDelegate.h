@@ -45,6 +45,7 @@ public:
 
     Ref<ScrollingTreeScrollingNode> scrollingNode() { return m_scrollingNode; }
     Ref<const ScrollingTreeScrollingNode> scrollingNode() const { return m_scrollingNode; }
+    Ref<ScrollingTreeScrollingNode> mutableScrollingNode() { return m_scrollingNode; }
 
     virtual bool startAnimatedScrollToPosition(FloatPoint, ScrollAnimationCurve) = 0;
 
