@@ -834,9 +834,12 @@ def stub_file(framework):
 
 # A constant that may fail is typed as PAL declares it, not with __typeof__: such a constant may be unavailable on some
 # of the SDK's platforms (an iOS-only device type on macOS), where the SDK's declaration can't be named, though PAL
-# still looks it up at runtime.
+# still looks it up at runtime. So is a constant of a C number type, whose PAL type is exactly the SDK's: the SDK may mark
+# it unavailable on a platform whose SDK still declares it (AVCaptureMaxAvailableTorchLevel on visionOS).
 def typed_by_pal(declaration):
-    return declaration is not None and declaration.kind == 'constant' and declaration.may_fail and declaration.pal_type
+    if declaration is None or declaration.kind != 'constant' or not declaration.pal_type:
+        return False
+    return declaration.may_fail or re.fullmatch(r'(?:(?:unsigned|signed) )?(?:float|double|char|short|int|long|long long)', declaration.pal_type) is not None
 
 
 def types_header(entries, declarations=None):

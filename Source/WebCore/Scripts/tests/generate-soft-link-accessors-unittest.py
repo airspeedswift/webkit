@@ -496,6 +496,10 @@ class FileTest(unittest.TestCase):
         generator.parse_pal_header('SOFT_LINK_CONSTANT_MAY_FAIL_FOR_HEADER(PAL, AVFoundation, AVCaptureDeviceTypeDeskViewCamera, NSString *)\n', '', result)
         header = generator.types_header([('constant', 'AVFoundation', 'AVCaptureDeviceTypeDeskViewCamera', None)], result)
         self.assertIn('typedef NSString * const * PALSoftLink_AVCaptureDeviceTypeDeskViewCamera_t;', header)
+        generator.parse_pal_header('SOFT_LINK_CONSTANT_FOR_HEADER(PAL, AVFoundation, AVCaptureMaxAvailableTorchLevel, float)\nSOFT_LINK_CONSTANT_FOR_HEADER(PAL, AVFoundation, AVVideoCodecKey, NSString *)\n', '', result)
+        header = generator.types_header([('constant', 'AVFoundation', 'AVCaptureMaxAvailableTorchLevel', None), ('constant', 'AVFoundation', 'AVVideoCodecKey', None)], result)
+        self.assertIn('typedef float const * PALSoftLink_AVCaptureMaxAvailableTorchLevel_t;', header)
+        self.assertIn('typedef __typeof__(&AVVideoCodecKey) PALSoftLink_AVVideoCodecKey_t;', header)
 
     @unittest.skipUnless(shutil.which('xcrun') and subprocess.run(['xcrun', '--find', 'clang'], capture_output=True).returncode == 0, 'needs clang')
     def test_types_header_names_deprecated_symbols(self):
