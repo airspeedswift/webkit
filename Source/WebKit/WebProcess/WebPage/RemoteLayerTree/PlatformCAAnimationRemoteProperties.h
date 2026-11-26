@@ -28,10 +28,12 @@
 #include <WebCore/PlatformCAAnimation.h>
 #include <WebCore/TimingFunction.h>
 #include <wtf/Forward.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebKit {
 
-struct PlatformCAAnimationRemoteProperties {
+// SWIFT_ESCAPABLE holds only while every member owns what it holds.
+struct SWIFT_ESCAPABLE PlatformCAAnimationRemoteProperties {
     String keyPath;
     WebCore::PlatformCAAnimation::AnimationType animationType { WebCore::PlatformCAAnimation::AnimationType::Basic };
 
