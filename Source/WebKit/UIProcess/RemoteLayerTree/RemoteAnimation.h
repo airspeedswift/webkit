@@ -31,12 +31,12 @@
 #include <WebCore/AcceleratedEffect.h>
 #include <WebCore/WebAnimationTime.h>
 #include <wtf/JSONValues.h>
-#include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/ThreadSafeRefCounted.h>
 
 namespace WebKit {
 
-class RemoteAnimation : public RefCounted<RemoteAnimation> {
+class RemoteAnimation : public ThreadSafeRefCounted<RemoteAnimation> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteAnimation);
 public:
     static Ref<RemoteAnimation> create(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&);
