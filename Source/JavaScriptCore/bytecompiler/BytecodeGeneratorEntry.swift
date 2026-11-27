@@ -316,7 +316,7 @@ extension BytecodeGenerator {
             )
             registers.ref(rejectPromise)
             defer { registers.deref(rejectPromise) }
-            var args = CallArguments(&self, nil, additionalArguments: 2)
+            var args = CallArguments(&self, nil, additionalArguments: 2, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), promiseRegister, in: &context)
             move(args.argumentRegister(1), thrownValue, in: &context)
@@ -338,7 +338,7 @@ extension BytecodeGenerator {
             let newRejectedPromise = moveLinkTimeConstant(nil, .newRejectedPromise, in: &context)
             registers.ref(newRejectedPromise)
             defer { registers.deref(newRejectedPromise) }
-            var args = CallArguments(&self, nil, additionalArguments: 1)
+            var args = CallArguments(&self, nil, additionalArguments: 1, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), thrownValue, in: &context)
             let result = newTemporary(in: &context)
