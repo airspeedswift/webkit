@@ -336,29 +336,18 @@ extension JPEGDecompressor {
 
     /// std_huff_tables: set the standard Huffman tables for any of tables 0 and 1 not defined.
     func standardHuffmanTables() {
-        func table(_ bits: [UInt8], _ values: [UInt8]) -> JPEGHuffmanTable {
-            var table = JPEGHuffmanTable()
-            for (index, count) in bits.enumerated() {
-                table.bits[index] = count
-            }
-            for (index, value) in values.enumerated() {
-                table.values[index] = value
-            }
-            return table
-        }
+        let tables = JPEGStandardHuffmanTables.tables
         if dcHuffmanTables[0] == nil {
-            dcHuffmanTables[0] = table(JPEGStandardHuffmanTables.bitsDcLuminance, JPEGStandardHuffmanTables.valDcLuminance)
+            dcHuffmanTables[0] = tables[0]
         }
         if acHuffmanTables[0] == nil {
-            acHuffmanTables[0] = table(JPEGStandardHuffmanTables.bitsAcLuminance, JPEGStandardHuffmanTables.valAcLuminance)
+            acHuffmanTables[0] = tables[1]
         }
         if dcHuffmanTables[1] == nil {
-            dcHuffmanTables[1] = table(
-                JPEGStandardHuffmanTables.bitsDcChrominance, JPEGStandardHuffmanTables.valDcChrominance)
+            dcHuffmanTables[1] = tables[2]
         }
         if acHuffmanTables[1] == nil {
-            acHuffmanTables[1] = table(
-                JPEGStandardHuffmanTables.bitsAcChrominance, JPEGStandardHuffmanTables.valAcChrominance)
+            acHuffmanTables[1] = tables[3]
         }
     }
 

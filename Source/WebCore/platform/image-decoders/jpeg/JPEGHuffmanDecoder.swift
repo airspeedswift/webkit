@@ -41,6 +41,17 @@ extension JPEGDecompressor {
         guard number >= 0, number < 4, let table = isDC ? dcHuffmanTables[number] : acHuffmanTables[number] else {
             throw .error(.noHuffTable)
         }
+        // A table with the bytes of a standard one has its derived table already: the same entries, built once.
+        if let standard = JPEGStandardHuffmanTables.derivedTable(matching: table, isDC: isDC) {
+            return standard
+        }
+        return try Self.deriveTable(table, isDC: isDC, lossless: lossless)
+    }
+
+    /// jpeg_make_d_derived_tbl's computation, over the table alone.
+    static func deriveTable(_ table: JPEGHuffmanTable, isDC: Bool, lossless: Bool) throws(JPEGStop)
+        -> JPEGDerivedHuffmanTable
+    {
         // The tables are read through spans and the derived entries written through one, and huffsize/huffcode
         // are fixed-size locals, so building a table allocates only the entries.
         let bits = table.bits.span.extracting(0..<17)

@@ -61,4 +61,61 @@ enum JPEGStandardHuffmanTables {
         226, 227, 228, 229, 230, 231, 232, 233, 234, 242, 243, 244, 245, 246, 247, 248,
         249, 250,
     ]
+
+    /// The four tables, in the order DC luminance, AC luminance, DC chrominance, AC chrominance.
+    static let tables: [JPEGHuffmanTable] = [
+        makeTable(bitsDcLuminance, valDcLuminance), makeTable(bitsAcLuminance, valAcLuminance),
+        makeTable(bitsDcChrominance, valDcChrominance), makeTable(bitsAcChrominance, valAcChrominance),
+    ]
+
+    /// Their derived tables, built by the computation a table read from a DHT marker goes through.
+    /// The standard tables are valid, so the computation does not throw; a table it rejected would be nil, and
+    /// a decode would then compute and reject it itself.
+    static let derivedTables: [JPEGDerivedHuffmanTable?] = {
+        var derived: [JPEGDerivedHuffmanTable?] = []
+        for (index, table) in tables.enumerated() {
+            derived.append(try? JPEGDecompressor.deriveTable(table, isDC: index % 2 == 0, lossless: false))
+        }
+        return derived
+    }()
+
+    static func makeTable(_ bits: [UInt8], _ values: [UInt8]) -> JPEGHuffmanTable {
+        var table = JPEGHuffmanTable()
+        for (index, count) in bits.enumerated() {
+            table.bits[index] = count
+        }
+        for (index, value) in values.enumerated() {
+            table.values[index] = value
+        }
+        return table
+    }
+
+    /// The derived table of the standard DC or AC table with exactly `table`'s counts and symbols, if there is one.
+    static func derivedTable(matching table: JPEGHuffmanTable, isDC: Bool) -> JPEGDerivedHuffmanTable? {
+        let luminance = isDC ? 0 : 1
+        if table.hasBytes(of: tables[luminance]) {
+            return derivedTables[luminance]
+        }
+        if table.hasBytes(of: tables[luminance + 2]) {
+            return derivedTables[luminance + 2]
+        }
+        return nil
+    }
+}
+
+extension JPEGHuffmanTable {
+    /// Whether the code length counts and all 256 symbols equal `other`'s.
+    func hasBytes(of other: JPEGHuffmanTable) -> Bool {
+        let ownBits = bits.span
+        let otherBits = other.bits.span
+        for i in 0..<17 where ownBits[i] != otherBits[i] {
+            return false
+        }
+        let ownValues = values.span
+        let otherValues = other.values.span
+        for i in 0..<256 where ownValues[i] != otherValues[i] {
+            return false
+        }
+        return true
+    }
 }
