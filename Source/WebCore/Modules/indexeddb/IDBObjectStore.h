@@ -33,6 +33,7 @@
 #include <WebCore/IDBObjectStoreInfo.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Lock.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/WeakRef.h>
@@ -116,8 +117,8 @@ public:
     void rollbackForVersionChangeAbort();
 
     // ActiveDOMObject.
-    NODELETE void ref() const final;
-    void deref() const final;
+    NODELETE SWIFT_UNSAFE void ref() const final;
+    SWIFT_UNSAFE void deref() const final;
 
     template<typename Visitor> void visitReferencedIndexesInGCThread(Visitor&) const;
     void renameReferencedIndex(IDBIndex&, const String& newName);
@@ -146,9 +147,9 @@ private:
     bool m_deleted { false };
 
     mutable Lock m_referencedIndexLock;
-    HashMap<String, std::unique_ptr<IDBIndex>> m_referencedIndexes WTF_GUARDED_BY_LOCK(m_referencedIndexLock);
-    HashMap<IDBIndexIdentifier, std::unique_ptr<IDBIndex>> m_deletedIndexes WTF_GUARDED_BY_LOCK(m_referencedIndexLock);
-};
+    SWIFT_UNSAFE HashMap<String, std::unique_ptr<IDBIndex>> m_referencedIndexes WTF_GUARDED_BY_LOCK(m_referencedIndexLock);
+    SWIFT_UNSAFE HashMap<IDBIndexIdentifier, std::unique_ptr<IDBIndex>> m_deletedIndexes WTF_GUARDED_BY_LOCK(m_referencedIndexLock);
+} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT SWIFT_PRIVATE_FILEID("WebCore/IDBObjectStore.swift");
 
 NODELETE WebCoreOpaqueRoot root(IDBObjectStore*);
 
