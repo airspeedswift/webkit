@@ -25,6 +25,8 @@
 // are BytecodeStructs.h's: an instruction is its opcode, prefixed by op_wide16 or op_wide32 when wide, then each
 // operand in the size's width, little endian, as Fits<T, size>::convert in Fits.h encodes it.
 
+internal import JSCSwiftBoundary
+
 enum OpcodeSize: Int {
     case narrow = 1
     case wide16 = 2
@@ -47,23 +49,28 @@ enum OpcodeSize: Int {
     }
 }
 
+// Where the emitters write. The bytes live in the sink's context, which every requirement takes `inout`: for the
+// generator, the C++ BytecodeGeneratorContext on the entry's stack, which Swift cannot store (no stored `inout`), so
+// the generator passes it to each call beside its sink, which holds the Swift state (labels, the last instruction).
 protocol BytecodeInstructionSink: ~Copyable {
     // What a jump to a label not yet placed refers to the label by.
     associatedtype Label
+    // What holds the instruction stream.
+    associatedtype Context: ~Copyable
 
     // The offset the next instruction starts at.
-    var instructionPosition: Int { get }
+    func instructionPosition(in context: inout Context) -> Int
 
-    mutating func appendInstruction(_ bytes: Span<UInt8>)
-    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>)
-    func instructionByte(at offset: Int) -> UInt8
+    mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context)
+    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context)
+    func instructionByte(at offset: Int, in context: inout Context) -> UInt8
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID)
-    mutating func addMetadata(for opcodeID: OpcodeID) -> UInt32
-    mutating func setUsesCheckpoints()
+    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context)
+    mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32
+    mutating func setUsesCheckpoints(in context: inout Context)
 
     // Records that the jump starting at `instructionOffset` targets `label`, which patches it when placed.
-    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int)
+    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int, in context: inout Context)
 }
 
 // A jump target, as a label is bound when the jump is emitted.
@@ -88,9 +95,9 @@ enum BoundLabel<Label> {
 }
 
 extension BytecodeInstructionSink where Self: ~Copyable {
-    mutating func addUnresolvedJump(from label: BoundLabel<Label>, at instructionOffset: Int) {
+    mutating func addUnresolvedJump(from label: BoundLabel<Label>, at instructionOffset: Int, in context: inout Context) {
         if case .unplaced(let label) = label {
-            addUnresolvedJump(to: label, at: instructionOffset)
+            addUnresolvedJump(to: label, at: instructionOffset, in: &context)
         }
     }
 
@@ -101,14 +108,40 @@ extension BytecodeInstructionSink where Self: ~Copyable {
         index: Int,
         ofInstruction opcodeID: OpcodeID,
         at offset: Int,
+        in context: inout Context,
         orElse fallback: () -> Operand
     ) {
-        let size = OpcodeSize(ofInstructionStartingWith: instructionByte(at: offset))
-        assert(instructionByte(at: offset + size.firstOperandOffset - 1) == opcodeID.rawValue)
+        let size = instructionSize(at: offset, ofInstruction: opcodeID, in: &context)
         let operand = value.fits(in: size) ? value : fallback()
         var bytes = InlineArray<4, UInt8>(repeating: 0)
         bytes.storeOperand(operand, at: 0, size: size)
-        patchInstruction(at: offset + size.firstOperandOffset + index * size.rawValue, bytes.span.extracting(0..<size.rawValue))
+        patchInstruction(
+            at: offset + size.firstOperandOffset + index * size.rawValue,
+            bytes.span.extracting(0..<size.rawValue),
+            in: &context
+        )
+    }
+
+    // The size of the instruction at `offset`, an `opcodeID`.
+    func instructionSize(at offset: Int, ofInstruction opcodeID: OpcodeID, in context: inout Context) -> OpcodeSize {
+        let size = OpcodeSize(ofInstructionStartingWith: instructionByte(at: offset, in: &context))
+        assert(instructionByte(at: offset + size.firstOperandOffset - 1, in: &context) == opcodeID.rawValue)
+        return size
+    }
+
+    // Operand `index` of the instruction at `offset`, emitted in `size`, as Fits<T, size>::convert reads it back.
+    func operand<Operand: BytecodeOperand>(
+        _ index: Int,
+        ofInstructionAt offset: Int,
+        size: OpcodeSize,
+        in context: inout Context
+    ) -> Operand {
+        let start = offset + size.firstOperandOffset + index * size.rawValue
+        var bits: UInt32 = 0
+        for byte in 0..<size.rawValue {
+            bits |= UInt32(instructionByte(at: start + byte, in: &context)) << (byte * 8)
+        }
+        return Operand(decoding: bits, size: size)
     }
 }
 
@@ -118,6 +151,8 @@ protocol BytecodeOperand {
     func fits(in size: OpcodeSize) -> Bool
     // Fits<T, size>::convert, as the bits of the size's unsigned type.
     func encoded(for size: OpcodeSize) -> UInt32
+    // The inverse Fits<T, size>::convert, from the bits of the size's unsigned type.
+    init(decoding bits: UInt32, size: OpcodeSize)
 }
 
 extension InlineArray where Element == UInt8 {
@@ -148,6 +183,16 @@ extension BytecodeOperand where Self: FixedWidthInteger {
     func encoded(for size: OpcodeSize) -> UInt32 {
         UInt32(truncatingIfNeeded: self) & UInt32(truncatingIfNeeded: (1 << size.bitWidth) - 1)
     }
+
+    // Sign-extended from the size's width when signed, zero-extended when not.
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        guard Self.isSigned else {
+            self.init(truncatingIfNeeded: bits)
+            return
+        }
+        let shift = UInt32(UInt32.bitWidth - size.bitWidth)
+        self.init(truncatingIfNeeded: Int32(bitPattern: bits << shift) >> shift)
+    }
 }
 
 extension UInt8: BytecodeOperand {}
@@ -165,6 +210,10 @@ extension Bool: BytecodeOperand {
     func encoded(for size: OpcodeSize) -> UInt32 {
         self ? 1 : 0
     }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        self = UInt8(truncatingIfNeeded: bits) != 0
+    }
 }
 
 // An enumeration is encoded as its underlying type.
@@ -176,6 +225,17 @@ extension BytecodeOperand where Self: RawRepresentable, RawValue: BytecodeOperan
     func encoded(for size: OpcodeSize) -> UInt32 {
         rawValue.encoded(for: size)
     }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        self = decodedEnumerator(RawValue(decoding: bits, size: size))
+    }
+}
+
+private func decodedEnumerator<Enumeration: RawRepresentable>(_ rawValue: Enumeration.RawValue) -> Enumeration {
+    guard let value = Enumeration(rawValue: rawValue) else {
+        preconditionFailure("not an enumerator")
+    }
+    return value
 }
 
 extension JSC.DebugHookType: BytecodeOperand {}
@@ -217,6 +277,15 @@ extension JSC.VirtualRegister: BytecodeOperand {
         }
         return (Self.firstConstantIndex(for: size) + toConstantIndex()).encoded(for: size)
     }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        let index = Int32(decoding: bits, size: size)
+        guard size != .wide32 && index >= Self.firstConstantIndex(for: size) else {
+            self.init(index)
+            return
+        }
+        self.init(index - Self.firstConstantIndex(for: size) + FirstConstantRegisterIndex)
+    }
 }
 
 extension JSC.SymbolTableOrScopeDepth: BytecodeOperand {
@@ -226,6 +295,10 @@ extension JSC.SymbolTableOrScopeDepth: BytecodeOperand {
 
     func encoded(for size: OpcodeSize) -> UInt32 {
         raw().encoded(for: size)
+    }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        self = Self.raw(UInt32(decoding: bits, size: size))
     }
 }
 
@@ -246,6 +319,20 @@ extension JSC.GetPutInfo: BytecodeOperand {
         return isStrict << 7 | UInt32(resolveType().rawValue) << 3 | UInt32(initializationMode().rawValue) << 1
             | UInt32(resolveMode().rawValue)
     }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        if size == .wide32 {
+            self.init(bits)
+            return
+        }
+        let ecmaMode = bits & 1 << 7 != 0 ? JSC.ECMAMode.strict() : JSC.ECMAMode.sloppy()
+        self.init(
+            decodedEnumerator(bits & 1) as JSC.ResolveMode,
+            decodedEnumerator(bits >> 3 & 0xf) as JSC.ResolveType,
+            decodedEnumerator(bits >> 1 & 3) as JSC.InitializationMode,
+            ecmaMode
+        )
+    }
 }
 
 extension JSC.PutByIdFlags: BytecodeOperand {
@@ -257,6 +344,11 @@ extension JSC.PutByIdFlags: BytecodeOperand {
     func encoded(for size: OpcodeSize) -> UInt32 {
         (ecmaMode().isStrict() ? 2 : 0) | (isDirect() ? 1 : 0)
     }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        let ecmaMode = bits & 2 != 0 ? JSC.ECMAMode.strict() : JSC.ECMAMode.sloppy()
+        self = bits & 1 != 0 ? Self.createDirect(ecmaMode) : Self.create(ecmaMode)
+    }
 }
 
 extension JSC.ResultType: BytecodeOperand {
@@ -266,6 +358,10 @@ extension JSC.ResultType: BytecodeOperand {
 
     func encoded(for size: OpcodeSize) -> UInt32 {
         UInt32(bits())
+    }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        self.init(UInt8(truncatingIfNeeded: bits))
     }
 }
 
@@ -296,6 +392,21 @@ extension JSC.OperandTypes: BytecodeOperand {
         let types = narrowTypes
         return types.first << Self.typeWidth | types.second
     }
+
+    // A narrow type of 0 reads back as the unknown type.
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        guard size == .narrow else {
+            self.init(JSC.ResultType(UInt8(truncatingIfNeeded: bits)), JSC.ResultType(UInt8(truncatingIfNeeded: bits >> 8)))
+            return
+        }
+        let unknown = JSC.ResultType.unknownType()
+        let first = bits >> Self.typeWidth
+        let second = bits & Self.maxType
+        self.init(
+            first == 0 ? unknown : JSC.ResultType(UInt8(truncatingIfNeeded: first)),
+            second == 0 ? unknown : JSC.ResultType(UInt8(truncatingIfNeeded: second))
+        )
+    }
 }
 
 extension JSC.ECMAMode: BytecodeOperand {
@@ -306,6 +417,10 @@ extension JSC.ECMAMode: BytecodeOperand {
     func encoded(for size: OpcodeSize) -> UInt32 {
         UInt32(value())
     }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        self = Self.fromByte(UInt8(truncatingIfNeeded: bits))
+    }
 }
 
 extension JSC.PrivateFieldPutKind: BytecodeOperand {
@@ -315,5 +430,9 @@ extension JSC.PrivateFieldPutKind: BytecodeOperand {
 
     func encoded(for size: OpcodeSize) -> UInt32 {
         UInt32(value())
+    }
+
+    init(decoding bits: UInt32, size: OpcodeSize) {
+        self = Self.fromByte(UInt8(truncatingIfNeeded: bits))
     }
 }

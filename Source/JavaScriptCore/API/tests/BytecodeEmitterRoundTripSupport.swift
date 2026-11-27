@@ -24,11 +24,18 @@
 // The Swift half of the emitter round-trip test (BytecodeEmitterRoundTripTest.cpp), compiled into the test's own
 // module, apart from JSCSwift. BytecodeEmitterRoundTripDriver.swift, generated beside it, holds the opcode dispatch.
 
+internal import JSCEmitterRoundTripBoundary
+internal import JSCSwiftBoundary
+internal import JavaScriptCore_Private.Cxx
+
 // MARK: The sink of the round trip
 
 // A sink over an array of bytes, which the test reads back: the second conformer of BytecodeInstructionSink.
 struct BufferSink: BytecodeInstructionSink {
     typealias Label = Int
+
+    // The bytes are the sink's own: its context holds nothing.
+    struct Context {}
 
     var bytes: [UInt8] = []
     var lastOpcode: UInt32 = .max
@@ -36,46 +43,50 @@ struct BufferSink: BytecodeInstructionSink {
     var nextMetadataID: UInt32 = 0
     var unresolvedJumps: [(label: Int, offset: Int)] = []
 
-    var instructionPosition: Int { bytes.count }
+    func instructionPosition(in context: inout Context) -> Int {
+        bytes.count
+    }
 
-    mutating func appendInstruction(_ span: Span<UInt8>) {
+    mutating func appendInstruction(_ span: Span<UInt8>, to context: inout Context) {
         for index in span.indices {
             bytes.append(span[index])
         }
     }
 
-    mutating func patchInstruction(at offset: Int, _ span: Span<UInt8>) {
+    mutating func patchInstruction(at offset: Int, _ span: Span<UInt8>, in context: inout Context) {
         for index in span.indices {
             bytes[offset + index] = span[index]
         }
     }
 
-    func instructionByte(at offset: Int) -> UInt8 {
+    func instructionByte(at offset: Int, in context: inout Context) -> UInt8 {
         bytes[offset]
     }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID) {
+    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
         lastOpcode = UInt32(opcodeID.rawValue)
     }
 
-    mutating func addMetadata(for opcodeID: OpcodeID) -> UInt32 {
+    mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32 {
         defer { nextMetadataID += 1 }
         return nextMetadataID
     }
 
-    mutating func setUsesCheckpoints() {
+    mutating func setUsesCheckpoints(in context: inout Context) {
         usesCheckpoints = true
     }
 
-    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int) {
+    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int, in context: inout Context) {
         unresolvedJumps.append((label, instructionOffset))
     }
 }
 
 // What the C++ test sees of the Swift emitters: a buffer sink, the generated entries (the driver) and the sink's state.
+// Public so that the module defines the type's metadata accessor, which the C++ test's copies of it call.
 @_expose(Cxx)
-struct EmitterRoundTrip {
+public struct EmitterRoundTrip {
     var sink = BufferSink()
+    var context = BufferSink.Context()
 
     @_expose(Cxx)
     init() {}
@@ -129,43 +140,49 @@ struct EmitterRoundTrip {
 
 // MARK: The benchmark's sink
 
-// The writer the C++ emitters write into, as the emitters' sink: what the generator's conformance does, with the
-// context's `append` and `patch` (PLAN: Sink -> context) over the real instruction stream writer.
-extension JSC.FakeEmitterGenerator: BytecodeInstructionSink {
+// The writer the C++ emitters write into, as the emitters' context, and a sink with no state over it: the shape of the
+// generator's, with the context's `append` and `patch` (PLAN: Sink -> context) over the real instruction stream writer.
+struct FakeEmitterGeneratorSink: BytecodeInstructionSink {
     typealias Label = Int
+    typealias Context = JSC.FakeEmitterContext
 
-    var instructionPosition: Int {
-        Int(position())
+    func instructionPosition(in context: inout Context) -> Int {
+        Int(context.position())
     }
 
-    mutating func appendInstruction(_ bytes: Span<UInt8>) {
-        append(bytes)
+    mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context) {
+        context.append(bytes)
     }
 
-    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>) {
-        patch(UInt32(offset), bytes)
+    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
+        context.patch(UInt32(offset), bytes)
     }
 
-    func instructionByte(at offset: Int) -> UInt8 {
-        instructionByte(UInt32(offset))
+    func instructionByte(at offset: Int, in context: inout Context) -> UInt8 {
+        context.instructionByte(UInt32(offset))
     }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID) {
-        recordOpcodeID(UInt32(opcodeID.rawValue))
+    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+        context.recordOpcodeID(UInt32(opcodeID.rawValue))
     }
 
-    mutating func addMetadata(for opcodeID: OpcodeID) -> UInt32 {
-        addMetadata(UInt32(opcodeID.rawValue))
+    mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32 {
+        context.addMetadata(UInt32(opcodeID.rawValue))
     }
 
-    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int) {
-        noteUnresolvedJump(UInt32(label), UInt32(instructionOffset))
+    mutating func setUsesCheckpoints(in context: inout Context) {
+        context.setUsesCheckpoints()
+    }
+
+    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int, in context: inout Context) {
+        context.noteUnresolvedJump(UInt32(label), UInt32(instructionOffset))
     }
 }
 
 @_expose(Cxx)
-func emitBenchMixSwift(_ generator: inout JSC.FakeEmitterGenerator) {
-    emitBenchMix(into: &generator)
+func emitBenchMixSwift(_ generator: inout JSC.FakeEmitterContext) {
+    var sink = FakeEmitterGeneratorSink()
+    emitBenchMix(into: &sink, context: &generator)
 }
 
 // MARK: Operand values

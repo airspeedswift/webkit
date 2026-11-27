@@ -1993,7 +1993,6 @@ endforeach ()
 set(_jsc_swift_boundary_parser_headers
     bytecompiler/BytecodeGeneratorContext.h
     bytecompiler/Label.h
-    bytecompiler/ProfileTypeBytecodeFlag.h
 
     bytecode/UnlinkedCodeBlockGenerator.h
 
@@ -2090,15 +2089,15 @@ list(APPEND JavaScriptCore_DEPENDENCIES JSCSwift)
 
 # The emitter round-trip test's Swift, apart from JSCSwift so that the production module holds none of the test's
 # instantiations of the emitters: the sink, the generated emitters and driver, and the test's sink and operands, in
-# a module of their own that only testapi links. Its boundary adds API/tests/BytecodeEmitterFakeGenerator.h.
+# a module of their own that only testapi links. Its boundary adds API/tests/BytecodeEmitterFakeContext.h.
 if (DEVELOPER_MODE)
     set(_jsc_emitter_test_dir "${JavaScriptCore_DERIVED_SOURCES_DIR}/JSCEmitterRoundTripSwift")
     set(_jsc_emitter_test_obj "${_jsc_emitter_test_dir}/JSCEmitterRoundTripSwift.${_jsc_swift_object_suffix}")
     set(_jsc_emitter_test_hdr "${JavaScriptCore_DERIVED_SOURCES_DIR}/JSCEmitterRoundTripSwift-Swift.h")
     file(MAKE_DIRECTORY "${_jsc_emitter_test_dir}")
     set(_jsc_emitter_test_sources
-        bytecompiler/BytecodeInstructionSink.swift
-        API/tests/BytecodeEmitterRoundTripSupport.swift
+        "${JAVASCRIPTCORE_DIR}/bytecompiler/BytecodeInstructionSink.swift"
+        "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterRoundTripSupport.swift"
         "${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitters.swift"
         "${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitterRoundTripDriver.swift")
     add_custom_command(
@@ -2111,7 +2110,7 @@ if (DEVELOPER_MODE)
             -c ${_jsc_emitter_test_sources} -o "${_jsc_emitter_test_obj}"
         DEPENDS ${_jsc_emitter_test_sources} ${_jsc_swift_boundary_outputs} "${_jsc_swift_importer_resp}" "${_jsc_swift_platform_resp}"
             "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterRoundTrip.modulemap"
-            "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterFakeGenerator.h"
+            "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterFakeContext.h"
         COMMENT "Compiling JSCEmitterRoundTripSwift"
         VERBATIM)
     add_custom_target(JSCEmitterRoundTripSwift DEPENDS "${_jsc_emitter_test_obj}" "${_jsc_emitter_test_hdr}")

@@ -115,11 +115,12 @@ struct StaticPropertyAnalyzer {
     mutating func newObject<Sink: BytecodeInstructionSink & ~Copyable>(
         _ dst: RegisterID,
         instructionAt instructionOffset: Int,
-        sink: inout Sink
+        sink: inout Sink,
+        context: inout Sink.Context
     ) {
         let analysis = newAnalysis(instructionOffset)
         if let previous = analysisForRegister[dst.index] {
-            kill(previous, extraReferences: 0, sink: &sink)
+            kill(previous, extraReferences: 0, sink: &sink, context: &context)
         }
         setAnalysis(analysis, for: dst.index)
     }
@@ -132,15 +133,15 @@ struct StaticPropertyAnalyzer {
         analyses[analysis].propertyIndexes.insert(propertyIndex)
     }
 
-    mutating func mov<Sink: BytecodeInstructionSink & ~Copyable>(_ dst: RegisterID, _ src: RegisterID, sink: inout Sink) {
+    mutating func mov<Sink: BytecodeInstructionSink & ~Copyable>(_ dst: RegisterID, _ src: RegisterID, sink: inout Sink, context: inout Sink.Context) {
         guard let analysis = analysisForRegister[src.index] else {
-            kill(dst, sink: &sink)
+            kill(dst, sink: &sink, context: &context)
             return
         }
 
         if let previous = analysisForRegister[dst.index] {
             // The analysis being moved counts as one more alias while the previous one is killed.
-            kill(previous, extraReferences: previous == analysis ? 1 : 0, sink: &sink)
+            kill(previous, extraReferences: previous == analysis ? 1 : 0, sink: &sink, context: &context)
         }
         setAnalysis(analysis, for: dst.index)
     }
@@ -148,16 +149,17 @@ struct StaticPropertyAnalyzer {
     private mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(
         _ analysis: Int,
         extraReferences: Int32,
-        sink: inout Sink
+        sink: inout Sink,
+        context: inout Sink.Context
     ) {
         // Aliases for this object still exist, so it might acquire more properties.
         if analyses[analysis].refCount + extraReferences != 1 {
             return
         }
-        record(analyses[analysis], sink: &sink)
+        record(analyses[analysis], sink: &sink, context: &context)
     }
 
-    mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(_ dst: RegisterID, sink: inout Sink) {
+    mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(_ dst: RegisterID, sink: inout Sink, context: inout Sink.Context) {
         // We observe kills in order to avoid piling on properties to an object after
         // its bytecode register has been recycled.
         //
@@ -204,31 +206,31 @@ struct StaticPropertyAnalyzer {
             return
         }
 
-        kill(analysis, extraReferences: 0, sink: &sink)
+        kill(analysis, extraReferences: 0, sink: &sink, context: &context)
         removeAnalysis(for: dst.index)
     }
 
     // Each analysis is recorded at most once, into its own instruction, so the order of the registers does not change
     // what is written.
-    mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(sink: inout Sink) {
+    mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(sink: inout Sink, context: inout Sink.Context) {
         for (_, analysis) in analysisForRegister {
             // The register's alias still counts while its analysis is killed.
-            kill(analysis, extraReferences: 0, sink: &sink)
+            kill(analysis, extraReferences: 0, sink: &sink, context: &context)
             analyses[analysis].refCount -= 1
         }
         analysisForRegister.removeAll()
     }
 
-    private func record<Sink: BytecodeInstructionSink & ~Copyable>(_ analysis: Analysis, sink: inout Sink) {
+    private func record<Sink: BytecodeInstructionSink & ~Copyable>(_ analysis: Analysis, sink: inout Sink, context: inout Sink.Context) {
         let offset = analysis.instructionOffset
         let size = UInt32(truncatingIfNeeded: analysis.propertyIndexes.count)
-        let opcodeSize = OpcodeSize(ofInstructionStartingWith: sink.instructionByte(at: offset))
-        let opcodeID = OpcodeID(rawValue: sink.instructionByte(at: offset + opcodeSize.firstOperandOffset - 1))
+        let opcodeSize = OpcodeSize(ofInstructionStartingWith: sink.instructionByte(at: offset, in: &context))
+        let opcodeID = OpcodeID(rawValue: sink.instructionByte(at: offset + opcodeSize.firstOperandOffset - 1, in: &context))
         switch opcodeID {
         case OpNewObject.opcodeID:
-            OpNewObject.setInlineCapacity(size, inInstructionAt: offset, of: &sink) { 255 }
+            OpNewObject.setInlineCapacity(size, inInstructionAt: offset, of: &sink, context: &context) { 255 }
         case OpCreateThis.opcodeID:
-            OpCreateThis.setInlineCapacity(size, inInstructionAt: offset, of: &sink) { 255 }
+            OpCreateThis.setInlineCapacity(size, inInstructionAt: offset, of: &sink, context: &context) { 255 }
         default:
             assertionFailure()
         }

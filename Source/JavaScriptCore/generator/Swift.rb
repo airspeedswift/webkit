@@ -22,8 +22,9 @@
 # THE POSSIBILITY OF SUCH DAMAGE.
 
 # The Swift emitters: for each opcode of a section emitted in BytecodeStructs.h, the Swift equivalent of its
-# struct's emit functions and operand setters, written against BytecodeInstructionSink
-# (bytecompiler/BytecodeInstructionSink.swift). The decoders stay in BytecodeStructs.h.
+# struct's emit functions, operand setters and decoder, written against BytecodeInstructionSink
+# (bytecompiler/BytecodeInstructionSink.swift). Each takes the sink and the sink's context `inout`: the context is
+# the C++ object that holds the instruction stream, which Swift cannot store, so it is passed to every call.
 
 module Swift
     # Swift's reserved words, which an operand name must escape with backquotes.
@@ -93,6 +94,11 @@ class Opcode
         "    case #{Swift::case_name(self)} = #{id}"
     end
 
+    # op_wide16 and op_wide32 prefix an instruction: they are emitted, never read back as one.
+    def swift_is_size_prefix?
+        [wide16, wide32].map(&:to_s).include?(name)
+    end
+
     def swift_has_metadata?
         !@metadata.empty?
     end
@@ -106,11 +112,11 @@ class Opcode
     end
 
     def swift_param_list
-        (["into sink: inout Sink"] + swift_params).join(", ")
+        (["into sink: inout Sink", "context: inout Sink.Context"] + swift_params).join(", ")
     end
 
     def swift_forwarded_args
-        (["into: &sink"] + swift_args.map { |arg| "#{arg.name}: #{arg.swift_name}" }).join(", ")
+        (["into: &sink", "context: &context"] + swift_args.map { |arg| "#{arg.name}: #{arg.swift_name}" }).join(", ")
     end
 
     def swift_operands
@@ -134,7 +140,7 @@ class Opcode
         swift_operands.each_with_index do |operand, index|
             lines << "            bytes.storeOperand(#{operand}, at: #{prefix.length + 1 + index * width}, size: .#{size})"
         end
-        lines << "            sink.appendInstruction(bytes.span)"
+        lines << "            sink.appendInstruction(bytes.span, to: &context)"
         lines.join("\n")
     end
 
@@ -143,22 +149,23 @@ class Opcode
         params += ", metadataID: UInt32" if swift_has_metadata?
         checks = swift_operands.map { |operand| "#{operand}.fits(in: size)" }
         label_targets = swift_label_args.map do |arg|
-            "        let #{arg.swift_operand} = #{arg.swift_name}.relativeTarget(from: sink.instructionPosition)"
+            "        let #{arg.swift_operand} = #{arg.swift_name}.relativeTarget(from: position)"
         end
         forward_jumps = swift_label_args.map do |arg|
-            "        sink.addUnresolvedJump(from: #{arg.swift_name}, at: sink.instructionPosition)"
+            "        sink.addUnresolvedJump(from: #{arg.swift_name}, at: position, in: &context)"
         end
         lines = []
         lines << "    private static func encode<Sink: BytecodeInstructionSink & ~Copyable>(#{params}, size: OpcodeSize) -> Bool {"
-        lines << "        sink.setUsesCheckpoints()" unless @checkpoints.nil?
+        lines << "        sink.setUsesCheckpoints(in: &context)" unless @checkpoints.nil?
+        lines << "        let position = sink.instructionPosition(in: &context)" unless label_targets.empty?
         lines += label_targets
         if checks.empty?
-            lines << "        sink.recordOpcode(opcodeID)"
+            lines << "        sink.recordOpcode(opcodeID, in: &context)"
         else
             lines << "        guard #{checks.join(",\n            ")} else {"
             lines << "            return false"
             lines << "        }"
-            lines << "        sink.recordOpcode(opcodeID)"
+            lines << "        sink.recordOpcode(opcodeID, in: &context)"
         end
         lines += forward_jumps
         lines << "        switch size {"
@@ -170,7 +177,7 @@ class Opcode
     end
 
     def swift_metadata_local
-        swift_has_metadata? ? "        let metadataID = sink.addMetadata(for: opcodeID)\n" : ""
+        swift_has_metadata? ? "        let metadataID = sink.addMetadata(for: opcodeID, in: &context)\n" : ""
     end
 
     def swift_encode_call(size)
@@ -204,11 +211,34 @@ EOF
     def swift_setters
         swift_args.map do |arg|
             <<-EOF.chomp
-    static func set#{arg.capitalized_name}<Sink: BytecodeInstructionSink & ~Copyable>(_ value: #{Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)}, inInstructionAt offset: Int, of sink: inout Sink, orElse fallback: () -> #{Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)}) {
-        sink.setOperand(value, index: #{arg.index}, ofInstruction: opcodeID, at: offset, orElse: fallback)
+    static func set#{arg.capitalized_name}<Sink: BytecodeInstructionSink & ~Copyable>(_ value: #{Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)}, inInstructionAt offset: Int, of sink: inout Sink, context: inout Sink.Context, orElse fallback: () -> #{Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)}) {
+        sink.setOperand(value, index: #{arg.index}, ofInstruction: opcodeID, at: offset, in: &context, orElse: fallback)
     }
 EOF
         end
+    end
+
+    # The operands read back from an instruction, as the struct's decode in BytecodeStructs.h reads them: a jump
+    # target as its target relative to the instruction, then the metadata id.
+    def swift_decoder
+        # [the field, its argument label (a keyword needs no backquotes there), its type]
+        fields = swift_args.map { |arg| [arg.swift_name, arg.name.to_s, Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)] }
+        fields << ["metadataID", "metadataID", "UInt32"] if swift_has_metadata?
+        struct_lines = fields.map { |name, _, type| "        var #{name}: #{type}" }
+        reads = fields.each_with_index.map do |(_, label, _), index|
+            "            #{label}: sink.operand(#{index}, ofInstructionAt: offset, size: size, in: &context)"
+        end
+        decoded = fields.empty? ? "        return Operands()" : "        return Operands(\n#{reads.join(",\n")}\n        )"
+        <<-EOF.chomp
+    struct Operands {
+#{struct_lines.join("\n")}
+    }
+
+    static func decode<Sink: BytecodeInstructionSink & ~Copyable>(at offset: Int, of sink: inout Sink, context: inout Sink.Context) -> Operands {
+        #{fields.empty? ? "_" : "let size"} = sink.instructionSize(at: offset, ofInstruction: opcodeID, in: &context)
+#{decoded}
+    }
+EOF
     end
 
     def swift_struct
@@ -217,7 +247,7 @@ enum #{capitalized_name} {
     static let opcodeID = OpcodeID.#{Swift::case_name(self)}
     static let length = #{length}
 
-#{([swift_emitters] + swift_setters + [swift_encoder]).join("\n\n")}
+#{([swift_emitters] + swift_setters + (swift_is_size_prefix? ? [] : [swift_decoder]) + [swift_encoder]).join("\n\n")}
 }
 EOF
     end
@@ -234,6 +264,8 @@ module DSL
 
         GeneratedFile::create(filename, bytecode_list) do |template|
             template.body = <<-EOF
+internal import JSCSwiftBoundary
+
 // The values of JSC::OpcodeID in Bytecodes.h.
 enum OpcodeID: UInt8 {
 #{opcodes.map.with_index { |opcode, index| opcode.swift_case(index) }.join("\n")}

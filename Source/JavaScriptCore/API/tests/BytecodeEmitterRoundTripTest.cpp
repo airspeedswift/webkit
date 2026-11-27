@@ -56,9 +56,9 @@ T scalarFromRaw(uint64_t raw)
     else if constexpr (std::is_same_v<T, VirtualRegister>)
         return VirtualRegister(static_cast<int32_t>(static_cast<uint32_t>(raw)));
     else if constexpr (std::is_same_v<T, OperandTypes>)
-        return OperandTypes(ResultType(static_cast<ResultType::Type>(raw & 0xff)), ResultType(static_cast<ResultType::Type>((raw >> 8) & 0xff)));
+        return OperandTypes(ResultType(static_cast<uint8_t>(raw & 0xff)), ResultType(static_cast<uint8_t>((raw >> 8) & 0xff)));
     else if constexpr (std::is_same_v<T, ResultType>)
-        return ResultType(static_cast<ResultType::Type>(raw));
+        return ResultType(static_cast<uint8_t>(raw));
     else if constexpr (std::is_same_v<T, ECMAMode>)
         return ECMAMode::fromByte(static_cast<uint8_t>(raw));
     else if constexpr (std::is_same_v<T, PrivateFieldPutKind>)
@@ -135,6 +135,15 @@ bool operandMatches(T decoded, uint64_t raw, OpcodeSize size)
             return size == OpcodeSize::Narrow && !bits ? ResultType::unknownType().bits() : bits;
         };
         return decoded.first().bits() == expectedType(raw & 0xff) && decoded.second().bits() == expectedType((raw >> 8) & 0xff);
+    } else if constexpr (std::is_integral_v<T> && std::is_signed_v<T> && sizeof(T) == 4) {
+        // The generated C++ decoder passes the operand's stored bytes to Fits<int>::convert as unsigned, so a negative
+        // int operand decodes zero-extended from a narrow or wide16 instruction (the Swift decoder sign-extends it).
+        uint32_t expected = static_cast<uint32_t>(raw);
+        if (size == OpcodeSize::Narrow)
+            expected &= 0xff;
+        else if (size == OpcodeSize::Wide16)
+            expected &= 0xffff;
+        return static_cast<uint32_t>(decoded) == expected;
     } else
         return rawOf(decoded) == rawOf(scalarFromRaw<T>(raw));
 }
@@ -298,6 +307,9 @@ void compareEmission(Report& report, const EmitterCase& c, const uint64_t* opera
     ++report.decodes;
     if (!c.decodeMatches(buffer + 2, sizeOfInstruction(buffer + 2), operands, firstMetadataID))
         FAIL(report, "%s variant %u %s metadata %u: the decoder does not read back [%s]", c.name, variant, sizeNames[size + 1], firstMetadataID, hexOf(bytes).c_str());
+    // The Swift decoder, on the same bytes in the Swift sink: emitted again from what it reads, at the same size.
+    if (!swift.decodeMatches(c.opcodeID))
+        FAIL(report, "%s variant %u %s metadata %u: the Swift decoder does not read back [%s]", c.name, variant, sizeNames[size + 1], firstMetadataID, hexOf(bytes).c_str());
 }
 
 constexpr unsigned metadataStarts[] = { 0, 255, 256, 65535, 65536 };
@@ -308,6 +320,9 @@ void testEmitters(Report& report, SwiftEmitters& swift)
         const auto& c = s_emitterCases[caseIndex];
         if (c.opcodeID != caseIndex)
             FAIL(report, "%s: id %u at place %u", c.name, c.opcodeID, caseIndex);
+        // The prefixes are not instructions: they have no operands, and OpWide16::decode asserts on a stream that is not wide.
+        if (c.opcodeID == op_wide16 || c.opcodeID == op_wide32)
+            continue;
 
         uint64_t base[s_maxOperands] = { };
         for (unsigned i = 0; i < c.operandCount; ++i)
@@ -339,7 +354,8 @@ void testEmitters(Report& report, SwiftEmitters& swift)
 
 // Every setter of every opcode at every size the base instruction fits: the C++ setter in place on a copy of the bytes,
 // the Swift setter in its sink, with each value of the operand's type, whether it fits the size or not (the fallback
-// is the second sample of the type).
+// is the operand's own sample, which fits the size the base instruction was emitted in: the C++ setter asserts that
+// its fallback fits).
 void testSetters(Report& report, SwiftEmitters& swift)
 {
     for (const auto& c : s_emitterCases) {
@@ -358,7 +374,7 @@ void testSetters(Report& report, SwiftEmitters& swift)
 
             for (unsigned operand = 0; operand < c.operandCount; ++operand) {
                 auto samples = samplesFor(c.kinds[operand]);
-                uint64_t fallback = samples[1 % samples.size()];
+                uint64_t fallback = samples[0];
                 for (uint64_t value : samples) {
                     alignas(8) uint8_t buffer[128] = { };
                     memcpy(buffer + 2, emitted.data(), emitted.size());

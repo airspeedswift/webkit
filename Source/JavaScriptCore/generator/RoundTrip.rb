@@ -145,7 +145,10 @@ class Opcode
         decode_checks << "        && op.m_metadataID == metadataID" unless @metadata.empty?
         setters = (@args || []).each_with_index.map do |arg, i|
             type = RoundTrip::cxx_type(arg)
-            fallback = type == "BoundLabel" ? "BoundLabel(static_cast<int>(fallback))" : "operandFromRaw<#{type}>(gen, fallback)"
+            # The fallback's target is saved, as Fits<BoundLabel>::check saves the value's: convert writes the saved target, which
+            # is 0 for a label that was never checked (the setter does not check its fallback), where the Swift setter writes
+            # the fallback's offset.
+            fallback = type == "BoundLabel" ? "[&] { BoundLabel label(static_cast<int>(fallback)); label.saveTarget(); return label; }()" : "operandFromRaw<#{type}>(gen, fallback)"
             "    case #{i}:\n        op->set#{arg.capitalized_name}(operandFromRaw<#{type}>(gen, value), [&] { return #{fallback}; });\n        break;"
         end
         sample_args = (0...count).map { |i| "sampleRaw(OperandKind::#{rt_kinds[i]}, j + #{i})" } + ["0"]
@@ -153,7 +156,7 @@ class Opcode
 // #{name}
 static_assert(#{capitalized_name}::opcodeID == #{id}, "#{name}'s id is not its place in BytecodeList.rb");
 
-static bool emit_#{rt_ident}(FakeEmitterGenerator& gen, const uint64_t* a, int size)
+[[maybe_unused]] static bool emit_#{rt_ident}(FakeEmitterGenerator& gen, const uint64_t* a, int size)
 {
     UNUSED_PARAM(a);
     switch (size) {
@@ -169,7 +172,7 @@ static bool emit_#{rt_ident}(FakeEmitterGenerator& gen, const uint64_t* a, int s
     }
 }
 
-static bool decodeMatches_#{rt_ident}(const uint8_t* instruction, OpcodeSize size, const uint64_t* a, unsigned metadataID)
+[[maybe_unused]] static bool decodeMatches_#{rt_ident}(const uint8_t* instruction, OpcodeSize size, const uint64_t* a, unsigned metadataID)
 {
     UNUSED_PARAM(a);
     UNUSED_PARAM(size);
@@ -180,7 +183,7 @@ static bool decodeMatches_#{rt_ident}(const uint8_t* instruction, OpcodeSize siz
 #{decode_checks.join("\n")};
 }
 
-static void set_#{rt_ident}(FakeEmitterGenerator& gen, uint8_t* instruction, unsigned operand, uint64_t value, uint64_t fallback)
+[[maybe_unused]] static void set_#{rt_ident}(FakeEmitterGenerator& gen, uint8_t* instruction, unsigned operand, uint64_t value, uint64_t fallback)
 {
     UNUSED_PARAM(gen);
     UNUSED_PARAM(value);
@@ -194,14 +197,15 @@ static void set_#{rt_ident}(FakeEmitterGenerator& gen, uint8_t* instruction, uns
     }
 }
 
-static void sequence_#{rt_ident}(FakeEmitterGenerator& gen, unsigned j)
+[[maybe_unused]] static void sequence_#{rt_ident}(FakeEmitterGenerator& gen, unsigned j)
 {
     UNUSED_PARAM(j);
     uint64_t a[] = { #{sample_args.join(", ")} };
+    UNUSED_VARIABLE(a);
     #{rt_cxx_emit_call(nil, raw)};
 }
 
-static void bench_#{rt_ident}(FakeEmitterGenerator& gen)
+[[maybe_unused]] static void bench_#{rt_ident}(FakeEmitterGenerator& gen)
 {
     #{rt_cxx_emit_call(nil, RoundTrip::base_operands(self, "ull"))};
 }
@@ -213,9 +217,9 @@ EOF
         "#{type}(roundTripRaw: #{expression}, position: position)"
     end
 
-    def rt_swift_emit_call(sink, expressions, size)
+    def rt_swift_emit_call(sink, context, expressions, size)
         args = (@args || []).each_with_index.map { |arg, i| "#{arg.swift_name}: #{rt_swift_construct(arg, expressions[i])}" }
-        args = ["into: &#{sink}"] + args
+        args = ["into: &#{sink}", "context: &#{context}"] + args
         args << "size: #{size}" if size
         "#{capitalized_name}.emit(#{args.join(", ")})"
     end
@@ -223,23 +227,43 @@ EOF
     def rt_swift_cases
         count = (@args || []).length
         raw = (0...count).map { |i| "a#{i}" }
-        emit_smallest = "        case #{id}:\n            #{rt_swift_emit_call("sink", raw, nil)}"
-        emit_sized = "        case #{id}:\n            _ = #{rt_swift_emit_call("sink", raw, "size")}"
+        emit_smallest = "        case #{id}:\n            #{rt_swift_emit_call("sink", "context", raw, nil)}"
+        emit_sized = "        case #{id}:\n            _ = #{rt_swift_emit_call("sink", "context", raw, "size")}"
         setters = (@args || []).each_with_index.map do |arg, i|
             type = Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)
             construct = ->(e) { arg.swift_is_label? ? "Int32(truncatingIfNeeded: #{e})" : "#{type}(roundTripRaw: #{e}, position: 0)" }
-            "            case #{i}:\n                #{capitalized_name}.set#{arg.capitalized_name}(#{construct.("value")}, inInstructionAt: at, of: &sink, orElse: { #{construct.("fallback")} })"
+            "            case #{i}:\n                #{capitalized_name}.set#{arg.capitalized_name}(#{construct.("value")}, inInstructionAt: at, of: &sink, context: &context, orElse: { #{construct.("fallback")} })"
         end
         set = "        case #{id}:\n            switch operand {\n#{setters.join("\n")}\n            default:\n                break\n            }"
-        [emit_smallest, emit_sized, set]
+        [emit_smallest, emit_sized, set, rt_swift_decode_case]
+    end
+
+    # The decoder: the operands it reads back from the instruction in the sink, emitted again at the same size into
+    # an empty sink, must give the same bytes.
+    def rt_swift_decode_case
+        return "        case #{id}:\n            return true // a size prefix is not read back as an instruction" if swift_is_size_prefix?
+        args = (@args || []).map do |arg|
+            value = "operands.#{arg.swift_name}"
+            "#{arg.swift_name}: #{arg.swift_is_label? ? ".offset(#{value})" : value}"
+        end
+        args = ["into: &copy", "context: &copyContext"] + args + ["size: size"]
+        lines = ["        case #{id}:"]
+        operands = (@args || []).empty? && @metadata.empty? ? "_" : "let operands"
+        lines << "            #{operands} = #{capitalized_name}.decode(at: 0, of: &sink, context: &context)"
+        lines << "            var copy = BufferSink()"
+        lines << "            var copyContext = BufferSink.Context()"
+        lines << "            copy.nextMetadataID = operands.metadataID" unless @metadata.empty?
+        lines << "            _ = #{capitalized_name}.emit(#{args.join(", ")})"
+        lines << "            return copy.bytes == sink.bytes"
+        lines.join("\n")
     end
 
     def rt_swift_bench
-        "        #{rt_swift_emit_call("writer", RoundTrip::base_operands(self, ""), nil)}"
+        "        #{rt_swift_emit_call("writer", "context", RoundTrip::base_operands(self, ""), nil)}"
     end
 
     def rt_swift_sequence(j)
-        "        position = sink.instructionPosition\n        #{rt_swift_emit_call("sink", RoundTrip::sequence_operands(self, j, ""), nil)}"
+        "        position = sink.instructionPosition(in: &context)\n        #{rt_swift_emit_call("sink", "context", RoundTrip::sequence_operands(self, j, ""), nil)}"
     end
 end
 
@@ -304,11 +328,13 @@ EOF
         cases = opcodes.map(&:rt_swift_cases)
         GeneratedFile::create(filename, bytecode_list) do |template|
             template.body = <<-EOF
+internal import JSCSwiftBoundary
+
 // What a driver sends the emitters: at most #{max_operands} operands, each raw (see RoundTripOperand); the unused are 0.
 extension EmitterRoundTrip {
     @_expose(Cxx)
     mutating func emitSmallest(_ opcodeID: UInt32, #{params.join(", ")}) {
-        let position = sink.instructionPosition
+        let position = sink.instructionPosition(in: &context)
         switch opcodeID {
 #{cases.map { |c| c[0] }.join("\n")}
         default:
@@ -319,7 +345,7 @@ extension EmitterRoundTrip {
     // Only for a size the instruction fits.
     @_expose(Cxx)
     mutating func emitSized(_ opcodeID: UInt32, _ sizeIndex: UInt32, #{params.join(", ")}) {
-        let position = sink.instructionPosition
+        let position = sink.instructionPosition(in: &context)
         let size: OpcodeSize = sizeIndex == 0 ? .narrow : sizeIndex == 1 ? .wide16 : .wide32
         switch opcodeID {
 #{cases.map { |c| c[1] }.join("\n")}
@@ -338,10 +364,21 @@ extension EmitterRoundTrip {
         }
     }
 
+    // Whether the decoder reads back the one instruction the sink holds (see rt_swift_decode_case).
+    @_expose(Cxx)
+    mutating func decodeMatches(_ opcodeID: UInt32) -> Bool {
+        let size = OpcodeSize(ofInstructionStartingWith: sink.bytes[0])
+        switch opcodeID {
+#{cases.map { |c| c[3] }.join("\n")}
+        default:
+            preconditionFailure("not an opcode")
+        }
+    }
+
     // The fixed sequence: the opcodes of the mix, once each, with the samples in turn, through the same emitters.
     @_expose(Cxx)
     mutating func emitSequence() {
-        var position = sink.instructionPosition
+        var position = sink.instructionPosition(in: &context)
 #{mix.each_with_index.map { |(opcode, _), j| opcode.rt_swift_sequence(j) }.join("\n")}
         _ = position
     }
@@ -349,8 +386,8 @@ extension EmitterRoundTrip {
 
 // The benchmark's mix, through the emitters into the sink `writer`: each opcode of the mix `count` times, with the
 // first sample of every operand.
-func emitBenchMix<Sink: BytecodeInstructionSink & ~Copyable>(into writer: inout Sink) where Sink.Label == Int {
-    let position = writer.instructionPosition
+func emitBenchMix<Sink: BytecodeInstructionSink & ~Copyable>(into writer: inout Sink, context: inout Sink.Context) where Sink.Label == Int {
+    let position = writer.instructionPosition(in: &context)
     _ = position
 #{mix.map { |opcode, count| "    for _ in 0..<#{count} {\n#{opcode.rt_swift_bench}\n    }" }.join("\n")}
 }
