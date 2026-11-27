@@ -68,9 +68,9 @@ extension JPEGDecompressor {
         let offsets = planeOffsets
         let widths = planeWidths
         let usedCoefficients = blocksInMCU * 64
-        // decode_mcu_fast's inputs, read once: the sequential Huffman decoder without restarts, the one case in which
-        // an MCU can take the fast path.
-        let fastCapable = !arithmeticCode && !progressiveMode && restartInterval == 0
+        // decode_mcu_fast's inputs, read once: the sequential Huffman decoder, the one case in which an MCU can take
+        // the fast path (with a restart interval too: the restart test comes before the choice, as in decode_mcu).
+        let fastCapable = !arithmeticCode && !progressiveMode
         let membership = mcuMembership
         let tableNumbers = scanTables
         let dcTables = dcDerived
@@ -79,11 +79,14 @@ extension JPEGDecompressor {
         // The marker flags the fills set, which the class gets back when the call leaves.
         var insufficient = insufficientData
         var unread = unreadMarker
+        let interval = restartInterval
+        var restartsLeft = restartsToGo
         defer {
             if fastCapable {
                 storeFastEntropyState(entropy)
                 insufficientData = insufficient
                 unreadMarker = unread
+                restartsToGo = restartsLeft
             }
             mcuBuffer = buffer
             planes = outputPlanes
@@ -107,6 +110,27 @@ extension JPEGDecompressor {
                     // of the call, the fast decoder and decode_mcu_slow alike: the class holds it again when the call
                     // leaves. The flags a fill sets are in `insufficient` and `unread` likewise.
                     if fastCapable {
+                        // Process restart marker if needed; may have to suspend. The class holds the state while
+                        // it runs, and a suspension leaves it as process_restart left it.
+                        if interval != 0 && restartsLeft == 0 {
+                            storeFastEntropyState(entropy)
+                            insufficientData = insufficient
+                            unreadMarker = unread
+                            do throws(JPEGStop) {
+                                try processRestart(encoded)
+                            } catch {
+                                entropy = loadFastEntropyState()
+                                insufficient = insufficientData
+                                unread = unreadMarker
+                                mcuVerticalOffset = yOffset
+                                mcuCounter = mcuColumn
+                                throw error
+                            }
+                            entropy = loadFastEntropyState()
+                            insufficient = insufficientData
+                            unread = unreadMarker
+                            restartsLeft = restartsToGo
+                        }
                         if !insufficient {
                             var coefficients = buffer.mutableSpan
                             var decoded = false
@@ -142,6 +166,10 @@ extension JPEGDecompressor {
                                     cursor: state.cursor, buffer: state.buffer, bits: state.bits)
                                 entropy.dc = dc
                             }
+                        }
+                        // Account for restart interval (no-op if not using restarts)
+                        if interval != 0 {
+                            restartsLeft -= 1
                         }
                     } else {
                         do {
