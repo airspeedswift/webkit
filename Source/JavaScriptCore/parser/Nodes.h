@@ -120,7 +120,7 @@ namespace JSC {
 
         // ParserArenaDeletable objects are deleted when the arena is deleted.
         // Clients must not call delete directly on such objects.
-        template<typename T> void* operator new(size_t, ParserArena&);
+        template<typename T> void* operator new(size_t size, ParserArena& parserArena) { return parserArena.allocateDeletable<T>(size); }
     };
 
 #define JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED_IMPL(__classToNew) \
