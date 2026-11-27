@@ -188,6 +188,10 @@ using JSParseNodeTypes = std::tuple<
     AssignmentElementNode
 >;
 
+// MathCommon.h's operationMathPow, which the Swift tree builder's constant fold of ** calls: a JIT operation's
+// declaration does not import.
+inline double JSParseMathPow(double x, double y) { return operationMathPow(x, y); }
+
 // What adoptRootScope moves into the parsed root's storage: the root scope's two environments, as storage indices, and
 // the number of its function declarations, which adoptRootFunction moves one at a time.
 struct JSParseRootScope {

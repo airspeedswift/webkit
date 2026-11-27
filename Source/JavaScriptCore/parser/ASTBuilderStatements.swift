@@ -1490,7 +1490,7 @@ extension ASTBuilder {
         _ start: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition
     ) -> Node {
-        .statement(createThrowStatement(location, expr.expression, start, end))
+        .statement(createThrowStatement(location, expression(expr), start, end))
     }
     mutating func createDebugger(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation) -> Node {
         .statement(createDebugger(location))
@@ -1508,20 +1508,20 @@ extension ASTBuilder {
         endOffset(node.statement)
     }
     mutating func setStartOffset(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32) {
-        if case .caseClause(let clause) = node {
+        if case .clause(let clause) = node {
             setStartOffset(clause, offset)
         } else {
             setStartOffset(node.statement, offset)
         }
     }
     mutating func createClause(_ facade: inout JSC.JSParseFacade, _ expr: Node, _ statements: Node) -> Node {
-        .caseClause(createClause(expr.expressionOrNil, statements.sourceElements))
+        .clause(createClause(expr.expressionOrNil, statements.sourceElements))
     }
     mutating func createClauseList(_ facade: inout JSC.JSParseFacade, _ clause: Node) -> Node {
-        .caseClause(createClauseList(clause.caseClause))
+        .clause(createClauseList(clause.caseClause))
     }
     mutating func createClauseList(_ facade: inout JSC.JSParseFacade, _ tail: Node, _ clause: Node) -> Node {
-        .caseClause(createClauseList(tail.caseClause, clause.caseClause))
+        .clause(createClauseList(tail.caseClause, clause.caseClause))
     }
 
     // Functions and classes
@@ -1540,7 +1540,7 @@ extension ASTBuilder {
         _ mode: JSC.SourceParseMode,
         _ isArrowFunctionBodyExpression: Bool
     ) -> Node {
-        .function(
+        .functionMetadata(
             makeFunctionMetadata(
                 &facade,
                 startLocation,
@@ -1566,7 +1566,7 @@ extension ASTBuilder {
         .statement(createFuncDeclStatement(&facade, location, FunctionParts(functionInfo)))
     }
     mutating func createFormalParameterList(_ facade: inout JSC.JSParseFacade) -> Node {
-        .parameterList(createFormalParameterList())
+        .parameters(index: createFormalParameterList())
     }
     mutating func appendParameter(
         _ facade: inout JSC.JSParseFacade,
@@ -1592,7 +1592,7 @@ extension ASTBuilder {
         _ classStart: JSC.JSTextPosition,
         _ classEnd: JSC.JSTextPosition
     ) -> Node {
-        .statement(createClassDeclStatement(&facade, location, classExpression.expression, classStart, classEnd))
+        .statement(createClassDeclStatement(&facade, location, expression(classExpression), classStart, classEnd))
     }
     mutating func createDefineField(
         _ facade: inout JSC.JSParseFacade,
@@ -1673,7 +1673,7 @@ extension ASTBuilder {
         appendObjectPatternEntry(
             &facade,
             node.pattern,
-            propertyExpression: propertyExpression.expression,
+            propertyExpression: expression(propertyExpression),
             pattern.pattern,
             defaultValue.expressionOrNil
         )
@@ -1725,7 +1725,7 @@ extension ASTBuilder {
         _ start: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition
     ) -> Node {
-        .pattern(createAssignmentElement(&facade, assignmentTarget.expression, start, end))
+        .pattern(createAssignmentElement(&facade, expression(assignmentTarget), start, end))
     }
     func isBindingNode(_ facade: inout JSC.JSParseFacade, _ pattern: Node) -> Bool {
         isBindingNode(pattern.pattern)
@@ -1748,13 +1748,13 @@ extension ASTBuilder {
         .moduleItem(createImportSpecifier(location, importedName, localName))
     }
     mutating func createImportSpecifierList(_ facade: inout JSC.JSParseFacade) -> Node {
-        .moduleItemList(createModuleItemList())
+        .moduleItemList(index: createModuleItemList())
     }
     mutating func appendImportSpecifier(_ facade: inout JSC.JSParseFacade, _ list: Node, _ specifier: Node) {
         appendModuleItem(list.moduleItemList, specifier.moduleItem)
     }
     mutating func createImportAttributesList(_ facade: inout JSC.JSParseFacade) -> Node {
-        .moduleItemList(createModuleItemList())
+        .moduleItemList(index: createModuleItemList())
     }
     mutating func appendImportAttribute(
         _ facade: inout JSC.JSParseFacade,
@@ -1773,7 +1773,7 @@ extension ASTBuilder {
         .moduleItem(createExportSpecifier(location, localName, exportedName))
     }
     mutating func createExportSpecifierList(_ facade: inout JSC.JSParseFacade) -> Node {
-        .moduleItemList(createModuleItemList())
+        .moduleItemList(index: createModuleItemList())
     }
     mutating func appendExportSpecifier(_ facade: inout JSC.JSParseFacade, _ list: Node, _ specifier: Node) {
         appendModuleItem(list.moduleItemList, specifier.moduleItem)
