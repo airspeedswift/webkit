@@ -294,15 +294,16 @@ final class JPEGDecompressor {
 
     /// The ISLOW multiplier tables, as `ISLOW_MULT_TYPE` (short): component `i`'s 64 are at `multipliers[i * 64]`.
     var multipliers: [Int16] = []
-    /// decompress_onepass's view of the scan, moved out of here by each call.
-    var onePassScan = JPEGOnePassScan()
+    /// decompress_onepass's view of the scan, built by its first call and nil again when the scan, the planes, the
+    /// tables or the multipliers are set up again.
+    var onePassScan: JPEGOnePassScan?
     /// The samples of the iMCU rows decoded in this output pass, the components' planes one after the other:
     /// component `i`'s plane is `planes[planeOffsets[i]..<planeOffsets[i + 1]]`, `planeWidths[i]` samples a row.
     var planes: [UInt8] = []
     var planeOffsets: [Int] = []
     var planeWidths: [Int] = []
     /// What `readScanline` reads of each component, built once with the planes.
-    var outputGeometry = JPEGOutputGeometry()
+    var outputGeometry = JPEGOutputGeometry(count: 0, components: InlineArray(repeating: JPEGOutputComponent()))
     /// The output pass: the iMCU rows put into the planes, and the rows given out.
     var decodedIMCURows = 0
     var outputScanline = 0
@@ -327,7 +328,12 @@ struct JPEGOutputComponent {
 
 /// The components `readScanline` upsamples: one, three or four, as `masterSelection` accepts only the colour spaces
 /// of those counts.
-struct JPEGOutputGeometry {
-    var count = 0
-    var components = InlineArray<4, JPEGOutputComponent>(repeating: JPEGOutputComponent())
+final class JPEGOutputGeometry {
+    let count: Int
+    let components: InlineArray<4, JPEGOutputComponent>
+
+    init(count: Int, components: InlineArray<4, JPEGOutputComponent>) {
+        self.count = count
+        self.components = components
+    }
 }

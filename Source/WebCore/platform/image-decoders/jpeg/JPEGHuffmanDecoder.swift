@@ -15,7 +15,7 @@ extension JPEGDecompressor {
 
     /// start_pass_huff_decoder: initialize for a Huffman-compressed scan.
     func startPassHuffmanDecoder() throws(JPEGStop) {
-        onePassScan.valid = false
+        onePassScan = nil
         scanTables = scanTableNumbers()
         if progressiveMode {
             try startPassProgressiveDecoder()

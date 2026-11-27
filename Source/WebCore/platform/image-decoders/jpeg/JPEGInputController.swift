@@ -65,7 +65,7 @@ extension JPEGDecompressor {
 
     /// per_scan_setup: do computations that are needed before processing a JPEG scan.
     func perScanSetup() throws(JPEGStop) {
-        onePassScan.valid = false
+        onePassScan = nil
         if scanComponents.count == 1 {
             // Noninterleaved (single-component) scan
             let index = scanComponents[0]
@@ -310,19 +310,18 @@ extension JPEGDecompressor {
             }
         }
         // jinit_inverse_dct: the multiplier tables start zeroed.
-        onePassScan.valid = false
+        onePassScan = nil
         multipliers = [Int16](repeating: 0, count: components.count * 64)
         planeWidths = components.map { $0.widthInBlocks * dataUnit }
         planeOffsets = [0]
         planeOffsets.reserveCapacity(components.count + 1)
-        outputGeometry = JPEGOutputGeometry()
-        outputGeometry.count = components.count
+        var outputComponents = InlineArray<4, JPEGOutputComponent>(repeating: JPEGOutputComponent())
         for (index, component) in components.enumerated() {
             // Each plane is its width by the rows of all its iMCU rows.
             let start = planeOffsets[index]
             let end = start + planeWidths[index] * totalIMCURows * component.vSampFactor * dataUnit
             planeOffsets.append(end)
-            outputGeometry.components[index] = JPEGOutputComponent(
+            outputComponents[index] = JPEGOutputComponent(
                 planeStart: start,
                 planeEnd: end,
                 stride: planeWidths[index],
@@ -330,6 +329,7 @@ extension JPEGDecompressor {
                 height: component.downsampledHeight,
                 method: upsampleMethods[index])
         }
+        outputGeometry = JPEGOutputGeometry(count: components.count, components: outputComponents)
         planes = [UInt8](repeating: 0, count: planeOffsets[components.count])
         // Initialize input side of decompressor to consume first scan.
         try startInputPass()
@@ -369,7 +369,7 @@ extension JPEGDecompressor {
 
     /// prepare_for_output_pass: the IDCT multipliers, and the main controller's and upsampler's start_pass.
     func prepareForOutputPass() {
-        onePassScan.valid = false
+        onePassScan = nil
         for index in components.indices {
             // ISLOW: multipliers are equal to raw quantization coefficients
             guard let table = components[index].quantTable else {

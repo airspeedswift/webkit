@@ -96,16 +96,15 @@ extension JPEGDecompressor {
     /// `outputScanline` on: each is upsampled and converted into `pixels` at `y * imageWidth`. The class state is read
     /// once for the rows, not per row. Returns the first row converted and the end of the rows.
     func convertReadyRows(into pixels: inout MutableSpan<UInt32>) -> Range<Int> {
-        // The geometry, the rows' buffer and the planes are moved out of the class for the batch and back when it ends
-        // (no retain, release or uniqueness check of their own); nothing the rows' conversion calls reads them.
-        var geometry = JPEGOutputGeometry()
-        swap(&geometry, &outputGeometry)
+        // The geometry is held by reference (immutable); the rows' buffer and the planes are moved out of the class for
+        // the batch and back when it ends (no retain, release or uniqueness check of their own); nothing the rows'
+        // conversion calls reads them.
+        let geometry = outputGeometry
         var rows: [UInt8] = []
         swap(&rows, &componentRows)
         var componentPlanes: [UInt8] = []
         swap(&componentPlanes, &planes)
         defer {
-            swap(&geometry, &outputGeometry)
             swap(&componentPlanes, &planes)
         }
         let width = imageWidth

@@ -55,15 +55,17 @@ extension JPEGDecompressor {
     func decompressOnePass(_ encoded: Span<UInt8>) throws(JPEGStop) {
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
-        // The scan's values, built once for the scan and moved out of the class for the call (and back when it leaves),
-        // so the call retains no array of the class and makes one exclusivity-checked access for all of them.
-        var scan = JPEGOnePassScan()
-        swap(&scan, &onePassScan)
-        if !scan.valid {
+        // The scan's values, built once for the scan and held by reference: the call takes one reference to them (no
+        // copy of the values, no exclusivity-checked access to each) and reads them through immutable properties.
+        let scan: JPEGOnePassScan
+        if let built = onePassScan {
+            scan = built
+        } else {
             scan = JPEGOnePassScan(
-                valid: true, geometry: scanGeometry(), membership: mcuMembership, tableNumbers: scanTables,
+                geometry: scanGeometry(), membership: mcuMembership, tableNumbers: scanTables,
                 dcTables: dcDerived, acTables: acDerived, multipliers: multipliers, planeOffsets: planeOffsets,
                 planeWidths: planeWidths)
+            onePassScan = scan
         }
         let geometryCount = scan.geometry.count
         var buffer = mcuBuffer
@@ -88,17 +90,21 @@ extension JPEGDecompressor {
             }
             mcuBuffer = buffer
             planes = outputPlanes
-            swap(&scan, &onePassScan)
         }
         // Loop to process as much as one whole iMCU row. The planes go to the IDCT as one span for the row.
         do {
             var planeSpan = outputPlanes.mutableSpan
             // Indexed in the loops below, as spans: no MCU copies an array out of the scan's values. They end with
             // this block, before the scan goes back to the class.
-            let geometryComponents = scan.geometry.components.span
-            let multiplierTables = scan.multipliers.span
-            let offsets = scan.planeOffsets.span
-            let widths = scan.planeWidths.span
+            // A span cannot borrow from the class, so each is over a local reference to the scan's immutable value.
+            let geometryValues = scan.geometry.components
+            let multiplierValues = scan.multipliers
+            let offsetValues = scan.planeOffsets
+            let widthValues = scan.planeWidths
+            let geometryComponents = geometryValues.span
+            let multiplierTables = multiplierValues.span
+            let offsets = offsetValues.span
+            let widths = widthValues.span
             for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
                 for mcuColumn in mcuCounter...lastMCUColumn {
                     // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared
@@ -414,16 +420,30 @@ extension JPEGDecompressor {
 
 /// What decompress_onepass reads of the class for a scan, built on its first call and valid until the scan, the planes,
 /// the Huffman tables or the multipliers are set up again.
-struct JPEGOnePassScan {
-    var valid = false
-    var geometry = JPEGScanGeometry()
-    var membership = InlineArray<10, Int>(repeating: 0)
-    var tableNumbers = (dc: InlineArray<4, Int>(repeating: 0), ac: InlineArray<4, Int>(repeating: 0))
-    var dcTables: [JPEGDerivedHuffmanTable] = []
-    var acTables: [JPEGDerivedHuffmanTable] = []
-    var multipliers: [Int16] = []
-    var planeOffsets: [Int] = []
-    var planeWidths: [Int] = []
+final class JPEGOnePassScan {
+    let geometry: JPEGScanGeometry
+    let membership: InlineArray<10, Int>
+    let tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>)
+    let dcTables: [JPEGDerivedHuffmanTable]
+    let acTables: [JPEGDerivedHuffmanTable]
+    let multipliers: [Int16]
+    let planeOffsets: [Int]
+    let planeWidths: [Int]
+
+    init(
+        geometry: JPEGScanGeometry, membership: InlineArray<10, Int>,
+        tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>), dcTables: [JPEGDerivedHuffmanTable],
+        acTables: [JPEGDerivedHuffmanTable], multipliers: [Int16], planeOffsets: [Int], planeWidths: [Int]
+    ) {
+        self.geometry = geometry
+        self.membership = membership
+        self.tableNumbers = tableNumbers
+        self.dcTables = dcTables
+        self.acTables = acTables
+        self.multipliers = multipliers
+        self.planeOffsets = planeOffsets
+        self.planeWidths = planeWidths
+    }
 }
 
 /// The values of one scan component that the coefficient controller's MCU loops read.
