@@ -449,7 +449,7 @@ extension JPEGDecompressor {
     /// keeps only if this returns.
     static func decodeMCUSlow(
         _ encoded: Span<UInt8>,
-        _ blocks: inout [Int16],
+        _ coefficients: inout MutableSpan<Int16>,
         _ blockOffsets: InlineArray<10, Int>,
         count blockCount: Int,
         membership: InlineArray<10, Int>,
@@ -459,7 +459,6 @@ extension JPEGDecompressor {
         state: inout BitState,
         dc: inout InlineArray<4, Int32>
     ) throws(JPEGStop) {
-        var coefficients = blocks.mutableSpan
         for blkn in 0..<blockCount {
             let scanIndex = membership[blkn]
             let dcTable = dcTables[tableNumbers.dc[scanIndex]]
@@ -540,8 +539,9 @@ extension JPEGDecompressor {
             }
             // The loop reads its tables and counters through these parameters of a static function, as the fast path
             // reads its locals: nothing in it can reach the class, so no table copy is retained and released per block.
+            var coefficients = blocks.mutableSpan
             try Self.decodeMCUSlow(
-                encoded, &blocks, blockOffsets, count: blocksInMCU, membership: mcuMembership, tableNumbers: scanTables,
+                encoded, &coefficients, blockOffsets, count: blocksInMCU, membership: mcuMembership, tableNumbers: scanTables,
                 dcTables: dcDerived, acTables: acDerived, state: &state, dc: &dc)
             // Completed MCU, so update state
             position = state.cursor

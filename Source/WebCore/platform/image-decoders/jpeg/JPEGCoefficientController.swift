@@ -76,13 +76,14 @@ extension JPEGDecompressor {
         let dcTables = dcDerived
         let acTables = acDerived
         var entropy = loadFastEntropyState()
-        var entropyIsInLocals = false
-        // The flags only a decoder other than the fast one sets, read again after each run of it.
+        // The marker flags the fills set, which the class gets back when the call leaves.
         var insufficient = insufficientData
         var unread = unreadMarker
         defer {
-            if entropyIsInLocals {
+            if fastCapable {
                 storeFastEntropyState(entropy)
+                insufficientData = insufficient
+                unreadMarker = unread
             }
             mcuBuffer = buffer
             planes = outputPlanes
@@ -102,23 +103,47 @@ extension JPEGDecompressor {
                             blocks[i] = 0
                         }
                     }
-                    // The fast Huffman decoder keeps the entropy state in `entropy` across the MCUs of the call: the class
-                    // holds it only while another decoder runs, and again when the call leaves.
-                    var decoded = false
-                    if fastCapable && !insufficient && unread == 0
-                        && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU
-                    {
-                        var coefficients = buffer.mutableSpan
-                        decoded = Self.decodeMCUFast(
-                            encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU, membership: membership,
-                            tableNumbers: tableNumbers, dcTables: dcTables, acTables: acTables, state: &entropy)
-                        entropyIsInLocals = entropyIsInLocals || decoded
-                    }
-                    if !decoded {
-                        if entropyIsInLocals {
-                            storeFastEntropyState(entropy)
-                            entropyIsInLocals = false
+                    // The sequential Huffman decoder without restarts keeps the entropy state in `entropy` across the MCUs
+                    // of the call, the fast decoder and decode_mcu_slow alike: the class holds it again when the call
+                    // leaves. The flags a fill sets are in `insufficient` and `unread` likewise.
+                    if fastCapable {
+                        if !insufficient {
+                            var coefficients = buffer.mutableSpan
+                            var decoded = false
+                            if unread == 0 && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU
+                            {
+                                decoded = Self.decodeMCUFast(
+                                    encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU, membership: membership,
+                                    tableNumbers: tableNumbers, dcTables: dcTables, acTables: acTables, state: &entropy)
+                            }
+                            if !decoded {
+                                // An MCU that meets a marker, or that may need more input than the source holds, is
+                                // decoded slowly; a suspension leaves `entropy` as it was at the start of the MCU.
+                                var state = Self.BitState(
+                                    cursor: entropy.reader.cursor, buffer: entropy.reader.buffer,
+                                    bits: entropy.reader.bits, unreadMarker: unread, insufficientData: insufficient)
+                                var dc = entropy.dc
+                                do {
+                                    defer {
+                                        unread = state.unreadMarker
+                                        insufficient = state.insufficientData
+                                    }
+                                    try Self.decodeMCUSlow(
+                                        encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU,
+                                        membership: membership, tableNumbers: tableNumbers, dcTables: dcTables,
+                                        acTables: acTables, state: &state, dc: &dc)
+                                } catch .suspend {
+                                    // Suspension forced; update state counters and exit
+                                    mcuVerticalOffset = yOffset
+                                    mcuCounter = mcuColumn
+                                    throw .suspend
+                                }
+                                entropy.reader = JPEGFastBitReader(
+                                    cursor: state.cursor, buffer: state.buffer, bits: state.bits)
+                                entropy.dc = dc
+                            }
                         }
+                    } else {
                         do {
                             try decodeMCU(encoded, &buffer, mcuBufferOffsets)
                         } catch .suspend {
@@ -126,11 +151,6 @@ extension JPEGDecompressor {
                             mcuVerticalOffset = yOffset
                             mcuCounter = mcuColumn
                             throw .suspend
-                        }
-                        if fastCapable {
-                            entropy = loadFastEntropyState()
-                            insufficient = insufficientData
-                            unread = unreadMarker
                         }
                     }
                     // Determine where data should go in output_buf and do the IDCT thing. We skip dummy
