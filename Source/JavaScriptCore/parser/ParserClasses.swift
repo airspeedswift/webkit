@@ -24,7 +24,7 @@ internal import JSCSwiftBoundary
 private typealias DefineFieldType = JSC.DefineFieldNode.`Type`
 
 extension Parser {
-    mutating func parseClassDeclaration<B: TreeBuilder>(
+    mutating func parseClassDeclaration<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         exportType: ExportType = .notExported,
         defaultContext declarationDefaultContext: DeclarationDefaultContext = .standard,
@@ -67,7 +67,7 @@ extension Parser {
 
     // MARK: Class
 
-    mutating func parseClass<B: TreeBuilder>(
+    mutating func parseClass<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ requirements: FunctionNameRequirements,
         _ info: inout ClassInfo,
@@ -542,7 +542,7 @@ extension Parser {
 
     // MARK: Class field initializers
 
-    mutating func parseClassFieldInitializerSourceElements<B: TreeBuilder>(
+    mutating func parseClassFieldInitializerSourceElements<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade
     ) -> B.SourceElements {

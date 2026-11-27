@@ -51,7 +51,7 @@ private struct ExportClauseNames {
 }
 
 extension Parser {
-    mutating func parseModuleName<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.ModuleName {
+    mutating func parseModuleName<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.ModuleName {
         // ModuleName (ModuleSpecifier in the spec) represents the module name imported by the script.
         // http://www.ecma-international.org/ecma-262/6.0/#sec-imports
         // http://www.ecma-international.org/ecma-262/6.0/#sec-exports
@@ -64,7 +64,7 @@ extension Parser {
         return context.createModuleName(&facade, specifierLocation, moduleName)
     }
 
-    mutating func parseImportClauseItem<B: TreeBuilder>(
+    mutating func parseImportClauseItem<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ specifierType: ImportSpecifierType,
         _ facade: inout JSC.JSParseFacade
@@ -167,7 +167,7 @@ extension Parser {
         return context.createImportSpecifier(&facade, specifierLocation, importedName, localName)
     }
 
-    mutating func parseImportAttributes<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.ImportAttributesList {
+    mutating func parseImportAttributes<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.ImportAttributesList {
         var keys = Set<UInt>()
         let attributesList = context.createImportAttributesList(&facade)
         if !consumeOrFail(.openBrace, "Expected opening '{' at the start of import attribute", &facade) {
@@ -202,7 +202,7 @@ extension Parser {
     }
 
     /// An optional `with { ... }` clause: `.null` when there is none, nil when it does not parse.
-    mutating func parseOptionalWithClause<B: TreeBuilder>(
+    mutating func parseOptionalWithClause<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade
     ) -> B.ImportAttributesList? {
@@ -214,7 +214,7 @@ extension Parser {
         return attributesList.isNull ? nil : attributesList
     }
 
-    mutating func parseImportDeclaration<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseImportDeclaration<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         // http://www.ecma-international.org/ecma-262/6.0/#sec-imports
         let savedStatementDepth = statementDepth
         defer { statementDepth = savedStatementDepth }
@@ -332,7 +332,7 @@ extension Parser {
         return context.createImportDeclaration(&facade, importLocation, type, specifierList, moduleName, attributesList)
     }
 
-    private mutating func parseExportSpecifier<B: TreeBuilder>(
+    private mutating func parseExportSpecifier<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ names: inout ExportClauseNames,
         _ facade: inout JSC.JSParseFacade
@@ -378,7 +378,7 @@ extension Parser {
         return context.createExportSpecifier(&facade, specifierLocation, localName, exportedName)
     }
 
-    mutating func parseExportDeclaration<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseExportDeclaration<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         // http://www.ecma-international.org/ecma-262/6.0/#sec-exports
         let savedStatementDepth = statementDepth
         defer { statementDepth = savedStatementDepth }

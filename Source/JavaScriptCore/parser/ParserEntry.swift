@@ -90,7 +90,7 @@ extension Parser {
     // MARK: Entry
 
     // Parser.init has pushed the root scope and lexed the first token; the caller fills in the rest of the result.
-    mutating func parseInner<B: TreeBuilder>(
+    mutating func parseInner<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ calleeName: JSC.JSParseIdentifier,
         _ parsingContext: ParsingContext,
