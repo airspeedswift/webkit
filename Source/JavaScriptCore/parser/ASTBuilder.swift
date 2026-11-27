@@ -355,7 +355,7 @@ extension ASTBuilder {
             }
             return makeIntegerLikeNumber(location, a.value.truncatingRemainder(dividingBy: b.value))
         case .pow:
-            return makeArithmeticFold(location, expr1, expr2, .pow, rightHasAssignments) { JSC.operationMathPow($0, $1) }
+            return makeArithmeticFold(location, expr1, expr2, .pow, rightHasAssignments) { JSC.JSParseMathPow($0, $1) }
         default:
             preconditionFailure("not a binary operator token")
         }
