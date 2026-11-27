@@ -38,11 +38,6 @@
 
 namespace JSC {
 
-enum class InferName {
-    Allowed,
-    Disallowed,
-};
-
 class ASTBuilder {
     struct BinaryOpInfo {
         BinaryOpInfo() {}
