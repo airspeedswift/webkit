@@ -53,6 +53,16 @@
 
 namespace JSC {
 
+static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Frame) == static_cast<int32_t>(JSGenerator::Argument::Frame));
+static_assert(static_cast<int32_t>(JSGenGeneratorArgument::ResumeMode) == static_cast<int32_t>(JSGenerator::Argument::ResumeMode));
+static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Value) == static_cast<int32_t>(JSGenerator::Argument::Value));
+static_assert(static_cast<int32_t>(JSGenGeneratorArgument::State) == static_cast<int32_t>(JSGenerator::Argument::State));
+static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Generator) == static_cast<int32_t>(JSGenerator::Argument::Generator));
+static_assert(!static_cast<int32_t>(JSGenGeneratorArgument::ThisValue) && !static_cast<int32_t>(JSGenerator::Argument::ThisValue));
+static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ThrowMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode));
+static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ReturnMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ReturnMode));
+static_assert(!static_cast<int32_t>(JSGenGeneratorResumeMode::NormalMode) && !static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode));
+
 // The shape that keeps the facade's address (UNSAFETY.md, "Two routes"; knowledge/cxx-state-from-swift.md).
 static_assert(std::is_empty_v<BytecodeGeneratorContext>);
 static_assert(!std::is_polymorphic_v<BytecodeGeneratorContext>);

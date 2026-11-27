@@ -90,6 +90,16 @@ enum class JSGenInternalField : uint8_t {
     DisposableStackState, DisposableStackCapability, AsyncDisposableStackState, AsyncDisposableStackCapability,
 };
 
+// JSGenerator's argument registers and resume modes, which the Swift generator emits as numbers; JSGenerator.h, a cell's
+// header, stays out of the Swift module (the .cpp checks the values).
+enum class JSGenGeneratorArgument : int32_t { ThisValue, Generator, State, Value, ResumeMode, Frame };
+enum class JSGenGeneratorResumeMode : int32_t { NormalMode, ReturnMode, ThrowMode };
+
+// A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
+struct JSGenWriter {
+    uint32_t index { 0 };
+};
+
 // The Options the generator reads, read once per generate entry.
 struct JSGenOptions {
     unsigned switchJumpTableAmountThreshold;
