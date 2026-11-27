@@ -31,14 +31,6 @@
 #include <span>
 #include <wtf/StdLibExtras.h>
 
-// As BytecodeGeneratorContext.h spells it: the macro of WTFString.h is not visible to the importer's module build of this header.
-#if defined(__swift__) && __has_include(<ptrcheck.h>)
-#include <ptrcheck.h>
-#define WTF_SWIFT_COUNTED_BY(count) __counted_by(count)
-#else
-#define WTF_SWIFT_COUNTED_BY(count)
-#endif
-
 namespace JSC {
 
 // What the Swift of the emitter round-trip test imports of the fake generator: the state and the members of the sink ->
@@ -101,15 +93,15 @@ protected:
 };
 
 // The append in production's form (BytecodeGeneratorContext.h's bytecodeGeneratorAppend): an ALWAYS_INLINE free function over a
-// pointer and a length, which Swift sees as a function taking a Span (SafeInteropWrappers). The benchmark's second sink calls it.
-ALWAYS_INLINE void fakeEmitterAppend(FakeEmitterContext& context, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length)
+// std::span, which Swift sees as a function taking a Span (SafeInteropWrappers). The benchmark's second sink calls it.
+ALWAYS_INLINE void fakeEmitterAppend(FakeEmitterContext& context, std::span<const uint8_t> bytes NOESCAPE)
 {
     auto& writer = context.writer();
     size_t position = writer.position();
-    if (position + length > writer.m_instructions.size())
-        writer.m_instructions.grow(position + length);
-    memcpySpan(writer.m_instructions.mutableSpan().subspan(position, length), unsafeMakeSpan(bytes, length));
-    writer.seek(position + length);
+    if (position + bytes.size() > writer.m_instructions.size())
+        writer.m_instructions.grow(position + bytes.size());
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(position, bytes.size()), bytes);
+    writer.seek(position + bytes.size());
 }
 
 } // namespace JSC

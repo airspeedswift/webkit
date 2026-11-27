@@ -462,7 +462,9 @@ extension ASTBuilder {
 
 extension ASTBuilder {
     /// Moves a scope's variable environment from the facade's table to the parsed root's, where the generator
-    /// reads it. The null handle is the empty environment of a node that takes none.
+    /// reads it.
+    ///
+    /// The null handle is the empty environment of a node that takes none.
     private mutating func adoptEnvironment(
         _ facade: inout JSC.JSParseFacade,
         _ handle: JSC.JSParseEnvironment

@@ -38,7 +38,7 @@ class SourceCode;
 class ScriptFetchParameters;
 
 // Makes a module's record from its parsed root: the Swift walk over the module's declarations (jscAnalyzeModule,
-// ParsedRootSwift.swift) reports each through the JSModuleAnalysisSink base, and analyze() then adds the export
+// ParserEntry.swift) reports each through the JSModuleAnalysisSink base, and analyze() then adds the export
 // entries of the module's variables.
 class ModuleAnalyzer final : public JSModuleAnalysisSink {
     WTF_MAKE_NONCOPYABLE(ModuleAnalyzer);

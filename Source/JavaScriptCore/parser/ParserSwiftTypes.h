@@ -81,7 +81,7 @@ struct JSParsePoppedScope {
 enum class JSParseRootKind : uint8_t { Program, ModuleProgram, Eval, Function };
 
 // Everything a parse reads that is not in the facade, fixed for the parse.
-// The module analyzer's side of the Swift walk over a module's declarations (jscAnalyzeModule, ParsedRootSwift.swift),
+// The module analyzer's side of the Swift walk over a module's declarations (jscAnalyzeModule, ParserEntry.swift),
 // which Swift receives inout. The shape is JSParseFacade's: no data members, not copyable, a move constructor that
 // crashes, and a user-provided destructor; every object of this type is a ModuleAnalyzer (ModuleAnalyzer.h), which
 // the members reach with a static_cast. Identifiers are the parsed root's (ParsedRootStorage), checked on every read.

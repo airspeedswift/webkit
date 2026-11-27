@@ -30,10 +30,12 @@ internal import JSCSwiftBoundary
 /// A `CaseClauseNode`, which also holds the `ClauseListNode` link that follows it.
 struct CaseClauseID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
-/// The function declarations a scope hoists (`FunctionStack`): a run of `StatementListBuffers.functionStacks`. A scope
-/// is popped whole, so its stack is stored in one piece.
+/// The function declarations a scope hoists (`FunctionStack`): a run of `StatementListBuffers.functionStacks`.
+///
+/// A scope is popped whole, so its stack is stored in one piece.
 struct FunctionStackRange: Hashable, Sendable {
     var start: UInt32 = 0
     var count: UInt32 = 0
@@ -223,7 +225,9 @@ struct ModuleItemNode {
 }
 
 /// An `ImportSpecifierListNode`, an `ImportAttributesListNode` or an `ExportSpecifierListNode`: items linked through
-/// `ModuleItemNode.next`. An absent list and an empty one read alike.
+/// `ModuleItemNode.next`.
+///
+/// An absent list and an empty one read alike.
 struct ModuleItemList {
     var head: ModuleItemID?
     var tail: ModuleItemID?

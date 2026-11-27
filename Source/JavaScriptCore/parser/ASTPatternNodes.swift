@@ -31,16 +31,19 @@ internal import JSCSwiftBoundary
 /// An entry of an `ArrayPatternNode`.
 struct ArrayPatternElementID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// An entry of an `ObjectPatternNode`.
 struct ObjectPatternElementID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// One parameter of a `FunctionParameters`.
 struct ParameterID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// A `DestructuringPatternNode`.
@@ -106,7 +109,9 @@ struct ObjectPattern {
     var last: ObjectPatternElementID?
 }
 
-/// An `ObjectPatternNode::Entry`. The name of an entry whose key is computed is the null identifier.
+/// An `ObjectPatternNode::Entry`.
+///
+/// The name of an entry whose key is computed is the null identifier.
 struct ObjectPatternElement {
     var propertyName: JSC.JSParseIdentifier
     var propertyExpression: ExprID?

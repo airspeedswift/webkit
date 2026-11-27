@@ -81,8 +81,9 @@ struct BufferSink: BytecodeInstructionSink {
     }
 }
 
-// What the C++ test sees of the Swift emitters: a buffer sink, the generated entries (the driver) and the sink's state.
-// Public so that the module defines the type's metadata accessor, which the C++ test's copies of it call.
+/// What the C++ test sees of the Swift emitters: a buffer sink, the generated entries (the driver) and the sink's state.
+///
+/// Public so that the module defines the type's metadata accessor, which the C++ test's copies of it call.
 @_expose(Cxx)
 public struct EmitterRoundTrip {
     var sink = BufferSink()
@@ -217,12 +218,6 @@ struct FakeEmitterProdSink: BytecodeInstructionSink {
     }
 }
 
-@_expose(Cxx)
-func emitBenchMixSwiftProd(_ generator: inout JSC.FakeEmitterContext) {
-    var sink = FakeEmitterProdSink()
-    emitBenchMix(into: &sink, context: &generator)
-}
-
 // E2's floor: the sink keeps the instruction bytes in its own Swift buffer and writes each instruction in place through a
 // MutableSpan; the context holds no stream. The buffer grows by doubling.
 struct FakeEmitterOwnedSink: BytecodeInstructionSink {
@@ -276,27 +271,37 @@ struct FakeEmitterOwnedSink: BytecodeInstructionSink {
     }
 }
 
-// Returns the bytes the mix wrote, which the benchmark counts as the other modes count the writer's position.
+/// The benchmark's mix through one of the sinks: 0 the writer (`FakeEmitterGeneratorSink`), 1 the production sink's
+/// spelling (`FakeEmitterProdSink`), 2 the Swift-owned buffer (`FakeEmitterOwnedSink`).
+///
+/// Returns the bytes the mix wrote: the writer's position, or the owned buffer's.
+///
+/// `generator` is the C++ test's stack local, and the sinks call only its own members, which reach nothing else.
 @_expose(Cxx)
-func emitBenchMixSwiftOwned(_ generator: inout JSC.FakeEmitterContext) -> Int {
-    var sink = FakeEmitterOwnedSink()
-    emitBenchMix(into: &sink, context: &generator)
-    return sink.position
-}
-
-@_expose(Cxx)
-func emitBenchMixSwift(_ generator: inout JSC.FakeEmitterContext) {
-    var sink = FakeEmitterGeneratorSink()
-    emitBenchMix(into: &sink, context: &generator)
+func emitBenchMixSwift(_ generator: inout JSC.FakeEmitterContext, _ sinkKind: Int) -> Int {
+    switch sinkKind {
+    case 0:
+        var sink = FakeEmitterGeneratorSink()
+        emitBenchMix(into: &sink, context: &generator)
+    case 1:
+        var sink = FakeEmitterProdSink()
+        emitBenchMix(into: &sink, context: &generator)
+    case 2:
+        var sink = FakeEmitterOwnedSink()
+        emitBenchMix(into: &sink, context: &generator)
+        return sink.position
+    default:
+        preconditionFailure("not a sink kind")
+    }
+    return Int(generator.position())
 }
 
 // MARK: Operand values
 
 // An operand type's value from the raw bits the test sends (the samples of generator/RoundTrip.rb), which
-// operandFromRaw in the C++ test turns into the same value.
-protocol RoundTripOperand {
-    init(roundTripRaw: UInt64, position: Int)
-}
+// operandFromRaw in the C++ test turns into the same value. The generated test names each operand's type, so
+// `init(roundTripRaw:position:)` is each type's own, and the protocol only gives the enumerations theirs.
+protocol RoundTripOperand {}
 
 extension Int32: RoundTripOperand {
     init(roundTripRaw: UInt64, position: Int) { self.init(truncatingIfNeeded: roundTripRaw) }

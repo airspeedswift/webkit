@@ -25,8 +25,10 @@ internal import JSCSwiftBoundary
 
 // MARK: The builder
 
-/// The parser's tree builder: it makes the parse's nodes in its arena. The facade is not copyable and the parser
-/// passes it as an inout borrow, so the builder cannot store it; each member takes it as a parameter.
+/// The parser's tree builder: it makes the parse's nodes in its arena.
+///
+/// The facade is not copyable and the parser passes it as an inout borrow, so the builder cannot store it; each member
+/// takes it as a parameter.
 struct ASTBuilder: TreeBuilder, ~Copyable {
     /// A node as the parser holds it: an index into one of the arena's families, or a value the parser passes
     /// back to the builder (the arguments of a call, a list being built).
@@ -124,8 +126,10 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     var clauseLists: [CaseClauseList] = []
     var moduleItemLists: [ModuleItemList] = []
 
-    /// A builder for a parse of `sourceLength` characters. The operator stacks are as deep as an expression nests, so a
-    /// small fixed capacity holds most parses without growing.
+    /// A builder for a parse of `sourceLength` characters.
+    ///
+    /// The operator stacks are as deep as an expression nests, so a small fixed capacity holds most parses without
+    /// growing.
     init(sourceLength: Int) {
         arena = ASTArena(sourceLength: sourceLength)
     }
@@ -1942,7 +1946,9 @@ extension ASTBuilder {
         let environment = rootEnvironment(&facade, classEnvironment)
         // An anonymous class expression's name is the well-known null identifier; the tree holds it as the null
         // handle, which is what its readers (ecmaName, the class head scope) test, as C++ tests Identifier::isNull().
-        let name = classInfo.className.index == facade.wellKnownIdentifier(.nullIdentifier).index ? JSC.JSParseIdentifier() : classInfo.className
+        let name =
+            classInfo.className.index == facade.wellKnownIdentifier(.nullIdentifier).index
+            ? JSC.JSParseIdentifier() : classInfo.className
         let node = arena.makeClassExpr(
             location,
             name: name,

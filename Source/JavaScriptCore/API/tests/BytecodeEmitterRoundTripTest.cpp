@@ -106,7 +106,7 @@ uint64_t rawOf(const T& value)
     else if constexpr (std::is_same_v<T, VirtualRegister>)
         return static_cast<uint32_t>(value.offset());
     else if constexpr (std::is_same_v<T, OperandTypes>)
-        return static_cast<uint64_t>(const_cast<T&>(value).first().bits()) | static_cast<uint64_t>(const_cast<T&>(value).second().bits()) << 8;
+        return static_cast<uint64_t>(value.first().bits()) | static_cast<uint64_t>(value.second().bits()) << 8;
     else if constexpr (std::is_same_v<T, ResultType>)
         return value.bits();
     else if constexpr (std::is_same_v<T, ECMAMode> || std::is_same_v<T, PrivateFieldPutKind>)
@@ -303,7 +303,7 @@ void compareEmission(Report& report, const EmitterCase& c, const uint64_t* opera
     alignas(8) uint8_t buffer[128] = { };
     auto bytes = gen.bytes();
     RELEASE_ASSERT(bytes.size() + 2 <= sizeof(buffer));
-    memcpy(buffer + 2, bytes.data(), bytes.size());
+    memcpySpan(std::span { buffer }.subspan(2), bytes);
     ++report.decodes;
     if (!c.decodeMatches(buffer + 2, sizeOfInstruction(buffer + 2), operands, firstMetadataID))
         FAIL(report, "%s variant %u %s metadata %u: the decoder does not read back [%s]", c.name, variant, sizeNames[size + 1], firstMetadataID, hexOf(bytes).c_str());
@@ -344,7 +344,7 @@ void testEmitters(Report& report, SwiftEmitters& swift)
             auto samples = samplesFor(c.kinds[operand]);
             for (unsigned s = 1; s < samples.size(); ++s) {
                 uint64_t operands[s_maxOperands];
-                memcpy(operands, base, sizeof(base));
+                memcpySpan(std::span { operands }, std::span { base });
                 operands[operand] = samples[s];
                 run(operands, false);
             }
@@ -377,7 +377,7 @@ void testSetters(Report& report, SwiftEmitters& swift)
                 uint64_t fallback = samples[0];
                 for (uint64_t value : samples) {
                     alignas(8) uint8_t buffer[128] = { };
-                    memcpy(buffer + 2, emitted.data(), emitted.size());
+                    memcpySpan(std::span { buffer }.subspan(2), emitted);
                     FakeEmitterGenerator setterGen;
                     Label setterLabel;
                     setterGen.reset(0);
@@ -425,7 +425,7 @@ void testSequence(Report& report, SwiftEmitters& swift)
         for (unsigned i = 0; i < entry.count; ++i)
             entry.bench(cxxMix);
     }
-    JSCEmitterRoundTripSwift::emitBenchMixSwift(swiftMix);
+    JSCEmitterRoundTripSwift::emitBenchMixSwift(swiftMix, 0);
     auto a = cxxMix.bytes();
     auto b = swiftMix.bytes();
     if (a.size() != b.size() || memcmp(a.data(), b.data(), a.size()))
@@ -464,18 +464,13 @@ extern "C" int testBytecodeEmitterBench(const char* mode, unsigned rounds)
     size_t bytes = 0;
     for (unsigned round = 0; round < rounds; ++round) {
         gen.reset(0);
-        if (useSwift)
-            JSCEmitterRoundTripSwift::emitBenchMixSwift(gen);
-        else if (useSwiftProd)
-            JSCEmitterRoundTripSwift::emitBenchMixSwiftProd(gen);
-        else if (useSwiftOwned) {
-            bytes += JSCEmitterRoundTripSwift::emitBenchMixSwiftOwned(gen);
+        if (useSwift || useSwiftProd || useSwiftOwned) {
+            bytes += JSCEmitterRoundTripSwift::emitBenchMixSwift(gen, useSwift ? 0 : useSwiftProd ? 1 : 2);
             continue;
-        } else {
-            for (const auto& entry : s_emitterMix) {
-                for (unsigned i = 0; i < entry.count; ++i)
-                    entry.bench(gen);
-            }
+        }
+        for (const auto& entry : s_emitterMix) {
+            for (unsigned i = 0; i < entry.count; ++i)
+                entry.bench(gen);
         }
         bytes += gen.position();
     }

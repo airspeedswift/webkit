@@ -27,7 +27,9 @@ import Synchronization
 // ParsedRoot holds the handle and the values its readers read (ParsedRoot.h), made here when the parse ends, so that
 // no read crosses into Swift; the bytecode generator reaches the arena through the handle.
 
-/// A parse's tree. The arena is behind a lock that the generator holds for the length of one generate entry (it
+/// A parse's tree.
+///
+/// The arena is behind a lock that the generator holds for the length of one generate entry (it
 /// writes three nodes), so that no two readers share it; the scope node never changes.
 final class ParsedRootSwift: Sendable {
     private let guardedArena: Mutex<ASTArena>
@@ -110,21 +112,18 @@ extension ParsedRootSwift {
         }
         return root
     }
-}
 
-/// The one release of a parsed root, called by `ParsedRoot`'s destructor (through the C++ `releaseParsedRoot`, which
-/// calls this with the handle's index, so that the generated header, which every Swift-calling C++ file includes, names
-/// no parser type): the arena is freed with its buffers, without a walk of the tree.
-@_expose(Cxx)
-func jscReleaseParsedRoot(_ index: UInt32) {
-    precondition(index != 0)
-    let root = liveRoots.withLock { table in
-        let root = table.roots[Int(index)]
-        table.roots[Int(index)] = nil
-        table.freeIndices.append(index)
-        return root
+    /// The one release of the root at a handle's index (`jscReleaseParsedRoot`, ParserEntry.swift).
+    static func release(index: UInt32) {
+        precondition(index != 0)
+        let root = liveRoots.withLock { table in
+            let root = table.roots[Int(index)]
+            table.roots[Int(index)] = nil
+            table.freeIndices.append(index)
+            return root
+        }
+        precondition(root != nil, "a parsed root is released once")
     }
-    precondition(root != nil, "a parsed root is released once")
 }
 
 // MARK: Making the root
@@ -149,9 +148,11 @@ struct ParsedRootDescription {
 
 extension ASTBuilder {
     /// The end of a successful parse: moves the root scope's environments to the parsed root's storage, makes the
-    /// root's scope node and takes the arena, which the builder gives up. What the C++ `ParsedRoot` is made from goes
-    /// in `result`: the handle, the values its readers read and the function metadata of a program that is one
-    /// function expression or declaration (BuiltinExecutables, the Function constructor).
+    /// root's scope node and takes the arena, which the builder gives up.
+    ///
+    /// What the C++ `ParsedRoot` is made from goes in `result`: the handle, the values its readers read and the
+    /// function metadata of a program that is one function expression or declaration (BuiltinExecutables, the Function
+    /// constructor).
     consuming func makeParsedRoot(
         _ facade: inout JSC.JSParseFacade,
         _ description: ParsedRootDescription,
@@ -245,7 +246,9 @@ enum ModuleDeclaration {
 
 extension ParsedRootSwift {
     /// `ModuleProgramNode::analyzeModule`: calls `body` for each of the module's declarations, in order, until it
-    /// returns false. The module's variable environments and `ModuleScopeData` are C++ state the analyzer reads
+    /// returns false.
+    ///
+    /// The module's variable environments and `ModuleScopeData` are C++ state the analyzer reads
     /// through `scope.varDeclarations`, `scope.lexicalVariables` and `moduleScopeData`.
     func forEachModuleDeclaration(_ body: (ModuleDeclaration) -> Bool) -> Bool {
         let declarations = withArena { arena in
@@ -354,60 +357,4 @@ extension ParsedRootSwift {
                 return (key, value)
             }
     }
-}
-
-/// `ModuleAnalyzer::analyze`'s walk over a module's declarations (ModuleAnalyzer.cpp): reports each declaration's
-/// import and export entries to the sink, in order, and then the root's environments. False when a declaration's import
-/// attributes fail, with the sink holding the error.
-@_expose(Cxx)
-func jscAnalyzeModule(_ index: UInt32, _ sink: inout JSC.JSModuleAnalysisSink) -> Bool {
-    let root = ParsedRootSwift.root(for: JSC.ParsedRootHandle(index: index))
-    guard let moduleScopeData = root.moduleScopeData else {
-        preconditionFailure("the module analyzer reads a module's parsed root")
-    }
-    let analyzed = root.forEachModuleDeclaration { declaration in
-        switch declaration {
-        case .importDeclaration(let type, let moduleName, let specifiers, let attributes):
-            for attribute in attributes {
-                sink.appendAttribute(attribute.key, attribute.value)
-            }
-            guard sink.importDeclaration(moduleName, type == .deferred) else {
-                return false
-            }
-            for specifier in specifiers {
-                sink.importSpecifier(specifier.importedName, specifier.localName)
-            }
-        case .exportAllDeclaration(let moduleName, let attributes):
-            for attribute in attributes {
-                sink.appendAttribute(attribute.key, attribute.value)
-            }
-            return sink.exportAllDeclaration(moduleName)
-        case .exportDefaultDeclaration, .exportLocalDeclaration:
-            break
-        case .exportNamedDeclaration(let specifiers, let moduleName, let attributes):
-            guard let moduleName else {
-                return true
-            }
-            for attribute in attributes {
-                sink.appendAttribute(attribute.key, attribute.value)
-            }
-            guard sink.exportNamedDeclaration(moduleName) else {
-                return false
-            }
-            for specifier in specifiers {
-                sink.exportSpecifier(specifier.localName, specifier.exportedName)
-            }
-        }
-        return true
-    }
-    guard analyzed else {
-        return false
-    }
-    let environments = root.rootEnvironments
-    sink.setRootEnvironments(
-        environments.varDeclarations.index,
-        environments.lexicalVariables.index,
-        moduleScopeData.index
-    )
-    return true
 }

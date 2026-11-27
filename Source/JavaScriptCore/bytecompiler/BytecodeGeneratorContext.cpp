@@ -909,10 +909,9 @@ static int32_t remapOffset(std::span<const BytecodeOffsetRemap> steps, int32_t o
 
 // GA2 + GA3, as BytecodeRewriter::adjustJumpTargets and UnlinkedCodeBlockGenerator::applyModification did; the Swift
 // rewriter then writes the new bytes with bytecodeGeneratorReplaceRange.
-void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext& context, const BytecodeOffsetRemap* stepsPointer NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length)
+void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext& context, std::span<const BytecodeOffsetRemap> steps NOESCAPE)
 {
     auto& s = context.state();
-    auto steps = unsafeMakeSpan(stepsPointer, length);
     for (size_t i = 1; i < steps.size(); ++i)
         RELEASE_ASSERT(steps[i - 1].offset < steps[i].offset);
     auto* codeBlock = &s.codeBlock();
@@ -933,12 +932,12 @@ void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext& context, const Byte
     });
 }
 
-void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext& context, unsigned offset, unsigned removeLength, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length)
+void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext& context, unsigned offset, unsigned removeLength, std::span<const uint8_t> bytes NOESCAPE)
 {
     auto& writer = context.state().writer();
     RELEASE_ASSERT(offset <= writer.size() && removeLength <= writer.size() - offset && writer.position() == writer.size());
     writer.m_instructions.removeAt(offset, removeLength);
-    writer.m_instructions.insertSpan(offset, unsafeMakeSpan(bytes, length));
+    writer.m_instructions.insertSpan(offset, bytes);
     writer.seek(writer.m_instructions.size());
 }
 

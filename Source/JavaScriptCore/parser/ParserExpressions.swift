@@ -239,7 +239,10 @@ extension Parser {
         return nil
     }
 
-    mutating func parseAssignmentExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseAssignmentExpression<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.Expression {
         assert(!hasError)
 
         guard canRecurse(&facade) else {
@@ -511,7 +514,10 @@ extension Parser {
         return context.createAwait(&facade, location, argument, divotStart, argumentStart, lastTokenEndPosition)
     }
 
-    mutating func parseConditionalExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseConditionalExpression<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.Expression {
         let location = tokenLocation
         let cond = parseBinaryExpression(&context, &facade)
         if cond.isNull {

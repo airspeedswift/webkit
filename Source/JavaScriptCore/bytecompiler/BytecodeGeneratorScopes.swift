@@ -742,9 +742,12 @@ extension BytecodeGenerator {
         let symbolTableIndex = constantSymbolTable?.virtualRegister.offset() ?? 0
         for function in arena.functionStack(functionStack) {
             let name = context.functionMetadataName(function.index)
-            guard let bits = Optional(fromCxx: context.environmentFind(environment.index, name)) else { preconditionFailure("a block function is declared") }
+            guard let bits = Optional(fromCxx: context.environmentFind(environment.index, name)) else {
+                preconditionFailure("a block function is declared")
+            }
             precondition(VariableEnvironmentEntryBits(rawValue: bits).contains(.isFunction))
-            // We purposefully don't hold the symbol table lock around this loop because emitNewFunctionExpressionCommon may GC.
+            // We purposefully don't hold the symbol table lock around this loop because
+            // emitNewFunctionExpressionCommon may GC.
             let entry = context.symbolTableGet(symbolTable, name)
             precondition(!entry.isNull())
             emitNewFunctionExpressionCommon(temp, function, in: &context)
@@ -1089,7 +1092,9 @@ extension BytecodeGenerator {
                 identifiers.append(context.snapshotName(index))
             }
             for identifier in identifiers where excludedNames.insert(key(of: identifier)).inserted {
-                guard let entry = Optional(fromCxx: context.privateNamesFind(names, identifier)) else { preconditionFailure("a snapshot name is present") }
+                guard let entry = Optional(fromCxx: context.privateNamesFind(names, identifier)) else {
+                    preconditionFailure("a snapshot name is present")
+                }
                 context.privateNamesAdd(result, identifier, entry)
                 size += 1
             }

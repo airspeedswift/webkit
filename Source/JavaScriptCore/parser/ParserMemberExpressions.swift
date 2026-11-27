@@ -640,7 +640,10 @@ extension Parser {
 
     /// parseUnaryExpression out of line, for parseAwaitExpression; parseBinaryExpression holds the inlined copy.
     @inline(never)
-    mutating func parseUnaryExpressionOutOfLine<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseUnaryExpressionOutOfLine<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.Expression {
         parseUnaryExpression(&context, &facade)
     }
 

@@ -29,48 +29,57 @@ internal import JSCSwiftBoundary
 
 /// A node index: the position of the node in its family's buffer.
 protocol ASTNodeID: Hashable, Sendable {
-    init(index: UInt32)
+    // A factory, not an init requirement, which an imported C++ type could meet with its zero-filling init().
+    static func atIndex(_ index: UInt32) -> Self
     var index: UInt32 { get }
 }
 
 /// An `ExpressionNode`.
 struct ExprID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// A `StatementNode`.
 struct StmtID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// A `DestructuringPatternNode`.
 struct PatternID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// A `SourceElements` list.
 struct SourceElementsID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// A `PropertyNode`: a property of an object literal or an element of a class.
 struct ClassElementID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// A `ModuleNameNode`, `ImportSpecifierNode` or `ExportSpecifierNode`.
 struct ModuleItemID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// An `ElementNode`: one element of an array literal and the elisions before it.
 struct ElementID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// A cell of a `TemplateStringListNode` or a `TemplateExpressionListNode`.
 struct ExpressionListID: ASTNodeID {
     let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
 /// A `FunctionMetadataNode`, which stays in C++: its index in the parsed root's function metadata table
@@ -183,7 +192,7 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
     var count: Int { nodes.count }
 
     mutating func append(_ node: Node) -> ID {
-        let id = ID(index: UInt32(nodes.count))
+        let id = ID.atIndex(UInt32(nodes.count))
         if nodes.freeCapacity == 0 {
             // A buffer the estimate did not hold doubles, so a large parse copies its nodes a few times, not once
             // per half again.
@@ -224,8 +233,9 @@ struct ASTArena: ~Copyable {
 
     /// An arena for a parse of `sourceLength` characters, each family reserving room for the nodes such a source
     /// usually makes (one expression per five characters, one statement per 24, ...) when its first node is made, and
-    /// at least a few, so a parse whose source is like most rarely grows a family. The room is address space: a large
-    /// allocation's pages are touched only as nodes are written into them.
+    /// at least a few, so a parse whose source is like most rarely grows a family.
+    ///
+    /// The room is address space: a large allocation's pages are touched only as nodes are written into them.
     init(sourceLength: Int = 0) {
         func capacity(charactersPerNode: Int, minimum: Int) -> Int {
             max(sourceLength / charactersPerNode, minimum)

@@ -167,7 +167,10 @@ extension Parser {
         return context.createImportSpecifier(&facade, specifierLocation, importedName, localName)
     }
 
-    mutating func parseImportAttributes<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.ImportAttributesList {
+    mutating func parseImportAttributes<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.ImportAttributesList {
         var keys = Set<UInt>()
         let attributesList = context.createImportAttributesList(&facade)
         if !consumeOrFail(.openBrace, "Expected opening '{' at the start of import attribute", &facade) {

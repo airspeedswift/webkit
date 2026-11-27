@@ -42,15 +42,6 @@
 #include <wtf/TriState.h>
 #include <wtf/text/WTFString.h>
 
-// The same definition as WTFString.h's, spelt again because the macro is not visible to the importer's module build of
-// this header, and with the header that declares __counted_by.
-#if defined(__swift__) && __has_include(<ptrcheck.h>)
-#include <ptrcheck.h>
-#define WTF_SWIFT_COUNTED_BY(count) __counted_by(count)
-#else
-#define WTF_SWIFT_COUNTED_BY(count)
-#endif
-
 namespace JSC {
 
 class JSTemplateObjectDescriptor;
@@ -407,13 +398,13 @@ public:
 };
 
 // Swift sees each as a function taking a Span (SafeInteropWrappers), with no unsafe.
-void bytecodeGeneratorAppend(BytecodeGeneratorContext&, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
-void bytecodeGeneratorPatch(BytecodeGeneratorContext&, unsigned offset, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+void bytecodeGeneratorAppend(BytecodeGeneratorContext&, std::span<const uint8_t> bytes NOESCAPE);
+void bytecodeGeneratorPatch(BytecodeGeneratorContext&, unsigned offset, std::span<const uint8_t> bytes NOESCAPE);
 // GA2 and GA3: every stored jump target, the handlers, the control-flow and type-profiler offsets and the expression info
 // remapped by the steps, as UnlinkedCodeBlockGenerator::applyModification did with the rewriter.
-void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, const BytecodeOffsetRemap* steps NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
 // GA4: replace removeLength bytes at offset with bytes.
-void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned offset, unsigned removeLength, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned offset, unsigned removeLength, std::span<const uint8_t> bytes NOESCAPE);
 // GA1's input: yield index -> the offset of its op_yield.
 void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned yield, unsigned instructionOffset);
 
@@ -433,7 +424,7 @@ public:
 
 private:
     friend class BytecodeGeneratorContext;
-    friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, const BytecodeOffsetRemap* steps NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+    friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
     friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
 
     SymbolTable& symbolTable(JSGenSymbolTable handle) { return *m_symbolTables[handle.index]; }
@@ -482,21 +473,21 @@ ALWAYS_INLINE uint8_t BytecodeGeneratorContext::instructionByte(unsigned offset)
 
 ALWAYS_INLINE unsigned BytecodeGeneratorContext::addMetadata(OpcodeID opcodeID) { return state().codeBlock().metadata().addEntry(opcodeID); }
 
-ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length)
+ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, std::span<const uint8_t> bytes NOESCAPE)
 {
     auto& writer = context.state().writer();
     size_t position = writer.position();
-    if (position + length > writer.m_instructions.size())
-        writer.m_instructions.grow(position + length);
-    memcpySpan(writer.m_instructions.mutableSpan().subspan(position, length), unsafeMakeSpan(bytes, length));
-    writer.seek(position + length);
+    if (position + bytes.size() > writer.m_instructions.size())
+        writer.m_instructions.grow(position + bytes.size());
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(position, bytes.size()), bytes);
+    writer.seek(position + bytes.size());
 }
 
-ALWAYS_INLINE void bytecodeGeneratorPatch(BytecodeGeneratorContext& context, unsigned offset, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length)
+ALWAYS_INLINE void bytecodeGeneratorPatch(BytecodeGeneratorContext& context, unsigned offset, std::span<const uint8_t> bytes NOESCAPE)
 {
     auto& writer = context.state().writer();
-    RELEASE_ASSERT(length <= writer.position() && offset <= writer.position() - length);
-    memcpySpan(writer.m_instructions.mutableSpan().subspan(offset, length), unsafeMakeSpan(bytes, length));
+    RELEASE_ASSERT(bytes.size() <= writer.position() && offset <= writer.position() - bytes.size());
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(offset, bytes.size()), bytes);
 }
 
 } // namespace JSC

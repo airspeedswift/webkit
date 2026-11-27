@@ -159,7 +159,12 @@ struct StaticPropertyAnalyzer {
         analyses[analysis].propertyIndexes.insert(propertyIndex)
     }
 
-    mutating func mov<Sink: BytecodeInstructionSink & ~Copyable>(_ dst: RegisterID, _ src: RegisterID, sink: inout Sink, context: inout Sink.Context) {
+    mutating func mov<Sink: BytecodeInstructionSink & ~Copyable>(
+        _ dst: RegisterID,
+        _ src: RegisterID,
+        sink: inout Sink,
+        context: inout Sink.Context
+    ) {
         // No register has an analysis: the kill below would find none either.
         guard mappedCount != 0 else {
             return

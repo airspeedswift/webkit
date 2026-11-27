@@ -197,8 +197,10 @@ extension ASTArena {
         parameters.count += 1
     }
 
-    /// Lays a function's parameters out in order, for `parameter(at:of:)`. The parameters of a function nested in a
-    /// default value are appended between this function's own, so the cells themselves are not contiguous.
+    /// Lays a function's parameters out in order, for `parameter(at:of:)`.
+    ///
+    /// The parameters of a function nested in a default value are appended between this function's own, so the cells
+    /// themselves are not contiguous.
     mutating func finish(_ parameters: FunctionParameters) -> ParameterRange {
         let start = UInt32(statementLists.parameterTable.count)
         var next = parameters.first

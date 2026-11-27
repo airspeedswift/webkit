@@ -537,24 +537,23 @@ extension BytecodeGenerator {
 
             var value: RegisterID? = nil
             defer { releaseOperand(value) }
-            if privateTraits.isGetter() {
-                reassignOperand(
-                    &value,
-                    emitPrivateAccessorCall(
-                        .GetPrivateName,
-                        nil,
-                        scope: scope,
-                        variable,
-                        base: base,
-                        argument: nil,
-                        position: position,
-                        in: &context
-                    )
-                )
-            } else {
+            guard privateTraits.isGetter() else {
                 emitThrowTypeError(.undefinedPrivateGetter, in: &context)
                 return tempDestination(dst, in: &context)
             }
+            reassignOperand(
+                &value,
+                emitPrivateAccessorCall(
+                    .GetPrivateName,
+                    nil,
+                    scope: scope,
+                    variable,
+                    base: base,
+                    argument: nil,
+                    position: position,
+                    in: &context
+                )
+            )
             let valueRegister = requireRegister(value)
 
             let oldValue = requireRegister(
@@ -1079,24 +1078,22 @@ extension BytecodeGenerator {
             defer { registers.releaseUse(privateBrandSymbol) }
             emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: privateTraits.isStatic(), in: &context)
 
-            let accessorValue: RegisterID
-            if privateTraits.isGetter() {
-                accessorValue = requireRegister(
-                    emitPrivateAccessorCall(
-                        .GetPrivateName,
-                        propDst,
-                        scope: scope,
-                        variable,
-                        base: base,
-                        argument: nil,
-                        position: position,
-                        in: &context
-                    )
-                )
-            } else {
+            guard privateTraits.isGetter() else {
                 emitThrowTypeError(.undefinedPrivateGetter, in: &context)
                 return move(dst, propDst, in: &context)
             }
+            let accessorValue = requireRegister(
+                emitPrivateAccessorCall(
+                    .GetPrivateName,
+                    propDst,
+                    scope: scope,
+                    variable,
+                    base: base,
+                    argument: nil,
+                    position: position,
+                    in: &context
+                )
+            )
 
             _ = emitIncOrDec(accessorValue, node.operator, in: &context)
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
