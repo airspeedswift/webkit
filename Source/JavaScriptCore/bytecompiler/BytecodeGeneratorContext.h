@@ -1,0 +1,314 @@
+/*
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#pragma once
+
+#include "BytecodeIntrinsicRegistry.h"
+#include "HandlerInfo.h"
+#include "InstructionStream.h"
+#include "ParsedRoot.h"
+#include "SymbolTable.h"
+#include "UnlinkedCodeBlockGenerator.h"
+#include "VariableEnvironment.h"
+#include "Strong.h"
+#include "TemplateObjectDescriptor.h"
+#include <wtf/FastBitVector.h>
+#include <wtf/StdLibExtras.h>
+#include <wtf/TriState.h>
+#include <wtf/text/WTFString.h>
+
+// The same definition as WTFString.h's, spelt again because the macro is not visible to the importer's module build of
+// this header, and with the header that declares __counted_by.
+#if defined(__swift__) && __has_include(<ptrcheck.h>)
+#include <ptrcheck.h>
+#define WTF_SWIFT_COUNTED_BY(count) __counted_by(count)
+#else
+#define WTF_SWIFT_COUNTED_BY(count)
+#endif
+
+namespace JSC {
+
+class JSTemplateObjectDescriptor;
+class UnlinkedEvalCodeBlock;
+class UnlinkedFunctionCodeBlock;
+class UnlinkedModuleProgramCodeBlock;
+class UnlinkedProgramCodeBlock;
+
+// The generate entries: each builds a BytecodeGeneratorContextState on its stack, under DeferGC, and passes it inout
+// to the Swift generator with the root's handle. They replace BytecodeGenerator::generate<Node, UnlinkedCodeBlock>.
+ParserError generateProgramBytecode(VM&, ParsedRoot<ProgramNode>&, const SourceCode&, UnlinkedProgramCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment*);
+ParserError generateEvalBytecode(VM&, ParsedRoot<EvalNode>&, const SourceCode&, UnlinkedEvalCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment*);
+ParserError generateModuleProgramBytecode(VM&, ParsedRoot<ModuleProgramNode>&, const SourceCode&, UnlinkedModuleProgramCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment*);
+ParserError generateFunctionBytecode(VM&, ParsedRoot<FunctionNode>&, const SourceCode&, UnlinkedFunctionCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment*);
+
+// Handles into the context's tables. Index 0 of each is null.
+#define JSC_BYTECODE_GENERATOR_HANDLE(name) struct name { uint32_t index { 0 }; };
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenSymbolTable)
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenTDZLink)
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenPrivateNames)
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenFunctionExecutable)
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenTemplateObject)
+#undef JSC_BYTECODE_GENERATOR_HANDLE
+
+// One step of an offset remap the Swift rewriter computes (BytecodeRewriter's insertions, cumulated): an original offset
+// x maps to x + deltaAt when x == offset, and to x + deltaPast when x lies after offset and before the next step.
+struct BytecodeOffsetRemap {
+    unsigned offset;
+    int deltaAt;
+    int deltaPast;
+};
+
+// The cell-class constants the codegen needs (H6), so that Swift does not import the cell classes.
+enum class JSGenInternalField : uint8_t {
+    GeneratorState, GeneratorNext, GeneratorThis, GeneratorFrame,
+    IteratorHelperGenerator, IteratorHelperUnderlyingIterator,
+    ArrayIteratorIndex, ArrayIteratorIteratedObject, ArrayIteratorKind,
+    ProxyTarget, ProxyHandler,
+    WrapForValidIteratorIteratedIterator, WrapForValidIteratorIteratedNextMethod,
+    DisposableStackState, DisposableStackCapability, AsyncDisposableStackState, AsyncDisposableStackCapability,
+};
+
+// The Options the generator reads, read once per generate entry.
+struct JSGenOptions {
+    unsigned switchJumpTableAmountThreshold;
+    bool dumpBytecodesBeforeGeneratorification;
+    bool alwaysUseShadowChicken;
+    bool validateBytecode;
+    bool useTailCalls;
+    bool optimizeRecursiveTailCalls;
+    bool useImportText;
+    bool useCSSModuleScripts;
+};
+
+// The generator context, as the Swift generator sees it: no data, members only (knowledge/cxx-state-from-swift.md,
+// "The empty-base facade"). The state is BytecodeGeneratorContextState, on a generate entry's stack; each member casts
+// to it, checks its arguments against it, and reaches the VM, the code-block generator, the writer and the handle tables.
+// No member runs script or calls back into Swift.
+class __attribute__((swift_attr("~Sendable"))) BytecodeGeneratorContext {
+public:
+    BytecodeGeneratorContext(const BytecodeGeneratorContext&) = delete;
+    BytecodeGeneratorContext& operator=(const BytecodeGeneratorContext&) = delete;
+    [[noreturn]] BytecodeGeneratorContext(BytecodeGeneratorContext&&);
+    ~BytecodeGeneratorContext();
+
+    // The instruction stream (G3). append and patch are the free functions below, which Swift calls with a Span.
+    ALWAYS_INLINE unsigned position();
+    ALWAYS_INLINE uint8_t instructionByte(unsigned offset);
+    ALWAYS_INLINE unsigned addMetadata(OpcodeID opcodeID);
+    void setHasCheckpoints();
+    void rewind(unsigned offset);
+    void addOutOfLineJumpTarget(unsigned instructionOffset, int target);
+    // Writes the code block's instructions; false if they do not fit its limits.
+    bool finalizeCodeBlock();
+
+    // The code block (G4 and what UnlinkedCodeBlockGenerator's members Swift cannot reach take).
+    unsigned numCalleeLocals();
+    void setNumCalleeLocals(unsigned);
+    void setNumParameters(unsigned);
+    unsigned addConstant(EncodedJSValue, SourceCodeRepresentation);
+    unsigned addLinkTimeConstant(LinkTimeConstant);
+    unsigned addStringConstant(const Identifier&);
+    unsigned addBigIntConstant(const Identifier&, uint8_t radix, bool sign);
+    unsigned addSymbolTableConstant(JSGenSymbolTable);
+    void addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset);
+    void addTypeProfilerExpressionInfo(unsigned instructionOffset, unsigned startDivot, unsigned endDivot);
+    void addOpProfileControlFlowBytecodeOffset(unsigned offset);
+    void addExceptionHandler(const UnlinkedHandlerInfo&);
+    unsigned addFunctionDecl(JSGenFunctionExecutable);
+    unsigned addFunctionExpr(JSGenFunctionExecutable);
+    // A constant's value, read back by the peephole and the folds; and the cell reads on a value (H3).
+    EncodedJSValue constantValue(VirtualRegister);
+    TriState pureToBoolean(EncodedJSValue);
+    bool isAtomString(EncodedJSValue);
+    IndexingType leastUpperBoundOfIndexingTypeAndValue(IndexingType, EncodedJSValue);
+    // Lists built one entry at a time, then taken whole: identifier sets, eval variables, hoisting candidates (G4).
+    void identifierListAppend(const Identifier&);
+    unsigned takeIdentifierListAsSetConstant();
+    void takeIdentifierListAsEvalVariables();
+    void takeIdentifierListAsEvalHoistingCandidates();
+
+    // Jump tables (G8).
+    unsigned addSwitchJumpTable();
+    unsigned addStringSwitchJumpTable();
+    void initSimpleJumpTable(unsigned table, int32_t min, unsigned count, bool isList);
+    void simpleJumpTableAdd(unsigned table, int32_t key, int32_t offset);
+    void setSimpleJumpTableOffset(unsigned table, unsigned index, int32_t offset);
+    void setSimpleJumpTableDefault(unsigned table, int32_t offset);
+    bool addStringJumpTableEntry(unsigned table, const Identifier&, int32_t offset);
+    void finishStringJumpTable(unsigned table, int32_t defaultOffset);
+
+    // Symbol tables (G5); the C++ locks as BytecodeGenerator does (NoLockingNecessary: no other thread sees them yet).
+    JSGenSymbolTable createSymbolTable(SymbolTable::ScopeType);
+    JSGenSymbolTable cloneScopePart(JSGenSymbolTable);
+    void setUsesSloppyEval(JSGenSymbolTable, bool);
+    void symbolTableAdd(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
+    void symbolTableSet(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
+    SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, const Identifier&);
+    ScopeOffset takeNextScopeOffset(JSGenSymbolTable);
+    void symbolTableAddPrivateName(JSGenSymbolTable, const Identifier&, PrivateNameEntry);
+    // The table's names in its own (WTF hash) order, then read by index.
+    unsigned symbolTableSnapshot(JSGenSymbolTable);
+    Identifier snapshotName(unsigned index);
+    void setGeneratorFrameSymbolTable(JSGenSymbolTable);
+
+    // The parse's variable environments (glue item 8), in their own order, then read by index.
+    unsigned environmentSnapshot(uint32_t environment);
+    uint16_t snapshotBits(unsigned index);
+
+    // TDZ links and private name environments (G7); the link from the entry is the handle the context starts with.
+    JSGenTDZLink parentTDZLink();
+    JSGenTDZLink takeIdentifierListAsTDZLink(JSGenTDZLink parent);
+    JSGenPrivateNames parentPrivateNames();
+    JSGenPrivateNames createPrivateNames(JSGenPrivateNames copyOf);
+    void privateNamesAdd(JSGenPrivateNames, const Identifier&, PrivateNameEntry);
+    std::optional<PrivateNameEntry> privateNamesFind(JSGenPrivateNames, const Identifier&);
+    unsigned privateNamesSnapshot(JSGenPrivateNames);
+
+    // Functions (G6). The parameter names, if any, are the identifier list.
+    JSGenFunctionExecutable createFunctionExecutable(uint32_t functionMetadata, UnlinkedFunctionKind, ConstructAbility, JSParserScriptMode, JSGenTDZLink, bool hasParameterNames, JSGenPrivateNames, DerivedContextType, EvalContextType, NeedsClassFieldInitializer, PrivateBrandRequirement, bool isBuiltinDefaultClassConstructor);
+    void setClassFieldLocation(JSGenFunctionExecutable, int);
+
+    // Template objects (G9): strings appended in order, then the descriptor made and added as a constant.
+    void templateStringAppend(const Identifier& raw, bool hasCooked, const Identifier& cooked);
+    unsigned takeTemplateStringsAsConstant(int endOffset);
+
+    // Liveness at yield points (GA1), computed over the whole stream, then read by index.
+    void computeGeneratorLiveness(unsigned yieldCount);
+    unsigned liveLocalCount(unsigned yield);
+    unsigned liveLocalAt(unsigned yield, unsigned index);
+    // The rewrite passes (GA2-GA4) and ForInContext::finalize's def scan (G10).
+    bool rangeDefinesLocal(unsigned start, unsigned end, VirtualRegister);
+
+    // Codegen's helpers (H1-H10). A literal RegExp is a constant, or its error message.
+    std::optional<unsigned> addRegExpConstant(const Identifier& pattern, const Identifier& flags, Identifier& errorMessage);
+    void constantArrayAppend(EncodedJSValue);
+    unsigned takeConstantArrayAsConstant(IndexingType, bool allDenseStrings);
+    Identifier privateNameIdentifier(const Identifier& publicName);
+    std::optional<BytecodeIntrinsicEntry> lookUpIntrinsic(const Identifier&);
+    EncodedJSValue intrinsicConstantValue(BytecodeIntrinsicID);
+    unsigned internalFieldIndex(JSGenInternalField);
+    bool isSafeToRecurse();
+    JSGenOptions options();
+    uint64_t speculationFromString(const Identifier&);
+    std::optional<uint32_t> parseIndex(const Identifier&);
+
+protected:
+    BytecodeGeneratorContext() = default;
+
+public:
+    // The state, for the inline members and free functions; Swift cannot import its type, so does not see it.
+    class BytecodeGeneratorContextState& state();
+};
+
+// Swift sees each as a function taking a Span (SafeInteropWrappers), with no unsafe.
+void bytecodeGeneratorAppend(BytecodeGeneratorContext&, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+void bytecodeGeneratorPatch(BytecodeGeneratorContext&, unsigned offset, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+// GA2 and GA3: every stored jump target, the handlers, the control-flow and type-profiler offsets and the expression info
+// remapped by the steps, as UnlinkedCodeBlockGenerator::applyModification did with the rewriter.
+void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, const BytecodeOffsetRemap* steps NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+// GA4: replace removeLength bytes at offset with bytes.
+void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned offset, unsigned removeLength, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+// GA1's input: yield index -> the offset of its op_yield.
+void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned yield, unsigned instructionOffset);
+
+class BytecodeGeneratorContextState final : public BytecodeGeneratorContext {
+    WTF_MAKE_NONCOPYABLE(BytecodeGeneratorContextState);
+    WTF_MAKE_NONMOVABLE(BytecodeGeneratorContextState);
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
+    BytecodeGeneratorContextState(VM&, ParsedRootStorage&, const SourceCode&, UnlinkedCodeBlock*, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment*);
+    ~BytecodeGeneratorContextState();
+
+    VM& vm() { return m_vm; }
+    UnlinkedCodeBlockGenerator& codeBlock() { return *m_codeBlock; }
+    JSInstructionStreamWriter& writer() { return m_writer; }
+    unsigned instructionCount() const { return m_instructionCount; }
+
+private:
+    friend class BytecodeGeneratorContext;
+    friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, const BytecodeOffsetRemap* steps NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length);
+    friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
+
+    SymbolTable& symbolTable(JSGenSymbolTable handle) { return *m_symbolTables[handle.index]; }
+    TDZEnvironmentLink* tdzLink(JSGenTDZLink handle) { return m_tdzLinks[handle.index].get(); }
+    PrivateNameEnvironment* privateNames(JSGenPrivateNames handle) { return m_privateNames[handle.index].get(); }
+
+    VM& m_vm;
+    ParsedRootStorage& m_root;
+    const SourceCode& m_source;
+    std::unique_ptr<UnlinkedCodeBlockGenerator> m_codeBlock;
+    JSInstructionStreamWriter m_writer;
+    unsigned m_instructionCount { 0 };
+    // Cells live until the code block holds them: the entry's DeferGC keeps them, as it did the C++ generator's.
+    Vector<SymbolTable*> m_symbolTables { nullptr };
+    Vector<RefPtr<TDZEnvironmentLink>> m_tdzLinks { nullptr };
+    Vector<std::unique_ptr<PrivateNameEnvironment>> m_privateNames;
+    Vector<UnlinkedFunctionExecutable*> m_functions { nullptr };
+    Strong<SymbolTable> m_generatorFrameSymbolTable;
+    const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames;
+    Vector<Identifier, 0, UnsafeVectorOverflow> m_identifierList;
+    Vector<Identifier> m_snapshotNames;
+    Vector<uint16_t> m_snapshotBits;
+    TemplateObjectDescriptor::StringVector m_templateRawStrings;
+    TemplateObjectDescriptor::OptionalStringVector m_templateCookedStrings;
+    HashSet<Ref<TemplateObjectDescriptor>> m_templateObjectDescriptors;
+    HashMap<int, JSTemplateObjectDescriptor*, WTF::IntHash<int>, WTF::UnsignedWithZeroKeyHashTraits<int>> m_templateDescriptors;
+    Vector<JSValue> m_constantArray;
+    Vector<unsigned> m_yieldPoints;
+    Vector<FastBitVector> m_yieldLiveness;
+};
+
+ALWAYS_INLINE BytecodeGeneratorContextState& BytecodeGeneratorContext::state() { return static_cast<BytecodeGeneratorContextState&>(*this); }
+
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::position() { return state().writer().position(); }
+
+// Plan-review condition (a): every read and write of the buffer is checked against the position in release builds.
+ALWAYS_INLINE uint8_t BytecodeGeneratorContext::instructionByte(unsigned offset)
+{
+    auto& writer = state().writer();
+    RELEASE_ASSERT(offset < writer.position());
+    return writer.m_instructions[offset];
+}
+
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::addMetadata(OpcodeID opcodeID) { return state().codeBlock().metadata().addEntry(opcodeID); }
+
+ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length)
+{
+    auto& writer = context.state().writer();
+    size_t position = writer.position();
+    if (position + length > writer.m_instructions.size())
+        writer.m_instructions.grow(position + length);
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(position, length), unsafeMakeSpan(bytes, length));
+    writer.seek(position + length);
+}
+
+ALWAYS_INLINE void bytecodeGeneratorPatch(BytecodeGeneratorContext& context, unsigned offset, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length)
+{
+    auto& writer = context.state().writer();
+    RELEASE_ASSERT(length <= writer.position() && offset <= writer.position() - length);
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(offset, length), unsafeMakeSpan(bytes, length));
+}
+
+} // namespace JSC

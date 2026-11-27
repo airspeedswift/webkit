@@ -1522,10 +1522,23 @@ RegisterID* FunctionCallResolveNode::emitBytecode(BytecodeGenerator& generator, 
 
 // ------------------------------ BytecodeIntrinsicNode ----------------------------------
 
+RegisterID* BytecodeIntrinsicNode::emitIntrinsic(BytecodeGenerator& generator, RegisterID* dst)
+{
+    switch (m_entry.intrinsicID()) {
+#define JSC_BYTECODE_INTRINSIC_EMIT_CASE(name) \
+    case BytecodeIntrinsicID::name##Intrinsic: \
+        return emit_intrinsic_##name(generator, dst);
+    JSC_COMMON_BYTECODE_INTRINSIC_FUNCTIONS_EACH_NAME(JSC_BYTECODE_INTRINSIC_EMIT_CASE)
+    JSC_COMMON_BYTECODE_INTRINSIC_CONSTANTS_EACH_NAME(JSC_BYTECODE_INTRINSIC_EMIT_CASE)
+#undef JSC_BYTECODE_INTRINSIC_EMIT_CASE
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
 RegisterID* BytecodeIntrinsicNode::emitBytecode(BytecodeGenerator& generator, RegisterID* dst)
 {
     if (m_entry.type() == BytecodeIntrinsicRegistry::Type::Emitter)
-        return (this->*m_entry.emitter())(generator, dst);
+        return emitIntrinsic(generator, dst);
     if (dst == generator.ignoredResult())
         return nullptr;
     return generator.moveLinkTimeConstant(dst, m_entry.linkTimeConstant());
@@ -1606,13 +1619,13 @@ RegisterID* BytecodeIntrinsicNode::emit_intrinsic_getPrototypeOf(BytecodeGenerat
 NODELETE static JSGenerator::Field generatorInternalFieldIndex(BytecodeIntrinsicNode* node)
 {
     ASSERT(node->entry().type() == BytecodeIntrinsicRegistry::Type::Emitter);
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_generatorFieldState)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::generatorFieldStateIntrinsic)
         return JSGenerator::Field::State;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_generatorFieldNext)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::generatorFieldNextIntrinsic)
         return JSGenerator::Field::Next;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_generatorFieldThis)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::generatorFieldThisIntrinsic)
         return JSGenerator::Field::This;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_generatorFieldFrame)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::generatorFieldFrameIntrinsic)
         return JSGenerator::Field::Frame;
     RELEASE_ASSERT_NOT_REACHED();
     return JSGenerator::Field::State;
@@ -1621,9 +1634,9 @@ NODELETE static JSGenerator::Field generatorInternalFieldIndex(BytecodeIntrinsic
 NODELETE static JSIteratorHelper::Field iteratorHelperInternalFieldIndex(BytecodeIntrinsicNode* node)
 {
     ASSERT(node->entry().type() == BytecodeIntrinsicRegistry::Type::Emitter);
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_iteratorHelperFieldGenerator)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::iteratorHelperFieldGeneratorIntrinsic)
         return JSIteratorHelper::Field::Generator;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_iteratorHelperFieldUnderlyingIterator)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::iteratorHelperFieldUnderlyingIteratorIntrinsic)
         return JSIteratorHelper::Field::UnderlyingIterator;
     RELEASE_ASSERT_NOT_REACHED();
     return JSIteratorHelper::Field::Generator;
@@ -1632,11 +1645,11 @@ NODELETE static JSIteratorHelper::Field iteratorHelperInternalFieldIndex(Bytecod
 NODELETE static JSArrayIterator::Field arrayIteratorInternalFieldIndex(BytecodeIntrinsicNode* node)
 {
     ASSERT(node->entry().type() == BytecodeIntrinsicRegistry::Type::Emitter);
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_arrayIteratorFieldIndex)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::arrayIteratorFieldIndexIntrinsic)
         return JSArrayIterator::Field::Index;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_arrayIteratorFieldIteratedObject)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::arrayIteratorFieldIteratedObjectIntrinsic)
         return JSArrayIterator::Field::IteratedObject;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_arrayIteratorFieldKind)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::arrayIteratorFieldKindIntrinsic)
         return JSArrayIterator::Field::Kind;
     RELEASE_ASSERT_NOT_REACHED();
     return JSArrayIterator::Field::Index;
@@ -1645,9 +1658,9 @@ NODELETE static JSArrayIterator::Field arrayIteratorInternalFieldIndex(BytecodeI
 NODELETE static ProxyObject::Field proxyInternalFieldIndex(BytecodeIntrinsicNode* node)
 {
     ASSERT(node->entry().type() == BytecodeIntrinsicRegistry::Type::Emitter);
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_proxyFieldTarget)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::proxyFieldTargetIntrinsic)
         return ProxyObject::Field::Target;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_proxyFieldHandler)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::proxyFieldHandlerIntrinsic)
         return ProxyObject::Field::Handler;
     RELEASE_ASSERT_NOT_REACHED();
     return ProxyObject::Field::Target;
@@ -1656,9 +1669,9 @@ NODELETE static ProxyObject::Field proxyInternalFieldIndex(BytecodeIntrinsicNode
 NODELETE static JSWrapForValidIterator::Field wrapForValidIteratorInternalFieldIndex(BytecodeIntrinsicNode* node)
 {
     ASSERT(node->entry().type() == BytecodeIntrinsicRegistry::Type::Emitter);
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_wrapForValidIteratorFieldIteratedIterator)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::wrapForValidIteratorFieldIteratedIteratorIntrinsic)
         return JSWrapForValidIterator::Field::IteratedIterator;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_wrapForValidIteratorFieldIteratedNextMethod)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::wrapForValidIteratorFieldIteratedNextMethodIntrinsic)
         return JSWrapForValidIterator::Field::IteratedNextMethod;
     RELEASE_ASSERT_NOT_REACHED();
     return JSWrapForValidIterator::Field::IteratedNextMethod;
@@ -1667,9 +1680,9 @@ NODELETE static JSWrapForValidIterator::Field wrapForValidIteratorInternalFieldI
 NODELETE static JSDisposableStack::Field disposableStackInternalFieldIndex(BytecodeIntrinsicNode* node)
 {
     ASSERT(node->entry().type() == BytecodeIntrinsicRegistry::Type::Emitter);
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_disposableStackFieldState)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::disposableStackFieldStateIntrinsic)
         return JSDisposableStack::Field::State;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_disposableStackFieldCapability)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::disposableStackFieldCapabilityIntrinsic)
         return JSDisposableStack::Field::Capability;
     RELEASE_ASSERT_NOT_REACHED();
     return JSDisposableStack::Field::State;
@@ -1678,9 +1691,9 @@ NODELETE static JSDisposableStack::Field disposableStackInternalFieldIndex(Bytec
 NODELETE static JSAsyncDisposableStack::Field asyncDisposableStackInternalFieldIndex(BytecodeIntrinsicNode* node)
 {
     ASSERT(node->entry().type() == BytecodeIntrinsicRegistry::Type::Emitter);
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_asyncDisposableStackFieldState)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::asyncDisposableStackFieldStateIntrinsic)
         return JSAsyncDisposableStack::Field::State;
-    if (node->entry().emitter() == &BytecodeIntrinsicNode::emit_intrinsic_asyncDisposableStackFieldCapability)
+    if (node->entry().intrinsicID() == BytecodeIntrinsicID::asyncDisposableStackFieldCapabilityIntrinsic)
         return JSAsyncDisposableStack::Field::Capability;
     RELEASE_ASSERT_NOT_REACHED();
     return JSAsyncDisposableStack::Field::State;
@@ -2186,7 +2199,7 @@ RegisterID* BytecodeIntrinsicNode::emit_intrinsic_ifAbruptCloseIterator(Bytecode
         ASSERT(type() == Type::Constant); \
         if (dst == generator.ignoredResult()) \
             return nullptr; \
-        return generator.emitLoad(dst, generator.vm().bytecodeIntrinsicRegistry().name##Value(generator)); \
+        return generator.emitLoad(dst, generator.vm().bytecodeIntrinsicRegistry().name##Value(generator.vm())); \
     }
     JSC_COMMON_BYTECODE_INTRINSIC_CONSTANTS_EACH_NAME(JSC_DECLARE_BYTECODE_INTRINSIC_CONSTANT_GENERATORS)
 #undef JSC_DECLARE_BYTECODE_INTRINSIC_CONSTANT_GENERATORS

@@ -1991,11 +1991,16 @@ endforeach ()
 # directory. Installed, they would join JavaScriptCore_Private.Cxx's umbrella, and every Swift importer would emit the
 # node classes' vtables.
 set(_jsc_swift_boundary_parser_headers
+    bytecompiler/BytecodeGeneratorContext.h
     bytecompiler/Label.h
+    bytecompiler/ProfileTypeBytecodeFlag.h
+
+    bytecode/UnlinkedCodeBlockGenerator.h
 
     parser/ASTBuilder.h
     parser/NodeConstructors.h
     parser/Nodes.h
+    parser/ParsedRoot.h
     parser/Parser.h
     parser/ParserFunctionInfo.h
     parser/ParserSwiftTypes.h

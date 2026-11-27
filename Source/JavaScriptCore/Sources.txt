@@ -318,6 +318,7 @@ bytecode/Watchpoint.cpp
 BytecodeDumperGenerated.cpp
 
 bytecompiler/BytecodeGenerator.cpp
+bytecompiler/BytecodeGeneratorContext.cpp
 bytecompiler/NodesCodegen.cpp
 bytecompiler/ProfileTypeBytecodeFlag.cpp
 
