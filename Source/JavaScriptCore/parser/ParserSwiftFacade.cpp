@@ -160,9 +160,11 @@ JSParseState::JSParseState(VM& vm, ParserArena& arena, const SourceCode& source,
     JSC_PARSER_SWIFT_OTHER_NAMES(JSC_PARSER_SWIFT_STORE_NAME)
     JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().metaPublicName())
     JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().callPublicName())
-    JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().callPrivateName())
+    m_callPrivateName = names.builtinNames().callPrivateName();
+    JSC_PARSER_SWIFT_STORE_WELL_KNOWN(m_callPrivateName)
     JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().applyPublicName())
-    JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().applyPrivateName())
+    m_applyPrivateName = names.builtinNames().applyPrivateName();
+    JSC_PARSER_SWIFT_STORE_WELL_KNOWN(m_applyPrivateName)
 #undef JSC_PARSER_SWIFT_STORE_NAME
 #undef JSC_PARSER_SWIFT_STORE_KEYWORD
 #undef JSC_PARSER_SWIFT_STORE_WELL_KNOWN

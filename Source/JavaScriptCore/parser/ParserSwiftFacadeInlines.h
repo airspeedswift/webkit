@@ -1005,6 +1005,9 @@ private:
     ASTBuilder m_builder;
     Vector<const Identifier*> m_identifiers;
     std::array<uintptr_t, static_cast<size_t>(JSParseWellKnownName::Count)> m_wellKnownKeys { }; // Each one's impl pointer.
+    // The private names BuiltinNames returns by value, held here so that their well-known handles point at storage.
+    Identifier m_callPrivateName;
+    Identifier m_applyPrivateName;
     Vector<NodeSlot> m_nodes;
     Vector<std::unique_ptr<JSParseScopeStorage>, 16> m_scopes; // Inline: the parse's block holds the first sixteen.
     size_t m_scopeDepth { 1 }; // The live scopes are m_scopes[1, m_scopeDepth).

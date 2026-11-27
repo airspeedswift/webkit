@@ -99,14 +99,15 @@ extension ParsedRootSwift {
 }
 
 /// The one release of a parsed root, called by `ParsedRoot`'s destructor (through the C++ `releaseParsedRoot`, which
-/// calls this): the arena is freed with its buffers, without a walk of the tree.
+/// calls this with the handle's index, so that the generated header, which every Swift-calling C++ file includes, names
+/// no parser type): the arena is freed with its buffers, without a walk of the tree.
 @_expose(Cxx)
-func jscReleaseParsedRoot(_ handle: JSC.ParsedRootHandle) {
-    precondition(handle.index != 0)
+func jscReleaseParsedRoot(_ index: UInt32) {
+    precondition(index != 0)
     let root = liveRoots.withLock { table in
-        let root = table.roots[Int(handle.index)]
-        table.roots[Int(handle.index)] = nil
-        table.freeIndices.append(handle.index)
+        let root = table.roots[Int(index)]
+        table.roots[Int(index)] = nil
+        table.freeIndices.append(index)
         return root
     }
     precondition(root != nil, "a parsed root is released once")
