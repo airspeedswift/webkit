@@ -33,6 +33,7 @@
 #include "ParserSwiftTypes.h"
 #include "SymbolTable.h"
 #include "UnlinkedCodeBlockGenerator.h"
+#include "UnlinkedMetadataTableInlines.h"
 #include "VariableEnvironment.h"
 #include "Strong.h"
 #include "TemplateObjectDescriptor.h"
