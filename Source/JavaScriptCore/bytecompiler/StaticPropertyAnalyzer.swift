@@ -1,0 +1,236 @@
+// Copyright (C) 2013 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. ``AS IS'' AND ANY
+// EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE INC. OR
+// CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+// PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+// PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+// OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Copyright (C) 2013 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. ``AS IS'' AND ANY
+// EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE INC. OR
+// CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+// PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+// PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+// OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Copyright (C) 2008-2023, 2026 Apple Inc. All rights reserved.
+// Copyright (C) 2008 Cameron Zwarich <cwzwarich@uwaterloo.ca>
+// Copyright (C) 2012 Igalia, S.L.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+//
+// 1.  Redistributions of source code must retain the above copyright
+//     notice, this list of conditions and the following disclaimer.
+// 2.  Redistributions in binary form must reproduce the above copyright
+//     notice, this list of conditions and the following disclaimer in the
+//     documentation and/or other materials provided with the distribution.
+// 3.  Neither the name of Apple Inc. ("Apple") nor the names of
+//     its contributors may be used to endorse or promote products derived
+//     from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE AND ITS CONTRIBUTORS "AS IS" AND ANY
+// EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+// WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+// DISCLAIMED. IN NO EVENT SHALL APPLE OR ITS CONTRIBUTORS BE LIABLE FOR ANY
+// DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+// (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+// ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+// THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+// Used for flow-insensitive static analysis of the number of properties assigned to an object.
+// We use this analysis with other runtime data to produce an optimization guess. This analysis
+// is understood to be lossy, and it's OK if it turns out to be wrong sometimes.
+struct StaticPropertyAnalyzer {
+    // Reference count indicates number of live registers that alias this object.
+    private struct Analysis {
+        let instructionOffset: Int
+        var propertyIndexes = Set<UInt32>()
+        var refCount: Int32 = 0
+    }
+
+    private var analyses: [Analysis] = []
+    private var analysisForRegister: [Int32: Int] = [:]
+
+    private mutating func newAnalysis(_ instructionOffset: Int) -> Int {
+        analyses.append(Analysis(instructionOffset: instructionOffset))
+        return analyses.count - 1
+    }
+
+    private mutating func setAnalysis(_ analysis: Int, for register: Int32) {
+        analyses[analysis].refCount += 1
+        if let previous = analysisForRegister.updateValue(analysis, forKey: register) {
+            analyses[previous].refCount -= 1
+        }
+    }
+
+    private mutating func removeAnalysis(for register: Int32) {
+        if let previous = analysisForRegister.removeValue(forKey: register) {
+            analyses[previous].refCount -= 1
+        }
+    }
+
+    mutating func createThis(_ dst: RegisterID, instructionAt instructionOffset: Int) {
+        // Can't have two 'this' in the same constructor.
+        assert(analysisForRegister[dst.index] == nil)
+        if analysisForRegister[dst.index] == nil {
+            setAnalysis(newAnalysis(instructionOffset), for: dst.index)
+        }
+    }
+
+    mutating func newObject<Sink: BytecodeInstructionSink & ~Copyable>(
+        _ dst: RegisterID,
+        instructionAt instructionOffset: Int,
+        sink: inout Sink
+    ) {
+        let analysis = newAnalysis(instructionOffset)
+        if let previous = analysisForRegister[dst.index] {
+            kill(previous, extraReferences: 0, sink: &sink)
+        }
+        setAnalysis(analysis, for: dst.index)
+    }
+
+    // propertyIndex is an index into a uniqued set of strings.
+    mutating func putById(_ dst: RegisterID, propertyIndex: UInt32) {
+        guard let analysis = analysisForRegister[dst.index] else {
+            return
+        }
+        analyses[analysis].propertyIndexes.insert(propertyIndex)
+    }
+
+    mutating func mov<Sink: BytecodeInstructionSink & ~Copyable>(_ dst: RegisterID, _ src: RegisterID, sink: inout Sink) {
+        guard let analysis = analysisForRegister[src.index] else {
+            kill(dst, sink: &sink)
+            return
+        }
+
+        if let previous = analysisForRegister[dst.index] {
+            // The analysis being moved counts as one more alias while the previous one is killed.
+            kill(previous, extraReferences: previous == analysis ? 1 : 0, sink: &sink)
+        }
+        setAnalysis(analysis, for: dst.index)
+    }
+
+    private mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(
+        _ analysis: Int,
+        extraReferences: Int32,
+        sink: inout Sink
+    ) {
+        // Aliases for this object still exist, so it might acquire more properties.
+        if analyses[analysis].refCount + extraReferences != 1 {
+            return
+        }
+        record(analyses[analysis], sink: &sink)
+    }
+
+    mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(_ dst: RegisterID, sink: inout Sink) {
+        // We observe kills in order to avoid piling on properties to an object after
+        // its bytecode register has been recycled.
+        //
+        // Consider these cases:
+        //
+        // (1) Aliased temporary
+        // var o1 = { name: name };
+        // var o2 = { name: name };
+        //
+        // (2) Aliased local -- no control flow
+        // var local;
+        // local = new Object;
+        // local.name = name;
+        // ...
+        //
+        // local = lookup();
+        // local.didLookup = true;
+        // ...
+        //
+        // (3) Aliased local -- control flow
+        // var local;
+        // if (condition)
+        //     local = { };
+        // else {
+        //     local = new Object;
+        // }
+        // local.name = name;
+        //
+        // (Note: our default codegen for "new Object" looks like case (3).)
+        //
+        // Case (1) is easy because temporaries almost never survive across control flow.
+        //
+        // Cases (2) and (3) are hard. Case (2) should kill "local", while case (3) should
+        // not. There is no great way to solve these cases with simple static analysis.
+        //
+        // Since this is a simple static analysis, we just try to catch the simplest cases,
+        // so we accept kills to any registers except for registers that have no inferred
+        // properties yet.
+
+        guard let analysis = analysisForRegister[dst.index] else {
+            return
+        }
+        if analyses[analysis].propertyIndexes.isEmpty {
+            return
+        }
+
+        kill(analysis, extraReferences: 0, sink: &sink)
+        removeAnalysis(for: dst.index)
+    }
+
+    // Each analysis is recorded at most once, into its own instruction, so the order of the registers does not change
+    // what is written.
+    mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(sink: inout Sink) {
+        for (_, analysis) in analysisForRegister {
+            // The register's alias still counts while its analysis is killed.
+            kill(analysis, extraReferences: 0, sink: &sink)
+            analyses[analysis].refCount -= 1
+        }
+        analysisForRegister.removeAll()
+    }
+
+    private func record<Sink: BytecodeInstructionSink & ~Copyable>(_ analysis: Analysis, sink: inout Sink) {
+        let offset = analysis.instructionOffset
+        let size = UInt32(truncatingIfNeeded: analysis.propertyIndexes.count)
+        let opcodeSize = OpcodeSize(ofInstructionStartingWith: sink.instructionByte(at: offset))
+        let opcodeID = OpcodeID(rawValue: sink.instructionByte(at: offset + opcodeSize.firstOperandOffset - 1))
+        switch opcodeID {
+        case OpNewObject.opcodeID:
+            OpNewObject.setInlineCapacity(size, inInstructionAt: offset, of: &sink) { 255 }
+        case OpCreateThis.opcodeID:
+            OpCreateThis.setInlineCapacity(size, inInstructionAt: offset, of: &sink) { 255 }
+        default:
+            assertionFailure()
+        }
+    }
+}
