@@ -65,7 +65,7 @@ public:
         virtual void displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool wantsFullSpeedUpdates, bool anyObserverWantsCallback) = 0;
     } SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
-    explicit DisplayLink(WebCore::PlatformDisplayID);
+    SWIFT_UNAVAILABLE_IN_SWIFT explicit DisplayLink(WebCore::PlatformDisplayID);
     ~DisplayLink();
 
     WebCore::PlatformDisplayID displayID() const { return m_displayID; }
