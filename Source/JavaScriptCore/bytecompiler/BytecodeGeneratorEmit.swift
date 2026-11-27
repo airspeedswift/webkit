@@ -79,11 +79,13 @@ extension CallArguments {
         allocatedRegisters = slots
     }
 
-    // The C++'s destructor: releases every allocated register.
-    consuming func release(in generator: inout BytecodeGenerator) {
+    // The C++'s destructor: releases every allocated register. Mutating rather than consuming so a `defer` can call
+    // it (a defer may not consume a noncopyable value it captures).
+    mutating func release(in generator: inout BytecodeGenerator) {
         for register in allocatedRegisters {
             generator.registers.deref(register)
         }
+        allocatedRegisters.removeAll()
     }
 }
 
