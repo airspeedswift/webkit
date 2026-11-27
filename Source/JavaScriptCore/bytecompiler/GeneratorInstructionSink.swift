@@ -112,8 +112,12 @@ struct GeneratorInstructionSink: ~Copyable {
 
     // Sets the label's location, and patches the jumps emitted to it so far.
     mutating func setLocation(of label: Label, to location: UInt32, context: inout JSC.BytecodeGeneratorContext) {
-        for offset in labels.setLocation(label, location) {
+        var next = labels.setLocation(label, location)
+        while next >= 0 {
+            let jump = labels.jump(next)
+            let offset = jump.instructionOffset
             setJumpTarget(Int32(truncatingIfNeeded: location &- UInt32(offset)), ofInstructionAt: offset, context: &context)
+            next = jump.next
         }
     }
 

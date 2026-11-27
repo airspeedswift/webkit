@@ -115,14 +115,24 @@ struct LabelPool: ~Copyable {
         var refCount: Int32 = 0
         var location = invalidLocation
         var isBound = false
-        var unresolvedJumps: [Int] = []
+        // The label's unresolved jumps, a list through `jumps`, in the order they were added; -1 when empty.
+        var firstJump: Int32 = -1
+        var lastJump: Int32 = -1
 
         var isForward: Bool { location == Self.invalidLocation }
     }
 
-    // Slots past `count` are free, and keep their jump list's storage for the next label.
+    // An unresolved jump: the offset of its instruction and the next jump to the same label, -1 for none.
+    struct Jump {
+        let instructionOffset: Int
+        var next: Int32
+    }
+
+    // Slots past `count` are free.
     private var entries = UniqueArray<Entry>()
     private(set) var count = 0
+    // The unresolved jumps of every label, emptied whenever no label is in use.
+    private var jumps: [Jump] = []
 
     private func checked(_ label: Label) -> Int {
         let slot = Int(label.slot)
@@ -135,15 +145,15 @@ struct LabelPool: ~Copyable {
         while count > 0, entries[count - 1].refCount == 0 {
             count -= 1
         }
+        if count == 0 {
+            jumps.removeAll(keepingCapacity: true)
+        }
 
         // Allocate new label ID.
         if count == entries.count {
             entries.append(Entry())
         } else {
-            entries[count].refCount = 0
-            entries[count].location = Entry.invalidLocation
-            entries[count].isBound = false
-            entries[count].unresolvedJumps.removeAll(keepingCapacity: true)
+            entries[count] = Entry()
         }
         count += 1
         let label = Label(slot: UInt32(count - 1))
@@ -184,10 +194,6 @@ struct LabelPool: ~Copyable {
         return entries[slot].location
     }
 
-    func unresolvedJumps(of label: Label) -> [Int] {
-        entries[checked(label)].unresolvedJumps
-    }
-
     // The target of a jump about to be emitted.
     mutating func bind(_ label: Label) -> BoundLabel<Label> {
         let slot = checked(label)
@@ -205,7 +211,7 @@ struct LabelPool: ~Copyable {
         if !entries[slot].isForward {
             return .offset(Int32(truncatingIfNeeded: entries[slot].location &- offset))
         }
-        entries[slot].unresolvedJumps.append(Int(offset))
+        appendJump(to: slot, Int(offset))
         return .offset(0)
     }
 
@@ -214,15 +220,31 @@ struct LabelPool: ~Copyable {
         return bind(label, from: 0)
     }
 
-    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int) {
-        entries[checked(label)].unresolvedJumps.append(instructionOffset)
+    private mutating func appendJump(to slot: Int, _ instructionOffset: Int) {
+        let jump = Int32(jumps.count)
+        jumps.append(Jump(instructionOffset: instructionOffset, next: -1))
+        let last = entries[slot].lastJump
+        if last < 0 {
+            entries[slot].firstJump = jump
+        } else {
+            jumps[Int(last)].next = jump
+        }
+        entries[slot].lastJump = jump
     }
 
-    // Sets the label's location, and returns the jumps to patch.
-    mutating func setLocation(_ label: Label, _ location: UInt32) -> [Int] {
+    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int) {
+        appendJump(to: checked(label), instructionOffset)
+    }
+
+    // Sets the label's location, and returns the first of the jumps to patch (`jump(_:)` walks them), -1 for none.
+    mutating func setLocation(_ label: Label, _ location: UInt32) -> Int32 {
         let slot = checked(label)
         entries[slot].location = location
-        return entries[slot].unresolvedJumps
+        return entries[slot].firstJump
+    }
+
+    func jump(_ jump: Int32) -> Jump {
+        jumps[Int(jump)]
     }
 }
 
