@@ -317,15 +317,15 @@ extension JPEGDecompressor {
         var length = try input2Bytes(encoded, &cursor) - 2
         // get the interesting part of the marker data
         let toRead = length >= 14 ? 14 : (length > 0 ? length : 0)
-        var data: [UInt8] = []
-        for _ in 0..<toRead {
-            data.append(UInt8(try inputByte(encoded, &cursor)))
+        var data = InlineArray<14, UInt8>(repeating: 0)
+        for index in 0..<toRead {
+            data[index] = UInt8(try inputByte(encoded, &cursor))
         }
         length -= toRead
         if marker == 0xE0 {
-            examineAPP0(data)
+            examineAPP0(data, count: toRead)
         } else {
-            examineAPP14(data)
+            examineAPP14(data, count: toRead)
         }
         // skip any remaining data -- could be lots
         position = cursor
@@ -335,8 +335,8 @@ extension JPEGDecompressor {
     }
 
     /// examine_app0: take appropriate action if it is a JFIF marker.
-    func examineAPP0(_ data: [UInt8]) {
-        if data.count >= 14 && data[0] == 0x4A && data[1] == 0x46 && data[2] == 0x49 && data[3] == 0x46
+    func examineAPP0(_ data: InlineArray<14, UInt8>, count: Int) {
+        if count >= 14 && data[0] == 0x4A && data[1] == 0x46 && data[2] == 0x49 && data[3] == 0x46
             && data[4] == 0
         {
             // A JFIF major version other than 1 is a warning (JWRN_JFIF_MAJOR).
@@ -345,8 +345,8 @@ extension JPEGDecompressor {
     }
 
     /// examine_app14: take appropriate action if it is an Adobe marker.
-    func examineAPP14(_ data: [UInt8]) {
-        if data.count >= 12 && data[0] == 0x41 && data[1] == 0x64 && data[2] == 0x6F && data[3] == 0x62
+    func examineAPP14(_ data: InlineArray<14, UInt8>, count: Int) {
+        if count >= 12 && data[0] == 0x41 && data[1] == 0x64 && data[2] == 0x6F && data[3] == 0x62
             && data[4] == 0x65
         {
             sawAdobeMarker = true
