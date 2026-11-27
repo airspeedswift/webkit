@@ -318,6 +318,146 @@ extension JPEGDecompressor {
         return table.value(code, length: l)
     }
 
+    // The sequential slow path's bit reading. `BitWindow` (buffer, count, cursor) lives in locals of
+    // `decodeMCUSlow`, as BITREAD_STATE_VARS do in decode_mcu_slow; the out-of-line refill and jpeg_huff_decode take
+    // it by value and return it, so no field has its address taken and the loop keeps them in registers. The marker
+    // flags, which only a refill reads or writes, stay in memory in `BitFlags`. Every shift is under 64 and every
+    // count is in 0...64: after a refill the window holds at least `nbits` bits (a marker or the end of the data
+    // pads it with zeros), and at most 32.
+
+    struct BitWindow {
+        var buffer: UInt64
+        var bits: Int
+        var cursor: Int
+    }
+
+    struct BitFlags {
+        var unreadMarker: Int
+        var insufficientData: Bool
+        var changed: Bool
+    }
+
+    /// jpeg_fill_bit_buffer over a window: the same bytes read and the same flags set as `fillBitBuffer`.
+    static func fillWindow(
+        _ encoded: Span<UInt8>, _ start: BitWindow, _ flags: inout BitFlags, _ nbits: Int
+    ) throws(JPEGStop) -> BitWindow {
+        var w = start
+        if flags.unreadMarker == 0 {
+            // cannot advance past a marker
+            while w.bits < Self.minGetBits {
+                var c = try Self.byte(encoded, &w.cursor)
+                // If it's 0xFF, check and discard stuffed zero byte
+                if c == 0xFF {
+                    repeat {
+                        c = try Self.byte(encoded, &w.cursor)
+                    } while c == 0xFF
+                    if c == 0 {
+                        // Found FF/00, which represents an FF data byte
+                        c = 0xFF
+                    } else {
+                        // A marker ends the compressed data; save it.
+                        flags.unreadMarker = c
+                        flags.changed = true
+                        Self.noMoreBytes(&w, &flags, nbits)
+                        return w
+                    }
+                }
+                w.buffer = w.buffer &<< 8 | UInt64(c)
+                w.bits &+= 8
+            }
+        } else {
+            Self.noMoreBytes(&w, &flags, nbits)
+        }
+        return w
+    }
+
+    /// no_more_bytes over a window.
+    static func noMoreBytes(_ w: inout BitWindow, _ flags: inout BitFlags, _ nbits: Int) {
+        if nbits > w.bits {
+            flags.insufficientData = true
+            flags.changed = true
+            w.buffer = w.buffer &<< UInt64(truncatingIfNeeded: Self.minGetBits &- w.bits)
+            w.bits = Self.minGetBits
+        }
+    }
+
+    @inline(always)
+    static func checkWindow(
+        _ encoded: Span<UInt8>, _ w: inout BitWindow, _ flags: inout BitFlags, _ nbits: Int
+    ) throws(JPEGStop) {
+        if w.bits < nbits {
+            w = try Self.fillWindow(encoded, w, &flags, nbits)
+        }
+    }
+
+    @inline(always)
+    static func getWindowBits(_ w: inout BitWindow, _ nbits: Int) -> Int {
+        w.bits &-= nbits
+        return Int(truncatingIfNeeded: w.buffer &>> UInt64(truncatingIfNeeded: w.bits)) & ((1 &<< nbits) &- 1)
+    }
+
+    /// HUFF_DECODE over a window.
+    @inline(always)
+    static func huffDecodeWindow(
+        _ encoded: Span<UInt8>, _ w: inout BitWindow, _ flags: inout BitFlags,
+        _ table: borrowing JPEGDerivedHuffmanTable
+    ) throws(JPEGStop) -> Int {
+        let lookahead = JPEGDerivedHuffmanTable.lookahead
+        var nbits = 0
+        if w.bits < lookahead {
+            w = try Self.fillWindow(encoded, w, &flags, 0)
+            if w.bits < lookahead {
+                // The refill stopped short: jpeg_huff_decode from one bit.
+                nbits = 1
+            }
+        }
+        if nbits == 0 {
+            let look =
+                Int(truncatingIfNeeded: w.buffer &>> UInt64(truncatingIfNeeded: w.bits &- lookahead))
+                & ((1 &<< lookahead) &- 1)
+            let entry = table.lookup(look)
+            let nb = entry >> lookahead
+            if nb <= lookahead {
+                w.bits &-= nb
+                return entry & ((1 &<< lookahead) &- 1)
+            }
+            nbits = nb
+        }
+        let (value, next) = try Self.huffDecodeSlowWindow(encoded, w, &flags, table, nbits)
+        w = next
+        return value
+    }
+
+    /// jpeg_huff_decode over a window, from the first `nb` bits of the code.
+    static func huffDecodeSlowWindow(
+        _ encoded: Span<UInt8>, _ start: BitWindow, _ flags: inout BitFlags,
+        _ table: borrowing JPEGDerivedHuffmanTable, _ nb: Int
+    ) throws(JPEGStop) -> (Int, BitWindow) {
+        var w = start
+        var l = nb
+        try Self.checkWindow(encoded, &w, &flags, l)
+        var code = Self.getWindowBits(&w, l)
+        // Collect the rest of the Huffman code one bit at a time. This is per Figure F.16.
+        while code > table.maxCode(l) {
+            code <<= 1
+            try Self.checkWindow(encoded, &w, &flags, 1)
+            code |= Self.getWindowBits(&w, 1)
+            l += 1
+        }
+        // With garbage input we may reach the sentinel value l = 17.
+        if l > 16 {
+            // JWRN_HUFF_BAD_CODE; fake a zero as the safest result.
+            return (0, w)
+        }
+        return (table.value(code, length: l), w)
+    }
+
+    /// HUFF_EXTEND for s in 1...15: the shifts are under 64.
+    @inline(always)
+    static func huffExtendWindow(_ x: Int, _ s: Int) -> Int {
+        x < 1 &<< (s &- 1) ? x &+ ((-1 &<< s) &+ 1) : x
+    }
+
     /// HUFF_EXTEND.
     @inline(always)
     static func huffExtend(_ x: Int, _ s: Int) -> Int {
@@ -473,17 +613,30 @@ extension JPEGDecompressor {
         state: inout BitState,
         dc: inout InlineArray<4, Int32>
     ) throws(JPEGStop) {
+        // The bit state is in locals for the MCU and goes back to `state` when the function leaves, suspended or not:
+        // the caller reads the flags then, and the rest only when it completes.
+        var w = BitWindow(buffer: state.buffer, bits: state.bits, cursor: state.cursor)
+        var flags = BitFlags(
+            unreadMarker: state.unreadMarker, insufficientData: state.insufficientData, changed: state.flagsChanged)
+        defer {
+            state.buffer = w.buffer
+            state.bits = w.bits
+            state.cursor = w.cursor
+            state.unreadMarker = flags.unreadMarker
+            state.insufficientData = flags.insufficientData
+            state.flagsChanged = flags.changed
+        }
         for blkn in 0..<blockCount {
             let scanIndex = membership[blkn]
             let dcTable = dcTables[tableNumbers.dc[scanIndex]]
             let acTable = acTables[tableNumbers.ac[scanIndex]]
             let offset = blockOffsets[blkn]
             // Section F.2.2.1: decode the DC coefficient difference
-            var s = try Self.huffDecode(encoded, &state, dcTable)
+            var s = try Self.huffDecodeWindow(encoded, &w, &flags, dcTable)
             if s != 0 {
-                try Self.checkBitBuffer(encoded, &state, s)
-                let r = Self.getBits(&state, s)
-                s = Self.huffExtend(r, s)
+                try Self.checkWindow(encoded, &w, &flags, s)
+                let r = Self.getWindowBits(&w, s)
+                s = Self.huffExtendWindow(r, s)
             }
             // Convert DC difference to actual value, update last_dc_val
             let value = Int32(truncatingIfNeeded: s) &+ dc[scanIndex]
@@ -495,25 +648,26 @@ extension JPEGDecompressor {
             // must be cleared beforehand.
             var k = 1
             while k < 64 {
-                s = try Self.huffDecode(encoded, &state, acTable)
+                s = try Self.huffDecodeWindow(encoded, &w, &flags, acTable)
                 let r = s >> 4
                 s &= 15
                 if s != 0 {
-                    k += r
-                    try Self.checkBitBuffer(encoded, &state, s)
-                    let bits = Self.getBits(&state, s)
-                    s = Self.huffExtend(bits, s)
+                    // k < 64 and r <= 15, so no sum overflows.
+                    k &+= r
+                    try Self.checkWindow(encoded, &w, &flags, s)
+                    let bits = Self.getWindowBits(&w, s)
+                    s = Self.huffExtendWindow(bits, s)
                     // Output coefficient in natural (dezigzagged) order. Note: the extra entries
                     // in jpeg_natural_order[] will save us if k >= DCTSIZE2, which could happen if the data is
                     // corrupted.
-                    coefficients[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
+                    coefficients[offset &+ jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
                 } else {
                     if r != 15 {
                         break
                     }
-                    k += 15
+                    k &+= 15
                 }
-                k += 1
+                k &+= 1
             }
         }
     }
