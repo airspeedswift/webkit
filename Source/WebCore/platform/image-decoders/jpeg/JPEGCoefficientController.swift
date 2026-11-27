@@ -111,39 +111,38 @@ extension JPEGDecompressor {
             let multiplierTables = multiplierValues.span
             let offsets = offsetValues.span
             let widths = widthValues.span
-            for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
-                for mcuColumn in mcuCounter...lastMCUColumn {
-                    // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared
-                    // in one memset, as jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does.
-                    if !fastCapable {
-                        // blocksInMCU is at most maxBlocksInMCU, so the bound is the MCU's; the min lets the loop
-                        // lower to one memset with no per-element check.
-                        var blocks = buffer.mutableSpan
-                        for i in 0..<min(usedCoefficients, blocks.count) {
-                            blocks[i] = 0
-                        }
-                    }
-                    // The sequential Huffman decoder without restarts keeps the entropy state in `entropy` across the MCUs
-                    // of the call, the fast decoder and decode_mcu_slow alike: the class holds it again when the call
-                    // leaves. The flags a fill sets are in `insufficient` and `unread` likewise.
-                    if fastCapable {
-                        // The one span of the MCU's blocks clears them, then the decoders fill them.
-                        var coefficients = buffer.mutableSpan
+            if fastCapable {
+                // The scan's values and the MCU's blocks are read once for the iMCU row, not per MCU: no MCU retains an
+                // array, copies a table of numbers or checks the buffer's uniqueness. A suspension is the same one
+                // libjpeg-turbo makes: the MCU's counters are set and `entropy` is as it was at the MCU's start.
+                let membership = scan.membership
+                let tableNumbers = scan.tableNumbers
+                let dcTables = scan.dcTables
+                let acTables = scan.acTables
+                let blockOffsets = mcuBufferOffsets
+                var coefficients = buffer.mutableSpan
+                for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+                    for mcuColumn in mcuCounter...lastMCUColumn {
+                        // Entropy decoder expects the MCU's blocks zeroed: one memset, as
+                        // jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does.
                         for i in 0..<min(usedCoefficients, coefficients.count) {
                             coefficients[i] = 0
                         }
+                        // The sequential Huffman decoder without restarts keeps the entropy state in `entropy` across
+                        // the MCUs of the call, the fast decoder and decode_mcu_slow alike: the class holds it again
+                        // when the call leaves. The flags a fill sets are in `insufficient` and `unread` likewise.
                         if !insufficient {
                             var decoded = false
                             if unread == 0 && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU {
                                 decoded = Self.decodeMCUFast(
                                     encoded,
                                     &coefficients,
-                                    mcuBufferOffsets,
+                                    blockOffsets,
                                     count: blocksInMCU,
-                                    membership: scan.membership,
-                                    tableNumbers: scan.tableNumbers,
-                                    dcTables: scan.dcTables,
-                                    acTables: scan.acTables,
+                                    membership: membership,
+                                    tableNumbers: tableNumbers,
+                                    dcTables: dcTables,
+                                    acTables: acTables,
                                     state: &entropy
                                 )
                             }
@@ -166,12 +165,12 @@ extension JPEGDecompressor {
                                     try Self.decodeMCUSlow(
                                         encoded,
                                         &coefficients,
-                                        mcuBufferOffsets,
+                                        blockOffsets,
                                         count: blocksInMCU,
-                                        membership: scan.membership,
-                                        tableNumbers: scan.tableNumbers,
-                                        dcTables: scan.dcTables,
-                                        acTables: scan.acTables,
+                                        membership: membership,
+                                        tableNumbers: tableNumbers,
+                                        dcTables: dcTables,
+                                        acTables: acTables,
                                         state: &state,
                                         dc: &dc
                                     )
@@ -189,7 +188,35 @@ extension JPEGDecompressor {
                                 entropy.dc = dc
                             }
                         }
-                    } else {
+                        Self.transformMCU(
+                            coefficients.span,
+                            multiplierTables,
+                            into: &planeSpan,
+                            geometryComponents,
+                            count: geometryCount,
+                            offsets,
+                            widths,
+                            mcuColumn: mcuColumn,
+                            lastMCUColumn: lastMCUColumn,
+                            yOffset: yOffset,
+                            inputIMCURow: inputIMCURow,
+                            lastIMCURow: lastIMCURow
+                        )
+                    }
+                    // Completed an MCU row, but perhaps not an iMCU row
+                    mcuCounter = 0
+                }
+            } else {
+                for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+                    for mcuColumn in mcuCounter...lastMCUColumn {
+                        // Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared in one memset, as
+                        // jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does. blocksInMCU is at most
+                        // maxBlocksInMCU, so the bound is the MCU's; the min lets the loop lower to one memset with no
+                        // per-element check.
+                        var blocks = buffer.mutableSpan
+                        for i in 0..<min(usedCoefficients, blocks.count) {
+                            blocks[i] = 0
+                        }
                         do {
                             try decodeMCU(encoded, &buffer, mcuBufferOffsets)
                         } catch .suspend {
@@ -198,44 +225,24 @@ extension JPEGDecompressor {
                             mcuCounter = mcuColumn
                             throw .suspend
                         }
+                        Self.transformMCU(
+                            buffer.span,
+                            multiplierTables,
+                            into: &planeSpan,
+                            geometryComponents,
+                            count: geometryCount,
+                            offsets,
+                            widths,
+                            mcuColumn: mcuColumn,
+                            lastMCUColumn: lastMCUColumn,
+                            yOffset: yOffset,
+                            inputIMCURow: inputIMCURow,
+                            lastIMCURow: lastIMCURow
+                        )
                     }
-                    // Determine where data should go in output_buf and do the IDCT thing. We skip dummy
-                    // blocks at the right and bottom edges (but blkn gets incremented past them!).
-                    var blkn = 0
-                    let mcuBlocks = buffer.span
-                    for scanIndex in 0..<geometryCount {
-                        let component = geometryComponents[scanIndex]
-                        let index = component.index
-                        let quantOffset = index * 64
-                        let planeWidth = widths[index]
-                        let planeStart = offsets[index]
-                        let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
-                        let startColumn = mcuColumn * component.mcuWidth * 8
-                        var outputRow = (inputIMCURow * component.vSampFactor + yOffset) * 8
-                        for yIndex in 0..<component.mcuHeight {
-                            if inputIMCURow < lastIMCURow || yOffset + yIndex < component.lastRowHeight {
-                                var destination = planeStart + outputRow * planeWidth + startColumn
-                                for xIndex in 0..<usefulWidth {
-                                    let offset = (blkn + xIndex) * 64
-                                    Self.inverseDCT(
-                                        mcuBlocks,
-                                        multiplierTables,
-                                        into: &planeSpan,
-                                        at: destination,
-                                        width: planeWidth,
-                                        blockOffset: offset,
-                                        quantOffset: quantOffset
-                                    )
-                                    destination += 8
-                                }
-                            }
-                            blkn += component.mcuWidth
-                            outputRow += 8
-                        }
-                    }
+                    // Completed an MCU row, but perhaps not an iMCU row
+                    mcuCounter = 0
                 }
-                // Completed an MCU row, but perhaps not an iMCU row
-                mcuCounter = 0
             }
         }
         // Completed the iMCU row, advance counters for next one
@@ -247,6 +254,56 @@ extension JPEGDecompressor {
         }
         // Completed the scan
         inScan = false
+    }
+
+    /// The IDCT of one MCU's blocks into the planes: determine where data should go in output_buf and do the IDCT
+    /// thing. We skip dummy blocks at the right and bottom edges (but blkn gets incremented past them!).
+    @inline(always)
+    static func transformMCU(
+        _ mcuBlocks: Span<Int16>,
+        _ multiplierTables: Span<Int16>,
+        into planeSpan: inout MutableSpan<UInt8>,
+        _ geometryComponents: Span<JPEGScanComponentGeometry>,
+        count geometryCount: Int,
+        _ offsets: Span<Int>,
+        _ widths: Span<Int>,
+        mcuColumn: Int,
+        lastMCUColumn: Int,
+        yOffset: Int,
+        inputIMCURow: Int,
+        lastIMCURow: Int
+    ) {
+        var blkn = 0
+        for scanIndex in 0..<geometryCount {
+            let component = geometryComponents[scanIndex]
+            let index = component.index
+            let quantOffset = index * 64
+            let planeWidth = widths[index]
+            let planeStart = offsets[index]
+            let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
+            let startColumn = mcuColumn * component.mcuWidth * 8
+            var outputRow = (inputIMCURow * component.vSampFactor + yOffset) * 8
+            for yIndex in 0..<component.mcuHeight {
+                if inputIMCURow < lastIMCURow || yOffset + yIndex < component.lastRowHeight {
+                    var destination = planeStart + outputRow * planeWidth + startColumn
+                    for xIndex in 0..<usefulWidth {
+                        let offset = (blkn + xIndex) * 64
+                        Self.inverseDCT(
+                            mcuBlocks,
+                            multiplierTables,
+                            into: &planeSpan,
+                            at: destination,
+                            width: planeWidth,
+                            blockOffset: offset,
+                            quantOffset: quantOffset
+                        )
+                        destination += 8
+                    }
+                }
+                blkn += component.mcuWidth
+                outputRow += 8
+            }
+        }
     }
 
     /// consume_data: consume input data and store it in the full-image coefficient buffer. We read as much as
