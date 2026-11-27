@@ -312,6 +312,7 @@ extension JPEGDecompressor {
         multipliers = [InlineArray<64, Int16>](repeating: InlineArray(repeating: 0), count: components.count)
         planeWidths = components.map { $0.widthInBlocks * dataUnit }
         planeOffsets = [0]
+        planeOffsets.reserveCapacity(components.count + 1)
         outputGeometry = JPEGOutputGeometry()
         outputGeometry.count = components.count
         for (index, component) in components.enumerated() {

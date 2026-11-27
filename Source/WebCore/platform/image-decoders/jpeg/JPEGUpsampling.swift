@@ -20,6 +20,7 @@ extension JPEGDecompressor {
         let doFancy = !lossless
         needContextRows = false
         upsampleMethods = []
+        upsampleMethods.reserveCapacity(components.count)
         for component in components {
             let hIn = component.hSampFactor
             let vIn = component.vSampFactor
@@ -80,24 +81,8 @@ extension JPEGDecompressor {
         }
         switch method {
         case .fullSize:
-            let start = rowStart(y)
-            let input = samples.extracting(start..<(start + outputWidth))
-            // Sixteen samples at a time through the byte views, then the scalar step for the rest: a per-sample
-            // checked store index would keep the compiler from copying the row as vectors.
-            var x = 0
-            do {
-                let bytes = input.bytes
-                var out = output.mutableBytes
-                while outputWidth &- x >= 16 {
-                    let vector = bytes.load(fromByteOffset: x, as: SIMD16<UInt8>.self)
-                    out.storeBytes(of: vector, toByteOffset: outputStart &+ x, as: SIMD16<UInt8>.self)
-                    x &+= 16
-                }
-            }
-            while x < outputWidth {
-                output[outputStart + x] = input[x]
-                x += 1
-            }
+            // Never upsampled: the colour converter reads these components from the planes.
+            break
         case .integral(let h, let v):
             // int_upsample, h2v1_upsample, h2v2_upsample: box replication.
             let start = rowStart(y / v)
@@ -307,4 +292,11 @@ enum JPEGUpsample {
     case h2v2Fancy
     /// int_upsample, and the box h2v1_upsample and h2v2_upsample, by the integral factors.
     case integral(h: Int, v: Int)
+
+    var isFullSize: Bool {
+        if case .fullSize = self {
+            return true
+        }
+        return false
+    }
 }

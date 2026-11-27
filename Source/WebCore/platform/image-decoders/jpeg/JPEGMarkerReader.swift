@@ -125,6 +125,7 @@ extension JPEGDecompressor {
         }
 
         var newComponents: [JPEGComponent] = []
+        newComponents.reserveCapacity(componentCount)
         for index in 0..<componentCount {
             var component = JPEGComponent()
             component.componentIndex = index
@@ -154,6 +155,8 @@ extension JPEGDecompressor {
 
         var current: [Int] = []
         var tables: [(dc: Int, ac: Int)] = []
+        current.reserveCapacity(n)
+        tables.reserveCapacity(n)
         for _ in 0..<n {
             let cc = try inputByte(encoded, &cursor)
             let c = try inputByte(encoded, &cursor)

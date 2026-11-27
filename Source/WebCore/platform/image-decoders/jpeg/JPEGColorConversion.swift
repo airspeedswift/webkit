@@ -53,6 +53,10 @@ extension JPEGDecompressor {
             var allRows = rows.mutableSpan
             for index in 0..<geometry.count {
                 let component = geometry.components[index]
+                // Full-size components are not copied: `colorConvert` reads them from the planes.
+                if component.method.isFullSize {
+                    continue
+                }
                 Self.upsampledRow(
                     y,
                     of: allPlanes.extracting(component.planeStart..<component.planeEnd),
@@ -75,58 +79,98 @@ extension JPEGDecompressor {
     /// (the 32-bit word B | G << 8 | R << 16 | 0xFF << 24) into `pixels` from `start`.
     func colorConvert(into pixels: inout MutableSpan<UInt32>, at start: Int) {
         let rows = componentRows
+        let componentPlanes = planes
+        let geometry = outputGeometry
+        let y = outputScanline - 1
         let width = imageWidth
+        let allRows = rows.span
+        let allPlanes = componentPlanes.span
         switch jpegColorSpace {
         case .grayscale:
             // gray_rgb_convert
-            let gray = rows.span.extracting(0..<width)
+            let s0 = Self.fullSizeStart(geometry, 0, y)
+            let gray = geometry.components[0].method.isFullSize
+                ? allPlanes.extracting(s0..<(s0 + width)) : allRows.extracting(0..<width)
             for x in 0..<width {
                 let value = UInt32(gray[x])
                 pixels[start + x] = value | value << 8 | value << 16 | 0xFF00_0000
             }
         case .rgb:
             // rgb_rgb_convert
-            let all = rows.span
-            let red = all.extracting(0..<width)
-            let green = all.extracting(width..<(2 * width))
-            let blue = all.extracting((2 * width)..<(3 * width))
+            let s0 = Self.fullSizeStart(geometry, 0, y)
+            let s1 = Self.fullSizeStart(geometry, 1, y)
+            let s2 = Self.fullSizeStart(geometry, 2, y)
+            let red = geometry.components[0].method.isFullSize
+                ? allPlanes.extracting(s0..<(s0 + width)) : allRows.extracting(0..<width)
+            let green = geometry.components[1].method.isFullSize
+                ? allPlanes.extracting(s1..<(s1 + width)) : allRows.extracting(width..<(2 * width))
+            let blue = geometry.components[2].method.isFullSize
+                ? allPlanes.extracting(s2..<(s2 + width)) : allRows.extracting((2 * width)..<(3 * width))
             for x in 0..<width {
                 pixels[start + x] = UInt32(blue[x]) | UInt32(green[x]) << 8 | UInt32(red[x]) << 16 | 0xFF00_0000
             }
         case .yCbCr:
             // ycc_rgb_convert (jsimd_ycc_rgb_convert on the host gives the same samples).
-            let all = rows.span
-            JPEGYCbCr.convertRow(
-                all.extracting(0..<width), all.extracting(width..<(2 * width)),
-                all.extracting((2 * width)..<(3 * width)), width: width, into: &pixels, at: start)
+            let s0 = Self.fullSizeStart(geometry, 0, y)
+            let s1 = Self.fullSizeStart(geometry, 1, y)
+            let s2 = Self.fullSizeStart(geometry, 2, y)
+            let luma = geometry.components[0].method.isFullSize
+                ? allPlanes.extracting(s0..<(s0 + width)) : allRows.extracting(0..<width)
+            let blueDifference = geometry.components[1].method.isFullSize
+                ? allPlanes.extracting(s1..<(s1 + width)) : allRows.extracting(width..<(2 * width))
+            let redDifference = geometry.components[2].method.isFullSize
+                ? allPlanes.extracting(s2..<(s2 + width)) : allRows.extracting((2 * width)..<(3 * width))
+            JPEGYCbCr.convertRow(luma, blueDifference, redDifference, width: width, into: &pixels, at: start)
         case .cmyk, .ycck, .unknown:
             // CMYK output goes through colorConvertCMYK; .unknown fails at the start of decompression.
             break
         }
     }
 
+    /// Where row `y` of component `index`, which is full size, starts in `planes`: rows are read in place, and the
+    /// row above the first and the rows past the component's height are the first and the last
+    /// (make_funny_pointers, set_bottom_pointers).
+    static func fullSizeStart(_ geometry: JPEGOutputGeometry, _ index: Int, _ y: Int) -> Int {
+        let component = geometry.components[index]
+        let row = y < 0 ? 0 : (y >= component.height ? component.height - 1 : y)
+        return component.planeStart + row * component.stride
+    }
+
     /// The colour converter for out_color_space JCS_CMYK: the row `readScanline` made, as C M Y K into `output`.
     func colorConvertCMYK(_ output: inout [UInt8]) {
         let rows = componentRows
+        let componentPlanes = planes
+        let geometry = outputGeometry
+        let y = outputScanline - 1
         let width = imageWidth
+        let allRows = rows.span
+        let allPlanes = componentPlanes.span
         var bytes = output.mutableSpan
         switch jpegColorSpace {
         case .cmyk:
             // null_convert
-            let all = rows.span
             for c in 0..<4 {
-                let samples = all.extracting((c * width)..<((c + 1) * width))
+                let s = Self.fullSizeStart(geometry, c, y)
+                let samples = geometry.components[c].method.isFullSize
+                    ? allPlanes.extracting(s..<(s + width)) : allRows.extracting((c * width)..<((c + 1) * width))
                 for x in 0..<width {
                     bytes[x * 4 + c] = samples[x]
                 }
             }
         case .ycck:
             // ycck_cmyk_convert
-            let all = rows.span
-            let luma = all.extracting(0..<width)
-            let blueDifference = all.extracting(width..<(2 * width))
-            let redDifference = all.extracting((2 * width)..<(3 * width))
-            let black = all.extracting((3 * width)..<(4 * width))
+            let s0 = Self.fullSizeStart(geometry, 0, y)
+            let s1 = Self.fullSizeStart(geometry, 1, y)
+            let s2 = Self.fullSizeStart(geometry, 2, y)
+            let s3 = Self.fullSizeStart(geometry, 3, y)
+            let luma = geometry.components[0].method.isFullSize
+                ? allPlanes.extracting(s0..<(s0 + width)) : allRows.extracting(0..<width)
+            let blueDifference = geometry.components[1].method.isFullSize
+                ? allPlanes.extracting(s1..<(s1 + width)) : allRows.extracting(width..<(2 * width))
+            let redDifference = geometry.components[2].method.isFullSize
+                ? allPlanes.extracting(s2..<(s2 + width)) : allRows.extracting((2 * width)..<(3 * width))
+            let black = geometry.components[3].method.isFullSize
+                ? allPlanes.extracting(s3..<(s3 + width)) : allRows.extracting((3 * width)..<(4 * width))
             for x in 0..<width {
                 let y = Int32(luma[x])
                 let cb = Int32(blueDifference[x])
