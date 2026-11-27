@@ -1060,13 +1060,13 @@ extension ASTBuilder {
         _ type: ImportType,
         _ importSpecifierList: Int,
         _ moduleName: ModuleItemID,
-        _ importAttributesList: Int
+        _ importAttributesList: Int?
     ) -> StmtID {
         let declaration = ImportDeclaration(
             type: type,
             specifiers: moduleItemLists[importSpecifierList],
             moduleName: moduleName,
-            attributes: moduleItemLists[importAttributesList]
+            attributes: importAttributesList.map { moduleItemLists[$0] } ?? ModuleItemList()
         )
         return arena.makeStatement(.importDeclaration(declaration), at: location)
     }
@@ -1074,11 +1074,11 @@ extension ASTBuilder {
     mutating func createExportAllDeclaration(
         _ location: JSC.JSTokenLocation,
         _ moduleName: ModuleItemID,
-        _ importAttributesList: Int
+        _ importAttributesList: Int?
     ) -> StmtID {
         let declaration = ExportAllDeclaration(
             moduleName: moduleName,
-            attributes: moduleItemLists[importAttributesList]
+            attributes: importAttributesList.map { moduleItemLists[$0] } ?? ModuleItemList()
         )
         return arena.makeStatement(.exportAllDeclaration(declaration), at: location)
     }
@@ -1102,12 +1102,12 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ exportSpecifierList: Int,
         _ moduleName: ModuleItemID?,
-        _ importAttributesList: Int
+        _ importAttributesList: Int?
     ) -> StmtID {
         let declaration = ExportNamedDeclaration(
             specifiers: moduleItemLists[exportSpecifierList],
             moduleName: moduleName,
-            attributes: moduleItemLists[importAttributesList]
+            attributes: importAttributesList.map { moduleItemLists[$0] } ?? ModuleItemList()
         )
         return arena.makeStatement(.exportNamedDeclaration(declaration), at: location)
     }
@@ -1178,6 +1178,12 @@ extension ASTBuilder.Node {
     fileprivate var moduleItemList: Int {
         guard case .moduleItemList(let index) = self else { preconditionFailure("not a module item list") }
         return index
+    }
+    /// An import attributes list, which the parser passes as the null node for a declaration without a `with`
+    /// clause; C++ takes a null pointer there, which the module analyzer reads as an empty list.
+    fileprivate var moduleItemListOrNil: Int? {
+        if case .none = self { return nil }
+        return moduleItemList
     }
 }
 
@@ -1821,7 +1827,7 @@ extension ASTBuilder {
                 ImportType(type),
                 importSpecifierList.moduleItemList,
                 moduleName.moduleItem,
-                importAttributesList.moduleItemList
+                importAttributesList.moduleItemListOrNil
             )
         )
     }
@@ -1831,7 +1837,7 @@ extension ASTBuilder {
         _ moduleName: Node,
         _ importAttributesList: Node
     ) -> Node {
-        .statement(createExportAllDeclaration(location, moduleName.moduleItem, importAttributesList.moduleItemList))
+        .statement(createExportAllDeclaration(location, moduleName.moduleItem, importAttributesList.moduleItemListOrNil))
     }
     mutating func createExportDefaultDeclaration(
         _ facade: inout JSC.JSParseFacade,
@@ -1860,7 +1866,7 @@ extension ASTBuilder {
                 location,
                 exportSpecifierList.moduleItemList,
                 moduleName.moduleItemOrNil,
-                importAttributesList.moduleItemList
+                importAttributesList.moduleItemListOrNil
             )
         )
     }
