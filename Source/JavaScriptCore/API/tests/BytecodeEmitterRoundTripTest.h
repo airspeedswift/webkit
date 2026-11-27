@@ -25,6 +25,13 @@
 
 #pragma once
 
+// The test's Swift module is built by the CMake developer build only; the Xcode testapi has neither it nor the test.
+#if __has_include("JSCEmitterRoundTripSwift-Swift.h")
+#define JSC_EMITTER_ROUND_TRIP_TEST 1
+#else
+#define JSC_EMITTER_ROUND_TRIP_TEST 0
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

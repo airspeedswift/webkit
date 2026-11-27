@@ -1399,6 +1399,7 @@ int testCAPIViaCpp(const char* filter)
         failed.exchangeAdd(tester.failed());
     }
 
+#if JSC_EMITTER_ROUND_TRIP_TEST
     // The stage 1 gate of the Swift bytecode emitters. It needs no VM, and each of its Swift calls writes its own sink.
     if (shouldRun("bytecodeEmitterRoundTrip()")) {
         int failures = testBytecodeEmitterRoundTrip();
@@ -1415,6 +1416,7 @@ int testCAPIViaCpp(const char* filter)
         failed.exchangeAdd(testBytecodeEmitterBench("swiftprod", 20000));
     if (filter && shouldRun("bytecodeEmitterBenchSwiftOwned()"))
         failed.exchangeAdd(testBytecodeEmitterBench("swiftowned", 20000));
+#endif
 
     if (tasks.isEmpty())
         return failed.load();
