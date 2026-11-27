@@ -349,7 +349,7 @@ struct UsingScope {
 
 struct SwitchInfo {
     let bytecodeOffset: UInt32
-    let switchType: JSC.SwitchType
+    let switchType: JSC.SwitchInfo.SwitchType
 }
 
 // The code block's traits the generator reads, fixed when the generate entry made the code block.
@@ -653,7 +653,7 @@ struct BytecodeGenerator: ~Copyable {
     var generatorResumeModeRegister: RegisterID { generatorArgument(.ResumeMode) }
     var generatorFrameRegister: RegisterID { generatorArgument(.Frame) }
 
-    private func generatorArgument(_ argument: JSC.JSGenerator.Argument) -> RegisterID {
+    private func generatorArgument(_ argument: JSC.JSGenGeneratorArgument) -> RegisterID {
         let index = Int(argument.rawValue)
         return registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index)))
     }
@@ -962,8 +962,8 @@ struct BytecodeGenerator: ~Copyable {
         _ node: ExprID,
         constructor: RegisterID,
         prototype: RegisterID,
-        instanceElementDefinitions: inout [JSC.ClassElementDefinition],
-        staticElementDefinitions: inout [JSC.ClassElementDefinition],
+        instanceElementDefinitions: inout [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
+        staticElementDefinitions: inout [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
         in context: inout GeneratorContext
     ) -> RegisterID? {
         assert(registers.refCount(of: constructor) != 0 && registers.refCount(of: prototype) != 0)
@@ -1198,7 +1198,7 @@ struct BytecodeGenerator: ~Copyable {
     }
 
     @discardableResult
-    mutating func emitLoad(_ dst: RegisterID?, _ mode: JSC.JSGenerator.ResumeMode, in context: inout GeneratorContext) -> RegisterID? {
+    mutating func emitLoad(_ dst: RegisterID?, _ mode: JSC.JSGenGeneratorResumeMode, in context: inout GeneratorContext) -> RegisterID? {
         emitLoad(dst, JSC.jsNumber(Int32(mode.rawValue)), in: &context)
     }
 
@@ -1306,8 +1306,8 @@ extension BytecodeGenerator {
         _ node: ExprID,
         constructor: RegisterID,
         prototype: RegisterID,
-        instanceElementDefinitions: inout [JSC.ClassElementDefinition],
-        staticElementDefinitions: inout [JSC.ClassElementDefinition],
+        instanceElementDefinitions: inout [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
+        staticElementDefinitions: inout [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
         in context: inout GeneratorContext
     ) -> RegisterID? {
         fatalError("F1")
@@ -1612,7 +1612,7 @@ extension BytecodeGenerator {
     ) -> RegisterID { fatalError("D2") }
     mutating func emitNewClassFieldInitializerFunction(
         _ dst: RegisterID,
-        _ classElementDefinitions: consuming [JSC.ClassElementDefinition],
+        _ classElementDefinitions: consuming [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
         isDerived: Bool,
         in context: inout GeneratorContext
     ) -> RegisterID { fatalError("D2") }
@@ -2484,7 +2484,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) { fatalError("D3") }
     mutating func popForInScope(local: RegisterID, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func beginSwitch(_ scrutinee: RegisterID, _ switchType: JSC.SwitchType, in context: inout GeneratorContext) {
+    mutating func beginSwitch(_ scrutinee: RegisterID, _ switchType: JSC.SwitchInfo.SwitchType, in context: inout GeneratorContext) {
         fatalError("D3")
     }
     mutating func endSwitch(
