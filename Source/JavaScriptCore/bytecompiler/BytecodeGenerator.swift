@@ -57,8 +57,116 @@ enum InvalidPrototypeMode: UInt8 {
 }
 
 // A name the generator compares or hashes: the identifier's uniqued string, as `IdentifierRepHash` hashes it.
-struct IdentifierKey: Hashable {
+struct IdentifierKey: Hashable, GeneratorMapKey {
     let rawValue: UInt
+
+    var hashBits: UInt64 { UInt64(rawValue) }
+}
+
+// A key of a GeneratorMap: its bits are hashed with one multiply, as the C++'s IntHash and PtrHash do.
+protocol GeneratorMapKey: Equatable {
+    var hashBits: UInt64 { get }
+}
+
+// The generator's constant and name maps, kept in insertion order: a small map scans its entries, and a larger one
+// keeps an open-addressing index into them. Nothing is removed, so an entry's position is stable.
+struct GeneratorMap<Key: GeneratorMapKey, Value> {
+    private(set) var entries: [(key: Key, value: Value)] = []
+    // Slot to entry position + 1, 0 when empty; a power of two in size, at most half full, or empty while the map
+    // has at most `scanLimit` entries.
+    private var index: [Int32] = []
+
+    private static var scanLimit: Int { 8 }
+
+    init() {}
+
+    var count: Int { entries.count }
+
+    private static func slot(of key: Key, mask: Int) -> Int {
+        Int(truncatingIfNeeded: (key.hashBits &* 0x9E37_79B9_7F4A_7C15) >> 32) & mask
+    }
+
+    func position(of key: Key) -> Int? {
+        if index.isEmpty {
+            for position in entries.indices where entries[position].key == key {
+                return position
+            }
+            return nil
+        }
+        let mask = index.count - 1
+        var slot = Self.slot(of: key, mask: mask)
+        while true {
+            let entry = Int(index[slot])
+            if entry == 0 {
+                return nil
+            }
+            if entries[entry - 1].key == key {
+                return entry - 1
+            }
+            slot = (slot + 1) & mask
+        }
+    }
+
+    private mutating func rebuildIndex(capacity: Int) {
+        index = Array(repeating: 0, count: capacity)
+        let mask = capacity - 1
+        for position in entries.indices {
+            var slot = Self.slot(of: entries[position].key, mask: mask)
+            while index[slot] != 0 {
+                slot = (slot + 1) & mask
+            }
+            index[slot] = Int32(position + 1)
+        }
+    }
+
+    // The key must not be in the map.
+    mutating func append(_ key: Key, _ value: Value) {
+        entries.append((key: key, value: value))
+        if index.isEmpty {
+            if entries.count > Self.scanLimit {
+                rebuildIndex(capacity: 4 * Self.scanLimit)
+            }
+            return
+        }
+        if 2 * entries.count > index.count {
+            rebuildIndex(capacity: 2 * index.count)
+            return
+        }
+        let mask = index.count - 1
+        var slot = Self.slot(of: key, mask: mask)
+        while index[slot] != 0 {
+            slot = (slot + 1) & mask
+        }
+        index[slot] = Int32(entries.count)
+    }
+
+    // Setting nil is not supported: the generator never removes an entry.
+    subscript(key: Key) -> Value? {
+        get {
+            guard let position = position(of: key) else { return nil }
+            return entries[position].value
+        }
+        set {
+            guard let newValue else { preconditionFailure("a generator map entry is never removed") }
+            if let position = position(of: key) {
+                entries[position].value = newValue
+            } else {
+                append(key, newValue)
+            }
+        }
+    }
+}
+
+extension GeneratorMap where Value == Void {
+    func contains(_ key: Key) -> Bool {
+        position(of: key) != nil
+    }
+
+    mutating func insert(_ key: Key) {
+        if position(of: key) == nil {
+            append(key, ())
+        }
+    }
 }
 
 struct CodeGenerationMode: OptionSet {
@@ -550,7 +658,7 @@ struct BytecodeGenerator: ~Copyable {
         let identifier: JSC.Identifier
         var level: TDZNecessityLevel
     }
-    typealias TDZMap = [IdentifierKey: TDZMapEntry]
+    typealias TDZMap = GeneratorMap<IdentifierKey, TDZMapEntry>
 
     struct TDZStackEntry {
         var map: TDZMap
@@ -591,9 +699,11 @@ struct BytecodeGenerator: ~Copyable {
         let sign: Bool
     }
 
-    struct ConstantKey: Hashable {
+    struct ConstantKey: Hashable, GeneratorMapKey {
         let encodedValue: UInt64
         let representation: JSC.SourceCodeRepresentation
+
+        var hashBits: UInt64 { encodedValue ^ (UInt64(representation.rawValue) &* 0xFF51_AFD7_ED55_8CCD) }
     }
 
     static let currentLexicalScopeIndex: Int32 = -2
@@ -632,7 +742,7 @@ struct BytecodeGenerator: ~Copyable {
 
     // Some of these objects keep pointers to one another. They are arranged
     // to ensure a sane destruction order that avoids references to freed memory.
-    var functions = Set<IdentifierKey>()
+    var functions = GeneratorMap<IdentifierKey, Void>()
     let ignoredResultRegister: RegisterID
     // Returns the register storing "this"
     let thisRegister: RegisterID
@@ -684,9 +794,9 @@ struct BytecodeGenerator: ~Copyable {
     var nextConstantOffset: Int32 = 0
 
     // Constant pool
-    var identifierMap: [IdentifierKey: UInt32] = [:]
-    var jsValueMap: [ConstantKey: UInt32] = [:]
-    var stringMap: [IdentifierKey: JSC.EncodedJSValue] = [:]
+    var identifierMap = GeneratorMap<IdentifierKey, UInt32>()
+    var jsValueMap = GeneratorMap<ConstantKey, UInt32>()
+    var stringMap = GeneratorMap<IdentifierKey, JSC.EncodedJSValue>()
     var bigIntMap: [BigIntKey: JSC.EncodedJSValue] = [:]
     var templateDescriptorMap: [UInt64: JSC.JSGenTemplateObject] = [:]
 

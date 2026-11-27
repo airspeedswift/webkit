@@ -1059,8 +1059,8 @@ extension BytecodeGenerator {
         for index in tdzStack.indices {
             if tdzStack[index].link.index == 0 {
                 // A set: the order its names are added in does not reach the output.
-                for entry in tdzStack[index].map.values where entry.level != .notNeeded {
-                    context.identifierListAppend(entry.identifier)
+                for entry in tdzStack[index].map.entries where entry.value.level != .notNeeded {
+                    context.identifierListAppend(entry.value.identifier)
                 }
                 tdzStack[index].link = context.takeIdentifierListAsTDZLink(parent)
             }
