@@ -57,6 +57,21 @@ $config = {
         desc: "generate Swift bytecode emitters FILE",
         optional: true,
     },
+    bytecode_round_trip_cases_filename: {
+        long: "--bytecode_round_trip_cases_h FILE",
+        desc: "generate the emitter round-trip test's C++ cases FILE",
+        optional: true,
+    },
+    bytecode_round_trip_driver_filename: {
+        long: "--bytecode_round_trip_driver_swift FILE",
+        desc: "generate the emitter round-trip test's Swift driver FILE",
+        optional: true,
+    },
+    bytecode_round_trip_mix_filename: {
+        long: "--bytecode_round_trip_mix FILE",
+        desc: "the opcode mix of the round-trip test's sequence and benchmark",
+        optional: true,
+    },
 };
 
 module Options
