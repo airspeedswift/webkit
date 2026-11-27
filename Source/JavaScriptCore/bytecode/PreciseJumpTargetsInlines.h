@@ -30,6 +30,7 @@
 #include "InterpreterInlines.h"
 #include "Opcode.h"
 #include "PreciseJumpTargets.h"
+#include "UnlinkedCodeBlockGenerator.h"
 
 namespace JSC {
 
