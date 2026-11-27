@@ -264,6 +264,7 @@ BYTECODE_FILES = \
     BytecodeStructs.h \
     InitBytecodes.asm \
     BytecodeDumperGenerated.cpp \
+    BytecodeEmitters.swift \
 #
 BYTECODE_FILES_PATTERNS = $(call to-pattern, $(BYTECODE_FILES))
 
@@ -277,6 +278,7 @@ $(BYTECODE_FILES_PATTERNS): $(wildcard $(JavaScriptCore)/generator/*.rb) $(JavaS
     --bytecode_indices_h BytecodeIndices.h \
     --wasm_json $(JavaScriptCore)/wasm/wasm.json \
     --bytecode_dumper BytecodeDumperGenerated.cpp \
+    --bytecode_emitters_swift BytecodeEmitters.swift \
 
 # Inspector interfaces
 
