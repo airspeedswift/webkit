@@ -186,9 +186,9 @@ extension BytecodeGenerator {
 
     mutating func needsTDZCheck(_ variable: Variable, in context: inout GeneratorContext) -> Bool {
         let identifierKey = key(of: variable.ident)
-        for entry in tdzStack.reversed() {
-            guard let found = entry.map[identifierKey] else { continue }
-            return found.level != .notNeeded
+        for index in tdzStack.indices.reversed() {
+            guard let level = tdzStack[index].map.level(of: identifierKey) else { continue }
+            return level != .notNeeded
         }
 
         return context.tdzLinkChainContains(cachedParentTDZ, variable.ident)
@@ -216,9 +216,9 @@ extension BytecodeGenerator {
     mutating func liftTDZCheckIfPossible(_ variable: Variable) {
         let identifierKey = key(of: variable.ident)
         for index in tdzStack.indices.reversed() {
-            guard let found = tdzStack[index].map[identifierKey] else { continue }
-            if found.level == .optimize {
-                tdzStack[index].map[identifierKey]?.level = .notNeeded
+            guard let position = tdzStack[index].map.position(of: identifierKey) else { continue }
+            if tdzStack[index].map.entries[position].value.level == .optimize {
+                tdzStack[index].map.setLevel(.notNeeded, at: position)
             }
             break
         }
@@ -1059,8 +1059,9 @@ extension BytecodeGenerator {
         for index in tdzStack.indices {
             if tdzStack[index].link.index == 0 {
                 // A set: the order its names are added in does not reach the output.
-                for entry in tdzStack[index].map.entries where entry.value.level != .notNeeded {
-                    context.identifierListAppend(entry.value.identifier)
+                for position in tdzStack[index].map.entries.indices
+                where tdzStack[index].map.entries[position].value.level != .notNeeded {
+                    context.identifierListAppend(tdzStack[index].map.entries[position].value.identifier)
                 }
                 tdzStack[index].link = context.takeIdentifierListAsTDZLink(parent)
             }
@@ -1225,7 +1226,9 @@ extension BytecodeGenerator {
         }
 
         var map = TDZMap()
-        for (identifier, bits) in environmentEntries(environment, in: &context) {
+        let entries = environmentEntries(environment, in: &context)
+        map.reserveCapacity(entries.count)
+        for (identifier, bits) in entries {
             map[key(of: identifier)] = TDZMapEntry(identifier: identifier, level: bits.contains(.isFunction) ? .notNeeded : level)
         }
 

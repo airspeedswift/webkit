@@ -119,6 +119,20 @@ struct GeneratorMap<Key: GeneratorMapKey, Value> {
         }
     }
 
+    // Room for `capacity` entries without growing: the entries, and the index too when they would need one.
+    mutating func reserveCapacity(_ capacity: Int) {
+        entries.reserveCapacity(capacity)
+        if capacity > Self.scanLimit {
+            var indexCapacity = 4 * Self.scanLimit
+            while indexCapacity < 2 * capacity {
+                indexCapacity *= 2
+            }
+            if indexCapacity > index.count {
+                rebuildIndex(capacity: indexCapacity)
+            }
+        }
+    }
+
     // The key must not be in the map.
     mutating func append(_ key: Key, _ value: Value) {
         entries.append((key: key, value: value))
@@ -154,6 +168,19 @@ struct GeneratorMap<Key: GeneratorMapKey, Value> {
                 append(key, newValue)
             }
         }
+    }
+}
+
+// The TDZ maps' levels, read and written in place: an entry's identifier is copied (a reference count) only when the
+// map becomes a TDZ link.
+extension GeneratorMap where Value == BytecodeGenerator.TDZMapEntry {
+    func level(of key: Key) -> BytecodeGenerator.TDZNecessityLevel? {
+        guard let position = position(of: key) else { return nil }
+        return entries[position].value.level
+    }
+
+    mutating func setLevel(_ level: BytecodeGenerator.TDZNecessityLevel, at position: Int) {
+        entries[position].value.level = level
     }
 }
 
