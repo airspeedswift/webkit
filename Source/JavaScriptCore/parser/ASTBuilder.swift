@@ -203,6 +203,12 @@ extension ASTBuilder {
         return id
     }
 
+    /// The expression a node the parser passes as an optional expression holds (a class field's initializer,
+    /// which C++ passes as a possibly null `ExpressionNode*`).
+    func optionalExpression(_ node: Node) -> ExprID? {
+        node.isNull ? nil : expression(node)
+    }
+
     func expressionNode(_ node: Node) -> ExpressionNode { arena[expression(node)] }
 
     /// The function metadata a function's body is.
@@ -1690,8 +1696,8 @@ extension ASTBuilder {
         _ inferName: JSC.InferName,
         _ tag: JSC.ClassElementTag
     ) -> Property {
-        let assign = expression(node)
-        if inferName == .Allowed {
+        let assign = optionalExpression(node)
+        if inferName == .Allowed, let assign {
             self.inferName(&facade, propertyName, for: assign)
         }
         let property = PropertyNode(
@@ -1769,7 +1775,7 @@ extension ASTBuilder {
         let property = PropertyNode(
             name: identifier,
             expressionName: expression(propertyName),
-            assign: expression(node),
+            assign: optionalExpression(node),
             type: PropertyNode.PropertyType(type),
             superBinding: superBinding,
             classElementTag: ClassElementTag(tag)
@@ -1930,9 +1936,12 @@ extension ASTBuilder {
     ) -> Node {
         let headEnvironment = rootEnvironment(&facade, classHeadEnvironment)
         let environment = rootEnvironment(&facade, classEnvironment)
+        // An anonymous class expression's name is the well-known null identifier; the tree holds it as the null
+        // handle, which is what its readers (ecmaName, the class head scope) test, as C++ tests Identifier::isNull().
+        let name = classInfo.className.index == facade.wellKnownIdentifier(.nullIdentifier).index ? JSC.JSParseIdentifier() : classInfo.className
         let node = arena.makeClassExpr(
             location,
-            name: classInfo.className,
+            name: name,
             classSource: SourceRange(startOffset: classInfo.startOffset, endOffset: classInfo.endOffset),
             classHeadEnvironment: headEnvironment,
             classEnvironment: environment,
