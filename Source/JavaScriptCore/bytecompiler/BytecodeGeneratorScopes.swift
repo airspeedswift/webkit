@@ -2002,7 +2002,9 @@ extension BytecodeGenerator {
             context.environmentMarkAllVariablesAsCaptured(scopeNode.varDeclarations.index)
         }
 
-        // Read once: instantiateLexicalVariables holds the context while it asks.
+        // Read once: instantiateLexicalVariables holds the context while it asks. VariableEnvironment::captures answers
+        // true for every name once everything is captured (debug hooks or eval), the lexical names included.
+        let everythingCaptured = context.environmentIsEverythingCaptured(scopeNode.varDeclarations.index)
         var capturedVariables = Set<IdentifierKey>()
         for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) where bits.contains(.isCaptured) {
             capturedVariables.insert(key(of: identifier))
@@ -2020,6 +2022,9 @@ extension BytecodeGenerator {
             }
 
             if bits.contains(.isCaptured) {
+                return .Scope
+            }
+            if everythingCaptured {
                 return .Scope
             }
             return capturedVariables.contains(IdentifierKey(rawValue: GeneratorContext.identifierKey(identifier))) ? .Scope : .Stack

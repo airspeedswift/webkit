@@ -532,6 +532,7 @@ void BytecodeGeneratorContext::environmentAdd(uint32_t environment, const Identi
 
 unsigned BytecodeGeneratorContext::environmentSize(uint32_t environment) { return state().m_root.environment(environment).size(); }
 void BytecodeGeneratorContext::environmentMarkAllVariablesAsCaptured(uint32_t environment) { state().m_root.environment(environment).markAllVariablesAsCaptured(); }
+bool BytecodeGeneratorContext::environmentIsEverythingCaptured(uint32_t environment) { return state().m_root.environment(environment).isEverythingCaptured(); }
 bool BytecodeGeneratorContext::environmentCaptures(uint32_t environment, const Identifier& identifier) { return state().m_root.environment(environment).captures(identifier.impl()); }
 bool BytecodeGeneratorContext::trySetArgumentsLength(JSGenSymbolTable table, unsigned length) { auto& s = state(); return s.symbolTable(table).trySetArgumentsLength(s.vm(), length); }
 bool BytecodeGeneratorContext::trySetArgumentOffset(JSGenSymbolTable table, unsigned argument, ScopeOffset offset) { auto& s = state(); return s.symbolTable(table).trySetArgumentOffset(s.vm(), argument, offset); }

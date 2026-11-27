@@ -298,6 +298,7 @@ public:
     void environmentAdd(uint32_t environment, const Identifier&, uint16_t bits);
     unsigned environmentSize(uint32_t environment);
     void environmentMarkAllVariablesAsCaptured(uint32_t environment);
+    bool environmentIsEverythingCaptured(uint32_t environment);
     bool environmentHasCapturedVariables(uint32_t environment);
     std::optional<uint16_t> environmentFind(uint32_t environment, const Identifier&);
     unsigned environmentPrivateNamesSize(uint32_t environment);
