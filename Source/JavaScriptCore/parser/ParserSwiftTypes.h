@@ -84,6 +84,33 @@ struct JSParsePoppedScope {
 enum class JSParseRootKind : uint8_t { Program, ModuleProgram, Eval, Function };
 
 // Everything a parse reads that is not in the facade, fixed for the parse.
+// The module analyzer's side of the Swift walk over a module's declarations (jscAnalyzeModule, ParsedRootSwift.swift),
+// which Swift receives inout. The shape is JSParseFacade's: no data members, not copyable, a move constructor that
+// crashes, and a user-provided destructor; every object of this type is a ModuleAnalyzer (ModuleAnalyzer.h), which
+// the members reach with a static_cast. Identifiers are the parsed root's (ParsedRootStorage), checked on every read.
+// A member that returns bool returns false when the declaration's import attributes fail, with the error recorded.
+class __attribute__((swift_attr("~Sendable"))) JSModuleAnalysisSink {
+public:
+    JSModuleAnalysisSink(const JSModuleAnalysisSink&) = delete;
+    JSModuleAnalysisSink& operator=(const JSModuleAnalysisSink&) = delete;
+    [[noreturn]] JSModuleAnalysisSink(JSModuleAnalysisSink&&) { __builtin_trap(); }
+    ~JSModuleAnalysisSink() { }
+
+    // The root's variable environments and module scope data, which analyze() reads after the walk.
+    void setRootEnvironments(uint32_t varDeclarations, uint32_t lexicalVariables, uint32_t moduleScopeData);
+    // One import attribute of the next declaration.
+    void appendAttribute(JSParseIdentifier key, JSParseIdentifier value);
+    bool importDeclaration(JSParseIdentifier moduleName, bool isDeferred);
+    void importSpecifier(JSParseIdentifier importedName, JSParseIdentifier localName);
+    bool exportAllDeclaration(JSParseIdentifier moduleName);
+    // `export { ... } from "mod"`; its specifiers follow. A named export without a module name records nothing here.
+    bool exportNamedDeclaration(JSParseIdentifier moduleName);
+    void exportSpecifier(JSParseIdentifier localName, JSParseIdentifier exportedName);
+
+protected:
+    JSModuleAnalysisSink() = default;
+};
+
 struct JSParseModes {
     uint32_t startOffset { 0 }; // SourceCode::startOffset(): where the lexer starts, in the provider's characters.
     uint32_t endOffset { 0 };
@@ -102,7 +129,6 @@ struct JSParseModes {
     EvalContextType evalContextType { EvalContextType::None };
     ImplementationVisibility implementationVisibility { ImplementationVisibility::Public };
     bool isFunctionConstructor { false }; // parseFunctionForFunctionConstructor.
-    bool buildsCxxNodes { false }; // parseModuleForAnalysis: C++ nodes for ModuleAnalyzer, which still walks them.
     bool isInsideOrdinaryFunction { false };
     bool hasParentScopePrivateNames { false };
     // Options.
@@ -137,8 +163,6 @@ struct ParsedRootInfo {
 // What the Swift returns. On failure parseWithSwift makes the ParserError from the token fields and the facade's message.
 struct JSParseResult {
     JSParseOutcome outcome { JSParseOutcome::SyntaxError };
-    JSParseNode sourceElements;
-    JSParseNode parameters;
     JSParseScope rootScope; // Its declared and lexical variables, function declarations and hoisted functions.
     CodeFeatures features { NoFeatures };
     InnerArrowFunctionCodeFeatures innerArrowFunctionFeatures { NoInnerArrowFunctionFeatures };
@@ -151,7 +175,7 @@ struct JSParseResult {
     JSTextPosition tokenEndPosition;
     std::optional<JSParseExtent> sourceURLDirective;
     std::optional<JSParseExtent> sourceMappingURLDirective;
-    // A Swift tree's parse (not buildsCxxNodes): the parsed root's handle, what its readers read, and the function
+    // A tree's parse: the parsed root's handle, what its readers read, and the function
     // metadata (ParsedRootStorage indices) of a program that is one function expression or one function declaration.
     ParsedRootHandle rootHandle;
     ParsedRootInfo rootInfo;

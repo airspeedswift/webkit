@@ -123,7 +123,6 @@ JSParseState::JSParseState(VM& vm, ParserArena& arena, const SourceCode& source,
     : m_vm(vm)
     , m_arena(arena)
     , m_identifierArena(arena.identifierArena())
-    , m_builder(vm, arena, &source)
     , m_functionCache(vm.addSourceProviderCache(source.provider()))
     , m_moduleScopeData(isModule ? RefPtr { ModuleScopeData::create() } : nullptr)
     , m_debuggerParseData(debuggerParseData)
@@ -132,14 +131,11 @@ JSParseState::JSParseState(VM& vm, ParserArena& arena, const SourceCode& source,
     , m_sourceEndOffset(static_cast<unsigned>(source.endOffset()))
     , m_source(source)
 {
-    // One node slot per source character up to maximumReservedSourceLength; above that the tables grow as they fill.
     // The well-known names go before the parse's own.
     size_t reservedLength = std::min<size_t>(source.length(), maximumReservedSourceLength);
-    m_nodes.reserveInitialCapacity(std::max<size_t>(1024, reservedLength));
-    // One identifier slot per two source characters, on the same bound.
+    // One identifier slot per two source characters up to maximumReservedSourceLength; above that the table grows as it fills.
     m_identifiers.reserveInitialCapacity(std::max<size_t>(256, reservedLength / 2));
     m_identifiers.append(nullptr);
-    m_nodes.append({ nullptr, nullKind });
     m_scopes.append(nullptr);
     m_environments.append(nullptr);
     m_functionStacks.append(nullptr);
@@ -534,24 +530,6 @@ void JSParseState::markCapturedVariablesAsCaptured(JSParseScope handle, bool all
         storage.declaredVariables.markVariableAsCaptured(entry.get());
 }
 
-JSParseNode JSParseState::createPropertyList(const JSTokenLocation& location, JSParseNode property)
-{
-    auto* propertyNode = node<PropertyNode>(property);
-    auto result = add(builder().createPropertyList(location, propertyNode));
-    if (propertyNode->isClassProperty())
-        m_classElementLists.add(result.index);
-    return result;
-}
-
-JSParseNode JSParseState::createPropertyList(const JSTokenLocation& location, JSParseNode property, JSParseNode tail)
-{
-    auto* propertyNode = node<PropertyNode>(property);
-    auto result = add(builder().createPropertyList(location, propertyNode, node<PropertyListNode>(tail)));
-    if (propertyNode->isClassProperty() || isClassElementList(tail))
-        m_classElementLists.add(result.index);
-    return result;
-}
-
 void JSParseState::copyParentScopePrivateNames(JSParseScope handle)
 {
     if (!m_parentScopePrivateNames)
@@ -596,8 +574,7 @@ static String swiftParseDirective(StringView characters, const std::optional<JSP
     return characters.substring(extent->start, extent->length).toString();
 }
 
-// Runs the Swift parser over the source, into the state's builder: a parsed root, or the C++ nodes for
-// modes.buildsCxxNodes.
+// Runs the Swift parser over the source, into the state's builder: a parsed root.
 static JSParseResult runSwiftParse(JSParseState& state, const SourceCode& source, JSParseModes modes, const Identifier* calleeName, bool hasParentScopePrivateNames, JSParseRootKind rootKind)
 {
     StringView characters = source.provider()->source();
@@ -695,46 +672,6 @@ ParsedRoot<ParsedNode> parseWithSwift(VM& vm, const SourceCode& source, const JS
         auto* singleFunctionExpression = result.singleFunctionExpression ? &rootStorage->functionMetadata(*result.singleFunctionExpression) : nullptr;
         auto* singleFunctionDeclaration = result.singleFunctionDeclaration ? &rootStorage->functionMetadata(*result.singleFunctionDeclaration) : nullptr;
         return ParsedRoot<ParsedNode>(result.rootHandle, result.rootInfo, WTF::move(rootStorage), singleFunctionExpression, singleFunctionDeclaration);
-    });
-}
-
-std::unique_ptr<ModuleProgramNode> parseModuleForAnalysis(VM& vm, const SourceCode& source, ParserError& error)
-{
-    return timeSwiftParse(source, [&]() -> std::unique_ptr<ModuleProgramNode> {
-        JSParseModes modes;
-        modes.lexicallyScopedFeatures = StrictModeLexicallyScopedFeature;
-        modes.scriptMode = JSParserScriptMode::Module;
-        modes.parseMode = SourceParseMode::ModuleAnalyzeMode;
-        modes.buildsCxxNodes = true;
-
-        ParserArena arena;
-        JSParseState state(vm, arena, source, nullptr, nullptr, nullptr, true);
-        auto result = runSwiftParse(state, source, modes, nullptr, false, JSParseRootKind::ModuleProgram);
-        if (result.outcome != JSParseOutcome::Succeeded) {
-            setSwiftParseError<ModuleProgramNode>(source, state, result, error);
-            return nullptr;
-        }
-
-        auto rootScope = state.takeRootScope(result.rootScope);
-        JSTokenLocation endLocation;
-        endLocation.startOffset = result.endOffset;
-        auto node = makeUnique<ModuleProgramNode>(arena,
-            result.startLocation,
-            endLocation,
-            state.template node<SourceElements>(result.sourceElements),
-            WTF::move(rootScope->declaredVariables),
-            WTF::move(rootScope->functionDeclarations),
-            WTF::move(rootScope->lexicalVariables),
-            state.template nodeOrNull<FunctionParameters>(result.parameters),
-            source,
-            result.features,
-            result.lexicallyScopedFeatures,
-            result.innerArrowFunctionFeatures,
-            state.takeModuleScopeData());
-        node->setStartOffset(result.endOffset);
-        node->setEndOffset(result.endOffset);
-        node->setUsedPrivateNameCount(result.usedPrivateNameCount);
-        return node;
     });
 }
 

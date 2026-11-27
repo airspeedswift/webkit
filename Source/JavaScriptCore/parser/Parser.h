@@ -104,9 +104,15 @@ ParsedRoot<ParsedNode> parseRootNode(
     return parseWithSwift<ParsedNode>(vm, source, modes, nullptr, nullptr, nullptr, debuggerParseData, error);
 }
 
-// A module's parse for ModuleAnalyzer, which reads the C++ nodes: the module's ModuleProgramNode, whose nodes its
-// ParserArena holds, or sets error.
-std::unique_ptr<ModuleProgramNode> parseModuleForAnalysis(VM&, const SourceCode&, ParserError&);
+// A module's parse for ModuleAnalyzer (ModuleAnalyzeMode): its parsed root, or sets error.
+inline ParsedRoot<ModuleProgramNode> parseModuleForAnalysis(VM& vm, const SourceCode& source, ParserError& error)
+{
+    JSParseModes modes;
+    modes.lexicallyScopedFeatures = StrictModeLexicallyScopedFeature;
+    modes.scriptMode = JSParserScriptMode::Module;
+    modes.parseMode = SourceParseMode::ModuleAnalyzeMode;
+    return parseWithSwift<ModuleProgramNode>(vm, source, modes, nullptr, nullptr, nullptr, nullptr, error);
+}
 
 inline ParsedRoot<ProgramNode> parseFunctionForFunctionConstructor(VM& vm, const SourceCode& source, LexicallyScopedFeatures lexicallyScopedFeatures, ParserError& error, std::optional<int> functionConstructorParametersEndPosition)
 {

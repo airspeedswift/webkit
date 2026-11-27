@@ -261,6 +261,11 @@ extension ParsedRootSwift {
         return declarations.allSatisfy(body)
     }
 
+    /// The root's variable environments, which the module analyzer reads after the walk.
+    var rootEnvironments: (varDeclarations: VariableEnvironmentHandle, lexicalVariables: VariableEnvironmentHandle) {
+        (scope.varDeclarations, scope.lexicalVariables)
+    }
+
     var moduleScopeData: ModuleScopeDataHandle? {
         guard case .moduleProgram(let module) = scope.kind else { return nil }
         return module.moduleScopeData
@@ -351,4 +356,60 @@ extension ParsedRootSwift {
                 return (key, value)
             }
     }
+}
+
+/// `ModuleAnalyzer::analyze`'s walk over a module's declarations (ModuleAnalyzer.cpp): reports each declaration's
+/// import and export entries to the sink, in order, and then the root's environments. False when a declaration's import
+/// attributes fail, with the sink holding the error.
+@_expose(Cxx)
+func jscAnalyzeModule(_ index: UInt32, _ sink: inout JSC.JSModuleAnalysisSink) -> Bool {
+    let root = ParsedRootSwift.root(for: JSC.ParsedRootHandle(index: index))
+    guard let moduleScopeData = root.moduleScopeData else {
+        preconditionFailure("the module analyzer reads a module's parsed root")
+    }
+    let analyzed = root.forEachModuleDeclaration { declaration in
+        switch declaration {
+        case .importDeclaration(let type, let moduleName, let specifiers, let attributes):
+            for attribute in attributes {
+                sink.appendAttribute(attribute.key, attribute.value)
+            }
+            guard sink.importDeclaration(moduleName, type == .deferred) else {
+                return false
+            }
+            for specifier in specifiers {
+                sink.importSpecifier(specifier.importedName, specifier.localName)
+            }
+        case .exportAllDeclaration(let moduleName, let attributes):
+            for attribute in attributes {
+                sink.appendAttribute(attribute.key, attribute.value)
+            }
+            return sink.exportAllDeclaration(moduleName)
+        case .exportDefaultDeclaration, .exportLocalDeclaration:
+            break
+        case .exportNamedDeclaration(let specifiers, let moduleName, let attributes):
+            guard let moduleName else {
+                return true
+            }
+            for attribute in attributes {
+                sink.appendAttribute(attribute.key, attribute.value)
+            }
+            guard sink.exportNamedDeclaration(moduleName) else {
+                return false
+            }
+            for specifier in specifiers {
+                sink.exportSpecifier(specifier.localName, specifier.exportedName)
+            }
+        }
+        return true
+    }
+    guard analyzed else {
+        return false
+    }
+    let environments = root.rootEnvironments
+    sink.setRootEnvironments(
+        environments.varDeclarations.index,
+        environments.lexicalVariables.index,
+        moduleScopeData.index
+    )
+    return true
 }

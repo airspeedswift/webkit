@@ -22,8 +22,7 @@
 internal import JSCSwiftBoundary
 
 // The Swift parser's entry points, called through JSC::parseWithSwift (ParserSwiftFacade.cpp) for every parse. The root
-// is built with ASTBuilder into a parsed root (ParsedRootSwift.swift), or with ASTBuilderAdapter into C++ nodes for
-// the one reader that still walks them (modes.buildsCxxNodes); the grammar makes its own SyntaxChecker for the
+// is built with ASTBuilder into a parsed root (ParsedRootSwift.swift); the grammar makes its own SyntaxChecker for the
 // syntax-only passes.
 
 // `input` is the provider's characters, which the caller's `SourceCode` keeps alive for the whole call and nothing writes.
@@ -63,15 +62,6 @@ private func parseSource<Unit: LexerCharacter>(
     let startLocation = parser.tokenLocation
     let parsingContext: ParsingContext = modes.isFunctionConstructor ? .functionConstructor : .normal
     let parametersEndPosition = Optional(fromCxx: modes.functionConstructorParametersEndPosition).map { Int($0) }
-
-    if modes.buildsCxxNodes {
-        var context = ASTBuilderAdapter()
-        let inner = parser.parseInner(&context, modes.calleeName, parsingContext, parametersEndPosition, &facade)
-        var result = parser.finishParse(inner.result, startLocation, &facade)
-        result.sourceElements = inner.sourceElements
-        result.parameters = inner.parameters
-        return result
-    }
 
     var context = ASTBuilder()
     let inner = parser.parseInner(&context, modes.calleeName, parsingContext, parametersEndPosition, &facade)
