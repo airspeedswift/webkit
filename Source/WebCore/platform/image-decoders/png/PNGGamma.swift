@@ -84,13 +84,22 @@ extension PNGImageReader {
             }
         }
 
+        if header.colorType == PNGImageHeader.colorTypePalette {
+            paletteWords = (0..<256).map { index in
+                let alpha: UInt8 = index < transparencyCount ? transparencyAlpha[index] : 255
+                return UInt32(palette[3 * index]) | UInt32(palette[3 * index + 1]) << 8
+                    | UInt32(palette[3 * index + 2]) << 16 | UInt32(alpha) << 24
+            }
+        }
+
         pass = 0
         rowNumber = 0
         passWidth = header.interlaced ? (header.width + PNGAdam7.increment[0] - 1) / PNGAdam7.increment[0] : header.width
-        rowBuffer = [UInt8](repeating: 0, count: header.rowBytes(width: header.width) + 1)
-        previousRow = rowBuffer
+        buffers.row = [UInt8](repeating: 0, count: header.rowBytes(width: header.width) + 1)
+        buffers.previous = buffers.row
         rowFill = 0
-        transformedRow = [UInt8](repeating: 0, count: outputChannels * header.width)
+        buffers.transformed = [UInt8](repeating: 0, count: outputChannels * header.width)
+        plan = PNGTransformPlan(self)
     }
 
     /// png_gamma_threshold(file, screen): png_muldiv, then png_gamma_significant.

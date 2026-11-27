@@ -218,19 +218,23 @@ final class PNGImageReader {
     var pass = 0
     var rowNumber = 0
     var passWidth = 0
-    var rowBuffer: [UInt8] = []
-    var previousRow: [UInt8] = []
+    /// `buffers.row` receives the inflated row, `buffers.previous` is the row before it and `buffers.transformed` the
+    /// transformed row.
+    var buffers = PNGRowBuffers()
     var rowFill = 0
 
     // The transforms, set by `startRows`.
     var outputChannels = 3
+    var plan = PNGTransformPlan()
     var gammaTable: [UInt8]?
     var gamma16Table: [UInt8]?
     var gammaShift = 0
+    /// For a palette image, the 256 entries of the palette as words, R, G, B, A in memory order, gamma and tRNS
+    /// applied: what `transform8BitRow` writes for an index.
+    var paletteWords: [UInt32] = []
 
     /// The transformed row: `passWidth` pixels of `outputChannels` bytes, as png_do_read_interlace leaves it (each
     /// pixel of an interlaced pass repeated over its pass's increment).
-    var transformedRow: [UInt8] = []
     /// The pass `transformedRow` belongs to (png_ptr->pass, at the row callback).
     var transformedRowPass = 0
     /// Whether the transforms leave the unfiltered row as it is, so the transformed row is read from the unfiltered
@@ -240,9 +244,9 @@ final class PNGImageReader {
     /// The transformed row: the array holding it and its bytes' range in it.
     var transformedRowBytes: (bytes: [UInt8], range: Range<Int>) {
         if transformedRowIsUnfilteredRow {
-            return (previousRow, 1..<(1 + transformedRow.count))
+            return (buffers.previous, 1..<(1 + buffers.transformed.count))
         }
-        return (transformedRow, 0..<transformedRow.count)
+        return (buffers.transformed, 0..<buffers.transformed.count)
     }
 
     var rowsAreDone: Bool {
@@ -395,5 +399,59 @@ final class PNGImageReader {
         var crc = CRC32.update(0, with: data.extracting((position - 4)..<position))
         crc = CRC32.update(crc, with: data.extracting(position..<(position + chunkLength)))
         return Self.uint32(data, position + chunkLength) == crc
+    }
+}
+
+/// The three row arrays of a reader, moved out of it as one value for a row's work.
+struct PNGRowBuffers {
+    var row: [UInt8] = []
+    var previous: [UInt8] = []
+    var transformed: [UInt8] = []
+}
+
+/// What `transform` reads of the reader, fixed once `startRows` has run: a reference read once per row in place of a
+/// dozen stored properties of the reader, each copied (and so retained) per row.
+final class PNGTransformPlan {
+    let palette: [UInt8]
+    let paletteWords: [UInt32]
+    let transparencyAlpha: [UInt8]
+    let transparencyCount: Int
+    let transparentGray: UInt16
+    let transparentRed: UInt16
+    let transparentGreen: UInt16
+    let transparentBlue: UInt16
+    let hasTransparency: Bool
+    let gammaTable: [UInt8]?
+    let gamma16Table: [UInt8]?
+    let gammaShift: Int
+
+    init() {
+        palette = []
+        paletteWords = []
+        transparencyAlpha = []
+        transparencyCount = 0
+        transparentGray = 0
+        transparentRed = 0
+        transparentGreen = 0
+        transparentBlue = 0
+        hasTransparency = false
+        gammaTable = nil
+        gamma16Table = nil
+        gammaShift = 0
+    }
+
+    init(_ reader: PNGImageReader) {
+        palette = reader.palette
+        paletteWords = reader.paletteWords
+        transparencyAlpha = reader.transparencyAlpha
+        transparencyCount = reader.transparencyCount
+        transparentGray = reader.transparentGray
+        transparentRed = reader.transparentRed
+        transparentGreen = reader.transparentGreen
+        transparentBlue = reader.transparentBlue
+        hasTransparency = reader.hasTransparency
+        gammaTable = reader.gammaTable
+        gamma16Table = reader.gamma16Table
+        gammaShift = reader.gammaShift
     }
 }

@@ -58,7 +58,7 @@ extension PNGImageReader {
         var used = 0
         while used < input.count && !streamEnded {
             let rowLength = header.rowBytes(width: passWidth) + 1
-            var buffer = rowBuffer.mutableSpan
+            var buffer = buffers.row.mutableSpan
             var target = buffer._mutatingExtracting(rowFill..<rowLength)
             let result = stream.inflate(from: input.extracting(used..<input.count), into: &target, flush: .sync)
             used += result.bytesRead
@@ -177,36 +177,28 @@ extension PNGImageReader {
     /// png_push_process_row's png_read_filter_row and png_do_read_transformations: whether the row's filter is valid.
     func unfilterAndTransformRow(_ header: PNGImageHeader) -> Bool {
         let rowBytes = header.rowBytes(width: passWidth)
-        // The row arrays are moved into locals for the row's work: a stored array of a class indexed in a loop pays
-        // a dynamic exclusivity check on every access.
-        var row: [UInt8] = []
-        swap(&row, &rowBuffer)
-        var previous: [UInt8] = []
-        swap(&previous, &previousRow)
-        let filter = row[0]
+        // The row arrays are moved into a local for the row's work and back: a stored array of a class indexed in a
+        // loop pays a dynamic exclusivity check on every access, and each move pays one.
+        var local = PNGRowBuffers()
+        swap(&local, &buffers)
+        let filter = local.row[0]
         if filter > 0 {
             guard filter < 5 else {
-                rowBuffer = row
-                previousRow = previous
+                swap(&local, &buffers)
                 return false
             }
-            var current = row.mutableSpan
-            Self.unfilter(filter, &current, previous.span, rowBytes, header.filterDistance)
+            var current = local.row.mutableSpan
+            Self.unfilter(filter, &current, local.previous.span, rowBytes, header.filterDistance)
         }
         transformedRowIsUnfilteredRow = transformIsIdentity(header)
         if !transformedRowIsUnfilteredRow {
-            var output: [UInt8] = []
-            swap(&output, &transformedRow)
-            do {
-                var transformed = output.mutableSpan
-                transform(header, row.span, &transformed)
-            }
-            transformedRow = output
+            var transformed = local.transformed.mutableSpan
+            transform(header, local.row.span, &transformed)
         }
         // This row is the next one's previous row, and the next row is inflated over the whole of the old previous
         // row before it is read.
-        rowBuffer = previous
-        previousRow = row
+        swap(&local.row, &local.previous)
+        swap(&local, &buffers)
         return true
     }
 
@@ -228,7 +220,7 @@ extension PNGImageReader {
             return true
         }
         rowNumber = 0
-        var previous = previousRow.mutableSpan
+        var previous = buffers.previous.mutableSpan
         previous.update(repeating: 0)
         // With interlace handling every pass has a row for each image row, so the loop libpng has here ends after
         // its first pass.
@@ -442,9 +434,7 @@ extension PNGImageReader {
         _ width: Int,
         _ channels: Int,
         _ hasTransparency: Bool,
-        _ palette: [UInt8],
-        _ transparencyAlpha: [UInt8],
-        _ transparencyCount: Int,
+        _ paletteWords: [UInt32],
         _ gammaTable: [UInt8]?
     ) -> Bool {
         let identity = gammaTable == nil
@@ -502,23 +492,22 @@ extension PNGImageReader {
                 }
             }
         case PNGImageHeader.colorTypePalette:
+            // One table load per pixel: the words of `paletteWords` are R, G, B, A in memory order,
+            // gamma and tRNS applied (`startRows`).
             let indices = row.extracting(1..<(1 + width))
-            for x in 0..<width {
-                let index = Int(indices[x])
-                var red = palette[3 * index]
-                var green = palette[3 * index + 1]
-                var blue = palette[3 * index + 2]
-                if !identity {
-                    red = table[Int(red)]
-                    green = table[Int(green)]
-                    blue = table[Int(blue)]
+            if channels == 4 {
+                var bytes = output.mutableBytes
+                for x in 0..<width {
+                    bytes.storeBytes(
+                        of: paletteWords[Int(indices[x])].littleEndian, toByteOffset: 4 * x, as: UInt32.self)
                 }
-                let offset = channels * x
-                output[offset] = red
-                output[offset + 1] = green
-                output[offset + 2] = blue
-                if channels == 4 {
-                    output[offset + 3] = index < transparencyCount ? transparencyAlpha[index] : 255
+            } else {
+                for x in 0..<width {
+                    let word = paletteWords[Int(indices[x])]
+                    let offset = channels * x
+                    output[offset] = UInt8(truncatingIfNeeded: word)
+                    output[offset + 1] = UInt8(truncatingIfNeeded: word >> 8)
+                    output[offset + 2] = UInt8(truncatingIfNeeded: word >> 16)
                 }
             }
         default:
@@ -617,18 +606,8 @@ extension PNGImageReader {
         let depth = header.bitDepth
         let fileChannels = header.channels
         let increment = header.interlaced && pass < 6 ? PNGAdam7.increment[pass] : 1
-        let palette = palette
-        let transparencyAlpha = transparencyAlpha
-        let transparentGray = transparentGray
-        let transparentRed = transparentRed
-        let transparentGreen = transparentGreen
-        let transparentBlue = transparentBlue
-        let transparencyCount = transparencyCount
-        let hasTransparency = hasTransparency
+        let plan = plan
         let passWidth = passWidth
-        let gammaTable = gammaTable
-        let gamma16Table = gamma16Table
-        let gammaShift = gammaShift
         if depth == 8 && increment == 1 && passWidth <= header.width
             && Self.transform8BitRow(
                 header.colorType,
@@ -636,11 +615,9 @@ extension PNGImageReader {
                 &transformedRow,
                 passWidth,
                 channels,
-                hasTransparency,
-                palette,
-                transparencyAlpha,
-                transparencyCount,
-                gammaTable
+                plan.hasTransparency,
+                plan.paletteWords,
+                plan.gammaTable
             )
         {
             return
@@ -652,9 +629,9 @@ extension PNGImageReader {
                 &transformedRow,
                 passWidth,
                 channels,
-                hasTransparency,
-                gamma16Table,
-                gammaShift
+                plan.hasTransparency,
+                plan.gamma16Table,
+                plan.gammaShift
             )
         {
             return
@@ -667,17 +644,17 @@ extension PNGImageReader {
             switch header.colorType {
             case PNGImageHeader.colorTypePalette:
                 let index = Self.sample(row, depth, fileChannels, x, 0)
-                red = Int(palette[3 * index])
-                green = Int(palette[3 * index + 1])
-                blue = Int(palette[3 * index + 2])
-                alpha = index < transparencyCount ? Int(transparencyAlpha[index]) : 255
+                red = Int(plan.palette[3 * index])
+                green = Int(plan.palette[3 * index + 1])
+                blue = Int(plan.palette[3 * index + 2])
+                alpha = index < plan.transparencyCount ? Int(plan.transparencyAlpha[index]) : 255
             case PNGImageHeader.colorTypeGray, PNGImageHeader.colorTypeGrayAlpha:
                 let gray = Self.sample(row, depth, fileChannels, x, 0)
                 if header.colorType == PNGImageHeader.colorTypeGrayAlpha {
                     alpha = Self.sample(row, depth, fileChannels, x, 1)
-                } else if hasTransparency {
+                } else if plan.hasTransparency {
                     let mask = depth == 16 ? 0xffff : (1 << depth) - 1
-                    alpha = gray == Int(transparentGray) & mask ? 0 : (depth == 16 ? 0xffff : 255)
+                    alpha = gray == Int(plan.transparentGray) & mask ? 0 : (depth == 16 ? 0xffff : 255)
                 }
                 let expanded = depth == 1 ? gray * 0xff : (depth == 2 ? gray * 0x55 : (depth == 4 ? gray * 0x11 : gray))
                 red = expanded
@@ -689,26 +666,26 @@ extension PNGImageReader {
                 blue = Self.sample(row, depth, fileChannels, x, 2)
                 if header.colorType == PNGImageHeader.colorTypeRGBAlpha {
                     alpha = Self.sample(row, depth, fileChannels, x, 3)
-                } else if hasTransparency {
+                } else if plan.hasTransparency {
                     let mask = depth == 16 ? 0xffff : 0xff
                     let transparent =
-                        red == Int(transparentRed) & mask && green == Int(transparentGreen) & mask
-                        && blue == Int(transparentBlue) & mask
+                        red == Int(plan.transparentRed) & mask && green == Int(plan.transparentGreen) & mask
+                        && blue == Int(plan.transparentBlue) & mask
                     alpha = transparent ? 0 : (depth == 16 ? 0xffff : 255)
                 }
             }
             if depth == 16 {
-                if let gamma16Table {
-                    red = Int(gamma16Table[red >> gammaShift])
-                    green = Int(gamma16Table[green >> gammaShift])
-                    blue = Int(gamma16Table[blue >> gammaShift])
+                if let gamma16Table = plan.gamma16Table {
+                    red = Int(gamma16Table[red >> plan.gammaShift])
+                    green = Int(gamma16Table[green >> plan.gammaShift])
+                    blue = Int(gamma16Table[blue >> plan.gammaShift])
                 } else {
                     red >>= 8
                     green >>= 8
                     blue >>= 8
                 }
-                alpha = header.colorType & 4 != 0 || hasTransparency ? alpha >> 8 : 255
-            } else if let gammaTable {
+                alpha = header.colorType & 4 != 0 || plan.hasTransparency ? alpha >> 8 : 255
+            } else if let gammaTable = plan.gammaTable {
                 red = Int(gammaTable[red])
                 green = Int(gammaTable[green])
                 blue = Int(gammaTable[blue])
