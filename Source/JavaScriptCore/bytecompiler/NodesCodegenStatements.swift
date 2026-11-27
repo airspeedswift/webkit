@@ -1047,7 +1047,7 @@ extension BytecodeGenerator {
             }
             registers.ref(returnRegister)
             if parseMode == .AsyncGeneratorBodyMode {
-                let awaited = emitAwait(newTemporary(in: &context), returnRegister, header.position, in: &context)
+                let awaited = required(emitAwait(newTemporary(in: &context), returnRegister, header.position, in: &context))
                 registers.ref(awaited)
                 registers.deref(returnRegister)
                 returnRegister = awaited
