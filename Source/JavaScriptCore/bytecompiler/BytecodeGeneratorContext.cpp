@@ -169,6 +169,16 @@ EncodedJSValue BytecodeGeneratorContext::encodedAsDoubleIfInt32(EncodedJSValue e
     return value.isInt32() ? JSValue::encode(jsDoubleNumber(value.asNumber())) : encoded;
 }
 
+bool BytecodeGeneratorContext::encodedIsBoolean(EncodedJSValue value) { return JSValue::decode(value).isBoolean(); }
+bool BytecodeGeneratorContext::encodedIsInt32(EncodedJSValue value) { return JSValue::decode(value).isInt32(); }
+
+int32_t BytecodeGeneratorContext::encodedAsInt32(EncodedJSValue encoded)
+{
+    JSValue value = JSValue::decode(encoded);
+    RELEASE_ASSERT(value.isInt32());
+    return value.asInt32();
+}
+
 unsigned BytecodeGeneratorContext::addConstant(EncodedJSValue value, SourceCodeRepresentation representation) { return state().codeBlock().addConstant(JSValue::decode(value), representation); }
 unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant) { return state().codeBlock().addConstant(constant); }
 EncodedJSValue BytecodeGeneratorContext::emptyString() { return JSValue::encode(jsEmptyString(state().vm())); }

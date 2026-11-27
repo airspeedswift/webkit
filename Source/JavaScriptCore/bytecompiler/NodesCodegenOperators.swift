@@ -51,16 +51,6 @@ extension BytecodeGenerator {
     }
 }
 
-extension JSC.JSTextPosition {
-    // JSTextPosition's operator+ and operator-: the line is kept, the offset wraps as the C++'s int does not (R11a: an
-    // offset into a source is far from INT_MAX).
-    fileprivate func advanced(by adjustment: Int32) -> JSC.JSTextPosition {
-        var position = self
-        position.offset = offset &+ adjustment
-        return position
-    }
-}
-
 extension JSC.Identifier {
     fileprivate var lengthAsAdjustment: Int32 { Int32(truncatingIfNeeded: length()) }
 }
@@ -81,23 +71,6 @@ extension BytecodeGenerator {
             return dst
         }
         return newTemporary(in: &context)
-    }
-
-    // ExpressionNode::emitBytecodeInConditionContext, the default of the condition-context dispatch.
-    fileprivate mutating func emitExpressionBytecodeInConditionContext(
-        _ node: ExprID,
-        trueTarget: Label,
-        falseTarget: Label,
-        fallThroughMode: JSC.FallThroughMode,
-        in context: inout GeneratorContext
-    ) {
-        // A null result (an ignored destination) is the C++'s null RegisterID*, which the jump would dereference.
-        let result = requireRegister(emitNode(node, in: &context))
-        if fallThroughMode == JSC.FallThroughMeansTrue {
-            emitJumpIfFalse(result, falseTarget, in: &context)
-        } else {
-            emitJumpIfTrue(result, trueTarget, in: &context)
-        }
     }
 
     fileprivate func requireRegister(_ register: RegisterID?) -> RegisterID {
@@ -1197,8 +1170,27 @@ extension BytecodeGenerator {
         return node
     }
 
+    // What canFoldToBranch and tryFoldToBranch read of a constant's JSValue; nil is the C++'s empty JSValue.
+    private struct FoldedConstant {
+        var isBoolean: Bool
+        var int32: Int32?
+        var pureToBooleanIsFalse: Bool
+    }
+
+    private mutating func foldedConstant(_ node: ExprID, in context: inout GeneratorContext) -> FoldedConstant? {
+        let value = constantValue(node, in: &context)
+        if value == GeneratorContext.encodedEmpty() {
+            return nil
+        }
+        return FoldedConstant(
+            isBoolean: GeneratorContext.encodedIsBoolean(value),
+            int32: GeneratorContext.encodedIsInt32(value) ? GeneratorContext.encodedAsInt32(value) : nil,
+            pureToBooleanIsFalse: context.pureToBoolean(value) == .False
+        )
+    }
+
     // canFoldToBranch
-    private func canFoldToBranch(_ opcodeID: OpcodeID, _ branchExpression: ExprID, _ constant: ConstantValue) -> Bool {
+    private func canFoldToBranch(_ opcodeID: OpcodeID, _ branchExpression: ExprID, _ constant: FoldedConstant) -> Bool {
         let expressionType = arena[branchExpression].resultDescriptor
 
         if expressionType.definitelyIsBoolean() && constant.isBoolean {
@@ -1229,7 +1221,7 @@ extension BytecodeGenerator {
         }
 
         let opcodeID = binary.opcodeID
-        guard let value = constantValue(constant, in: &context) else {
+        guard let value = foldedConstant(constant, in: &context) else {
             return (.indeterminate, branchExpression)
         }
         guard canFoldToBranch(opcodeID, branchExpression, value) else {
@@ -1490,7 +1482,7 @@ extension BytecodeGenerator {
                 isStatic: privateTraits.isStatic(), in: &context)
         }
 
-        if isNonIndexStringElement(binary.lhs, in: &context), case .string(let value) = arena[binary.lhs].kind {
+        if nonIndexStringElement(binary.lhs, in: &context) != nil, case .string(let value) = arena[binary.lhs].kind {
             let base = requireRegister(retainOperand(emitNode(binary.rhs, in: &context)))
             defer { registers.deref(base) }
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
@@ -2198,7 +2190,7 @@ extension BytecodeGenerator {
             dst == ignoredResult ? result : requireRegister(move(tempDestination(result, in: &context), result, in: &context))
         registers.ref(forwardResult)
         defer { registers.deref(forwardResult) }
-        _ = emitPutProperty(assign, base: base, value: forwardResult, thisValue: nil, in: &context)
+        _ = emitPutProperty(assign, at: data.divot, base: base, value: forwardResult, in: &context)
         emitProfileType(forwardResult, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
         return move(dst, forwardResult, in: &context)
     }
@@ -2223,7 +2215,7 @@ extension BytecodeGenerator {
         var thisValue: RegisterID? = nil
         defer { releaseOperand(thisValue) }
         let value = emitGetPropertyValue(
-            readModify, tempDestination(dst, in: &context), base: base, thisValue: &thisValue, in: &context)
+            readModify, at: data.divot, tempDestination(dst, in: &context), base: base, thisValue: &thisValue, in: &context)
         registers.ref(value)
         defer { registers.deref(value) }
 
@@ -2232,7 +2224,7 @@ extension BytecodeGenerator {
             readModifyTypes(readModify.right), in: &context)
 
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-        let ret = emitPutProperty(readModify, base: base, value: updatedValue, thisValue: thisValue, in: &context)
+        let ret = emitPutProperty(readModify, at: data.divot, base: base, value: updatedValue, thisValue: &thisValue, in: &context)
         registers.ref(ret)
         defer { registers.deref(ret) }
         emitProfileType(updatedValue, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
@@ -2264,14 +2256,14 @@ extension BytecodeGenerator {
         emitExpressionInfo(
             divot: data.subexpressionDivot, divotStart: data.subexpressionStart, divotEnd: data.subexpressionEnd,
             in: &context)
-        _ = emitGetPropertyValue(readModify, result, base: base, thisValue: &thisValue, in: &context)
+        _ = emitGetPropertyValue(readModify, at: data.divot, result, base: base, thisValue: &thisValue, in: &context)
         let afterAssignment = newLabel()
         defer { sink.labels.deref(afterAssignment) }
         emitShortCircuitAssignment(result, readModify.operator, afterAssignment, in: &context)
 
         emitNode(result, readModify.right, in: &context)
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-        _ = emitPutProperty(readModify, base: base, value: result, thisValue: thisValue, in: &context)
+        _ = emitPutProperty(readModify, at: data.divot, base: base, value: result, thisValue: &thisValue, in: &context)
         emitProfileType(result, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         emitLabel(afterAssignment, in: &context)
@@ -2348,7 +2340,7 @@ extension BytecodeGenerator {
         let forwardResult =
             dst == ignoredResult ? result : requireRegister(move(tempDestination(result, in: &context), result, in: &context))
 
-        if isNonIndexStringElement(assign.subscript, in: &context), case .string(let name) = arena[assign.subscript].kind {
+        if nonIndexStringElement(assign.subscript, in: &context) != nil, case .string(let name) = arena[assign.subscript].kind {
             let ident = identifier(name, in: &context)
             if arena[assign.base].isSuperNode {
                 let thisValue = ensureThis(in: &context)

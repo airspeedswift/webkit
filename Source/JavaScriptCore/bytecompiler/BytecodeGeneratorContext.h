@@ -214,6 +214,9 @@ public:
     static EncodedJSValue encodedEmpty();
     static EncodedJSValue encodedBoolean(bool);
     static EncodedJSValue encodedAsDoubleIfInt32(EncodedJSValue);
+    static bool encodedIsBoolean(EncodedJSValue);
+    static bool encodedIsInt32(EncodedJSValue);
+    static int32_t encodedAsInt32(EncodedJSValue);
     // ASSERT_ENABLED, which FunctionCallResolveNode's @assert elision tests.
     static bool assertEnabled() { return ASSERT_ENABLED; }
     unsigned addConstant(EncodedJSValue, SourceCodeRepresentation);
