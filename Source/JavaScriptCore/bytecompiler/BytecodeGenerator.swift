@@ -853,6 +853,8 @@ struct BytecodeGenerator: ~Copyable {
 
     // Constant pool
     var identifierMap = GeneratorMap<IdentifierKey, UInt32>()
+    // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
+    var lastIdentifierConstant: (key: IdentifierKey, index: UInt32)?
     var jsValueMap = GeneratorMap<ConstantKey, UInt32>()
     var stringMap = GeneratorMap<IdentifierKey, JSC.EncodedJSValue>()
     var bigIntMap: [BigIntKey: JSC.EncodedJSValue] = [:]
