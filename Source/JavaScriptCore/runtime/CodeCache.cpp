@@ -26,7 +26,6 @@
 #include "config.h"
 #include "CodeCache.h"
 
-#include "BytecodeGenerator.h"
 #include "BytecodeGeneratorContext.h"
 #include "DirectEvalExecutable.h"
 #include "IndirectEvalExecutable.h"

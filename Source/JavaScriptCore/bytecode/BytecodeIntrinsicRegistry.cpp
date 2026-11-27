@@ -29,7 +29,6 @@
 
 #include "AbstractModuleRecord.h"
 #include "BuiltinNames.h"
-#include "BytecodeGenerator.h"
 #include "GlobalObjectMethodTable.h"
 #include "IdentifierInlines.h"
 #include "IterationKind.h"
@@ -49,7 +48,6 @@
 #include "JSWrapForValidIterator.h"
 #include "LinkTimeConstant.h"
 #include "Microtask.h"
-#include "Nodes.h"
 #include "StrongInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 

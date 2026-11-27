@@ -33,7 +33,6 @@
 #include "ArrayPrototype.h"
 #include "BooleanConstructor.h"
 #include "BuiltinNames.h"
-#include "BytecodeGenerator.h"
 #include "BytecodeOperandsForCheckpoint.h"
 #include "CacheableIdentifierInlines.h"
 #include "CallLinkStatus.h"

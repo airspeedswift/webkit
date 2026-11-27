@@ -714,7 +714,6 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     bytecode/ArrayProfile.h
     bytecode/BytecodeBasicBlock.h
     bytecode/BytecodeConventions.h
-    bytecode/BytecodeGeneratorification.h
     bytecode/BytecodeIndex.h
     bytecode/BytecodeIntrinsicRegistry.h
     bytecode/CallEdge.h
@@ -795,7 +794,6 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     bytecode/VirtualRegister.h
     bytecode/Watchpoint.h
 
-    bytecompiler/StaticPropertyAnalysis.h
 
     debugger/Breakpoint.h
     debugger/Debugger.h
@@ -2021,8 +2019,6 @@ set(_jsc_swift_boundary_parser_headers
 
     bytecode/UnlinkedCodeBlockGenerator.h
 
-    parser/ASTBuilder.h
-    parser/NodeConstructors.h
     parser/Nodes.h
     parser/ParsedRoot.h
     parser/Parser.h

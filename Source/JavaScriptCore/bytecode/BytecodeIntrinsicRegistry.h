@@ -35,9 +35,6 @@
 namespace JSC {
 
 class CommonIdentifiers;
-class BytecodeGenerator;
-class BytecodeIntrinsicNode;
-class RegisterID;
 enum class LinkTimeConstant : int32_t;
 
 #define JSC_COMMON_BYTECODE_INTRINSIC_FUNCTIONS_EACH_NAME(macro) \

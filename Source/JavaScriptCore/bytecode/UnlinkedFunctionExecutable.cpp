@@ -27,7 +27,6 @@
 #include "UnlinkedFunctionExecutable.h"
 
 #include "BuiltinExecutables.h"
-#include "BytecodeGenerator.h"
 #include "BytecodeGeneratorContext.h"
 #include "CachedTypes.h"
 #include "ClassInfo.h"

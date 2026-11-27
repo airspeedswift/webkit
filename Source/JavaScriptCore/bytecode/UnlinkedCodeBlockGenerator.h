@@ -185,8 +185,7 @@ public:
 
     size_t metadataSizeInBytes() { return m_codeBlock->metadataSizeInBytes(); }
 
-    void applyModification(BytecodeRewriter&);
-    // applyModification's offset updates, with the rewriter's adjustAbsoluteOffset as adjust (GA3).
+    // The offset updates of a bytecode rewrite (BytecodeRewriter.swift), with the rewriter's adjustAbsoluteOffset as adjust (GA3).
     template<typename Adjust>
     void applyOffsetRemap(Vector<unsigned>&& labelPoints, const Adjust& adjust)
     {
