@@ -208,23 +208,30 @@ extension JPEGDecompressor {
     }
 
     /// The IDCT of one block of 64 `coefficients` with the multipliers `quant`, into the 8x8 samples of `plane`
-    /// whose top left is at `destination`, rows `width` apart.
+    /// whose top left is at `destination`, rows `width` apart. The block is the 64 coefficients at `blockOffset` of
+    /// `coefficients` and the multipliers the 64 at `quantOffset` of `quant`, so a caller holds one span for all the
+    /// blocks of an MCU and rebuilds none per block.
     static func inverseDCT(
         _ coefficients: Span<Int16>,
         _ quant: Span<Int16>,
         into plane: inout MutableSpan<UInt8>,
         at destination: Int,
-        width: Int
+        width: Int,
+        blockOffset: Int = 0,
+        quantOffset: Int = 0
     ) {
-        let block = coefficients.extracting(0..<64)
-        let multipliers = quant.extracting(0..<64)
+        // One check each for the 64 elements every row load below reads.
+        precondition(blockOffset >= 0 && blockOffset <= coefficients.count - 64)
+        precondition(quantOffset >= 0 && quantOffset <= quant.count - 64)
+        let blockBytes = blockOffset &* 2
+        let quantBytes = quantOffset &* 2
         // Row k of the block as eight lanes, one per column, in one vector load.
-        func row(_ span: Span<Int16>, _ k: Int) -> SIMD8<Int16> {
-            span.bytes.load(fromByteOffset: k * 16, as: SIMD8<Int16>.self)
+        func row(_ span: Span<Int16>, _ start: Int, _ k: Int) -> SIMD8<Int16> {
+            span.bytes.load(fromByteOffset: start &+ k &* 16, as: SIMD8<Int16>.self)
         }
-        let raw = InlineArray<8, SIMD8<Int16>> { row(block, $0) }
+        let raw = InlineArray<8, SIMD8<Int16>> { row(coefficients, blockBytes, $0) }
         // pmullw: the low 16 bits of each product.
-        let input = InlineArray<8, SIMD8<Int16>> { raw[$0] &* row(multipliers, $0) }
+        let input = InlineArray<8, SIMD8<Int16>> { raw[$0] &* row(quant, quantBytes, $0) }
 
         // ---- Pass 1: process columns from input (lane = column).
         let acZero = (raw[1] | raw[2] | raw[3] | raw[4] | raw[5] | raw[6] | raw[7]) == SIMD8()

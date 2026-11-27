@@ -179,7 +179,7 @@ extension JPEGDecompressor {
                     for scanIndex in 0..<geometryCount {
                         let component = geometryComponents[scanIndex]
                         let index = component.index
-                        let multiplier = multiplierTables.extracting(index * 64..<(index * 64 + 64))
+                        let quantOffset = index * 64
                         let planeWidth = widths[index]
                         let planeStart = offsets[index]
                         let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
@@ -191,11 +191,13 @@ extension JPEGDecompressor {
                                 for xIndex in 0..<usefulWidth {
                                     let offset = (blkn + xIndex) * 64
                                     Self.inverseDCT(
-                                        mcuBlocks.extracting(offset..<(offset + 64)),
-                                        multiplier,
+                                        mcuBlocks,
+                                        multiplierTables,
                                         into: &planeSpan,
                                         at: destination,
-                                        width: planeWidth
+                                        width: planeWidth,
+                                        blockOffset: offset,
+                                        quantOffset: quantOffset
                                     )
                                     destination += 8
                                 }
@@ -386,7 +388,8 @@ extension JPEGDecompressor {
         var plane = allPlanes.mutableSpan
         for index in components.indices {
             let component = components[index]
-            let multiplier = allMultipliers.span.extracting(index * 64..<(index * 64 + 64))
+            let multipliers = allMultipliers.span
+            let quantOffset = index * 64
             let planeWidth = planeWidths[index]
             let base = wholeImageBase[index]
             let blockWidth = wholeImageBlockWidth[index]
@@ -404,11 +407,13 @@ extension JPEGDecompressor {
                 for blockNumber in 0..<component.widthInBlocks {
                     let offset = base + (arrayRow * blockWidth + blockNumber) * 64
                     Self.inverseDCT(
-                        coefficients.extracting(offset..<(offset + 64)),
-                        multiplier,
+                        coefficients,
+                        multipliers,
                         into: &plane,
                         at: planeStart + outputRow * planeWidth + blockNumber * 8,
-                        width: planeWidth
+                        width: planeWidth,
+                        blockOffset: offset,
+                        quantOffset: quantOffset
                     )
                 }
             }
