@@ -273,6 +273,7 @@ extension JPEGDecompressor {
 
     /// HUFF_DECODE when the buffer holds fewer than `lookahead` bits: refill, then the lookahead table, or
     /// jpeg_huff_decode from one bit if the refill stopped short (at a marker or the end of the data).
+    @inline(always)
     static func huffDecodeAfterFill(
         _ encoded: Span<UInt8>, _ state: inout BitState, _ table: borrowing JPEGDerivedHuffmanTable
     ) throws(JPEGStop) -> Int {
@@ -317,6 +318,7 @@ extension JPEGDecompressor {
     }
 
     /// HUFF_EXTEND.
+    @inline(always)
     static func huffExtend(_ x: Int, _ s: Int) -> Int {
         x < 1 << (s - 1) ? x + ((-1 << s) + 1) : x
     }
