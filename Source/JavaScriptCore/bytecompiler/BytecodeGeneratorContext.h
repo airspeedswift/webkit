@@ -462,7 +462,7 @@ private:
     HashMap<int, JSTemplateObjectDescriptor*, WTF::IntHash<int>, WTF::UnsignedWithZeroKeyHashTraits<int>> m_templateDescriptors;
     Vector<JSValue> m_constantArray;
     Vector<bool> m_bitVectorList;
-    Vector<std::unique_ptr<JSInstructionStreamWriter>> m_writers { nullptr };
+    Vector<std::unique_ptr<JSInstructionStreamWriter>> m_writers; // Index 0 is no writer (the constructor's).
     Vector<unsigned> m_yieldPoints;
     Vector<FastBitVector> m_yieldLiveness;
 };

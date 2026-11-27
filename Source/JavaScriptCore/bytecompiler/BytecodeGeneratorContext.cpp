@@ -111,6 +111,7 @@ BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm, ParsedRootS
     m_tdzLinks.append(parentScopeTDZVariables);
     m_privateNames.append(nullptr);
     m_privateNames.append(privateNameEnvironment ? makeUnique<PrivateNameEnvironment>(*privateNameEnvironment) : nullptr);
+    m_writers.append(nullptr);
 }
 
 BytecodeGeneratorContextState::~BytecodeGeneratorContextState() = default;
