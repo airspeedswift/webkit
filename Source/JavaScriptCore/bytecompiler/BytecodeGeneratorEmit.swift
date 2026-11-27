@@ -2179,9 +2179,12 @@ extension BytecodeGenerator {
     // returns the index of the bit vector that says which elements were spread.
     private mutating func emitSpreadElements(_ elements: ElementID?, argv: inout [RegisterID], in context: inout GeneratorContext) -> UInt32
     {
+        // The bits are the context's only once the elements are emitted: an element's own spread call or array
+        // (`[...a, ...f(...b)]`) takes a bit vector of its own in between, as C++'s local BitVector keeps apart.
+        var spreadBits: [Bool] = []
         var node = elements
         while let current = node {
-            context.bitVectorListAppend(arena[arena[current].value].isSpreadExpression)
+            spreadBits.append(arena[arena[current].value].isSpreadExpression)
 
             let register = newTemporary(in: &context)
             registers.ref(register)
@@ -2220,6 +2223,9 @@ extension BytecodeGenerator {
             }
         }
 
+        for bit in spreadBits {
+            context.bitVectorListAppend(bit)
+        }
         return context.takeBitVectorListAsBitVector()
     }
 
