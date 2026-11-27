@@ -1019,6 +1019,9 @@ struct BMPImageReader {
     // when the frame gets alpha. Returns false on a color index outside the table.
     // rowStart + coordX cannot overflow: coordX < endX, and the caller checks endX
     // against the row.
+    // The paletted loop is its own small function, inlined into processNonRLEData (and with it, into the RLE
+    // runs' callers, where bitCount and pixelsPerByte are constants); the 16 and 32-bit part is out of line.
+    @inline(always)
     private mutating func decodeRowPixels(
         _ data: Span<UInt8>, startX: Int, endX: Int, bitCount: Int, pixelsPerByte: Int,
         bytesPerPixel: Int, unpaddedNumBytes: Int,
@@ -1026,41 +1029,70 @@ struct BMPImageReader {
         sawAlpha: inout Bool
     ) -> Bool {
         if bitCount < 16 {
-            // Paletted data, most significant bits first within each byte.
-            // bitCount is 1, 4 or 8, so the mask is 1, 15 or 255.
-            let mask = UInt8((1 << bitCount) - 1)
-            for byte in 0..<unpaddedNumBytes {
-                var pixelData = data[decodedOffset + byte]
-                var pixel = 0
-                while pixel < pixelsPerByte && coordX < endX {
-                    // bitCount is 1, 4 or 8, so the shift is in 0...7.
-                    let colorIndex = Int((pixelData &>> (8 - bitCount)) & mask)
-                    if andMaskState == .decoding {
-                        // AND mask: where the AND value is 1, make the
-                        // pixel fully transparent.
-                        if colorIndex != 0 {
-                            pixels[rowStart &+ coordX] = ImageBackingStorePixels.pixelValue(
-                                premultiplyAlpha: premultiplyAlpha, r: 0, g: 0, b: 0, a: 0)
-                            coordX += 1
-                            sawAlpha = true
-                        } else {
-                            coordX += 1
-                        }
+            return decodePalettedRowPixels(
+                data, endX: endX, bitCount: bitCount, pixelsPerByte: pixelsPerByte,
+                unpaddedNumBytes: unpaddedNumBytes, &pixels, rowStart: rowStart,
+                premultiplyAlpha: premultiplyAlpha, sawAlpha: &sawAlpha)
+        }
+        decodeRGBRowPixels(
+            data, startX: startX, endX: endX, bytesPerPixel: bytesPerPixel, &pixels, rowStart: rowStart,
+            premultiplyAlpha: premultiplyAlpha, sawAlpha: &sawAlpha)
+        return true
+    }
+
+    // decodeRowPixels() for 1, 4 and 8-bit paletted data.
+    @inline(always)
+    private mutating func decodePalettedRowPixels(
+        _ data: Span<UInt8>, endX: Int, bitCount: Int, pixelsPerByte: Int, unpaddedNumBytes: Int,
+        _ pixels: inout MutableSpan<UInt32>, rowStart: Int, premultiplyAlpha: Bool,
+        sawAlpha: inout Bool
+    ) -> Bool {
+        // Paletted data, most significant bits first within each byte.
+        // bitCount is 1, 4 or 8, so the mask is 1, 15 or 255.
+        let mask = UInt8((1 << bitCount) - 1)
+        for byte in 0..<unpaddedNumBytes {
+            var pixelData = data[decodedOffset + byte]
+            var pixel = 0
+            while pixel < pixelsPerByte && coordX < endX {
+                // bitCount is 1, 4 or 8, so the shift is in 0...7.
+                let colorIndex = Int((pixelData &>> (8 - bitCount)) & mask)
+                if andMaskState == .decoding {
+                    // AND mask: where the AND value is 1, make the
+                    // pixel fully transparent.
+                    if colorIndex != 0 {
+                        pixels[rowStart &+ coordX] = ImageBackingStorePixels.pixelValue(
+                            premultiplyAlpha: premultiplyAlpha, r: 0, g: 0, b: 0, a: 0)
+                        coordX += 1
+                        sawAlpha = true
                     } else {
-                        if colorIndex >= Int(infoHeader.biClrUsed) {
-                            return false
-                        }
-                        pixels[rowStart &+ coordX] = colorValue(
-                            colorIndex, premultiplyAlpha: premultiplyAlpha)
                         coordX += 1
                     }
-                    // Smart shift: bits shifted out are discarded, as in
-                    // the C++ uint8_t <<= (promote, shift, truncate).
-                    pixelData <<= bitCount
-                    pixel += 1
+                } else {
+                    if colorIndex >= Int(infoHeader.biClrUsed) {
+                        return false
+                    }
+                    pixels[rowStart &+ coordX] = colorValue(
+                        colorIndex, premultiplyAlpha: premultiplyAlpha)
+                    coordX += 1
                 }
+                // Smart shift: bits shifted out are discarded, as in
+                // the C++ uint8_t <<= (promote, shift, truncate).
+                pixelData <<= bitCount
+                pixel += 1
             }
-        } else if bytesPerPixel == 3 {
+        }
+        return true
+    }
+
+    // decodeRowPixels() for 16, 24 and 32-bit data. Out of line: its size would keep the paletted loop from
+    // being inlined, and the pixel arithmetic is inlined into its loops.
+    @inline(never)
+    private mutating func decodeRGBRowPixels(
+        _ data: Span<UInt8>, startX: Int, endX: Int, bytesPerPixel: Int,
+        _ pixels: inout MutableSpan<UInt32>, rowStart: Int, premultiplyAlpha: Bool,
+        sawAlpha: inout Bool
+    ) {
+        if bytesPerPixel == 3 {
             // 24-bit images have the default masks (BITFIELDS needs 16 or 32 bits), so no alpha.
             assert(hasDefaultMasksWithoutAlpha() && !seenZeroAlphaPixel)
             decodeOpaqueBGRRowPixels(data, startX: startX, endX: endX, &pixels, rowStart: rowStart)
@@ -1204,7 +1236,6 @@ struct BMPImageReader {
             seenNonZeroAlphaPixel = seenNonZero
             seenZeroAlphaPixel = seenZero
         }
-        return true
     }
 
     // The pixels of a row from column x on, once the alpha state is settled (a non-zero alpha was seen and
