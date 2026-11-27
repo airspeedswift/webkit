@@ -160,9 +160,16 @@ enum class BytecodeIntrinsicType : uint8_t {
     LinkTimeConstant = 1,
 };
 
+// Closed for Swift, whose code generation switches over every id with no default.
+#if defined(__swift__)
+#define JSC_SWIFT_CLOSED_ENUM __attribute__((enum_extensibility(closed)))
+#else
+#define JSC_SWIFT_CLOSED_ENUM
+#endif
+
 // Suffixed: some names (MAX_ARRAY_INDEX) are macros, which pasting keeps from expanding.
 #define JSC_BYTECODE_INTRINSIC_ID_ENUM(name) name##Intrinsic,
-enum class BytecodeIntrinsicID : uint16_t {
+enum class JSC_SWIFT_CLOSED_ENUM BytecodeIntrinsicID : uint16_t {
     JSC_COMMON_BYTECODE_INTRINSIC_FUNCTIONS_EACH_NAME(JSC_BYTECODE_INTRINSIC_ID_ENUM)
     JSC_COMMON_BYTECODE_INTRINSIC_CONSTANTS_EACH_NAME(JSC_BYTECODE_INTRINSIC_ID_ENUM)
 };

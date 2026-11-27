@@ -359,6 +359,9 @@ public:
     bool isSafeToRecurse();
     JSGenOptions options();
     uint64_t speculationFromString(const Identifier&);
+    // The structure flags the proxy trap intrinsics test (Structure.h stays out of the Swift module).
+    static uint32_t proxyGetAndSetTrapsValidationFlags();
+    static uint32_t proxyTrapsExceptGetAndSetValidationFlags();
     std::optional<uint32_t> parseIndex(const Identifier&);
     Identifier identifierFromASCII(const std::string&);
     char16_t singleCharacter(const Identifier&);

@@ -997,6 +997,8 @@ JSGenOptions BytecodeGeneratorContext::options()
 }
 
 uint64_t BytecodeGeneratorContext::speculationFromString(const Identifier& name) { return JSC::speculationFromString(name.string()); }
+uint32_t BytecodeGeneratorContext::proxyGetAndSetTrapsValidationFlags() { return Structure::s_hasNonConfigurableReadOnlyOrGetterSetterPropertiesBits; }
+uint32_t BytecodeGeneratorContext::proxyTrapsExceptGetAndSetValidationFlags() { return Structure::s_hasNonConfigurablePropertiesBits | Structure::s_didPreventExtensionsBits; }
 std::optional<uint32_t> BytecodeGeneratorContext::parseIndex(const Identifier& name) { return JSC::parseIndex(name); }
 
 Identifier BytecodeGeneratorContext::identifierFromASCII(const std::string& string) { return Identifier::fromString(state().vm(), String::fromLatin1(string.c_str())); }
