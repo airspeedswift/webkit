@@ -1138,7 +1138,7 @@ extension ASTBuilder {
             }
             return .functionCallDot(node)
         }
-        let firstArgument = call.arguments.listNode.map(argumentList)
+        let firstArgument = call.arguments.listNode.map { argumentList($0) }
         if !previousBaseWasSuper
             && isWellKnown(&facade, dot.identifier, .hasOwnProperty)
             && firstArgument.map({ arena[$0.expr].isResolveNode && $0.next == nil }) ?? false
