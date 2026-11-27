@@ -1476,7 +1476,8 @@ extension JSC.JSTextPosition {
 // MARK: Scopes, variables and TDZ (BytecodeGeneratorScopes.swift)
 
 extension BytecodeGenerator {
-    var labelScopeDepth: Int { labelScopes.count + Int(localScopeDepth) }
+    // C++'s labelScopeDepth(): one per control flow scope, local or finally (it asserts this equals the stack's size).
+    var labelScopeDepth: Int { Int(localScopeDepth) + Int(finallyDepth) }
     var localScopeDepth: UInt32 { localScopeDepthValue }
 }
 
