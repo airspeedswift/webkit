@@ -68,7 +68,22 @@ extension JPEGDecompressor {
         let offsets = planeOffsets
         let widths = planeWidths
         let usedCoefficients = blocksInMCU * 64
+        // decode_mcu_fast's inputs, read once: the sequential Huffman decoder without restarts, the one case in which
+        // an MCU can take the fast path.
+        let fastCapable = !arithmeticCode && !progressiveMode && restartInterval == 0
+        let membership = mcuMembership
+        let tableNumbers = scanTables
+        let dcTables = dcDerived
+        let acTables = acDerived
+        var entropy = loadFastEntropyState()
+        var entropyIsInLocals = false
+        // The flags only a decoder other than the fast one sets, read again after each run of it.
+        var insufficient = insufficientData
+        var unread = unreadMarker
         defer {
+            if entropyIsInLocals {
+                storeFastEntropyState(entropy)
+            }
             mcuBuffer = buffer
             planes = outputPlanes
         }
@@ -87,13 +102,36 @@ extension JPEGDecompressor {
                             blocks[i] = 0
                         }
                     }
-                    do {
-                        try decodeMCU(encoded, &buffer, mcuBufferOffsets)
-                    } catch .suspend {
-                        // Suspension forced; update state counters and exit
-                        mcuVerticalOffset = yOffset
-                        mcuCounter = mcuColumn
-                        throw .suspend
+                    // The fast Huffman decoder keeps the entropy state in `entropy` across the MCUs of the call: the class
+                    // holds it only while another decoder runs, and again when the call leaves.
+                    var decoded = false
+                    if fastCapable && !insufficient && unread == 0
+                        && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU
+                    {
+                        var coefficients = buffer.mutableSpan
+                        decoded = Self.decodeMCUFast(
+                            encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU, membership: membership,
+                            tableNumbers: tableNumbers, dcTables: dcTables, acTables: acTables, state: &entropy)
+                        entropyIsInLocals = entropyIsInLocals || decoded
+                    }
+                    if !decoded {
+                        if entropyIsInLocals {
+                            storeFastEntropyState(entropy)
+                            entropyIsInLocals = false
+                        }
+                        do {
+                            try decodeMCU(encoded, &buffer, mcuBufferOffsets)
+                        } catch .suspend {
+                            // Suspension forced; update state counters and exit
+                            mcuVerticalOffset = yOffset
+                            mcuCounter = mcuColumn
+                            throw .suspend
+                        }
+                        if fastCapable {
+                            entropy = loadFastEntropyState()
+                            insufficient = insufficientData
+                            unread = unreadMarker
+                        }
                     }
                     // Determine where data should go in output_buf and do the IDCT thing. We skip dummy
                     // blocks at the right and bottom edges (but blkn gets incremented past them!).

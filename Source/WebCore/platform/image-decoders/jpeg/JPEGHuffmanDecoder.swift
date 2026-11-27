@@ -351,18 +351,59 @@ extension JPEGDecompressor {
 
     /// decode_mcu_fast: false when the MCU reached a marker, in which case nothing but coefficients changed.
     func decodeMCUFast(_ encoded: Span<UInt8>, _ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) -> Bool {
-        let bytes = encoded
-        var reader = JPEGFastBitReader(cursor: position, buffer: getBuffer, bits: bitsLeft)
+        var state = loadFastEntropyState()
+        var coefficients = blocks.mutableSpan
+        guard
+            Self.decodeMCUFast(
+                encoded, &coefficients, blockOffsets, count: blocksInMCU, membership: mcuMembership,
+                tableNumbers: scanTables, dcTables: dcDerived, acTables: acDerived, state: &state)
+        else {
+            return false
+        }
+        storeFastEntropyState(state)
+        return true
+    }
+
+    /// The entropy state decode_mcu_fast reads and writes, as the class holds it.
+    @inline(always)
+    func loadFastEntropyState() -> JPEGFastEntropyState {
         var dc = InlineArray<4, Int32>(repeating: 0)
         for i in 0..<4 {
             dc[i] = lastDCValue[i]
         }
-        var coefficients = blocks.mutableSpan
-        let dcTables = dcDerived
-        let acTables = acDerived
-        let membership = mcuMembership
-        let tableNumbers = scanTables
-        for blkn in 0..<blocksInMCU {
+        return JPEGFastEntropyState(
+            reader: JPEGFastBitReader(cursor: position, buffer: getBuffer, bits: bitsLeft), dc: dc)
+    }
+
+    /// Writes `state` back to the class: after an MCU decoded (or several, when the caller keeps the state in a
+    /// local across them).
+    @inline(always)
+    func storeFastEntropyState(_ state: JPEGFastEntropyState) {
+        position = state.reader.cursor
+        getBuffer = state.reader.buffer
+        bitsLeft = state.reader.bits
+        for i in 0..<4 {
+            lastDCValue[i] = state.dc[i]
+        }
+    }
+
+    /// decode_mcu_fast over a state the caller holds in locals: false, with `state` unchanged, when the MCU reached a
+    /// marker.
+    static func decodeMCUFast(
+        _ encoded: Span<UInt8>,
+        _ coefficients: inout MutableSpan<Int16>,
+        _ blockOffsets: InlineArray<10, Int>,
+        count blockCount: Int,
+        membership: InlineArray<10, Int>,
+        tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>),
+        dcTables: [JPEGDerivedHuffmanTable],
+        acTables: [JPEGDerivedHuffmanTable],
+        state: inout JPEGFastEntropyState
+    ) -> Bool {
+        let bytes = encoded
+        var reader = state.reader
+        var dc = state.dc
+        for blkn in 0..<blockCount {
             let scanIndex = membership[blkn]
             let dcTable = dcTables[tableNumbers.dc[scanIndex]]
             let acTable = acTables[tableNumbers.ac[scanIndex]]
@@ -400,12 +441,7 @@ extension JPEGDecompressor {
         if reader.sawMarker {
             return false
         }
-        position = reader.cursor
-        getBuffer = reader.buffer
-        bitsLeft = reader.bits
-        for i in 0..<4 {
-            lastDCValue[i] = dc[i]
-        }
+        state = JPEGFastEntropyState(reader: reader, dc: dc)
         return true
     }
 
@@ -524,6 +560,12 @@ extension JPEGDecompressor {
             restartsToGo -= 1
         }
     }
+}
+
+/// The state decode_mcu_fast carries from one MCU to the next: the bit buffer and the DC predictions.
+struct JPEGFastEntropyState {
+    var reader: JPEGFastBitReader
+    var dc: InlineArray<4, Int32>
 }
 
 /// The bit buffer of decode_mcu_fast over the bytes received so far: FILL_BIT_BUFFER_FAST with GET_BYTE, and
