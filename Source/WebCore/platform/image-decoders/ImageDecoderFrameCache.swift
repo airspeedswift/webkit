@@ -43,7 +43,9 @@ struct ImageDecoderFrameStore: ~Copyable {
     /// ImageBackingStore::create(size, premultiplyAlpha).
     init?(size: PixelSize, premultiplyAlpha: Bool) {
         let owner = WebCore.ImageBackingStorePixelOwner.create(
-            WebCore.IntSize(size.width, size.height), premultiplyAlpha)
+            WebCore.IntSize(size.width, size.height),
+            premultiplyAlpha
+        )
         guard owner.store() != nil else {
             return nil
         }
@@ -96,9 +98,13 @@ struct ImageDecoderFrame: ~Copyable {
 
     var info: ImageDecoderCachedFrameInfo {
         var info = ImageDecoderCachedFrameInfo(
-            status: decodingStatus, disposalMethod: disposalMethod,
-            hasAlpha: hasAlphaOrNoMetadata, hasBackingStore: false,
-            storeSize: PixelSize(width: 0, height: 0), rect: PixelRect(x: 0, y: 0, width: 0, height: 0))
+            status: decodingStatus,
+            disposalMethod: disposalMethod,
+            hasAlpha: hasAlphaOrNoMetadata,
+            hasBackingStore: false,
+            storeSize: PixelSize(width: 0, height: 0),
+            rect: PixelRect(x: 0, y: 0, width: 0, height: 0)
+        )
         switch store {
         case .some(let store):
             info.hasBackingStore = true
@@ -309,8 +315,12 @@ struct ImageDecoderFrameCache: ~Copyable {
     /// Sets frame `index` from a frame of another decoder whose backing store,
     /// if it has one, is `store`.
     mutating func setFrame(
-        _ index: Int, status: FrameStatus, disposalMethod: FrameDisposalMethod, duration: Double,
-        hasAlpha: Bool, store: consuming ImageDecoderFrameStore?
+        _ index: Int,
+        status: FrameStatus,
+        disposalMethod: FrameDisposalMethod,
+        duration: Double,
+        hasAlpha: Bool,
+        store: consuming ImageDecoderFrameStore?
     ) {
         frames[index].decodingStatus = status
         frames[index].disposalMethod = disposalMethod
@@ -327,7 +337,8 @@ struct ImageDecoderFrameCache: ~Copyable {
     /// Runs `body` on the pixels of frame `index`, which must have a backing
     /// store.
     mutating func withPixels<Result>(
-        _ index: Int, _ body: (inout MutableSpan<UInt32>) -> Result
+        _ index: Int,
+        _ body: (inout MutableSpan<UInt32>) -> Result
     ) -> Result {
         // In place: moving the store out and back runs the C++ owner's move
         // constructor and destructor twice.

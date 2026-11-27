@@ -35,9 +35,9 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 /// the data received so far, and each frame is decoded by an incremental
 /// decoder of its own.
 final class WEBPImageDecoderState {
-    private static let repetitionCountOnce: Int32 = 1  // WebCore::RepetitionCountOnce
-    private static let repetitionCountInfinite: Int32 = -1  // WebCore::RepetitionCountInfinite
-    private static let webpHeaderSize = 30  // RIFF_HEADER_SIZE + CHUNK_HEADER_SIZE + VP8_FRAME_HEADER_SIZE
+    private static let repetitionCountOnce: Int32 = 1 // WebCore::RepetitionCountOnce
+    private static let repetitionCountInfinite: Int32 = -1 // WebCore::RepetitionCountInfinite
+    private static let webpHeaderSize = 30 // RIFF_HEADER_SIZE + CHUNK_HEADER_SIZE + VP8_FRAME_HEADER_SIZE
 
     private var repetitionCount: Int32 = 0
     private(set) var frameCount = 0
@@ -54,7 +54,7 @@ final class WEBPImageDecoderState {
         headerParsed = true
 
         if data.count < Self.webpHeaderSize {
-            return  // Await VP8X header so WebPDemuxPartial succeeds.
+            return // Await VP8X header so WebPDemuxPartial succeeds.
         }
 
         guard let demuxer = WebPDemuxer(partialData: data) else {
@@ -64,7 +64,7 @@ final class WEBPImageDecoderState {
 
         frameCount = demuxer.frameCount
         if frameCount == 0 {
-            return  // Wait until the encoded image frame data arrives.
+            return // Wait until the encoded image frame data arrives.
         }
 
         let size = WebCore.ImageDecoderSize(
@@ -82,7 +82,7 @@ final class WEBPImageDecoderState {
             // the global animation (ANIM) properties have been read since
             // an ANIM chunk must precede the ANMF frame chunks.
             repetitionCount = Int32(truncatingIfNeeded: demuxer.loopCount)
-            assert(repetitionCount == repetitionCount & 0xffff)  // Loop count is always <= 16 bits.
+            assert(repetitionCount == repetitionCount & 0xffff) // Loop count is always <= 16 bits.
             if repetitionCount == 0 {
                 repetitionCount = Self.repetitionCountInfinite
             }
@@ -293,8 +293,11 @@ final class WEBPImageDecoderState {
                 // Words of R, G, B, A in memory order: A << 24 | B << 16 | G << 8 | R.
                 let raw = bytes.load(fromByteOffset: 4 * x, as: SIMD4<UInt32>.self)
                 let words = SIMD4<UInt32>(
-                    UInt32(littleEndian: raw[0]), UInt32(littleEndian: raw[1]),
-                    UInt32(littleEndian: raw[2]), UInt32(littleEndian: raw[3]))
+                    UInt32(littleEndian: raw[0]),
+                    UInt32(littleEndian: raw[1]),
+                    UInt32(littleEndian: raw[2]),
+                    UInt32(littleEndian: raw[3])
+                )
                 if alwaysPlain || all((words &>> 24) .== 255) {
                     let packed = (words & 0xFF00_FF00) | ((words & 0xFF) &<< 16) | ((words &>> 16) & 0xFF)
                     destinationBytes.storeBytes(of: packed, toByteOffset: 4 * (start + x), as: SIMD4<UInt32>.self)

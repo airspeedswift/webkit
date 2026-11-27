@@ -32,7 +32,7 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 // MARK: - The decoder
 
-let repetitionCountNone: Int32 = 0  // WebCore::RepetitionCountNone
+let repetitionCountNone: Int32 = 0 // WebCore::RepetitionCountNone
 
 /// An image decoder: the frame cache and the format's decoder, behind the
 /// lock that every query takes. SwiftImageDecoder holds one and the encoded
@@ -52,7 +52,10 @@ final class ImageDecoderCore: Sendable {
         case .ICO:
             reader = .ico(
                 ICOImageDecoderState(
-                    premultiplyAlpha: premultiplyAlpha, ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
+                    premultiplyAlpha: premultiplyAlpha,
+                    ignoreGammaAndColorProfile: ignoreGammaAndColorProfile
+                )
+            )
         case .BMP:
             reader = .bmp(BMPImageDecoderState(premultiplyAlpha: premultiplyAlpha))
         case .PNG:
@@ -74,8 +77,11 @@ final class ImageDecoderCore: Sendable {
         }
         state = Mutex(
             DecoderState(
-                frames: ImageDecoderFrameCache(premultiplyAlpha: premultiplyAlpha), reader: reader,
-                ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
+                frames: ImageDecoderFrameCache(premultiplyAlpha: premultiplyAlpha),
+                reader: reader,
+                ignoreGammaAndColorProfile: ignoreGammaAndColorProfile
+            )
+        )
     }
 }
 
@@ -395,8 +401,8 @@ extension Array where Element == UInt8 {
 extension WebCore.ImageDecoderFormat {
     /// The format whose signature `contents` starts with.
     init?(signature contents: Span<UInt8>) {
-        if contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x37, 0x61])  // "GIF87a"
-            || contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])  // "GIF89a"
+        if contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) // "GIF87a"
+            || contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]) // "GIF89a"
         {
             self = .GIF
         } else if contents.hasPrefix([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
@@ -405,15 +411,15 @@ extension WebCore.ImageDecoderFormat {
             self = .ICO
         } else if contents.hasPrefix([0xFF, 0xD8, 0xFF]) {
             self = .JPEG
-        } else if contents.hasPrefix([0x42, 0x4D]) {  // "BM"
+        } else if contents.hasPrefix([0x42, 0x4D]) { // "BM"
             self = .BMP
-        } else if contents.hasPrefix([0x52, 0x49, 0x46, 0x46])  // "RIFF"
-            && contents.extracting(droppingFirst: 8).hasPrefix([0x57, 0x45, 0x42, 0x50, 0x56, 0x50])  // "WEBPVP"
+        } else if contents.hasPrefix([0x52, 0x49, 0x46, 0x46]) // "RIFF"
+            && contents.extracting(droppingFirst: 8).hasPrefix([0x57, 0x45, 0x42, 0x50, 0x56, 0x50]) // "WEBPVP"
         {
             self = .WebP
         } else if Self.sniffsAVIF(contents) {
             self = .AVIF
-        } else if contents.hasPrefix([0xFF, 0x0A])  // A JPEG XL codestream
+        } else if contents.hasPrefix([0xFF, 0x0A]) // A JPEG XL codestream
             // A JPEG XL container: "\0\0\0\x0CJXL \r\n\x87\n"
             || contents.hasPrefix([0x00, 0x00, 0x00, 0x0C, 0x4A, 0x58, 0x4C, 0x20, 0x0D, 0x0A, 0x87, 0x0A])
         {
@@ -426,7 +432,7 @@ extension WebCore.ImageDecoderFormat {
     /// The AVIF "ftyp" sniff, which the C++ tested only under USE(AVIF).
     private static func sniffsAVIF(_ contents: Span<UInt8>) -> Bool {
         #if USE_AVIF
-        return contents.extracting(droppingFirst: 4).hasPrefix([0x66, 0x74, 0x79, 0x70])  // "ftyp"
+        return contents.extracting(droppingFirst: 4).hasPrefix([0x66, 0x74, 0x79, 0x70]) // "ftyp"
         #else
         return false
         #endif
@@ -574,7 +580,9 @@ func imageDecoderFrameOrientation(_ core: ImageDecoderCore, _ index: UInt) -> UI
 /// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
 @_expose(Cxx)
 func imageDecoderFrameBackingStore(
-    _ core: ImageDecoderCore, _ index: UInt, _ data: WTF.SpanUInt8
+    _ core: ImageDecoderCore,
+    _ index: UInt,
+    _ data: WTF.SpanUInt8
 ) -> WebCore.ImageBackingStore? {
     let bytes = unsafe Span<UInt8>(_unsafeCxxSpan: data)
     return core.state.withLock { $0.frameBackingStore(at: Int(clamping: index), bytes) }
