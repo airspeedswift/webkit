@@ -2177,26 +2177,26 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
+        // The argument stays live up to the result's move, so the final destination is a register above it.
+        let arg: RegisterID
         let value: RegisterID
         if !node.delegate {
-            let arg: RegisterID
             if let argument = node.argument {
                 arg = required(emitNode(argument, in: &context))
             } else {
                 arg = required(emitLoadUndefined(nil, in: &context))
             }
             registers.ref(arg)
-            defer { registers.deref(arg) }
             value = emitYield(arg, in: &context)
         } else {
             guard let argument = node.argument else {
                 preconditionFailure("yield* has an argument")
             }
-            let arg = required(emitNode(argument, in: &context))
+            arg = required(emitNode(argument, in: &context))
             registers.ref(arg)
-            defer { registers.deref(arg) }
             value = emitDelegateYield(arg, node.exceptionData, in: &context)
         }
+        defer { registers.deref(arg) }
         registers.ref(value)
         defer { registers.deref(value) }
         if dst == ignoredResult {
