@@ -111,6 +111,9 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     static var dontBuildStrings: LexerFlags { [] }
 
     var arena = ASTArena()
+
+    /// The arena, moved out when the parse ends and the parsed root takes it.
+    consuming func takeArena() -> ASTArena { arena }
     private(set) var codeFeatures: JSC.CodeFeatures = 0
     private(set) var evalCount: Int32 = 0
     private var binaryOperandStack: [BinaryOperand] = []
