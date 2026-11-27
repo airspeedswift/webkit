@@ -60,7 +60,9 @@ extension CallArguments {
         // Do not initialize index 0. The temporaries fill the slots from the last one down, so the first allocated
         // is the highest index.
         // One more for the alignment register below.
-        var slots: [RegisterID] = []
+        // A buffer an earlier, released CallArguments of this generator left, so a call allocates nothing once the
+        // generator has seen a call as wide.
+        var slots = generator.callArgumentsBuffers.popLast() ?? []
         slots.reserveCapacity(argvSize)
         generator.newTemporaries(argvSize - 1, in: &context) { slots.append($0) }
         slots.reverse()
@@ -85,7 +87,9 @@ extension CallArguments {
         for register in allocatedRegisters {
             generator.registers.deref(register)
         }
-        allocatedRegisters.removeAll()
+        allocatedRegisters.removeAll(keepingCapacity: true)
+        generator.callArgumentsBuffers.append(allocatedRegisters)
+        allocatedRegisters = []
     }
 }
 

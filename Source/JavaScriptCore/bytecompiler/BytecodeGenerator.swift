@@ -849,6 +849,9 @@ struct BytecodeGenerator: ~Copyable {
 
     var optionalChainTargetStack: [Label] = []
 
+    // Empty register buffers released CallArguments return, for the next CallArguments to reuse (one per nesting level).
+    var callArgumentsBuffers: [[RegisterID]] = []
+
     var nextConstantOffset: Int32 = 0
 
     // Constant pool
