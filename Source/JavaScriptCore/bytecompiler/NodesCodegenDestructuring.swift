@@ -282,7 +282,7 @@ extension BytecodeGenerator {
                 if arena[defaultValue].isConstant {
                     continue
                 }
-                if case .resolve = arena[defaultValue].kind, !getFromScopeCanThrow(defaultValue, in: &context) {
+                if case .resolve(let resolve) = arena[defaultValue].kind, !getFromScopeCanThrow(resolve, in: &context) {
                     continue
                 }
                 bindValueOrDefaultValueCanThrow = true
@@ -397,7 +397,7 @@ extension BytecodeGenerator {
 
             case .restElement:
                 let array = emitNewArray(
-                    newTemporary(in: &context), nil, length: 0, recommendedIndexingType: GeneratorContext.ArrayWithUndecided,
+                    newTemporary(in: &context), nil, length: 0, recommendedIndexingType: JSC.ArrayWithUndecided,
                     in: &context)
                 registers.ref(array)
                 defer { registers.deref(array) }
@@ -628,7 +628,7 @@ extension BytecodeGenerator {
                         newTemporary(in: &context), copyDataProperties, .noExpectedFunction, &callArguments,
                         divot: object.exceptionData.divot, divotStart: object.exceptionData.divotStart,
                         divotEnd: object.exceptionData.divotEnd, .no, in: &context)
-                    args = callArguments
+                    args = consume callArguments
 
                     if let targetBaseAndPropertyName, let element = assignmentElement(target.pattern) {
                         bindValueWithEmittedNodes(element, targetBaseAndPropertyName, newObjectRegister, in: &context)
@@ -747,7 +747,7 @@ extension BytecodeGenerator {
     ) {
         switch arena[element.assignmentTarget].kind {
         case .dotAccessor(let node):
-            _ = emitPutProperty(node, base: pair.base, value: value, thisValue: nil, in: &context)
+            _ = emitPutProperty(node, at: node.exceptionData.divot, base: pair.base, value: value, in: &context)
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
         case .bracketAccessor(let node):
             if arena[node.base].isSuperNode {
@@ -813,7 +813,7 @@ extension BytecodeGenerator {
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context))
             defer { registers.deref(base) }
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
-            _ = emitPutProperty(lhs, base: base, value: value, thisValue: nil, in: &context)
+            _ = emitPutProperty(lhs, at: lhs.exceptionData.divot, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
         case .bracketAccessor(let lhs):
             let base = requireOperand(
