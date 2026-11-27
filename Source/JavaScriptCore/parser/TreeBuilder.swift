@@ -43,7 +43,7 @@ extension JSC.JSParseIdentifier {
 }
 
 /// What a function declaration or expression produces: its name, body node, parameter count, length and source range.
-struct FunctionInfo<Builder: TreeBuilder> {
+struct FunctionInfo<Builder: TreeBuilder & ~Copyable> {
     var name = JSC.JSParseIdentifier()
     var body = Builder.Node.null
     var parameterCount: UInt32 = 0
@@ -57,7 +57,7 @@ typealias ClassInfo = JSC.JSParseClassInfo
 
 // What the grammar builds with: the tree builder members the parser calls. The integer types of an offset or a
 // count follow ASTBuilder's, and the facade checks each node's class when a member receives it.
-protocol TreeBuilder {
+protocol TreeBuilder: ~Copyable {
     associatedtype Node: TreeHandle
     associatedtype Property: TreeHandle
     associatedtype BinaryOperand: BitwiseCopyable
