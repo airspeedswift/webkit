@@ -65,7 +65,8 @@ extension BytecodeGenerator {
 
     mutating func isArgumentNumber(_ identifier: JSC.Identifier, _ argumentNumber: Int32, in context: inout GeneratorContext) -> Bool {
         guard let registerID = variable(identifier, in: &context).local else { return false }
-        return registerID.virtualRegister.offset() == JSC.CallFrame.argumentOffset(argumentNumber)
+        // CallFrame::argumentOffset(n) is the offset of argument n + 1 counting `this`.
+        return registerID.virtualRegister.offset() == JSC.virtualRegisterForArgumentIncludingThis(argumentNumber + 1, 0).offset()
     }
 
     mutating func variable(
@@ -537,7 +538,7 @@ extension BytecodeGenerator {
     // This should be called only with PrivateNames available.
     func getPrivateTraits(_ name: JSC.Identifier, in context: inout GeneratorContext) -> JSC.PrivateNameEntry {
         for names in privateNamesStack.reversed() {
-            if let entry = context.privateNamesFind(names, name) {
+            if let entry = Optional(fromCxx: context.privateNamesFind(names, name)) {
                 return entry
             }
         }
@@ -604,7 +605,7 @@ extension BytecodeGenerator {
             context.environmentMarkAllVariablesAsCaptured(environment.index)
         }
 
-        let symbolTableScopeType: JSC.SymbolTable.ScopeType
+        let symbolTableScopeType: JSC.JSGenScopeType
         switch scopeType {
         case .catchScope:
             symbolTableScopeType = .CatchScope
@@ -738,7 +739,7 @@ extension BytecodeGenerator {
         let symbolTableIndex = constantSymbolTable?.virtualRegister.offset() ?? 0
         for function in functionStack {
             let name = context.functionMetadataName(function.index)
-            guard let bits = context.environmentFind(environment.index, name) else { preconditionFailure("a block function is declared") }
+            guard let bits = Optional(fromCxx: context.environmentFind(environment.index, name)) else { preconditionFailure("a block function is declared") }
             precondition(VariableEnvironmentEntryBits(rawValue: bits).contains(.isFunction))
             // We purposefully don't hold the symbol table lock around this loop because emitNewFunctionExpressionCommon may GC.
             let entry = context.symbolTableGet(symbolTable, name)
@@ -888,7 +889,7 @@ extension BytecodeGenerator {
             // FIXME: only do this if there is an eval() within a nested scope --- otherwise it isn't needed.
             // https://bugs.webkit.org/show_bug.cgi?id=206663
 
-            guard let privateName = context.environmentPrivateNameFind(environment.index, identifier) else { continue }
+            guard let privateName = Optional(fromCxx: context.environmentPrivateNameFind(environment.index, identifier)) else { continue }
             context.symbolTableAddPrivateName(symbolTable, identifier, privateName)
         }
         return hasCapturedVariables
@@ -1081,7 +1082,7 @@ extension BytecodeGenerator {
                 identifiers.append(context.snapshotName(index))
             }
             for identifier in identifiers where excludedNames.insert(key(of: identifier)).inserted {
-                guard let entry = context.privateNamesFind(names, identifier) else { preconditionFailure("a snapshot name is present") }
+                guard let entry = Optional(fromCxx: context.privateNamesFind(names, identifier)) else { preconditionFailure("a snapshot name is present") }
                 context.privateNamesAdd(result, identifier, entry)
                 size += 1
             }
@@ -1693,7 +1694,7 @@ extension BytecodeGenerator {
 
             // FIXME: Emit to_this only when Generator uses it.
             // https://bugs.webkit.org/show_bug.cgi?id=151586
-            emitToThis(in: &context)
+            emitToThis(thisRegister, in: &context)
 
         case .AsyncArrowFunctionMode, .AsyncMethodMode, .AsyncFunctionMode:
             assert(!isConstructor)
@@ -1718,7 +1719,7 @@ extension BytecodeGenerator {
                 }
             }
             if willEmitToThis {
-                emitToThis(in: &context)
+                emitToThis(thisRegister, in: &context)
             }
 
             if !isAsyncFunctionWithoutAwait, let generatorRegister, let promiseRegister {
@@ -1774,7 +1775,7 @@ extension BytecodeGenerator {
                 switch constructorKind {
                 case .None:
                     if shouldEmitToThis() {
-                        emitToThis(in: &context)
+                        emitToThis(thisRegister, in: &context)
                     }
                 default:
                     preconditionFailure("a non-constructor has no constructor kind")
@@ -2110,7 +2111,7 @@ extension BytecodeGenerator {
 
         for function in arena.functionStack(scopeNode.functionStack) {
             let functionName = context.functionMetadataName(function.index)
-            guard let found = context.environmentFind(lexicalVariables.index, functionName) else {
+            guard let found = Optional(fromCxx: context.environmentFind(lexicalVariables.index, functionName)) else {
                 preconditionFailure("a module's function is lexically declared")
             }
             let bits = VariableEnvironmentEntryBits(rawValue: found)

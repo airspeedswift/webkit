@@ -82,6 +82,9 @@ struct BytecodeOffsetRemap {
     int deltaPast;
 };
 
+// SymbolTable::ScopeType: SymbolTable is a cell class, which stays out of the Swift module (the .cpp checks the values).
+enum class JSGenScopeType : uint8_t { VarScope, GlobalLexicalScope, LexicalScope, CatchScope, CatchScopeWithSimpleParameter, FunctionNameScope };
+
 // The cell-class constants the codegen needs (H6), so that Swift does not import the cell classes.
 enum class JSGenInternalField : uint8_t {
     GeneratorState, GeneratorNext, GeneratorThis, GeneratorFrame,
@@ -264,13 +267,13 @@ public:
     void finishStringJumpTable(unsigned table, int32_t defaultOffset);
 
     // Symbol tables (G5); the C++ locks as BytecodeGenerator does (NoLockingNecessary: no other thread sees them yet).
-    JSGenSymbolTable createSymbolTable(SymbolTable::ScopeType);
+    JSGenSymbolTable createSymbolTable(JSGenScopeType);
     JSGenSymbolTable cloneScopePart(JSGenSymbolTable);
     void setUsesSloppyEval(JSGenSymbolTable, bool);
     void symbolTableAdd(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
     void symbolTableSet(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
     SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, const Identifier&);
-    SymbolTable::ScopeType symbolTableScopeType(JSGenSymbolTable);
+    JSGenScopeType symbolTableScopeType(JSGenSymbolTable);
     ScopeOffset takeNextScopeOffset(JSGenSymbolTable);
     void symbolTableAddPrivateName(JSGenSymbolTable, const Identifier&, PrivateNameEntry);
     // The table's names in its own (WTF hash) order, then read by index.

@@ -409,11 +409,20 @@ void BytecodeGeneratorContext::finishStringJumpTable(unsigned table, int32_t def
     }
 }
 
-JSGenSymbolTable BytecodeGeneratorContext::createSymbolTable(SymbolTable::ScopeType type)
+#define JSC_CHECK_SCOPE_TYPE(name) static_assert(static_cast<unsigned>(JSGenScopeType::name) == static_cast<unsigned>(SymbolTable::name));
+JSC_CHECK_SCOPE_TYPE(VarScope)
+JSC_CHECK_SCOPE_TYPE(GlobalLexicalScope)
+JSC_CHECK_SCOPE_TYPE(LexicalScope)
+JSC_CHECK_SCOPE_TYPE(CatchScope)
+JSC_CHECK_SCOPE_TYPE(CatchScopeWithSimpleParameter)
+JSC_CHECK_SCOPE_TYPE(FunctionNameScope)
+#undef JSC_CHECK_SCOPE_TYPE
+
+JSGenSymbolTable BytecodeGeneratorContext::createSymbolTable(JSGenScopeType type)
 {
     auto& s = state();
     auto* table = SymbolTable::create(s.vm());
-    table->setScopeType(type);
+    table->setScopeType(static_cast<SymbolTable::ScopeType>(type));
     s.m_symbolTables.append(table);
     return { static_cast<uint32_t>(s.m_symbolTables.size() - 1) };
 }
@@ -429,7 +438,7 @@ void BytecodeGeneratorContext::setUsesSloppyEval(JSGenSymbolTable table, bool va
 void BytecodeGeneratorContext::symbolTableAdd(JSGenSymbolTable table, const Identifier& name, SymbolTableEntry entry) { state().symbolTable(table).add(NoLockingNecessary, name.impl(), WTF::move(entry)); }
 void BytecodeGeneratorContext::symbolTableSet(JSGenSymbolTable table, const Identifier& name, SymbolTableEntry entry) { state().symbolTable(table).set(NoLockingNecessary, name.impl(), WTF::move(entry)); }
 SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, const Identifier& name) { return state().symbolTable(table).get(NoLockingNecessary, name.impl()); }
-SymbolTable::ScopeType BytecodeGeneratorContext::symbolTableScopeType(JSGenSymbolTable table) { return state().symbolTable(table).scopeType(); }
+JSGenScopeType BytecodeGeneratorContext::symbolTableScopeType(JSGenSymbolTable table) { return static_cast<JSGenScopeType>(state().symbolTable(table).scopeType()); }
 ScopeOffset BytecodeGeneratorContext::takeNextScopeOffset(JSGenSymbolTable table) { return state().symbolTable(table).takeNextScopeOffset(NoLockingNecessary); }
 void BytecodeGeneratorContext::symbolTableAddPrivateName(JSGenSymbolTable table, const Identifier& name, PrivateNameEntry entry) { state().symbolTable(table).addPrivateName(name.impl(), entry); }
 
