@@ -1831,7 +1831,7 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         // dst is allowed to alias value (emitDelegateYield's async path reuses one temporary for both):
         // value is read into the call's argument register below before dst is written by OpAsyncIteratorNext::emit.
-        let nextArguments = CallArguments(&self, nil, additionalArguments: value == nil ? 0 : 1, in: &context)
+        var nextArguments = CallArguments(&self, nil, additionalArguments: value == nil ? 0 : 1, in: &context)
         defer { nextArguments.release(in: &self) }
         move(nextArguments.thisRegister, iterator, in: &context)
         if let value {
