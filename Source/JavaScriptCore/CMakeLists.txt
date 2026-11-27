@@ -1935,6 +1935,8 @@ set(_jsc_swift_sources
     parser/ParserTypes.swift
     parser/SyntaxChecker.swift
     parser/TreeBuilder.swift
+    parser/ASTExpressionNodes.swift
+    parser/ASTArena.swift
 
     runtime/JSBigIntDigits.swift
     runtime/JSBigIntDigitsAddSub.swift

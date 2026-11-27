@@ -1,0 +1,301 @@
+// Copyright (C) 1999-2000 Harri Porten (porten@kde.org)
+// Copyright (C) 2001 Peter Kelly (pmk@post.com)
+// Copyright (C) 2003-2025 Apple Inc. All rights reserved.
+// Copyright (C) 2007 Cameron Zwarich (cwzwarich@uwaterloo.ca)
+// Copyright (C) 2007 Maks Orlovich
+// Copyright (C) 2007 Eric Seidel <eric@webkit.org>
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+//
+// This library is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Library General Public
+// License as published by the Free Software Foundation; either
+// version 2 of the License, or (at your option) any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Library General Public License for more details.
+//
+// You should have received a copy of the GNU Library General Public License
+// along with this library; see the file COPYING.LIB.  If not, write to
+// the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor,
+// Boston, MA 02110-1301, USA.
+
+internal import JSCSwiftBoundary
+
+// The nodes of one parse. Every node is a value in its family's buffer and refers to other nodes by index, so a node
+// cannot outlive the parse or be read as another family's node, and the tree is freed buffer by buffer, without a
+// walk, however deep it is. A child that the C++ node may hold as a null pointer is an optional index.
+
+/// A node index: the position of the node in its family's buffer.
+protocol ASTNodeID: Hashable, Sendable {
+    init(index: UInt32)
+    var index: UInt32 { get }
+}
+
+/// An `ExpressionNode`.
+struct ExprID: ASTNodeID {
+    let index: UInt32
+}
+
+/// A `StatementNode`.
+struct StmtID: ASTNodeID {
+    let index: UInt32
+}
+
+/// A `DestructuringPatternNode`.
+struct PatternID: ASTNodeID {
+    let index: UInt32
+}
+
+/// A `SourceElements` list.
+struct SourceElementsID: ASTNodeID {
+    let index: UInt32
+}
+
+/// A `PropertyNode`: a property of an object literal or an element of a class.
+struct ClassElementID: ASTNodeID {
+    let index: UInt32
+}
+
+/// A `ModuleNameNode`, `ImportSpecifierNode` or `ExportSpecifierNode`.
+struct ModuleItemID: ASTNodeID {
+    let index: UInt32
+}
+
+/// An `ElementNode`: one element of an array literal and the elisions before it.
+struct ElementID: ASTNodeID {
+    let index: UInt32
+}
+
+/// A cell of a `TemplateStringListNode` or a `TemplateExpressionListNode`.
+struct ExpressionListID: ASTNodeID {
+    let index: UInt32
+}
+
+/// A `FunctionMetadataNode`, which stays in C++: its index in the parsed root's function metadata table
+/// (`ParsedRootStorage::functionMetadata`).
+struct FunctionMetadataHandle: Hashable, Sendable {
+    let index: UInt32
+}
+
+/// A `VariableEnvironment` a node holds: its index in the parsed root's environment table
+/// (`ParsedRootStorage::environment`).
+struct VariableEnvironmentHandle: Hashable, Sendable {
+    let index: UInt32
+}
+
+/// What every node holds: where it starts and ends in the source.
+protocol ASTNode {
+    var position: JSC.JSTextPosition { get set }
+    var endOffset: Int32 { get set }
+    var needsDebugHook: Bool { get set }
+}
+
+extension ASTNode {
+    var startOffset: Int32 {
+        get { position.offset }
+        set { position.offset = newValue }
+    }
+
+    mutating func setNeedsDebugHook() { needsDebugHook = true }
+}
+
+extension JSC.JSTextPosition {
+    init(_ location: JSC.JSTokenLocation) {
+        self.init(Int32(bitPattern: location.startOffset))
+    }
+}
+
+/// Where a node that can throw reports the exception: the divot and the range around it.
+struct ThrowableExpressionData {
+    private(set) var divot = JSC.JSTextPosition()
+    private(set) var divotStart = JSC.JSTextPosition()
+    private(set) var divotEnd = JSC.JSTextPosition()
+
+    init() {}
+
+    init(divot: JSC.JSTextPosition, divotStart: JSC.JSTextPosition, divotEnd: JSC.JSTextPosition) {
+        self.divot = divot
+        self.divotStart = divotStart
+        self.divotEnd = divotEnd
+        checkConsistency()
+    }
+
+    mutating func setExceptionSourceCode(
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition
+    ) {
+        self.divot = divot
+        self.divotStart = divotStart
+        self.divotEnd = divotEnd
+        checkConsistency()
+    }
+
+    func checkConsistency() {
+        assert(divot.offset >= divotStart.offset)
+        assert(divotEnd.offset >= divot.offset)
+    }
+}
+
+/// A node with a lexical scope: its lexically declared variables and the functions declared in it.
+struct VariableEnvironmentNode {
+    var lexicalVariables: VariableEnvironmentHandle
+    var functionStack: [FunctionMetadataHandle] = []
+}
+
+enum AssignmentContext: UInt8 {
+    case declarationStatement
+    case constDeclarationStatement
+    case usingDeclarationStatement
+    case awaitUsingDeclarationStatement
+    case assignmentExpression
+}
+
+/// The nodes of one family, in the order they were made.
+struct ASTNodeBuffer<ID: ASTNodeID, Node> {
+    private var nodes: [Node] = []
+
+    var count: Int { nodes.count }
+
+    mutating func append(_ node: Node) -> ID {
+        let id = ID(index: UInt32(nodes.count))
+        nodes.append(node)
+        return id
+    }
+
+    subscript(id: ID) -> Node {
+        @inline(always)
+        get { nodes[Int(id.index)] }
+    }
+
+    @inline(always)
+    mutating func modify<Result>(_ id: ID, _ body: (inout Node) throws -> Result) rethrows -> Result {
+        try body(&nodes[Int(id.index)])
+    }
+}
+
+/// Every node of one parse.
+///
+/// The parse makes it, the bytecode generator reads it, and it is freed when the parsed root
+/// is released.
+struct ASTArena: ~Copyable {
+    private(set) var expressions = ASTNodeBuffer<ExprID, ExpressionNode>()
+    private(set) var statements = ASTNodeBuffer<StmtID, StatementNode>()
+    private(set) var patterns = ASTNodeBuffer<PatternID, DestructuringPatternNode>()
+    private(set) var sourceElements = ASTNodeBuffer<SourceElementsID, SourceElements>()
+    private(set) var classElements = ASTNodeBuffer<ClassElementID, PropertyNode>()
+    private(set) var moduleItems = ASTNodeBuffer<ModuleItemID, ModuleItemNode>()
+    private(set) var elements = ASTNodeBuffer<ElementID, ElementNode>()
+    private(set) var expressionLists = ASTNodeBuffer<ExpressionListID, ExpressionListNode>()
+    /// The lists statement nodes hold that are not nodes themselves: case clauses, parameters, specifier lists.
+    var statementLists = StatementListBuffers()
+
+    init() {}
+
+    // MARK: Expressions
+
+    mutating func make(_ node: ExpressionNode) -> ExprID { expressions.append(node) }
+    subscript(id: ExprID) -> ExpressionNode {
+        @inline(always)
+        get { expressions[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ExprID, _ body: (inout ExpressionNode) throws -> Result) rethrows -> Result {
+        try expressions.modify(id, body)
+    }
+
+    // MARK: Statements
+
+    mutating func make(_ node: StatementNode) -> StmtID { statements.append(node) }
+    subscript(id: StmtID) -> StatementNode {
+        @inline(always)
+        get { statements[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: StmtID, _ body: (inout StatementNode) throws -> Result) rethrows -> Result {
+        try statements.modify(id, body)
+    }
+
+    // MARK: Patterns
+
+    mutating func make(_ node: DestructuringPatternNode) -> PatternID { patterns.append(node) }
+    subscript(id: PatternID) -> DestructuringPatternNode {
+        @inline(always)
+        get { patterns[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(
+        _ id: PatternID,
+        _ body: (inout DestructuringPatternNode) throws -> Result
+    ) rethrows -> Result {
+        try patterns.modify(id, body)
+    }
+
+    // MARK: Source elements
+
+    mutating func make(_ node: SourceElements) -> SourceElementsID { sourceElements.append(node) }
+    subscript(id: SourceElementsID) -> SourceElements {
+        @inline(always)
+        get { sourceElements[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(
+        _ id: SourceElementsID,
+        _ body: (inout SourceElements) throws -> Result
+    ) rethrows -> Result {
+        try sourceElements.modify(id, body)
+    }
+
+    // MARK: Properties and class elements
+
+    mutating func make(_ node: PropertyNode) -> ClassElementID { classElements.append(node) }
+    subscript(id: ClassElementID) -> PropertyNode {
+        @inline(always)
+        get { classElements[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ClassElementID, _ body: (inout PropertyNode) throws -> Result) rethrows -> Result {
+        try classElements.modify(id, body)
+    }
+
+    // MARK: Module items
+
+    mutating func make(_ node: ModuleItemNode) -> ModuleItemID { moduleItems.append(node) }
+    subscript(id: ModuleItemID) -> ModuleItemNode {
+        @inline(always)
+        get { moduleItems[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ModuleItemID, _ body: (inout ModuleItemNode) throws -> Result) rethrows -> Result {
+        try moduleItems.modify(id, body)
+    }
+
+    // MARK: Array elements
+
+    mutating func make(_ node: ElementNode) -> ElementID { elements.append(node) }
+    subscript(id: ElementID) -> ElementNode {
+        @inline(always)
+        get { elements[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ElementID, _ body: (inout ElementNode) throws -> Result) rethrows -> Result {
+        try elements.modify(id, body)
+    }
+
+    // MARK: Template lists
+
+    mutating func make(_ node: ExpressionListNode) -> ExpressionListID { expressionLists.append(node) }
+    subscript(id: ExpressionListID) -> ExpressionListNode {
+        @inline(always)
+        get { expressionLists[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(
+        _ id: ExpressionListID,
+        _ body: (inout ExpressionListNode) throws -> Result
+    ) rethrows -> Result {
+        try expressionLists.modify(id, body)
+    }
+}
