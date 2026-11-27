@@ -744,7 +744,7 @@ extension BytecodeGenerator {
             // We purposefully don't hold the symbol table lock around this loop because emitNewFunctionExpressionCommon may GC.
             let entry = context.symbolTableGet(symbolTable, name)
             precondition(!entry.isNull())
-            _ = emitNewFunction(temp, function, in: &context)
+            emitNewFunctionExpressionCommon(temp, function, in: &context)
             let isLexicallyScoped = true
             emitPutToScope(
                 scope,
