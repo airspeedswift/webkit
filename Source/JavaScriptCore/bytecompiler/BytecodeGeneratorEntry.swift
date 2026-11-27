@@ -69,7 +69,7 @@ private func generateBytecode(in context: inout GeneratorContext, _ handle: JSC.
     if traits.usesDebugger {
         codeGenerationMode.insert(.debugger)
     }
-    let parameterNames = context.wrapperFunctionParameterNamesSnapshot()
+    let parameterNames = Optional(fromCxx: context.wrapperFunctionParameterNamesSnapshot())
         .map { count in
             (0..<count).map { context.snapshotName($0) }
         }
@@ -85,7 +85,9 @@ private func generateBytecode(in context: inout GeneratorContext, _ handle: JSC.
         parseMode: traits.parseMode,
         evalContextType: traits.evalContextType,
         isBuiltinFunction: traits.isBuiltinFunction,
-        isBuiltinDefaultClassConstructor: traits.isBuiltinDefaultClassConstructor
+        isBuiltinDefaultClassConstructor: traits.isBuiltinDefaultClassConstructor,
+        isArrowFunctionContext: traits.isArrowFunctionContext,
+        derivedContextType: traits.derivedContextType
     )
     return root.withArena { arena in
         var generator = BytecodeGenerator(
@@ -120,6 +122,8 @@ extension BytecodeGenerator {
             break
         case .Naked, .Base, .Extends:
             callingNonCallableConstructor = !isConstructor
+        @unknown default:
+            preconditionFailure("not a constructor kind")
         }
 
         context.setThisRegister(thisRegister.virtualRegister)
