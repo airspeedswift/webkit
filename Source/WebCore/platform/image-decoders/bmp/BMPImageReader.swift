@@ -1165,6 +1165,11 @@ struct BMPImageReader {
                 // The common layouts have their channel extraction as constants (the generic loop's twelve masks and
                 // shifts do not fit in the registers and are reloaded from the stack for every pixel).
                 var notOpaque: UInt32 = 0
+                // The generic layout's masks and shifts as one vector each (red, green, blue, alpha).
+                let masks = SIMD4<UInt32>(redMask, greenMask, blueMask, alphaMask)
+                let rights = SIMD4<UInt32>(redRight, greenRight, blueRight, alphaRight)
+                let lefts = SIMD4<UInt32>(redLeft, greenLeft, blueLeft, alphaLeft)
+                let opaqueFill: UInt32 = alphaMask != 0 ? 0 : 0xff
                 let layoutMasks = (redMask, greenMask, blueMask, alphaMask)
                 let layoutRights = (redRight, greenRight, blueRight, alphaRight)
                 let layoutLefts = (redLeft, greenLeft, blueLeft, alphaLeft)
@@ -1176,6 +1181,14 @@ struct BMPImageReader {
                         data, &offset, &x, endX, 4, &pixels, rowStart, premultiplyAlpha, &notOpaque,
                         read: { Self.readUint32($0, $1) },
                         channels: { ($0 &>> 16, $0 &>> 8, $0, $0 &>> 24) })
+                } else if bytesPerPixel == 4 && layoutMasks == (0x0000_00ff, 0x0000_ff00, 0x00ff_0000, 0xff00_0000)
+                    && layoutRights == (0, 8, 16, 24) && layoutLefts == (0, 0, 0, 0)
+                {
+                    // RGBA.
+                    Self.decodeOpaqueStateRow(
+                        data, &offset, &x, endX, 4, &pixels, rowStart, premultiplyAlpha, &notOpaque,
+                        read: { Self.readUint32($0, $1) },
+                        channels: { ($0, $0 &>> 8, $0 &>> 16, $0 &>> 24) })
                 } else if bytesPerPixel == 4
                     && layoutMasks == (0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0)
                     && layoutRights == (16, 8, 0, 0) && layoutLefts == (0, 0, 0, 0)
@@ -1202,31 +1215,15 @@ struct BMPImageReader {
                         read: { UInt32(Self.readUint16($0, $1)) },
                         channels: { ((($0 &>> 11) & 0x1f) &<< 3, (($0 &>> 5) & 0x3f) &<< 2, ($0 & 0x1f) &<< 3, 0xff) })
                 } else if bytesPerPixel == 4 {
-                    let opaqueFill: UInt32 = alphaMask != 0 ? 0 : 0xff
                     Self.decodeOpaqueStateRow(
                         data, &offset, &x, endX, 4, &pixels, rowStart, premultiplyAlpha, &notOpaque,
                         read: { Self.readUint32($0, $1) },
-                        channels: {
-                            (
-                                (($0 & redMask) &>> redRight) &<< redLeft,
-                                (($0 & greenMask) &>> greenRight) &<< greenLeft,
-                                (($0 & blueMask) &>> blueRight) &<< blueLeft,
-                                ((($0 & alphaMask) &>> alphaRight) &<< alphaLeft) | opaqueFill
-                            )
-                        })
+                        channels: { Self.channels($0, masks, rights, lefts, opaqueFill) })
                 } else {
-                    let opaqueFill: UInt32 = alphaMask != 0 ? 0 : 0xff
                     Self.decodeOpaqueStateRow(
                         data, &offset, &x, endX, 2, &pixels, rowStart, premultiplyAlpha, &notOpaque,
                         read: { UInt32(Self.readUint16($0, $1)) },
-                        channels: {
-                            (
-                                (($0 & redMask) &>> redRight) &<< redLeft,
-                                (($0 & greenMask) &>> greenRight) &<< greenLeft,
-                                (($0 & blueMask) &>> blueRight) &<< blueLeft,
-                                ((($0 & alphaMask) &>> alphaRight) &<< alphaLeft) | opaqueFill
-                            )
-                        })
+                        channels: { Self.channels($0, masks, rights, lefts, opaqueFill) })
                 }
                 if notOpaque != 0 {
                     sawAlpha = true
@@ -1236,6 +1233,17 @@ struct BMPImageReader {
             seenNonZeroAlphaPixel = seenNonZero
             seenZeroAlphaPixel = seenZero
         }
+    }
+
+    // The channels (r, g, b, a) of |pixel| under any masks: (pixel & mask) >> right << left for each, with
+    // |opaqueFill| (0xff when the format has no alpha mask) or'd into the alpha.
+    @inline(always)
+    private static func channels(
+        _ pixel: UInt32, _ masks: SIMD4<UInt32>, _ rights: SIMD4<UInt32>, _ lefts: SIMD4<UInt32>,
+        _ opaqueFill: UInt32
+    ) -> (UInt32, UInt32, UInt32, UInt32) {
+        let c = ((SIMD4<UInt32>(repeating: pixel) & masks) &>> rights) &<< lefts
+        return (c[0], c[1], c[2], c[3] | opaqueFill)
     }
 
     // The pixels of a row from column x on, once the alpha state is settled (a non-zero alpha was seen and
