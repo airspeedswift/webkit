@@ -668,7 +668,7 @@ extension BytecodeGenerator {
             defer { registers.deref(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitPutProperty(assignNode, at: data.divot, base: base, value: propertyName, in: &context)
+            emitPutProperty(assignNode, at: arena[node.lexpr].position, base: base, value: propertyName, in: &context)
             emitProfileType(propertyName, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         case .bracketAccessor(let assignNode):
@@ -938,7 +938,7 @@ extension BytecodeGenerator {
             defer { registers.deref(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitPutProperty(assignNode, at: data.divot, base: base, value: value, in: &context)
+            emitPutProperty(assignNode, at: arena[node.lexpr].position, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         case .bracketAccessor(let assignNode):
