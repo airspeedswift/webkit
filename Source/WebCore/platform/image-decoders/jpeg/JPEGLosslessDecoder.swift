@@ -47,39 +47,66 @@ extension JPEGDecompressor {
     /// decode_mcus of jdlhuff.c for MCU row `row` of the iMCU row: the number of the `count` MCUs from `column`
     /// that were decoded before the source ran out.
     func decodeLosslessMCUs(_ encoded: Span<UInt8>, row: Int, from column: Int, count: Int) -> Int {
+        // The difference rows and the scan's per-component geometry are read once per call: the class
+        // properties are not touched per sample (each access would be a dynamic exclusivity check, and each
+        // nested write a uniqueness check of the property's array).
+        var diff = diffRows
+        diffRows = []
+        defer {
+            diffRows = diff
+        }
         // If we've run out of data, zero out the buffers and return. By resetting the undifferencer,
         // the output samples will be CENTERJSAMPLE.
         if insufficientData {
             for index in scanComponents {
                 let component = components[index]
-                for yIndex in 0..<component.mcuHeight {
-                    let start = (row + yIndex) * diffRowStride[index] + column * component.mcuWidth
-                    for position in start..<(start + count * component.mcuWidth) {
-                        diffRows[index][position] = 0
+                let stride = diffRowStride[index]
+                var rowSamples = diff[index]
+                diff[index] = []
+                do {
+                    var span = rowSamples.mutableSpan
+                    for yIndex in 0..<component.mcuHeight {
+                        let start = (row + yIndex) * stride + column * component.mcuWidth
+                        for position in start..<(start + count * component.mcuWidth) {
+                            span[position] = 0
+                        }
                     }
                 }
+                diff[index] = rowSamples
             }
             for index in 0..<undifferenceMode.count {
                 undifferenceMode[index] = 0
             }
             return count
         }
-        var state = makeBitState()
-        defer {
-            storeBitFlags(state)
+        let scan = scanComponents
+        var widths = InlineArray<4, Int>(repeating: 0)
+        var heights = InlineArray<4, Int>(repeating: 0)
+        var strides = InlineArray<4, Int>(repeating: 0)
+        var tables = InlineArray<4, Int>(repeating: 0)
+        for scanIndex in scan.indices {
+            let index = scan[scanIndex]
+            let component = components[index]
+            widths[scanIndex] = component.mcuWidth
+            heights[scanIndex] = component.mcuHeight
+            strides[scanIndex] = diffRowStride[index]
+            tables[scanIndex] = component.dcTableNumber & 3
         }
-        for mcuNumber in 0..<count {
+        let derived = dcDerived
+        var state = makeBitState()
+        var completed = count
+        mcus: for mcuNumber in 0..<count {
             let mcuColumn = column + mcuNumber
             do {
-                for scanIndex in scanComponents.indices {
-                    let index = scanComponents[scanIndex]
-                    let component = components[index]
-                    let table = dcDerived[component.dcTableNumber & 3]
-                    for yIndex in 0..<component.mcuHeight {
-                        var output = (row + yIndex) * diffRowStride[index] + mcuColumn * component.mcuWidth
-                        for _ in 0..<component.mcuWidth {
+                for scanIndex in scan.indices {
+                    let index = scan[scanIndex]
+                    let mcuWidth = widths[scanIndex]
+                    let stride = strides[scanIndex]
+                    for yIndex in 0..<heights[scanIndex] {
+                        var output = (row + yIndex) * stride + mcuColumn * mcuWidth
+                        for _ in 0..<mcuWidth {
                             // Section H.2.2: decode the sample difference
-                            var s = try Self.huffDecode(encoded, &state, table)
+                            var s = try Self.huffDecode(encoded, &state, derived[tables[scanIndex]])
                             if s != 0 {
                                 if s == 16 {  // special case: always output 32768
                                     s = 32768
@@ -90,20 +117,22 @@ extension JPEGDecompressor {
                                 }
                             }
                             // Output the sample difference
-                            diffRows[index][output] = s
+                            diff[index][output] = s
                             output += 1
                         }
                     }
                 }
             } catch {
-                return mcuNumber
+                completed = mcuNumber
+                break mcus
             }
             // Completed MCU, so update state
             position = state.cursor
             getBuffer = state.buffer
             bitsLeft = state.bits
         }
-        return count
+        storeBitFlags(state)
+        return completed
     }
 
     /// The undifferencers of jdlossls.c: the row `row` of the component's differences, undifferenced against the
@@ -115,14 +144,24 @@ extension JPEGDecompressor {
         let previousStart = previous * stride
         let start = row * stride
         let mode = undifferenceMode[index]
+        let precisionOffset = 1 << (dataPrecision - al - 1)
+        let diff = diffRows[index]
+        let diffSpan = diff.span
+        // The undifferenced rows are moved out of the property for the row, and written through a span.
+        var undiff = undiffRows[index]
+        undiffRows[index] = []
+        defer {
+            undiffRows[index] = undiff
+        }
+        var out = undiff.mutableSpan
         if mode == 0 {
             // The first sample in the row is undifferenced using the special predictor constant
             // x=2^(P-Pt-1). The rest of the samples are undifferenced using the 1-D horizontal predictor (1).
-            var ra = (diffRows[index][diffStart] + (1 << (dataPrecision - al - 1))) & 0xFFFF
-            undiffRows[index][start] = ra
+            var ra = (diffSpan[diffStart] + precisionOffset) & 0xFFFF
+            out[start] = ra
             for x in 1..<max(width, 1) {
-                ra = (diffRows[index][diffStart + x] + ra) & 0xFFFF
-                undiffRows[index][start + x] = ra
+                ra = (diffSpan[diffStart + x] + ra) & 0xFFFF
+                out[start + x] = ra
             }
             // Now that we have undifferenced the first row, we want to use the undifferencer that
             // corresponds to the predictor specified in the scan header.
@@ -132,13 +171,13 @@ extension JPEGDecompressor {
         // The first sample in the row is undifferenced using the vertical predictor (2). The rest of
         // the samples are undifferenced using the predictor specified in the scan header. prev_row and the output
         // may be the same storage, so Rb and Rc are buffered before the sample is written.
-        var rb = undiffRows[index][previousStart]
-        var ra = (diffRows[index][diffStart] + rb) & 0xFFFF
-        undiffRows[index][start] = ra
+        var rb = out[previousStart]
+        var ra = (diffSpan[diffStart] + rb) & 0xFFFF
+        out[start] = ra
         var rc = 0
         for x in 1..<max(width, 1) {
             rc = rb
-            rb = undiffRows[index][previousStart + x]
+            rb = out[previousStart + x]
             let predictor: Int
             switch mode {
             case 1: predictor = ra
@@ -149,8 +188,8 @@ extension JPEGDecompressor {
             case 6: predictor = rb + ((ra - rc) >> 1)
             default: predictor = (ra + rb) >> 1
             }
-            ra = (diffRows[index][diffStart + x] + predictor) & 0xFFFF
-            undiffRows[index][start + x] = ra
+            ra = (diffSpan[diffStart + x] + predictor) & 0xFFFF
+            out[start + x] = ra
         }
     }
 
@@ -186,27 +225,57 @@ extension JPEGDecompressor {
         }
 
         // Undifference and scale each scanline of the disassembled MCU row separately. We do not
-        // process dummy samples at the end of a scanline or dummy rows at the end of the image.
+        // process dummy samples at the end of a scanline or dummy rows at the end of the image. The sample
+        // store is moved out of its property for the iMCU row, and written through a span.
+        var storedPlanes: [UInt8] = []
+        var storedWhole: [[UInt8]] = []
+        if bufferedImage {
+            storedWhole = wholeSamples
+            wholeSamples = []
+        } else {
+            storedPlanes = planes
+            planes = []
+        }
         for index in scanComponents {
             let component = components[index]
             let rows = inputIMCURow == lastIMCURow ? component.lastRowHeight : component.vSampFactor
             var previous = component.vSampFactor - 1
+            let shift = al
+            let planeWidth = planeWidths[index]
+            let planeOffset = planeOffsets[index]
+            let stride = diffRowStride[index]
+            let widthInBlocks = component.widthInBlocks
             for row in 0..<rows {
                 undifference(index, row: row, previous: previous)
-                let destination = (inputIMCURow * component.vSampFactor + row) * planeWidths[index]
-                let source = row * diffRowStride[index]
-                for x in 0..<component.widthInBlocks {
-                    // simple_upscale and noscale: the samples are the differences shifted by the point
-                    // transform, with no scaling to 8 bits.
-                    let sample = UInt8(truncatingIfNeeded: undiffRows[index][source + x] << al)
-                    if bufferedImage {
-                        wholeSamples[index][destination + x] = sample
-                    } else {
-                        planes[planeOffsets[index] + destination + x] = sample
+                let destination = (inputIMCURow * component.vSampFactor + row) * planeWidth
+                let source = row * stride
+                let undiff = undiffRows[index]
+                let undiffSpan = undiff.span
+                // simple_upscale and noscale: the samples are the differences shifted by the point
+                // transform, with no scaling to 8 bits.
+                if bufferedImage {
+                    var whole = storedWhole[index]
+                    storedWhole[index] = []
+                    do {
+                        var span = whole.mutableSpan
+                        for x in 0..<widthInBlocks {
+                            span[destination + x] = UInt8(truncatingIfNeeded: undiffSpan[source + x] << shift)
+                        }
+                    }
+                    storedWhole[index] = whole
+                } else {
+                    var span = storedPlanes.mutableSpan
+                    for x in 0..<widthInBlocks {
+                        span[planeOffset + destination + x] = UInt8(truncatingIfNeeded: undiffSpan[source + x] << shift)
                     }
                 }
                 previous = row
             }
+        }
+        if bufferedImage {
+            wholeSamples = storedWhole
+        } else {
+            planes = storedPlanes
         }
 
         // Completed the iMCU row, advance counters for next one.
