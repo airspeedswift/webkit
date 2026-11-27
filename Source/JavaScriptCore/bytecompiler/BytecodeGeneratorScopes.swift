@@ -1811,9 +1811,13 @@ extension BytecodeGenerator {
 
         if JSC.isAsyncFunctionWrapperParseMode(parseMode) && !isSimpleParameterList {
             let catchStartLabel = newLabel()
+            // The C++'s info holds a RefPtr to the register for the generator's lifetime, so no later temporary
+            // reuses it.
+            let thrownValue = newTemporary(in: &context)
+            registers.ref(thrownValue)
             asyncFuncParametersTryCatchInfo = AsyncFuncParametersTryCatchInfo(
                 catchStartLabel: catchStartLabel,
-                thrownValue: newTemporary(in: &context)
+                thrownValue: thrownValue
             )
         }
 
