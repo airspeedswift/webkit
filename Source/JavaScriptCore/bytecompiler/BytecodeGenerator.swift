@@ -1076,7 +1076,7 @@ struct BytecodeGenerator: ~Copyable {
         let result = newRegister(in: &context)
         assert(result.virtualRegister.toLocal() == Int32(numVars))
         // We should never free this slot.
-        registers.ref(result)
+        registers.retainUse(result)
         return result
     }
 
@@ -1457,13 +1457,13 @@ struct BytecodeGenerator: ~Copyable {
     ) -> RegisterID? {
         if leftHandSideNeedsCopy(node, rightHasAssignments: rightHasAssignments, rightIsPure: rightIsPure) {
             let dst = newTemporary(in: &context)
-            registers.ref(dst)
+            registers.retainUse(dst)
             emitNode(dst, node, in: &context)
             return dst
         }
 
         let result = emitNode(node, in: &context)
-        if let result { registers.ref(result) }
+        if let result { registers.retainUse(result) }
         return result
     }
 
@@ -1476,13 +1476,13 @@ struct BytecodeGenerator: ~Copyable {
     ) -> RegisterID? {
         if leftHandSideNeedsCopy(node, rightHasAssignments: rightHasAssignments, rightIsPure: rightIsPure) {
             let dst = newTemporary(in: &context)
-            registers.ref(dst)
+            registers.retainUse(dst)
             emitNodeForProperty(dst, node, in: &context)
             return dst
         }
 
         let result = emitNodeForProperty(node, in: &context)
-        if let result { registers.ref(result) }
+        if let result { registers.retainUse(result) }
         return result
     }
 
@@ -1617,8 +1617,8 @@ struct BytecodeGenerator: ~Copyable {
         in context: inout GeneratorContext
     ) -> RegisterID {
         let setPrototypeDirect = moveLinkTimeConstant(nil, mode == .throw ? .setPrototypeDirectOrThrow : .setPrototypeDirect, in: &context)
-        registers.ref(setPrototypeDirect)
-        defer { registers.deref(setPrototypeDirect) }
+        registers.retainUse(setPrototypeDirect)
+        defer { registers.releaseUse(setPrototypeDirect) }
 
         var args = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         move(args.thisRegister, base, in: &context)

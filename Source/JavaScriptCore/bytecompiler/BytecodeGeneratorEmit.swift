@@ -67,13 +67,13 @@ extension CallArguments {
         generator.newTemporaries(argvSize - 1, in: &context) { slots.append($0) }
         slots.reverse()
         for slot in slots {
-            generator.registers.ref(slot)
+            generator.registers.retainUse(slot)
         }
 
         // We initialize 0 based on offset. And adjust m_argv based on that.
         if (-slots[0].index + callFrameHeaderSizeInRegisters) % Int32(JSC.stackAlignmentRegisters()) != 0 {
             let first = generator.newTemporary(in: &context)
-            generator.registers.ref(first)
+            generator.registers.retainUse(first)
             slots.insert(first, at: 0)
         }
         precondition(argumentCountIncludingThis <= slots.count)
@@ -85,7 +85,7 @@ extension CallArguments {
     // it (a defer may not consume a noncopyable value it captures).
     mutating func release(in generator: inout BytecodeGenerator) {
         for register in allocatedRegisters {
-            generator.registers.deref(register)
+            generator.registers.releaseUse(register)
         }
         allocatedRegisters.removeAll(keepingCapacity: true)
         generator.callArgumentsBuffers.append(allocatedRegisters)
@@ -184,8 +184,8 @@ extension BytecodeGenerator {
     @discardableResult
     mutating func moveEmptyValue(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID {
         let emptyValue = addConstantEmptyValue(in: &context)
-        registers.ref(emptyValue)
-        defer { registers.deref(emptyValue) }
+        registers.retainUse(emptyValue)
+        defer { registers.releaseUse(emptyValue) }
         return move(dst, emptyValue, in: &context) ?? emptyValue
     }
 
@@ -502,8 +502,8 @@ extension BytecodeGenerator {
         rewind(in: &context)
         if isNotTypeofUndefined {
             let temp = newTemporary(in: &context)
-            registers.ref(temp)
-            defer { registers.deref(temp) }
+            registers.retainUse(temp)
+            defer { registers.releaseUse(temp) }
             OpTypeofIsUndefined.emit(into: &sink, context: &context, dst: temp.virtualRegister, operand: op.value)
             emitUnaryOp(OpNot.opcodeID, dst: dst, temp, in: &context)
         } else {
@@ -1462,7 +1462,7 @@ extension BytecodeGenerator {
 
     mutating func emitRequireObjectCoercible(_ value: RegisterID, error: StaticErrorMessage, in context: inout GeneratorContext) {
         let target = newLabel()
-        defer { sink.labels.deref(target) }
+        defer { sink.labels.releaseUse(target) }
         let boundTarget = sink.labels.bind(target)
         OpJnundefinedOrNull.emit(into: &sink, context: &context, value: value.virtualRegister, targetLabel: boundTarget)
         emitThrowTypeError(error, in: &context)
@@ -1475,7 +1475,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let target = newLabel()
-        defer { sink.labels.deref(target) }
+        defer { sink.labels.releaseUse(target) }
         let boundTarget = sink.labels.bind(target)
         OpJnundefinedOrNull.emit(into: &sink, context: &context, value: value.virtualRegister, targetLabel: boundTarget)
 
@@ -1530,8 +1530,8 @@ extension BytecodeGenerator {
         guard let name = emitLoad(temporary, name, in: &context) else {
             preconditionFailure("emitLoad into a register returns it")
         }
-        registers.ref(name)
-        defer { registers.deref(name) }
+        registers.retainUse(name)
+        defer { registers.releaseUse(name) }
 
         // FIXME: We should use an op_call to an internal function here instead.
         // https://bugs.webkit.org/show_bug.cgi?id=155547
@@ -2008,11 +2008,11 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID {
         let result = finalDestination(dst, in: &context)
-        registers.ref(result)
-        defer { registers.deref(result) }
+        registers.retainUse(result)
+        defer { registers.releaseUse(result) }
         let scope = newTemporary(in: &context)
-        registers.ref(scope)
-        defer { registers.deref(scope) }
+        registers.retainUse(scope)
+        defer { registers.releaseUse(scope) }
         if let topLevelScopeRegister {
             move(scope, topLevelScopeRegister, in: &context)
         } else {
@@ -2045,8 +2045,8 @@ extension BytecodeGenerator {
         }
 
         let scope = newTemporary(in: &context)
-        registers.ref(scope)
-        defer { registers.deref(scope) }
+        registers.retainUse(scope)
+        defer { registers.releaseUse(scope) }
         move(scope, requireRegister(emitResolveScope(scope, variable, in: &context)), in: &context)
         return emitGetFromScope(dst, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
     }
@@ -2196,7 +2196,7 @@ extension BytecodeGenerator {
             spreadBits.append(arena[arena[current].value].isSpreadExpression)
 
             let register = newTemporary(in: &context)
-            registers.ref(register)
+            registers.retainUse(register)
             argv.append(register)
             // The consuming opcodes require the values to be a sequential range of registers.
             precondition(argv.count == 1 || argv[argv.count - 1].index == argv[argv.count - 2].index - 1)
@@ -2213,8 +2213,8 @@ extension BytecodeGenerator {
                 if case .spread(let spread) = arena[value].kind {
                     let expression = spread.expression
                     let tmp = newTemporary(in: &context)
-                    registers.ref(tmp)
-                    defer { registers.deref(tmp) }
+                    registers.retainUse(tmp)
+                    defer { registers.releaseUse(tmp) }
                     emitNode(tmp, expression, in: &context)
 
                     emitExpressionInfo(
@@ -2362,7 +2362,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> ExpectedFunction {
         let realCall = newLabel()
-        defer { sink.labels.deref(realCall) }
+        defer { sink.labels.releaseUse(realCall) }
         switch expectedFunction {
         case .expectObjectConstructor:
             // If the number of arguments is non-zero, then we can't do anything interesting.
@@ -2466,8 +2466,8 @@ extension BytecodeGenerator {
                             emitNode(arguments.argumentRegister(0), expression, in: &context),
                             in: &context
                         )
-                        registers.ref(argumentRegister)
-                        defer { registers.deref(argumentRegister) }
+                        registers.retainUse(argumentRegister)
+                        defer { registers.releaseUse(argumentRegister) }
                         emitExpressionInfo(
                             divot: innerSpread.exceptionData.divot,
                             divotStart: innerSpread.exceptionData.divotStart,
@@ -2517,8 +2517,8 @@ extension BytecodeGenerator {
                     }
                 }
                 let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
-                if let argumentRegister { registers.ref(argumentRegister) }
-                defer { if let argumentRegister { registers.deref(argumentRegister) } }
+                if let argumentRegister { registers.retainUse(argumentRegister) }
+                defer { if let argumentRegister { registers.releaseUse(argumentRegister) } }
                 let firstFree = newTemporary(in: &context)
                 return emitCallVarargs(
                     Self.varargsOpcode(for: opcodeID),
@@ -2551,12 +2551,12 @@ extension BytecodeGenerator {
         callFrame.reserveCapacity(Int(callFrameHeaderSizeInRegisters))
         for _ in 0..<callFrameHeaderSizeInRegisters {
             let register = newTemporary(in: &context)
-            registers.ref(register)
+            registers.retainUse(register)
             callFrame.append(register)
         }
         defer {
             for register in callFrame {
-                registers.deref(register)
+                registers.releaseUse(register)
             }
         }
 
@@ -2567,7 +2567,7 @@ extension BytecodeGenerator {
         emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
 
         let done = newLabel()
-        defer { sink.labels.deref(done) }
+        defer { sink.labels.releaseUse(done) }
         let expectedFunction = emitExpectedFunctionSnippet(dst, function, expectedFunction, &arguments, done: done, in: &context)
 
         if opcodeID == OpTailCall.opcodeID {
@@ -2650,15 +2650,15 @@ extension BytecodeGenerator {
         var argv: [RegisterID] = []
         defer {
             for register in argv {
-                registers.deref(register)
+                registers.releaseUse(register)
             }
         }
         let bitVectorIndex = emitSpreadElements(elements, argv: &argv, in: &context)
         // firstFree must be below every argv register so that numUsedStackSlots (= -firstFree) covers the
         // whole argument block and the callee frame is placed beneath it.
         let firstFreeRegister = newTemporary(in: &context)
-        registers.ref(firstFreeRegister)
-        defer { registers.deref(firstFreeRegister) }
+        registers.retainUse(firstFreeRegister)
+        defer { registers.releaseUse(firstFreeRegister) }
 
         if shouldEmitDebugHooks && debuggableCall == .yes {
             emitDebugHook(JSC.WillExecuteExpression, divotStart, in: &context)
@@ -2972,8 +2972,8 @@ extension BytecodeGenerator {
                         emitNode(arguments.argumentRegister(0), expression, in: &context),
                         in: &context
                     )
-                    registers.ref(argumentRegister)
-                    defer { registers.deref(argumentRegister) }
+                    registers.retainUse(argumentRegister)
+                    defer { registers.releaseUse(argumentRegister) }
                     if !isDefaultDerivedConstructorCall {
                         emitExpressionInfo(
                             divot: innerSpread.exceptionData.divot,
@@ -3006,8 +3006,8 @@ extension BytecodeGenerator {
                     )
                 }
                 let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
-                if let argumentRegister { registers.ref(argumentRegister) }
-                defer { if let argumentRegister { registers.deref(argumentRegister) } }
+                if let argumentRegister { registers.retainUse(argumentRegister) }
+                defer { if let argumentRegister { registers.releaseUse(argumentRegister) } }
                 move(arguments.thisRegister, requireRegister(lazyThis), in: &context)
                 let firstFree = newTemporary(in: &context)
                 return emitCallVarargs(
@@ -3043,19 +3043,19 @@ extension BytecodeGenerator {
         callFrame.reserveCapacity(Int(callFrameHeaderSizeInRegisters))
         for _ in 0..<callFrameHeaderSizeInRegisters {
             let register = newTemporary(in: &context)
-            registers.ref(register)
+            registers.retainUse(register)
             callFrame.append(register)
         }
         defer {
             for register in callFrame {
-                registers.deref(register)
+                registers.releaseUse(register)
             }
         }
 
         emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
 
         let done = newLabel()
-        defer { sink.labels.deref(done) }
+        defer { sink.labels.releaseUse(done) }
         let expectedFunction = emitExpectedFunctionSnippet(dst, function, expectedFunction, &arguments, done: done, in: &context)
 
         let argumentCountIncludingThis = arguments.argumentCountIncludingThis
@@ -3107,7 +3107,7 @@ extension BytecodeGenerator {
         var argv: [RegisterID] = []
         defer {
             for register in argv {
-                registers.deref(register)
+                registers.releaseUse(register)
             }
         }
         var length = length
@@ -3120,7 +3120,7 @@ extension BytecodeGenerator {
             let value = arena[current].value
             assert(!arena[value].isSpreadExpression)
             let register = newTemporary(in: &context)
-            registers.ref(register)
+            registers.retainUse(register)
             argv.append(register)
             // op_new_array requires the initial values to be a sequential range of registers
             assert(argv.count == 1 || argv[argv.count - 1].index == argv[argv.count - 2].index - 1)
@@ -3148,8 +3148,8 @@ extension BytecodeGenerator {
         // The count includes `this`, so this never wraps.
         let length = arguments.argumentCountIncludingThis &- 1
         let temporary = newTemporary(in: &context)
-        registers.ref(temporary)
-        defer { registers.deref(temporary) }
+        registers.retainUse(temporary)
+        defer { registers.releaseUse(temporary) }
         for index in 0..<Int(length / 2) {
             let low = arguments.argumentRegister(index)
             let high = arguments.argumentRegister(Int(length) - 1 - index)
@@ -3174,7 +3174,7 @@ extension BytecodeGenerator {
         var argv: [RegisterID] = []
         defer {
             for register in argv {
-                registers.deref(register)
+                registers.releaseUse(register)
             }
         }
         let bitVectorIndex = emitSpreadElements(elements, argv: &argv, in: &context)
@@ -3377,8 +3377,8 @@ extension BytecodeGenerator {
             property: context.commonIdentifier(.InstanceFieldInitializerPrivateName),
             in: &context
         )
-        registers.ref(initializer)
-        defer { registers.deref(initializer) }
+        registers.retainUse(initializer)
+        defer { registers.releaseUse(initializer) }
         var arguments = CallArguments(&self, nil, in: &context)
         emitMove(arguments.thisRegister, dst, in: &context)
         emitCallIgnoreResult(
@@ -3408,8 +3408,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let createPrivateSymbol = moveLinkTimeConstant(nil, .createPrivateSymbol, in: &context)
-        registers.ref(createPrivateSymbol)
-        defer { registers.deref(createPrivateSymbol) }
+        registers.retainUse(createPrivateSymbol)
+        defer { registers.releaseUse(createPrivateSymbol) }
 
         var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         emitLoad(arguments.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
@@ -3437,9 +3437,9 @@ extension BytecodeGenerator {
     mutating func emitInstallPrivateBrand(_ target: RegisterID, in context: inout GeneratorContext) {
         let privateBrandVar = variable(context.commonIdentifier(.PrivateBrandPrivateName), in: &context)
         let privateBrandVarScope = emitResolveScope(nil, privateBrandVar, in: &context)
-        if let privateBrandVarScope { registers.ref(privateBrandVarScope) }
+        if let privateBrandVarScope { registers.retainUse(privateBrandVarScope) }
         defer {
-            if let privateBrandVarScope { registers.deref(privateBrandVarScope) }
+            if let privateBrandVarScope { registers.releaseUse(privateBrandVarScope) }
         }
         let isStatic = false
         let privateBrandSymbol = emitGetPrivateBrand(
@@ -3492,7 +3492,7 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         if isStatic {
             let isObjectLabel = newLabel()
-            defer { sink.labels.deref(isObjectLabel) }
+            defer { sink.labels.releaseUse(isObjectLabel) }
             emitJumpIfTrue(emitIsObject(newTemporary(in: &context), base, in: &context), isObjectLabel, in: &context)
             emitThrowTypeError(.staticPrivateMethodOrAccessorOfNonObject, in: &context)
             emitLabel(isObjectLabel, in: &context)
@@ -3512,7 +3512,7 @@ extension BytecodeGenerator {
     mutating func emitCheckPrivateBrand(_ base: RegisterID, brand: RegisterID, isStatic: Bool, in context: inout GeneratorContext) {
         if isStatic {
             let brandCheckOkLabel = newLabel()
-            defer { sink.labels.deref(brandCheckOkLabel) }
+            defer { sink.labels.releaseUse(brandCheckOkLabel) }
             emitJumpIfTrue(
                 emitEqualityOp(.stricteq, dst: newTemporary(in: &context), base, brand, in: &context),
                 brandCheckOkLabel,
@@ -3572,20 +3572,20 @@ extension BytecodeGenerator {
             var throwTypeErrorFunction: RegisterID?
             if !attributes.hasGet() || !attributes.hasSet() {
                 let function = moveLinkTimeConstant(nil, .throwTypeErrorFunction, in: &context)
-                registers.ref(function)
+                registers.retainUse(function)
                 throwTypeErrorFunction = function
             }
             defer {
-                if let throwTypeErrorFunction { registers.deref(throwTypeErrorFunction) }
+                if let throwTypeErrorFunction { registers.releaseUse(throwTypeErrorFunction) }
             }
 
             let getter = requireRegister(attributes.hasGet() ? getterRegister : throwTypeErrorFunction)
-            registers.ref(getter)
-            defer { registers.deref(getter) }
+            registers.retainUse(getter)
+            defer { registers.releaseUse(getter) }
 
             let setter = requireRegister(attributes.hasSet() ? setterRegister : throwTypeErrorFunction)
-            registers.ref(setter)
-            defer { registers.deref(setter) }
+            registers.retainUse(setter)
+            defer { registers.releaseUse(setter) }
 
             let attributesRegister = requireRegister(
                 emitLoad(nil, GeneratorContext.encodedNumber(attributes.rawRepresentation()), in: &context)
@@ -3639,8 +3639,8 @@ extension BytecodeGenerator {
             templateString = arena[current].next
         }
         let constant = addTemplateObjectConstant(endOffset: arena[node].endOffset, in: &context)
-        registers.ref(constant)
-        defer { registers.deref(constant) }
+        registers.retainUse(constant)
+        defer { registers.releaseUse(constant) }
         guard let dst else {
             return constant
         }

@@ -163,15 +163,15 @@ struct LabelPool: ~Copyable {
         }
         count += 1
         let label = Label(slot: UInt32(count - 1))
-        ref(label)
+        retainUse(label)
         return label
     }
 
-    mutating func ref(_ label: Label) {
+    mutating func retainUse(_ label: Label) {
         entries[checked(label)].refCount += 1
     }
 
-    mutating func deref(_ label: Label) {
+    mutating func releaseUse(_ label: Label) {
         let slot = checked(label)
         entries[slot].refCount -= 1
         assert(entries[slot].refCount >= 0)
@@ -291,9 +291,9 @@ struct LabelScopeStack<Name: Equatable>: ~Copyable {
     private mutating func shrinkToFit(_ labels: inout LabelPool) {
         while !entries.isEmpty, entries[entries.count - 1].refCount == 0 {
             let entry = entries.removeLast()
-            labels.deref(entry.breakTarget)
+            labels.releaseUse(entry.breakTarget)
             if let continueTarget = entry.continueTarget {
-                labels.deref(continueTarget)
+                labels.releaseUse(continueTarget)
             }
         }
     }
@@ -317,15 +317,15 @@ struct LabelScopeStack<Name: Equatable>: ~Copyable {
             Entry(kind: kind, name: name, scopeDepth: scopeDepth, breakTarget: breakTarget, continueTarget: continueTarget)
         )
         let scope = LabelScope(slot: UInt32(entries.count - 1))
-        ref(scope)
+        retainUse(scope)
         return scope
     }
 
-    mutating func ref(_ scope: LabelScope) {
+    mutating func retainUse(_ scope: LabelScope) {
         entries[Int(scope.slot)].refCount += 1
     }
 
-    mutating func deref(_ scope: LabelScope) {
+    mutating func releaseUse(_ scope: LabelScope) {
         entries[Int(scope.slot)].refCount -= 1
         assert(entries[Int(scope.slot)].refCount >= 0)
     }

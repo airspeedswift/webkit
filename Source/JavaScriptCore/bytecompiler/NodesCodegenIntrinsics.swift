@@ -239,13 +239,13 @@ extension BytecodeGenerator {
 
     private mutating func refIntrinsicOperand(_ register: RegisterID?) {
         if let register {
-            registers.ref(register)
+            registers.retainUse(register)
         }
     }
 
     private mutating func derefIntrinsicOperand(_ register: RegisterID?) {
         if let register {
-            registers.deref(register)
+            registers.releaseUse(register)
         }
     }
 }
@@ -366,8 +366,8 @@ extension BytecodeGenerator {
         assert(isLastIntrinsicArgument(argument))
 
         let length = emitGetLength(newTemporary(in: &context), base: requireIntrinsicOperand(base), in: &context)
-        registers.ref(length)
-        defer { registers.deref(length) }
+        registers.retainUse(length)
+        defer { registers.releaseUse(length) }
         let stored = emitDirectPutByVal(
             requireIntrinsicOperand(base),
             property: length,
@@ -681,8 +681,8 @@ extension BytecodeGenerator {
         let messageArgument = intrinsicArgument(argument).next
 
         let temporary = tempDestination(dst, in: &context)
-        registers.ref(temporary)
-        defer { registers.deref(temporary) }
+        registers.retainUse(temporary)
+        defer { registers.releaseUse(temporary) }
         let message: JSC.Identifier
         if let messageArgument {
             message = intrinsicStringArgument(messageArgument, in: &context)
@@ -715,8 +715,8 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         var argument = firstIntrinsicArgument(node)
         let idValue = newTemporary(in: &context)
-        registers.ref(idValue)
-        defer { registers.deref(idValue) }
+        registers.retainUse(idValue)
+        defer { registers.releaseUse(idValue) }
         emitNode(idValue, argument, in: &context)
         var speculation: JSC.SpeculatedType = 0
         while let next = intrinsicArgument(argument).next {
@@ -739,8 +739,8 @@ extension BytecodeGenerator {
         assert(isLastIntrinsicArgument(argument))
 
         let destination = finalDestination(dst, in: &context)
-        registers.ref(destination)
-        defer { registers.deref(destination) }
+        registers.retainUse(destination)
+        defer { registers.releaseUse(destination) }
         _ = emitNewArrayWithSize(destination, length: requireIntrinsicOperand(size), in: &context)
         return destination
     }
@@ -761,8 +761,8 @@ extension BytecodeGenerator {
         assert(isLastIntrinsicArgument(argument))
 
         let destination = finalDestination(dst, in: &context)
-        registers.ref(destination)
-        defer { registers.deref(destination) }
+        registers.retainUse(destination)
+        defer { registers.releaseUse(destination) }
         _ = emitNewArrayWithSpecies(destination, length: requireIntrinsicOperand(size), array: requireIntrinsicOperand(array), in: &context)
         return destination
     }
@@ -788,8 +788,8 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         assert(hasNoIntrinsicArguments(node))
         let destination = finalDestination(dst, in: &context)
-        registers.ref(destination)
-        defer { registers.deref(destination) }
+        registers.retainUse(destination)
+        defer { registers.releaseUse(destination) }
         _ = emitNewPromise(destination, in: &context)
         return destination
     }
@@ -850,7 +850,7 @@ extension BytecodeGenerator {
         assert(isLastIntrinsicArgument(argument))
 
         let end = newLabel()
-        defer { sink.labels.deref(end) }
+        defer { sink.labels.releaseUse(end) }
         let secondArgument = argument
         let closedIterator = requireIntrinsicOperand(iterator)
         let exceptionData = node.exceptionData

@@ -195,11 +195,11 @@ struct RegisterPool: ~Copyable {
         self[register].isTemporary
     }
 
-    mutating func ref(_ register: RegisterID) {
+    mutating func retainUse(_ register: RegisterID) {
         self[register].refCount += 1
     }
 
-    mutating func deref(_ register: RegisterID) {
+    mutating func releaseUse(_ register: RegisterID) {
         self[register].refCount -= 1
         assert(self[register].refCount >= 0)
     }

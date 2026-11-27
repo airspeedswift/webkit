@@ -194,7 +194,7 @@ extension BytecodeGenerator {
         var topLevelScope: RegisterID?
         defer {
             if let topLevelScope {
-                registers.deref(topLevelScope)
+                registers.releaseUse(topLevelScope)
             }
         }
         for function in functionsToInitialize {
@@ -206,15 +206,15 @@ extension BytecodeGenerator {
                     _ = emitNewFunction(local, metadata, in: &context)
                 } else {
                     let temp = newTemporary(in: &context)
-                    registers.ref(temp)
-                    defer { registers.deref(temp) }
+                    registers.retainUse(temp)
+                    defer { registers.releaseUse(temp) }
                     _ = emitNewFunction(temp, metadata, in: &context)
                     _ = initializeVariable(variable, value: temp, in: &context)
                 }
             case .topLevelFunctionVariable:
                 let temp = newTemporary(in: &context)
-                registers.ref(temp)
-                defer { registers.deref(temp) }
+                registers.retainUse(temp)
+                defer { registers.releaseUse(temp) }
                 _ = emitNewFunction(temp, metadata, in: &context)
                 let identifier = context.functionMetadataName(metadata.index)
                 if topLevelScope == nil {
@@ -241,11 +241,11 @@ extension BytecodeGenerator {
                     guard let topLevelObjectScope = resolvedScope else {
                         preconditionFailure("a top level function resolves to the global scope")
                     }
-                    registers.ref(topLevelObjectScope)
-                    defer { registers.deref(topLevelObjectScope) }
+                    registers.retainUse(topLevelObjectScope)
+                    defer { registers.releaseUse(topLevelObjectScope) }
 
                     let scope = newBlockScopeVariable(in: &context)
-                    registers.ref(scope)
+                    registers.retainUse(scope)
                     topLevelScope = scope
                     move(scope, topLevelObjectScope, in: &context)
                 }
@@ -300,7 +300,7 @@ extension BytecodeGenerator {
             // old one's.
             let previousTarget = tryData[tryDataIndex].target
             tryData[tryDataIndex].target = realCatchTarget
-            sink.labels.deref(previousTarget)
+            sink.labels.releaseUse(previousTarget)
         }
     }
 
@@ -318,8 +318,8 @@ extension BytecodeGenerator {
                 .rejectPromiseWithFirstResolvingFunctionCallCheck,
                 in: &context
             )
-            registers.ref(rejectPromise)
-            defer { registers.deref(rejectPromise) }
+            registers.retainUse(rejectPromise)
+            defer { registers.releaseUse(rejectPromise) }
             var args = CallArguments(&self, nil, additionalArguments: 2, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), promiseRegister, in: &context)
@@ -340,14 +340,14 @@ extension BytecodeGenerator {
         } else {
             // If we are not creating a promise yet, we can just do `return @newRejectedPromise(thrownValue)`.
             let newRejectedPromise = moveLinkTimeConstant(nil, .newRejectedPromise, in: &context)
-            registers.ref(newRejectedPromise)
-            defer { registers.deref(newRejectedPromise) }
+            registers.retainUse(newRejectedPromise)
+            defer { registers.releaseUse(newRejectedPromise) }
             var args = CallArguments(&self, nil, additionalArguments: 1, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), thrownValue, in: &context)
             let result = newTemporary(in: &context)
-            registers.ref(result)
-            defer { registers.deref(result) }
+            registers.retainUse(result)
+            defer { registers.releaseUse(result) }
             _ = emitCall(
                 result,
                 newRejectedPromise,

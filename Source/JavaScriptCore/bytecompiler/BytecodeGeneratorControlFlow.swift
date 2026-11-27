@@ -55,9 +55,9 @@ extension BytecodeGenerator {
     // The FinallyContext constructor: the context is the generator's until releaseFinallyContext(_:).
     mutating func newFinallyContext(finallyLabel: Label, in context: inout GeneratorContext) -> FinallyContextID {
         let completionTypeRegister = newTemporary(in: &context)
-        registers.ref(completionTypeRegister)
+        registers.retainUse(completionTypeRegister)
         let completionValueRegister = newTemporary(in: &context)
-        registers.ref(completionValueRegister)
+        registers.retainUse(completionValueRegister)
         let finallyContext = FinallyContext(
             outerContext: currentFinallyContext,
             finallyLabel: finallyLabel,
@@ -74,10 +74,10 @@ extension BytecodeGenerator {
     mutating func releaseFinallyContext(_ finallyContext: FinallyContextID) {
         precondition(finallyContext.index == finallyContexts.count - 1)
         let released = finallyContexts.removeLast()
-        registers.deref(released.completionValueRegister)
-        registers.deref(released.completionTypeRegister)
+        registers.releaseUse(released.completionValueRegister)
+        registers.releaseUse(released.completionTypeRegister)
         for jump in released.jumps {
-            sink.labels.deref(jump.targetLabel)
+            sink.labels.releaseUse(jump.targetLabel)
         }
     }
 
@@ -128,7 +128,7 @@ extension BytecodeGenerator {
 
         let jumpID = CompletionType(jumpIDForBytecodeOffset: UInt32(instructionCount(in: &context)))
         let lexicalScopeIndex = labelScopeDepthToLexicalScopeIndex(targetLabelScopeDepth)
-        sink.labels.ref(jumpTarget)
+        sink.labels.retainUse(jumpTarget)
         finallyContexts[outermostFinallyContext.index].registerJump(jumpID, lexicalScopeIndex: lexicalScopeIndex, targetLabel: jumpTarget)
 
         let innermost = finallyContexts[innermostFinallyContext.index]
@@ -200,7 +200,7 @@ extension BytecodeGenerator {
             // Handle Break or Continue completions that jumps into this FinallyContext.
             for jump in finallyContext.jumps {
                 let nextLabel = newLabel()
-                defer { sink.labels.deref(nextLabel) }
+                defer { sink.labels.releaseUse(nextLabel) }
                 emitJumpIfCompletionType(finallyContext, is: jump.jumpID, nextLabel, jumpIfEqual: false, in: &context)
 
                 // This case is for Break / Continue completions from an inner finally context
@@ -233,7 +233,7 @@ extension BytecodeGenerator {
             if let outerContext {
                 if finallyContext.handlesReturns {
                     let isNotReturnLabel = newLabel()
-                    defer { sink.labels.deref(isNotReturnLabel) }
+                    defer { sink.labels.releaseUse(isNotReturnLabel) }
                     emitJumpIfCompletionType(finallyContext, is: .return, isNotReturnLabel, jumpIfEqual: false, in: &context)
 
                     // This case is for Return completion from an inner finally context:
@@ -261,7 +261,7 @@ extension BytecodeGenerator {
                 let hasBreaksOrContinuesThatEscapeCurrentFinally = Int(finallyContext.numberOfBreaksOrContinues) > numberOfJumps
                 if hasBreaksOrContinuesThatEscapeCurrentFinally {
                     let isThrowOrNormalLabel = newLabel()
-                    defer { sink.labels.deref(isThrowOrNormalLabel) }
+                    defer { sink.labels.releaseUse(isThrowOrNormalLabel) }
                     let isThrowOrNormal = emitBinaryOp(
                         .beloweq,
                         dst: newTemporary(in: &context),
@@ -308,7 +308,7 @@ extension BytecodeGenerator {
                 // We are the outermost finally.
                 if finallyContext.handlesReturns {
                     let notReturnLabel = newLabel()
-                    defer { sink.labels.deref(notReturnLabel) }
+                    defer { sink.labels.releaseUse(notReturnLabel) }
                     emitJumpIfCompletionType(finallyContext, is: .return, notReturnLabel, jumpIfEqual: false, in: &context)
 
                     // This case is for Return completion from the outermost finally context:
@@ -351,11 +351,11 @@ extension BytecodeGenerator {
 extension BytecodeGenerator {
     // Start a try block. 'start' must have been emitted.
     mutating func pushTry(start: Label, handlerLabel: Label, _ handlerType: JSC.HandlerType) -> TryDataID {
-        sink.labels.ref(handlerLabel)
+        sink.labels.retainUse(handlerLabel)
         tryData.append(TryData(target: handlerLabel, handlerType: handlerType))
         let result = TryDataID(index: tryData.count - 1)
 
-        sink.labels.ref(start)
+        sink.labels.retainUse(start)
         tryContextStack.append(TryContext(start: start, tryData: result))
 
         return result
@@ -369,7 +369,7 @@ extension BytecodeGenerator {
         assert(tryContext.tryData == tryData)
 
         // The range takes over the context's reference to its start.
-        sink.labels.ref(end)
+        sink.labels.retainUse(end)
         tryRanges.append(TryRange(start: tryContext.start, end: end, tryData: tryContext.tryData))
     }
 
@@ -426,7 +426,7 @@ extension BytecodeGenerator {
                 preconditionFailure("no catch for the parameters")
             }
             let tryStartLabel = newEmittedLabel(in: &context)
-            defer { sink.labels.deref(tryStartLabel) }
+            defer { sink.labels.releaseUse(tryStartLabel) }
             tryData = pushTry(start: tryStartLabel, handlerLabel: catchStartLabel, .SynthesizedCatch)
         }
 
@@ -434,7 +434,7 @@ extension BytecodeGenerator {
 
         if let info = asyncFuncParametersTryCatchInfo, let tryData, let thrownValue = info.thrownValue {
             let tryEndLabel = newEmittedLabel(in: &context)
-            defer { sink.labels.deref(tryEndLabel) }
+            defer { sink.labels.releaseUse(tryEndLabel) }
             popTry(tryData, end: tryEndLabel)
 
             emitOutOfLineCatchHandler(thrownValueRegister: thrownValue, completionTypeRegister: nil, tryData, in: &context)
@@ -448,8 +448,8 @@ extension BytecodeGenerator {
 
     mutating func emitThrowStaticError(_ errorType: JSC.ErrorTypeWithExtension, _ raw: RegisterID, in context: inout GeneratorContext) {
         let message = newTemporary(in: &context)
-        registers.ref(message)
-        defer { registers.deref(message) }
+        registers.retainUse(message)
+        defer { registers.releaseUse(message) }
         emitToString(message, raw, in: &context)
         OpThrowStaticError.emit(into: &sink, context: &context, message: message.virtualRegister, errorType: errorType)
     }
@@ -498,7 +498,7 @@ extension BytecodeGenerator {
 extension BytecodeGenerator {
     mutating func emitTryWithFinallyThatDoesNotShadowException(emitTry: Body, emitFinally: Body, in context: inout GeneratorContext) {
         let finallyLabel = newLabel()
-        defer { sink.labels.deref(finallyLabel) }
+        defer { sink.labels.releaseUse(finallyLabel) }
         let finallyContext = newFinallyContext(finallyLabel: finallyLabel, in: &context)
         defer { releaseFinallyContext(finallyContext) }
         pushFinallyControlFlowScope(finallyContext)
@@ -514,16 +514,16 @@ extension BytecodeGenerator {
     ) {
         let finallyContext = finallyContexts[finallyContextID.index]
         let tryStartLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryStartLabel) }
+        defer { sink.labels.releaseUse(tryStartLabel) }
         let tryData = pushTry(start: tryStartLabel, handlerLabel: finallyContext.finallyLabel, .SynthesizedFinally)
         emitTry(&self, &context)
         let tryEndLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryEndLabel) }
+        defer { sink.labels.releaseUse(tryEndLabel) }
         popTry(tryData, end: tryEndLabel)
 
         do {
             let done = newLabel()
-            defer { sink.labels.deref(done) }
+            defer { sink.labels.releaseUse(done) }
 
             emitLabel(finallyContext.finallyLabel, in: &context)
             emitOutOfLineFinallyHandler(
@@ -534,13 +534,13 @@ extension BytecodeGenerator {
             )
 
             let tryInFinallyStartLabel = newEmittedLabel(in: &context)
-            defer { sink.labels.deref(tryInFinallyStartLabel) }
+            defer { sink.labels.releaseUse(tryInFinallyStartLabel) }
             let catchInFinallyLabel = newLabel()
-            defer { sink.labels.deref(catchInFinallyLabel) }
+            defer { sink.labels.releaseUse(catchInFinallyLabel) }
             let tryInFinallyData = pushTry(start: tryInFinallyStartLabel, handlerLabel: catchInFinallyLabel, .SynthesizedCatch)
             emitFinally(&self, &context)
             let tryInFinallyEndLabel = newEmittedLabel(in: &context)
-            defer { sink.labels.deref(tryInFinallyEndLabel) }
+            defer { sink.labels.releaseUse(tryInFinallyEndLabel) }
             popTry(tryInFinallyData, end: tryInFinallyEndLabel)
 
             emitFinallyCompletion(finallyContextID, normalCompletionLabel: done, in: &context)
@@ -553,8 +553,8 @@ extension BytecodeGenerator {
                 emitLabel(catchInFinallyLabel, in: &context)
 
                 let exceptionRegister = newTemporary(in: &context)
-                registers.ref(exceptionRegister)
-                defer { registers.deref(exceptionRegister) }
+                registers.retainUse(exceptionRegister)
+                defer { registers.releaseUse(exceptionRegister) }
                 emitOutOfLineCatchHandler(
                     thrownValueRegister: exceptionRegister,
                     completionTypeRegister: nil,
@@ -595,8 +595,8 @@ extension BytecodeGenerator {
             isAsync ? .getAsyncDisposeMethod : .getDisposeMethod,
             in: &context
         )
-        registers.ref(getDisposeMethodFunc)
-        defer { registers.deref(getDisposeMethodFunc) }
+        registers.retainUse(getDisposeMethodFunc)
+        defer { registers.releaseUse(getDisposeMethodFunc) }
         var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         defer { arguments.release(in: &self) }
         emitLoad(arguments.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
@@ -632,15 +632,15 @@ extension BytecodeGenerator {
         let scopeIndex = usingScopeStack.count - 1
         for _ in 0..<usingCount {
             let valueCopy = newTemporary(in: &context)
-            registers.ref(valueCopy)
+            registers.retainUse(valueCopy)
             let method = newTemporary(in: &context)
-            registers.ref(method)
+            registers.retainUse(method)
             var reached: RegisterID?
             emitLoad(valueCopy, GeneratorContext.encodedUndefined(), in: &context)
             emitLoad(method, GeneratorContext.encodedUndefined(), in: &context)
             if hasAwaitUsing {
                 let register = newTemporary(in: &context)
-                registers.ref(register)
+                registers.retainUse(register)
                 reached = register
                 emitLoad(register, false, in: &context)
             }
@@ -648,28 +648,28 @@ extension BytecodeGenerator {
         }
 
         let thrownValue = newTemporary(in: &context)
-        registers.ref(thrownValue)
-        defer { registers.deref(thrownValue) }
+        registers.retainUse(thrownValue)
+        defer { registers.releaseUse(thrownValue) }
         emitLoad(thrownValue, GeneratorContext.encodedUndefined(), in: &context)
 
         let finallyLabel = newLabel()
-        defer { sink.labels.deref(finallyLabel) }
+        defer { sink.labels.releaseUse(finallyLabel) }
         let finallyContextID = newFinallyContext(finallyLabel: finallyLabel, in: &context)
         defer { releaseFinallyContext(finallyContextID) }
         let finallyContext = finallyContexts[finallyContextID.index]
         pushFinallyControlFlowScope(finallyContextID)
 
         let tryStartLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryStartLabel) }
+        defer { sink.labels.releaseUse(tryStartLabel) }
         let tryData = pushTry(start: tryStartLabel, handlerLabel: finallyLabel, .SynthesizedFinally)
         emitBody(&self, &context)
         let tryEndLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryEndLabel) }
+        defer { sink.labels.releaseUse(tryEndLabel) }
         popTry(tryData, end: tryEndLabel)
 
         // Finally block: unrolled dispose calls in reverse order.
         let done = newLabel()
-        defer { sink.labels.deref(done) }
+        defer { sink.labels.releaseUse(done) }
 
         emitLabel(finallyLabel, in: &context)
         emitOutOfLineExceptionHandler(
@@ -680,14 +680,14 @@ extension BytecodeGenerator {
         )
 
         let pendingError = newTemporary(in: &context)
-        registers.ref(pendingError)
-        defer { registers.deref(pendingError) }
+        registers.retainUse(pendingError)
+        defer { registers.releaseUse(pendingError) }
         let hasError = newTemporary(in: &context)
-        registers.ref(hasError)
-        defer { registers.deref(hasError) }
+        registers.retainUse(hasError)
+        defer { registers.releaseUse(hasError) }
         let disposeThrew = newTemporary(in: &context)
-        registers.ref(disposeThrew)
-        defer { registers.deref(disposeThrew) }
+        registers.retainUse(disposeThrew)
+        defer { registers.releaseUse(disposeThrew) }
         emitLoad(pendingError, GeneratorContext.encodedUndefined(), in: &context)
         emitLoad(hasError, false, in: &context)
         emitLoad(disposeThrew, false, in: &context)
@@ -695,7 +695,7 @@ extension BytecodeGenerator {
         // If body threw, seed pendingError with the thrown value.
         do {
             let afterInit = newLabel()
-            defer { sink.labels.deref(afterInit) }
+            defer { sink.labels.releaseUse(afterInit) }
             emitJumpIfCompletionType(finallyContext, is: .throw, afterInit, jumpIfEqual: false, in: &context)
             move(pendingError, thrownValue, in: &context)
             emitLoad(hasError, true, in: &context)
@@ -709,30 +709,30 @@ extension BytecodeGenerator {
         var awaitState: (needsAwait: RegisterID, hasAwaited: RegisterID)?
         if hasAwaitUsing {
             let needsAwait = newTemporary(in: &context)
-            registers.ref(needsAwait)
+            registers.retainUse(needsAwait)
             let hasAwaited = newTemporary(in: &context)
-            registers.ref(hasAwaited)
+            registers.retainUse(hasAwaited)
             awaitState = (needsAwait, hasAwaited)
             emitLoad(needsAwait, false, in: &context)
             emitLoad(hasAwaited, false, in: &context)
         }
         defer {
             if let awaitState {
-                registers.deref(awaitState.hasAwaited)
-                registers.deref(awaitState.needsAwait)
+                registers.releaseUse(awaitState.hasAwaited)
+                registers.releaseUse(awaitState.needsAwait)
             }
         }
 
         // Shared temporaries for the catch handler (one pair is enough across all slots).
         let caughtException = newTemporary(in: &context)
-        registers.ref(caughtException)
-        defer { registers.deref(caughtException) }
+        registers.retainUse(caughtException)
+        defer { registers.releaseUse(caughtException) }
         let caughtValue = newTemporary(in: &context)
-        registers.ref(caughtValue)
-        defer { registers.deref(caughtValue) }
+        registers.retainUse(caughtValue)
+        defer { registers.releaseUse(caughtValue) }
         let suppressedErrorConstructor = newTemporary(in: &context)
-        registers.ref(suppressedErrorConstructor)
-        defer { registers.deref(suppressedErrorConstructor) }
+        registers.retainUse(suppressedErrorConstructor)
+        defer { registers.releaseUse(suppressedErrorConstructor) }
 
         func emitSuppressedErrorCatch(_ trySlotData: TryDataID, _ catchLabel: Label) {
             emitLabel(catchLabel, in: &context)
@@ -744,9 +744,9 @@ extension BytecodeGenerator {
             )
 
             let afterCatch = newLabel()
-            defer { sink.labels.deref(afterCatch) }
+            defer { sink.labels.releaseUse(afterCatch) }
             let firstError = newLabel()
-            defer { sink.labels.deref(firstError) }
+            defer { sink.labels.releaseUse(firstError) }
             emitJumpIfFalse(hasError, firstError, in: &context)
 
             moveLinkTimeConstant(suppressedErrorConstructor, .SuppressedError, in: &context)
@@ -777,8 +777,8 @@ extension BytecodeGenerator {
 
         func emitAwaitUndefined() {
             let undefined = newTemporary(in: &context)
-            registers.ref(undefined)
-            defer { registers.deref(undefined) }
+            registers.retainUse(undefined)
+            defer { registers.releaseUse(undefined) }
             emitLoad(undefined, GeneratorContext.encodedUndefined(), in: &context)
             _ = emitAwait(undefined, undefined, divot, in: &context)
         }
@@ -797,7 +797,7 @@ extension BytecodeGenerator {
         let slots = usingScopeStack[scopeIndex].slots
         for slot in slots.reversed() {
             let skipSlot = newLabel()
-            defer { sink.labels.deref(skipSlot) }
+            defer { sink.labels.releaseUse(skipSlot) }
 
             if slot.isAsync {
                 sawAsyncSlotInDisposalOrder = true
@@ -808,7 +808,7 @@ extension BytecodeGenerator {
                 emitJumpIfFalse(reached, skipSlot, in: &context)
 
                 let methodDefined = newLabel()
-                defer { sink.labels.deref(methodDefined) }
+                defer { sink.labels.releaseUse(methodDefined) }
                 emitJumpIfFalse(emitIsUndefined(newTemporary(in: &context), slot.method, in: &context), methodDefined, in: &context)
 
                 // method is undefined (await using x = null/undefined).
@@ -819,14 +819,14 @@ extension BytecodeGenerator {
                 // method is defined: call it and Await the result.
                 emitLabel(methodDefined, in: &context)
                 let catchLabel = newLabel()
-                defer { sink.labels.deref(catchLabel) }
+                defer { sink.labels.releaseUse(catchLabel) }
                 let trySlotStart = newEmittedLabel(in: &context)
-                defer { sink.labels.deref(trySlotStart) }
+                defer { sink.labels.releaseUse(trySlotStart) }
                 let trySlotData = pushTry(start: trySlotStart, handlerLabel: catchLabel, .SynthesizedCatch)
 
                 let result = newTemporary(in: &context)
-                registers.ref(result)
-                defer { registers.deref(result) }
+                registers.retainUse(result)
+                defer { registers.releaseUse(result) }
                 var disposeArguments = CallArguments(&self, nil, in: &context)
                 defer { disposeArguments.release(in: &self) }
                 move(disposeArguments.thisRegister, slot.value, in: &context)
@@ -849,7 +849,7 @@ extension BytecodeGenerator {
 
                 emitJump(skipSlot, in: &context)
                 let trySlotEnd = newEmittedLabel(in: &context)
-                defer { sink.labels.deref(trySlotEnd) }
+                defer { sink.labels.releaseUse(trySlotEnd) }
                 popTry(trySlotData, end: trySlotEnd)
 
                 emitSuppressedErrorCatch(trySlotData, catchLabel)
@@ -860,7 +860,7 @@ extension BytecodeGenerator {
                 if sawAsyncSlotInDisposalOrder {
                     let (needsAwait, hasAwaited) = requireAwaitState()
                     let skipAwaitCheck = newLabel()
-                    defer { sink.labels.deref(skipAwaitCheck) }
+                    defer { sink.labels.releaseUse(skipAwaitCheck) }
                     emitJumpIfFalse(needsAwait, skipAwaitCheck, in: &context)
                     emitJumpIfTrue(hasAwaited, skipAwaitCheck, in: &context)
                     emitAwaitUndefined()
@@ -871,9 +871,9 @@ extension BytecodeGenerator {
                 emitJumpIfTrue(emitIsUndefined(newTemporary(in: &context), slot.method, in: &context), skipSlot, in: &context)
 
                 let catchLabel = newLabel()
-                defer { sink.labels.deref(catchLabel) }
+                defer { sink.labels.releaseUse(catchLabel) }
                 let trySlotStart = newEmittedLabel(in: &context)
-                defer { sink.labels.deref(trySlotStart) }
+                defer { sink.labels.releaseUse(trySlotStart) }
                 let trySlotData = pushTry(start: trySlotStart, handlerLabel: catchLabel, .SynthesizedCatch)
 
                 var disposeArguments = CallArguments(&self, nil, in: &context)
@@ -893,7 +893,7 @@ extension BytecodeGenerator {
 
                 emitJump(skipSlot, in: &context)
                 let trySlotEnd = newEmittedLabel(in: &context)
-                defer { sink.labels.deref(trySlotEnd) }
+                defer { sink.labels.releaseUse(trySlotEnd) }
                 popTry(trySlotData, end: trySlotEnd)
 
                 emitSuppressedErrorCatch(trySlotData, catchLabel)
@@ -908,7 +908,7 @@ extension BytecodeGenerator {
         if hasAwaitUsing && slots[0].isAsync {
             let (needsAwait, hasAwaited) = requireAwaitState()
             let skipFinalAwait = newLabel()
-            defer { sink.labels.deref(skipFinalAwait) }
+            defer { sink.labels.releaseUse(skipFinalAwait) }
             emitJumpIfFalse(needsAwait, skipFinalAwait, in: &context)
             emitJumpIfTrue(hasAwaited, skipFinalAwait, in: &context)
             emitAwaitUndefined()
@@ -919,7 +919,7 @@ extension BytecodeGenerator {
         // This takes priority over break/continue/return completions.
         do {
             let afterDisposeCheck = newLabel()
-            defer { sink.labels.deref(afterDisposeCheck) }
+            defer { sink.labels.releaseUse(afterDisposeCheck) }
             emitJumpIfFalse(disposeThrew, afterDisposeCheck, in: &context)
             emitThrow(pendingError, in: &context)
             emitLabel(afterDisposeCheck, in: &context)
@@ -931,10 +931,10 @@ extension BytecodeGenerator {
         popFinallyControlFlowScope()
         for slot in usingScopeStack.removeLast().slots {
             if let reached = slot.reached {
-                registers.deref(reached)
+                registers.releaseUse(reached)
             }
-            registers.deref(slot.method)
-            registers.deref(slot.value)
+            registers.releaseUse(slot.method)
+            registers.releaseUse(slot.value)
         }
     }
 
@@ -1257,12 +1257,12 @@ extension BytecodeGenerator {
 
             if !srcIsThis {
                 let isObjectLabel = newLabel()
-                defer { sink.labels.deref(isObjectLabel) }
+                defer { sink.labels.releaseUse(isObjectLabel) }
                 emitJumpIfTrue(emitIsObject(newTemporary(in: &context), src, in: &context), isObjectLabel, in: &context)
 
                 if isDerived {
                     let isUndefinedLabel = newLabel()
-                    defer { sink.labels.deref(isUndefinedLabel) }
+                    defer { sink.labels.releaseUse(isUndefinedLabel) }
                     emitJumpIfTrue(emitIsUndefined(newTemporary(in: &context), src, in: &context), isUndefinedLabel, in: &context)
                     emitThrowNonObjectReturnFromDerivedConstructor(in: &context)
                     emitLabel(isUndefinedLabel, in: &context)
@@ -1296,19 +1296,19 @@ extension BytecodeGenerator {
     }
 
     mutating func pushOptionalChainTarget(_ target: Label) {
-        sink.labels.ref(target)
+        sink.labels.retainUse(target)
         optionalChainTargetStack.append(target)
     }
 
     mutating func popOptionalChainTarget(in context: inout GeneratorContext) {
         guard let target = optionalChainTargetStack.popLast() else { preconditionFailure("no optional chain target") }
-        defer { sink.labels.deref(target) }
+        defer { sink.labels.releaseUse(target) }
         emitLabel(target, in: &context)
     }
 
     mutating func popOptionalChainTarget(_ dst: RegisterID, isDelete: Bool, in context: inout GeneratorContext) {
         let endLabel = newLabel()
-        defer { sink.labels.deref(endLabel) }
+        defer { sink.labels.releaseUse(endLabel) }
         emitJump(endLabel, in: &context)
         popOptionalChainTarget(in: &context)
         if isDelete {
@@ -1321,7 +1321,7 @@ extension BytecodeGenerator {
 
     mutating func discardOptionalChainTarget() {
         guard let target = optionalChainTargetStack.popLast() else { preconditionFailure("no optional chain target") }
-        sink.labels.deref(target)
+        sink.labels.releaseUse(target)
     }
 
     mutating func emitOptionalCheck(_ src: RegisterID, in context: inout GeneratorContext) {
@@ -1499,7 +1499,7 @@ extension BytecodeGenerator {
     ) {
         let bodyBytecodeStartOffset = UInt32(instructionCount(in: &context))
         for register in [local, propertyName, propertyOffset, enumerator, mode] {
-            registers.ref(register)
+            registers.retainUse(register)
         }
         forInContextStack.append(
             ForInContext(
@@ -1522,7 +1522,7 @@ extension BytecodeGenerator {
         for register in [
             forInContext.mode, forInContext.enumerator, forInContext.propertyOffset, forInContext.propertyName, forInContext.local,
         ] {
-            registers.deref(register)
+            registers.releaseUse(register)
         }
     }
 
@@ -1539,14 +1539,14 @@ extension BytecodeGenerator {
         (0..<callFrameHeaderSizeInRegisters)
             .map { _ in
                 let register = newTemporary(in: &context)
-                registers.ref(register)
+                registers.retainUse(register)
                 return register
             }
     }
 
     private mutating func releaseCallFrame(_ callFrame: [RegisterID]) {
         for register in callFrame {
-            registers.deref(register)
+            registers.releaseUse(register)
         }
     }
 
@@ -1648,8 +1648,8 @@ extension BytecodeGenerator {
             property: context.commonIdentifier(.IteratorSymbol),
             in: &context
         )
-        registers.ref(iterator)
-        defer { registers.deref(iterator) }
+        registers.retainUse(iterator)
+        defer { registers.releaseUse(iterator) }
         _ = emitCallIterator(iterator, argument: argument, node, in: &context)
         return iterator
     }
@@ -1681,7 +1681,7 @@ extension BytecodeGenerator {
         nextArguments.release(in: &self)
 
         let typeIsObject = newLabel()
-        defer { sink.labels.deref(typeIsObject) }
+        defer { sink.labels.releaseUse(typeIsObject) }
         emitJumpIfTrue(emitIsObject(newTemporary(in: &context), dst, in: &context), typeIsObject, in: &context)
         emitThrowTypeError(.iteratorResultNotObject, in: &context)
         emitLabel(typeIsObject, in: &context)
@@ -1721,20 +1721,20 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let done = newLabel()
-        defer { sink.labels.deref(done) }
+        defer { sink.labels.releaseUse(done) }
         let returnMethod = emitGetById(
             newTemporary(in: &context),
             base: iterator,
             property: context.commonIdentifier(.ReturnKeyword),
             in: &context
         )
-        registers.ref(returnMethod)
-        defer { registers.deref(returnMethod) }
+        registers.retainUse(returnMethod)
+        defer { registers.releaseUse(returnMethod) }
         emitJumpIfTrue(emitIsUndefinedOrNull(newTemporary(in: &context), returnMethod, in: &context), done, in: &context)
 
         let value = newTemporary(in: &context)
-        registers.ref(value)
-        defer { registers.deref(value) }
+        registers.retainUse(value)
+        defer { registers.releaseUse(value) }
         var returnArguments = CallArguments(&self, nil, in: &context)
         defer { returnArguments.release(in: &self) }
         move(returnArguments.thisRegister, iterator, in: &context)
@@ -1767,7 +1767,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let done = newLabel()
-        defer { sink.labels.deref(done) }
+        defer { sink.labels.releaseUse(done) }
         OpIteratorCloseCheck.emit(
             into: &sink,
             context: &context,
@@ -1825,8 +1825,8 @@ extension BytecodeGenerator {
             property: context.commonIdentifier(.AsyncIteratorSymbol),
             in: &context
         )
-        registers.ref(symbolAsyncIterator)
-        defer { registers.deref(symbolAsyncIterator) }
+        registers.retainUse(symbolAsyncIterator)
+        defer { registers.releaseUse(symbolAsyncIterator) }
         var arguments = CallArguments(&self, nil, in: &context)
         defer { arguments.release(in: &self) }
         move(arguments.thisRegister, subject, in: &context)
@@ -1882,7 +1882,7 @@ extension BytecodeGenerator {
     mutating func emitYieldPoint(_ argument: RegisterID, _ reason: JSC.JSGenAsyncGeneratorSuspendReason, in context: inout GeneratorContext)
     {
         let mergePoint = newLabel()
-        defer { sink.labels.deref(mergePoint) }
+        defer { sink.labels.releaseUse(mergePoint) }
         let yieldPointIndex = yieldPoints
         yieldPoints += 1
         var state = Int32(yieldPointIndex) + 1
@@ -1893,14 +1893,14 @@ extension BytecodeGenerator {
 
         // Split the try range here.
         let savePoint = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(savePoint) }
+        defer { sink.labels.releaseUse(savePoint) }
         for index in tryContextStack.indices.reversed() {
             let tryContext = tryContextStack[index]
             // The range takes over the context's reference to its start.
-            sink.labels.ref(savePoint)
+            sink.labels.retainUse(savePoint)
             tryRanges.append(TryRange(start: tryContext.start, end: savePoint, tryData: tryContext.tryData))
             // Try range will be restared at the merge point.
-            sink.labels.ref(mergePoint)
+            sink.labels.retainUse(mergePoint)
             tryContextStack[index] = TryContext(start: mergePoint, tryData: tryContext.tryData)
         }
 
@@ -1943,21 +1943,21 @@ extension BytecodeGenerator {
         emitYieldPoint(argument, .Yield, in: &context)
 
         let normalLabel = newLabel()
-        defer { sink.labels.deref(normalLabel) }
+        defer { sink.labels.releaseUse(normalLabel) }
         emitJumpIfResumeMode(.NormalMode, normalLabel, in: &context)
 
         let throwLabel = newLabel()
-        defer { sink.labels.deref(throwLabel) }
+        defer { sink.labels.releaseUse(throwLabel) }
         emitJumpIfResumeMode(.ThrowMode, throwLabel, in: &context)
 
         // Return.
         let returnRegister = generatorValueRegister
-        registers.ref(returnRegister)
+        registers.retainUse(returnRegister)
         let hasFinally = emitReturnViaFinallyIfNeeded(returnRegister, in: &context)
         if !hasFinally {
             emitReturn(returnRegister, in: &context)
         }
-        registers.deref(returnRegister)
+        registers.releaseUse(returnRegister)
 
         // Throw.
         emitLabel(throwLabel, in: &context)
@@ -1978,7 +1978,7 @@ extension BytecodeGenerator {
         emitYieldPoint(src, .Await, in: &context)
 
         let normalLabel = newLabel()
-        defer { sink.labels.deref(normalLabel) }
+        defer { sink.labels.releaseUse(normalLabel) }
         emitJumpIfResumeMode(.NormalMode, normalLabel, in: &context)
         emitThrow(generatorValueRegister, in: &context)
 
@@ -2006,41 +2006,41 @@ extension BytecodeGenerator {
             assert(JSC.isAsyncFunctionParseMode(parseMode) || JSC.isModuleParseMode(parseMode))
 
             let subject = newTemporary(in: &context)
-            registers.ref(subject)
-            defer { registers.deref(subject) }
+            registers.retainUse(subject)
+            defer { registers.releaseUse(subject) }
             emitNode(subject, subjectNode, in: &context)
 
             let iterator = newTemporary(in: &context)
-            registers.ref(iterator)
-            defer { registers.deref(iterator) }
+            registers.retainUse(iterator)
+            defer { registers.releaseUse(iterator) }
             let nextMethod = newTemporary(in: &context)
-            registers.ref(nextMethod)
-            defer { registers.deref(nextMethod) }
+            registers.retainUse(nextMethod)
+            defer { registers.releaseUse(nextMethod) }
 
             emitGetGenericAsyncIterator(iterator, next: nextMethod, subject: subject, node, in: &context)
 
             let loopDone = newLabel()
-            defer { sink.labels.deref(loopDone) }
+            defer { sink.labels.releaseUse(loopDone) }
 
             let finallyLabel = newLabel()
-            defer { sink.labels.deref(finallyLabel) }
+            defer { sink.labels.releaseUse(finallyLabel) }
             let finallyContext = newFinallyContext(finallyLabel: finallyLabel, in: &context)
             defer { releaseFinallyContext(finallyContext) }
             pushFinallyControlFlowScope(finallyContext)
 
             do {
                 let scope = newLabelScope(.loop)
-                defer { labelScopes.deref(scope) }
+                defer { labelScopes.releaseUse(scope) }
                 guard let continueTarget = labelScopes[scope].continueTarget else { preconditionFailure("a loop has a continue target") }
                 let value = newTemporary(in: &context)
-                registers.ref(value)
-                defer { registers.deref(value) }
+                registers.retainUse(value)
+                defer { registers.releaseUse(value) }
                 emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
 
                 emitJump(continueTarget, in: &context)
 
                 let loopStart = newLabel()
-                defer { sink.labels.deref(loopStart) }
+                defer { sink.labels.releaseUse(loopStart) }
                 emitLabel(loopStart, in: &context)
                 emitLoopHint(in: &context)
 
@@ -2069,7 +2069,7 @@ extension BytecodeGenerator {
                     _ = emitAwait(value, value, node.divot, in: &context)
 
                     let typeIsObject = newLabel()
-                    defer { sink.labels.deref(typeIsObject) }
+                    defer { sink.labels.releaseUse(typeIsObject) }
                     emitJumpIfTrue(emitIsObject(newTemporary(in: &context), value, in: &context), typeIsObject, in: &context)
                     emitThrowTypeError(.iteratorResultNotObject, in: &context)
                     emitLabel(typeIsObject, in: &context)
@@ -2098,16 +2098,16 @@ extension BytecodeGenerator {
         }
 
         let iterable = newTemporary(in: &context)
-        registers.ref(iterable)
-        defer { registers.deref(iterable) }
+        registers.retainUse(iterable)
+        defer { registers.releaseUse(iterable) }
         emitNode(iterable, subjectNode, in: &context)
 
         let nextOrIndex = newTemporary(in: &context)
-        registers.ref(nextOrIndex)
-        defer { registers.deref(nextOrIndex) }
+        registers.retainUse(nextOrIndex)
+        defer { registers.releaseUse(nextOrIndex) }
         let iterator = newTemporary(in: &context)
-        registers.ref(iterator)
-        defer { registers.deref(iterator) }
+        registers.retainUse(iterator)
+        defer { registers.releaseUse(iterator) }
         do {
             emitExpressionInfo(divot: node.divot, divotStart: node.divotStart, divotEnd: node.divotEnd, in: &context)
             let iteratorSymbol = emitGetById(
@@ -2116,8 +2116,8 @@ extension BytecodeGenerator {
                 property: context.commonIdentifier(.IteratorSymbol),
                 in: &context
             )
-            registers.ref(iteratorSymbol)
-            defer { registers.deref(iteratorSymbol) }
+            registers.retainUse(iteratorSymbol)
+            defer { registers.releaseUse(iteratorSymbol) }
             var arguments = CallArguments(&self, nil, in: &context)
             defer { arguments.release(in: &self) }
             move(arguments.thisRegister, iterable, in: &context)
@@ -2125,26 +2125,26 @@ extension BytecodeGenerator {
         }
 
         let loopDone = newLabel()
-        defer { sink.labels.deref(loopDone) }
+        defer { sink.labels.releaseUse(loopDone) }
 
         // iterator's lifetime must be longer than IteratorCloseContext.
         let finallyLabel = newLabel()
-        defer { sink.labels.deref(finallyLabel) }
+        defer { sink.labels.releaseUse(finallyLabel) }
         let finallyContext = newFinallyContext(finallyLabel: finallyLabel, in: &context)
         defer { releaseFinallyContext(finallyContext) }
         pushFinallyControlFlowScope(finallyContext)
 
         do {
             let scope = newLabelScope(.loop)
-            defer { labelScopes.deref(scope) }
+            defer { labelScopes.releaseUse(scope) }
             guard let continueTarget = labelScopes[scope].continueTarget else { preconditionFailure("a loop has a continue target") }
             let value = newTemporary(in: &context)
-            registers.ref(value)
-            defer { registers.deref(value) }
+            registers.retainUse(value)
+            defer { registers.releaseUse(value) }
             emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
 
             let loopStart = newLabel()
-            defer { sink.labels.deref(loopStart) }
+            defer { sink.labels.releaseUse(loopStart) }
             emitLabel(loopStart, in: &context)
             emitLabel(continueTarget, in: &context)
             emitLoopHint(in: &context)
@@ -2160,8 +2160,8 @@ extension BytecodeGenerator {
 
             do {
                 let done = newTemporary(in: &context)
-                registers.ref(done)
-                defer { registers.deref(done) }
+                registers.retainUse(done)
+                defer { registers.releaseUse(done) }
                 var nextArguments = CallArguments(&self, nil, in: &context)
                 defer { nextArguments.release(in: &self) }
                 move(nextArguments.thisRegister, iterator, in: &context)
@@ -2218,49 +2218,49 @@ extension BytecodeGenerator {
         let emitAwaitInClose: EmitAwait = isAsync ? .yes : .no
 
         let value = newTemporary(in: &context)
-        registers.ref(value)
-        defer { registers.deref(value) }
+        registers.retainUse(value)
+        defer { registers.releaseUse(value) }
         do {
             let iterator: RegisterID
             let nextMethod: RegisterID
             if isAsync {
                 iterator = newTemporary(in: &context)
-                registers.ref(iterator)
+                registers.retainUse(iterator)
                 nextMethod = newTemporary(in: &context)
-                registers.ref(nextMethod)
+                registers.retainUse(nextMethod)
                 emitGetGenericAsyncIterator(iterator, next: nextMethod, subject: argument, node, in: &context)
             } else {
                 iterator = emitGetGenericIterator(argument, node, in: &context)
-                registers.ref(iterator)
+                registers.retainUse(iterator)
                 nextMethod = emitGetById(
                     newTemporary(in: &context),
                     base: iterator,
                     property: context.commonIdentifier(.Next),
                     in: &context
                 )
-                registers.ref(nextMethod)
+                registers.retainUse(nextMethod)
             }
             defer {
-                registers.deref(nextMethod)
-                registers.deref(iterator)
+                registers.releaseUse(nextMethod)
+                registers.releaseUse(iterator)
             }
 
             let loopDone = newLabel()
-            defer { sink.labels.deref(loopDone) }
+            defer { sink.labels.releaseUse(loopDone) }
             do {
                 let nextElement = newLabel()
-                defer { sink.labels.deref(nextElement) }
+                defer { sink.labels.releaseUse(nextElement) }
                 emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
 
                 emitJump(nextElement, in: &context)
 
                 let loopStart = newLabel()
-                defer { sink.labels.deref(loopStart) }
+                defer { sink.labels.releaseUse(loopStart) }
                 emitLabel(loopStart, in: &context)
                 emitLoopHint(in: &context)
 
                 let branchOnResult = newLabel()
-                defer { sink.labels.deref(branchOnResult) }
+                defer { sink.labels.releaseUse(branchOnResult) }
                 do {
                     // `yield*` delegates the inner iterator's value without an enclosing Await (for the async
                     // case, the iterator result is already Awaited below). YieldNoAwait tells the async driver
@@ -2269,26 +2269,26 @@ extension BytecodeGenerator {
                     move(value, generatorValueRegister, in: &context)
 
                     let normalLabel = newLabel()
-                    defer { sink.labels.deref(normalLabel) }
+                    defer { sink.labels.releaseUse(normalLabel) }
                     emitJumpIfResumeMode(.NormalMode, normalLabel, in: &context)
 
                     let returnLabel = newLabel()
-                    defer { sink.labels.deref(returnLabel) }
+                    defer { sink.labels.releaseUse(returnLabel) }
                     emitJumpIfResumeMode(.ReturnMode, returnLabel, in: &context)
 
                     // Throw. throw()/return() have no dedicated opcode, so call them generically (the fast
                     // async driver path only applies to the normal-mode next() below).
                     do {
                         let throwMethodFound = newLabel()
-                        defer { sink.labels.deref(throwMethodFound) }
+                        defer { sink.labels.releaseUse(throwMethodFound) }
                         let throwMethod = emitGetById(
                             newTemporary(in: &context),
                             base: iterator,
                             property: context.commonIdentifier(.ThrowKeyword),
                             in: &context
                         )
-                        registers.ref(throwMethod)
-                        defer { registers.deref(throwMethod) }
+                        registers.retainUse(throwMethod)
+                        defer { registers.releaseUse(throwMethod) }
                         emitJumpIfFalse(
                             emitIsUndefinedOrNull(newTemporary(in: &context), throwMethod, in: &context),
                             throwMethodFound,
@@ -2326,15 +2326,15 @@ extension BytecodeGenerator {
                     emitLabel(returnLabel, in: &context)
                     do {
                         let returnMethodFound = newLabel()
-                        defer { sink.labels.deref(returnMethodFound) }
+                        defer { sink.labels.releaseUse(returnMethodFound) }
                         let returnMethod = emitGetById(
                             newTemporary(in: &context),
                             base: iterator,
                             property: context.commonIdentifier(.ReturnKeyword),
                             in: &context
                         )
-                        registers.ref(returnMethod)
-                        defer { registers.deref(returnMethod) }
+                        registers.retainUse(returnMethod)
+                        defer { registers.releaseUse(returnMethod) }
                         emitJumpIfFalse(
                             emitIsUndefinedOrNull(newTemporary(in: &context), returnMethod, in: &context),
                             returnMethodFound,
@@ -2346,7 +2346,7 @@ extension BytecodeGenerator {
                         }
 
                         let returnSequence = newLabel()
-                        defer { sink.labels.deref(returnSequence) }
+                        defer { sink.labels.releaseUse(returnSequence) }
                         emitJump(returnSequence, in: &context)
 
                         emitLabel(returnMethodFound, in: &context)
@@ -2371,7 +2371,7 @@ extension BytecodeGenerator {
                         }
 
                         let returnIteratorResultIsObject = newLabel()
-                        defer { sink.labels.deref(returnIteratorResultIsObject) }
+                        defer { sink.labels.releaseUse(returnIteratorResultIsObject) }
                         emitJumpIfTrue(
                             emitIsObject(newTemporary(in: &context), value, in: &context),
                             returnIteratorResultIsObject,
@@ -2382,7 +2382,7 @@ extension BytecodeGenerator {
                         emitLabel(returnIteratorResultIsObject, in: &context)
 
                         let returnFromGenerator = newLabel()
-                        defer { sink.labels.deref(returnFromGenerator) }
+                        defer { sink.labels.releaseUse(returnFromGenerator) }
                         emitJumpIfTrue(
                             emitGetById(newTemporary(in: &context), base: value, property: context.commonIdentifier(.Done), in: &context),
                             returnFromGenerator,
@@ -2427,7 +2427,7 @@ extension BytecodeGenerator {
                 }
 
                 let iteratorValueIsObject = newLabel()
-                defer { sink.labels.deref(iteratorValueIsObject) }
+                defer { sink.labels.releaseUse(iteratorValueIsObject) }
                 emitJumpIfTrue(emitIsObject(newTemporary(in: &context), value, in: &context), iteratorValueIsObject, in: &context)
                 emitThrowTypeError(.iteratorResultNotObject, in: &context)
                 emitLabel(iteratorValueIsObject, in: &context)

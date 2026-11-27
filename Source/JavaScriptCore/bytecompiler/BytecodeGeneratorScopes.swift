@@ -206,8 +206,8 @@ extension BytecodeGenerator {
             } else {
                 precondition(!variable.isLocal && scope != nil)
                 let result = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
-                registers.ref(result)
-                defer { registers.deref(result) }
+                registers.retainUse(result)
+                defer { registers.releaseUse(result) }
                 emitTDZCheck(result, in: &context)
             }
         }
@@ -237,8 +237,8 @@ extension BytecodeGenerator {
             currentValue = local
         } else {
             let scope = emitResolveScope(nil, currentFunctionVariable, in: &context)
-            if let scope { registers.ref(scope) }
-            defer { if let scope { registers.deref(scope) } }
+            if let scope { registers.retainUse(scope) }
+            defer { if let scope { registers.releaseUse(scope) } }
             currentValue = emitGetFromScope(
                 newTemporary(in: &context),
                 scope: scope,
@@ -247,8 +247,8 @@ extension BytecodeGenerator {
                 in: &context
             )
         }
-        registers.ref(currentValue)
-        defer { registers.deref(currentValue) }
+        registers.retainUse(currentValue)
+        defer { registers.releaseUse(currentValue) }
 
         switch codeType {
         case JSC.FunctionCode:
@@ -284,10 +284,10 @@ extension BytecodeGenerator {
             )
         case JSC.GlobalCode, JSC.EvalCode:
             let scopeId = emitResolveScopeForHoistingFuncDeclInEval(newTemporary(in: &context), functionName, in: &context)
-            registers.ref(scopeId)
-            defer { registers.deref(scopeId) }
+            registers.retainUse(scopeId)
+            defer { registers.releaseUse(scopeId) }
             let isNotVarScopeLabel = newLabel()
-            defer { sink.labels.deref(isNotVarScopeLabel) }
+            defer { sink.labels.releaseUse(isNotVarScopeLabel) }
             emitJumpIfTrue(emitIsUndefined(newTemporary(in: &context), scopeId, in: &context), isNotVarScopeLabel, in: &context)
             // Put to outer scope
             emitPutToScopeDynamic(scopeId, functionName, value: currentValue, JSC.DoNotThrowIfNotFound, .NotInitialization, in: &context)
@@ -356,7 +356,7 @@ extension BytecodeGenerator {
     mutating func emitPushWithScope(_ objectScope: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         pushLocalControlFlowScope()
         let newScope = newBlockScopeVariable(in: &context)
-        registers.ref(newScope)
+        registers.retainUse(newScope)
 
         OpPushWithScope.emit(
             into: &sink,
@@ -378,7 +378,7 @@ extension BytecodeGenerator {
         popLocalControlFlowScope()
         let stackEntry = lexicalScopeStack.removeLast()
         guard let scope = stackEntry.scope else { preconditionFailure("a with scope has a register") }
-        registers.deref(scope)
+        registers.releaseUse(scope)
         precondition(stackEntry.isWithScope)
     }
 
@@ -471,7 +471,7 @@ extension BytecodeGenerator {
                 continue
             }
             let transitionValue = newBlockScopeVariable(in: &context)
-            registers.ref(transitionValue)
+            registers.retainUse(transitionValue)
             _ = emitGetFromScope(
                 transitionValue,
                 scope: loopScope,
@@ -510,7 +510,7 @@ extension BytecodeGenerator {
                 .NotInitialization,
                 in: &context
             )
-            registers.deref(transitionValue)
+            registers.releaseUse(transitionValue)
         }
     }
 
@@ -570,8 +570,8 @@ extension BytecodeGenerator {
             // Private names are always captured.
             preconditionFailure("a private name resolves to a scope")
         }
-        registers.ref(scope)
-        defer { registers.deref(scope) }
+        registers.retainUse(scope)
+        defer { registers.releaseUse(scope) }
         if loadedPrivateNames.count == privateNameRegisters.count {
             return emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
         }
@@ -647,7 +647,7 @@ extension BytecodeGenerator {
             let scope: RegisterID
             if scopeRegisterType == .block {
                 scope = newBlockScopeVariable(in: &context)
-                registers.ref(scope)
+                registers.retainUse(scope)
             } else {
                 scope = addVar(in: &context)
             }
@@ -737,8 +737,8 @@ extension BytecodeGenerator {
         let symbolTable = stackEntry.symbolTable
         let scope = stackEntry.scope
         let temp = newTemporary(in: &context)
-        registers.ref(temp)
-        defer { registers.deref(temp) }
+        registers.retainUse(temp)
+        defer { registers.releaseUse(temp) }
         let symbolTableIndex = constantSymbolTable?.virtualRegister.offset() ?? 0
         for function in arena.functionStack(functionStack) {
             let name = context.functionMetadataName(function.index)
@@ -783,14 +783,14 @@ extension BytecodeGenerator {
             assert(!symbolTableEntry.isNull())
             let offset = symbolTableEntry.varOffset()
             assert(offset.isStack())
-            registers.deref(register(for: offset.stackOffset()))
+            registers.releaseUse(register(for: offset.stackOffset()))
         }
 
         if hasCapturedVariables {
             guard let scope = stackEntry.scope else { preconditionFailure("a captured scope has a register") }
             _ = emitGetParentScope(requiredScopeRegister, scope, in: &context)
             popLocalControlFlowScope()
-            registers.deref(scope)
+            registers.releaseUse(scope)
         }
 
         tdzStack.removeLast()
@@ -882,7 +882,7 @@ extension BytecodeGenerator {
                 let local: RegisterID
                 if scopeRegisterType == .block {
                     local = newBlockScopeVariable(in: &context)
-                    registers.ref(local)
+                    registers.retainUse(local)
                 } else {
                     local = addVar(in: &context)
                 }
@@ -1023,7 +1023,7 @@ extension BytecodeGenerator {
     private mutating func allocateScope(in context: inout GeneratorContext) {
         let scope = addVar(in: &context)
         scopeRegister = scope
-        registers.ref(scope)
+        registers.retainUse(scope)
         context.setScopeRegister(scope.virtualRegister)
     }
 
@@ -1459,7 +1459,7 @@ extension BytecodeGenerator {
             // DirectArguments.
             let arguments = addVar(in: &context)
             argumentsRegister = arguments
-            registers.ref(arguments)
+            registers.retainUse(arguments)
         }
 
         if needsArguments && !ecmaMode.isStrict() && isSimpleParameterList {
@@ -1821,7 +1821,7 @@ extension BytecodeGenerator {
             // The C++'s info holds a RefPtr to the register for the generator's lifetime, so no later temporary
             // reuses it.
             let thrownValue = newTemporary(in: &context)
-            registers.ref(thrownValue)
+            registers.retainUse(thrownValue)
             asyncFuncParametersTryCatchInfo = AsyncFuncParametersTryCatchInfo(
                 catchStartLabel: catchStartLabel,
                 thrownValue: thrownValue
@@ -1902,7 +1902,7 @@ extension BytecodeGenerator {
             // Held for the whole code block, as C++'s Vector<RefPtr<RegisterID>> holds them: unreferenced, the
             // register is reclaimed and a temporary (a field's value) overwrites the loaded private name.
             let privateNameRegister = newBlockScopeVariable(in: &context)
-            registers.ref(privateNameRegister)
+            registers.retainUse(privateNameRegister)
             privateNameRegisters.append(privateNameRegister)
         }
 
@@ -1946,7 +1946,7 @@ extension BytecodeGenerator {
         allocateScope(in: &context)
         let topLevelScope = addVar(in: &context)
         topLevelScopeRegister = topLevelScope
-        registers.ref(topLevelScope)
+        registers.retainUse(topLevelScope)
         move(topLevelScope, requiredScopeRegister, in: &context)
 
         for function in arena.functionStack(scopeNode.functionStack) {
@@ -2050,7 +2050,7 @@ extension BytecodeGenerator {
         allocateScope(in: &context)
         let topLevelScope = addVar(in: &context)
         topLevelScopeRegister = topLevelScope
-        registers.ref(topLevelScope)
+        registers.retainUse(topLevelScope)
         move(topLevelScope, requiredScopeRegister, in: &context)
 
         // Allocate space for "this" + async module arguments.
@@ -2245,7 +2245,7 @@ extension BytecodeGenerator {
             }
 
             let temp = newTemporary(in: &context)
-            registers.ref(temp)
+            registers.retainUse(temp)
             for index in 0..<Int(parameters.count) {
                 let parameter = arena.parameter(at: index, of: parameters)
                 if arena[parameter.pattern].isRestParameter {
@@ -2292,7 +2292,7 @@ extension BytecodeGenerator {
                     let variable = variable(identifier, in: &context)
                     let scope = emitResolveScope(nil, variable, in: &context)
                     let value = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
-                    registers.ref(value)
+                    registers.retainUse(value)
                     valuesToMoveIntoVars.append((identifier, value))
                 }
             }
@@ -2308,7 +2308,7 @@ extension BytecodeGenerator {
                 hasCapturedVariables: hasCapturedVariables,
                 in: &context
             )
-            registers.deref(temp)
+            registers.releaseUse(temp)
         }
 
         // This completes step 28 of section 9.2.12.
@@ -2319,7 +2319,7 @@ extension BytecodeGenerator {
             emitPutToScope(scope, variable, value: value, JSC.DoNotThrowIfNotFound, .NotInitialization, in: &context)
         }
         for (_, value) in valuesToMoveIntoVars {
-            registers.deref(value)
+            registers.releaseUse(value)
         }
     }
 

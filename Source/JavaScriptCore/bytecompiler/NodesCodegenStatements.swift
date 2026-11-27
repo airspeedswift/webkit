@@ -236,8 +236,8 @@ extension BytecodeGenerator {
             )
         } else {
             let scope = emitResolveScope(nil, variable, in: &context)
-            if let scope { registers.ref(scope) }
-            defer { if let scope { registers.deref(scope) } }
+            if let scope { registers.retainUse(scope) }
+            defer { if let scope { registers.releaseUse(scope) } }
             let value = emitGetFromScope(
                 newTemporary(in: &context),
                 scope: scope,
@@ -245,8 +245,8 @@ extension BytecodeGenerator {
                 JSC.DoNotThrowIfNotFound,
                 in: &context
             )
-            registers.ref(value)
-            defer { registers.deref(value) }
+            registers.retainUse(value)
+            defer { registers.releaseUse(value) }
             emitProfileType(
                 value,
                 variable,
@@ -280,11 +280,11 @@ extension BytecodeGenerator {
             )
         } else {
             let scope = emitResolveScope(nil, variable, in: &context)
-            if let scope { registers.ref(scope) }
-            defer { if let scope { registers.deref(scope) } }
+            if let scope { registers.retainUse(scope) }
+            defer { if let scope { registers.releaseUse(scope) } }
             let value = required(emitLoadUndefined(nil, in: &context))
-            registers.ref(value)
-            defer { registers.deref(value) }
+            registers.retainUse(value)
+            defer { registers.releaseUse(value) }
             emitPutToScope(
                 scope,
                 variable,
@@ -381,11 +381,11 @@ extension BytecodeGenerator {
         }
 
         let beforeThen = newLabel()
-        defer { sink.labels.deref(beforeThen) }
+        defer { sink.labels.releaseUse(beforeThen) }
         let beforeElse = newLabel()
-        defer { sink.labels.deref(beforeElse) }
+        defer { sink.labels.releaseUse(beforeElse) }
         let afterElse = newLabel()
-        defer { sink.labels.deref(afterElse) }
+        defer { sink.labels.releaseUse(afterElse) }
 
         var trueTarget = beforeThen
         let falseTarget = beforeElse
@@ -437,10 +437,10 @@ extension BytecodeGenerator {
         }
 
         let scope = newLabelScope(.loop)
-        defer { labelScopes.deref(scope) }
+        defer { labelScopes.releaseUse(scope) }
 
         let topOfLoop = newLabel()
-        defer { sink.labels.deref(topOfLoop) }
+        defer { sink.labels.releaseUse(topOfLoop) }
         emitLabel(topOfLoop, in: &context)
         emitLoopHint(in: &context)
 
@@ -468,9 +468,9 @@ extension BytecodeGenerator {
         }
 
         let scope = newLabelScope(.loop)
-        defer { labelScopes.deref(scope) }
+        defer { labelScopes.releaseUse(scope) }
         let topOfLoop = newLabel()
-        defer { sink.labels.deref(topOfLoop) }
+        defer { sink.labels.releaseUse(topOfLoop) }
 
         emitNodeInConditionContext(
             node.condition,
@@ -529,7 +529,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let scope = newLabelScope(.loop)
-        defer { labelScopes.deref(scope) }
+        defer { labelScopes.releaseUse(scope) }
 
         if let initializer = node.initializer {
             emitNodeInIgnoreResultPosition(initializer, in: &context)
@@ -539,7 +539,7 @@ extension BytecodeGenerator {
         }
 
         let topOfLoop = newLabel()
-        defer { sink.labels.deref(topOfLoop) }
+        defer { sink.labels.releaseUse(topOfLoop) }
         if let condition = node.condition {
             emitNodeInConditionContext(
                 condition,
@@ -629,8 +629,8 @@ extension BytecodeGenerator {
                     _ = generator.emitReadOnlyExceptionIfNeeded(variable, in: &context)
                 }
                 let scope = generator.emitResolveScope(nil, variable, in: &context)
-                if let scope { generator.registers.ref(scope) }
-                defer { if let scope { generator.registers.deref(scope) } }
+                if let scope { generator.registers.retainUse(scope) }
+                defer { if let scope { generator.registers.releaseUse(scope) } }
                 generator.emitExpressionInfo(
                     divot: data.divot,
                     divotStart: data.divotStart,
@@ -664,8 +664,8 @@ extension BytecodeGenerator {
 
         case .dotAccessor(let assignNode):
             let base = required(emitNode(assignNode.base, in: &context))
-            registers.ref(base)
-            defer { registers.deref(base) }
+            registers.retainUse(base)
+            defer { registers.releaseUse(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
             emitPutProperty(assignNode, at: arena[node.lexpr].position, base: base, value: propertyName, in: &context)
@@ -673,17 +673,17 @@ extension BytecodeGenerator {
 
         case .bracketAccessor(let assignNode):
             let base = required(emitNode(assignNode.base, in: &context))
-            registers.ref(base)
-            defer { registers.deref(base) }
+            registers.retainUse(base)
+            defer { registers.releaseUse(base) }
             let subscriptRegister = required(emitNodeForProperty(assignNode.subscript, in: &context))
-            registers.ref(subscriptRegister)
-            defer { registers.deref(subscriptRegister) }
+            registers.retainUse(subscriptRegister)
+            defer { registers.releaseUse(subscriptRegister) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
             if arena[assignNode.base].isSuperNode {
                 let thisValue = ensureThis(in: &context)
-                registers.ref(thisValue)
-                defer { registers.deref(thisValue) }
+                registers.retainUse(thisValue)
+                defer { registers.releaseUse(thisValue) }
                 emitPutByVal(base, thisValue: thisValue, property: subscriptRegister, value: propertyName, in: &context)
             } else {
                 emitPutByVal(base, property: subscriptRegister, value: propertyName, in: &context)
@@ -740,13 +740,13 @@ extension BytecodeGenerator {
         }
 
         let base = newTemporary(in: &context)
-        registers.ref(base)
-        defer { registers.deref(base) }
+        registers.retainUse(base)
+        defer { registers.releaseUse(base) }
 
         emitNode(base, node.expr, in: &context)
         let local = tryGetBoundLocal(node.lexpr, in: &context)
-        if let local { registers.ref(local) }
-        defer { if let local { registers.deref(local) } }
+        if let local { registers.retainUse(local) }
+        defer { if let local { registers.releaseUse(local) } }
 
         let baseVariable = tryResolveVariable(node.expr, in: &context)
 
@@ -755,8 +755,8 @@ extension BytecodeGenerator {
 
         do {
             var enumerator = newTemporary(in: &context)
-            registers.ref(enumerator)
-            defer { registers.deref(enumerator) }
+            registers.retainUse(enumerator)
+            defer { registers.releaseUse(enumerator) }
             let mode = required(
                 emitLoad(
                     newTemporary(in: &context),
@@ -764,22 +764,22 @@ extension BytecodeGenerator {
                     in: &context
                 )
             )
-            registers.ref(mode)
-            defer { registers.deref(mode) }
+            registers.retainUse(mode)
+            defer { registers.releaseUse(mode) }
             let index = required(
                 emitLoad(newTemporary(in: &context), JSC.BytecodeGeneratorContext.encodedNumber(Int32(0)), in: &context)
             )
-            registers.ref(index)
-            defer { registers.deref(index) }
+            registers.retainUse(index)
+            defer { registers.releaseUse(index) }
             let propertyName = newTemporary(in: &context)
-            registers.ref(propertyName)
-            defer { registers.deref(propertyName) }
+            registers.retainUse(propertyName)
+            defer { registers.releaseUse(propertyName) }
             let scope = newLabelScope(.loop)
-            defer { labelScopes.deref(scope) }
+            defer { labelScopes.releaseUse(scope) }
 
             let newEnumerator = emitGetPropertyEnumerator(newTemporary(in: &context), base: base, in: &context)
-            registers.ref(newEnumerator)
-            registers.deref(enumerator)
+            registers.retainUse(newEnumerator)
+            registers.releaseUse(enumerator)
             enumerator = newEnumerator
             emitJumpIfEmptyPropertyNameEnumerator(enumerator, breakLabel(scope), in: &context)
 
@@ -903,8 +903,8 @@ extension BytecodeGenerator {
                     _ = emitReadOnlyExceptionIfNeeded(variable, in: &context)
                 }
                 let scope = emitResolveScope(nil, variable, in: &context)
-                if let scope { registers.ref(scope) }
-                defer { if let scope { registers.deref(scope) } }
+                if let scope { registers.retainUse(scope) }
+                defer { if let scope { registers.releaseUse(scope) } }
                 emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
                 emitPutToScope(
                     scope,
@@ -934,8 +934,8 @@ extension BytecodeGenerator {
 
         case .dotAccessor(let assignNode):
             let base = required(emitNode(assignNode.base, in: &context))
-            registers.ref(base)
-            defer { registers.deref(base) }
+            registers.retainUse(base)
+            defer { registers.releaseUse(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
             emitPutProperty(assignNode, at: arena[node.lexpr].position, base: base, value: value, in: &context)
@@ -943,16 +943,16 @@ extension BytecodeGenerator {
 
         case .bracketAccessor(let assignNode):
             let base = required(emitNode(assignNode.base, in: &context))
-            registers.ref(base)
-            defer { registers.deref(base) }
+            registers.retainUse(base)
+            defer { registers.releaseUse(base) }
             let subscriptRegister = required(emitNodeForProperty(assignNode.subscript, in: &context))
 
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
             if arena[assignNode.base].isSuperNode {
                 let thisValue = ensureThis(in: &context)
-                registers.ref(thisValue)
-                defer { registers.deref(thisValue) }
+                registers.retainUse(thisValue)
+                defer { registers.releaseUse(thisValue) }
                 emitPutByVal(base, thisValue: thisValue, property: subscriptRegister, value: value, in: &context)
             } else {
                 emitPutByVal(base, property: subscriptRegister, value: value, in: &context)
@@ -1045,18 +1045,18 @@ extension BytecodeGenerator {
             } else {
                 returnRegister = required(emitNodeInTailPositionFromReturnNode(dst, value, in: &context))
             }
-            registers.ref(returnRegister)
+            registers.retainUse(returnRegister)
             if parseMode == .AsyncGeneratorBodyMode {
                 let awaited = required(emitAwait(newTemporary(in: &context), returnRegister, header.position, in: &context))
-                registers.ref(awaited)
-                registers.deref(returnRegister)
+                registers.retainUse(awaited)
+                registers.releaseUse(returnRegister)
                 returnRegister = awaited
             }
         } else {
             returnRegister = required(emitLoadUndefined(dst, in: &context))
-            registers.ref(returnRegister)
+            registers.retainUse(returnRegister)
         }
-        defer { registers.deref(returnRegister) }
+        defer { registers.releaseUse(returnRegister) }
 
         emitProfileType(
             returnRegister,
@@ -1088,8 +1088,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let scope = required(emitNode(node.expr, in: &context))
-        registers.ref(scope)
-        defer { registers.deref(scope) }
+        registers.retainUse(scope)
+        defer { registers.releaseUse(scope) }
         var divotStart = node.divot
         divotStart.offset -= Int32(bitPattern: node.expressionLength)
         emitExpressionInfo(divot: node.divot, divotStart: divotStart, divotEnd: node.divot, in: &context)
@@ -1110,7 +1110,7 @@ extension BytecodeGenerator {
         assert(breakTarget(name) == nil)
 
         let scope = newLabelScope(.namedLabel, name: name)
-        defer { labelScopes.deref(scope) }
+        defer { labelScopes.releaseUse(scope) }
         emitNodeInTailPosition(dst, node.statement, in: &context)
 
         emitLabel(breakLabel(scope), in: &context)
@@ -1122,8 +1122,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let expr = required(emitNode(node.expr, in: &context))
-        registers.ref(expr)
-        defer { registers.deref(expr) }
+        registers.retainUse(expr)
+        defer { registers.releaseUse(expr) }
         let data = node.exceptionData
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         emitThrow(expr, in: &context)
@@ -1271,14 +1271,14 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         var labelVector: [Label] = []
-        defer { for label in labelVector { sink.labels.deref(label) } }
+        defer { for label in labelVector { sink.labels.releaseUse(label) } }
         var literalVector: [ExprID] = []
         var minNum = Int32.max
         var maxNum = Int32.min
         let switchType = tryTableSwitch(node, &literalVector, &minNum, &maxNum, in: &context)
 
         let defaultLabel = newLabel()
-        defer { sink.labels.deref(defaultLabel) }
+        defer { sink.labels.releaseUse(defaultLabel) }
         if switchType != .None {
             // Prepare the various labels
             for _ in literalVector {
@@ -1296,8 +1296,8 @@ extension BytecodeGenerator {
                         preconditionFailure("a case clause has an expression")
                     }
                     let clauseVal = required(emitNode(expr, in: &context))
-                    registers.ref(clauseVal)
-                    defer { registers.deref(clauseVal) }
+                    registers.retainUse(clauseVal)
+                    defer { registers.releaseUse(clauseVal) }
                     let clauseLabel = newLabel()
                     labelVector.append(clauseLabel)
                     let isEqual = emitEqualityOp(
@@ -1356,11 +1356,11 @@ extension BytecodeGenerator {
         }
 
         let scope = newLabelScope(.switch)
-        defer { labelScopes.deref(scope) }
+        defer { labelScopes.releaseUse(scope) }
 
         let r0 = required(emitNode(node.expr, in: &context))
-        registers.ref(r0)
-        defer { registers.deref(r0) }
+        registers.retainUse(r0)
+        defer { registers.releaseUse(r0) }
 
         let scopeNode = environmentNode(node.lexicalVariables, node.functionStack)
         _ = pushLexicalScope(scopeNode, .letConstScope, .doNotOptimize, .isNested, in: &context)
@@ -1387,13 +1387,13 @@ extension BytecodeGenerator {
         assert(node.catchBlock != nil || node.finallyBlock != nil)
 
         var tryCatchDst = dst
-        if let tryCatchDst { registers.ref(tryCatchDst) }
-        defer { if let tryCatchDst { registers.deref(tryCatchDst) } }
+        if let tryCatchDst { registers.retainUse(tryCatchDst) }
+        defer { if let tryCatchDst { registers.releaseUse(tryCatchDst) } }
         if shouldBeConcernedWithCompletionValue {
             if node.finallyBlock != nil {
                 let temporary = newTemporary(in: &context)
-                registers.ref(temporary)
-                if let tryCatchDst { registers.deref(tryCatchDst) }
+                registers.retainUse(temporary)
+                if let tryCatchDst { registers.releaseUse(tryCatchDst) }
                 tryCatchDst = temporary
             }
 
@@ -1408,7 +1408,7 @@ extension BytecodeGenerator {
         var finallyEndLabel: Label?
         defer {
             for label in [finallyEndLabel, finallyLabel, catchEndLabel, catchLabel] {
-                if let label { sink.labels.deref(label) }
+                if let label { sink.labels.releaseUse(label) }
             }
         }
         var finallyContext: FinallyContextID?
@@ -1429,7 +1429,7 @@ extension BytecodeGenerator {
         }
 
         let tryLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryLabel) }
+        defer { sink.labels.releaseUse(tryLabel) }
         let tryHandlerLabel = node.catchBlock != nil ? catchLabel : finallyLabel
         let tryHandlerType: JSC.HandlerType = node.catchBlock != nil ? .Catch : .Finally
         let tryData = pushTry(start: tryLabel, handlerLabel: required(tryHandlerLabel), tryHandlerType)
@@ -1455,15 +1455,15 @@ extension BytecodeGenerator {
         }
 
         let tryEndLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryEndLabel) }
+        defer { sink.labels.releaseUse(tryEndLabel) }
         popTry(tryData, end: tryEndLabel)
 
         if let catchBlock = node.catchBlock, let catchLabel, let catchEndLabel {
             // Uncaught exception path: the catch block.
             emitLabel(catchLabel, in: &context)
             let thrownValueRegister = newTemporary(in: &context)
-            registers.ref(thrownValueRegister)
-            defer { registers.deref(thrownValueRegister) }
+            registers.retainUse(thrownValueRegister)
+            defer { registers.releaseUse(thrownValueRegister) }
             let completionTypeRegister = finallyContext.flatMap { finallyContexts[$0.index].completionTypeRegister }
             emitOutOfLineCatchHandler(
                 thrownValueRegister: thrownValueRegister,
@@ -1584,8 +1584,8 @@ extension BytecodeGenerator {
         emitDebugHook(JSC.WillExecuteProgram, JSC.JSTextPosition(startStartOffset), in: &context)
 
         let dstRegister = newTemporary(in: &context)
-        registers.ref(dstRegister)
-        defer { registers.deref(dstRegister) }
+        registers.retainUse(dstRegister)
+        defer { registers.releaseUse(dstRegister) }
         emitLoadUndefined(dstRegister, in: &context)
         emitProfileControlFlow(startStartOffset, in: &context)
 
@@ -1605,8 +1605,8 @@ extension BytecodeGenerator {
         )
 
         let dstRegister = newTemporary(in: &context)
-        registers.ref(dstRegister)
-        defer { registers.deref(dstRegister) }
+        registers.retainUse(dstRegister)
+        defer { registers.releaseUse(dstRegister) }
         emitLoadUndefined(dstRegister, in: &context)
 
         emitBodyWithUsingIfNeeded(scopeNode.lexicalVariables, in: &context) { generator, context in
@@ -1640,8 +1640,8 @@ extension BytecodeGenerator {
         _ setArguments: (inout BytecodeGenerator, inout GeneratorContext, borrowing CallArguments) -> Void
     ) -> RegisterID {
         let function = moveLinkTimeConstant(nil, constant, in: &context)
-        registers.ref(function)
-        defer { registers.deref(function) }
+        registers.retainUse(function)
+        defer { registers.releaseUse(function) }
         var arguments = CallArguments(&self, nil, additionalArguments: argumentCount, in: &context)
         setArguments(&self, &context, arguments)
         let result = newTemporary(in: &context)
@@ -1658,7 +1658,7 @@ extension BytecodeGenerator {
                 in: &context
             )
         } else {
-            registers.ref(result)
+            registers.retainUse(result)
             _ = emitCall(
                 result,
                 function,
@@ -1670,7 +1670,7 @@ extension BytecodeGenerator {
                 .no,
                 in: &context
             )
-            registers.deref(result)
+            registers.releaseUse(result)
         }
         arguments.release(in: &self)
         return result
@@ -1711,14 +1711,14 @@ extension BytecodeGenerator {
             let funcExpr = wrappedFunctionExpression()
 
             let next = newTemporary(in: &context)
-            registers.ref(next)
-            defer { registers.deref(next) }
+            registers.retainUse(next)
+            defer { registers.releaseUse(next) }
             emitNode(next, funcExpr, in: &context)
 
             if superBinding == .Needed {
                 let homeObject = emitHomeObjectForCallee(in: &context)
-                registers.ref(homeObject)
-                defer { registers.deref(homeObject) }
+                registers.retainUse(homeObject)
+                defer { registers.releaseUse(homeObject) }
                 emitPutHomeObject(next, homeObject, in: &context)
             }
 
@@ -1742,7 +1742,7 @@ extension BytecodeGenerator {
 
         case .AsyncGeneratorBodyMode, .GeneratorBodyMode:
             let generatorBodyLabel = newLabel()
-            defer { sink.labels.deref(generatorBodyLabel) }
+            defer { sink.labels.releaseUse(generatorBodyLabel) }
             do {
                 let normalMode = required(emitLoad(nil, JSC.JSGenGeneratorResumeMode.NormalMode, in: &context))
                 emitJumpIfTrue(
@@ -1758,7 +1758,7 @@ extension BytecodeGenerator {
                 )
 
                 let throwLabel = newLabel()
-                defer { sink.labels.deref(throwLabel) }
+                defer { sink.labels.releaseUse(throwLabel) }
                 let throwMode = required(emitLoad(nil, JSC.JSGenGeneratorResumeMode.ThrowMode, in: &context))
                 emitJumpIfTrue(
                     emitEqualityOp(
@@ -1889,7 +1889,7 @@ extension BytecodeGenerator {
         // When a return statement is hit, it stores the value in completionValueRegister
         // and jumps to the finally block.
         let finallyLabel = newLabel()
-        defer { sink.labels.deref(finallyLabel) }
+        defer { sink.labels.releaseUse(finallyLabel) }
         let finallyContextID = newFinallyContext(finallyLabel: finallyLabel, in: &context)
         defer { releaseFinallyContext(finallyContextID) }
         let finallyContext = finallyContexts[finallyContextID.index]
@@ -1901,16 +1901,16 @@ extension BytecodeGenerator {
         // Try block. FinallyContext routes `return V` to finally with completionType=Return
         // and completionValue=V. Normal fallthrough keeps completionType=Normal (its initial value).
         let catchLabel = newLabel()
-        defer { sink.labels.deref(catchLabel) }
+        defer { sink.labels.releaseUse(catchLabel) }
         let tryStartLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryStartLabel) }
+        defer { sink.labels.releaseUse(tryStartLabel) }
         let tryData = pushTry(start: tryStartLabel, handlerLabel: catchLabel, .SynthesizedCatch)
         emitBodyWithUsingIfNeeded(scopeNode.lexicalVariables, in: &context) { generator, context in
             generator.emitStatementsBytecode(generator.ignoredResult, in: &context)
         }
         emitJump(finallyLabel, in: &context)
         let tryEndLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryEndLabel) }
+        defer { sink.labels.releaseUse(tryEndLabel) }
         popTry(tryData, end: tryEndLabel)
 
         // Catch handler. Runtime populates completionValueRegister with the thrown value.
@@ -1929,12 +1929,12 @@ extension BytecodeGenerator {
         emitLabel(finallyLabel, in: &context)
         do {
             let resolveCase = newLabel()
-            defer { sink.labels.deref(resolveCase) }
+            defer { sink.labels.releaseUse(resolveCase) }
             let throwType = required(
                 emitLoad(nil, JSC.BytecodeGeneratorContext.encodedNumber(CompletionType.throw.rawValue), in: &context)
             )
-            registers.ref(throwType)
-            defer { registers.deref(throwType) }
+            registers.retainUse(throwType)
+            defer { registers.releaseUse(throwType) }
             emitJumpIfFalse(
                 emitEqualityOp(
                     .stricteq,
@@ -1969,14 +1969,14 @@ extension BytecodeGenerator {
         let funcExpr = wrappedFunctionExpression()
 
         let next = newTemporary(in: &context)
-        registers.ref(next)
-        defer { registers.deref(next) }
+        registers.retainUse(next)
+        defer { registers.releaseUse(next) }
         emitNode(next, funcExpr, in: &context)
 
         if superBinding == .Needed || (parseMode == .AsyncArrowFunctionMode && isSuperUsedInInnerArrowFunction()) {
             let homeObject = emitHomeObjectForCallee(in: &context)
-            registers.ref(homeObject)
-            defer { registers.deref(homeObject) }
+            registers.retainUse(homeObject)
+            defer { registers.releaseUse(homeObject) }
             emitPutHomeObject(next, homeObject, in: &context)
         }
 
@@ -1991,7 +1991,7 @@ extension BytecodeGenerator {
         let generatorThis: RegisterID
         if !(isDerivedConstructorContext && parseMode == .AsyncArrowFunctionMode) {
             generatorThis = thisRegister
-            registers.ref(generatorThis)
+            registers.retainUse(generatorThis)
             _ = emitPutInternalField(
                 generator,
                 index: context.internalFieldIndex(.GeneratorThis),
@@ -2000,9 +2000,9 @@ extension BytecodeGenerator {
             )
         } else {
             generatorThis = required(emitLoadUndefined(nil, in: &context))
-            registers.ref(generatorThis)
+            registers.retainUse(generatorThis)
         }
-        defer { registers.deref(generatorThis) }
+        defer { registers.releaseUse(generatorThis) }
 
         _ = emitPutInternalField(generator, index: context.internalFieldIndex(.GeneratorNext), value: next, in: &context)
         let executing = required(
@@ -2016,19 +2016,19 @@ extension BytecodeGenerator {
         )
 
         let tryStartLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryStartLabel) }
+        defer { sink.labels.releaseUse(tryStartLabel) }
         let catchLabel = newLabel()
-        defer { sink.labels.deref(catchLabel) }
+        defer { sink.labels.releaseUse(catchLabel) }
         let successLabel = newLabel()
-        defer { sink.labels.deref(successLabel) }
+        defer { sink.labels.releaseUse(successLabel) }
         let driveLabel = newLabel()
-        defer { sink.labels.deref(driveLabel) }
+        defer { sink.labels.releaseUse(driveLabel) }
 
         let tryData = pushTry(start: tryStartLabel, handlerLabel: catchLabel, .SynthesizedCatch)
 
         var nextResult = newTemporary(in: &context)
-        registers.ref(nextResult)
-        defer { registers.deref(nextResult) }
+        registers.retainUse(nextResult)
+        defer { registers.releaseUse(nextResult) }
         do {
             var nextArguments = CallArguments(&self, nil, additionalArguments: 5, in: &context)
             _ = move(nextArguments.thisRegister, generatorThis, in: &context)
@@ -2057,8 +2057,8 @@ extension BytecodeGenerator {
                 .no,
                 in: &context
             )
-            registers.ref(result)
-            registers.deref(nextResult)
+            registers.retainUse(result)
+            registers.releaseUse(nextResult)
             nextResult = result
             nextArguments.release(in: &self)
         }
@@ -2070,13 +2070,13 @@ extension BytecodeGenerator {
                 index: context.internalFieldIndex(.GeneratorState),
                 in: &context
             )
-            registers.ref(currentState)
-            defer { registers.deref(currentState) }
+            registers.retainUse(currentState)
+            defer { registers.releaseUse(currentState) }
             let executingState = required(
                 emitLoad(nil, JSC.BytecodeGeneratorContext.encodedNumber(JSC.JSGenGeneratorState.Executing.rawValue), in: &context)
             )
-            registers.ref(executingState)
-            defer { registers.deref(executingState) }
+            registers.retainUse(executingState)
+            defer { registers.releaseUse(executingState) }
             emitJumpIfFalse(
                 emitEqualityOp(.stricteq, dst: newTemporary(in: &context), currentState, executingState, in: &context),
                 driveLabel,
@@ -2113,14 +2113,14 @@ extension BytecodeGenerator {
         emitJump(successLabel, in: &context)
 
         let tryEndLabel = newEmittedLabel(in: &context)
-        defer { sink.labels.deref(tryEndLabel) }
+        defer { sink.labels.releaseUse(tryEndLabel) }
         popTry(tryData, end: tryEndLabel)
 
         do {
             emitLabel(catchLabel, in: &context)
             let thrownValue = newTemporary(in: &context)
-            registers.ref(thrownValue)
-            defer { registers.deref(thrownValue) }
+            registers.retainUse(thrownValue)
+            defer { registers.releaseUse(thrownValue) }
             emitOutOfLineCatchHandler(
                 thrownValueRegister: thrownValue,
                 completionTypeRegister: nil,
@@ -2186,19 +2186,19 @@ extension BytecodeGenerator {
             } else {
                 arg = required(emitLoadUndefined(nil, in: &context))
             }
-            registers.ref(arg)
+            registers.retainUse(arg)
             value = emitYield(arg, in: &context)
         } else {
             guard let argument = node.argument else {
                 preconditionFailure("yield* has an argument")
             }
             arg = required(emitNode(argument, in: &context))
-            registers.ref(arg)
+            registers.retainUse(arg)
             value = emitDelegateYield(arg, node.exceptionData, in: &context)
         }
-        defer { registers.deref(arg) }
-        registers.ref(value)
-        defer { registers.deref(value) }
+        defer { registers.releaseUse(arg) }
+        registers.retainUse(value)
+        defer { registers.releaseUse(value) }
         if dst == ignoredResult {
             return nil
         }
@@ -2212,8 +2212,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let arg = required(emitNode(awaitNode.argument, in: &context))
-        registers.ref(arg)
-        defer { registers.deref(arg) }
+        registers.retainUse(arg)
+        defer { registers.releaseUse(arg) }
         return emitAwait(dst ?? newTemporary(in: &context), arg, arena[node].position, in: &context)
     }
 
@@ -2225,8 +2225,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let value = newTemporary(in: &context)
-        registers.ref(value)
-        defer { registers.deref(value) }
+        registers.retainUse(value)
+        defer { registers.releaseUse(value) }
         var shouldSetFunctionName = false
         let ident = identifier(node.identifier, in: &context)
 
@@ -2247,8 +2247,8 @@ extension BytecodeGenerator {
                     let propertyName = generator.required(
                         generator.emitLoad(nil, JSC.BytecodeGeneratorContext.encodedNumber(index), in: &context)
                     )
-                    generator.registers.ref(propertyName)
-                    defer { generator.registers.deref(propertyName) }
+                    generator.registers.retainUse(propertyName)
+                    defer { generator.registers.releaseUse(propertyName) }
                     _ = generator.emitDirectPutByVal(
                         generator.thisRegister,
                         property: propertyName,
@@ -2271,8 +2271,8 @@ extension BytecodeGenerator {
                 in: &context
             )
             let privateName = emitLoadPrivateName(variable, in: &context)
-            registers.ref(privateName)
-            defer { registers.deref(privateName) }
+            registers.retainUse(privateName)
+            defer { registers.releaseUse(privateName) }
             emitDefinePrivateField(thisRegister, property: privateName, value: value, in: &context)
 
         case .computedName:
@@ -2283,11 +2283,11 @@ extension BytecodeGenerator {
 
             emitExpressionInfo(divot: position, divotStart: position, divotEnd: advanced(position, by: 1), in: &context)
             let scope = emitResolveScope(nil, variable, in: &context)
-            if let scope { registers.ref(scope) }
-            defer { if let scope { registers.deref(scope) } }
+            if let scope { registers.retainUse(scope) }
+            defer { if let scope { registers.releaseUse(scope) } }
             let privateName = newTemporary(in: &context)
-            registers.ref(privateName)
-            defer { registers.deref(privateName) }
+            registers.retainUse(privateName)
+            defer { registers.releaseUse(privateName) }
             _ = emitGetFromScope(privateName, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
             if shouldSetFunctionName {
                 emitSetFunctionName(value, privateName, in: &context)
@@ -2338,10 +2338,10 @@ extension BytecodeGenerator {
 
         // Class heritage must be evaluated outside of private fields access.
         var superclass: RegisterID?
-        defer { if let superclass { registers.deref(superclass) } }
+        defer { if let superclass { registers.releaseUse(superclass) } }
         if let classHeritage = node.classHeritage {
             let temporary = newTemporary(in: &context)
-            registers.ref(temporary)
+            registers.retainUse(temporary)
             superclass = temporary
             emitNode(temporary, classHeritage, in: &context)
         }
@@ -2362,8 +2362,8 @@ extension BytecodeGenerator {
         }
 
         var constructor = tempDestination(dst, in: &context)
-        registers.ref(constructor)
-        defer { registers.deref(constructor) }
+        registers.retainUse(constructor)
+        defer { registers.releaseUse(constructor) }
         var needsHomeObject = false
 
         let needsClassFieldInitializer: JSC.NeedsClassFieldInitializer = arena.hasInstanceFields(node) ? .Yes : .No
@@ -2402,8 +2402,8 @@ extension BytecodeGenerator {
                 in: &context
             )
         }
-        registers.ref(newConstructor)
-        registers.deref(constructor)
+        registers.retainUse(newConstructor)
+        registers.releaseUse(constructor)
         constructor = newConstructor
 
         if shouldInstallBrandOnConstructor {
@@ -2411,21 +2411,21 @@ extension BytecodeGenerator {
         }
 
         let prototype = emitNewObject(newTemporary(in: &context), in: &context)
-        registers.ref(prototype)
-        defer { registers.deref(prototype) }
+        registers.retainUse(prototype)
+        defer { registers.releaseUse(prototype) }
 
         if let superclass {
             let protoParent = newTemporary(in: &context)
-            registers.ref(protoParent)
-            defer { registers.deref(protoParent) }
+            registers.retainUse(protoParent)
+            defer { registers.releaseUse(protoParent) }
             emitLoad(protoParent, JSC.BytecodeGeneratorContext.encodedNull(), in: &context)
 
             let superclassIsNullLabel = newLabel()
-            defer { sink.labels.deref(superclassIsNullLabel) }
+            defer { sink.labels.releaseUse(superclassIsNullLabel) }
             emitJumpIfTrue(emitIsNull(newTemporary(in: &context), superclass, in: &context), superclassIsNullLabel, in: &context)
 
             let superclassIsConstructorLabel = newLabel()
-            defer { sink.labels.deref(superclassIsConstructorLabel) }
+            defer { sink.labels.releaseUse(superclassIsConstructorLabel) }
             emitJumpIfTrue(
                 emitIsConstructor(newTemporary(in: &context), superclass, in: &context),
                 superclassIsConstructorLabel,
@@ -2464,8 +2464,8 @@ extension BytecodeGenerator {
         }
 
         let constructorNameRegister = required(emitLoad(nil, context.commonIdentifier(.Constructor), in: &context))
-        registers.ref(constructorNameRegister)
-        defer { registers.deref(constructorNameRegister) }
+        registers.retainUse(constructorNameRegister)
+        defer { registers.releaseUse(constructorNameRegister) }
         emitCallDefineProperty(
             prototype,
             propertyNameRegister: constructorNameRegister,
@@ -2479,8 +2479,8 @@ extension BytecodeGenerator {
         )
 
         let prototypeNameRegister = required(emitLoad(nil, context.commonIdentifier(.Prototype), in: &context))
-        registers.ref(prototypeNameRegister)
-        defer { registers.deref(prototypeNameRegister) }
+        registers.retainUse(prototypeNameRegister)
+        defer { registers.releaseUse(prototypeNameRegister) }
         emitCallDefineProperty(
             constructor,
             propertyNameRegister: prototypeNameRegister,
@@ -2512,8 +2512,8 @@ extension BytecodeGenerator {
                     isDerived: node.classHeritage != nil,
                     in: &context
                 )
-                registers.ref(instanceFieldInitializer)
-                defer { registers.deref(instanceFieldInitializer) }
+                registers.retainUse(instanceFieldInitializer)
+                defer { registers.releaseUse(instanceFieldInitializer) }
 
                 // FIXME: Skip this if the initializer function isn't going to need a home object (no eval or super properties)
                 // https://bugs.webkit.org/show_bug.cgi?id=196867
@@ -2532,8 +2532,8 @@ extension BytecodeGenerator {
             let classNameVar = variable(identifier(node.name, in: &context), in: &context)
             precondition(classNameVar.isResolved)
             let scope = emitResolveScope(nil, classNameVar, in: &context)
-            if let scope { registers.ref(scope) }
-            defer { if let scope { registers.deref(scope) } }
+            if let scope { registers.retainUse(scope) }
+            defer { if let scope { registers.releaseUse(scope) } }
             emitPutToScope(scope, classNameVar, value: constructor, JSC.ThrowIfNotFound, .Initialization, in: &context)
         }
 
@@ -2544,8 +2544,8 @@ extension BytecodeGenerator {
                 isDerived: node.classHeritage != nil,
                 in: &context
             )
-            registers.ref(staticFieldInitializer)
-            defer { registers.deref(staticFieldInitializer) }
+            registers.retainUse(staticFieldInitializer)
+            defer { registers.releaseUse(staticFieldInitializer) }
             // FIXME: Skip this if the initializer function isn't going to need a home object (no eval or super properties)
             // https://bugs.webkit.org/show_bug.cgi?id=196867
             emitPutHomeObject(staticFieldInitializer, constructor, in: &context)

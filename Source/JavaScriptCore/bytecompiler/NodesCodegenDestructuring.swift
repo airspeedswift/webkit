@@ -52,8 +52,8 @@ extension BytecodeGenerator {
             preconditionFailure("not a destructuring assignment")
         }
         let initializer = tempDestination(dst, in: &context)
-        registers.ref(initializer)
-        defer { registers.deref(initializer) }
+        registers.retainUse(initializer)
+        defer { registers.releaseUse(initializer) }
         guard let initializerNode = assignment.initializer else {
             preconditionFailure("the C++ dereferences a null initializer here")
         }
@@ -69,7 +69,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let isNotUndefined = newLabel()
-        defer { sink.labels.deref(isNotUndefined) }
+        defer { sink.labels.releaseUse(isNotUndefined) }
         emitJumpIfFalse(emitIsUndefined(newTemporary(in: &context), maybeUndefined, in: &context), isNotUndefined, in: &context)
         emitNode(maybeUndefined, defaultValue, in: &context)
         emitLabel(isNotUndefined, in: &context)
@@ -243,14 +243,14 @@ extension BytecodeGenerator {
         }
 
         let iterable = requireOperand(move(tempDestination(rhs, in: &context), rhs, in: &context))
-        registers.ref(iterable)
-        defer { registers.deref(iterable) }
+        registers.retainUse(iterable)
+        defer { registers.releaseUse(iterable) }
         let iterator = newTemporary(in: &context)
-        registers.ref(iterator)
-        defer { registers.deref(iterator) }
+        registers.retainUse(iterator)
+        defer { registers.releaseUse(iterator) }
         let nextOrIndex = newTemporary(in: &context)
-        registers.ref(nextOrIndex)
-        defer { registers.deref(nextOrIndex) }
+        registers.retainUse(nextOrIndex)
+        defer { registers.releaseUse(nextOrIndex) }
         let data = array.exceptionData
         do {
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
@@ -260,8 +260,8 @@ extension BytecodeGenerator {
                 property: context.commonIdentifier(.IteratorSymbol),
                 in: &context
             )
-            registers.ref(iteratorSymbol)
-            defer { registers.deref(iteratorSymbol) }
+            registers.retainUse(iteratorSymbol)
+            defer { registers.releaseUse(iteratorSymbol) }
             var args = CallArguments(&self, nil, additionalArguments: 0, in: &context)
             move(args.thisRegister, iterable, in: &context)
             emitIteratorOpen(
@@ -304,8 +304,8 @@ extension BytecodeGenerator {
         }
 
         let done = newTemporary(in: &context)
-        registers.ref(done)
-        defer { registers.deref(done) }
+        registers.retainUse(done)
+        defer { registers.releaseUse(done) }
 
         let state = ArrayBindingState(
             iterable: iterable,
@@ -341,7 +341,7 @@ extension BytecodeGenerator {
     // The emitIteratorClose lambda of ArrayPatternNode::bindValue.
     private mutating func emitArrayPatternIteratorClose(_ state: ArrayBindingState, in context: inout GeneratorContext) {
         let iteratorClosed = newLabel()
-        defer { sink.labels.deref(iteratorClosed) }
+        defer { sink.labels.releaseUse(iteratorClosed) }
         emitJumpIfTrue(state.done, iteratorClosed, in: &context)
         emitIteratorClose(state.iterator, nextOrIndex: state.nextOrIndex, iterable: state.iterable, state.data, in: &context)
         emitLabel(iteratorClosed, in: &context)
@@ -395,17 +395,17 @@ extension BytecodeGenerator {
             switch target.bindingType {
             case .elision, .element:
                 let iterationSkipped = newLabel()
-                defer { sink.labels.deref(iterationSkipped) }
+                defer { sink.labels.releaseUse(iterationSkipped) }
                 if i != 0 {
                     emitJumpIfTrue(state.done, iterationSkipped, in: &context)
                 }
 
                 let value = newTemporary(in: &context)
-                registers.ref(value)
-                defer { registers.deref(value) }
+                registers.retainUse(value)
+                defer { registers.releaseUse(value) }
                 do {
                     let valueIsSet = newLabel()
-                    defer { sink.labels.deref(valueIsSet) }
+                    defer { sink.labels.releaseUse(valueIsSet) }
                     var nextArgs = emitArrayPatternNext(value, state, in: &context)
                     emitJumpIfFalse(state.done, valueIsSet, in: &context)
                     emitLabel(iterationSkipped, in: &context)
@@ -434,27 +434,27 @@ extension BytecodeGenerator {
                     recommendedIndexingType: JSC.ArrayWithUndecided,
                     in: &context
                 )
-                registers.ref(array)
-                defer { registers.deref(array) }
+                registers.retainUse(array)
+                defer { registers.releaseUse(array) }
 
                 let iterationDone = newLabel()
-                defer { sink.labels.deref(iterationDone) }
+                defer { sink.labels.releaseUse(iterationDone) }
                 if i != 0 {
                     emitJumpIfTrue(state.done, iterationDone, in: &context)
                 }
 
                 let index = newTemporary(in: &context)
-                registers.ref(index)
-                defer { registers.deref(index) }
+                registers.retainUse(index)
+                defer { registers.releaseUse(index) }
                 _ = emitLoad(index, GeneratorContext.encodedNumber(Int32(0)), in: &context)
                 let loopStart = newLabel()
-                defer { sink.labels.deref(loopStart) }
+                defer { sink.labels.releaseUse(loopStart) }
                 emitLabel(loopStart, in: &context)
                 emitLoopHint(in: &context)
 
                 let value = newTemporary(in: &context)
-                registers.ref(value)
-                defer { registers.deref(value) }
+                registers.retainUse(value)
+                defer { registers.releaseUse(value) }
                 do {
                     var nextArgs = emitArrayPatternNext(value, state, in: &context)
                     emitJumpIfTrue(state.done, iterationDone, in: &context)
@@ -503,9 +503,9 @@ extension BytecodeGenerator {
             var restElementPropertyName: RegisterID? = nil
             var newObject: RegisterID? = nil
             defer {
-                if let restElementBase { registers.deref(restElementBase) }
-                if let restElementPropertyName { registers.deref(restElementPropertyName) }
-                if let newObject { registers.deref(newObject) }
+                if let restElementBase { registers.releaseUse(restElementBase) }
+                if let restElementPropertyName { registers.releaseUse(restElementPropertyName) }
+                if let newObject { registers.releaseUse(newObject) }
             }
             var excludedList: [JSC.Identifier] = []
             var args: CallArguments? = nil
@@ -525,11 +525,11 @@ extension BytecodeGenerator {
                     }
                 }
                 restElementBase = newTemporary(in: &context)
-                registers.ref(requireOperand(restElementBase))
+                registers.retainUse(requireOperand(restElementBase))
                 restElementPropertyName = newTemporary(in: &context)
-                registers.ref(requireOperand(restElementPropertyName))
+                registers.retainUse(requireOperand(restElementPropertyName))
                 newObject = newTemporary(in: &context)
-                registers.ref(requireOperand(newObject))
+                registers.retainUse(requireOperand(newObject))
                 let restArguments = CallArguments(
                     &self,
                     nil,
@@ -575,14 +575,14 @@ extension BytecodeGenerator {
 
                     let directBinding = directBindingIfPossible(&self, &context)
                     let temp = directBinding ?? newTemporary(in: &context)
-                    registers.ref(temp)
-                    defer { registers.deref(temp) }
+                    registers.retainUse(temp)
+                    defer { registers.releaseUse(temp) }
 
                     var targetBaseAndPropertyName: BaseAndPropertyName? = nil
                     defer { releaseBaseAndPropertyName(targetBaseAndPropertyName) }
                     if let propertyExpression = target.propertyExpression {
                         var propertyName: RegisterID? = nil
-                        defer { if let propertyName { registers.deref(propertyName) } }
+                        defer { if let propertyName { registers.releaseUse(propertyName) } }
                         if object.containsRestElement {
                             propertyName = emitNodeForProperty(
                                 restArgumentRegisters[indexInArguments + 1],
@@ -592,7 +592,7 @@ extension BytecodeGenerator {
                         } else {
                             propertyName = emitNodeForProperty(propertyExpression, in: &context)
                         }
-                        if let propertyName { registers.ref(propertyName) }
+                        if let propertyName { registers.retainUse(propertyName) }
                         if !arena[propertyExpression].isNumber && !arena[propertyExpression].isString {
                             // ToPropertyKey(Number | String) does not have side-effect.
                             // And for Number case, passing it to GetByVal is better for performance.
@@ -600,8 +600,8 @@ extension BytecodeGenerator {
                                 object.containsRestElement
                                 ? restArgumentRegisters[indexInArguments + 1] : newTemporary(in: &context)
                             let key = emitToPropertyKeyOrNumber(keyDestination, requireOperand(propertyName), in: &context)
-                            registers.ref(key)
-                            if let old = propertyName { registers.deref(old) }
+                            registers.retainUse(key)
+                            if let old = propertyName { registers.releaseUse(old) }
                             propertyName = key
                         }
                         if object.containsRestElement {
@@ -620,8 +620,8 @@ extension BytecodeGenerator {
                             let propertyIndex = requireOperand(
                                 emitLoad(nil, GeneratorContext.encodedNumber(optionalIndex), in: &context)
                             )
-                            registers.ref(propertyIndex)
-                            defer { registers.deref(propertyIndex) }
+                            registers.retainUse(propertyIndex)
+                            defer { registers.releaseUse(propertyIndex) }
                             _ = emitGetByVal(temp, base: rhs, property: propertyIndex, in: &context)
                         } else {
                             _ = emitGetById(temp, base: rhs, property: propertyName, in: &context)
@@ -664,8 +664,8 @@ extension BytecodeGenerator {
 
                     // load and call @copyDataProperties
                     let copyDataProperties = moveLinkTimeConstant(nil, .copyDataProperties, in: &context)
-                    registers.ref(copyDataProperties)
-                    defer { registers.deref(copyDataProperties) }
+                    registers.retainUse(copyDataProperties)
+                    defer { registers.releaseUse(copyDataProperties) }
 
                     // This must be non-tail-call because @copyDataProperties accesses caller-frame.
                     guard var callArguments = args.take() else {
@@ -736,8 +736,8 @@ extension BytecodeGenerator {
             emitExpressionInfo(divot: binding.divotEnd, divotStart: binding.divotStart, divotEnd: binding.divotEnd, in: &context)
         }
         let scope = emitResolveScope(nil, variable, in: &context)
-        if let scope { registers.ref(scope) }
-        defer { if let scope { registers.deref(scope) } }
+        if let scope { registers.retainUse(scope) }
+        defer { if let scope { registers.releaseUse(scope) } }
         emitExpressionInfo(divot: binding.divotEnd, divotStart: binding.divotStart, divotEnd: binding.divotEnd, in: &context)
         if bindingContext == .assignmentExpression {
             emitTDZCheckIfNecessary(variable, nil, scope, in: &context)
@@ -778,7 +778,7 @@ extension BytecodeGenerator {
         switch arena[element.assignmentTarget].kind {
         case .dotAccessor(let node):
             let base = suggestedBase ?? newTemporary(in: &context)
-            registers.ref(base)
+            registers.retainUse(base)
             emitNode(base, node.base, in: &context)
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
 
@@ -786,9 +786,9 @@ extension BytecodeGenerator {
 
         case .bracketAccessor(let node):
             let base = suggestedBase ?? newTemporary(in: &context)
-            registers.ref(base)
+            registers.retainUse(base)
             let propertyName = suggestedPropertyName ?? newTemporary(in: &context)
-            registers.ref(propertyName)
+            registers.retainUse(propertyName)
 
             emitNode(base, node.base, in: &context)
             emitNodeForProperty(propertyName, node.subscript, in: &context)
@@ -803,8 +803,8 @@ extension BytecodeGenerator {
 
     private mutating func releaseBaseAndPropertyName(_ pair: BaseAndPropertyName?) {
         guard let pair else { return }
-        registers.deref(pair.base)
-        if let propertyName = pair.propertyName { registers.deref(propertyName) }
+        registers.releaseUse(pair.base)
+        if let propertyName = pair.propertyName { registers.releaseUse(propertyName) }
     }
 
     // AssignmentElementNode::bindValueWithEmittedNodes
@@ -821,8 +821,8 @@ extension BytecodeGenerator {
         case .bracketAccessor(let node):
             if arena[node.base].isSuperNode {
                 let thisValue = ensureThis(in: &context)
-                registers.ref(thisValue)
-                defer { registers.deref(thisValue) }
+                registers.retainUse(thisValue)
+                defer { registers.releaseUse(thisValue) }
                 _ = emitPutByVal(
                     pair.base,
                     thisValue: thisValue,
@@ -869,8 +869,8 @@ extension BytecodeGenerator {
                 )
             }
             let scope = emitResolveScope(nil, variable, in: &context)
-            if let scope { registers.ref(scope) }
-            defer { if let scope { registers.deref(scope) } }
+            if let scope { registers.retainUse(scope) }
+            defer { if let scope { registers.releaseUse(scope) } }
             emitTDZCheckIfNecessary(variable, nil, scope, in: &context)
             if isReadOnly {
                 let threwException = emitReadOnlyExceptionIfNeeded(variable, in: &context)
@@ -894,7 +894,7 @@ extension BytecodeGenerator {
             let base = requireOperand(
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
-            defer { registers.deref(base) }
+            defer { registers.releaseUse(base) }
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
             _ = emitPutProperty(lhs, at: arena[element.assignmentTarget].position, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
@@ -902,16 +902,16 @@ extension BytecodeGenerator {
             let base = requireOperand(
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
-            defer { registers.deref(base) }
+            defer { registers.releaseUse(base) }
             let property = requireOperand(
                 emitNodeForLeftHandSideForProperty(lhs.subscript, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
-            defer { registers.deref(property) }
+            defer { registers.releaseUse(property) }
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
             if arena[lhs.base].isSuperNode {
                 let thisValue = ensureThis(in: &context)
-                registers.ref(thisValue)
-                defer { registers.deref(thisValue) }
+                registers.retainUse(thisValue)
+                defer { registers.releaseUse(thisValue) }
                 _ = emitPutByVal(base, thisValue: thisValue, property: property, value: value, in: &context)
             } else {
                 _ = emitPutByVal(base, property: property, value: value, in: &context)
@@ -933,8 +933,8 @@ extension BytecodeGenerator {
             return
         }
         let temp = newTemporary(in: &context)
-        registers.ref(temp)
-        defer { registers.deref(temp) }
+        registers.retainUse(temp)
+        defer { registers.releaseUse(temp) }
         _ = emitRestParameter(temp, numParametersToSkip: rest.numParametersToSkip, in: &context)
         bindValue(rest.pattern, temp, in: &context)
     }
