@@ -1476,10 +1476,6 @@ extension BytecodeGenerator {
         fatalError("F1")
     }
 
-    mutating func emitBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
-        fatalError("E2")
-    }
-
     mutating func bindValue(_ pattern: PatternID, _ value: RegisterID, in context: inout GeneratorContext) {
         fatalError("E3")
     }

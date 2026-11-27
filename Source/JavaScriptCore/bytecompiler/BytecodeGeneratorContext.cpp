@@ -154,6 +154,7 @@ unsigned BytecodeGeneratorContext::addIdentifier(const Identifier& identifier)
 void BytecodeGeneratorContext::setNumParameters(unsigned count) { state().codeBlock().setNumParameters(count); }
 EncodedJSValue BytecodeGeneratorContext::encodedNumber(int32_t value) { return JSValue::encode(jsNumber(value)); }
 EncodedJSValue BytecodeGeneratorContext::encodedNumber(uint32_t value) { return JSValue::encode(jsNumber(value)); }
+EncodedJSValue BytecodeGeneratorContext::encodedNumber(double value) { return JSValue::encode(jsNumber(value)); }
 EncodedJSValue BytecodeGeneratorContext::encodedNull() { return JSValue::encode(jsNull()); }
 EncodedJSValue BytecodeGeneratorContext::encodedUndefined() { return JSValue::encode(jsUndefined()); }
 EncodedJSValue BytecodeGeneratorContext::encodedEmpty() { return JSValue::encode(JSValue()); }
@@ -264,6 +265,18 @@ Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier iden
         return names.done;
     case JSGenCommonIdentifier::Value:
         return names.value;
+    case JSGenCommonIdentifier::Eval:
+        return names.eval;
+    case JSGenCommonIdentifier::HomeObjectPrivateName:
+        return names.builtinNames().homeObjectPrivateName();
+    case JSGenCommonIdentifier::GetPrivateName:
+        return names.builtinNames().getPrivateName();
+    case JSGenCommonIdentifier::SetPrivateName:
+        return names.builtinNames().setPrivateName();
+    case JSGenCommonIdentifier::CallPublicName:
+        return names.builtinNames().callPublicName();
+    case JSGenCommonIdentifier::AssertPrivateName:
+        return names.builtinNames().assertPrivateName();
     }
     RELEASE_ASSERT_NOT_REACHED();
 }

@@ -110,6 +110,7 @@ enum class JSGenCommonIdentifier : uint8_t {
     Object, ObjectPrivateName, Array, ArrayPrivateName, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
     Name, Arguments,
     EmptyIdentifier, IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword, ThrowKeyword, Next, Done, Value,
+    Eval, HomeObjectPrivateName, GetPrivateName, SetPrivateName, CallPublicName, AssertPrivateName,
 };
 
 // A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
@@ -204,11 +205,14 @@ public:
     // The values the generator loads as constants, encoded: JSValue does not import as a safe type.
     static EncodedJSValue encodedNumber(int32_t);
     static EncodedJSValue encodedNumber(uint32_t);
+    static EncodedJSValue encodedNumber(double);
     static EncodedJSValue encodedNull();
     static EncodedJSValue encodedUndefined();
     static EncodedJSValue encodedEmpty();
     static EncodedJSValue encodedBoolean(bool);
     static EncodedJSValue encodedAsDoubleIfInt32(EncodedJSValue);
+    // ASSERT_ENABLED, which FunctionCallResolveNode's @assert elision tests.
+    static bool assertEnabled() { return ASSERT_ENABLED; }
     unsigned addConstant(EncodedJSValue, SourceCodeRepresentation);
     unsigned addLinkTimeConstant(LinkTimeConstant);
     EncodedJSValue makeString(const Identifier&);
