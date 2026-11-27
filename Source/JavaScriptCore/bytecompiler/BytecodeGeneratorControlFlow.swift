@@ -460,12 +460,24 @@ extension BytecodeGenerator {
         OpThrowStaticError.emit(into: &sink, context: &context, message: message.virtualRegister, errorType: errorType)
     }
 
-    mutating func emitThrowReferenceError(_ message: StaticString, in context: inout GeneratorContext) {
-        emitThrowStaticError(.ReferenceError, message: context.identifierFromASCII(std.string(message.description)), in: &context)
+    private mutating func identifier(of message: StaticErrorMessage, in context: inout GeneratorContext) -> JSC.Identifier {
+        if staticErrorMessageIdentifiers.isEmpty {
+            staticErrorMessageIdentifiers = Array(repeating: nil, count: StaticErrorMessage.allCases.count)
+        }
+        if let identifier = staticErrorMessageIdentifiers[message.rawValue] {
+            return identifier
+        }
+        let identifier = context.identifierFromASCII(std.string(message.text))
+        staticErrorMessageIdentifiers[message.rawValue] = identifier
+        return identifier
     }
 
-    mutating func emitThrowTypeError(_ message: StaticString, in context: inout GeneratorContext) {
-        emitThrowStaticError(.TypeError, message: context.identifierFromASCII(std.string(message.description)), in: &context)
+    mutating func emitThrowReferenceError(_ message: StaticErrorMessage, in context: inout GeneratorContext) {
+        emitThrowStaticError(.ReferenceError, message: identifier(of: message, in: &context), in: &context)
+    }
+
+    mutating func emitThrowTypeError(_ message: StaticErrorMessage, in context: inout GeneratorContext) {
+        emitThrowStaticError(.TypeError, message: identifier(of: message, in: &context), in: &context)
     }
 
     mutating func emitThrowTypeError(message: JSC.Identifier, in context: inout GeneratorContext) {
@@ -1271,7 +1283,7 @@ extension BytecodeGenerator {
         if let message = Optional(fromCxx: context.derivedConstructorReturnTypeErrorMessage(className)) {
             emitThrowTypeError(message: message, in: &context)
         } else {
-            emitThrowTypeError("Cannot return a non-object type in the constructor of a derived class.", in: &context)
+            emitThrowTypeError(.derivedConstructorReturnedNonObject, in: &context)
         }
     }
 }
@@ -1671,7 +1683,7 @@ extension BytecodeGenerator {
         let typeIsObject = newLabel()
         defer { sink.labels.deref(typeIsObject) }
         emitJumpIfTrue(emitIsObject(newTemporary(in: &context), dst, in: &context), typeIsObject, in: &context)
-        emitThrowTypeError("Iterator result interface is not an object.", in: &context)
+        emitThrowTypeError(.iteratorResultNotObject, in: &context)
         emitLabel(typeIsObject, in: &context)
         return dst
     }
@@ -1743,7 +1755,7 @@ extension BytecodeGenerator {
         }
 
         emitJumpIfTrue(emitIsObject(newTemporary(in: &context), value, in: &context), done, in: &context)
-        emitThrowTypeError("Iterator result interface is not an object.", in: &context)
+        emitThrowTypeError(.iteratorResultNotObject, in: &context)
         emitLabel(done, in: &context)
     }
 
@@ -2059,7 +2071,7 @@ extension BytecodeGenerator {
                     let typeIsObject = newLabel()
                     defer { sink.labels.deref(typeIsObject) }
                     emitJumpIfTrue(emitIsObject(newTemporary(in: &context), value, in: &context), typeIsObject, in: &context)
-                    emitThrowTypeError("Iterator result interface is not an object.", in: &context)
+                    emitThrowTypeError(.iteratorResultNotObject, in: &context)
                     emitLabel(typeIsObject, in: &context)
 
                     emitJumpIfTrue(
@@ -2365,7 +2377,7 @@ extension BytecodeGenerator {
                             returnIteratorResultIsObject,
                             in: &context
                         )
-                        emitThrowTypeError("Iterator result interface is not an object.", in: &context)
+                        emitThrowTypeError(.iteratorResultNotObject, in: &context)
 
                         emitLabel(returnIteratorResultIsObject, in: &context)
 
@@ -2417,7 +2429,7 @@ extension BytecodeGenerator {
                 let iteratorValueIsObject = newLabel()
                 defer { sink.labels.deref(iteratorValueIsObject) }
                 emitJumpIfTrue(emitIsObject(newTemporary(in: &context), value, in: &context), iteratorValueIsObject, in: &context)
-                emitThrowTypeError("Iterator result interface is not an object.", in: &context)
+                emitThrowTypeError(.iteratorResultNotObject, in: &context)
                 emitLabel(iteratorValueIsObject, in: &context)
 
                 emitJumpIfTrue(

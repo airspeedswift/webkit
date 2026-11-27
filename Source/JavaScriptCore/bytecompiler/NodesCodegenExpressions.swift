@@ -1280,7 +1280,7 @@ extension BytecodeGenerator {
                     registers.deref(scope)
                     registers.deref(privateBrandSymbol)
                 }
-                emitThrowTypeError("Trying to access an undefined private getter", in: &context)
+                emitThrowTypeError(.undefinedPrivateGetter, in: &context)
                 return dst
             }
 
@@ -1381,7 +1381,7 @@ extension BytecodeGenerator {
                     registers.deref(scope)
                     registers.deref(privateBrandSymbol)
                 }
-                emitThrowTypeError("Trying to access an undefined private setter", in: &context)
+                emitThrowTypeError(.undefinedPrivateSetter, in: &context)
                 return value
             }
 
@@ -1659,7 +1659,7 @@ extension BytecodeGenerator {
         let thisIsEmptyLabel = newLabel()
         defer { sink.labels.deref(thisIsEmptyLabel) }
         emitJumpIfTrue(emitIsEmpty(newTemporary(in: &context), thisRegister, in: &context), thisIsEmptyLabel, in: &context)
-        emitThrowReferenceError("'super()' can't be called more than once in a constructor.", in: &context)
+        emitThrowReferenceError(.superCalledTwice, in: &context)
         emitLabel(thisIsEmptyLabel, in: &context)
 
         move(thisRegister, result, in: &context)
@@ -3472,7 +3472,7 @@ extension BytecodeGenerator {
                 in: &context
             )
             emitJumpIfFalse(isPrototype, validPropertyNameLabel, in: &context)
-            emitThrowTypeError("Cannot declare a static field named 'prototype'", in: &context)
+            emitThrowTypeError(.staticFieldNamedPrototype, in: &context)
             emitLabel(validPropertyNameLabel, in: &context)
         }
 

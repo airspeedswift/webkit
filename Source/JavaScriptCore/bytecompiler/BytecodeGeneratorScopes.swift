@@ -1920,9 +1920,9 @@ extension BytecodeGenerator {
         if context.constructorCallErrorMessage(identifier(functionNode.identifier, in: &context), isClassConstructor, &message) {
             emitThrowTypeError(message: message, in: &context)
         } else if isClassConstructor {
-            emitThrowTypeError("Cannot call a class constructor without |new|", in: &context)
+            emitThrowTypeError(.classConstructorWithoutNew, in: &context)
         } else {
-            emitThrowTypeError("Cannot call a constructor without |new|", in: &context)
+            emitThrowTypeError(.constructorWithoutNew, in: &context)
         }
     }
 

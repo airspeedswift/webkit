@@ -972,7 +972,7 @@ extension BytecodeGenerator {
     /// `ThrowableExpressionData::emitThrowReferenceError`, whose result no statement reads.
     fileprivate mutating func emitThrowReferenceError(
         _ data: ThrowableExpressionData,
-        _ message: StaticString,
+        _ message: StaticErrorMessage,
         in context: inout GeneratorContext
     ) {
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
@@ -2433,7 +2433,7 @@ extension BytecodeGenerator {
             )
             let data = node.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitThrowTypeError("The superclass is not a constructor.", in: &context)
+            emitThrowTypeError(.superclassNotConstructor, in: &context)
             emitLabel(superclassIsConstructorLabel, in: &context)
             _ = emitGetById(protoParent, base: superclass, property: context.commonIdentifier(.Prototype), in: &context)
 

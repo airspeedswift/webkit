@@ -61,7 +61,7 @@ extension BytecodeGenerator {
     // ThrowableExpressionData::emitThrowReferenceError
     mutating func emitThrowReferenceError(
         _ data: ThrowableExpressionData,
-        _ message: StaticString,
+        _ message: StaticErrorMessage,
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
@@ -257,7 +257,7 @@ extension BytecodeGenerator {
         if !arena[subscriptNode].isNumber && !arena[subscriptNode].isString {
             // Never double-evaluate the subscript expression;
             // don't even evaluate it once if the base isn't subscriptable.
-            emitRequireObjectCoercible(base, error: "Cannot access property of undefined or null", in: &context)
+            emitRequireObjectCoercible(base, error: .propertyOfUndefinedOrNull, in: &context)
             reassignOperand(
                 &property,
                 emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context))
@@ -400,7 +400,7 @@ extension BytecodeGenerator {
                 emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: privateTraits.isStatic(), in: &context)
 
                 emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-                emitThrowTypeError("Trying to access an undefined private setter", in: &context)
+                emitThrowTypeError(.undefinedPrivateSetter, in: &context)
                 return tempDestination(dst, in: &context)
             }
 
@@ -423,7 +423,7 @@ extension BytecodeGenerator {
                         .GetPrivateName, nil, scope: scope, variable, base: base, argument: nil,
                         position: position, in: &context))
             } else {
-                emitThrowTypeError("Trying to access an undefined private getter", in: &context)
+                emitThrowTypeError(.undefinedPrivateGetter, in: &context)
                 return tempDestination(dst, in: &context)
             }
             let valueRegister = requireRegister(value)
@@ -442,7 +442,7 @@ extension BytecodeGenerator {
                 return move(dst, oldValue, in: &context)
             }
 
-            emitThrowTypeError("Trying to access an undefined private getter", in: &context)
+            emitThrowTypeError(.undefinedPrivateGetter, in: &context)
             return move(dst, oldValue, in: &context)
         }
 
@@ -743,7 +743,7 @@ extension BytecodeGenerator {
         if !arena[subscriptNode].isNumber && !arena[subscriptNode].isString {
             // Never double-evaluate the subscript expression;
             // don't even evaluate it once if the base isn't subscriptable.
-            emitRequireObjectCoercible(base, error: "Cannot access property of undefined or null", in: &context)
+            emitRequireObjectCoercible(base, error: .propertyOfUndefinedOrNull, in: &context)
             reassignOperand(
                 &property,
                 emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context))
@@ -832,7 +832,7 @@ extension BytecodeGenerator {
                 emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: privateTraits.isStatic(), in: &context)
 
                 emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-                emitThrowTypeError("Trying to access an undefined private setter", in: &context)
+                emitThrowTypeError(.undefinedPrivateSetter, in: &context)
                 return move(dst, propDst, in: &context)
             }
 
@@ -853,7 +853,7 @@ extension BytecodeGenerator {
                         .GetPrivateName, propDst, scope: scope, variable, base: base, argument: nil,
                         position: position, in: &context))
             } else {
-                emitThrowTypeError("Trying to access an undefined private getter", in: &context)
+                emitThrowTypeError(.undefinedPrivateGetter, in: &context)
                 return move(dst, propDst, in: &context)
             }
 
@@ -868,7 +868,7 @@ extension BytecodeGenerator {
                 return move(dst, propDst, in: &context)
             }
 
-            emitThrowTypeError("Trying to access an undefined private getter", in: &context)
+            emitThrowTypeError(.undefinedPrivateGetter, in: &context)
             return move(dst, propDst, in: &context)
         }
 
@@ -2301,7 +2301,7 @@ extension BytecodeGenerator {
         if !arena[subscriptNode].isNumber && !arena[subscriptNode].isString {
             // Never double-evaluate the subscript expression;
             // don't even evaluate it once if the base isn't subscriptable.
-            emitRequireObjectCoercible(base, error: "Cannot access property of undefined or null", in: &context)
+            emitRequireObjectCoercible(base, error: .propertyOfUndefinedOrNull, in: &context)
             reassignOperand(
                 &property, emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context))
         }

@@ -184,6 +184,41 @@ let callFrameHeaderSizeInRegisters = JSC.CallFrameSlot.argumentCountIncludingThi
 
 // The registers of a call frame being built: `this` first, then the arguments, in a fresh descending range. It holds
 // a reference to each until `release(in:)`, where the C++'s destructor releases them.
+// The messages of the static errors the generator throws; each becomes an identifier once per generator.
+enum StaticErrorMessage: Int, CaseIterable {
+    case undefinedPrivateGetter
+    case undefinedPrivateSetter
+    case iteratorResultNotObject
+    case propertyOfUndefinedOrNull
+    case destructureNullOrUndefined
+    case superclassNotConstructor
+    case derivedConstructorReturnedNonObject
+    case staticFieldNamedPrototype
+    case constructorWithoutNew
+    case classConstructorWithoutNew
+    case staticPrivateMethodOrAccessor
+    case staticPrivateMethodOrAccessorOfNonObject
+    case superCalledTwice
+
+    var text: String {
+        switch self {
+        case .undefinedPrivateGetter: "Trying to access an undefined private getter"
+        case .undefinedPrivateSetter: "Trying to access an undefined private setter"
+        case .iteratorResultNotObject: "Iterator result interface is not an object."
+        case .propertyOfUndefinedOrNull: "Cannot access property of undefined or null"
+        case .destructureNullOrUndefined: "Cannot destructure null or undefined value"
+        case .superclassNotConstructor: "The superclass is not a constructor."
+        case .derivedConstructorReturnedNonObject: "Cannot return a non-object type in the constructor of a derived class."
+        case .staticFieldNamedPrototype: "Cannot declare a static field named 'prototype'"
+        case .constructorWithoutNew: "Cannot call a constructor without |new|"
+        case .classConstructorWithoutNew: "Cannot call a class constructor without |new|"
+        case .staticPrivateMethodOrAccessor: "Cannot access static private method or accessor"
+        case .staticPrivateMethodOrAccessorOfNonObject: "Cannot access static private method or accessor of a non-Object"
+        case .superCalledTwice: "'super()' can't be called more than once in a constructor."
+        }
+    }
+}
+
 struct CallArguments: ~Copyable {
     let argumentsNode: ArgumentsNode?
     // The registers, the arguments (`this` first) leading.
@@ -804,6 +839,8 @@ struct BytecodeGenerator: ~Copyable {
     var stringMap = GeneratorMap<IdentifierKey, JSC.EncodedJSValue>()
     var bigIntMap: [BigIntKey: JSC.EncodedJSValue] = [:]
     var templateDescriptorMap: [UInt64: JSC.JSGenTemplateObject] = [:]
+    // By StaticErrorMessage; empty until the first static error.
+    var staticErrorMessageIdentifiers: [JSC.Identifier?] = []
 
     var defaultAllowCallIgnoreResultOptimization = false
     var usesExceptions = false

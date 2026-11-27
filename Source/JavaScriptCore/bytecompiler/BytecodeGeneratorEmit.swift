@@ -1450,7 +1450,7 @@ extension BytecodeGenerator {
         return dst
     }
 
-    mutating func emitRequireObjectCoercible(_ value: RegisterID, error: StaticString, in context: inout GeneratorContext) {
+    mutating func emitRequireObjectCoercible(_ value: RegisterID, error: StaticErrorMessage, in context: inout GeneratorContext) {
         let target = newLabel()
         defer { sink.labels.deref(target) }
         let boundTarget = sink.labels.bind(target)
@@ -1473,10 +1473,10 @@ extension BytecodeGenerator {
             if let errorMessage = Optional(fromCxx: context.destructuringErrorMessage(propertyName)) {
                 emitThrowTypeError(message: errorMessage, in: &context)
             } else {
-                emitThrowTypeError("Cannot destructure null or undefined value", in: &context)
+                emitThrowTypeError(.destructureNullOrUndefined, in: &context)
             }
         } else {
-            emitThrowTypeError("Cannot destructure null or undefined value", in: &context)
+            emitThrowTypeError(.destructureNullOrUndefined, in: &context)
         }
 
         emitLabel(target, in: &context)
@@ -3484,7 +3484,7 @@ extension BytecodeGenerator {
             let isObjectLabel = newLabel()
             defer { sink.labels.deref(isObjectLabel) }
             emitJumpIfTrue(emitIsObject(newTemporary(in: &context), base, in: &context), isObjectLabel, in: &context)
-            emitThrowTypeError("Cannot access static private method or accessor of a non-Object", in: &context)
+            emitThrowTypeError(.staticPrivateMethodOrAccessorOfNonObject, in: &context)
             emitLabel(isObjectLabel, in: &context)
             _ = emitEqualityOp(.stricteq, dst: dst, base, brand, in: &context)
         } else {
@@ -3508,7 +3508,7 @@ extension BytecodeGenerator {
                 brandCheckOkLabel,
                 in: &context
             )
-            emitThrowTypeError("Cannot access static private method or accessor", in: &context)
+            emitThrowTypeError(.staticPrivateMethodOrAccessor, in: &context)
             emitLabel(brandCheckOkLabel, in: &context)
             return
         }
