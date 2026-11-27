@@ -3178,7 +3178,7 @@ extension BytecodeGenerator {
 // MARK: Function creation
 
 extension BytecodeGenerator {
-    private mutating func emitNewFunctionExpressionCommon(
+    mutating func emitNewFunctionExpressionCommon(
         _ dst: RegisterID,
         _ metadata: FunctionMetadataHandle,
         in context: inout GeneratorContext
