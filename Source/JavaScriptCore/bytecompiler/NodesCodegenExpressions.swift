@@ -761,10 +761,12 @@ extension BytecodeGenerator {
         return true
     }
 
-    // Calls the link-time constant `function` with `source` as this: @cloneObject's call.
+    // Calls the link-time constant `function` with `source` as this: @cloneObject's call, into tempDestination(dst).
+    // The C++ evaluates tempDestination(dst) as an argument of emitCall, after the callee, the source and the
+    // arguments have their registers, so the destination is taken here, at the same point.
     fileprivate mutating func emitCloneObject(
         _ node: ExprID,
-        _ dst: RegisterID,
+        _ dst: RegisterID?,
         source: ExprID,
         in context: inout GeneratorContext
     ) -> RegisterID {
@@ -776,7 +778,7 @@ extension BytecodeGenerator {
         move(arguments.thisRegister, requiredRegister(src), in: &context)
         let position = arena[node].position
         let result = emitCall(
-            dst,
+            tempDestination(dst, in: &context),
             requiredRegister(function),
             .noExpectedFunction,
             &arguments,
@@ -861,7 +863,7 @@ extension BytecodeGenerator {
             // Let's first clone an object and materialize the rest.
             if !foundNonConstant {
                 newObject = retain(
-                    emitCloneObject(node, tempDestination(dst, in: &context), source: spreadSource(propertyList), in: &context)
+                    emitCloneObject(node, dst, source: spreadSource(propertyList), in: &context)
                 )
                 propertyList = rest
             }
@@ -1185,20 +1187,21 @@ extension BytecodeGenerator {
         return result
     }
 
-    // The private brand check of BaseDotNode's private accessors and methods; returns the scope holding the name.
+    // The private brand check of BaseDotNode's private accessors and methods. Returns the scope holding the name and
+    // the brand, each with a reference the caller releases at the end of its branch, where the C++'s RefPtrs end:
+    // a temporary taken after the check must not reuse the brand's register.
     fileprivate mutating func emitPrivateBrandCheck(
         _ variable: Variable,
         base: RegisterID,
         isStatic: Bool,
         in context: inout GeneratorContext
-    ) -> RegisterID {
+    ) -> (scope: RegisterID, brand: RegisterID) {
         let scope = requiredRegister(emitResolveScope(nil, variable, in: &context))
         registers.ref(scope)
         let privateBrandSymbol = emitGetPrivateBrand(newTemporary(in: &context), scope: scope, isStatic: isStatic, in: &context)
         registers.ref(privateBrandSymbol)
-        defer { registers.deref(privateBrandSymbol) }
         emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: isStatic, in: &context)
-        return scope
+        return (scope, privateBrandSymbol)
     }
 
     // BaseDotNode::emitGetPropertyValue. `thisValue` is the RefPtr the caller holds: when this sets it, the caller
@@ -1217,15 +1220,23 @@ extension BytecodeGenerator {
             let privateTraits = getPrivateTraits(identifierName, in: &context)
             if privateTraits.isMethod() {
                 let variable = variable(identifierName, in: &context)
-                let scope = emitPrivateBrandCheck(variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
-                defer { registers.deref(scope) }
+                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                defer {
+                    registers.deref(scope)
+                    registers.deref(privateBrandSymbol)
+                }
                 return emitGetFromScope(dst, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
             }
 
             if privateTraits.isGetter() {
                 let variable = variable(identifierName, in: &context)
-                let scope = emitPrivateBrandCheck(variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
-                defer { registers.deref(scope) }
+                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                defer {
+                    registers.deref(scope)
+                    registers.deref(privateBrandSymbol)
+                }
                 let getterSetterObj = emitGetFromScope(
                     newTemporary(in: &context),
                     scope: scope,
@@ -1263,8 +1274,12 @@ extension BytecodeGenerator {
             if privateTraits.isSetter() {
                 // We need to perform brand check to follow the spec
                 let variable = variable(identifierName, in: &context)
-                let scope = emitPrivateBrandCheck(variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
-                defer { registers.deref(scope) }
+                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                defer {
+                    registers.deref(scope)
+                    registers.deref(privateBrandSymbol)
+                }
                 emitThrowTypeError("Trying to access an undefined private getter", in: &context)
                 return dst
             }
@@ -1317,8 +1332,12 @@ extension BytecodeGenerator {
             let privateTraits = getPrivateTraits(identifierName, in: &context)
             if privateTraits.isSetter() {
                 let variable = variable(identifierName, in: &context)
-                let scope = emitPrivateBrandCheck(variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
-                defer { registers.deref(scope) }
+                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                defer {
+                    registers.deref(scope)
+                    registers.deref(privateBrandSymbol)
+                }
                 let getterSetterObj = emitGetFromScope(
                     newTemporary(in: &context),
                     scope: scope,
@@ -1356,8 +1375,12 @@ extension BytecodeGenerator {
 
             if privateTraits.isGetter() || privateTraits.isMethod() {
                 let variable = variable(identifierName, in: &context)
-                let scope = emitPrivateBrandCheck(variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
-                defer { registers.deref(scope) }
+                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                defer {
+                    registers.deref(scope)
+                    registers.deref(privateBrandSymbol)
+                }
                 emitThrowTypeError("Trying to access an undefined private setter", in: &context)
                 return value
             }
