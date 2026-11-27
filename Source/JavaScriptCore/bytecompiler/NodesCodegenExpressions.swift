@@ -161,8 +161,8 @@ extension BytecodeGenerator {
             return emitFunctionExpressionBytecode(node, dst, in: &context)
         case .yield(let yield):
             return emitYieldExpressionBytecode(yield, dst, in: &context)
-        case .await(let await):
-            return emitAwaitExpressionBytecode(node, await, dst, in: &context)
+        case .await(let awaitNode):
+            return emitAwaitExpressionBytecode(node, awaitNode, dst, in: &context)
         case .classExpr:
             return emitClassExpressionBytecode(node, dst, in: &context)
         case .destructuringAssignment:
@@ -3113,7 +3113,7 @@ extension BytecodeGenerator {
                     if node.type.contains(.computed) {
                         var propertyName = retain(emitNode(requiredExpression(node.expressionName), in: &context))
                         defer { release(propertyName) }
-                        if shouldSetFunctionName(assign) {
+                        if shouldSetFunctionName(assign, in: &context) {
                             let propertyKey = emitToPropertyKey(newTemporary(in: &context), requiredRegister(propertyName), in: &context)
                             registers.ref(propertyKey)
                             release(propertyName)
@@ -3341,7 +3341,7 @@ extension BytecodeGenerator {
             return
         }
 
-        let shouldSetFunctionName = shouldSetFunctionName(assign)
+        let shouldSetFunctionName = shouldSetFunctionName(assign, in: &context)
 
         var propertyName: RegisterID?
         defer { release(propertyName) }
