@@ -26,6 +26,7 @@
 #pragma once
 
 #include "IDBCursor.h"
+#include "IDBGetAllOptions.h"
 #include "IDBIndexInfo.h"
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
@@ -40,7 +41,6 @@ class IDBKeyRange;
 class IDBRequest;
 class WebCoreOpaqueRoot;
 
-struct IDBGetAllOptions;
 struct IDBKeyRangeData;
 struct ParsedGetAllQueryOrOptions;
 
