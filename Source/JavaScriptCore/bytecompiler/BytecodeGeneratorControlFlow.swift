@@ -585,7 +585,7 @@ extension BytecodeGenerator {
         )
         registers.ref(getDisposeMethodFunc)
         defer { registers.deref(getDisposeMethodFunc) }
-        var arguments = CallArguments(&self, nil, additionalArguments: 1)
+        var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         defer { arguments.release(in: &self) }
         emitLoad(arguments.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
         move(arguments.argumentRegister(0), value, in: &context)
@@ -738,7 +738,7 @@ extension BytecodeGenerator {
             emitJumpIfFalse(hasError, firstError, in: &context)
 
             moveLinkTimeConstant(suppressedErrorConstructor, .SuppressedError, in: &context)
-            var suppressedErrorArguments = CallArguments(&self, nil, additionalArguments: 2)
+            var suppressedErrorArguments = CallArguments(&self, nil, additionalArguments: 2, in: &context)
             defer { suppressedErrorArguments.release(in: &self) }
             move(suppressedErrorArguments.argumentRegister(0), caughtValue, in: &context)
             move(suppressedErrorArguments.argumentRegister(1), pendingError, in: &context)
@@ -815,7 +815,7 @@ extension BytecodeGenerator {
                 let result = newTemporary(in: &context)
                 registers.ref(result)
                 defer { registers.deref(result) }
-                var disposeArguments = CallArguments(&self, nil)
+                var disposeArguments = CallArguments(&self, nil, in: &context)
                 defer { disposeArguments.release(in: &self) }
                 move(disposeArguments.thisRegister, slot.value, in: &context)
                 emitCall(
@@ -864,7 +864,7 @@ extension BytecodeGenerator {
                 defer { sink.labels.deref(trySlotStart) }
                 let trySlotData = pushTry(start: trySlotStart, handlerLabel: catchLabel, .SynthesizedCatch)
 
-                var disposeArguments = CallArguments(&self, nil)
+                var disposeArguments = CallArguments(&self, nil, in: &context)
                 defer { disposeArguments.release(in: &self) }
                 move(disposeArguments.thisRegister, slot.value, in: &context)
                 emitCallIgnoreResult(
@@ -1607,7 +1607,7 @@ extension BytecodeGenerator {
         _ node: ThrowableExpressionData,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        var arguments = CallArguments(&self, nil)
+        var arguments = CallArguments(&self, nil, in: &context)
         move(arguments.thisRegister, argument, in: &context)
         emitCall(
             iterator,
@@ -1650,7 +1650,7 @@ extension BytecodeGenerator {
         _ emitAwait: EmitAwait = .no,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        var nextArguments = CallArguments(&self, nil)
+        var nextArguments = CallArguments(&self, nil, in: &context)
         move(nextArguments.thisRegister, iterator, in: &context)
         emitCall(
             dst,
@@ -1684,7 +1684,7 @@ extension BytecodeGenerator {
         _ node: ThrowableExpressionData,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        var nextArguments = CallArguments(&self, nil, additionalArguments: 1)
+        var nextArguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         move(nextArguments.thisRegister, iterator, in: &context)
         move(nextArguments.argumentRegister(0), value, in: &context)
         emitCall(
@@ -1723,7 +1723,7 @@ extension BytecodeGenerator {
         let value = newTemporary(in: &context)
         registers.ref(value)
         defer { registers.deref(value) }
-        var returnArguments = CallArguments(&self, nil)
+        var returnArguments = CallArguments(&self, nil, in: &context)
         defer { returnArguments.release(in: &self) }
         move(returnArguments.thisRegister, iterator, in: &context)
         emitCall(
@@ -1815,7 +1815,7 @@ extension BytecodeGenerator {
         )
         registers.ref(symbolAsyncIterator)
         defer { registers.deref(symbolAsyncIterator) }
-        var arguments = CallArguments(&self, nil)
+        var arguments = CallArguments(&self, nil, in: &context)
         defer { arguments.release(in: &self) }
         move(arguments.thisRegister, subject, in: &context)
         emitAsyncIteratorOpen(iterator, next: next, symbolIterator: symbolAsyncIterator, iterable: &arguments, node, in: &context)
@@ -1831,7 +1831,7 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         // dst is allowed to alias value (emitDelegateYield's async path reuses one temporary for both):
         // value is read into the call's argument register below before dst is written by OpAsyncIteratorNext::emit.
-        let nextArguments = CallArguments(&self, nil, additionalArguments: value == nil ? 0 : 1)
+        let nextArguments = CallArguments(&self, nil, additionalArguments: value == nil ? 0 : 1, in: &context)
         defer { nextArguments.release(in: &self) }
         move(nextArguments.thisRegister, iterator, in: &context)
         if let value {
@@ -2105,7 +2105,7 @@ extension BytecodeGenerator {
             )
             registers.ref(iteratorSymbol)
             defer { registers.deref(iteratorSymbol) }
-            var arguments = CallArguments(&self, nil)
+            var arguments = CallArguments(&self, nil, in: &context)
             defer { arguments.release(in: &self) }
             move(arguments.thisRegister, iterable, in: &context)
             emitIteratorOpen(iterator, nextOrIndex: nextOrIndex, symbolIterator: iteratorSymbol, iterable: &arguments, node, in: &context)
@@ -2149,7 +2149,7 @@ extension BytecodeGenerator {
                 let done = newTemporary(in: &context)
                 registers.ref(done)
                 defer { registers.deref(done) }
-                var nextArguments = CallArguments(&self, nil)
+                var nextArguments = CallArguments(&self, nil, in: &context)
                 defer { nextArguments.release(in: &self) }
                 move(nextArguments.thisRegister, iterator, in: &context)
 
@@ -2290,7 +2290,7 @@ extension BytecodeGenerator {
                         )
 
                         emitLabel(throwMethodFound, in: &context)
-                        var throwArguments = CallArguments(&self, nil, additionalArguments: 1)
+                        var throwArguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
                         defer { throwArguments.release(in: &self) }
                         move(throwArguments.thisRegister, iterator, in: &context)
                         move(throwArguments.argumentRegister(0), value, in: &context)
@@ -2337,7 +2337,7 @@ extension BytecodeGenerator {
                         emitJump(returnSequence, in: &context)
 
                         emitLabel(returnMethodFound, in: &context)
-                        var returnArguments = CallArguments(&self, nil, additionalArguments: 1)
+                        var returnArguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
                         defer { returnArguments.release(in: &self) }
                         move(returnArguments.thisRegister, iterator, in: &context)
                         move(returnArguments.argumentRegister(0), value, in: &context)
