@@ -1501,11 +1501,27 @@ extension ASTBuilder {
     mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> JSC.JSTextPosition {
         breakpointLocation(node.statement)
     }
+    /// `Node::setEndOffset` on what the grammar passes: a statement, an expression or a function body (the
+    /// FunctionMetadataNode, which the parsed root's storage holds).
     mutating func setEndOffset(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32) {
-        setEndOffset(node.statement, offset)
+        switch node {
+        case .expression(let expression):
+            arena.modify(expression) { $0.endOffset = offset }
+        case .functionMetadata(let metadata):
+            facade.setFunctionMetadataEndOffset(metadata.index, offset)
+        default:
+            setEndOffset(node.statement, offset)
+        }
     }
     func endOffset(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Int32 {
-        endOffset(node.statement)
+        switch node {
+        case .expression(let expression):
+            arena[expression].endOffset
+        case .functionMetadata(let metadata):
+            facade.functionMetadataEndOffset(metadata.index)
+        default:
+            endOffset(node.statement)
+        }
     }
     mutating func setStartOffsetWithNode(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32) {
         setStartOffset(&facade, node, offset)

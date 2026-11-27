@@ -457,6 +457,8 @@ public:
     // The offsets reach SourceCode::subExpression: they must be ordered and inside the source.
     ALWAYS_INLINE void finishParsingFunctionMetadata(uint32_t metadata, unsigned openBrace, unsigned closeBrace, JSParseIdentifier name, FunctionMode mode) { auto& s = state(); s.rootFunctionMetadata(metadata).finishParsing(s.subExpression(openBrace, closeBrace), s.identifierOrNullIdentifier(name), mode); }
     ALWAYS_INLINE void setFunctionMetadataStartOffset(uint32_t metadata, int offset) { state().rootFunctionMetadata(metadata).setStartOffset(offset); }
+    ALWAYS_INLINE void setFunctionMetadataEndOffset(uint32_t metadata, int offset) { state().rootFunctionMetadata(metadata).setEndOffset(offset); }
+    ALWAYS_INLINE int functionMetadataEndOffset(uint32_t metadata) { return state().rootFunctionMetadata(metadata).endOffset(); }
     ALWAYS_INLINE void setFunctionMetadataEcmaName(uint32_t metadata, JSParseIdentifier name) { auto& s = state(); s.rootFunctionMetadata(metadata).setEcmaName(s.identifier(name)); }
     ALWAYS_INLINE bool functionMetadataIsArrowFunctionBodyExpression(uint32_t metadata) { return state().rootFunctionMetadata(metadata).isArrowFunctionBodyExpression(); }
     ALWAYS_INLINE bool isSymbol(JSParseIdentifier identifier) { return state().identifier(identifier).isSymbol(); }
