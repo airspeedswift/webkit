@@ -2018,6 +2018,7 @@ set(_jsc_swift_boundary_parser_headers
     bytecompiler/Label.h
 
     bytecode/UnlinkedCodeBlockGenerator.h
+    bytecode/UnlinkedMetadataTableInlines.h
 
     parser/Nodes.h
     parser/ParsedRoot.h
