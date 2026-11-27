@@ -109,7 +109,7 @@ enum class JSGenCommonIdentifier : uint8_t {
     Length, InstanceFieldInitializerPrivateName, PrivateBrandPrivateName, PrivateClassBrandPrivateName,
     Object, ObjectPrivateName, Array, ArrayPrivateName, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
     Name, Arguments,
-    EmptyIdentifier, IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword,
+    EmptyIdentifier, IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword, ThrowKeyword, Next, Done, Value,
 };
 
 // A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
@@ -318,6 +318,10 @@ public:
     // The message for a non-object returned from a derived class's constructor, if the class has a name and the message fits.
     std::optional<Identifier> derivedConstructorReturnTypeErrorMessage(const Identifier& className);
 
+    // withWriter: a writer of its own, and swapping it with the code block's.
+    JSGenWriter createWriter();
+    void swapWriter(JSGenWriter);
+
 protected:
     BytecodeGeneratorContext() = default;
 
@@ -382,6 +386,7 @@ private:
     HashMap<int, JSTemplateObjectDescriptor*, WTF::IntHash<int>, WTF::UnsignedWithZeroKeyHashTraits<int>> m_templateDescriptors;
     Vector<JSValue> m_constantArray;
     Vector<bool> m_bitVectorList;
+    Vector<std::unique_ptr<JSInstructionStreamWriter>> m_writers { nullptr };
     Vector<unsigned> m_yieldPoints;
     Vector<FastBitVector> m_yieldLiveness;
 };

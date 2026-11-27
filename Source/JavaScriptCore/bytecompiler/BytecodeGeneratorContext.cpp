@@ -246,6 +246,14 @@ Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier iden
         return names.asyncIteratorSymbol;
     case JSGenCommonIdentifier::ReturnKeyword:
         return names.returnKeyword;
+    case JSGenCommonIdentifier::ThrowKeyword:
+        return names.throwKeyword;
+    case JSGenCommonIdentifier::Next:
+        return names.next;
+    case JSGenCommonIdentifier::Done:
+        return names.done;
+    case JSGenCommonIdentifier::Value:
+        return names.value;
     }
     RELEASE_ASSERT_NOT_REACHED();
 }
@@ -886,6 +894,20 @@ uint64_t BytecodeGeneratorContext::speculationFromString(const Identifier& name)
 std::optional<uint32_t> BytecodeGeneratorContext::parseIndex(const Identifier& name) { return JSC::parseIndex(name); }
 
 Identifier BytecodeGeneratorContext::identifierFromASCII(const std::string& string) { return Identifier::fromString(state().vm(), String::fromLatin1(string.c_str())); }
+
+JSGenWriter BytecodeGeneratorContext::createWriter()
+{
+    auto& writers = state().m_writers;
+    writers.append(makeUnique<JSInstructionStreamWriter>());
+    return { static_cast<uint32_t>(writers.size() - 1) };
+}
+
+void BytecodeGeneratorContext::swapWriter(JSGenWriter handle)
+{
+    auto& writers = state().m_writers;
+    RELEASE_ASSERT(handle.index && handle.index < writers.size());
+    state().m_writer.swap(*writers[handle.index]);
+}
 
 char16_t BytecodeGeneratorContext::singleCharacter(const Identifier& clause)
 {

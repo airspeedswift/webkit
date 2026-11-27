@@ -318,7 +318,105 @@ struct ForInContext {
     }
 
     func finalize(_ generator: inout BytecodeGenerator, bodyBytecodeEndOffset: UInt32, in context: inout GeneratorContext) {
-        fatalError("D3")
+        // Lexically invalidating ForInContexts is kind of weak sauce, but it only occurs if
+        // either of the following conditions is true:
+        //
+        // (1) The loop iteration variable is re-assigned within the body of the loop.
+        // (2) The loop iteration variable is captured in the lexical scope of the function.
+        //
+        // These two situations occur sufficiently rarely that it's okay to use this style of
+        // "analysis" to make iteration faster. If we didn't want to do this, we would either have
+        // to perform some flow-sensitive analysis to see if/when the loop iteration variable was
+        // reassigned, or we'd have to resort to runtime checks to see if the variable had been
+        // reassigned from its original value.
+
+        let escaped = context.rangeDefinesLocal(bodyBytecodeStartOffset, bodyBytecodeEndOffset, local.virtualRegister)
+        if !escaped {
+            return
+        }
+
+        for inst in getInsts {
+            let bytecode = OpEnumeratorGetByVal.decode(at: Int(inst.instIndex), of: &generator.sink, context: &context)
+            let valueProfile = generator.nextValueProfileIndex(in: &context)
+            // Change the opcode to get_by_val.
+            // 1. dst stays the same.
+            // 2. base stays the same.
+            // 3. property gets switched to the original property.
+            generator.overwriteInstruction(
+                at: inst.instIndex,
+                OpEnumeratorGetByVal.opcodeID,
+                length: OpEnumeratorGetByVal.length,
+                in: &context
+            ) { sink, context in
+                OpGetByVal.emit(
+                    into: &sink,
+                    context: &context,
+                    dst: bytecode.dst,
+                    base: bytecode.base,
+                    property: JSC.VirtualRegister(inst.propertyRegIndex),
+                    valueProfile: valueProfile
+                )
+            }
+        }
+
+        for inst in inInsts {
+            let bytecode = OpEnumeratorInByVal.decode(at: Int(inst.instIndex), of: &generator.sink, context: &context)
+            generator.overwriteInstruction(
+                at: inst.instIndex,
+                OpEnumeratorInByVal.opcodeID,
+                length: OpEnumeratorInByVal.length,
+                in: &context
+            ) { sink, context in
+                OpInByVal.emit(
+                    into: &sink,
+                    context: &context,
+                    dst: bytecode.dst,
+                    base: bytecode.base,
+                    property: JSC.VirtualRegister(inst.propertyRegIndex)
+                )
+            }
+        }
+
+        for inst in putInsts {
+            let bytecode = OpEnumeratorPutByVal.decode(at: Int(inst.instIndex), of: &generator.sink, context: &context)
+            generator.overwriteInstruction(
+                at: inst.instIndex,
+                OpEnumeratorPutByVal.opcodeID,
+                length: OpEnumeratorPutByVal.length,
+                in: &context
+            ) { sink, context in
+                OpPutByVal.emit(
+                    into: &sink,
+                    context: &context,
+                    base: bytecode.base,
+                    property: JSC.VirtualRegister(inst.propertyRegIndex),
+                    value: bytecode.value,
+                    ecmaMode: bytecode.ecmaMode
+                )
+            }
+        }
+
+        for jump in hasOwnPropertyJumpInsts {
+            let branchOffset = Int(jump.branchInstIndex)
+            let size = OpcodeSize(ofInstructionStartingWith: generator.sink.instructionByte(at: branchOffset, in: &context))
+            precondition(
+                generator.sink.instructionByte(at: branchOffset + size.firstOperandOffset - 1, in: &context) == OpJneqPtr.opcodeID.rawValue
+            )
+            precondition(size == .wide32)
+            // Both are offsets into the stream, which is shorter than 2^31 bytes, so the difference does not overflow.
+            let target = Int32(truncatingIfNeeded: jump.genericPathTarget) &- Int32(truncatingIfNeeded: jump.branchInstIndex)
+            generator.overwriteInstruction(
+                at: jump.branchInstIndex,
+                OpJneqPtr.opcodeID,
+                length: OpJneqPtr.length,
+                in: &context
+            ) { sink, context in
+                OpJmp.emit(into: &sink, context: &context, targetLabel: .offset(target))
+            }
+        }
+
+        // We might've just changed the last bytecode that was emitted.
+        generator.disablePeepholeOptimization()
     }
 }
 
@@ -347,8 +445,8 @@ struct TryRange {
 }
 
 struct UsingSlot {
-    var value: RegisterID?
-    var method: RegisterID?
+    let value: RegisterID
+    let method: RegisterID
     var reached: RegisterID?
     var isAsync = false
 }
@@ -891,8 +989,38 @@ struct BytecodeGenerator: ~Copyable {
         sink.rewind(context: &context)
     }
 
-    mutating func withWriter(_ writer: inout JSC.JSGenWriter, in context: inout GeneratorContext, _ body: Body) {
-        fatalError("D3")
+    mutating func withWriter(_ writer: JSC.JSGenWriter, in context: inout GeneratorContext, _ body: Body) {
+        let previousLastInstruction = sink.lastInstruction
+        context.swapWriter(writer)
+        disablePeepholeOptimization()
+        sink.lastInstruction.offset = sink.instructionPosition(in: &context)
+        body(&self, &context)
+        context.swapWriter(writer)
+        sink.lastInstruction = previousLastInstruction
+    }
+
+    // Emits over the instruction at `offset`, a wide `opcodeID` of `length` operands, and fills the rest of it with
+    // narrow op_nop.
+    mutating func overwriteInstruction(
+        at offset: UInt32,
+        _ opcodeID: OpcodeID,
+        length: Int,
+        in context: inout GeneratorContext,
+        _ emit: (inout OverwritingInstructionSink, inout GeneratorContext) -> Void
+    ) {
+        let size = sink.instructionSize(at: Int(offset), ofInstruction: opcodeID, in: &context)
+        assert(size == .wide32)
+        let end = Int(offset) + size.firstOperandOffset + length * size.rawValue
+
+        disablePeepholeOptimization()
+        var overwritingSink = OverwritingInstructionSink(base: exchange(&sink, with: GeneratorInstructionSink()), cursor: Int(offset))
+        emit(&overwritingSink, &context)
+
+        // 4. nop out the remaining bytes
+        while overwritingSink.cursor < end {
+            OpNop.emit(into: &overwritingSink, context: &context, size: .narrow)
+        }
+        sink = overwritingSink.finish()
     }
 
     // MARK: Emitting nodes
@@ -1386,46 +1514,6 @@ extension BytecodeGenerator {
 extension BytecodeGenerator {
     var labelScopeDepth: Int { labelScopes.count + Int(localScopeDepth) }
     var localScopeDepth: UInt32 { localScopeDepthValue }
-}
-
-// MARK: Control flow (BytecodeGeneratorControlFlow.swift)
-
-extension BytecodeGenerator {
-    mutating func emitTryWithFinallyThatDoesNotShadowException(emitTry: Body, emitFinally: Body, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitTryWithFinallyThatDoesNotShadowException(
-        _ finallyContext: FinallyContextID,
-        emitTry: Body,
-        emitFinally: Body,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    // Explicit Resource Management: using declarations
-    mutating func emitPrepareDisposable(
-        _ value: RegisterID,
-        divot: JSC.JSTextPosition,
-        isAsync: Bool = false,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitUsingBodyScope(usingCount: UInt32, hasAwaitUsing: Bool, emitBody: Body, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitBodyWithUsingIfNeeded(usingCount: UInt32, hasAwaitUsing: Bool, emitBody: Body, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitEnumeration(
-        _ enumerationNode: ThrowableExpressionData,
-        subject: ExprID,
-        forOf: StmtID? = nil,
-        forLoopSymbolTable: RegisterID? = nil,
-        in context: inout GeneratorContext,
-        _ callBack: (inout BytecodeGenerator, inout GeneratorContext, RegisterID) -> Void
-    ) { fatalError("D3") }
-    mutating func emitDelegateYield(
-        _ argument: RegisterID,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D3") }
 }
 
 // MARK: Generation and finalization (BytecodeGeneratorEntry.swift)

@@ -481,6 +481,460 @@ extension BytecodeGenerator {
     }
 }
 
+// MARK: Finally blocks that do not shadow the exception
+
+extension BytecodeGenerator {
+    mutating func emitTryWithFinallyThatDoesNotShadowException(emitTry: Body, emitFinally: Body, in context: inout GeneratorContext) {
+        let finallyLabel = newLabel()
+        defer { sink.labels.deref(finallyLabel) }
+        let finallyContext = newFinallyContext(finallyLabel: finallyLabel, in: &context)
+        defer { releaseFinallyContext(finallyContext) }
+        pushFinallyControlFlowScope(finallyContext)
+        emitTryWithFinallyThatDoesNotShadowException(finallyContext, emitTry: emitTry, emitFinally: emitFinally, in: &context)
+        popFinallyControlFlowScope()
+    }
+
+    mutating func emitTryWithFinallyThatDoesNotShadowException(
+        _ finallyContextID: FinallyContextID,
+        emitTry: Body,
+        emitFinally: Body,
+        in context: inout GeneratorContext
+    ) {
+        let finallyContext = finallyContexts[finallyContextID.index]
+        let tryStartLabel = newEmittedLabel(in: &context)
+        defer { sink.labels.deref(tryStartLabel) }
+        let tryData = pushTry(start: tryStartLabel, handlerLabel: finallyContext.finallyLabel, .SynthesizedFinally)
+        emitTry(&self, &context)
+        let tryEndLabel = newEmittedLabel(in: &context)
+        defer { sink.labels.deref(tryEndLabel) }
+        popTry(tryData, end: tryEndLabel)
+
+        do {
+            let done = newLabel()
+            defer { sink.labels.deref(done) }
+
+            emitLabel(finallyContext.finallyLabel, in: &context)
+            emitOutOfLineFinallyHandler(
+                exceptionRegister: finallyContext.completionValueRegister,
+                completionTypeRegister: finallyContext.completionTypeRegister,
+                tryData,
+                in: &context
+            )
+
+            let tryInFinallyStartLabel = newEmittedLabel(in: &context)
+            defer { sink.labels.deref(tryInFinallyStartLabel) }
+            let catchInFinallyLabel = newLabel()
+            defer { sink.labels.deref(catchInFinallyLabel) }
+            let tryInFinallyData = pushTry(start: tryInFinallyStartLabel, handlerLabel: catchInFinallyLabel, .SynthesizedCatch)
+            emitFinally(&self, &context)
+            let tryInFinallyEndLabel = newEmittedLabel(in: &context)
+            defer { sink.labels.deref(tryInFinallyEndLabel) }
+            popTry(tryInFinallyData, end: tryInFinallyEndLabel)
+
+            emitFinallyCompletion(finallyContextID, normalCompletionLabel: done, in: &context)
+
+            // Catch block for exceptions that may be thrown while executing the finally block.
+            // The only reason we need this catch block is because if the above finally block
+            // is entered due to a thrown exception, then we want to rethrow the original exception
+            // on exiting the finally block. Otherwise, we would let any new exception pass through.
+            do {
+                emitLabel(catchInFinallyLabel, in: &context)
+
+                let exceptionRegister = newTemporary(in: &context)
+                registers.ref(exceptionRegister)
+                defer { registers.deref(exceptionRegister) }
+                emitOutOfLineCatchHandler(
+                    thrownValueRegister: exceptionRegister,
+                    completionTypeRegister: nil,
+                    tryInFinallyData,
+                    in: &context
+                )
+                // Since this is a synthesized catch block and we are guaranteed to never need to
+                // resolve any symbols from the scope, we can skip restoring the scope register here.
+
+                emitJumpIfCompletionType(finallyContext, is: .throw, tryInFinallyEndLabel, jumpIfEqual: true, in: &context)
+                emitThrow(exceptionRegister, in: &context)
+            }
+
+            emitLabel(done, in: &context)
+        }
+    }
+}
+
+// MARK: Using declarations
+
+extension BytecodeGenerator {
+    mutating func emitPrepareDisposable(
+        _ value: RegisterID,
+        divot: JSC.JSTextPosition,
+        isAsync: Bool = false,
+        in context: inout GeneratorContext
+    ) {
+        guard let scopeIndex = usingScopeStack.indices.last else { preconditionFailure("no using scope") }
+        assert(Int(usingScopeStack[scopeIndex].nextSlot) < usingScopeStack[scopeIndex].slots.count)
+        let slotIndex = Int(usingScopeStack[scopeIndex].nextSlot)
+        usingScopeStack[scopeIndex].nextSlot += 1
+        usingScopeStack[scopeIndex].slots[slotIndex].isAsync = isAsync
+        let slot = usingScopeStack[scopeIndex].slots[slotIndex]
+        move(slot.value, value, in: &context)
+
+        let getDisposeMethodFunc = moveLinkTimeConstant(
+            nil,
+            isAsync ? .getAsyncDisposeMethod : .getDisposeMethod,
+            in: &context
+        )
+        registers.ref(getDisposeMethodFunc)
+        defer { registers.deref(getDisposeMethodFunc) }
+        var arguments = CallArguments(&self, nil, additionalArguments: 1)
+        defer { arguments.release(in: &self) }
+        emitLoad(arguments.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
+        move(arguments.argumentRegister(0), value, in: &context)
+        emitCall(
+            slot.method,
+            getDisposeMethodFunc,
+            .noExpectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divot,
+            divotEnd: divot,
+            .no,
+            in: &context
+        )
+
+        // Mark reached only after method lookup succeeds; if the above call threw, reached stays
+        // false so the finally block skips this slot entirely (spec: no resource record is added).
+        if isAsync {
+            assert(usingScopeStack[scopeIndex].hasAwaitUsing)
+            assert(slot.reached != nil)
+            emitLoad(slot.reached, true, in: &context)
+        }
+    }
+
+    mutating func emitUsingBodyScope(usingCount: UInt32, hasAwaitUsing: Bool, emitBody: Body, in context: inout GeneratorContext) {
+        assert(!hasAwaitUsing || JSC.isAsyncFunctionParseMode(parseMode) || JSC.isModuleParseMode(parseMode))
+
+        // Pre-allocate slots and initialize method registers to undefined BEFORE the try block.
+        // This ensures that if an initializer throws, the method register has a known value (undefined)
+        // so the finally block can safely check it.
+        usingScopeStack.append(UsingScope(hasAwaitUsing: hasAwaitUsing))
+        let scopeIndex = usingScopeStack.count - 1
+        for _ in 0..<usingCount {
+            let valueCopy = newTemporary(in: &context)
+            registers.ref(valueCopy)
+            let method = newTemporary(in: &context)
+            registers.ref(method)
+            var reached: RegisterID?
+            emitLoad(valueCopy, GeneratorContext.encodedUndefined(), in: &context)
+            emitLoad(method, GeneratorContext.encodedUndefined(), in: &context)
+            if hasAwaitUsing {
+                let register = newTemporary(in: &context)
+                registers.ref(register)
+                reached = register
+                emitLoad(register, false, in: &context)
+            }
+            usingScopeStack[scopeIndex].slots.append(UsingSlot(value: valueCopy, method: method, reached: reached))
+        }
+
+        let thrownValue = newTemporary(in: &context)
+        registers.ref(thrownValue)
+        defer { registers.deref(thrownValue) }
+        emitLoad(thrownValue, GeneratorContext.encodedUndefined(), in: &context)
+
+        let finallyLabel = newLabel()
+        defer { sink.labels.deref(finallyLabel) }
+        let finallyContextID = newFinallyContext(finallyLabel: finallyLabel, in: &context)
+        defer { releaseFinallyContext(finallyContextID) }
+        let finallyContext = finallyContexts[finallyContextID.index]
+        pushFinallyControlFlowScope(finallyContextID)
+
+        let tryStartLabel = newEmittedLabel(in: &context)
+        defer { sink.labels.deref(tryStartLabel) }
+        let tryData = pushTry(start: tryStartLabel, handlerLabel: finallyLabel, .SynthesizedFinally)
+        emitBody(&self, &context)
+        let tryEndLabel = newEmittedLabel(in: &context)
+        defer { sink.labels.deref(tryEndLabel) }
+        popTry(tryData, end: tryEndLabel)
+
+        // Finally block: unrolled dispose calls in reverse order.
+        let done = newLabel()
+        defer { sink.labels.deref(done) }
+
+        emitLabel(finallyLabel, in: &context)
+        emitOutOfLineExceptionHandler(
+            exceptionRegister: finallyContext.completionValueRegister,
+            thrownValueRegister: thrownValue,
+            completionTypeRegister: finallyContext.completionTypeRegister,
+            tryData
+        )
+
+        let pendingError = newTemporary(in: &context)
+        registers.ref(pendingError)
+        defer { registers.deref(pendingError) }
+        let hasError = newTemporary(in: &context)
+        registers.ref(hasError)
+        defer { registers.deref(hasError) }
+        let disposeThrew = newTemporary(in: &context)
+        registers.ref(disposeThrew)
+        defer { registers.deref(disposeThrew) }
+        emitLoad(pendingError, GeneratorContext.encodedUndefined(), in: &context)
+        emitLoad(hasError, false, in: &context)
+        emitLoad(disposeThrew, false, in: &context)
+
+        // If body threw, seed pendingError with the thrown value.
+        do {
+            let afterInit = newLabel()
+            defer { sink.labels.deref(afterInit) }
+            emitJumpIfCompletionType(finallyContext, is: .throw, afterInit, jumpIfEqual: false, in: &context)
+            move(pendingError, thrownValue, in: &context)
+            emitLoad(hasError, true, in: &context)
+            emitLabel(afterInit, in: &context)
+        }
+
+        let divot = JSC.JSTextPosition(scopeNode.header.position.offset)
+
+        // Async disposal state (per DisposeResources spec): needsAwait / hasAwaited.
+        // Only allocated when this scope contains at least one await using declaration.
+        var awaitState: (needsAwait: RegisterID, hasAwaited: RegisterID)?
+        if hasAwaitUsing {
+            let needsAwait = newTemporary(in: &context)
+            registers.ref(needsAwait)
+            let hasAwaited = newTemporary(in: &context)
+            registers.ref(hasAwaited)
+            awaitState = (needsAwait, hasAwaited)
+            emitLoad(needsAwait, false, in: &context)
+            emitLoad(hasAwaited, false, in: &context)
+        }
+        defer {
+            if let awaitState {
+                registers.deref(awaitState.hasAwaited)
+                registers.deref(awaitState.needsAwait)
+            }
+        }
+
+        // Shared temporaries for the catch handler (one pair is enough across all slots).
+        let caughtException = newTemporary(in: &context)
+        registers.ref(caughtException)
+        defer { registers.deref(caughtException) }
+        let caughtValue = newTemporary(in: &context)
+        registers.ref(caughtValue)
+        defer { registers.deref(caughtValue) }
+        let suppressedErrorConstructor = newTemporary(in: &context)
+        registers.ref(suppressedErrorConstructor)
+        defer { registers.deref(suppressedErrorConstructor) }
+
+        func emitSuppressedErrorCatch(_ trySlotData: TryDataID, _ catchLabel: Label) {
+            emitLabel(catchLabel, in: &context)
+            emitOutOfLineExceptionHandler(
+                exceptionRegister: caughtException,
+                thrownValueRegister: caughtValue,
+                completionTypeRegister: nil,
+                trySlotData
+            )
+
+            let afterCatch = newLabel()
+            defer { sink.labels.deref(afterCatch) }
+            let firstError = newLabel()
+            defer { sink.labels.deref(firstError) }
+            emitJumpIfFalse(hasError, firstError, in: &context)
+
+            moveLinkTimeConstant(suppressedErrorConstructor, .SuppressedError, in: &context)
+            var suppressedErrorArguments = CallArguments(&self, nil, additionalArguments: 2)
+            defer { suppressedErrorArguments.release(in: &self) }
+            move(suppressedErrorArguments.argumentRegister(0), caughtValue, in: &context)
+            move(suppressedErrorArguments.argumentRegister(1), pendingError, in: &context)
+            _ = emitConstruct(
+                pendingError,
+                suppressedErrorConstructor,
+                lazyThis: suppressedErrorConstructor,
+                .noExpectedFunction,
+                &suppressedErrorArguments,
+                divot: divot,
+                divotStart: divot,
+                divotEnd: divot,
+                in: &context
+            )
+            emitJump(afterCatch, in: &context)
+
+            emitLabel(firstError, in: &context)
+            move(pendingError, caughtValue, in: &context)
+            emitLoad(hasError, true, in: &context)
+
+            emitLabel(afterCatch, in: &context)
+            emitLoad(disposeThrew, true, in: &context)
+        }
+
+        func emitAwaitUndefined() {
+            let undefined = newTemporary(in: &context)
+            registers.ref(undefined)
+            defer { registers.deref(undefined) }
+            emitLoad(undefined, GeneratorContext.encodedUndefined(), in: &context)
+            _ = emitAwait(undefined, undefined, divot, in: &context)
+        }
+
+        // An async slot's disposal reads the state only an await using declaration makes.
+        func requireAwaitState() -> (needsAwait: RegisterID, hasAwaited: RegisterID) {
+            guard let awaitState else { preconditionFailure("an async disposal is in a scope with await using") }
+            return awaitState
+        }
+
+        // Dispose each resource in reverse declaration order.
+        // Track whether we've processed an async slot so far: needsAwait can only become
+        // true after an async slot's null-value case, so Step 3.d before the first async
+        // slot in disposal order is always dead and can be elided at compile time.
+        var sawAsyncSlotInDisposalOrder = false
+        let slots = usingScopeStack[scopeIndex].slots
+        for slot in slots.reversed() {
+            let skipSlot = newLabel()
+            defer { sink.labels.deref(skipSlot) }
+
+            if slot.isAsync {
+                sawAsyncSlotInDisposalOrder = true
+                // Async disposal slot.
+                // If the declaration was never reached (reached == false), skip entirely
+                // without setting needsAwait; the spec only adds a resource record on evaluation.
+                guard let reached = slot.reached else { preconditionFailure("an async slot records whether it was reached") }
+                emitJumpIfFalse(reached, skipSlot, in: &context)
+
+                let methodDefined = newLabel()
+                defer { sink.labels.deref(methodDefined) }
+                emitJumpIfFalse(emitIsUndefined(newTemporary(in: &context), slot.method, in: &context), methodDefined, in: &context)
+
+                // method is undefined (await using x = null/undefined).
+                // Per DisposeResources step 3.f: set needsAwait to true, no call.
+                emitLoad(requireAwaitState().needsAwait, true, in: &context)
+                emitJump(skipSlot, in: &context)
+
+                // method is defined: call it and Await the result.
+                emitLabel(methodDefined, in: &context)
+                let catchLabel = newLabel()
+                defer { sink.labels.deref(catchLabel) }
+                let trySlotStart = newEmittedLabel(in: &context)
+                defer { sink.labels.deref(trySlotStart) }
+                let trySlotData = pushTry(start: trySlotStart, handlerLabel: catchLabel, .SynthesizedCatch)
+
+                let result = newTemporary(in: &context)
+                registers.ref(result)
+                defer { registers.deref(result) }
+                var disposeArguments = CallArguments(&self, nil)
+                defer { disposeArguments.release(in: &self) }
+                move(disposeArguments.thisRegister, slot.value, in: &context)
+                emitCall(
+                    result,
+                    slot.method,
+                    .noExpectedFunction,
+                    &disposeArguments,
+                    divot: divot,
+                    divotStart: divot,
+                    divotEnd: divot,
+                    .no,
+                    in: &context
+                )
+
+                // Set hasAwaited before Await: emitAwait throws on rejection, but a rejected
+                // Await still implies a microtask boundary has occurred.
+                emitLoad(requireAwaitState().hasAwaited, true, in: &context)
+                _ = emitAwait(result, result, divot, in: &context)
+
+                emitJump(skipSlot, in: &context)
+                let trySlotEnd = newEmittedLabel(in: &context)
+                defer { sink.labels.deref(trySlotEnd) }
+                popTry(trySlotData, end: trySlotEnd)
+
+                emitSuppressedErrorCatch(trySlotData, catchLabel)
+            } else {
+                // Sync disposal slot.
+                // Per DisposeResources step 3.d: if needsAwait && !hasAwaited, Await(undefined) first.
+                // Only emit if an async slot was already processed (otherwise needsAwait is provably false).
+                if sawAsyncSlotInDisposalOrder {
+                    let (needsAwait, hasAwaited) = requireAwaitState()
+                    let skipAwaitCheck = newLabel()
+                    defer { sink.labels.deref(skipAwaitCheck) }
+                    emitJumpIfFalse(needsAwait, skipAwaitCheck, in: &context)
+                    emitJumpIfTrue(hasAwaited, skipAwaitCheck, in: &context)
+                    emitAwaitUndefined()
+                    emitLoad(needsAwait, false, in: &context)
+                    emitLabel(skipAwaitCheck, in: &context)
+                }
+
+                emitJumpIfTrue(emitIsUndefined(newTemporary(in: &context), slot.method, in: &context), skipSlot, in: &context)
+
+                let catchLabel = newLabel()
+                defer { sink.labels.deref(catchLabel) }
+                let trySlotStart = newEmittedLabel(in: &context)
+                defer { sink.labels.deref(trySlotStart) }
+                let trySlotData = pushTry(start: trySlotStart, handlerLabel: catchLabel, .SynthesizedCatch)
+
+                var disposeArguments = CallArguments(&self, nil)
+                defer { disposeArguments.release(in: &self) }
+                move(disposeArguments.thisRegister, slot.value, in: &context)
+                emitCallIgnoreResult(
+                    newTemporary(in: &context),
+                    slot.method,
+                    .noExpectedFunction,
+                    &disposeArguments,
+                    divot: divot,
+                    divotStart: divot,
+                    divotEnd: divot,
+                    .no,
+                    in: &context
+                )
+
+                emitJump(skipSlot, in: &context)
+                let trySlotEnd = newEmittedLabel(in: &context)
+                defer { sink.labels.deref(trySlotEnd) }
+                popTry(trySlotData, end: trySlotEnd)
+
+                emitSuppressedErrorCatch(trySlotData, catchLabel)
+            }
+
+            emitLabel(skipSlot, in: &context)
+        }
+
+        // Per DisposeResources step 6: trailing Await(undefined) if needsAwait && !hasAwaited.
+        // If the first-declared slot is sync, its Step 3.d (above) already consumed any pending
+        // needsAwait, so this trailing check is provably dead and elided.
+        if hasAwaitUsing && slots[0].isAsync {
+            let (needsAwait, hasAwaited) = requireAwaitState()
+            let skipFinalAwait = newLabel()
+            defer { sink.labels.deref(skipFinalAwait) }
+            emitJumpIfFalse(needsAwait, skipFinalAwait, in: &context)
+            emitJumpIfTrue(hasAwaited, skipFinalAwait, in: &context)
+            emitAwaitUndefined()
+            emitLabel(skipFinalAwait, in: &context)
+        }
+
+        // If any dispose threw, throw the pending error (which may be a SuppressedError chain).
+        // This takes priority over break/continue/return completions.
+        do {
+            let afterDisposeCheck = newLabel()
+            defer { sink.labels.deref(afterDisposeCheck) }
+            emitJumpIfFalse(disposeThrew, afterDisposeCheck, in: &context)
+            emitThrow(pendingError, in: &context)
+            emitLabel(afterDisposeCheck, in: &context)
+        }
+
+        emitFinallyCompletion(finallyContextID, normalCompletionLabel: done, in: &context)
+        emitLabel(done, in: &context)
+
+        popFinallyControlFlowScope()
+        for slot in usingScopeStack.removeLast().slots {
+            if let reached = slot.reached {
+                registers.deref(reached)
+            }
+            registers.deref(slot.method)
+            registers.deref(slot.value)
+        }
+    }
+
+    mutating func emitBodyWithUsingIfNeeded(usingCount: UInt32, hasAwaitUsing: Bool, emitBody: Body, in context: inout GeneratorContext) {
+        if usingCount != 0 {
+            emitUsingBodyScope(usingCount: usingCount, hasAwaitUsing: hasAwaitUsing, emitBody: emitBody, in: &context)
+        } else {
+            emitBody(&self, &context)
+        }
+    }
+}
+
 // MARK: Jumps
 
 extension BytecodeGenerator {
@@ -1520,5 +1974,464 @@ extension BytecodeGenerator {
         guard let result = move(dst, generatorValueRegister, in: &context) else { preconditionFailure("a move has a destination") }
         emitDebugHook(.DidAwait, position, data: generatorRegister, in: &context)
         return result
+    }
+}
+
+// MARK: For-of and yield*
+
+extension BytecodeGenerator {
+    mutating func emitEnumeration(
+        _ node: ThrowableExpressionData,
+        subject subjectNode: ExprID,
+        forOf forLoopNode: StmtID? = nil,
+        forLoopSymbolTable: RegisterID? = nil,
+        in context: inout GeneratorContext,
+        _ callBack: (inout BytecodeGenerator, inout GeneratorContext, RegisterID) -> Void
+    ) {
+        let forOfLoop = forLoopNode.map { forOfLoop($0) }
+        if let forOfLoop, forOfLoop.isForAwait {
+            assert(JSC.isAsyncFunctionParseMode(parseMode) || JSC.isModuleParseMode(parseMode))
+
+            let subject = newTemporary(in: &context)
+            registers.ref(subject)
+            defer { registers.deref(subject) }
+            emitNode(subject, subjectNode, in: &context)
+
+            let iterator = newTemporary(in: &context)
+            registers.ref(iterator)
+            defer { registers.deref(iterator) }
+            let nextMethod = newTemporary(in: &context)
+            registers.ref(nextMethod)
+            defer { registers.deref(nextMethod) }
+
+            emitGetGenericAsyncIterator(iterator, next: nextMethod, subject: subject, node, in: &context)
+
+            let loopDone = newLabel()
+            defer { sink.labels.deref(loopDone) }
+
+            let finallyLabel = newLabel()
+            defer { sink.labels.deref(finallyLabel) }
+            let finallyContext = newFinallyContext(finallyLabel: finallyLabel, in: &context)
+            defer { releaseFinallyContext(finallyContext) }
+            pushFinallyControlFlowScope(finallyContext)
+
+            do {
+                let scope = newLabelScope(.loop)
+                defer { labelScopes.deref(scope) }
+                guard let continueTarget = labelScopes[scope].continueTarget else { preconditionFailure("a loop has a continue target") }
+                let value = newTemporary(in: &context)
+                registers.ref(value)
+                defer { registers.deref(value) }
+                emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
+
+                emitJump(continueTarget, in: &context)
+
+                let loopStart = newLabel()
+                defer { sink.labels.deref(loopStart) }
+                emitLabel(loopStart, in: &context)
+                emitLoopHint(in: &context)
+
+                emitTryWithFinallyThatDoesNotShadowException(
+                    finallyContext,
+                    emitTry: { generator, context in
+                        callBack(&generator, &context, value)
+                        generator.emitJump(continueTarget, in: &context)
+                    },
+                    emitFinally: { generator, context in
+                        generator.emitIteratorGenericClose(iterator, node, .yes, in: &context)
+                    },
+                    in: &context
+                )
+
+                emitLabel(continueTarget, in: &context)
+                prepareLexicalScopeForNextForLoopIteration(
+                    VariableEnvironmentNode(lexicalVariables: forOfLoop.enumeration.lexicalVariables),
+                    forLoopSymbolTable,
+                    in: &context
+                )
+                emitDebugHook(forOfLoop.enumeration.lexpr, in: &context)
+
+                do {
+                    _ = emitAsyncIteratorNext(value, next: nextMethod, iterator: iterator, value: nil, node, in: &context)
+                    _ = emitAwait(value, value, node.divot, in: &context)
+
+                    let typeIsObject = newLabel()
+                    defer { sink.labels.deref(typeIsObject) }
+                    emitJumpIfTrue(emitIsObject(newTemporary(in: &context), value, in: &context), typeIsObject, in: &context)
+                    emitThrowTypeError("Iterator result interface is not an object.", in: &context)
+                    emitLabel(typeIsObject, in: &context)
+
+                    emitJumpIfTrue(
+                        emitGetById(newTemporary(in: &context), base: value, property: context.commonIdentifier(.Done), in: &context),
+                        loopDone,
+                        in: &context
+                    )
+                    _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+                    emitJump(loopStart, in: &context)
+                }
+
+                let breakLabelIsBound = labelScopes.breakTargetMayBeBound(scope, labels: sink.labels)
+                if breakLabelIsBound {
+                    emitLabel(labelScopes[scope].breakTarget, in: &context)
+                }
+                popFinallyControlFlowScope()
+                if breakLabelIsBound {
+                    // IteratorClose sequence for break-ed control flow.
+                    emitIteratorGenericClose(iterator, node, .yes, in: &context)
+                }
+            }
+            emitLabel(loopDone, in: &context)
+            return
+        }
+
+        let iterable = newTemporary(in: &context)
+        registers.ref(iterable)
+        defer { registers.deref(iterable) }
+        emitNode(iterable, subjectNode, in: &context)
+
+        let nextOrIndex = newTemporary(in: &context)
+        registers.ref(nextOrIndex)
+        defer { registers.deref(nextOrIndex) }
+        let iterator = newTemporary(in: &context)
+        registers.ref(iterator)
+        defer { registers.deref(iterator) }
+        do {
+            emitExpressionInfo(divot: node.divot, divotStart: node.divotStart, divotEnd: node.divotEnd, in: &context)
+            let iteratorSymbol = emitGetById(
+                newTemporary(in: &context),
+                base: iterable,
+                property: context.commonIdentifier(.IteratorSymbol),
+                in: &context
+            )
+            registers.ref(iteratorSymbol)
+            defer { registers.deref(iteratorSymbol) }
+            var arguments = CallArguments(&self, nil)
+            defer { arguments.release(in: &self) }
+            move(arguments.thisRegister, iterable, in: &context)
+            emitIteratorOpen(iterator, nextOrIndex: nextOrIndex, symbolIterator: iteratorSymbol, iterable: &arguments, node, in: &context)
+        }
+
+        let loopDone = newLabel()
+        defer { sink.labels.deref(loopDone) }
+
+        // iterator's lifetime must be longer than IteratorCloseContext.
+        let finallyLabel = newLabel()
+        defer { sink.labels.deref(finallyLabel) }
+        let finallyContext = newFinallyContext(finallyLabel: finallyLabel, in: &context)
+        defer { releaseFinallyContext(finallyContext) }
+        pushFinallyControlFlowScope(finallyContext)
+
+        do {
+            let scope = newLabelScope(.loop)
+            defer { labelScopes.deref(scope) }
+            guard let continueTarget = labelScopes[scope].continueTarget else { preconditionFailure("a loop has a continue target") }
+            let value = newTemporary(in: &context)
+            registers.ref(value)
+            defer { registers.deref(value) }
+            emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
+
+            let loopStart = newLabel()
+            defer { sink.labels.deref(loopStart) }
+            emitLabel(loopStart, in: &context)
+            emitLabel(continueTarget, in: &context)
+            emitLoopHint(in: &context)
+
+            if let forOfLoop {
+                prepareLexicalScopeForNextForLoopIteration(
+                    VariableEnvironmentNode(lexicalVariables: forOfLoop.enumeration.lexicalVariables),
+                    forLoopSymbolTable,
+                    in: &context
+                )
+                emitDebugHook(forOfLoop.enumeration.lexpr, in: &context)
+            }
+
+            do {
+                let done = newTemporary(in: &context)
+                registers.ref(done)
+                defer { registers.deref(done) }
+                var nextArguments = CallArguments(&self, nil)
+                defer { nextArguments.release(in: &self) }
+                move(nextArguments.thisRegister, iterator, in: &context)
+
+                emitIteratorNext(
+                    done: done,
+                    value: value,
+                    iterable: iterable,
+                    nextOrIndex: nextOrIndex,
+                    iterator: &nextArguments,
+                    node,
+                    in: &context
+                )
+                emitJumpIfTrue(done, loopDone, in: &context)
+            }
+
+            emitTryWithFinallyThatDoesNotShadowException(
+                finallyContext,
+                emitTry: { generator, context in
+                    callBack(&generator, &context, value)
+                    generator.emitJump(loopStart, in: &context)
+                },
+                emitFinally: { generator, context in
+                    generator.emitIteratorClose(iterator, nextOrIndex: nextOrIndex, iterable: iterable, node, in: &context)
+                },
+                in: &context
+            )
+
+            let breakLabelIsBound = labelScopes.breakTargetMayBeBound(scope, labels: sink.labels)
+            if breakLabelIsBound {
+                emitLabel(labelScopes[scope].breakTarget, in: &context)
+            }
+            popFinallyControlFlowScope()
+            if breakLabelIsBound {
+                // IteratorClose sequence for break-ed control flow.
+                emitIteratorClose(iterator, nextOrIndex: nextOrIndex, iterable: iterable, node, in: &context)
+            }
+        }
+        emitLabel(loopDone, in: &context)
+    }
+
+    // A for-of loop's enumeration, as ForOfNode reads it.
+    private func forOfLoop(_ node: StmtID) -> (enumeration: EnumerationStatement, isForAwait: Bool) {
+        guard case .forOf(let enumeration, let isForAwait) = arena[node].kind else { preconditionFailure("not a for-of loop") }
+        return (enumeration, isForAwait)
+    }
+
+    mutating func emitDelegateYield(
+        _ argument: RegisterID,
+        _ node: ThrowableExpressionData,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let isAsync = parseMode == .AsyncGeneratorBodyMode
+        let emitAwaitInClose: EmitAwait = isAsync ? .yes : .no
+
+        let value = newTemporary(in: &context)
+        registers.ref(value)
+        defer { registers.deref(value) }
+        do {
+            let iterator: RegisterID
+            let nextMethod: RegisterID
+            if isAsync {
+                iterator = newTemporary(in: &context)
+                registers.ref(iterator)
+                nextMethod = newTemporary(in: &context)
+                registers.ref(nextMethod)
+                emitGetGenericAsyncIterator(iterator, next: nextMethod, subject: argument, node, in: &context)
+            } else {
+                iterator = emitGetGenericIterator(argument, node, in: &context)
+                registers.ref(iterator)
+                nextMethod = emitGetById(
+                    newTemporary(in: &context),
+                    base: iterator,
+                    property: context.commonIdentifier(.Next),
+                    in: &context
+                )
+                registers.ref(nextMethod)
+            }
+            defer {
+                registers.deref(nextMethod)
+                registers.deref(iterator)
+            }
+
+            let loopDone = newLabel()
+            defer { sink.labels.deref(loopDone) }
+            do {
+                let nextElement = newLabel()
+                defer { sink.labels.deref(nextElement) }
+                emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
+
+                emitJump(nextElement, in: &context)
+
+                let loopStart = newLabel()
+                defer { sink.labels.deref(loopStart) }
+                emitLabel(loopStart, in: &context)
+                emitLoopHint(in: &context)
+
+                let branchOnResult = newLabel()
+                defer { sink.labels.deref(branchOnResult) }
+                do {
+                    // `yield*` delegates the inner iterator's value without an enclosing Await (for the async
+                    // case, the iterator result is already Awaited below). YieldNoAwait tells the async driver
+                    // not to await it again.
+                    emitYieldPoint(value, .YieldNoAwait, in: &context)
+                    move(value, generatorValueRegister, in: &context)
+
+                    let normalLabel = newLabel()
+                    defer { sink.labels.deref(normalLabel) }
+                    emitJumpIfResumeMode(.NormalMode, normalLabel, in: &context)
+
+                    let returnLabel = newLabel()
+                    defer { sink.labels.deref(returnLabel) }
+                    emitJumpIfResumeMode(.ReturnMode, returnLabel, in: &context)
+
+                    // Throw. throw()/return() have no dedicated opcode, so call them generically (the fast
+                    // async driver path only applies to the normal-mode next() below).
+                    do {
+                        let throwMethodFound = newLabel()
+                        defer { sink.labels.deref(throwMethodFound) }
+                        let throwMethod = emitGetById(
+                            newTemporary(in: &context),
+                            base: iterator,
+                            property: context.commonIdentifier(.ThrowKeyword),
+                            in: &context
+                        )
+                        registers.ref(throwMethod)
+                        defer { registers.deref(throwMethod) }
+                        emitJumpIfFalse(
+                            emitIsUndefinedOrNull(newTemporary(in: &context), throwMethod, in: &context),
+                            throwMethodFound,
+                            in: &context
+                        )
+
+                        emitIteratorGenericClose(iterator, node, emitAwaitInClose, in: &context)
+
+                        emitThrowTypeError(
+                            "The iterator, to which yield* delegated iteration, does not have a 'throw' method.",
+                            in: &context
+                        )
+
+                        emitLabel(throwMethodFound, in: &context)
+                        var throwArguments = CallArguments(&self, nil, additionalArguments: 1)
+                        defer { throwArguments.release(in: &self) }
+                        move(throwArguments.thisRegister, iterator, in: &context)
+                        move(throwArguments.argumentRegister(0), value, in: &context)
+                        emitCall(
+                            value,
+                            throwMethod,
+                            .noExpectedFunction,
+                            &throwArguments,
+                            divot: node.divot,
+                            divotStart: node.divotStart,
+                            divotEnd: node.divotEnd,
+                            .no,
+                            in: &context
+                        )
+
+                        emitJump(branchOnResult, in: &context)
+                    }
+
+                    // Return.
+                    emitLabel(returnLabel, in: &context)
+                    do {
+                        let returnMethodFound = newLabel()
+                        defer { sink.labels.deref(returnMethodFound) }
+                        let returnMethod = emitGetById(
+                            newTemporary(in: &context),
+                            base: iterator,
+                            property: context.commonIdentifier(.ReturnKeyword),
+                            in: &context
+                        )
+                        registers.ref(returnMethod)
+                        defer { registers.deref(returnMethod) }
+                        emitJumpIfFalse(
+                            emitIsUndefinedOrNull(newTemporary(in: &context), returnMethod, in: &context),
+                            returnMethodFound,
+                            in: &context
+                        )
+
+                        if isAsync {
+                            _ = emitAwait(value, value, node.divot, in: &context)
+                        }
+
+                        let returnSequence = newLabel()
+                        defer { sink.labels.deref(returnSequence) }
+                        emitJump(returnSequence, in: &context)
+
+                        emitLabel(returnMethodFound, in: &context)
+                        var returnArguments = CallArguments(&self, nil, additionalArguments: 1)
+                        defer { returnArguments.release(in: &self) }
+                        move(returnArguments.thisRegister, iterator, in: &context)
+                        move(returnArguments.argumentRegister(0), value, in: &context)
+                        emitCall(
+                            value,
+                            returnMethod,
+                            .noExpectedFunction,
+                            &returnArguments,
+                            divot: node.divot,
+                            divotStart: node.divotStart,
+                            divotEnd: node.divotEnd,
+                            .no,
+                            in: &context
+                        )
+
+                        if isAsync {
+                            _ = emitAwait(value, value, node.divot, in: &context)
+                        }
+
+                        let returnIteratorResultIsObject = newLabel()
+                        defer { sink.labels.deref(returnIteratorResultIsObject) }
+                        emitJumpIfTrue(
+                            emitIsObject(newTemporary(in: &context), value, in: &context),
+                            returnIteratorResultIsObject,
+                            in: &context
+                        )
+                        emitThrowTypeError("Iterator result interface is not an object.", in: &context)
+
+                        emitLabel(returnIteratorResultIsObject, in: &context)
+
+                        let returnFromGenerator = newLabel()
+                        defer { sink.labels.deref(returnFromGenerator) }
+                        emitJumpIfTrue(
+                            emitGetById(newTemporary(in: &context), base: value, property: context.commonIdentifier(.Done), in: &context),
+                            returnFromGenerator,
+                            in: &context
+                        )
+
+                        _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+                        emitJump(loopStart, in: &context)
+
+                        emitLabel(returnFromGenerator, in: &context)
+                        _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+
+                        emitLabel(returnSequence, in: &context)
+                        let hasFinally = emitReturnViaFinallyIfNeeded(value, in: &context)
+                        if !hasFinally {
+                            emitReturn(value, in: &context)
+                        }
+                    }
+
+                    // Normal.
+                    emitLabel(normalLabel, in: &context)
+                }
+
+                emitLabel(nextElement, in: &context)
+                if isAsync {
+                    _ = emitAsyncIteratorNext(value, next: nextMethod, iterator: iterator, value: value, node, in: &context)
+                } else {
+                    _ = emitIteratorGenericNextWithValue(
+                        value,
+                        nextMethod: nextMethod,
+                        iterator: iterator,
+                        value: value,
+                        node,
+                        in: &context
+                    )
+                }
+
+                emitLabel(branchOnResult, in: &context)
+
+                if isAsync {
+                    _ = emitAwait(value, value, node.divot, in: &context)
+                }
+
+                let iteratorValueIsObject = newLabel()
+                defer { sink.labels.deref(iteratorValueIsObject) }
+                emitJumpIfTrue(emitIsObject(newTemporary(in: &context), value, in: &context), iteratorValueIsObject, in: &context)
+                emitThrowTypeError("Iterator result interface is not an object.", in: &context)
+                emitLabel(iteratorValueIsObject, in: &context)
+
+                emitJumpIfTrue(
+                    emitGetById(newTemporary(in: &context), base: value, property: context.commonIdentifier(.Done), in: &context),
+                    loopDone,
+                    in: &context
+                )
+                _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+
+                emitJump(loopStart, in: &context)
+            }
+            emitLabel(loopDone, in: &context)
+        }
+
+        _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+        return value
     }
 }

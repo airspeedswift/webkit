@@ -288,3 +288,56 @@ extension GeneratorInstructionSink: BytecodeInstructionSink {
         labels.addUnresolvedJump(to: label, at: instructionOffset)
     }
 }
+
+// The generator's sink, writing each instruction over the stream at a cursor instead of appending it: how
+// ForInContext.finalize re-emits instructions in place.
+struct OverwritingInstructionSink: ~Copyable {
+    var base: GeneratorInstructionSink
+    private(set) var cursor: Int
+
+    init(base: consuming GeneratorInstructionSink, cursor: Int) {
+        self.base = base
+        self.cursor = cursor
+    }
+
+    consuming func finish() -> GeneratorInstructionSink {
+        base
+    }
+}
+
+extension OverwritingInstructionSink: BytecodeInstructionSink {
+    typealias Context = JSC.BytecodeGeneratorContext
+
+    func instructionPosition(in context: inout Context) -> Int {
+        cursor
+    }
+
+    mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context) {
+        base.patchInstruction(at: cursor, bytes, in: &context)
+        cursor += bytes.count
+    }
+
+    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
+        base.patchInstruction(at: offset, bytes, in: &context)
+    }
+
+    func instructionByte(at offset: Int, in context: inout Context) -> UInt8 {
+        base.instructionByte(at: offset, in: &context)
+    }
+
+    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+        base.lastInstruction = GeneratorInstructionSink.LastInstruction(opcodeID: opcodeID, offset: cursor)
+    }
+
+    mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32 {
+        base.addMetadata(for: opcodeID, in: &context)
+    }
+
+    mutating func setUsesCheckpoints(in context: inout Context) {
+        base.setUsesCheckpoints(in: &context)
+    }
+
+    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int, in context: inout Context) {
+        base.addUnresolvedJump(to: label, at: instructionOffset, in: &context)
+    }
+}
