@@ -293,7 +293,6 @@ public:
     std::optional<PrivateNameEntry> environmentPrivateNameFind(uint32_t environment, const Identifier&);
     Identifier functionMetadataName(uint32_t functionMetadata);
     JSGenFunctionMetadataTraits functionMetadataTraits(uint32_t functionMetadata);
-    SymbolTable::ScopeType symbolTableScopeType(JSGenSymbolTable);
     void markIsNestedLexicalScope(JSGenSymbolTable);
     bool tdzLinkChainContains(JSGenTDZLink, const Identifier&);
     void setScopeRegister(VirtualRegister);
@@ -335,7 +334,6 @@ public:
     // The rewrite passes' reads (E1): an instruction's length in bytes, and the generator frame's scope size.
     unsigned instructionLength(unsigned offset);
     unsigned symbolTableScopeSize(JSGenSymbolTable);
-    unsigned addIdentifier(const Identifier&);
     Identifier identifierFromIndex(unsigned);
     // The generate entry's reads (E1): the code block's traits; the wrapper function's parameter names, as a snapshot
     // (snapshotName), or nullopt when there are none.

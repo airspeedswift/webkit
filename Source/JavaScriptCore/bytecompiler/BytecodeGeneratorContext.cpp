@@ -576,7 +576,6 @@ JSGenFunctionMetadataTraits BytecodeGeneratorContext::functionMetadataTraits(uin
     return { metadata.parseMode(), metadata.constructorKind(), metadata.privateBrandRequirement(), metadata.isConstructorAndNeedsClassFieldInitializer(), metadata.isSloppyModeHoistedFunction() };
 }
 
-SymbolTable::ScopeType BytecodeGeneratorContext::symbolTableScopeType(JSGenSymbolTable table) { return state().symbolTable(table).scopeType(); }
 void BytecodeGeneratorContext::markIsNestedLexicalScope(JSGenSymbolTable table) { state().symbolTable(table).markIsNestedLexicalScope(); }
 
 bool BytecodeGeneratorContext::tdzLinkChainContains(JSGenTDZLink link, const Identifier& identifier)
@@ -762,14 +761,6 @@ unsigned BytecodeGeneratorContext::instructionLength(unsigned offset)
 }
 
 unsigned BytecodeGeneratorContext::symbolTableScopeSize(JSGenSymbolTable handle) { return state().symbolTable(handle).scopeSize(); }
-
-unsigned BytecodeGeneratorContext::addIdentifier(const Identifier& identifier)
-{
-    auto& codeBlock = state().codeBlock();
-    unsigned index = codeBlock.numberOfIdentifiers();
-    codeBlock.addIdentifier(identifier);
-    return index;
-}
 
 Identifier BytecodeGeneratorContext::identifierFromIndex(unsigned index) { return Identifier::from(state().vm(), index); }
 
