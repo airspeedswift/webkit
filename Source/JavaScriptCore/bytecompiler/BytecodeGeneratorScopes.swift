@@ -1887,7 +1887,11 @@ extension BytecodeGenerator {
 
         let privateNameRegisterCount = min(Int(scopeNode.usedPrivateNameCount), Self.maxPrivateNameRegisters)
         for _ in 0..<privateNameRegisterCount {
-            privateNameRegisters.append(newBlockScopeVariable(in: &context))
+            // Held for the whole code block, as C++'s Vector<RefPtr<RegisterID>> holds them: unreferenced, the
+            // register is reclaimed and a temporary (a field's value) overwrites the loaded private name.
+            let privateNameRegister = newBlockScopeVariable(in: &context)
+            registers.ref(privateNameRegister)
+            privateNameRegisters.append(privateNameRegister)
         }
 
         let shouldInitializeBlockScopedFunctions = false // We generate top-level function declarations in ::generate().
