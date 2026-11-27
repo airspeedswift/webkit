@@ -1067,10 +1067,27 @@ struct BMPImageReader {
         } else {
             // RGB data. Decode pixels one at a time, left to right. decodedOffset
             // is at startX, which an RLE absolute-mode run may put mid-row.
-            while coordX < endX {
-                // Cannot overflow: (coordX - startX) * bytesPerPixel < unpaddedNumBytes,
-                // and decodedOffset is an offset into the data.
-                let offset = decodedOffset &+ (coordX &- startX) &* bytesPerPixel
+            // The masks, the shifts, the column and the alpha state live in locals for the row: as members of
+            // `self` each is loaded and stored per pixel, and each array read is bounds-checked.
+            let redMask = bitMasks[0]
+            let greenMask = bitMasks[1]
+            let blueMask = bitMasks[2]
+            let alphaMask = bitMasks[3]
+            let redRight = bitShiftsRight[0]
+            let greenRight = bitShiftsRight[1]
+            let blueRight = bitShiftsRight[2]
+            let alphaRight = bitShiftsRight[3]
+            let redLeft = bitShiftsLeft[0]
+            let greenLeft = bitShiftsLeft[1]
+            let blueLeft = bitShiftsLeft[2]
+            let alphaLeft = bitShiftsLeft[3]
+            var seenNonZero = seenNonZeroAlphaPixel
+            var seenZero = seenZeroAlphaPixel
+            var x = coordX
+            // Cannot overflow: (coordX - startX) * bytesPerPixel < unpaddedNumBytes,
+            // and decodedOffset is an offset into the data.
+            var offset = decodedOffset &+ (x &- startX) &* bytesPerPixel
+            while x < endX {
                 let pixel: UInt32
                 switch bytesPerPixel {
                 case 2:
@@ -1086,30 +1103,34 @@ struct BMPImageReader {
                 // 0s). Decode as opaque until a non-zero alpha is seen;
                 // then clear previously-decoded pixels to transparent and
                 // use the real alpha. Avoid hasAlpha for all-255 images.
-                var alpha = getAlpha(pixel)
-                if !seenNonZeroAlphaPixel && alpha == 0 {
-                    seenZeroAlphaPixel = true
+                var alpha = alphaMask != 0 ? ((pixel & alphaMask) &>> alphaRight) &<< alphaLeft : 0xff
+                if !seenNonZero && alpha == 0 {
+                    seenZero = true
                     alpha = 255
                 } else {
-                    seenNonZeroAlphaPixel = true
-                    if seenZeroAlphaPixel {
+                    seenNonZero = true
+                    if seenZero {
                         ImageBackingStorePixels.clear(&pixels)
                         sawAlpha = true
-                        seenZeroAlphaPixel = false
+                        seenZero = false
                     } else if alpha != 255 {
                         sawAlpha = true
                     }
                 }
 
-                // getComponent() and getAlpha() are <= 255.
-                pixels[rowStart &+ coordX] = ImageBackingStorePixels.pixelValue(
+                // The components and the alpha are <= 255.
+                pixels[rowStart &+ x] = ImageBackingStorePixels.pixelValue(
                     premultiplyAlpha: premultiplyAlpha,
-                    r: UInt8(truncatingIfNeeded: getComponent(pixel, 0)),
-                    g: UInt8(truncatingIfNeeded: getComponent(pixel, 1)),
-                    b: UInt8(truncatingIfNeeded: getComponent(pixel, 2)),
+                    r: UInt8(truncatingIfNeeded: ((pixel & redMask) &>> redRight) &<< redLeft),
+                    g: UInt8(truncatingIfNeeded: ((pixel & greenMask) &>> greenRight) &<< greenLeft),
+                    b: UInt8(truncatingIfNeeded: ((pixel & blueMask) &>> blueRight) &<< blueLeft),
                     a: UInt8(truncatingIfNeeded: alpha))
-                coordX += 1
+                x += 1
+                offset &+= bytesPerPixel
             }
+            coordX = x
+            seenNonZeroAlphaPixel = seenNonZero
+            seenZeroAlphaPixel = seenZero
         }
         return true
     }
