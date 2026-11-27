@@ -235,11 +235,6 @@ extension JPEGDecompressor {
             break
         }
     }
-
-    /// Whether any APPn marker was saved.
-    var hasSavedMarkers: Bool {
-        !savedMarkers.isEmpty
-    }
 }
 
 /// ycc_rgb_convert and ycck_cmyk_convert's arithmetic.

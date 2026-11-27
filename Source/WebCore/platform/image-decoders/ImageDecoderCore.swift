@@ -482,6 +482,8 @@ func imageDecoderSniff(_ signature: WebCore.ImageDecoderSignature) -> UInt8 {
     return format.rawValue
 }
 
+/// Adds the encoded data the decoder reads from, and tells whether all of it has arrived.
+///
 /// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
 /// SwiftImageDecoder holds, which stays allocated at its length for the call.
 /// A SharedBuffer's bytes never change, and the shell holds its data lock for
@@ -506,6 +508,8 @@ func imageDecoderSize(_ core: ImageDecoderCore) -> WebCore.ImageDecoderSize {
     core.state.withLock { $0.frames.size }
 }
 
+/// The number of frames, parsing `data` as far as it goes.
+///
 /// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
 /// SwiftImageDecoder holds, which stays allocated at its length for the call.
 /// A SharedBuffer's bytes never change, and the shell holds its data lock for

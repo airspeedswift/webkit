@@ -78,12 +78,10 @@ struct PNGImageHeader {
 
 // MARK: - Adam7
 
-/// libpng's interlace tables (png_pass_start, png_pass_inc, png_pass_ystart, png_pass_yinc).
+/// libpng's interlace tables (png_pass_start, png_pass_inc).
 enum PNGAdam7 {
     static let start = [0, 4, 0, 2, 0, 1, 0]
     static let increment = [8, 8, 4, 4, 2, 2, 1]
-    static let yStart = [0, 0, 4, 0, 2, 0, 1]
-    static let yIncrement = [8, 8, 8, 4, 4, 2, 2]
 }
 
 // MARK: - The reader

@@ -345,11 +345,6 @@ struct BMPImageReader {
             && bitShiftsLeft[0] == 0 && bitShiftsLeft[1] == 0 && bitShiftsLeft[2] == 0
     }
 
-    private func getAlpha(_ pixel: UInt32) -> UInt32 {
-        // For images without alpha, return alpha of 0xff.
-        return bitMasks[3] != 0 ? getComponent(pixel, 3) : 0xff
-    }
-
     // The pixel value of the color given by |colorIndex| (the C++ setI()).
     // Its alpha is 0xff, which premultiplies to the colour itself, so there is no premultiply here.
     @inline(always)
