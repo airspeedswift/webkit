@@ -118,18 +118,37 @@ extension JPEGDecompressor {
             entropy.adoptPosition(state)
         case .sequential:
             break
-        case .dcFirst, .acFirst, .acRefine:
-            // If we've run out of data, just leave the MCU set to zeroes (the refinement scan leaves
-            // it alone). This way, we return uniform gray for the remainder of the segment.
+        case .dcFirst:
+            // If we've run out of data, just leave the MCU set to zeroes. This way, we return uniform gray for the
+            // remainder of the segment.
             if !entropy.state.insufficientData {
-                switch scan.decoder {
-                case .dcFirst:
-                    try Self.decodeDCFirst(encoded, &blocks, blockOffsets, scan, &entropy)
-                case .acFirst:
-                    try Self.decodeACFirst(encoded, &blocks, blockOffsets[0], scan, &entropy)
-                default:
-                    try Self.decodeACRefine(encoded, &blocks, blockOffsets[0], scan, &entropy)
-                }
+                try Self.decodeDCFirst(encoded, &blocks, blockOffsets, scan, &entropy)
+            }
+        case .acFirst, .acRefine:
+            // An AC scan's MCU is decoded by decodeProgressiveACMCU.
+            break
+        }
+        // Account for restart interval (no-op if not using restarts)
+        if scan.restartInterval != 0 {
+            entropy.restartsToGo -= 1
+        }
+    }
+
+    /// decodeProgressiveMCU for an AC scan, whose MCU is the one block at `offset`: no array of block offsets is
+    /// built or passed per MCU.
+    static func decodeProgressiveACMCU(
+        _ encoded: Span<UInt8>,
+        _ blocks: inout MutableSpan<Int16>,
+        _ offset: Int,
+        _ scan: borrowing JPEGProgressiveScan,
+        _ entropy: inout JPEGProgressiveEntropy
+    ) throws(JPEGStop) {
+        // If we've run out of data, just leave the MCU set to zeroes (the refinement scan leaves it alone).
+        if !entropy.state.insufficientData {
+            if scan.decoder == .acFirst {
+                try Self.decodeACFirst(encoded, &blocks, offset, scan, &entropy)
+            } else {
+                try Self.decodeACRefine(encoded, &blocks, offset, scan, &entropy)
             }
         }
         // Account for restart interval (no-op if not using restarts)

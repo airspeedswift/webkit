@@ -356,9 +356,9 @@ extension JPEGDecompressor {
             lastGoodIMCURow = lastGood
         }
         var coefficients = image.mutableSpan
+        let isACScan = scan.decoder == .acFirst || scan.decoder == .acRefine
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             for mcuColumn in mcuCounter..<mcusPerRow {
-                let offsets = blockOffsets(geometry, mcuColumn: mcuColumn, yOffset: yOffset)
                 if !entropy.state.insufficientData {
                     lastGood = inputIMCURow
                 }
@@ -375,7 +375,16 @@ extension JPEGDecompressor {
                         }
                         entropy = loadProgressiveEntropy()
                     }
-                    try Self.decodeProgressiveMCU(encoded, &coefficients, offsets, scan, &entropy)
+                    if isACScan {
+                        // The scan's one block: the offset is computed here, with no array of offsets.
+                        let first = geometry.components[0]
+                        let blockRow = inputIMCURow * first.vSampFactor + yOffset
+                        let offset = first.wholeImageBase + (blockRow * first.wholeImageBlockWidth + mcuColumn * first.mcuWidth) * 64
+                        try Self.decodeProgressiveACMCU(encoded, &coefficients, offset, scan, &entropy)
+                    } else {
+                        let offsets = blockOffsets(geometry, mcuColumn: mcuColumn, yOffset: yOffset)
+                        try Self.decodeProgressiveMCU(encoded, &coefficients, offsets, scan, &entropy)
+                    }
                 } catch .suspend {
                     // Suspension forced; update state counters and exit
                     mcuVerticalOffset = yOffset
