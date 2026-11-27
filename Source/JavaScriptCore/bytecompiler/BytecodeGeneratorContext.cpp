@@ -509,13 +509,20 @@ uint32_t BytecodeGeneratorContext::createEnvironment() { return state().m_root.a
 void BytecodeGeneratorContext::environmentAdd(uint32_t environment, const Identifier& identifier, uint16_t bits)
 {
     // The scope code adds the parameter, function name and arrow function context scopes' names, which are only these.
-    RELEASE_ASSERT(!(bits & ~(VariableEnvironmentEntry::IsCaptured | VariableEnvironmentEntry::IsConst | VariableEnvironmentEntry::IsLet)));
+    // The traits are private to the entry, so their bits are read from entries that have one each.
+    VariableEnvironmentEntry captured;
+    captured.setIsCaptured();
+    VariableEnvironmentEntry constant;
+    constant.setIsConst();
+    VariableEnvironmentEntry let;
+    let.setIsLet();
+    RELEASE_ASSERT(!(bits & ~(captured.bits() | constant.bits() | let.bits())));
     auto& entry = state().m_root.environment(environment).add(identifier).iterator->value;
-    if (bits & VariableEnvironmentEntry::IsCaptured)
+    if (bits & captured.bits())
         entry.setIsCaptured();
-    if (bits & VariableEnvironmentEntry::IsConst)
+    if (bits & constant.bits())
         entry.setIsConst();
-    if (bits & VariableEnvironmentEntry::IsLet)
+    if (bits & let.bits())
         entry.setIsLet();
 }
 
