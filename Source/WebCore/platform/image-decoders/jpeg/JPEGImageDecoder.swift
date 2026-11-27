@@ -264,6 +264,20 @@ final class JPEGImageDecoderState {
 
         let width = decompressor.imageWidth
         let isCMYK = decompressor.outputCMYK
+        while !isCMYK && decompressor.outputScanline < decompressor.imageHeight {
+            // Every row the pipeline has ready is upsampled and converted in one call, which reads the
+            // decompressor's state once for the batch rather than once per row.
+            if !(try decompressor.prepareScanline(data)) {
+                return false
+            }
+            frames.withPixels(0) { pixels in
+                let rows = decompressor.convertReadyRows(into: &pixels)
+                #if USE_LCMS
+                var batch = pixels._mutatingExtracting((rows.lowerBound * width)..<(rows.upperBound * width))
+                iccTransform?.transform(&batch)
+                #endif
+            }
+        }
         while decompressor.outputScanline < decompressor.imageHeight {
             // jpeg_read_scanlines will increase the scanline counter, so we
             // save the scanline before calling it.
@@ -295,8 +309,6 @@ final class JPEGImageDecoderState {
                         let blue = UInt32(samples[x * 4 + 2]) * k / 255
                         pixels[rowStart + x] = 0xFF00_0000 | red << 16 | green << 8 | blue
                     }
-                } else {
-                    decompressor.colorConvert(into: &pixels, at: rowStart)
                 }
 
                 #if USE_LCMS

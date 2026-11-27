@@ -16,6 +16,32 @@ extension JPEGDecompressor {
     /// jpeg_read_scanlines(cinfo, &row, 1) up to the upsampled component rows of the next scanline, which
     /// `colorConvert` then writes out; `false` when the pipeline suspends before the row is ready.
     func readScanline(_ encoded: Span<UInt8>) throws(JPEGStop) -> Bool {
+        guard try prepareScanline(encoded) else {
+            return false
+        }
+        // The class state the upsampler needs, read once per scanline.
+        let geometry = outputGeometry
+        var rows = componentRows
+        componentRows = []
+        let componentPlanes = planes
+        let outputWidth = imageWidth
+        let y = outputScanline
+        if rows.count != geometry.count * outputWidth {
+            rows = [UInt8](repeating: 0, count: geometry.count * outputWidth)
+        }
+        do {
+            let allPlanes = componentPlanes.span
+            var allRows = rows.mutableSpan
+            Self.upsampleRow(y, geometry, allPlanes, &allRows, outputWidth)
+        }
+        componentRows = rows
+        outputScanline += 1
+        return true
+    }
+
+    /// The part of jpeg_read_scanlines that runs the decompression pipeline until the row `outputScanline` is ready;
+    /// `false` when it suspends first.
+    func prepareScanline(_ encoded: Span<UInt8>) throws(JPEGStop) -> Bool {
         // The 8-bit API takes precision 8, and lossless precisions 2 to 8.
         if dataPrecision != 8 && !(lossless && dataPrecision < 8) {
             throw .error(.badPrecision)
@@ -38,54 +64,70 @@ extension JPEGDecompressor {
             }
             decodedIMCURows += 1
         }
-        // The class state the upsampler needs, read once per scanline.
+        return true
+    }
+
+    /// The upsampled rows of row `y`'s components, but the full-size ones, into `allRows`, `outputWidth` samples each.
+    static func upsampleRow(
+        _ y: Int, _ geometry: JPEGOutputGeometry, _ allPlanes: Span<UInt8>, _ allRows: inout MutableSpan<UInt8>,
+        _ outputWidth: Int
+    ) {
+        for index in 0..<geometry.count {
+            let component = geometry.components[index]
+            // Full-size components are not copied: `colorConvert` reads them from the planes.
+            if component.method.isFullSize {
+                continue
+            }
+            Self.upsampledRow(
+                y,
+                of: allPlanes.extracting(component.planeStart..<component.planeEnd),
+                height: component.height,
+                width: component.width,
+                stride: component.stride,
+                method: component.method,
+                outputWidth: outputWidth,
+                into: &allRows,
+                at: index * outputWidth
+            )
+        }
+    }
+
+    /// jpeg_read_scanlines and the colour converter for the RGB output over every row the pipeline has ready, from
+    /// `outputScanline` on: each is upsampled and converted into `pixels` at `y * imageWidth`. The class state is read
+    /// once for the rows, not per row. Returns the first row converted and the end of the rows.
+    func convertReadyRows(into pixels: inout MutableSpan<UInt32>) -> Range<Int> {
         let geometry = outputGeometry
         var rows = componentRows
         componentRows = []
         let componentPlanes = planes
-        let outputWidth = imageWidth
-        let y = outputScanline
-        if rows.count != geometry.count * outputWidth {
-            rows = [UInt8](repeating: 0, count: geometry.count * outputWidth)
+        let width = imageWidth
+        let colorSpace = jpegColorSpace
+        let first = outputScanline
+        let end = max(min(rowsReady, imageHeight), first)
+        if rows.count != geometry.count * width {
+            rows = [UInt8](repeating: 0, count: geometry.count * width)
         }
         do {
             let allPlanes = componentPlanes.span
             var allRows = rows.mutableSpan
-            for index in 0..<geometry.count {
-                let component = geometry.components[index]
-                // Full-size components are not copied: `colorConvert` reads them from the planes.
-                if component.method.isFullSize {
-                    continue
-                }
-                Self.upsampledRow(
-                    y,
-                    of: allPlanes.extracting(component.planeStart..<component.planeEnd),
-                    height: component.height,
-                    width: component.width,
-                    stride: component.stride,
-                    method: component.method,
-                    outputWidth: outputWidth,
-                    into: &allRows,
-                    at: index * outputWidth
-                )
+            for y in first..<end {
+                Self.upsampleRow(y, geometry, allPlanes, &allRows, width)
+                Self.colorConvertRow(
+                    colorSpace, geometry, allRows.span, allPlanes, y, width, into: &pixels, at: y * width)
             }
         }
         componentRows = rows
-        outputScanline += 1
-        return true
+        outputScanline = end
+        return first..<end
     }
 
     /// The colour converter for out_color_space JCS_EXT_BGRA: the row `readScanline` made, as B G R 0xFF pixels
     /// (the 32-bit word B | G << 8 | R << 16 | 0xFF << 24) into `pixels` from `start`.
-    func colorConvert(into pixels: inout MutableSpan<UInt32>, at start: Int) {
-        let rows = componentRows
-        let componentPlanes = planes
-        let geometry = outputGeometry
-        let y = outputScanline - 1
-        let width = imageWidth
-        let allRows = rows.span
-        let allPlanes = componentPlanes.span
-        switch jpegColorSpace {
+    static func colorConvertRow(
+        _ colorSpace: JPEGColorSpace, _ geometry: JPEGOutputGeometry, _ allRows: Span<UInt8>,
+        _ allPlanes: Span<UInt8>, _ y: Int, _ width: Int, into pixels: inout MutableSpan<UInt32>, at start: Int
+    ) {
+        switch colorSpace {
         case .grayscale:
             // gray_rgb_convert
             let s0 = Self.fullSizeStart(geometry, 0, y)
