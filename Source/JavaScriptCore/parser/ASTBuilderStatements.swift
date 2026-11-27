@@ -26,13 +26,6 @@ internal import JSCSwiftBoundary
 // the function metadata, environments and source ranges the C++ side keeps (the facade). The `Node` layer at the end
 // is the TreeBuilder surface; each member of it unwraps its handles and calls the typed member of the same name above it.
 
-/// What the builder keeps beside the arena for lists that the parser extends after making them: a node's own list
-/// cell would be a value that cannot be mutated through the handle.
-struct StatementBuilderState {
-    var parameterLists: [FunctionParameters] = []
-    var moduleItemLists: [ModuleItemList] = []
-}
-
 // MARK: Positions
 
 private func exceptionData(
@@ -524,7 +517,7 @@ extension ASTBuilder {
         _ isArrowFunctionBodyExpression: Bool
     ) -> FunctionMetadataHandle {
         FunctionMetadataHandle(
-            index: facade.createFunctionMetadata(
+            index: facade.createRootFunctionMetadata(
                 startLocation,
                 endLocation,
                 functionStart,
@@ -550,7 +543,7 @@ extension ASTBuilder {
         name: JSC.JSParseIdentifier,
         _ mode: JSC.FunctionMode
     ) {
-        facade.finishFunctionMetadata(function.body.index, function.startOffset, closeBrace, name, mode)
+        facade.finishParsingFunctionMetadata(function.body.index, function.startOffset, closeBrace, name, mode)
     }
 
     private mutating func setStartOffset(
@@ -731,8 +724,8 @@ extension ASTBuilder {
 
 extension ASTBuilder {
     mutating func createFormalParameterList() -> Int {
-        statementState.parameterLists.append(FunctionParameters())
-        return statementState.parameterLists.count - 1
+        parameterLists.append(FunctionParameters())
+        return parameterLists.count - 1
     }
 
     mutating func appendParameter(
@@ -741,7 +734,7 @@ extension ASTBuilder {
         _ pattern: PatternID,
         _ defaultValue: ExprID?
     ) {
-        arena.append(pattern, defaultValue: defaultValue, to: &statementState.parameterLists[list])
+        arena.append(pattern, defaultValue: defaultValue, to: &parameterLists[list])
         tryInferNameInPattern(&facade, pattern, defaultValue)
     }
 
@@ -753,7 +746,7 @@ extension ASTBuilder {
     /// C++ is a list the body's scope node holds).
     mutating func finishParameters(_ list: Int?) -> ParameterRange? {
         guard let list else { return nil }
-        return arena.finish(statementState.parameterLists[list])
+        return arena.finish(parameterLists[list])
     }
 }
 
@@ -794,6 +787,7 @@ extension ASTBuilder {
     }
 
     mutating func createClassDeclStatement(
+        _ facade: inout JSC.JSParseFacade,
         _ location: JSC.JSTokenLocation,
         _ classExpression: ExprID,
         _ classStart: JSC.JSTextPosition,
@@ -802,14 +796,17 @@ extension ASTBuilder {
         guard case .classExpr(let classExpr) = arena[classExpression].kind else {
             preconditionFailure("a class declaration holds a class expression")
         }
-        let assign = createAssignResolve(
-            location,
-            classExpr.name,
-            classExpression,
-            classStart,
-            JSC.JSTextPosition(classStart.offset + 1),
-            classEnd,
-            .declarationStatement
+        let assign = expression(
+            createAssignResolve(
+                &facade,
+                location,
+                classExpr.name,
+                .expression(classExpression),
+                classStart,
+                JSC.JSTextPosition(classStart.offset + 1),
+                classEnd,
+                .DeclarationStatement
+            )
         )
         return makeStatement(.classDeclaration(assign), location, startOffset: Self.startOffset(location))
     }
@@ -822,7 +819,7 @@ extension ASTBuilder {
         _ type: DefineFieldStatement.FieldType
     ) -> StmtID {
         if let initializer, type != .computedName {
-            inferName(&facade, of: initializer, ident)
+            inferName(&facade, ident, for: initializer)
         }
         return arena.makeStatement(
             .defineField(DefineFieldStatement(identifier: ident, assign: initializer, type: type)),
@@ -1036,12 +1033,12 @@ extension ASTBuilder {
 
     /// An import specifier list, an import attributes list or an export specifier list, which the parser extends.
     mutating func createModuleItemList() -> Int {
-        statementState.moduleItemLists.append(ModuleItemList())
-        return statementState.moduleItemLists.count - 1
+        moduleItemLists.append(ModuleItemList())
+        return moduleItemLists.count - 1
     }
 
     mutating func appendModuleItem(_ list: Int, _ item: ModuleItemID) {
-        arena.append(item, to: &statementState.moduleItemLists[list])
+        arena.append(item, to: &moduleItemLists[list])
     }
 
     mutating func appendImportAttribute(
@@ -1055,7 +1052,7 @@ extension ASTBuilder {
                 kind: .importAttribute(key: key, value: value)
             )
         )
-        arena.append(item, to: &statementState.moduleItemLists[list])
+        arena.append(item, to: &moduleItemLists[list])
     }
 
     mutating func createImportDeclaration(
@@ -1067,9 +1064,9 @@ extension ASTBuilder {
     ) -> StmtID {
         let declaration = ImportDeclaration(
             type: type,
-            specifiers: statementState.moduleItemLists[importSpecifierList],
+            specifiers: moduleItemLists[importSpecifierList],
             moduleName: moduleName,
-            attributes: statementState.moduleItemLists[importAttributesList]
+            attributes: moduleItemLists[importAttributesList]
         )
         return arena.makeStatement(.importDeclaration(declaration), at: location)
     }
@@ -1081,7 +1078,7 @@ extension ASTBuilder {
     ) -> StmtID {
         let declaration = ExportAllDeclaration(
             moduleName: moduleName,
-            attributes: statementState.moduleItemLists[importAttributesList]
+            attributes: moduleItemLists[importAttributesList]
         )
         return arena.makeStatement(.exportAllDeclaration(declaration), at: location)
     }
@@ -1108,9 +1105,9 @@ extension ASTBuilder {
         _ importAttributesList: Int
     ) -> StmtID {
         let declaration = ExportNamedDeclaration(
-            specifiers: statementState.moduleItemLists[exportSpecifierList],
+            specifiers: moduleItemLists[exportSpecifierList],
             moduleName: moduleName,
-            attributes: statementState.moduleItemLists[importAttributesList]
+            attributes: moduleItemLists[importAttributesList]
         )
         return arena.makeStatement(.exportNamedDeclaration(declaration), at: location)
     }
@@ -1595,7 +1592,7 @@ extension ASTBuilder {
         _ classStart: JSC.JSTextPosition,
         _ classEnd: JSC.JSTextPosition
     ) -> Node {
-        .statement(createClassDeclStatement(location, classExpression.expression, classStart, classEnd))
+        .statement(createClassDeclStatement(&facade, location, classExpression.expression, classStart, classEnd))
     }
     mutating func createDefineField(
         _ facade: inout JSC.JSParseFacade,

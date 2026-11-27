@@ -128,6 +128,7 @@ JSParseState::JSParseState(VM& vm, ParserArena& arena, const SourceCode& source,
     , m_parentScopePrivateNames(parentScopePrivateNames)
     , m_classElementDefinitions(classElementDefinitions)
     , m_sourceEndOffset(static_cast<unsigned>(source.endOffset()))
+    , m_source(source)
 {
     // One node slot per source character up to maximumReservedSourceLength; above that the tables grow as they fill.
     // The well-known names go before the parse's own.
@@ -157,6 +158,10 @@ JSParseState::JSParseState(VM& vm, ParserArena& arena, const SourceCode& source,
     JSC_COMMON_IDENTIFIERS_EACH_KEYWORD(JSC_PARSER_SWIFT_STORE_KEYWORD)
     JSC_PARSER_SWIFT_OTHER_NAMES(JSC_PARSER_SWIFT_STORE_NAME)
     JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().metaPublicName())
+    JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().callPublicName())
+    JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().callPrivateName())
+    JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().applyPublicName())
+    JSC_PARSER_SWIFT_STORE_WELL_KNOWN(names.builtinNames().applyPrivateName())
 #undef JSC_PARSER_SWIFT_STORE_NAME
 #undef JSC_PARSER_SWIFT_STORE_KEYWORD
 #undef JSC_PARSER_SWIFT_STORE_WELL_KNOWN
@@ -221,6 +226,14 @@ JSParsePoppedScope JSParseState::popScope(JSParseScope nestedHandle, JSParseScop
         createRecordedCacheItem(nested);
     --m_scopeDepth;
     return result;
+}
+
+JSParseRootScope JSParseState::adoptRootScope(JSParseScope handle)
+{
+    auto scope = takeRootScope(handle);
+    auto& storage = rootStorage();
+    m_rootFunctions = WTF::move(scope->functionDeclarations);
+    return { storage.addEnvironment(WTF::move(scope->declaredVariables)), storage.addEnvironment(WTF::move(scope->lexicalVariables)), static_cast<uint32_t>(m_rootFunctions.size()) };
 }
 
 std::unique_ptr<JSParseScopeStorage> JSParseState::takeRootScope(JSParseScope handle)

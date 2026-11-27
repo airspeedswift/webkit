@@ -108,12 +108,17 @@ double parseIntOverflow8(std::span<const uint8_t> characters NOESCAPE, int radix
     macro(underscoreProto) macro(useStrictIdentifier) macro(starDefaultPrivateName) macro(starNamespacePrivateName) \
     macro(undefinedPrivateName) macro(metaPrivateName) macro(constructorPrivateField) macro(generatorPrivateName) \
     macro(generatorFramePrivateName) macro(generatorStatePrivateName) macro(generatorValuePrivateName) \
-    macro(generatorResumeModePrivateName)
+    macro(generatorResumeModePrivateName) macro(hasOwnProperty) macro(construct) macro(Reflect)
 #define JSC_PARSER_SWIFT_OTHER_NAME(name) name,
 enum class JSParseWellKnownName : uint8_t {
     JSC_COMMON_IDENTIFIERS_EACH_KEYWORD(JSC_PARSER_SWIFT_KEYWORD_NAME)
     JSC_PARSER_SWIFT_OTHER_NAMES(JSC_PARSER_SWIFT_OTHER_NAME)
     JSC_PARSER_SWIFT_OTHER_NAME(meta) // builtinNames().metaPublicName(), import.meta's: CommonIdentifiers has no meta.
+    // builtinNames()' call and apply names, which the Swift tree builder's call-node choice compares with.
+    JSC_PARSER_SWIFT_OTHER_NAME(callPublicName)
+    JSC_PARSER_SWIFT_OTHER_NAME(callPrivateName)
+    JSC_PARSER_SWIFT_OTHER_NAME(applyPublicName)
+    JSC_PARSER_SWIFT_OTHER_NAME(applyPrivateName)
     Count
 };
 #undef JSC_PARSER_SWIFT_OTHER_NAME
@@ -182,6 +187,14 @@ using JSParseNodeTypes = std::tuple<
     RestParameterNode,
     AssignmentElementNode
 >;
+
+// What adoptRootScope moves into the parsed root's storage: the root scope's two environments, as storage indices, and
+// the number of its function declarations, which adoptRootFunction moves one at a time.
+struct JSParseRootScope {
+    uint32_t varDeclarations { 0 };
+    uint32_t lexicalVariables { 0 };
+    uint32_t functionCount { 0 };
+};
 
 template<typename State>
 class __attribute__((swift_attr("~Sendable"))) JSParseFacadeBase {
@@ -428,6 +441,26 @@ public:
     ALWAYS_INLINE JSParseNode createAsyncFunctionBody(const JSTokenLocation& location, const JSParseFunctionInfo& functionInfo, SourceParseMode parseMode, JSParseIdentifier name) { auto& s = state(); return s.add(s.builder().createAsyncFunctionBody(location, s.functionInfo(functionInfo), parseMode, s.identifierOrNullIdentifier(name))); }
     ALWAYS_INLINE JSParseNode createMethodDefinition(const JSTokenLocation& location, const JSParseFunctionInfo& functionInfo) { auto& s = state(); return s.add(s.builder().createMethodDefinition(location, s.functionInfo(functionInfo))); }
     ALWAYS_INLINE JSParseNode createFunctionMetadata(const JSTokenLocation& startLocation, const JSTokenLocation& endLocation, unsigned functionStart, int functionNameStart, int parametersStart, ImplementationVisibility implementationVisibility, LexicallyScopedFeatures lexicallyScopedFeatures, ConstructorKind constructorKind, SuperBinding superBinding, unsigned parameterCount, SourceParseMode mode, bool isArrowFunctionBodyExpression) { auto& s = state(); return s.add(s.builder().createFunctionMetadata(startLocation, endLocation, functionStart, functionNameStart, parametersStart, implementationVisibility, lexicallyScopedFeatures, constructorKind, superBinding, parameterCount, mode, isArrowFunctionBodyExpression)); }
+    // The Swift tree builder's members (ASTBuilder.swift, ASTBuilderStatements.swift, ParsedRootSwift.swift): the
+    // FunctionMetadataNodes and the environments the Swift tree refers to by their index in the parse's ParsedRootStorage.
+    ALWAYS_INLINE uint32_t createRootFunctionMetadata(const JSTokenLocation& startLocation, const JSTokenLocation& endLocation, unsigned functionStart, int functionNameStart, int parametersStart, ImplementationVisibility implementationVisibility, LexicallyScopedFeatures lexicallyScopedFeatures, ConstructorKind constructorKind, SuperBinding superBinding, unsigned parameterCount, SourceParseMode mode, bool isArrowFunctionBodyExpression) { auto& s = state(); return s.rootStorage().addFunctionMetadata(*s.builder().createFunctionMetadata(startLocation, endLocation, functionStart, functionNameStart, parametersStart, implementationVisibility, lexicallyScopedFeatures, constructorKind, superBinding, parameterCount, mode, isArrowFunctionBodyExpression)); }
+    // The offsets reach SourceCode::subExpression: they must be ordered and inside the source.
+    ALWAYS_INLINE void finishParsingFunctionMetadata(uint32_t metadata, unsigned openBrace, unsigned closeBrace, JSParseIdentifier name, FunctionMode mode) { auto& s = state(); s.rootFunctionMetadata(metadata).finishParsing(s.subExpression(openBrace, closeBrace), s.identifierOrNullIdentifier(name), mode); }
+    ALWAYS_INLINE void setFunctionMetadataStartOffset(uint32_t metadata, int offset) { state().rootFunctionMetadata(metadata).setStartOffset(offset); }
+    ALWAYS_INLINE void setFunctionMetadataEcmaName(uint32_t metadata, JSParseIdentifier name) { auto& s = state(); s.rootFunctionMetadata(metadata).setEcmaName(s.identifier(name)); }
+    ALWAYS_INLINE bool functionMetadataIsArrowFunctionBodyExpression(uint32_t metadata) { return state().rootFunctionMetadata(metadata).isArrowFunctionBodyExpression(); }
+    ALWAYS_INLINE bool isSymbol(JSParseIdentifier identifier) { return state().identifier(identifier).isSymbol(); }
+    ALWAYS_INLINE std::optional<BytecodeIntrinsicEntry> lookUpBytecodeIntrinsic(JSParseIdentifier identifier) { auto& s = state(); return s.vm().bytecodeIntrinsicRegistry().lookup(s.identifier(identifier)); }
+    ALWAYS_INLINE unsigned identifierLength(JSParseIdentifier identifier) { return state().identifier(identifier).length(); }
+    ALWAYS_INLINE bool identifierIsArguments(JSParseIdentifier identifier) { return identifierKey(identifier) == wellKnownKey(JSParseWellKnownName::arguments); }
+    // The null handle is the empty environment, at storage index 0.
+    ALWAYS_INLINE uint32_t adoptEnvironment(JSParseEnvironment environment) { auto& s = state(); return s.rootStorage().addEnvironment(s.takeEnvironment(environment)); }
+    ALWAYS_INLINE bool environmentHasCapturedVariables(uint32_t environment) { return state().rootStorage().environment(environment).hasCapturedVariables(); }
+    ALWAYS_INLINE uint32_t functionStackCount(JSParseFunctionStack stack) { return state().functionStack(stack).size(); }
+    ALWAYS_INLINE uint32_t adoptFunctionStackEntry(JSParseFunctionStack stack, uint32_t index) { auto& s = state(); return s.rootStorage().addFunctionMetadata(*s.functionStack(stack)[index]); }
+    JSParseRootScope adoptRootScope(JSParseScope scope) { return state().adoptRootScope(scope); }
+    ALWAYS_INLINE uint32_t adoptRootFunction(uint32_t index) { auto& s = state(); return s.rootStorage().addFunctionMetadata(*s.rootFunction(index)); }
+    ALWAYS_INLINE uint32_t addModuleScopeData() { auto& s = state(); return s.rootStorage().addModuleScopeData(s.takeModuleScopeData()); }
     ALWAYS_INLINE JSParseNode createArrowFunctionExpr(const JSTokenLocation& location, const JSParseFunctionInfo& functionInfo) { auto& s = state(); return s.add(s.builder().createArrowFunctionExpr(location, s.functionInfo(functionInfo))); }
     ALWAYS_INLINE JSParseNode createArguments() { auto& s = state(); return s.add(s.builder().createArguments()); }
     ALWAYS_INLINE JSParseNode createArguments(JSParseNode args, bool hasAssignments) { auto& s = state(); return s.add(s.builder().createArguments(s.template node<ArgumentListNode>(args), hasAssignments)); }
@@ -773,6 +806,32 @@ public:
         m_functionStacks.append(makeUnique<DeclarationStacks::FunctionStack>(WTF::move(stack)));
         return { static_cast<uint32_t>(m_functionStacks.size() - 1) };
     }
+    // The Swift tree builder's (temporary glue until the facade's node half goes): the stack a function stack handle
+    // holds, read in place, and the storage a Swift parse fills.
+    DeclarationStacks::FunctionStack& functionStack(JSParseFunctionStack handle)
+    {
+        auto& slot = m_functionStacks[handle.index];
+        RELEASE_ASSERT(slot);
+        return *slot;
+    }
+    ParsedRootStorage& rootStorage()
+    {
+        if (!m_rootStorage) [[unlikely]] {
+            m_rootStorage = makeUnique<ParsedRootStorage>();
+            m_rootStorage->addEnvironment({ }); // Index 0: the null handle's empty environment.
+        }
+        return *m_rootStorage;
+    }
+    std::unique_ptr<ParsedRootStorage> takeRootStorage() { return WTF::move(m_rootStorage); }
+    FunctionMetadataNode& rootFunctionMetadata(uint32_t index) { return rootStorage().functionMetadata(index); }
+    FunctionMetadataNode* rootFunction(uint32_t index) { return m_rootFunctions[index]; }
+    SourceCode subExpression(unsigned openBrace, unsigned closeBrace)
+    {
+        RELEASE_ASSERT(openBrace <= closeBrace && closeBrace <= m_sourceEndOffset);
+        return m_source.subExpression(openBrace, closeBrace);
+    }
+    JSParseRootScope adoptRootScope(JSParseScope);
+
     DeclarationStacks::FunctionStack takeFunctionStack(JSParseFunctionStack handle)
     {
         if (!handle.index)
@@ -950,6 +1009,9 @@ private:
     StringBuilder m_errorMessage;
     unsigned m_sourceEndOffset { 0 }; // The end of the SourceCode, in the provider's offsets (the offsets JSParseFunctionInfo and JSParseClassInfo carry).
     HashSet<uint32_t> m_classElementLists; // The node handles of the property lists with a class element.
+    const SourceCode& m_source;
+    std::unique_ptr<ParsedRootStorage> m_rootStorage; // The Swift tree builder's; created on its first use.
+    DeclarationStacks::FunctionStack m_rootFunctions; // adoptRootScope's root function declarations.
 };
 
 static_assert(std::is_empty_v<JSParseFacade>);

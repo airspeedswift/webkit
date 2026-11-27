@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "ModuleScopeData.h"
 #include "ParserModes.h"
 #include "ParserArena.h"
 #include "VariableEnvironment.h"
@@ -78,11 +79,19 @@ public:
         return m_environments.size() - 1;
     }
     VariableEnvironment& environment(uint32_t index) { return m_environments[index]; }
+    uint32_t addModuleScopeData(RefPtr<ModuleScopeData>&& data)
+    {
+        RELEASE_ASSERT(data);
+        m_moduleScopeData.append(WTF::move(data));
+        return m_moduleScopeData.size() - 1;
+    }
+    ModuleScopeData& moduleScopeData(uint32_t index) { return *m_moduleScopeData[index]; }
 
 private:
     ParserArena m_arena;
     Vector<FunctionMetadataNode*> m_functionMetadata;
     Vector<VariableEnvironment> m_environments;
+    Vector<RefPtr<ModuleScopeData>> m_moduleScopeData;
 };
 
 // The result of parse<Root>, in place of std::unique_ptr<Root>: Root is one of the four root types, which name what
