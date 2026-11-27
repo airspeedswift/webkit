@@ -171,7 +171,7 @@ final class PNGImageDecoderState {
             setFailed(&frames)
         }
         // If we're done decoding the image, we don't need the PNGImageReader
-        // anymore.  (If we failed, |m_reader| has already been cleared.)
+        // anymore.  (If we failed, setFailed has already cleared it.)
         else if isComplete(frames) {
             clear()
         }

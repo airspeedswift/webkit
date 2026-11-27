@@ -482,7 +482,7 @@ func imageDecoderSniff(_ signature: WebCore.ImageDecoderSignature) -> UInt8 {
     return format.rawValue
 }
 
-/// Adds the encoded data the decoder reads from, and tells whether all of it has arrived.
+/// Takes the bytes received so far, and whether all of them have arrived.
 ///
 /// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
 /// SwiftImageDecoder holds, which stays allocated at its length for the call.

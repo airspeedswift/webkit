@@ -500,7 +500,7 @@ final class JPEGImageDecoderState {
             setFailed(&frames)
         }
         // If we're done decoding the image, we don't need the JPEGImageReader
-        // anymore.  (If we failed, |m_reader| has already been cleared.)
+        // anymore.  (If we failed, setFailed has already cleared it.)
         else if frames.frameCount() > 0 && frames.isFrameComplete(0) {
             clear()
         }
