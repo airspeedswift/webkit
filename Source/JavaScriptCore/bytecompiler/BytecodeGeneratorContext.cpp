@@ -27,6 +27,7 @@
 #include "BytecodeGeneratorContext.h"
 
 #include "AbstractModuleRecord.h"
+#include "BuiltinExecutables.h"
 #include "BuiltinNames.h"
 #include "BytecodeGraph.h"
 #include "BytecodeLivenessAnalysisInlines.h"
@@ -154,6 +155,7 @@ EncodedJSValue BytecodeGeneratorContext::encodedAsDoubleIfInt32(EncodedJSValue e
 
 unsigned BytecodeGeneratorContext::addConstant(EncodedJSValue value, SourceCodeRepresentation representation) { return state().codeBlock().addConstant(JSValue::decode(value), representation); }
 unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant) { return state().codeBlock().addConstant(constant); }
+EncodedJSValue BytecodeGeneratorContext::emptyString() { return JSValue::encode(jsEmptyString(state().vm())); }
 EncodedJSValue BytecodeGeneratorContext::makeString(const Identifier& identifier) { return JSValue::encode(jsString(state().vm(), identifier.string())); }
 EncodedJSValue BytecodeGeneratorContext::makeOwnedString(const Identifier& identifier) { return JSValue::encode(jsOwnedString(state().vm(), identifier.string())); }
 
@@ -230,6 +232,10 @@ Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier iden
         return names.builtinNames().newTargetLocalPrivateName();
     case JSGenCommonIdentifier::DerivedConstructorPrivateName:
         return names.builtinNames().derivedConstructorPrivateName();
+    case JSGenCommonIdentifier::Name:
+        return names.name;
+    case JSGenCommonIdentifier::Arguments:
+        return names.arguments;
     }
     RELEASE_ASSERT_NOT_REACHED();
 }
@@ -572,6 +578,51 @@ JSGenFunctionExecutable BytecodeGeneratorContext::createFunctionExecutable(uint3
         parentPrivateNames = *environment;
     auto* function = UnlinkedFunctionExecutable::create(s.vm(), s.m_source, &s.m_root.functionMetadata(functionMetadata), kind, constructAbility, InlineAttribute::None, scriptMode, s.tdzLink(tdz), WTF::move(parameterNames), WTF::move(parentPrivateNames), derivedContextType, evalContextType, needsClassFieldInitializer, privateBrandRequirement, isBuiltinDefaultClassConstructor);
     s.m_functions.append(function);
+    return { static_cast<uint32_t>(s.m_functions.size() - 1) };
+}
+
+Identifier BytecodeGeneratorContext::functionMetadataEcmaName(uint32_t functionMetadata) { return state().m_root.functionMetadata(functionMetadata).ecmaName(); }
+
+JSGenFunctionExecutable BytecodeGeneratorContext::createDefaultConstructor(ConstructorKind constructorKind, const Identifier& name, const Identifier& ecmaName, JSParseExtent classSource, NeedsClassFieldInitializer needsClassFieldInitializer, PrivateBrandRequirement privateBrandRequirement)
+{
+    auto& s = state();
+    // The extent's last character is the class's closing brace, as the parser's subExpression takes it.
+    RELEASE_ASSERT(classSource.length <= std::numeric_limits<unsigned>::max() - classSource.start);
+    unsigned closeBrace = classSource.start + classSource.length;
+    RELEASE_ASSERT(closeBrace < s.m_source.provider()->source().length());
+    UnlinkedFunctionExecutable* executable = s.vm().builtinExecutables()->createDefaultConstructor(constructorKind, name, needsClassFieldInitializer, privateBrandRequirement);
+    executable->setEcmaName(ecmaName);
+    executable->setClassSource(s.m_source.subExpression(classSource.start, closeBrace));
+    s.m_functions.append(executable);
+    return { static_cast<uint32_t>(s.m_functions.size() - 1) };
+}
+
+static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::FieldWithLiteralPropertyKey) == 0);
+static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::FieldWithComputedPropertyKey) == 1);
+static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::FieldWithPrivatePropertyKey) == 2);
+static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::StaticInitializationBlock) == 3);
+
+void BytecodeGeneratorContext::classElementDefinitionAppend(const Identifier& ident, JSTextPosition position, bool hasInitializerPosition, JSTextPosition initializerPosition, uint8_t kind)
+{
+    using Kind = UnlinkedFunctionExecutable::ClassElementDefinition::Kind;
+    RELEASE_ASSERT(kind <= static_cast<uint8_t>(Kind::StaticInitializationBlock));
+    state().m_classElementDefinitions.append({ ident, position, hasInitializerPosition ? std::optional<JSTextPosition>(initializerPosition) : std::nullopt, static_cast<Kind>(kind) });
+}
+
+JSGenFunctionExecutable BytecodeGeneratorContext::createClassFieldInitializerFunction(UnlinkedFunctionKind kind, JSParserScriptMode scriptMode, JSGenTDZLink tdz, JSGenPrivateNames privateNames, DerivedContextType derivedContextType, SuperBinding superBinding)
+{
+    auto& s = state();
+    std::optional<PrivateNameEnvironment> parentPrivateNameEnvironment;
+    if (auto* environment = s.privateNames(privateNames))
+        parentPrivateNameEnvironment = *environment;
+    SourceParseMode parseMode = SourceParseMode::ClassFieldInitializerMode;
+    ConstructAbility constructAbility = ConstructAbility::CannotConstruct;
+
+    FunctionMetadataNode metadata(s.m_root.arena(), JSTokenLocation(), JSTokenLocation(), 0, 0, 0, ImplementationVisibility::Private, StrictModeLexicallyScopedFeature, ConstructorKind::None, superBinding, 0, parseMode, false);
+    metadata.finishParsing(s.m_source, Identifier(), FunctionMode::MethodDefinition);
+    auto* initializer = UnlinkedFunctionExecutable::create(s.vm(), s.m_source, &metadata, kind, constructAbility, InlineAttribute::Always, scriptMode, s.tdzLink(tdz), { }, WTF::move(parentPrivateNameEnvironment), derivedContextType, EvalContextType::InstanceFieldEvalContext, NeedsClassFieldInitializer::No, PrivateBrandRequirement::None);
+    initializer->setClassElementDefinitions(std::exchange(s.m_classElementDefinitions, { }));
+    s.m_functions.append(initializer);
     return { static_cast<uint32_t>(s.m_functions.size() - 1) };
 }
 

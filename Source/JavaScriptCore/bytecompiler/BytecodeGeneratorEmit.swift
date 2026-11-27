@@ -3073,3 +3073,557 @@ extension BytecodeGenerator {
         return dst
     }
 }
+
+// MARK: Arrays with elements
+
+extension BytecodeGenerator {
+    // stops at first elision
+    @discardableResult
+    mutating func emitNewArray(
+        _ dst: RegisterID,
+        _ elements: ElementID?,
+        length: UInt32,
+        recommendedIndexingType: JSC.IndexingType,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        var argv: [RegisterID] = []
+        defer {
+            for register in argv {
+                registers.deref(register)
+            }
+        }
+        var length = length
+        var node = elements
+        while let current = node {
+            if length == 0 {
+                break
+            }
+            length -= 1
+            let value = arena[current].value
+            assert(!arena[value].isSpreadExpression)
+            let register = newTemporary(in: &context)
+            registers.ref(register)
+            argv.append(register)
+            // op_new_array requires the initial values to be a sequential range of registers
+            assert(argv.count == 1 || argv[argv.count - 1].index == argv[argv.count - 2].index - 1)
+            emitNode(register, value, in: &context)
+            node = arena[current].next
+        }
+        assert(length == 0)
+        OpNewArray.emit(
+            into: &sink,
+            context: &context,
+            dst: dst.virtualRegister,
+            argv: argv.first?.virtualRegister ?? JSC.VirtualRegister(0),
+            argc: UInt32(argv.count),
+            recommendedIndexingType: recommendedIndexingType
+        )
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitNewArrayByReversingArguments(
+        _ dst: RegisterID,
+        _ arguments: inout CallArguments,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        // The count includes `this`, so this never wraps.
+        let length = arguments.argumentCountIncludingThis &- 1
+        let temporary = newTemporary(in: &context)
+        registers.ref(temporary)
+        defer { registers.deref(temporary) }
+        for index in 0..<Int(length / 2) {
+            let low = arguments.argumentRegister(index)
+            let high = arguments.argumentRegister(Int(length) - 1 - index)
+            move(temporary, low, in: &context)
+            move(low, high, in: &context)
+            move(high, temporary, in: &context)
+        }
+        OpNewArray.emit(
+            into: &sink,
+            context: &context,
+            dst: dst.virtualRegister,
+            argv: length != 0 ? arguments.argumentRegister(Int(length) - 1).virtualRegister : JSC.VirtualRegister(0),
+            argc: length,
+            recommendedIndexingType: JSC.ArrayWithUndecided
+        )
+        return dst
+    }
+
+    // FIXME: new_array_with_spread should use an array allocation profile and take a recommendedIndexingType
+    @discardableResult
+    mutating func emitNewArrayWithSpread(_ dst: RegisterID, _ elements: ElementID?, in context: inout GeneratorContext) -> RegisterID {
+        var argv: [RegisterID] = []
+        defer {
+            for register in argv {
+                registers.deref(register)
+            }
+        }
+        let bitVectorIndex = emitSpreadElements(elements, argv: &argv, in: &context)
+        OpNewArrayWithSpread.emit(
+            into: &sink,
+            context: &context,
+            dst: dst.virtualRegister,
+            argv: argv[0].virtualRegister,
+            argc: UInt32(argv.count),
+            bitVector: bitVectorIndex
+        )
+        return dst
+    }
+}
+
+// MARK: Function creation
+
+extension BytecodeGenerator {
+    private mutating func emitNewFunctionExpressionCommon(
+        _ dst: RegisterID,
+        _ metadata: FunctionMetadataHandle,
+        in context: inout GeneratorContext
+    ) {
+        let function = makeFunction(metadata, in: &context)
+        let index = context.addFunctionExpr(function)
+        let scope = requireRegister(scopeRegister).virtualRegister
+
+        switch context.functionMetadataTraits(metadata.index).parseMode {
+        case .GeneratorWrapperFunctionMode, .GeneratorWrapperMethodMode:
+            OpNewGeneratorFuncExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
+        case .AsyncFunctionMode, .AsyncMethodMode, .AsyncArrowFunctionMode:
+            OpNewAsyncFuncExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
+        case .AsyncGeneratorWrapperFunctionMode, .AsyncGeneratorWrapperMethodMode:
+            OpNewAsyncGeneratorFuncExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
+        default:
+            OpNewFuncExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
+        }
+    }
+
+    @discardableResult
+    mutating func emitNewFunctionExpression(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
+        guard case .funcExpr(let function) = arena[node].kind else {
+            preconditionFailure("a function expression node")
+        }
+        emitNewFunctionExpressionCommon(dst, function.metadata, in: &context)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitNewArrowFunctionExpression(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
+        guard case .arrowFuncExpr(let function) = arena[node].kind else {
+            preconditionFailure("an arrow function node")
+        }
+        assert(
+            [JSC.SourceParseMode.ArrowFunctionMode, .AsyncArrowFunctionMode]
+                .contains(
+                    context.functionMetadataTraits(function.metadata.index).parseMode
+                )
+        )
+        emitNewFunctionExpressionCommon(dst, function.metadata, in: &context)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitNewMethodDefinition(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
+        guard case .methodDefinition(let function) = arena[node].kind else {
+            preconditionFailure("a method definition node")
+        }
+        assert(JSC.isMethodParseMode(context.functionMetadataTraits(function.metadata.index).parseMode))
+        emitNewFunctionExpressionCommon(dst, function.metadata, in: &context)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitNewDefaultConstructor(
+        _ dst: RegisterID,
+        _ constructorKind: JSC.ConstructorKind,
+        name: JSC.Identifier,
+        ecmaName: JSC.Identifier,
+        classSource: JSC.JSParseExtent,
+        _ needsClassFieldInitializer: JSC.NeedsClassFieldInitializer,
+        _ privateBrandRequirement: JSC.PrivateBrandRequirement,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let executable = context.createDefaultConstructor(
+            constructorKind,
+            name,
+            ecmaName,
+            classSource,
+            needsClassFieldInitializer,
+            privateBrandRequirement
+        )
+
+        let index = context.addFunctionExpr(executable)
+
+        let scope = requireRegister(scopeRegister)
+        OpNewFuncExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope.virtualRegister, functionDecl: index)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitNewClassFieldInitializerFunction(
+        _ dst: RegisterID,
+        _ classElementDefinitions: consuming [ClassElementDefinition],
+        isDerived: Bool,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let newDerivedContextType: JSC.DerivedContextType
+        let superBinding: JSC.SuperBinding
+        if !isDerived {
+            newDerivedContextType = .None
+            superBinding = .NotNeeded
+        } else {
+            newDerivedContextType = .DerivedMethodContext
+            superBinding = .Needed
+        }
+
+        let variablesUnderTDZ = getVariablesUnderTDZ(in: &context)
+        let parentPrivateNameEnvironment = getAvailablePrivateAccessNames(in: &context)
+
+        for definition in classElementDefinitions {
+            context.classElementDefinitionAppend(
+                definition.ident,
+                definition.position,
+                definition.initializerPosition != nil,
+                definition.initializerPosition ?? JSC.JSTextPosition(),
+                definition.kind.rawValue
+            )
+        }
+        let initializer = context.createClassFieldInitializerFunction(
+            isBuiltinFunction ? JSC.UnlinkedBuiltinFunction : JSC.UnlinkedNormalFunction,
+            scriptMode,
+            variablesUnderTDZ,
+            parentPrivateNameEnvironment ?? JSC.JSGenPrivateNames(),
+            newDerivedContextType,
+            superBinding
+        )
+
+        let index = context.addFunctionExpr(initializer)
+        let scope = requireRegister(scopeRegister)
+        OpNewFuncExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope.virtualRegister, functionDecl: index)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitNewFunction(_ dst: RegisterID, _ metadata: FunctionMetadataHandle, in context: inout GeneratorContext) -> RegisterID {
+        let function = makeFunction(metadata, in: &context)
+        let index = context.addFunctionDecl(function)
+        let parseMode = context.functionMetadataTraits(metadata.index).parseMode
+        let scope = requireRegister(scopeRegister).virtualRegister
+        if JSC.isGeneratorWrapperParseMode(parseMode) {
+            OpNewGeneratorFunc.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
+        } else if parseMode == .AsyncFunctionMode {
+            OpNewAsyncFunc.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
+        } else if JSC.isAsyncGeneratorWrapperParseMode(parseMode) {
+            OpNewAsyncGeneratorFunc.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
+        } else {
+            OpNewFunc.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
+        }
+        return dst
+    }
+
+    mutating func shouldSetFunctionName(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
+        switch arena[node].kind {
+        case .funcExpr(let function), .arrowFuncExpr(let function), .methodDefinition(let function):
+            if !context.functionMetadataEcmaName(function.metadata.index).isNull() {
+                return false
+            }
+        case .classExpr(let classExprNode):
+            if !classExprNode.ecmaName.isNull {
+                return false
+            }
+            let nameKey = key(of: context.commonIdentifier(.Name)).rawValue
+            if arena.hasStaticProperty(classExprNode, nameKey, identifierKey: { key(of: identifier($0, in: &context)).rawValue }) {
+                return false
+            }
+        default:
+            return false
+        }
+
+        return true
+    }
+
+    @discardableResult
+    mutating func emitInstanceFieldInitializationIfNeeded(
+        _ dst: RegisterID,
+        constructor: RegisterID,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        if !(isConstructor || isDerivedConstructorContext) || needsClassFieldInitializer == .No {
+            return dst
+        }
+
+        let initializer = emitDirectGetById(
+            newTemporary(in: &context),
+            base: constructor,
+            property: context.commonIdentifier(.InstanceFieldInitializerPrivateName),
+            in: &context
+        )
+        registers.ref(initializer)
+        defer { registers.deref(initializer) }
+        var arguments = CallArguments(&self, nil, in: &context)
+        emitMove(arguments.thisRegister, dst, in: &context)
+        emitCallIgnoreResult(
+            newTemporary(in: &context),
+            initializer,
+            .noExpectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            .no,
+            in: &context
+        )
+        arguments.release(in: &self)
+
+        return dst
+    }
+}
+
+// MARK: Private brands
+
+extension BytecodeGenerator {
+    mutating func emitCreatePrivateBrand(
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) {
+        let createPrivateSymbol = moveLinkTimeConstant(nil, .createPrivateSymbol, in: &context)
+        registers.ref(createPrivateSymbol)
+        defer { registers.deref(createPrivateSymbol) }
+
+        var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
+        emitLoad(arguments.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
+        emitLoad(arguments.argumentRegister(0), context.emptyString(), in: &context)
+        let newSymbol = emitCall(
+            finalDestination(nil, createPrivateSymbol, in: &context),
+            createPrivateSymbol,
+            .noExpectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            .no,
+            in: &context
+        )
+
+        let privateBrandVar = variable(context.commonIdentifier(.PrivateBrandPrivateName), in: &context)
+
+        emitPutToScope(scopeRegister, privateBrandVar, value: newSymbol, JSC.DoNotThrowIfNotFound, .ConstInitialization, in: &context)
+        arguments.release(in: &self)
+    }
+
+    mutating func emitInstallPrivateBrand(_ target: RegisterID, in context: inout GeneratorContext) {
+        let privateBrandVar = variable(context.commonIdentifier(.PrivateBrandPrivateName), in: &context)
+        let privateBrandVarScope = emitResolveScope(nil, privateBrandVar, in: &context)
+        if let privateBrandVarScope { registers.ref(privateBrandVarScope) }
+        defer {
+            if let privateBrandVarScope { registers.deref(privateBrandVarScope) }
+        }
+        let isStatic = false
+        let privateBrandSymbol = emitGetPrivateBrand(
+            newTemporary(in: &context),
+            scope: requireRegister(privateBrandVarScope),
+            isStatic: isStatic,
+            in: &context
+        )
+        OpSetPrivateBrand.emit(into: &sink, context: &context, base: target.virtualRegister, brand: privateBrandSymbol.virtualRegister)
+    }
+
+    mutating func emitInstallPrivateClassBrand(_ target: RegisterID, in context: inout GeneratorContext) {
+        let privateBrandVar = variable(context.commonIdentifier(.PrivateClassBrandPrivateName), in: &context)
+        emitPutToScope(scopeRegister, privateBrandVar, value: target, JSC.DoNotThrowIfNotFound, .ConstInitialization, in: &context)
+    }
+
+    @discardableResult
+    mutating func emitGetPrivateBrand(
+        _ dst: RegisterID,
+        scope: RegisterID,
+        isStatic: Bool,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let killed = kill(dst, in: &context)
+        let brandName = context.commonIdentifier(isStatic ? .PrivateClassBrandPrivateName : .PrivateBrandPrivateName)
+        let brandIndex = addConstant(brandName, in: &context)
+        let getPutInfo = JSC.GetPutInfo(JSC.ThrowIfNotFound, JSC.ResolvedClosureVar, JSC.InitializationMode.NotInitialization, ecmaMode)
+        let valueProfile = nextValueProfileIndex(in: &context)
+        OpGetFromScope.emit(
+            into: &sink,
+            context: &context,
+            dst: killed.virtualRegister,
+            scope: scope.virtualRegister,
+            var: brandIndex,
+            getPutInfo: getPutInfo,
+            localScopeDepth: 0,
+            offset: isStatic ? JSC.PrivateNameEntry.privateClassBrandOffset : JSC.PrivateNameEntry.privateBrandOffset,
+            valueProfile: valueProfile
+        )
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitHasPrivateBrand(
+        _ dst: RegisterID,
+        base: RegisterID,
+        brand: RegisterID,
+        isStatic: Bool,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        if isStatic {
+            let isObjectLabel = newLabel()
+            defer { sink.labels.deref(isObjectLabel) }
+            emitJumpIfTrue(emitIsObject(newTemporary(in: &context), base, in: &context), isObjectLabel, in: &context)
+            emitThrowTypeError("Cannot access static private method or accessor of a non-Object", in: &context)
+            emitLabel(isObjectLabel, in: &context)
+            _ = emitEqualityOp(.stricteq, dst: dst, base, brand, in: &context)
+        } else {
+            OpHasPrivateBrand.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                base: base.virtualRegister,
+                brand: brand.virtualRegister
+            )
+        }
+        return dst
+    }
+
+    mutating func emitCheckPrivateBrand(_ base: RegisterID, brand: RegisterID, isStatic: Bool, in context: inout GeneratorContext) {
+        if isStatic {
+            let brandCheckOkLabel = newLabel()
+            defer { sink.labels.deref(brandCheckOkLabel) }
+            emitJumpIfTrue(
+                emitEqualityOp(.stricteq, dst: newTemporary(in: &context), base, brand, in: &context),
+                brandCheckOkLabel,
+                in: &context
+            )
+            emitThrowTypeError("Cannot access static private method or accessor", in: &context)
+            emitLabel(brandCheckOkLabel, in: &context)
+            return
+        }
+        OpCheckPrivateBrand.emit(into: &sink, context: &context, base: base.virtualRegister, brand: brand.virtualRegister)
+    }
+}
+
+// MARK: Define property and template objects
+
+extension BytecodeGenerator {
+    mutating func emitCallDefineProperty(
+        _ newObject: RegisterID,
+        propertyNameRegister: RegisterID,
+        valueRegister: RegisterID?,
+        getterRegister: RegisterID?,
+        setterRegister: RegisterID?,
+        options: UInt32,
+        _ position: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) {
+        var attributes = JSC.DefinePropertyAttributes()
+        if options & PropertyDescriptorOption.propertyConfigurable.rawValue != 0 {
+            attributes.setConfigurable(true)
+        }
+
+        if options & PropertyDescriptorOption.propertyWritable.rawValue != 0 {
+            attributes.setWritable(true)
+        } else if valueRegister != nil {
+            attributes.setWritable(false)
+        }
+
+        if options & PropertyDescriptorOption.propertyEnumerable.rawValue != 0 {
+            attributes.setEnumerable(true)
+        }
+
+        if valueRegister != nil {
+            attributes.setValue()
+        }
+        if getterRegister != nil {
+            attributes.setGet()
+        }
+        if setterRegister != nil {
+            attributes.setSet()
+        }
+
+        assert(valueRegister == nil || (getterRegister == nil && setterRegister == nil))
+
+        emitExpressionInfo(divot: position, divotStart: position, divotEnd: position, in: &context)
+
+        if attributes.hasGet() || attributes.hasSet() {
+            var throwTypeErrorFunction: RegisterID?
+            if !attributes.hasGet() || !attributes.hasSet() {
+                let function = moveLinkTimeConstant(nil, .throwTypeErrorFunction, in: &context)
+                registers.ref(function)
+                throwTypeErrorFunction = function
+            }
+            defer {
+                if let throwTypeErrorFunction { registers.deref(throwTypeErrorFunction) }
+            }
+
+            let getter = requireRegister(attributes.hasGet() ? getterRegister : throwTypeErrorFunction)
+            registers.ref(getter)
+            defer { registers.deref(getter) }
+
+            let setter = requireRegister(attributes.hasSet() ? setterRegister : throwTypeErrorFunction)
+            registers.ref(setter)
+            defer { registers.deref(setter) }
+
+            let attributesRegister = requireRegister(
+                emitLoad(nil, GeneratorContext.encodedNumber(attributes.rawRepresentation()), in: &context)
+            )
+            OpDefineAccessorProperty.emit(
+                into: &sink,
+                context: &context,
+                base: newObject.virtualRegister,
+                property: propertyNameRegister.virtualRegister,
+                getter: getter.virtualRegister,
+                setter: setter.virtualRegister,
+                attributes: attributesRegister.virtualRegister
+            )
+        } else {
+            let value = requireRegister(valueRegister)
+            let attributesRegister = requireRegister(
+                emitLoad(nil, GeneratorContext.encodedNumber(attributes.rawRepresentation()), in: &context)
+            )
+            OpDefineDataProperty.emit(
+                into: &sink,
+                context: &context,
+                base: newObject.virtualRegister,
+                property: propertyNameRegister.virtualRegister,
+                value: value.virtualRegister,
+                attributes: attributesRegister.virtualRegister
+            )
+        }
+    }
+
+    mutating func emitGetTemplateObject(_ dst: RegisterID?, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
+        guard case .taggedTemplate(let taggedTemplate) = arena[node].kind,
+            case .templateLiteral(let templateLiteral) = arena[taggedTemplate.templateLiteral].kind
+        else {
+            preconditionFailure("a tagged template node")
+        }
+
+        var templateString: ExpressionListID? = templateLiteral.templateStrings
+        while let current = templateString {
+            guard case .templateString(let string) = arena[arena[current].value].kind else {
+                preconditionFailure("a template literal's strings are template string nodes")
+            }
+            guard let raw = string.raw else {
+                preconditionFailure("a template string has its raw string")
+            }
+            let rawString = identifier(raw, in: &context)
+            if let cooked = string.cooked {
+                context.templateStringAppend(rawString, true, identifier(cooked, in: &context))
+            } else {
+                context.templateStringAppend(rawString, false, JSC.Identifier())
+            }
+            templateString = arena[current].next
+        }
+        let constant = addTemplateObjectConstant(endOffset: arena[node].endOffset, in: &context)
+        registers.ref(constant)
+        defer { registers.deref(constant) }
+        guard let dst else {
+            return constant
+        }
+        return requireRegister(move(dst, constant, in: &context))
+    }
+}

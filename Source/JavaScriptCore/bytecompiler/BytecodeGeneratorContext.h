@@ -26,9 +26,11 @@
 #pragma once
 
 #include "BytecodeIntrinsicRegistry.h"
+#include "DefinePropertyAttributes.h"
 #include "HandlerInfo.h"
 #include "InstructionStream.h"
 #include "ParsedRoot.h"
+#include "ParserSwiftTypes.h"
 #include "SymbolTable.h"
 #include "UnlinkedCodeBlockGenerator.h"
 #include "VariableEnvironment.h"
@@ -105,6 +107,7 @@ enum class JSGenConstantString : uint8_t { NotString, Empty, U, Undefined, Boole
 enum class JSGenCommonIdentifier : uint8_t {
     Length, InstanceFieldInitializerPrivateName, PrivateBrandPrivateName, PrivateClassBrandPrivateName,
     Object, ObjectPrivateName, Array, ArrayPrivateName, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
+    Name, Arguments,
 };
 
 // A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
@@ -182,6 +185,7 @@ public:
     unsigned addLinkTimeConstant(LinkTimeConstant);
     EncodedJSValue makeString(const Identifier&);
     EncodedJSValue makeOwnedString(const Identifier&);
+    EncodedJSValue emptyString();
     EncodedJSValue makeBigInt(const Identifier&, uint8_t radix, bool sign);
     unsigned addSymbolTableConstant(JSGenSymbolTable);
     void addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset);
@@ -278,6 +282,11 @@ public:
     // Functions (G6). The parameter names, if any, are the identifier list.
     JSGenFunctionExecutable createFunctionExecutable(uint32_t functionMetadata, UnlinkedFunctionKind, ConstructAbility, JSParserScriptMode, JSGenTDZLink, bool hasParameterNames, JSGenPrivateNames, DerivedContextType, EvalContextType, NeedsClassFieldInitializer, PrivateBrandRequirement, bool isBuiltinDefaultClassConstructor);
     void setClassFieldLocation(JSGenFunctionExecutable, int);
+    Identifier functionMetadataEcmaName(uint32_t functionMetadata);
+    JSGenFunctionExecutable createDefaultConstructor(ConstructorKind, const Identifier& name, const Identifier& ecmaName, JSParseExtent classSource, NeedsClassFieldInitializer, PrivateBrandRequirement);
+    // A class field initializer: its class element definitions appended in order, then taken by the function made from them.
+    void classElementDefinitionAppend(const Identifier&, JSTextPosition, bool hasInitializerPosition, JSTextPosition initializerPosition, uint8_t kind);
+    JSGenFunctionExecutable createClassFieldInitializerFunction(UnlinkedFunctionKind, JSParserScriptMode, JSGenTDZLink, JSGenPrivateNames, DerivedContextType, SuperBinding);
 
     // Template objects (G9): strings appended in order, then the descriptor made and added as a constant.
     void templateStringAppend(const Identifier& raw, bool hasCooked, const Identifier& cooked);
@@ -355,6 +364,7 @@ private:
     Vector<RefPtr<TDZEnvironmentLink>> m_tdzLinks { nullptr };
     Vector<std::unique_ptr<PrivateNameEnvironment>> m_privateNames;
     Vector<UnlinkedFunctionExecutable*> m_functions { nullptr };
+    Vector<UnlinkedFunctionExecutable::ClassElementDefinition> m_classElementDefinitions;
     Strong<SymbolTable> m_generatorFrameSymbolTable;
     const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames;
     Vector<Identifier, 0, UnsafeVectorOverflow> m_identifierList;

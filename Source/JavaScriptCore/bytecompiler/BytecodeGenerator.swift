@@ -1143,8 +1143,20 @@ struct BytecodeGenerator: ~Copyable {
         return result
     }
 
-    func shouldGetArgumentsDotLengthFast(_ node: ExprID) -> Bool {
-        fatalError("D2")
+    func shouldGetArgumentsDotLengthFast(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
+        let argumentsKey = key(of: context.commonIdentifier(.Arguments)).rawValue
+        let lengthKey = key(of: context.commonIdentifier(.Length)).rawValue
+        return isFunctionNode
+            && !needsArguments
+            && !hasShadowsArgumentsCodeFeature
+            && arena.isArgumentsLengthAccess(
+                node,
+                argumentsKey: argumentsKey,
+                lengthKey: lengthKey,
+                identifierKey: { key(of: identifier($0, in: &context)).rawValue }
+            )
+            && !JSC.isArrowFunctionParseMode(parseMode)
+            && !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode)
     }
 
     // MARK: Equality, unary and binary ops
@@ -1378,102 +1390,6 @@ extension BytecodeGenerator {
 extension BytecodeGenerator {
     var labelScopeDepth: Int { labelScopes.count + Int(localScopeDepth) }
     var localScopeDepth: UInt32 { localScopeDepthValue }
-}
-
-// MARK: Values, operators, property access and calls (BytecodeGeneratorEmit.swift)
-
-extension BytecodeGenerator {
-    mutating func emitInstanceFieldInitializationIfNeeded(
-        _ dst: RegisterID,
-        constructor: RegisterID,
-        divot: JSC.JSTextPosition,
-        divotStart: JSC.JSTextPosition,
-        divotEnd: JSC.JSTextPosition,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    // stops at first elision
-    mutating func emitNewArray(
-        _ dst: RegisterID,
-        _ elements: ElementID?,
-        length: UInt32,
-        recommendedIndexingType: JSC.IndexingType,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitNewArrayByReversingArguments(
-        _ dst: RegisterID,
-        _ arguments: inout CallArguments,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    // FIXME: new_array_with_spread should use an array allocation profile and take a recommendedIndexingType
-    mutating func emitNewArrayWithSpread(_ dst: RegisterID, _ elements: ElementID?, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitNewFunction(_ dst: RegisterID, _ metadata: FunctionMetadataHandle, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitNewFunctionExpression(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitNewDefaultConstructor(
-        _ dst: RegisterID,
-        _ constructorKind: JSC.ConstructorKind,
-        name: JSC.Identifier,
-        ecmaName: JSC.Identifier,
-        classSource: JSC.JSParseExtent,
-        _ needsClassFieldInitializer: JSC.NeedsClassFieldInitializer,
-        _ privateBrandRequirement: JSC.PrivateBrandRequirement,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitNewClassFieldInitializerFunction(
-        _ dst: RegisterID,
-        _ classElementDefinitions: consuming [ClassElementDefinition],
-        isDerived: Bool,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitNewArrowFunctionExpression(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitNewMethodDefinition(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func shouldSetFunctionName(_ node: ExprID) -> Bool { fatalError("D2") }
-    mutating func emitCreatePrivateBrand(
-        divot: JSC.JSTextPosition,
-        divotStart: JSC.JSTextPosition,
-        divotEnd: JSC.JSTextPosition,
-        in context: inout GeneratorContext
-    ) { fatalError("D2") }
-    mutating func emitInstallPrivateBrand(_ target: RegisterID, in context: inout GeneratorContext) { fatalError("D2") }
-    mutating func emitInstallPrivateClassBrand(_ target: RegisterID, in context: inout GeneratorContext) { fatalError("D2") }
-    mutating func emitGetPrivateBrand(
-        _ dst: RegisterID,
-        scope: RegisterID,
-        isStatic: Bool,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitHasPrivateBrand(
-        _ dst: RegisterID,
-        base: RegisterID,
-        brand: RegisterID,
-        isStatic: Bool,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitCheckPrivateBrand(_ base: RegisterID, brand: RegisterID, isStatic: Bool, in context: inout GeneratorContext) {
-        fatalError("D2")
-    }
-    mutating func emitCallDefineProperty(
-        _ newObject: RegisterID,
-        propertyNameRegister: RegisterID,
-        valueRegister: RegisterID?,
-        getterRegister: RegisterID?,
-        setterRegister: RegisterID?,
-        options: UInt32,
-        _ position: JSC.JSTextPosition,
-        in context: inout GeneratorContext
-    ) { fatalError("D2") }
-    mutating func emitGetTemplateObject(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
 }
 
 // MARK: Control flow (BytecodeGeneratorControlFlow.swift)
