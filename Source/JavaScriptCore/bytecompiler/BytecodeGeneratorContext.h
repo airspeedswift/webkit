@@ -132,6 +132,30 @@ struct JSGenFunctionMetadataTraits {
     bool isSloppyModeHoistedFunction;
 };
 
+// What a generate entry reads of the code block it fills, and of how to generate it (the code generation modes by name:
+// the Swift set's bits are its own).
+struct JSGenCodeBlockTraits {
+    CodeType codeType;
+    bool isConstructor;
+    bool isArrowFunction;
+    bool isClassContext;
+    PrivateBrandRequirement privateBrandRequirement;
+    ConstructorKind constructorKind;
+    SuperBinding superBinding;
+    JSParserScriptMode scriptMode;
+    NeedsClassFieldInitializer needsClassFieldInitializer;
+    SourceParseMode parseMode;
+    EvalContextType evalContextType;
+    bool isBuiltinFunction;
+    bool isBuiltinDefaultClassConstructor;
+    bool usesTypeProfiler;
+    bool usesControlFlowProfiler;
+    bool usesDebugger;
+};
+
+// How the Swift generator ended (BytecodeGenerator::generate's returns); the entry maps it to a ParserError.
+enum class JSGenOutcome : uint8_t { Generated, OutOfMemory };
+
 // The Options the generator reads, read once per generate entry.
 struct JSGenOptions {
     unsigned switchJumpTableAmountThreshold;
@@ -298,6 +322,15 @@ public:
     void computeGeneratorLiveness(unsigned yieldCount);
     unsigned liveLocalCount(unsigned yield);
     unsigned liveLocalAt(unsigned yield, unsigned index);
+    // The rewrite passes' reads (E1): an instruction's length in bytes, and the generator frame's scope size.
+    unsigned instructionLength(unsigned offset);
+    unsigned symbolTableScopeSize(JSGenSymbolTable);
+    unsigned addIdentifier(const Identifier&);
+    Identifier identifierFromIndex(unsigned);
+    // The generate entry's reads (E1): the code block's traits; the wrapper function's parameter names, as a snapshot
+    // (snapshotName), or nullopt when there are none.
+    JSGenCodeBlockTraits codeBlockTraits();
+    std::optional<unsigned> wrapperFunctionParameterNamesSnapshot();
     // The rewrite passes (GA2-GA4) and ForInContext::finalize's def scan (G10).
     bool rangeDefinesLocal(unsigned start, unsigned end, VirtualRegister);
 
@@ -353,6 +386,7 @@ public:
     UnlinkedCodeBlockGenerator& codeBlock() { return *m_codeBlock; }
     JSInstructionStreamWriter& writer() { return m_writer; }
     unsigned instructionCount() const { return m_instructionCount; }
+    OptionSet<CodeGenerationMode> codeGenerationMode;
 
 private:
     friend class BytecodeGeneratorContext;

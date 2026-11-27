@@ -64,9 +64,9 @@ struct IdentifierKey: Hashable {
 struct CodeGenerationMode: OptionSet {
     let rawValue: UInt8
 
-    static let typeProfiler = CodeGenerationMode(rawValue: 1 << 0)
-    static let controlFlowProfiler = CodeGenerationMode(rawValue: 1 << 1)
-    static let debugger = CodeGenerationMode(rawValue: 1 << 2)
+    static let typeProfiler = CodeGenerationMode(rawValue: 1 << 1)
+    static let controlFlowProfiler = CodeGenerationMode(rawValue: 1 << 2)
+    static let debugger = CodeGenerationMode(rawValue: 1 << 0)
 }
 
 // MARK: CallArguments
@@ -1471,6 +1471,11 @@ extension BytecodeGenerator {
         fatalError("F1")
     }
 
+    // m_scopeNode->emitBytecode(*this): the root's own codegen (ProgramNode, EvalNode, ModuleProgramNode, FunctionNode).
+    mutating func emitScopeNodeBytecode(in context: inout GeneratorContext) {
+        fatalError("F1")
+    }
+
     mutating func emitBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
         fatalError("E2")
     }
@@ -1521,5 +1526,4 @@ extension BytecodeGenerator {
 extension BytecodeGenerator {
     // Generates the root's bytecode and finalizes the code block: the error, valid if generation failed, and the
     // instruction count.
-    mutating func generate(in context: inout GeneratorContext) -> (error: JSC.ParserError, instructionCount: UInt32) { fatalError("E1") }
 }
