@@ -964,9 +964,11 @@ TEST(ImageDecoder, PNGSizeLimitIsPixelCount)
     }
 }
 
-// libpng's push reader tests an IHDR chunk's length as soon as it has the chunk's header, also for the header that
-// follows the image data (which png_push_read_IDAT has read): decoding the frame fails the decoder then. The size is
-// known before (the info callback runs at the first IDAT), and decoding is what reaches the header.
+// libpng's push reader tests an IHDR chunk's length once it has the chunk's header and one byte more, also for the header
+// that follows the image data (png_push_read_IDAT reads that header, and png_process_data runs png_push_read_chunk,
+// which tests the length, only while a byte is left): decoding the frame fails the decoder then, and not with the
+// 8 header bytes alone. The size is known before (the info callback runs at the first IDAT), and decoding is what
+// reaches the header.
 TEST(ImageDecoder, PNGIHDRWithWrongLengthAfterImageData)
 {
     Vector<uint8_t> data { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
@@ -980,6 +982,15 @@ TEST(ImageDecoder, PNGIHDRWithWrongLengthAfterImageData)
     append32(data, 1224736781);
     data.appendList({ 'I', 'H', 'D', 'R' });
 
+    {
+        auto buffer = SharedBuffer::create(Vector<uint8_t> { data });
+        RefPtr decoder = createDecoder(buffer.get(), false);
+        ASSERT_TRUE(decoder);
+        EXPECT_TRUE(!!decoder->createFrameImageAtIndex(0));
+        EXPECT_EQ(EncodedDataStatus::SizeAvailable, decoder->encodedDataStatus());
+    }
+
+    data.append(0);
     auto buffer = SharedBuffer::create(WTF::move(data));
     RefPtr decoder = createDecoder(buffer.get(), false);
     ASSERT_TRUE(decoder);

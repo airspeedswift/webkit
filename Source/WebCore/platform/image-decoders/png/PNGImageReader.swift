@@ -130,6 +130,8 @@ final class PNGImageReader {
         case chunkData
         case imageData
         case imageDataCRC
+        /// An IHDR header with a length other than 13, read after the image data: libpng fails at the next byte.
+        case invalidIHDRLength
         case done
     }
 
@@ -298,7 +300,8 @@ final class PNGImageReader {
                         return .failed
                     }
                 } else {
-                    if hasIDAT && !afterIDAT {
+                    let readAfterImageData = hasIDAT && !afterIDAT
+                    if readAfterImageData {
                         // A chunk other than IDAT ends the image data, which must have ended.
                         guard streamEnded else {
                             return .failed
@@ -306,12 +309,22 @@ final class PNGImageReader {
                         afterIDAT = true
                     }
                     // png_push_read_chunk tests IHDR's length as soon as it has the chunk's header, before its data
-                    // and CRC arrive; also for the header png_push_read_IDAT read after the image data.
+                    // and CRC arrive. The header after the image data was read by png_push_read_IDAT, and the test
+                    // runs only when png_process_data has a byte left after it.
                     if chunkType == Self.typeIHDR && chunkLength != 13 {
-                        return .failed
+                        guard readAfterImageData else {
+                            return .failed
+                        }
+                        phase = .invalidIHDRLength
+                        continue
                     }
                     phase = .chunkData
                 }
+            case .invalidIHDRLength:
+                guard position < data.count else {
+                    return .needMoreData
+                }
+                return .failed
             case .chunkData:
                 guard data.count - position >= chunkLength + 4 else {
                     return .needMoreData
