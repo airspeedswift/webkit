@@ -1550,7 +1550,7 @@ extension BytecodeGenerator {
         defer { releaseCallFrame(callFrame) }
 
         if shouldEmitDebugHooks {
-            emitDebugHook(.WillExecuteExpression, node.divotStart, in: &context)
+            emitDebugHook(JSC.WillExecuteExpression, node.divotStart, in: &context)
         }
 
         emitExpressionInfo(divot: node.divot, divotStart: node.divotStart, divotEnd: node.divotEnd, in: &context)
@@ -1581,7 +1581,7 @@ extension BytecodeGenerator {
         defer { releaseCallFrame(callFrame) }
 
         if shouldEmitDebugHooks {
-            emitDebugHook(.WillExecuteExpression, node.divotStart, in: &context)
+            emitDebugHook(JSC.WillExecuteExpression, node.divotStart, in: &context)
         }
 
         emitExpressionInfo(divot: node.divot, divotStart: node.divotStart, divotEnd: node.divotEnd, in: &context)
@@ -1781,7 +1781,7 @@ extension BytecodeGenerator {
         defer { releaseCallFrame(callFrame) }
 
         if shouldEmitDebugHooks {
-            emitDebugHook(.WillExecuteExpression, node.divotStart, in: &context)
+            emitDebugHook(JSC.WillExecuteExpression, node.divotStart, in: &context)
         }
 
         emitExpressionInfo(divot: node.divot, divotStart: node.divotStart, divotEnd: node.divotEnd, in: &context)
@@ -1962,7 +1962,7 @@ extension BytecodeGenerator {
         _ position: JSC.JSTextPosition,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        emitDebugHook(.WillAwait, position, data: generatorRegister, in: &context)
+        emitDebugHook(JSC.WillAwait, position, data: generatorRegister, in: &context)
         emitYieldPoint(src, .Await, in: &context)
 
         let normalLabel = newLabel()
@@ -1972,7 +1972,7 @@ extension BytecodeGenerator {
 
         emitLabel(normalLabel, in: &context)
         guard let result = move(dst, generatorValueRegister, in: &context) else { preconditionFailure("a move has a destination") }
-        emitDebugHook(.DidAwait, position, data: generatorRegister, in: &context)
+        emitDebugHook(JSC.DidAwait, position, data: generatorRegister, in: &context)
         return result
     }
 }
