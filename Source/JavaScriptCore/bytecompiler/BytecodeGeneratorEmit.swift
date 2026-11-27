@@ -1935,9 +1935,10 @@ extension BytecodeGenerator {
         case .Scope, .Invalid:
             let getPutInfo: JSC.GetPutInfo
             let symbolTableOrScopeDepth: JSC.SymbolTableOrScopeDepth
-            var offset = JSC.ScopeOffset()
+            // The C++ passes `!!offset ? offset.offset() : 0`; the offset is valid exactly when the variable is in a scope.
+            var offset: UInt32 = 0
             if variable.offset.isScope() {
-                offset = variable.offset.scopeOffset()
+                offset = variable.offset.scopeOffset().offset()
                 getPutInfo = JSC.GetPutInfo(resolveMode, JSC.ResolvedClosureVar, initializationMode, ecmaMode)
                 symbolTableOrScopeDepth = .symbolTable(JSC.VirtualRegister(variable.symbolTableConstantIndex))
             } else {
@@ -1956,7 +1957,7 @@ extension BytecodeGenerator {
                 value: value.virtualRegister,
                 getPutInfo: getPutInfo,
                 symbolTableOrScopeDepth: symbolTableOrScopeDepth,
-                offset: !offset ? 0 : offset.offset()
+                offset: offset
             )
             return value
 
