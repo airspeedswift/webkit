@@ -258,21 +258,17 @@ extension BytecodeGenerator {
             args.release(in: &self)
         }
 
-        var targets: [ArrayPatternElement] = []
-        var element = array.first
-        while let current = element {
-            let entry = arena.statementLists.arrayPatternElements[current]
-            targets.append(entry)
-            element = entry.next
-        }
-
-        if targets.isEmpty {
+        // The elements are walked in the arena's list, as the C++ walks its vector.
+        guard let first = array.first else {
             emitIteratorClose(iterator, nextOrIndex: nextOrIndex, iterable: iterable, data, in: &context)
             return
         }
 
         var bindValueOrDefaultValueCanThrow = false
-        for target in targets {
+        var cursor: ArrayPatternElementID? = first
+        while let current = cursor {
+            let target = arena.statementLists.arrayPatternElements[current]
+            cursor = target.next
             if let pattern = target.pattern, bindValueCanThrow(pattern, in: &context) {
                 bindValueOrDefaultValueCanThrow = true
                 break
@@ -301,11 +297,11 @@ extension BytecodeGenerator {
         if bindValueOrDefaultValueCanThrow {
             _ = emitLoad(done, false, in: &context)
             emitTryWithFinallyThatDoesNotShadowException(
-                emitTry: { generator, context in generator.emitArrayPatternTargets(targets, state, in: &context) },
+                emitTry: { generator, context in generator.emitArrayPatternTargets(first, state, in: &context) },
                 emitFinally: { generator, context in generator.emitArrayPatternIteratorClose(state, in: &context) },
                 in: &context)
         } else {
-            emitArrayPatternTargets(targets, state, in: &context)
+            emitArrayPatternTargets(first, state, in: &context)
             emitArrayPatternIteratorClose(state, in: &context)
         }
     }
@@ -350,11 +346,17 @@ extension BytecodeGenerator {
 
     // The emitBindValue lambda of ArrayPatternNode::bindValue.
     private mutating func emitArrayPatternTargets(
-        _ targets: [ArrayPatternElement],
+        _ first: ArrayPatternElementID,
         _ state: ArrayBindingState,
         in context: inout GeneratorContext
     ) {
-        for (i, target) in targets.enumerated() {
+        var cursor: ArrayPatternElementID? = first
+        var nextIndex = 0
+        while let current = cursor {
+            let target = arena.statementLists.arrayPatternElements[current]
+            cursor = target.next
+            let i = nextIndex
+            nextIndex += 1
             var targetBaseAndPropertyName: BaseAndPropertyName? = nil
             if let element = assignmentElement(target.pattern) {
                 targetBaseAndPropertyName = emitNodesForDestructuring(element, in: &context)
@@ -447,16 +449,10 @@ extension BytecodeGenerator {
             return
         }
 
-        var targets: [ObjectPatternElement] = []
-        var element = object.first
-        while let current = element {
-            let entry = arena.statementLists.objectPatternElements[current]
-            targets.append(entry)
-            element = entry.next
-        }
-
+        // The properties are walked in the arena's list, as the C++ walks its vector.
         var firstPropertyName: JSC.Identifier? = nil
-        if let firstTarget = targets.first {
+        if let first = object.first {
+            let firstTarget = arena.statementLists.objectPatternElements[first]
             if firstTarget.propertyExpression == nil && !firstTarget.propertyName.isNull {
                 let name = identifier(firstTarget.propertyName, in: &context)
                 if !name.isPrivateName() {
@@ -474,9 +470,9 @@ extension BytecodeGenerator {
             var restElementPropertyName: RegisterID? = nil
             var newObject: RegisterID? = nil
             defer {
-                for register in [restElementBase, restElementPropertyName, newObject] {
-                    if let register { registers.deref(register) }
-                }
+                if let restElementBase { registers.deref(restElementBase) }
+                if let restElementPropertyName { registers.deref(restElementPropertyName) }
+                if let newObject { registers.deref(newObject) }
             }
             var excludedList: [JSC.Identifier] = []
             var args: CallArguments? = nil
@@ -486,8 +482,13 @@ extension BytecodeGenerator {
             var indexInArguments = 2
             if object.containsRestElement {
                 if object.containsComputedProperty {
-                    for target in targets where target.bindingType == .element && target.propertyExpression != nil {
-                        numberOfComputedProperties += 1
+                    var cursor = object.first
+                    while let current = cursor {
+                        let target = arena.statementLists.objectPatternElements[current]
+                        cursor = target.next
+                        if target.bindingType == .element && target.propertyExpression != nil {
+                            numberOfComputedProperties += 1
+                        }
                     }
                 }
                 restElementBase = newTemporary(in: &context)
@@ -502,7 +503,10 @@ extension BytecodeGenerator {
                 args = consume restArguments
             }
 
-            for (i, target) in targets.enumerated() {
+            var cursor = object.first
+            while let current = cursor {
+                let target = arena.statementLists.objectPatternElements[current]
+                cursor = target.next
                 if target.bindingType == .element {
                     // If the destructuring becomes get_by_id and mov, then we should store results directly to the local's binding.
                     // From
@@ -599,7 +603,7 @@ extension BytecodeGenerator {
                     }
                 } else {
                     assert(target.bindingType == .restElement)
-                    assert(i == targets.count - 1)
+                    assert(target.next == nil)
                     let newObjectRegister = requireOperand(newObject)
 
                     var targetBaseAndPropertyName: BaseAndPropertyName? = nil
