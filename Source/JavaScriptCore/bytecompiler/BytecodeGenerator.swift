@@ -964,6 +964,13 @@ struct BytecodeGenerator: ~Copyable {
         }
         allowCallIgnoreResultOptimization = defaultAllowCallIgnoreResultOptimization
 
+        // Every function uses these from its first statements: start them with room instead of growing them from
+        // empty (capacity 1, 2, 4, 8, a reallocation and a copy each). The callee-save space alone takes the first locals.
+        registers.reserveCapacity(locals: 32, constants: 16)
+        sink.labels.reserveCapacity(labels: 16, jumps: 16)
+        identifierMap.reserveCapacity(8)
+        jsValueMap.reserveCapacity(8)
+
         switch scopeNode.kind {
         case .program: initializeProgram(in: &context)
         case .function(let function): initializeFunction(function, in: &context)

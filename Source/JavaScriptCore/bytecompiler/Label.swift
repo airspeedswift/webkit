@@ -134,6 +134,12 @@ struct LabelPool: ~Copyable {
     // The unresolved jumps of every label, emptied whenever no label is in use.
     private var jumps: [Jump] = []
 
+    // Room the generator reserves at its start (labels and jumps of a function's first few statements).
+    mutating func reserveCapacity(labels labelCapacity: Int, jumps jumpCapacity: Int) {
+        entries.reserveCapacity(labelCapacity)
+        jumps.reserveCapacity(jumpCapacity)
+    }
+
     private func checked(_ label: Label) -> Int {
         let slot = Int(label.slot)
         precondition(slot < count)

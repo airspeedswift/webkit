@@ -100,6 +100,13 @@ struct RegisterPool: ~Copyable {
     private var fixed = InlineArray<3, Entry>(repeating: Entry())
 
     var localCount: Int { locals.count }
+
+    // Room the generator reserves at its start, so the first registers of a function do not grow the pools one
+    // reallocation at a time.
+    mutating func reserveCapacity(locals localCapacity: Int, constants constantCapacity: Int) {
+        locals.reserveCapacity(localCapacity)
+        constants.reserveCapacity(constantCapacity)
+    }
     var argumentCount: Int { arguments.count }
     var constantCount: Int { constants.count }
 
