@@ -41,7 +41,7 @@
 internal import WebCoreImageCodecLibraries
 
 extension PNGImageReader {
-    func beginImageData(_ handle: (PNGImageReaderEvent) -> PNGImageReaderReply) -> PNGImageReaderReply {
+    func beginImageData(_ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply) -> PNGImageReaderReply {
         guard let header else {
             return .fail
         }
@@ -61,13 +61,13 @@ extension PNGImageReader {
             return .proceed
         }
         hasIDAT = true
-        return handle(.header)
+        return handle(.header, Span())
     }
 
     /// png_handle_unknown for a chunk on the keep list: a chunk over the malloc limit is skipped, and one with a bad
     /// CRC is still delivered.
     func deliverKeptChunk(
-        _ data: Span<UInt8>, _ body: Int, _ handle: (PNGImageReaderEvent) -> PNGImageReaderReply
+        _ data: Span<UInt8>, _ body: Int, _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> ChunkResult {
         let type = chunkType
         guard type == Self.typeacTL || type == Self.typefcTL || type == Self.typefdAT,
@@ -84,7 +84,7 @@ extension PNGImageReader {
                 output.append(chunk[index])
             }
         }
-        switch handle(.chunk(type: type, data: bytes)) {
+        switch handle(.chunk(type: type, data: bytes), Span()) {
         case .proceed, .pause:
             return .handled
         case .fail:
@@ -92,7 +92,9 @@ extension PNGImageReader {
         }
     }
 
-    func handleChunk(_ data: Span<UInt8>, _ handle: (PNGImageReaderEvent) -> PNGImageReaderReply) -> ChunkResult {
+    func handleChunk(
+        _ data: Span<UInt8>, _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
+    ) -> ChunkResult {
         let type = chunkType
         let critical = Self.isCritical(type)
         let crcOK = crcMatches(data)

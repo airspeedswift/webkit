@@ -244,12 +244,12 @@ extension PNGImageDecoderState {
             return true
         }
         frameStream += bytes
-        let result = frameReader.process(frameStream.span) { event in
+        let result = frameReader.process(frameStream.span) { event, row in
             switch event {
             case .header:
                 return frameHeader(&frames, frameReader)
             case .row(let index):
-                frameRowAvailable(frameReader, index)
+                frameRowAvailable(frameReader, index, row)
                 return .proceed
             case .chunk:
                 return .proceed
@@ -396,7 +396,7 @@ extension PNGImageDecoderState {
 
     /// frameRowAvailable: the frame's rows are combined at the canvas's stride
     /// and painted at the frame's offset once its stream ends.
-    func frameRowAvailable(_ frameReader: PNGImageReader, _ rowIndex: Int) {
+    func frameRowAvailable(_ frameReader: PNGImageReader, _ rowIndex: Int, _ row: Span<UInt8>) {
         guard let header = frameReader.header, let canvas = reader?.header, !interlaceBuffer.isEmpty else {
             return
         }
@@ -407,7 +407,6 @@ extension PNGImageDecoderState {
         }
         let channels = hasAlpha ? 4 : 3
         let canvasWidthInPixels = canvas.width
-        let (row, rowRange) = frameReader.transformedRowBytes
         let rowStart = rowIndex * channels * canvasWidthInPixels
         let pass = frameReader.transformedRowPass
         let increment = header.interlaced && pass < 6 ? PNGAdam7.increment[pass] : 1
@@ -417,7 +416,7 @@ extension PNGImageDecoderState {
         do {
             var destination = buffer.mutableSpan
             Self.combineRow(
-                row.span.extracting(rowRange),
+                row,
                 into: &destination,
                 at: rowStart,
                 width: header.width,

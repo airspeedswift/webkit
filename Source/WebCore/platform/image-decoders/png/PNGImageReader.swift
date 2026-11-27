@@ -92,7 +92,8 @@ enum PNGAdam7 {
 enum PNGImageReaderEvent {
     /// The first IDAT's header has been read (the info callback).
     case header
-    /// A row is in `transformedRow` for image row `index` (the row callback with a non-null row).
+    /// A row is ready for image row `index` (the row callback with a non-null row); the handler's span is the
+    /// transformed row, `passWidth` pixels of `outputChannels` bytes (empty for the other events).
     case row(index: Int)
     /// An acTL, fcTL or fdAT chunk, whatever its CRC (the user chunk callback, for the chunks on the keep list).
     case chunk(type: UInt32, data: [UInt8])
@@ -241,14 +242,6 @@ final class PNGImageReader {
     /// row (`previousRow` after its filter byte, until the next row) and `transformedRow` is not written.
     var transformedRowIsUnfilteredRow = false
 
-    /// The transformed row: the array holding it and its bytes' range in it.
-    var transformedRowBytes: (bytes: [UInt8], range: Range<Int>) {
-        if transformedRowIsUnfilteredRow {
-            return (buffers.previous, 1..<(1 + buffers.transformed.count))
-        }
-        return (buffers.transformed, 0..<buffers.transformed.count)
-    }
-
     var rowsAreDone: Bool {
         guard let header else {
             return false
@@ -259,7 +252,9 @@ final class PNGImageReader {
     // MARK: Reading
 
     /// png_process_data over the bytes past `position`.
-    func process(_ data: Span<UInt8>, _ handle: (PNGImageReaderEvent) -> PNGImageReaderReply) -> PNGImageReaderResult {
+    func process(
+        _ data: Span<UInt8>, _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
+    ) -> PNGImageReaderResult {
         while true {
             switch phase {
             case .done:
@@ -422,6 +417,8 @@ final class PNGTransformPlan {
     let transparentBlue: UInt16
     let hasTransparency: Bool
     let gammaTable: [UInt8]?
+    /// `gammaTable`, or empty without one: read through a span without an optional.
+    let gammaLookup: [UInt8]
     let gamma16Table: [UInt8]?
     let gammaShift: Int
 
@@ -436,6 +433,7 @@ final class PNGTransformPlan {
         transparentBlue = 0
         hasTransparency = false
         gammaTable = nil
+        gammaLookup = []
         gamma16Table = nil
         gammaShift = 0
     }
@@ -451,6 +449,7 @@ final class PNGTransformPlan {
         transparentBlue = reader.transparentBlue
         hasTransparency = reader.hasTransparency
         gammaTable = reader.gammaTable
+        gammaLookup = reader.gammaTable ?? []
         gamma16Table = reader.gamma16Table
         gammaShift = reader.gammaShift
     }

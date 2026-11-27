@@ -185,12 +185,12 @@ final class PNGImageDecoderState {
             return false
         }
         decodingSizeOnly = onlySize
-        let result = reader.process(data) { event in
+        let result = reader.process(data) { event, row in
             switch event {
             case .header:
                 return headerAvailable(&frames, reader)
             case .row(let index):
-                return rowAvailable(&frames, reader, index)
+                return rowAvailable(&frames, reader, index, row)
             case .chunk(let type, let chunk):
                 return readChunks(&frames, reader, type, chunk)
             }
@@ -446,7 +446,7 @@ final class PNGImageDecoderState {
     }
 
     func rowAvailable(
-        _ frames: inout ImageDecoderFrameCache, _ reader: PNGImageReader, _ rowIndex: Int
+        _ frames: inout ImageDecoderFrameCache, _ reader: PNGImageReader, _ rowIndex: Int, _ row: Span<UInt8>
     ) -> PNGImageReaderReply {
         guard let hasBuffer = prepareFrameBuffer(&frames) else {
             return .fail
@@ -468,9 +468,6 @@ final class PNGImageDecoderState {
             return .proceed
         }
 
-        // The row arrays are read once per row and only through spans: a copy of
-        // a stored array costs a retain, a release and an exclusivity check per row.
-        let (row, rowRange) = reader.transformedRowBytes
         let rowLength = channels * width
         var rowStart = 0
         var buffer: [UInt8] = []
@@ -485,7 +482,7 @@ final class PNGImageDecoderState {
             do {
                 var destination = buffer.mutableSpan
                 Self.combineRow(
-                    row.span.extracting(rowRange),
+                    row,
                     into: &destination,
                     at: rowStart,
                     width: width,
@@ -514,7 +511,7 @@ final class PNGImageDecoderState {
                 )
             } else {
                 nonTrivialAlphaMask = Self.writeRowPixels(
-                    row.span.extracting(rowRange).extracting(0..<rowLength),
+                    row.extracting(0..<rowLength),
                     into: &pixels,
                     at: destinationStart,
                     width: width,
