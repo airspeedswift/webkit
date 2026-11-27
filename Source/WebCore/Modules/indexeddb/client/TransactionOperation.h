@@ -37,7 +37,10 @@
 #include <wtf/Function.h>
 #include <wtf/MainThread.h>
 #include <wtf/Markable.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/Threading.h>
+
+IGNORE_CLANG_WARNINGS_BEGIN("nullability-completeness")
 
 namespace WebCore {
 
@@ -58,7 +61,7 @@ public:
         RELEASE_ASSERT(canCurrentThreadAccessThreadLocalData(originThread()));
     }
 
-    void perform()
+    SWIFT_UNSAFE void perform()
     {
         RELEASE_ASSERT(canCurrentThreadAccessThreadLocalData(originThread()));
         ASSERT(m_performFunction);
@@ -66,15 +69,15 @@ public:
         m_performFunction = { };
     }
 
-    void transitionToCompleteOnThisThread(const IDBResultData& data)
+    SWIFT_UNSAFE void transitionToCompleteOnThisThread(const IDBResultData& data)
     {
         RELEASE_ASSERT(canCurrentThreadAccessThreadLocalData(originThread()));
         m_transaction->operationCompletedOnServer(data, *this);
     }
 
-    void transitionToComplete(const IDBResultData&, RefPtr<TransactionOperation>&&);
+    SWIFT_UNSAFE void transitionToComplete(const IDBResultData&, RefPtr<TransactionOperation>&&);
 
-    void doComplete(const IDBResultData& data)
+    SWIFT_UNSAFE void doComplete(const IDBResultData& data)
     {
         RELEASE_ASSERT(canCurrentThreadAccessThreadLocalData(originThread()));
 
@@ -174,5 +177,27 @@ private:
     }
 };
 
+// Builds a TransactionOperation from C function pointers; context is destroyed once the operation drops them.
+using TransactionOperationPerformThunk = void (*)(void* WTF_NONNULL context, TransactionOperation&);
+using TransactionOperationCompleteThunk = void (*)(void* WTF_NONNULL context, const IDBResultData&);
+using TransactionOperationDestroyThunk = void (*)(void* WTF_NONNULL context);
+using TransactionOperationRef = Ref<TransactionOperation>;
+
+inline TransactionOperationRef createTransactionOperation(IDBTransaction& transaction, IDBRequest* request, TransactionOperationPerformThunk perform, TransactionOperationCompleteThunk complete, TransactionOperationDestroyThunk destroy, void* WTF_NONNULL context)
+{
+    auto owner = std::shared_ptr<void> { context, destroy };
+    Function<void(TransactionOperation&)> performFunction = [perform, owner](TransactionOperation& operation) {
+        perform(owner.get(), operation);
+    };
+    Function<void(const IDBResultData&)> completeFunction = [complete, owner = WTF::move(owner)](const IDBResultData& result) {
+        complete(owner.get(), result);
+    };
+    if (request)
+        return TransactionOperationImpl::create(transaction, *request, WTF::move(completeFunction), WTF::move(performFunction));
+    return TransactionOperationImpl::create(transaction, WTF::move(completeFunction), WTF::move(performFunction));
+}
+
 } // namespace IDBClient
 } // namespace WebCore
+
+IGNORE_CLANG_WARNINGS_END
