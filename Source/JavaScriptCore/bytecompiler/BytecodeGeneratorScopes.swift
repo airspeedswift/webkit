@@ -1460,7 +1460,8 @@ extension BytecodeGenerator {
             // use DirectArguments. With ScopedArguments, we lift all of our arguments into the
             // activation.
             var capturesAnyParameterByName = false
-            if hasCapturedVariables {
+            // Read again: shouldCaptureAllOfTheThings has marked every variable captured since the first read.
+            if context.environmentHasCapturedVariables(scopeNode.varDeclarations.index) {
                 for index in 0..<Int(parameters.count) {
                     let pattern = arena.parameter(at: index, of: parameters).pattern
                     if captures(boundIdentifier(of: pattern, in: &context), &context) {
