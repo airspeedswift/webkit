@@ -555,7 +555,7 @@ extension ASTBuilder {
     }
 
     private func isArrowFunctionBodyExpression(
-        _ facade: borrowing JSC.JSParseFacade,
+        _ facade: inout JSC.JSParseFacade,
         _ body: FunctionMetadataHandle
     ) -> Bool {
         facade.functionMetadataIsArrowFunctionBodyExpression(body.index)
@@ -612,7 +612,7 @@ extension ASTBuilder {
             return result
         }
         let closeBrace =
-            isArrowFunctionBodyExpression(facade, function.body) ? function.endOffset - 1 : function.endOffset
+            isArrowFunctionBodyExpression(&facade, function.body) ? function.endOffset - 1 : function.endOffset
         finishParsing(&facade, function, closeBrace: closeBrace, name: function.name, .FunctionExpression)
         if !name.isNull {
             facade.setFunctionMetadataEcmaName(function.body.index, name)
@@ -638,7 +638,7 @@ extension ASTBuilder {
     ) -> ExprID {
         usesArrowFunction()
         let closeBrace =
-            isArrowFunctionBodyExpression(facade, function.body) ? function.endOffset - 1 : function.endOffset
+            isArrowFunctionBodyExpression(&facade, function.body) ? function.endOffset - 1 : function.endOffset
         finishParsing(&facade, function, closeBrace: closeBrace, name: function.name, .FunctionExpression)
         setStartOffset(&facade, of: function.body, location)
         return arena.make(ExpressionNode(location, .arrowFuncExpr(BaseFuncExprNode(metadata: function.body))))
@@ -981,11 +981,11 @@ extension ASTBuilder {
         guard let defaultValue else { return }
         switch arena[pattern].kind {
         case .binding(let binding):
-            inferName(&facade, of: defaultValue, binding.boundProperty)
+            inferName(&facade, binding.boundProperty, for: defaultValue)
         case .assignmentElement(let element):
             let target = arena[element.assignmentTarget]
             if case .resolve(let resolve) = target.kind, !target.isParenthesized {
-                inferName(&facade, of: defaultValue, resolve.identifier)
+                inferName(&facade, resolve.identifier, for: defaultValue)
             }
         case .array, .object, .rest:
             break
@@ -1124,11 +1124,11 @@ extension ASTBuilder.Node {
         return id
     }
     fileprivate var statementOrNil: StmtID? {
-        if case .null = self { return nil }
+        if case .none = self { return nil }
         return statement
     }
     fileprivate var expressionOrNil: ExprID? {
-        if case .null = self { return nil }
+        if case .none = self { return nil }
         return expression
     }
     fileprivate var pattern: PatternID {
@@ -1136,7 +1136,7 @@ extension ASTBuilder.Node {
         return id
     }
     fileprivate var patternOrNil: PatternID? {
-        if case .null = self { return nil }
+        if case .none = self { return nil }
         return pattern
     }
     fileprivate var sourceElements: SourceElementsID {
@@ -1144,15 +1144,15 @@ extension ASTBuilder.Node {
         return id
     }
     fileprivate var sourceElementsOrNil: SourceElementsID? {
-        if case .null = self { return nil }
+        if case .none = self { return nil }
         return sourceElements
     }
     fileprivate var caseClause: CaseClauseID {
-        guard case .caseClause(let id) = self else { preconditionFailure("not a case clause") }
+        guard case .clause(let id) = self else { preconditionFailure("not a case clause") }
         return id
     }
     fileprivate var caseClauseOrNil: CaseClauseID? {
-        if case .null = self { return nil }
+        if case .none = self { return nil }
         return caseClause
     }
     fileprivate var moduleItem: ModuleItemID {
@@ -1160,19 +1160,19 @@ extension ASTBuilder.Node {
         return id
     }
     fileprivate var moduleItemOrNil: ModuleItemID? {
-        if case .null = self { return nil }
+        if case .none = self { return nil }
         return moduleItem
     }
     fileprivate var function: FunctionMetadataHandle {
-        guard case .function(let handle) = self else { preconditionFailure("not a function body") }
+        guard case .functionMetadata(let handle) = self else { preconditionFailure("not a function body") }
         return handle
     }
     fileprivate var parameterList: Int {
-        guard case .parameterList(let index) = self else { preconditionFailure("not a parameter list") }
+        guard case .parameters(let index) = self else { preconditionFailure("not a parameter list") }
         return index
     }
     fileprivate var parameterListOrNil: Int? {
-        if case .null = self { return nil }
+        if case .none = self { return nil }
         return parameterList
     }
     fileprivate var moduleItemList: Int {
@@ -1213,7 +1213,7 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ expr: Node
     ) -> Node {
-        .statement(createDeclarationStatement(location, expr.expression))
+        .statement(createDeclarationStatement(location, expression(expr)))
     }
     mutating func createExprStatement(
         _ facade: inout JSC.JSParseFacade,
@@ -1221,7 +1221,7 @@ extension ASTBuilder {
         _ expr: Node,
         _ start: JSC.JSTextPosition
     ) -> Node {
-        .statement(createExprStatement(location, expr.expression, start))
+        .statement(createExprStatement(location, expression(expr), start))
     }
     mutating func createBlockStatement(
         _ facade: inout JSC.JSParseFacade,
@@ -1241,7 +1241,7 @@ extension ASTBuilder {
         _ trueBlock: Node,
         _ falseBlock: Node
     ) -> Node {
-        .statement(createIfStatement(location, condition.expression, trueBlock.statement, falseBlock.statementOrNil))
+        .statement(createIfStatement(location, expression(condition), trueBlock.statement, falseBlock.statementOrNil))
     }
     mutating func createForLoop(
         _ facade: inout JSC.JSParseFacade,
@@ -1282,8 +1282,8 @@ extension ASTBuilder {
             createForInLoop(
                 &facade,
                 location,
-                lhs.expression,
-                iter.expression,
+                expression(lhs),
+                expression(iter),
                 statements.statement,
                 eStart,
                 eDivot,
@@ -1309,7 +1309,7 @@ extension ASTBuilder {
                 &facade,
                 location,
                 pattern: pattern.pattern,
-                iter.expression,
+                expression(iter),
                 statements.statement,
                 declLocation,
                 eStart,
@@ -1337,8 +1337,8 @@ extension ASTBuilder {
                 &facade,
                 isForAwait: isForAwait,
                 location,
-                lhs.expression,
-                iter.expression,
+                expression(lhs),
+                expression(iter),
                 statements.statement,
                 eStart,
                 eDivot,
@@ -1366,7 +1366,7 @@ extension ASTBuilder {
                 isForAwait: isForAwait,
                 location,
                 pattern: pattern.pattern,
-                iter.expression,
+                expression(iter),
                 statements.statement,
                 declLocation,
                 eStart,
@@ -1438,7 +1438,7 @@ extension ASTBuilder {
             createSwitchStatement(
                 &facade,
                 location,
-                expr.expression,
+                expression(expr),
                 firstClauses.caseClauseOrNil,
                 defaultClause.caseClauseOrNil,
                 secondClauses.caseClauseOrNil,
@@ -1453,7 +1453,7 @@ extension ASTBuilder {
         _ expr: Node,
         _ statement: Node
     ) -> Node {
-        .statement(createWhileStatement(location, expr.expression, statement.statement))
+        .statement(createWhileStatement(location, expression(expr), statement.statement))
     }
     mutating func createDoWhileStatement(
         _ facade: inout JSC.JSParseFacade,
@@ -1461,7 +1461,7 @@ extension ASTBuilder {
         _ statement: Node,
         _ expr: Node
     ) -> Node {
-        .statement(createDoWhileStatement(location, statement.statement, expr.expression))
+        .statement(createDoWhileStatement(location, statement.statement, expression(expr)))
     }
     mutating func createLabelStatement(
         _ facade: inout JSC.JSParseFacade,
@@ -1481,7 +1481,7 @@ extension ASTBuilder {
         _ start: UInt32,
         _ end: JSC.JSTextPosition
     ) -> Node {
-        .statement(createWithStatement(location, expr.expression, statement.statement, start, end))
+        .statement(createWithStatement(location, expression(expr), statement.statement, start, end))
     }
     mutating func createThrowStatement(
         _ facade: inout JSC.JSParseFacade,
