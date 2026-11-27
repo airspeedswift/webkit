@@ -231,6 +231,22 @@ extension JPEGDecompressor {
         eobRun = run
     }
 
+    /// The nonzero coefficients of the 64 at `offset`, as a mask with one bit per zigzag position: the natural-order
+    /// coefficients are tested eight at a time and each byte of flags is looked up in `jpegZigzagMasks`.
+    @inline(always)
+    static func zigzagNonzeroMask(_ blocks: Span<Int16>, _ offset: Int) -> UInt64 {
+        let row = blocks.extracting(offset..<(offset + 64))
+        var mask: UInt64 = 0
+        for j in 0..<8 {
+            var flags = 0
+            for i in 0..<8 {
+                flags |= (row[j * 8 + i] != 0 ? 1 : 0) << i
+            }
+            mask |= jpegZigzagMasks[j * 256 + (flags & 255)]
+        }
+        return mask
+    }
+
     /// decode_mcu_AC_refine. The block's 64 coefficients are worked on in place through a mutable span of the caller's
     /// array, so the loops copy nothing and read and write no array of the class.
     func decodeACRefine(_ encoded: Span<UInt8>, _ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
@@ -253,6 +269,11 @@ extension JPEGDecompressor {
         // in the block is under 64.
         var newNonzero = InlineArray<64, UInt8>(repeating: 0)
         var newNonzeroCount = 0
+
+        // The nonzero coefficients of the block as bits of a mask in zigzag order, from ss to se, so that the walks
+        // below visit them alone and count the zero positions between them. Only the zero positions that become
+        // nonzero are written, and each is at a position the walk has passed, so the mask stays right.
+        var remaining = Self.zigzagNonzeroMask(block.span, offset) & (~0 &>> UInt64(63 - se)) & (~0 &<< UInt64(ss))
 
         do {
             var k = ss
@@ -277,30 +298,35 @@ extension JPEGDecompressor {
                         break
                     }
                     // Advance over already-nonzero coefs and r still-zero coefs, appending correction
-                    // bits to the nonzeroes.
-                    repeat {
+                    // bits to the nonzeroes. `remaining` holds the nonzero positions from k on.
+                    while true {
+                        let next = min(remaining.trailingZeroBitCount, se + 1)
+                        let zeros = next - k
+                        if r < zeros {
+                            // reached target zero coefficient
+                            k += r
+                            break
+                        }
+                        r -= zeros
+                        k = next
+                        if k > se {
+                            break
+                        }
+                        remaining &= remaining &- 1
                         // jpegNaturalOrder holds 0..<64 (its extra entries are 63), so the mask changes nothing.
                         let index = jpegNaturalOrder[k] & 63
-                        if block[offset + index] != 0 {
-                            // Append a correction bit to the already-nonzero coefficient.
-                            try Self.checkBitBuffer(encoded, &state, 1)
-                            if Self.getBits(&state, 1) != 0 {
-                                let value = Int(block[offset + index])
-                                // do nothing if already set it
-                                if value & p1 == 0 {
-                                    let updated = value >= 0 ? value + p1 : value + m1
-                                    block[offset + index] = Int16(truncatingIfNeeded: updated)
-                                }
-                            }
-                        } else {
-                            r -= 1
-                            if r < 0 {
-                                // reached target zero coefficient
-                                break
+                        // Append a correction bit to the already-nonzero coefficient.
+                        try Self.checkBitBuffer(encoded, &state, 1)
+                        if Self.getBits(&state, 1) != 0 {
+                            let value = Int(block[offset + index])
+                            // do nothing if already set it
+                            if value & p1 == 0 {
+                                let updated = value >= 0 ? value + p1 : value + m1
+                                block[offset + index] = Int16(truncatingIfNeeded: updated)
                             }
                         }
                         k += 1
-                    } while k <= se
+                    }
                     if s != 0 {
                         // Output newly nonzero coefficient, remembering its position in case we have
                         // to suspend
@@ -315,19 +341,17 @@ extension JPEGDecompressor {
             if run > 0 {
                 // Scan any remaining coefficient positions after the end-of-band (the last newly
                 // nonzero coefficient, if any). Append a correction bit to each already-nonzero coefficient.
-                while k <= se {
-                    let index = jpegNaturalOrder[k] & 63
-                    if block[offset + index] != 0 {
-                        try Self.checkBitBuffer(encoded, &state, 1)
-                        if Self.getBits(&state, 1) != 0 {
-                            let value = Int(block[offset + index])
-                            // do nothing if already set it
-                            if value & p1 == 0 {
-                                block[offset + index] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
-                            }
+                while remaining != 0 {
+                    let index = jpegNaturalOrder[remaining.trailingZeroBitCount] & 63
+                    remaining &= remaining &- 1
+                    try Self.checkBitBuffer(encoded, &state, 1)
+                    if Self.getBits(&state, 1) != 0 {
+                        let value = Int(block[offset + index])
+                        // do nothing if already set it
+                        if value & p1 == 0 {
+                            block[offset + index] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
                         }
                     }
-                    k += 1
                 }
                 // Count one block completed in EOB run
                 run -= 1
@@ -346,3 +370,23 @@ extension JPEGDecompressor {
         eobRun = run
     }
 }
+
+/// `jpegZigzagMasks[j * 256 + flags]`: the zigzag-position bits of the natural-order coefficients 8j ..< 8j + 8 whose
+/// bit in `flags` is set.
+let jpegZigzagMasks: InlineArray<2048, UInt64> = {
+    var inverse = InlineArray<64, Int>(repeating: 0)
+    for k in 0..<64 {
+        inverse[jpegNaturalOrder[k] & 63] = k
+    }
+    var table = InlineArray<2048, UInt64>(repeating: 0)
+    for j in 0..<8 {
+        for flags in 0..<256 {
+            var mask: UInt64 = 0
+            for i in 0..<8 where (flags >> i) & 1 != 0 {
+                mask |= 1 << UInt64(inverse[j * 8 + i])
+            }
+            table[j * 256 + flags] = mask
+        }
+    }
+    return table
+}()
