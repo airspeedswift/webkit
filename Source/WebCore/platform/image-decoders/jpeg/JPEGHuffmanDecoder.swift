@@ -534,10 +534,11 @@ extension JPEGDecompressor {
         // If we've run out of data, just leave the MCU set to zeroes. This way, we return uniform
         // gray for the remainder of the segment.
         if !insufficientData {
-            // decode_mcu_fast is used when the MCU cannot need more input than the source holds. It decodes the same bits to the same coefficients as
+            // decode_mcu_fast is used when the MCU cannot need more input than the source holds
+            // and no restart interval is set. It decodes the same bits to the same coefficients as
             // decode_mcu_slow, but loads the bit buffer differently, which decides where a suspension falls; an MCU
             // that meets a marker is redone slowly.
-            let usesFast = unreadMarker == 0
+            let usesFast = restartInterval == 0 && unreadMarker == 0
                 && encoded.count - position >= Self.fastBufferSize * blocksInMCU
             if usesFast, decodeMCUFast(encoded, &blocks, blockOffsets) {
                 return
