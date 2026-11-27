@@ -153,7 +153,7 @@ struct ThrowableExpressionData {
 /// A node with a lexical scope: its lexically declared variables and the functions declared in it.
 struct VariableEnvironmentNode {
     var lexicalVariables: VariableEnvironmentHandle
-    var functionStack: [FunctionMetadataHandle] = []
+    var functionStack = FunctionStackRange()
 }
 
 enum AssignmentContext: UInt8 {
@@ -165,7 +165,11 @@ enum AssignmentContext: UInt8 {
 }
 
 /// The nodes of one family, in the order they were made.
-struct ASTNodeBuffer<ID: ASTNodeID, Node> {
+///
+/// A node holds no reference (`BitwiseCopyable`), so reading or making one copies its bytes, growing the buffer is a
+/// move of its bytes, and freeing the buffer visits no node: a node kind that held an array or a class would make every
+/// read of every family a call to the type's copy and destroy witnesses.
+struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable> {
     private var nodes: [Node] = []
 
     var count: Int { nodes.count }

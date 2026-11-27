@@ -693,7 +693,7 @@ extension BytecodeGenerator {
 
     private mutating func initializeBlockScopedFunctions(
         _ environment: VariableEnvironmentHandle,
-        _ functionStack: [FunctionMetadataHandle],
+        _ functionStack: FunctionStackRange,
         _ constantSymbolTable: RegisterID?,
         in context: inout GeneratorContext
     ) {
@@ -722,11 +722,11 @@ extension BytecodeGenerator {
         // But without the TDZ checks.
 
         if context.environmentSize(environment.index) == 0 {
-            precondition(functionStack.isEmpty)
+            precondition(functionStack.count == 0)
             return
         }
 
-        if functionStack.isEmpty {
+        if functionStack.count == 0 {
             return
         }
 
@@ -737,7 +737,7 @@ extension BytecodeGenerator {
         registers.ref(temp)
         defer { registers.deref(temp) }
         let symbolTableIndex = constantSymbolTable?.virtualRegister.offset() ?? 0
-        for function in functionStack {
+        for function in arena.functionStack(functionStack) {
             let name = context.functionMetadataName(function.index)
             guard let bits = Optional(fromCxx: context.environmentFind(environment.index, name)) else { preconditionFailure("a block function is declared") }
             precondition(VariableEnvironmentEntryBits(rawValue: bits).contains(.isFunction))

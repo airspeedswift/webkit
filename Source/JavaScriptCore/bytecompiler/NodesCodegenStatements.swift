@@ -80,7 +80,7 @@ extension BytecodeGenerator {
     ) -> VariableEnvironmentNode {
         VariableEnvironmentNode(
             lexicalVariables: lexicalVariables,
-            functionStack: Array(arena.functionStack(functionStack))
+            functionStack: functionStack
         )
     }
 
