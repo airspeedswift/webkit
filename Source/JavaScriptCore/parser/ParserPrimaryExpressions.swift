@@ -24,7 +24,10 @@ internal import JSCSwiftBoundary
 extension Parser {
     // MARK: Class, function and async function expressions
 
-    mutating func parseClassExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.ClassExpression {
+    mutating func parseClassExpression<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.ClassExpression {
         assert(match(.classKeyword))
         let savedNonLHSCount = parserState.nonLHSCount
         defer { parserState.nonLHSCount = savedNonLHSCount }
@@ -33,7 +36,8 @@ extension Parser {
         return parseClass(&context, .none, &info, &facade)
     }
 
-    mutating func parseFunctionExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseFunctionExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression
+    {
         assert(match(.functionKeyword))
         let savedNonLHSCount = parserState.nonLHSCount
         defer { parserState.nonLHSCount = savedNonLHSCount }
@@ -259,7 +263,10 @@ extension Parser {
         return .null
     }
 
-    private mutating func parseIdentifierExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    private mutating func parseIdentifierExpression<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.Expression {
         let start = tokenStartPosition
         let ident = token.data.ident
         if ident.matches(.arguments, &facade) {
@@ -278,7 +285,8 @@ extension Parser {
         return createResolveAndUseVariable(&context, ident, isEval: ident.matches(.eval, &facade), start, location, &facade)
     }
 
-    mutating func parsePrimaryExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parsePrimaryExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression
+    {
         guard canRecurse(&facade) else {
             return failForStackOverflow()
         }

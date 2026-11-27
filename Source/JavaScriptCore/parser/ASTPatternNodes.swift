@@ -148,40 +148,60 @@ extension ASTArena {
     }
 
     mutating func makeBindingPattern(
-        _ boundProperty: JSC.JSParseIdentifier, start: JSC.JSTextPosition, end: JSC.JSTextPosition,
+        _ boundProperty: JSC.JSParseIdentifier,
+        start: JSC.JSTextPosition,
+        end: JSC.JSTextPosition,
         context: AssignmentContext
     ) -> PatternID {
         make(
             DestructuringPatternNode(
                 kind: .binding(
                     BindingPattern(
-                        boundProperty: boundProperty, divotStart: start, divotEnd: end, bindingContext: context))))
+                        boundProperty: boundProperty,
+                        divotStart: start,
+                        divotEnd: end,
+                        bindingContext: context
+                    )
+                )
+            )
+        )
     }
 
     mutating func makeRestParameter(_ pattern: PatternID, numParametersToSkip: UInt32) -> PatternID {
         make(
             DestructuringPatternNode(
-                kind: .rest(RestParameterPattern(pattern: pattern, numParametersToSkip: numParametersToSkip))))
+                kind: .rest(RestParameterPattern(pattern: pattern, numParametersToSkip: numParametersToSkip))
+            )
+        )
     }
 
     mutating func makeAssignmentElement(
-        _ assignmentTarget: ExprID, start: JSC.JSTextPosition, end: JSC.JSTextPosition
+        _ assignmentTarget: ExprID,
+        start: JSC.JSTextPosition,
+        end: JSC.JSTextPosition
     ) -> PatternID {
         make(
             DestructuringPatternNode(
                 kind: .assignmentElement(
-                    AssignmentElementPattern(assignmentTarget: assignmentTarget, divotStart: start, divotEnd: end))))
+                    AssignmentElementPattern(assignmentTarget: assignmentTarget, divotStart: start, divotEnd: end)
+                )
+            )
+        )
     }
 
     /// `ArrayPatternNode::appendIndex`.
     mutating func appendIndex(
-        to array: PatternID, _ bindingType: ArrayPatternBindingType, pattern: PatternID?, defaultValue: ExprID?
+        to array: PatternID,
+        _ bindingType: ArrayPatternBindingType,
+        pattern: PatternID?,
+        defaultValue: ExprID?
     ) {
         guard case .array(let current) = self[array].kind else {
             preconditionFailure("not an array pattern")
         }
         let element = statementLists.arrayPatternElements.append(
-            ArrayPatternElement(bindingType: bindingType, pattern: pattern, defaultValue: defaultValue))
+            ArrayPatternElement(bindingType: bindingType, pattern: pattern, defaultValue: defaultValue)
+        )
         if let last = current.last {
             statementLists.arrayPatternElements.modify(last) { $0.next = element }
         }
@@ -195,16 +215,27 @@ extension ASTArena {
 
     /// `ObjectPatternNode::appendEntry`.
     mutating func appendEntry(
-        to object: PatternID, propertyName: JSC.JSParseIdentifier, propertyExpression: ExprID?, wasString: Bool,
-        pattern: PatternID, defaultValue: ExprID?, bindingType: ObjectPatternBindingType
+        to object: PatternID,
+        propertyName: JSC.JSParseIdentifier,
+        propertyExpression: ExprID?,
+        wasString: Bool,
+        pattern: PatternID,
+        defaultValue: ExprID?,
+        bindingType: ObjectPatternBindingType
     ) {
         guard case .object(let current) = self[object].kind else {
             preconditionFailure("not an object pattern")
         }
         let element = statementLists.objectPatternElements.append(
             ObjectPatternElement(
-                propertyName: propertyName, propertyExpression: propertyExpression, wasString: wasString,
-                pattern: pattern, defaultValue: defaultValue, bindingType: bindingType))
+                propertyName: propertyName,
+                propertyExpression: propertyExpression,
+                wasString: wasString,
+                pattern: pattern,
+                defaultValue: defaultValue,
+                bindingType: bindingType
+            )
+        )
         if let last = current.last {
             statementLists.objectPatternElements.modify(last) { $0.next = element }
         }
@@ -237,7 +268,10 @@ extension ASTArena {
     }
 
     mutating func setExceptionSourceCode(
-        of pattern: PatternID, divot: JSC.JSTextPosition, divotStart: JSC.JSTextPosition, divotEnd: JSC.JSTextPosition
+        of pattern: PatternID,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition
     ) {
         modify(pattern) { node in
             switch node.kind {

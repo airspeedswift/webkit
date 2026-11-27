@@ -99,41 +99,91 @@ extension BytecodeGenerator {
         switch arena[node].kind {
         case .null, .boolean, .number, .string, .bigInt:
             emitConstantBytecodeInConditionContext(
-                node, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode, in: &context)
+                node,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .optionalChain:
             emitOptionalChainBytecodeInConditionContext(
-                node, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode, in: &context)
+                node,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .unaryOp(let unary) where unary.operation == .logicalNot:
             emitLogicalNotBytecodeInConditionContext(
-                node, unary, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-                in: &context)
+                node,
+                unary,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .binaryOp(let binary):
             emitBinaryOpBytecodeInConditionContext(
-                node, binary, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-                in: &context)
+                node,
+                binary,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .instanceOf(let throwable), .in(let throwable):
             emitBinaryOpBytecodeInConditionContext(
-                node, throwable.binary, trueTarget: trueTarget, falseTarget: falseTarget,
-                fallThroughMode: fallThroughMode, in: &context)
+                node,
+                throwable.binary,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .logicalOp(let logical):
             emitLogicalOpBytecodeInConditionContext(
-                node, logical, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-                in: &context)
+                node,
+                logical,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .coalesce(let coalesce):
             emitCoalesceBytecodeInConditionContext(
-                node, coalesce, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-                in: &context)
+                node,
+                coalesce,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .conditional(let conditional):
             emitConditionalBytecodeInConditionContext(
-                node, conditional, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-                in: &context)
+                node,
+                conditional,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .comma(let comma):
             emitCommaBytecodeInConditionContext(
-                node, comma, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-                in: &context)
+                node,
+                comma,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         default:
             emitExpressionBytecodeInConditionContext(
-                node, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode, in: &context)
+                node,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         }
     }
 }
@@ -141,7 +191,11 @@ extension BytecodeGenerator {
 // MARK: PostfixNode
 
 extension BytecodeGenerator {
-    fileprivate mutating func emitIncOrDec(_ srcDst: RegisterID, _ oper: Operator, in context: inout GeneratorContext)
+    fileprivate mutating func emitIncOrDec(
+        _ srcDst: RegisterID,
+        _ oper: Operator,
+        in context: inout GeneratorContext
+    )
         -> RegisterID
     {
         oper == .plusPlus ? emitInc(srcDst, in: &context) : emitDec(srcDst, in: &context)
@@ -197,10 +251,16 @@ extension BytecodeGenerator {
             }
             let localRegister = requireRegister(localReg)
             let oldValue = retainOperand(
-                emitPostIncOrDec(finalDestination(dst, in: &context), localRegister, node.operator, in: &context))
+                emitPostIncOrDec(finalDestination(dst, in: &context), localRegister, node.operator, in: &context)
+            )
             defer { releaseOperand(oldValue) }
             emitProfileType(
-                localRegister, variable, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
+                localRegister,
+                variable,
+                startDivot: data.divotStart,
+                endDivot: data.divotEnd,
+                in: &context
+            )
             return oldValue
         }
 
@@ -218,12 +278,18 @@ extension BytecodeGenerator {
             }
         }
         let oldValue = retainOperand(
-            emitPostIncOrDec(finalDestination(dst, in: &context), value, node.operator, in: &context))
+            emitPostIncOrDec(finalDestination(dst, in: &context), value, node.operator, in: &context)
+        )
         defer { releaseOperand(oldValue) }
         if !variable.isReadOnly {
             emitPutToScope(
-                scope, variable, value: value, ecmaMode.isStrict() ? JSC.ThrowIfNotFound : JSC.DoNotThrowIfNotFound,
-                .NotInitialization, in: &context)
+                scope,
+                variable,
+                value: value,
+                ecmaMode.isStrict() ? JSC.ThrowIfNotFound : JSC.DoNotThrowIfNotFound,
+                .NotInitialization,
+                in: &context
+            )
             emitProfileType(value, variable, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
         }
 
@@ -249,8 +315,12 @@ extension BytecodeGenerator {
 
         let base = requireRegister(
             emitNodeForLeftHandSide(
-                baseNode, rightHasAssignments: bracketAccessor.subscriptHasAssignments,
-                rightIsPure: isPure(subscriptNode, in: &context), in: &context))
+                baseNode,
+                rightHasAssignments: bracketAccessor.subscriptHasAssignments,
+                rightIsPure: isPure(subscriptNode, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(base) }
         var property = retainOperand(emitNodeForProperty(subscriptNode, in: &context))
         defer { releaseOperand(property) }
@@ -260,13 +330,17 @@ extension BytecodeGenerator {
             emitRequireObjectCoercible(base, error: .propertyOfUndefinedOrNull, in: &context)
             reassignOperand(
                 &property,
-                emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context))
+                emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context)
+            )
         }
         let propertyRegister = requireRegister(property)
 
         emitExpressionInfo(
-            divot: bracketAccessor.exceptionData.divot, divotStart: bracketAccessor.exceptionData.divotStart,
-            divotEnd: bracketAccessor.exceptionData.divotEnd, in: &context)
+            divot: bracketAccessor.exceptionData.divot,
+            divotStart: bracketAccessor.exceptionData.divotStart,
+            divotEnd: bracketAccessor.exceptionData.divotEnd,
+            in: &context
+        )
         var value: RegisterID? = nil
         var thisValue: RegisterID? = nil
         defer {
@@ -279,19 +353,30 @@ extension BytecodeGenerator {
             reassignOperand(
                 &value,
                 emitGetByVal(
-                    newTemporary(in: &context), base: base, thisValue: requireRegister(thisValue),
-                    property: propertyRegister, in: &context))
+                    newTemporary(in: &context),
+                    base: base,
+                    thisValue: requireRegister(thisValue),
+                    property: propertyRegister,
+                    in: &context
+                )
+            )
         } else {
             reassignOperand(
-                &value, emitGetByVal(newTemporary(in: &context), base: base, property: propertyRegister, in: &context))
+                &value,
+                emitGetByVal(newTemporary(in: &context), base: base, property: propertyRegister, in: &context)
+            )
         }
         let valueRegister = requireRegister(value)
         let oldValue = emitPostIncOrDec(tempDestination(dst, in: &context), valueRegister, node.operator, in: &context)
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         if baseIsSuper {
             _ = emitPutByVal(
-                base, thisValue: requireRegister(thisValue), property: propertyRegister, value: valueRegister,
-                in: &context)
+                base,
+                thisValue: requireRegister(thisValue),
+                property: propertyRegister,
+                value: valueRegister,
+                in: &context
+            )
         } else {
             _ = emitPutByVal(base, property: propertyRegister, value: valueRegister, in: &context)
         }
@@ -313,12 +398,20 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let getterSetterObj = emitGetFromScope(
-            newTemporary(in: &context), scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
+            newTemporary(in: &context),
+            scope: scope,
+            variable,
+            JSC.ThrowIfNotFound,
+            in: &context
+        )
         registers.ref(getterSetterObj)
         defer { registers.deref(getterSetterObj) }
         let accessorFunction = emitDirectGetById(
-            newTemporary(in: &context), base: getterSetterObj, property: context.commonIdentifier(accessorName),
-            in: &context)
+            newTemporary(in: &context),
+            base: getterSetterObj,
+            property: context.commonIdentifier(accessorName),
+            in: &context
+        )
         registers.ref(accessorFunction)
         defer { registers.deref(accessorFunction) }
         var args = CallArguments(&self, nil, additionalArguments: argument == nil ? 0 : 1, in: &context)
@@ -326,16 +419,32 @@ extension BytecodeGenerator {
         guard let argument else {
             let callDst = dst ?? newTemporary(in: &context)
             let result = emitCall(
-                callDst, accessorFunction, .noExpectedFunction, &args, divot: position, divotStart: position,
-                divotEnd: position, .yes, in: &context)
+                callDst,
+                accessorFunction,
+                .noExpectedFunction,
+                &args,
+                divot: position,
+                divotStart: position,
+                divotEnd: position,
+                .yes,
+                in: &context
+            )
             args.release(in: &self)
             return result
         }
         move(args.argumentRegister(0), argument, in: &context)
         let callDst = dst ?? newTemporary(in: &context)
         emitCallIgnoreResult(
-            callDst, accessorFunction, .noExpectedFunction, &args, divot: position, divotStart: position,
-            divotEnd: position, .yes, in: &context)
+            callDst,
+            accessorFunction,
+            .noExpectedFunction,
+            &args,
+            divot: position,
+            divotStart: position,
+            divotEnd: position,
+            .yes,
+            in: &context
+        )
         args.release(in: &self)
         return nil
     }
@@ -363,8 +472,11 @@ extension BytecodeGenerator {
         defer { registers.deref(base) }
 
         emitExpressionInfo(
-            divot: dotAccessor.exceptionData.divot, divotStart: dotAccessor.exceptionData.divotStart,
-            divotEnd: dotAccessor.exceptionData.divotEnd, in: &context)
+            divot: dotAccessor.exceptionData.divot,
+            divotStart: dotAccessor.exceptionData.divotStart,
+            divotEnd: dotAccessor.exceptionData.divotEnd,
+            in: &context
+        )
 
         if dotAccessor.isPrivateMember {
             assert(!baseIsSuper)
@@ -380,7 +492,8 @@ extension BytecodeGenerator {
                 registers.ref(value)
                 defer { registers.deref(value) }
                 let oldValue = requireRegister(
-                    retainOperand(emitPostIncOrDec(tempDestination(dst, in: &context), value, node.operator, in: &context)))
+                    retainOperand(emitPostIncOrDec(tempDestination(dst, in: &context), value, node.operator, in: &context))
+                )
                 defer { registers.deref(oldValue) }
                 emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
                 _ = emitPrivateFieldPut(base, property: privateName, value: value, in: &context)
@@ -394,7 +507,11 @@ extension BytecodeGenerator {
                 defer { registers.deref(scope) }
                 // Private names are always captured.
                 let privateBrandSymbol = emitGetPrivateBrand(
-                    newTemporary(in: &context), scope: scope, isStatic: privateTraits.isStatic(), in: &context)
+                    newTemporary(in: &context),
+                    scope: scope,
+                    isStatic: privateTraits.isStatic(),
+                    in: &context
+                )
                 registers.ref(privateBrandSymbol)
                 defer { registers.deref(privateBrandSymbol) }
                 emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: privateTraits.isStatic(), in: &context)
@@ -409,7 +526,11 @@ extension BytecodeGenerator {
             defer { registers.deref(scope) }
             // Private names are always captured.
             let privateBrandSymbol = emitGetPrivateBrand(
-                newTemporary(in: &context), scope: scope, isStatic: privateTraits.isStatic(), in: &context)
+                newTemporary(in: &context),
+                scope: scope,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
             registers.ref(privateBrandSymbol)
             defer { registers.deref(privateBrandSymbol) }
             emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: privateTraits.isStatic(), in: &context)
@@ -420,8 +541,16 @@ extension BytecodeGenerator {
                 reassignOperand(
                     &value,
                     emitPrivateAccessorCall(
-                        .GetPrivateName, nil, scope: scope, variable, base: base, argument: nil,
-                        position: position, in: &context))
+                        .GetPrivateName,
+                        nil,
+                        scope: scope,
+                        variable,
+                        base: base,
+                        argument: nil,
+                        position: position,
+                        in: &context
+                    )
+                )
             } else {
                 emitThrowTypeError(.undefinedPrivateGetter, in: &context)
                 return tempDestination(dst, in: &context)
@@ -430,14 +559,23 @@ extension BytecodeGenerator {
 
             let oldValue = requireRegister(
                 retainOperand(
-                    emitPostIncOrDec(tempDestination(dst, in: &context), valueRegister, node.operator, in: &context)))
+                    emitPostIncOrDec(tempDestination(dst, in: &context), valueRegister, node.operator, in: &context)
+                )
+            )
             defer { registers.deref(oldValue) }
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
 
             if privateTraits.isSetter() {
                 _ = emitPrivateAccessorCall(
-                    .SetPrivateName, nil, scope: scope, variable, base: base,
-                    argument: valueRegister, position: position, in: &context)
+                    .SetPrivateName,
+                    nil,
+                    scope: scope,
+                    variable,
+                    base: base,
+                    argument: valueRegister,
+                    position: position,
+                    in: &context
+                )
                 emitProfileType(valueRegister, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
                 return move(dst, oldValue, in: &context)
             }
@@ -457,8 +595,13 @@ extension BytecodeGenerator {
             reassignOperand(
                 &value,
                 emitGetById(
-                    newTemporary(in: &context), base: base, thisValue: requireRegister(thisValue), property: ident,
-                    in: &context))
+                    newTemporary(in: &context),
+                    base: base,
+                    thisValue: requireRegister(thisValue),
+                    property: ident,
+                    in: &context
+                )
+            )
         } else {
             reassignOperand(&value, emitGetById(newTemporary(in: &context), base: base, property: ident, in: &context))
         }
@@ -467,7 +610,12 @@ extension BytecodeGenerator {
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         if baseIsSuper {
             _ = emitPutById(
-                base, thisValue: requireRegister(thisValue), property: ident, value: valueRegister, in: &context)
+                base,
+                thisValue: requireRegister(thisValue),
+                property: ident,
+                value: valueRegister,
+                in: &context
+            )
         } else {
             _ = emitPutById(base, property: ident, value: valueRegister, in: &context)
         }
@@ -476,7 +624,11 @@ extension BytecodeGenerator {
     }
 
     // PostfixNode::emitBytecode
-    mutating func emitPostfixBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitPostfixBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .postfix(let postfix) = arena[node].kind else {
@@ -502,7 +654,9 @@ extension BytecodeGenerator {
             postfix.operator == .plusPlus
                 ? .postfixIncrementNotReference
                 : .postfixDecrementNotReference,
-            dst, in: &context)
+            dst,
+            in: &context
+        )
     }
 }
 
@@ -510,7 +664,11 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     // DeleteResolveNode::emitBytecode
-    mutating func emitDeleteResolveBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitDeleteResolveBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .deleteResolve(let delete) = arena[node].kind else {
@@ -530,7 +688,11 @@ extension BytecodeGenerator {
     }
 
     // DeleteBracketNode::emitBytecode
-    mutating func emitDeleteBracketBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitDeleteBracketBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .deleteBracket(let delete) = arena[node].kind else {
@@ -557,7 +719,11 @@ extension BytecodeGenerator {
     }
 
     // DeleteDotNode::emitBytecode
-    mutating func emitDeleteDotBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitDeleteDotBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .deleteDot(let delete) = arena[node].kind else {
@@ -579,11 +745,19 @@ extension BytecodeGenerator {
             return emitThrowReferenceError(data, .deleteSuperProperty, dst, in: &context)
         }
         return emitDeleteById(
-            finalDest, base: r0, property: identifier(delete.identifier, in: &context), in: &context)
+            finalDest,
+            base: r0,
+            property: identifier(delete.identifier, in: &context),
+            in: &context
+        )
     }
 
     // DeleteValueNode::emitBytecode
-    mutating func emitDeleteValueBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitDeleteValueBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .deleteValue(let expr) = arena[node].kind else {
@@ -596,7 +770,11 @@ extension BytecodeGenerator {
     }
 
     // VoidNode::emitBytecode
-    mutating func emitVoidBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitVoidBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .void(let expr) = arena[node].kind else {
@@ -611,7 +789,11 @@ extension BytecodeGenerator {
     }
 
     // TypeOfResolveNode::emitBytecode
-    mutating func emitTypeOfResolveBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitTypeOfResolveBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .typeOfResolve(let typeOf) = arena[node].kind else {
@@ -633,7 +815,12 @@ extension BytecodeGenerator {
         let scope = retainOperand(emitResolveScope(dst, variable, in: &context))
         defer { releaseOperand(scope) }
         let value = emitGetFromScope(
-            newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
+            newTemporary(in: &context),
+            scope: scope,
+            variable,
+            JSC.DoNotThrowIfNotFound,
+            in: &context
+        )
         registers.ref(value)
         defer { registers.deref(value) }
         emitExpressionInfo(divot: newDivot, divotStart: newDivot, divotEnd: data.divotEnd, in: &context)
@@ -645,7 +832,11 @@ extension BytecodeGenerator {
     }
 
     // TypeOfValueNode::emitBytecode
-    mutating func emitTypeOfValueBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitTypeOfValueBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .typeOfValue(let expr) = arena[node].kind else {
@@ -665,7 +856,11 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     // PrefixNode::emitResolve
-    private mutating func emitPrefixResolve(_ node: PrefixNode, _ dst: RegisterID?, in context: inout GeneratorContext)
+    private mutating func emitPrefixResolve(
+        _ node: PrefixNode,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard let resolve = identifierKind(node.expr) else {
@@ -715,15 +910,24 @@ extension BytecodeGenerator {
         _ = emitIncOrDec(value, node.operator, in: &context)
         if !variable.isReadOnly {
             emitPutToScope(
-                scope, variable, value: value, ecmaMode.isStrict() ? JSC.ThrowIfNotFound : JSC.DoNotThrowIfNotFound,
-                .NotInitialization, in: &context)
+                scope,
+                variable,
+                value: value,
+                ecmaMode.isStrict() ? JSC.ThrowIfNotFound : JSC.DoNotThrowIfNotFound,
+                .NotInitialization,
+                in: &context
+            )
             emitProfileType(value, variable, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
         }
         return move(dst, value, in: &context)
     }
 
     // PrefixNode::emitBracket
-    private mutating func emitPrefixBracket(_ node: PrefixNode, _ dst: RegisterID?, in context: inout GeneratorContext)
+    private mutating func emitPrefixBracket(
+        _ node: PrefixNode,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .bracketAccessor(let bracketAccessor) = arena[node.expr].kind else {
@@ -735,8 +939,12 @@ extension BytecodeGenerator {
 
         let base = requireRegister(
             emitNodeForLeftHandSide(
-                baseNode, rightHasAssignments: bracketAccessor.subscriptHasAssignments,
-                rightIsPure: isPure(subscriptNode, in: &context), in: &context))
+                baseNode,
+                rightHasAssignments: bracketAccessor.subscriptHasAssignments,
+                rightIsPure: isPure(subscriptNode, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(base) }
         var property = retainOperand(emitNodeForProperty(subscriptNode, in: &context))
         defer { releaseOperand(property) }
@@ -746,7 +954,8 @@ extension BytecodeGenerator {
             emitRequireObjectCoercible(base, error: .propertyOfUndefinedOrNull, in: &context)
             reassignOperand(
                 &property,
-                emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context))
+                emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context)
+            )
         }
         let propertyRegister = requireRegister(property)
         let propDst = tempDestination(dst, in: &context)
@@ -754,8 +963,11 @@ extension BytecodeGenerator {
         defer { registers.deref(propDst) }
 
         emitExpressionInfo(
-            divot: bracketAccessor.exceptionData.divot, divotStart: bracketAccessor.exceptionData.divotStart,
-            divotEnd: bracketAccessor.exceptionData.divotEnd, in: &context)
+            divot: bracketAccessor.exceptionData.divot,
+            divotStart: bracketAccessor.exceptionData.divotStart,
+            divotEnd: bracketAccessor.exceptionData.divotEnd,
+            in: &context
+        )
         let value: RegisterID
         var thisValue: RegisterID? = nil
         defer { releaseOperand(thisValue) }
@@ -763,7 +975,12 @@ extension BytecodeGenerator {
         if baseIsSuper {
             reassignOperand(&thisValue, ensureThis(in: &context))
             value = emitGetByVal(
-                propDst, base: base, thisValue: requireRegister(thisValue), property: propertyRegister, in: &context)
+                propDst,
+                base: base,
+                thisValue: requireRegister(thisValue),
+                property: propertyRegister,
+                in: &context
+            )
         } else {
             value = emitGetByVal(propDst, base: base, property: propertyRegister, in: &context)
         }
@@ -771,7 +988,12 @@ extension BytecodeGenerator {
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         if baseIsSuper {
             _ = emitPutByVal(
-                base, thisValue: requireRegister(thisValue), property: propertyRegister, value: value, in: &context)
+                base,
+                thisValue: requireRegister(thisValue),
+                property: propertyRegister,
+                value: value,
+                in: &context
+            )
         } else {
             _ = emitPutByVal(base, property: propertyRegister, value: value, in: &context)
         }
@@ -800,8 +1022,11 @@ extension BytecodeGenerator {
         defer { registers.deref(propDst) }
 
         emitExpressionInfo(
-            divot: dotAccessor.exceptionData.divot, divotStart: dotAccessor.exceptionData.divotStart,
-            divotEnd: dotAccessor.exceptionData.divotEnd, in: &context)
+            divot: dotAccessor.exceptionData.divot,
+            divotStart: dotAccessor.exceptionData.divotStart,
+            divotEnd: dotAccessor.exceptionData.divotEnd,
+            in: &context
+        )
         let value: RegisterID
         if dotAccessor.isPrivateMember {
             let privateTraits = getPrivateTraits(ident, in: &context)
@@ -826,7 +1051,11 @@ extension BytecodeGenerator {
                 defer { registers.deref(scope) }
                 // Private names are always captured.
                 let privateBrandSymbol = emitGetPrivateBrand(
-                    newTemporary(in: &context), scope: scope, isStatic: privateTraits.isStatic(), in: &context)
+                    newTemporary(in: &context),
+                    scope: scope,
+                    isStatic: privateTraits.isStatic(),
+                    in: &context
+                )
                 registers.ref(privateBrandSymbol)
                 defer { registers.deref(privateBrandSymbol) }
                 emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: privateTraits.isStatic(), in: &context)
@@ -841,7 +1070,11 @@ extension BytecodeGenerator {
             defer { registers.deref(scope) }
             // Private names are always captured.
             let privateBrandSymbol = emitGetPrivateBrand(
-                newTemporary(in: &context), scope: scope, isStatic: privateTraits.isStatic(), in: &context)
+                newTemporary(in: &context),
+                scope: scope,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
             registers.ref(privateBrandSymbol)
             defer { registers.deref(privateBrandSymbol) }
             emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: privateTraits.isStatic(), in: &context)
@@ -850,8 +1083,16 @@ extension BytecodeGenerator {
             if privateTraits.isGetter() {
                 accessorValue = requireRegister(
                     emitPrivateAccessorCall(
-                        .GetPrivateName, propDst, scope: scope, variable, base: base, argument: nil,
-                        position: position, in: &context))
+                        .GetPrivateName,
+                        propDst,
+                        scope: scope,
+                        variable,
+                        base: base,
+                        argument: nil,
+                        position: position,
+                        in: &context
+                    )
+                )
             } else {
                 emitThrowTypeError(.undefinedPrivateGetter, in: &context)
                 return move(dst, propDst, in: &context)
@@ -862,8 +1103,15 @@ extension BytecodeGenerator {
 
             if privateTraits.isSetter() {
                 _ = emitPrivateAccessorCall(
-                    .SetPrivateName, nil, scope: scope, variable, base: base,
-                    argument: accessorValue, position: position, in: &context)
+                    .SetPrivateName,
+                    nil,
+                    scope: scope,
+                    variable,
+                    base: base,
+                    argument: accessorValue,
+                    position: position,
+                    in: &context
+                )
                 emitProfileType(accessorValue, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
                 return move(dst, propDst, in: &context)
             }
@@ -893,7 +1141,11 @@ extension BytecodeGenerator {
     }
 
     // PrefixNode::emitBytecode
-    mutating func emitPrefixBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitPrefixBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .prefix(let prefix) = arena[node].kind else {
@@ -919,7 +1171,9 @@ extension BytecodeGenerator {
             prefix.operator == .plusPlus
                 ? .prefixIncrementNotReference
                 : .prefixDecrementNotReference,
-            dst, in: &context)
+            dst,
+            in: &context
+        )
     }
 }
 
@@ -927,7 +1181,11 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     // UnaryOpNode::emitBytecode, and UnaryPlusNode::emitBytecode for the plus operation.
-    mutating func emitUnaryOpBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitUnaryOpBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .unaryOp(let unary) = arena[node].kind else {
@@ -959,8 +1217,12 @@ extension BytecodeGenerator {
         defer { registers.deref(src) }
         emitExpressionInfo(divot: position, divotStart: position, divotEnd: position, in: &context)
         return emitUnaryOp(
-            unary.opcodeID, dst: finalDestination(dst, in: &context), src, arena[unary.expr].resultDescriptor,
-            in: &context)
+            unary.opcodeID,
+            dst: finalDestination(dst, in: &context),
+            src,
+            arena[unary.expr].resultDescriptor,
+            in: &context
+        )
     }
 
     // LogicalNotNode::emitBytecodeInConditionContext
@@ -978,8 +1240,12 @@ extension BytecodeGenerator {
 
         // Reverse the true and false targets.
         emitNodeInConditionContext(
-            unary.expr, trueTarget: falseTarget, falseTarget: trueTarget, fallThroughMode: JSC.invert(fallThroughMode),
-            in: &context)
+            unary.expr,
+            trueTarget: falseTarget,
+            falseTarget: trueTarget,
+            fallThroughMode: JSC.invert(fallThroughMode),
+            in: &context
+        )
     }
 }
 
@@ -1110,7 +1376,7 @@ extension BytecodeGenerator {
             // generated the second node, which means it is time to convert the leftmost operand.
             if let leftMost = leftMostAddChildTempRegister {
                 emitToPrimitive(leftMost, leftMost, in: &context)
-                leftMostAddChildTempRegister = nil  // Only do this once.
+                leftMostAddChildTempRegister = nil // Only do this once.
             }
             // Plant a conversion for this node, if necessary.
             if !arena[node].isString {
@@ -1131,8 +1397,11 @@ extension BytecodeGenerator {
         }
 
         return emitStrcat(
-            finalDestination(dst, temporaryRegisters[0], in: &context), temporaryRegisters[0],
-            count: Int32(truncatingIfNeeded: temporaryRegisters.count), in: &context)
+            finalDestination(dst, temporaryRegisters[0], in: &context),
+            temporaryRegisters[0],
+            count: Int32(truncatingIfNeeded: temporaryRegisters.count),
+            in: &context
+        )
     }
 
     // BinaryOpNode::emitBytecodeInConditionContext
@@ -1155,15 +1424,28 @@ extension BytecodeGenerator {
         switch branchCondition {
         case .indeterminate:
             emitExpressionBytecodeInConditionContext(
-                node, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode, in: &context)
+                node,
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .true:
             emitNodeInConditionContext(
-                requireExpression(branchExpression), trueTarget: trueTarget, falseTarget: falseTarget,
-                fallThroughMode: fallThroughMode, in: &context)
+                requireExpression(branchExpression),
+                trueTarget: trueTarget,
+                falseTarget: falseTarget,
+                fallThroughMode: fallThroughMode,
+                in: &context
+            )
         case .false:
             emitNodeInConditionContext(
-                requireExpression(branchExpression), trueTarget: falseTarget, falseTarget: trueTarget,
-                fallThroughMode: JSC.invert(fallThroughMode), in: &context)
+                requireExpression(branchExpression),
+                trueTarget: falseTarget,
+                falseTarget: trueTarget,
+                fallThroughMode: JSC.invert(fallThroughMode),
+                in: &context
+            )
         }
     }
 
@@ -1200,7 +1482,7 @@ extension BytecodeGenerator {
         if expressionType.definitelyIsBoolean() && constant.isBoolean {
             return true
         } else if expressionType.definitelyIsBoolean(), let value = constant.int32, value == 0 || value == 1 {
-            return opcodeID == .eq || opcodeID == .neq  // Strict equality is false in the case of type mismatch.
+            return opcodeID == .eq || opcodeID == .neq // Strict equality is false in the case of type mismatch.
         } else if expressionType.isInt32(), constant.int32 == 0 {
             return true
         }
@@ -1209,7 +1491,10 @@ extension BytecodeGenerator {
     }
 
     // BinaryOpNode::tryFoldToBranch
-    private mutating func tryFoldToBranch(_ binary: BinaryOpNode, in context: inout GeneratorContext)
+    private mutating func tryFoldToBranch(
+        _ binary: BinaryOpNode,
+        in context: inout GeneratorContext
+    )
         -> (FoldedBranch, ExprID?)
     {
         let constant: ExprID
@@ -1241,7 +1526,11 @@ extension BytecodeGenerator {
     }
 
     // BinaryOpNode::emitBytecode
-    mutating func emitBinaryOpBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitBinaryOpBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .binaryOp(let binary) = arena[node].kind else {
@@ -1287,8 +1576,12 @@ extension BytecodeGenerator {
                 }
                 var src1 = requireRegister(
                     emitNodeForLeftHandSide(
-                        left, rightHasAssignments: binary.rightHasAssignments, rightIsPure: isPure(right, in: &context),
-                        in: &context))
+                        left,
+                        rightHasAssignments: binary.rightHasAssignments,
+                        rightIsPure: isPure(right, in: &context),
+                        in: &context
+                    )
+                )
                 var src2 = requireRegister(retainOperand(emitNode(right, in: &context)))
                 defer {
                     registers.deref(src1)
@@ -1317,7 +1610,13 @@ extension BytecodeGenerator {
                     operandTypes = JSC.OperandTypes(arena[right].resultDescriptor, arena[left].resultDescriptor)
                 }
                 return emitBinaryOp(
-                    resultOp, dst: finalDestination(dst, src1, in: &context), src1, src2, operandTypes, in: &context)
+                    resultOp,
+                    dst: finalDestination(dst, src1, in: &context),
+                    src1,
+                    src2,
+                    operandTypes,
+                    in: &context
+                )
             }
         }
 
@@ -1330,7 +1629,8 @@ extension BytecodeGenerator {
         if opcodeID == .neq {
             if arena[binary.lhs].isNull || arena[binary.rhs].isNull {
                 let src = requireRegister(
-                    retainOperand(emitNode(arena[binary.lhs].isNull ? binary.rhs : binary.lhs, in: &context)))
+                    retainOperand(emitNode(arena[binary.lhs].isNull ? binary.rhs : binary.lhs, in: &context))
+                )
                 defer { registers.deref(src) }
                 return emitUnaryOp(.neqNull, dst: finalDestination(dst, src, in: &context), src, in: &context)
             }
@@ -1346,8 +1646,12 @@ extension BytecodeGenerator {
 
         let src1 = requireRegister(
             emitNodeForLeftHandSide(
-                left, rightHasAssignments: binary.rightHasAssignments, rightIsPure: isPure(right, in: &context),
-                in: &context))
+                left,
+                rightHasAssignments: binary.rightHasAssignments,
+                rightIsPure: isPure(right, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(src1) }
         let wasTypeof = lastOpcodeID == .typeof
         let src2 = requireRegister(retainOperand(emitNode(right, in: &context)))
@@ -1358,13 +1662,22 @@ extension BytecodeGenerator {
             registers.ref(tmp)
             defer { registers.deref(tmp) }
             _ = emitEqualityOp(
-                opcodeID == .neq ? .eq : .stricteq, dst: finalDestination(tmp, src1, in: &context), src1, src2,
-                in: &context)
+                opcodeID == .neq ? .eq : .stricteq,
+                dst: finalDestination(tmp, src1, in: &context),
+                src1,
+                src2,
+                in: &context
+            )
             return emitUnaryOp(.not, dst: finalDestination(dst, tmp, in: &context), tmp, in: &context)
         }
         let result = emitBinaryOp(
-            opcodeID, dst: finalDestination(dst, src1, in: &context), src1, src2,
-            JSC.OperandTypes(arena[left].resultDescriptor, arena[right].resultDescriptor), in: &context)
+            opcodeID,
+            dst: finalDestination(dst, src1, in: &context),
+            src1,
+            src2,
+            JSC.OperandTypes(arena[left].resultDescriptor, arena[right].resultDescriptor),
+            in: &context
+        )
         if binary.shouldToUnsignedResult {
             if opcodeID == .urshift && dst != ignoredResult {
                 return emitUnaryOp(.unsigned, dst: result, result, in: &context)
@@ -1374,12 +1687,17 @@ extension BytecodeGenerator {
     }
 
     // EqualNode::emitBytecode
-    private mutating func emitEqualBytecode(_ binary: BinaryOpNode, _ dst: RegisterID?, in context: inout GeneratorContext)
+    private mutating func emitEqualBytecode(
+        _ binary: BinaryOpNode,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         if arena[binary.lhs].isNull || arena[binary.rhs].isNull {
             let src = requireRegister(
-                retainOperand(emitNode(arena[binary.lhs].isNull ? binary.rhs : binary.lhs, in: &context)))
+                retainOperand(emitNode(arena[binary.lhs].isNull ? binary.rhs : binary.lhs, in: &context))
+            )
             defer { registers.deref(src) }
             return emitUnaryOp(.eqNull, dst: finalDestination(dst, src, in: &context), src, in: &context)
         }
@@ -1392,8 +1710,12 @@ extension BytecodeGenerator {
 
         let src1 = requireRegister(
             emitNodeForLeftHandSide(
-                left, rightHasAssignments: binary.rightHasAssignments, rightIsPure: isPure(binary.rhs, in: &context),
-                in: &context))
+                left,
+                rightHasAssignments: binary.rightHasAssignments,
+                rightIsPure: isPure(binary.rhs, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(src1) }
         let src2 = requireRegister(retainOperand(emitNode(right, in: &context)))
         defer { registers.deref(src2) }
@@ -1414,8 +1736,12 @@ extension BytecodeGenerator {
 
         let src1 = requireRegister(
             emitNodeForLeftHandSide(
-                left, rightHasAssignments: binary.rightHasAssignments, rightIsPure: isPure(binary.rhs, in: &context),
-                in: &context))
+                left,
+                rightHasAssignments: binary.rightHasAssignments,
+                rightIsPure: isPure(binary.rhs, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(src1) }
         let src2 = requireRegister(retainOperand(emitNode(right, in: &context)))
         defer { registers.deref(src2) }
@@ -1423,7 +1749,11 @@ extension BytecodeGenerator {
     }
 
     // InstanceOfNode::emitBytecode
-    mutating func emitInstanceOfBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitInstanceOfBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .instanceOf(let instanceOf) = arena[node].kind else {
@@ -1433,8 +1763,12 @@ extension BytecodeGenerator {
         let data = instanceOf.exceptionData
         let value = requireRegister(
             emitNodeForLeftHandSide(
-                binary.lhs, rightHasAssignments: binary.rightHasAssignments,
-                rightIsPure: isPure(binary.rhs, in: &context), in: &context))
+                binary.lhs,
+                rightHasAssignments: binary.rightHasAssignments,
+                rightIsPure: isPure(binary.rhs, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(value) }
         let dstReg = finalDestination(dst, value, in: &context)
         registers.ref(dstReg)
@@ -1446,8 +1780,12 @@ extension BytecodeGenerator {
         defer { registers.deref(hasInstanceOrPrototype) }
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         return emitInstanceof(
-            dstReg, value: value, constructor: constructor, hasInstanceOrPrototype: hasInstanceOrPrototype,
-            in: &context)
+            dstReg,
+            value: value,
+            constructor: constructor,
+            hasInstanceOrPrototype: hasInstanceOrPrototype,
+            in: &context
+        )
     }
 
     // InNode::emitBytecode
@@ -1470,7 +1808,11 @@ extension BytecodeGenerator {
                 registers.ref(privateName)
                 defer { registers.deref(privateName) }
                 return emitHasPrivateName(
-                    finalDestination(dst, base, in: &context), base: base, property: privateName, in: &context)
+                    finalDestination(dst, base, in: &context),
+                    base: base,
+                    property: privateName,
+                    in: &context
+                )
             }
 
             assert(privateTraits.isPrivateMethodOrAccessor())
@@ -1478,12 +1820,20 @@ extension BytecodeGenerator {
             defer { registers.deref(scope) }
             // Private names are always captured.
             let privateBrand = emitGetPrivateBrand(
-                newTemporary(in: &context), scope: scope, isStatic: privateTraits.isStatic(), in: &context)
+                newTemporary(in: &context),
+                scope: scope,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
             registers.ref(privateBrand)
             defer { registers.deref(privateBrand) }
             return emitHasPrivateBrand(
-                finalDestination(dst, base, in: &context), base: base, brand: privateBrand,
-                isStatic: privateTraits.isStatic(), in: &context)
+                finalDestination(dst, base, in: &context),
+                base: base,
+                brand: privateBrand,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
         }
 
         if nonIndexStringElement(binary.lhs, in: &context) != nil, case .string(let value) = arena[binary.lhs].kind {
@@ -1491,14 +1841,21 @@ extension BytecodeGenerator {
             defer { registers.deref(base) }
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
             return emitInById(
-                finalDestination(dst, base, in: &context), base: base, property: identifier(value, in: &context),
-                in: &context)
+                finalDestination(dst, base, in: &context),
+                base: base,
+                property: identifier(value, in: &context),
+                in: &context
+            )
         }
 
         let key = requireRegister(
             emitNodeForLeftHandSide(
-                binary.lhs, rightHasAssignments: binary.rightHasAssignments,
-                rightIsPure: isPure(binary.rhs, in: &context), in: &context))
+                binary.lhs,
+                rightHasAssignments: binary.rightHasAssignments,
+                rightIsPure: isPure(binary.rhs, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(key) }
         let base = requireRegister(retainOperand(emitNode(binary.rhs, in: &context)))
         defer { registers.deref(base) }
@@ -1511,7 +1868,11 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     // LogicalOpNode::emitBytecode
-    mutating func emitLogicalOpBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitLogicalOpBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .logicalOp(let logical) = arena[node].kind else {
@@ -1524,12 +1885,20 @@ extension BytecodeGenerator {
             defer { sink.labels.deref(afterExpr2) }
             if logical.operator == .and {
                 emitNodeInConditionContext(
-                    logical.expr1, trueTarget: afterExpr1, falseTarget: afterExpr2,
-                    fallThroughMode: JSC.FallThroughMeansTrue, in: &context)
+                    logical.expr1,
+                    trueTarget: afterExpr1,
+                    falseTarget: afterExpr2,
+                    fallThroughMode: JSC.FallThroughMeansTrue,
+                    in: &context
+                )
             } else {
                 emitNodeInConditionContext(
-                    logical.expr1, trueTarget: afterExpr2, falseTarget: afterExpr1,
-                    fallThroughMode: JSC.FallThroughMeansFalse, in: &context)
+                    logical.expr1,
+                    trueTarget: afterExpr2,
+                    falseTarget: afterExpr1,
+                    fallThroughMode: JSC.FallThroughMeansFalse,
+                    in: &context
+                )
             }
             emitLabel(afterExpr1, in: &context)
 
@@ -1573,22 +1942,38 @@ extension BytecodeGenerator {
         defer { sink.labels.deref(afterExpr1) }
         if logical.operator == .and {
             emitNodeInConditionContext(
-                logical.expr1, trueTarget: afterExpr1, falseTarget: falseTarget,
-                fallThroughMode: JSC.FallThroughMeansTrue, in: &context)
+                logical.expr1,
+                trueTarget: afterExpr1,
+                falseTarget: falseTarget,
+                fallThroughMode: JSC.FallThroughMeansTrue,
+                in: &context
+            )
         } else {
             emitNodeInConditionContext(
-                logical.expr1, trueTarget: trueTarget, falseTarget: afterExpr1,
-                fallThroughMode: JSC.FallThroughMeansFalse, in: &context)
+                logical.expr1,
+                trueTarget: trueTarget,
+                falseTarget: afterExpr1,
+                fallThroughMode: JSC.FallThroughMeansFalse,
+                in: &context
+            )
         }
         emitLabel(afterExpr1, in: &context)
 
         emitNodeInConditionContext(
-            logical.expr2, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-            in: &context)
+            logical.expr2,
+            trueTarget: trueTarget,
+            falseTarget: falseTarget,
+            fallThroughMode: fallThroughMode,
+            in: &context
+        )
     }
 
     // CoalesceNode::emitBytecode
-    mutating func emitCoalesceBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitCoalesceBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .coalesce(let coalesce) = arena[node].kind else {
@@ -1651,12 +2036,20 @@ extension BytecodeGenerator {
 
         emitLabel(nullishTarget, in: &context)
         emitNodeInConditionContext(
-            coalesce.expr2, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-            in: &context)
+            coalesce.expr2,
+            trueTarget: trueTarget,
+            falseTarget: falseTarget,
+            fallThroughMode: fallThroughMode,
+            in: &context
+        )
     }
 
     // ConditionalNode::emitBytecode
-    mutating func emitConditionalBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitConditionalBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .conditional(let conditional) = arena[node].kind else {
@@ -1673,8 +2066,12 @@ extension BytecodeGenerator {
         let beforeThen = newLabel()
         defer { sink.labels.deref(beforeThen) }
         emitNodeInConditionContext(
-            conditional.logical, trueTarget: beforeThen, falseTarget: beforeElse,
-            fallThroughMode: JSC.FallThroughMeansTrue, in: &context)
+            conditional.logical,
+            trueTarget: beforeThen,
+            falseTarget: beforeElse,
+            fallThroughMode: JSC.FallThroughMeansTrue,
+            in: &context
+        )
         emitLabel(beforeThen, in: &context)
 
         emitProfileControlFlow(Int32(truncatingIfNeeded: arena[conditional.expr1].startOffset), in: &context)
@@ -1714,25 +2111,41 @@ extension BytecodeGenerator {
         defer { sink.labels.deref(end) }
 
         emitNodeInConditionContext(
-            conditional.logical, trueTarget: beforeThen, falseTarget: beforeElse,
-            fallThroughMode: JSC.FallThroughMeansTrue, in: &context)
+            conditional.logical,
+            trueTarget: beforeThen,
+            falseTarget: beforeElse,
+            fallThroughMode: JSC.FallThroughMeansTrue,
+            in: &context
+        )
         emitLabel(beforeThen, in: &context)
 
         emitNodeInConditionContext(
-            conditional.expr1, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-            in: &context)
+            conditional.expr1,
+            trueTarget: trueTarget,
+            falseTarget: falseTarget,
+            fallThroughMode: fallThroughMode,
+            in: &context
+        )
         emitJump(end, in: &context)
 
         emitLabel(beforeElse, in: &context)
         emitNodeInConditionContext(
-            conditional.expr2, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-            in: &context)
+            conditional.expr2,
+            trueTarget: trueTarget,
+            falseTarget: falseTarget,
+            fallThroughMode: fallThroughMode,
+            in: &context
+        )
 
         emitLabel(end, in: &context)
     }
 
     // CommaNode::emitBytecode
-    mutating func emitCommaBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitCommaBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .comma(var comma) = arena[node].kind else {
@@ -1770,8 +2183,12 @@ extension BytecodeGenerator {
             comma = nextComma
         }
         emitNodeInConditionContext(
-            comma.expr, trueTarget: trueTarget, falseTarget: falseTarget, fallThroughMode: fallThroughMode,
-            in: &context)
+            comma.expr,
+            trueTarget: trueTarget,
+            falseTarget: falseTarget,
+            fallThroughMode: fallThroughMode,
+            in: &context
+        )
     }
 }
 
@@ -1815,7 +2232,12 @@ extension BytecodeGenerator {
         case .plusEq:
             if let add = isStringAdd(right) {
                 let result = emitStrcat(
-                    add, dst, lhs: src1, emitExpressionInfoForMe: emitExpressionInfoForMe, in: &context)
+                    add,
+                    dst,
+                    lhs: src1,
+                    emitExpressionInfoForMe: emitExpressionInfoForMe,
+                    in: &context
+                )
                 if let variable = emitReadOnlyExceptionIfNeededForMe {
                     _ = emitReadOnlyExceptionIfNeeded(variable, in: &context)
                 }
@@ -1893,28 +2315,47 @@ extension BytecodeGenerator {
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
             if variable.isReadOnly {
                 let result = emitReadModifyAssignment(
-                    finalDestination(dst, in: &context), local, right, readModify.operator, readModifyTypes(right),
-                    emitReadOnlyExceptionIfNeededForMe: variable, in: &context)
+                    finalDestination(dst, in: &context),
+                    local,
+                    right,
+                    readModify.operator,
+                    readModifyTypes(right),
+                    emitReadOnlyExceptionIfNeededForMe: variable,
+                    in: &context
+                )
                 emitProfileType(result, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
                 return result
             }
 
             if leftHandSideNeedsCopy(
-                rightHasAssignments: readModify.rightHasAssignments, rightIsPure: isPure(right, in: &context))
-            {
+                rightHasAssignments: readModify.rightHasAssignments,
+                rightIsPure: isPure(right, in: &context)
+            ) {
                 let result = newTemporary(in: &context)
                 registers.ref(result)
                 defer { registers.deref(result) }
                 move(result, local, in: &context)
                 _ = emitReadModifyAssignment(
-                    result, result, right, readModify.operator, readModifyTypes(right), in: &context)
+                    result,
+                    result,
+                    right,
+                    readModify.operator,
+                    readModifyTypes(right),
+                    in: &context
+                )
                 move(local, result, in: &context)
                 emitProfileType(local, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
                 return move(dst, result, in: &context)
             }
 
             let result = emitReadModifyAssignment(
-                local, local, right, readModify.operator, readModifyTypes(right), in: &context)
+                local,
+                local,
+                right,
+                readModify.operator,
+                readModifyTypes(right),
+                in: &context
+            )
             emitProfileType(result, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
             return move(dst, result, in: &context)
         }
@@ -1927,9 +2368,15 @@ extension BytecodeGenerator {
         defer { registers.deref(value) }
         emitTDZCheckIfNecessary(variable, value, nil, in: &context)
         let result = emitReadModifyAssignment(
-            finalDestination(dst, value, in: &context), value, right, readModify.operator, readModifyTypes(right),
-            emitExpressionInfoForMe: data, emitReadOnlyExceptionIfNeededForMe: variable.isReadOnly ? variable : nil,
-            in: &context)
+            finalDestination(dst, value, in: &context),
+            value,
+            right,
+            readModify.operator,
+            readModifyTypes(right),
+            emitExpressionInfoForMe: data,
+            emitReadOnlyExceptionIfNeededForMe: variable.isReadOnly ? variable : nil,
+            in: &context
+        )
         registers.ref(result)
         defer { registers.deref(result) }
         var returnResult = result
@@ -1993,7 +2440,7 @@ extension BytecodeGenerator {
                 defer { sink.labels.deref(afterAssignment) }
                 emitShortCircuitAssignment(result, readModify.operator, afterAssignment, in: &context)
 
-                emitNode(result, right, in: &context)  // Execute side effects first.
+                emitNode(result, right, in: &context) // Execute side effects first.
                 let threwException = emitReadOnlyExceptionIfNeeded(variable, in: &context)
 
                 if !threwException {
@@ -2005,8 +2452,9 @@ extension BytecodeGenerator {
             }
 
             if leftHandSideNeedsCopy(
-                rightHasAssignments: readModify.rightHasAssignments, rightIsPure: isPure(right, in: &context))
-            {
+                rightHasAssignments: readModify.rightHasAssignments,
+                rightIsPure: isPure(right, in: &context)
+            ) {
                 let result = tempDestination(dst, in: &context)
                 registers.ref(result)
                 defer { registers.deref(result) }
@@ -2054,7 +2502,7 @@ extension BytecodeGenerator {
         defer { sink.labels.deref(afterAssignment) }
         emitShortCircuitAssignment(uncheckedResult, readModify.operator, afterAssignment, in: &context)
 
-        emitNode(uncheckedResult, right, in: &context)  // Execute side effects first.
+        emitNode(uncheckedResult, right, in: &context) // Execute side effects first.
 
         let threwException = isReadOnly && emitReadOnlyExceptionIfNeeded(variable, in: &context)
 
@@ -2072,7 +2520,11 @@ extension BytecodeGenerator {
     }
 
     // AssignResolveNode::emitBytecode
-    mutating func emitAssignResolveBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitAssignResolveBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .assignResolve(let assign) = arena[node].kind else {
@@ -2090,7 +2542,7 @@ extension BytecodeGenerator {
             let result: RegisterID?
 
             if isReadOnly {
-                result = emitNode(dst, assign.right, in: &context)  // Execute side effects first.
+                result = emitNode(dst, assign.right, in: &context) // Execute side effects first.
 
                 if assignmentContext == .assignmentExpression {
                     emitExpressionInfo(divot: newDivot, divotStart: data.divotStart, divotEnd: newDivot, in: &context)
@@ -2105,7 +2557,7 @@ extension BytecodeGenerator {
                 let tempDst = tempDestination(dst, in: &context)
                 registers.ref(tempDst)
                 defer { registers.deref(tempDst) }
-                emitNode(tempDst, assign.right, in: &context)  // Execute side effects first.
+                emitNode(tempDst, assign.right, in: &context) // Execute side effects first.
 
                 if assignmentContext == .assignmentExpression {
                     emitExpressionInfo(divot: newDivot, divotStart: data.divotStart, divotEnd: newDivot, in: &context)
@@ -2123,8 +2575,11 @@ extension BytecodeGenerator {
 
             if assignmentContext.isUsingOrAwaitUsing {
                 emitPrepareDisposable(
-                    local, divot: data.divotStart, isAsync: assignmentContext == .awaitUsingDeclarationStatement,
-                    in: &context)
+                    local,
+                    divot: data.divotStart,
+                    isAsync: assignmentContext == .awaitUsingDeclarationStatement,
+                    in: &context
+                )
             }
 
             if assignmentContext != .assignmentExpression {
@@ -2143,7 +2598,7 @@ extension BytecodeGenerator {
             emitTDZCheckIfNecessary(variable, nil, scope, in: &context)
         }
         let destination = dst == ignoredResult ? nil : dst
-        let result = requireRegister(retainOperand(emitNode(destination, assign.right, in: &context)))  // Execute side effects first.
+        let result = requireRegister(retainOperand(emitNode(destination, assign.right, in: &context))) // Execute side effects first.
         defer { registers.deref(result) }
         emitExpressionInfo(divot: newDivot, divotStart: data.divotStart, divotEnd: newDivot, in: &context)
         if isReadOnly {
@@ -2155,15 +2610,23 @@ extension BytecodeGenerator {
         var returnResult = result
         if !isReadOnly {
             returnResult = emitPutToScope(
-                scope, variable, value: result, resolveModeForPut, initializationMode(for: assignmentContext),
-                in: &context)
+                scope,
+                variable,
+                value: result,
+                resolveModeForPut,
+                initializationMode(for: assignmentContext),
+                in: &context
+            )
             emitProfileType(result, variable, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
         }
 
         if assignmentContext.isUsingOrAwaitUsing {
             emitPrepareDisposable(
-                result, divot: data.divotStart, isAsync: assignmentContext == .awaitUsingDeclarationStatement,
-                in: &context)
+                result,
+                divot: data.divotStart,
+                isAsync: assignmentContext == .awaitUsingDeclarationStatement,
+                in: &context
+            )
         }
 
         if assignmentContext != .assignmentExpression {
@@ -2173,7 +2636,11 @@ extension BytecodeGenerator {
     }
 
     // AssignDotNode::emitBytecode
-    mutating func emitAssignDotBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitAssignDotBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .assignDot(let assign) = arena[node].kind else {
@@ -2182,8 +2649,12 @@ extension BytecodeGenerator {
         let data = assign.exceptionData
         let base = requireRegister(
             emitNodeForLeftHandSide(
-                assign.base, rightHasAssignments: assign.rightHasAssignments,
-                rightIsPure: isPure(assign.right, in: &context), in: &context))
+                assign.base,
+                rightHasAssignments: assign.rightHasAssignments,
+                rightIsPure: isPure(assign.right, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(base) }
         let value = retainOperand(destinationForAssignResult(dst, in: &context))
         defer { releaseOperand(value) }
@@ -2200,7 +2671,11 @@ extension BytecodeGenerator {
     }
 
     // ReadModifyDotNode::emitBytecode
-    mutating func emitReadModifyDotBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitReadModifyDotBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .readModifyDot(let readModify) = arena[node].kind else {
@@ -2209,26 +2684,51 @@ extension BytecodeGenerator {
         let data = readModify.exceptionData
         let base = requireRegister(
             emitNodeForLeftHandSide(
-                readModify.base, rightHasAssignments: readModify.rightHasAssignments,
-                rightIsPure: isPure(readModify.right, in: &context), in: &context))
+                readModify.base,
+                rightHasAssignments: readModify.rightHasAssignments,
+                rightIsPure: isPure(readModify.right, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(base) }
 
         emitExpressionInfo(
-            divot: data.subexpressionDivot, divotStart: data.subexpressionStart, divotEnd: data.subexpressionEnd,
-            in: &context)
+            divot: data.subexpressionDivot,
+            divotStart: data.subexpressionStart,
+            divotEnd: data.subexpressionEnd,
+            in: &context
+        )
         var thisValue: RegisterID? = nil
         defer { releaseOperand(thisValue) }
         let value = emitGetPropertyValue(
-            readModify, at: arena[node].position, tempDestination(dst, in: &context), base: base, thisValue: &thisValue, in: &context)
+            readModify,
+            at: arena[node].position,
+            tempDestination(dst, in: &context),
+            base: base,
+            thisValue: &thisValue,
+            in: &context
+        )
         registers.ref(value)
         defer { registers.deref(value) }
 
         let updatedValue = emitReadModifyAssignment(
-            finalDestination(dst, value, in: &context), value, readModify.right, readModify.operator,
-            readModifyTypes(readModify.right), in: &context)
+            finalDestination(dst, value, in: &context),
+            value,
+            readModify.right,
+            readModify.operator,
+            readModifyTypes(readModify.right),
+            in: &context
+        )
 
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-        let ret = emitPutProperty(readModify, at: arena[node].position, base: base, value: updatedValue, thisValue: &thisValue, in: &context)
+        let ret = emitPutProperty(
+            readModify,
+            at: arena[node].position,
+            base: base,
+            value: updatedValue,
+            thisValue: &thisValue,
+            in: &context
+        )
         registers.ref(ret)
         defer { registers.deref(ret) }
         emitProfileType(updatedValue, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
@@ -2247,8 +2747,12 @@ extension BytecodeGenerator {
         let data = readModify.exceptionData
         let base = requireRegister(
             emitNodeForLeftHandSide(
-                readModify.base, rightHasAssignments: readModify.rightHasAssignments,
-                rightIsPure: isPure(readModify.right, in: &context), in: &context))
+                readModify.base,
+                rightHasAssignments: readModify.rightHasAssignments,
+                rightIsPure: isPure(readModify.right, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(base) }
         var thisValue: RegisterID? = nil
         defer { releaseOperand(thisValue) }
@@ -2258,8 +2762,11 @@ extension BytecodeGenerator {
         defer { registers.deref(result) }
 
         emitExpressionInfo(
-            divot: data.subexpressionDivot, divotStart: data.subexpressionStart, divotEnd: data.subexpressionEnd,
-            in: &context)
+            divot: data.subexpressionDivot,
+            divotStart: data.subexpressionStart,
+            divotEnd: data.subexpressionEnd,
+            in: &context
+        )
         _ = emitGetPropertyValue(readModify, at: arena[node].position, result, base: base, thisValue: &thisValue, in: &context)
         let afterAssignment = newLabel()
         defer { sink.labels.deref(afterAssignment) }
@@ -2275,7 +2782,11 @@ extension BytecodeGenerator {
     }
 
     // AssignErrorNode::emitBytecode
-    mutating func emitAssignErrorBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitAssignErrorBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .assignError(let assign) = arena[node].kind else {
@@ -2296,20 +2807,29 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         var property = emitNodeForLeftHandSideForProperty(
-            subscriptNode, rightHasAssignments: rightHasAssignments, rightIsPure: isPure(right, in: &context),
-            in: &context)
+            subscriptNode,
+            rightHasAssignments: rightHasAssignments,
+            rightIsPure: isPure(right, in: &context),
+            in: &context
+        )
         if !arena[subscriptNode].isNumber && !arena[subscriptNode].isString {
             // Never double-evaluate the subscript expression;
             // don't even evaluate it once if the base isn't subscriptable.
             emitRequireObjectCoercible(base, error: .propertyOfUndefinedOrNull, in: &context)
             reassignOperand(
-                &property, emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context))
+                &property,
+                emitToPropertyKeyOrNumber(newTemporary(in: &context), requireRegister(property), in: &context)
+            )
         }
         return property
     }
 
     // AssignBracketNode::emitBytecode
-    mutating func emitAssignBracketBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitAssignBracketBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .assignBracket(let assign) = arena[node].kind else {
@@ -2326,14 +2846,21 @@ extension BytecodeGenerator {
         let data = assign.exceptionData
         let base = requireRegister(
             emitNodeForLeftHandSide(
-                assign.base, rightHasAssignments: assign.subscriptHasAssignments || assign.rightHasAssignments,
+                assign.base,
+                rightHasAssignments: assign.subscriptHasAssignments || assign.rightHasAssignments,
                 rightIsPure: isPure(assign.subscript, in: &context) && isPure(assign.right, in: &context),
-                in: &context))
+                in: &context
+            )
+        )
         defer { registers.deref(base) }
         let property = requireRegister(
             emitNodeForLeftHandSideForProperty(
-                assign.subscript, rightHasAssignments: assign.rightHasAssignments,
-                rightIsPure: isPure(assign.right, in: &context), in: &context))
+                assign.subscript,
+                rightHasAssignments: assign.rightHasAssignments,
+                rightIsPure: isPure(assign.right, in: &context),
+                in: &context
+            )
+        )
         defer { registers.deref(property) }
         let value = retainOperand(destinationForAssignResult(dst, in: &context))
         defer { releaseOperand(value) }
@@ -2374,7 +2901,11 @@ extension BytecodeGenerator {
     }
 
     // ReadModifyBracketNode::emitBytecode
-    mutating func emitReadModifyBracketBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext)
+    mutating func emitReadModifyBracketBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    )
         -> RegisterID?
     {
         guard case .readModifyBracket(let readModify) = arena[node].kind else {
@@ -2383,40 +2914,65 @@ extension BytecodeGenerator {
         let data = readModify.exceptionData
         let base = requireRegister(
             emitNodeForLeftHandSide(
-                readModify.base, rightHasAssignments: readModify.subscriptHasAssignments || readModify.rightHasAssignments,
+                readModify.base,
+                rightHasAssignments: readModify.subscriptHasAssignments || readModify.rightHasAssignments,
                 rightIsPure: isPure(readModify.subscript, in: &context) && isPure(readModify.right, in: &context),
-                in: &context))
+                in: &context
+            )
+        )
         defer { registers.deref(base) }
         let property = requireRegister(
             emitBracketSubscript(
-                readModify.subscript, base: base, rightHasAssignments: readModify.rightHasAssignments,
-                right: readModify.right, in: &context))
+                readModify.subscript,
+                base: base,
+                rightHasAssignments: readModify.rightHasAssignments,
+                right: readModify.right,
+                in: &context
+            )
+        )
         defer { registers.deref(property) }
 
         emitExpressionInfo(
-            divot: data.subexpressionDivot, divotStart: data.subexpressionStart, divotEnd: data.subexpressionEnd,
-            in: &context)
+            divot: data.subexpressionDivot,
+            divotStart: data.subexpressionStart,
+            divotEnd: data.subexpressionEnd,
+            in: &context
+        )
         var thisValue: RegisterID? = nil
         defer { releaseOperand(thisValue) }
         let value: RegisterID
         if arena[readModify.base].isSuperNode {
             reassignOperand(&thisValue, ensureThis(in: &context))
             value = emitGetByVal(
-                tempDestination(dst, in: &context), base: base, thisValue: requireRegister(thisValue),
-                property: property, in: &context)
+                tempDestination(dst, in: &context),
+                base: base,
+                thisValue: requireRegister(thisValue),
+                property: property,
+                in: &context
+            )
         } else {
             value = emitGetByVal(tempDestination(dst, in: &context), base: base, property: property, in: &context)
         }
         registers.ref(value)
         defer { registers.deref(value) }
         let updatedValue = emitReadModifyAssignment(
-            finalDestination(dst, value, in: &context), value, readModify.right, readModify.operator,
-            readModifyTypes(readModify.right), in: &context)
+            finalDestination(dst, value, in: &context),
+            value,
+            readModify.right,
+            readModify.operator,
+            readModifyTypes(readModify.right),
+            in: &context
+        )
 
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         if arena[readModify.base].isSuperNode {
             _ = emitPutByVal(
-                base, thisValue: requireRegister(thisValue), property: property, value: updatedValue, in: &context)
+                base,
+                thisValue: requireRegister(thisValue),
+                property: property,
+                value: updatedValue,
+                in: &context
+            )
         } else {
             _ = emitPutByVal(base, property: property, value: updatedValue, in: &context)
         }
@@ -2437,14 +2993,22 @@ extension BytecodeGenerator {
         let data = readModify.exceptionData
         let base = requireRegister(
             emitNodeForLeftHandSide(
-                readModify.base, rightHasAssignments: readModify.subscriptHasAssignments || readModify.rightHasAssignments,
+                readModify.base,
+                rightHasAssignments: readModify.subscriptHasAssignments || readModify.rightHasAssignments,
                 rightIsPure: isPure(readModify.subscript, in: &context) && isPure(readModify.right, in: &context),
-                in: &context))
+                in: &context
+            )
+        )
         defer { registers.deref(base) }
         let property = requireRegister(
             emitBracketSubscript(
-                readModify.subscript, base: base, rightHasAssignments: readModify.rightHasAssignments,
-                right: readModify.right, in: &context))
+                readModify.subscript,
+                base: base,
+                rightHasAssignments: readModify.rightHasAssignments,
+                right: readModify.right,
+                in: &context
+            )
+        )
         defer { registers.deref(property) }
 
         var thisValue: RegisterID? = nil
@@ -2454,8 +3018,11 @@ extension BytecodeGenerator {
         defer { registers.deref(result) }
 
         emitExpressionInfo(
-            divot: data.subexpressionDivot, divotStart: data.subexpressionStart, divotEnd: data.subexpressionEnd,
-            in: &context)
+            divot: data.subexpressionDivot,
+            divotStart: data.subexpressionStart,
+            divotEnd: data.subexpressionEnd,
+            in: &context
+        )
         if arena[readModify.base].isSuperNode {
             reassignOperand(&thisValue, ensureThis(in: &context))
             _ = emitGetByVal(result, base: base, thisValue: requireRegister(thisValue), property: property, in: &context)

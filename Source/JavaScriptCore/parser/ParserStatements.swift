@@ -105,7 +105,10 @@ extension Parser {
         return sourceElements
     }
 
-    mutating func parseModuleSourceElements<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.SourceElements {
+    mutating func parseModuleSourceElements<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.SourceElements {
         let sourceElements = context.createSourceElements(&facade)
         var syntaxChecker = SyntaxChecker()
 
@@ -1440,7 +1443,8 @@ extension Parser {
         return statement
     }
 
-    mutating func parseExpressionStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseExpressionStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement
+    {
         switch token.type {
         // https://tc39.es/ecma262/#sec-expression-statement
         // Despite the spec's requirement to fail from FUNCTION token here, Annex B.3.1 permits a labelled

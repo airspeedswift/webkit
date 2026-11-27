@@ -90,11 +90,17 @@ struct ScopeNode {
     var kind: Kind
 
     init(
-        start: JSC.JSTokenLocation, end: JSC.JSTokenLocation, source: JSC.JSParseExtent,
-        statements: SourceElementsID?, varDeclarations: VariableEnvironmentHandle,
-        functionStack: FunctionStackRange, lexicalVariables: VariableEnvironmentHandle,
-        features: JSC.CodeFeatures, lexicallyScopedFeatures: JSC.LexicallyScopedFeatures,
-        innerArrowFunctionCodeFeatures: JSC.InnerArrowFunctionCodeFeatures, kind: Kind
+        start: JSC.JSTokenLocation,
+        end: JSC.JSTokenLocation,
+        source: JSC.JSParseExtent,
+        statements: SourceElementsID?,
+        varDeclarations: VariableEnvironmentHandle,
+        functionStack: FunctionStackRange,
+        lexicalVariables: VariableEnvironmentHandle,
+        features: JSC.CodeFeatures,
+        lexicallyScopedFeatures: JSC.LexicallyScopedFeatures,
+        innerArrowFunctionCodeFeatures: JSC.InnerArrowFunctionCodeFeatures,
+        kind: Kind
     ) {
         header = NodeHeader(location: end)
         startStartOffset = start.startOffset
@@ -167,7 +173,9 @@ extension ASTArena {
 
     /// `FunctionParameters::append`.
     mutating func append(
-        _ pattern: PatternID, defaultValue: ExprID?, to parameters: inout FunctionParameters
+        _ pattern: PatternID,
+        defaultValue: ExprID?,
+        to parameters: inout FunctionParameters
     ) {
         // http://www.ecma-international.org/ecma-262/6.0/index.html#sec-functiondeclarationinstantiation
         // This implements IsSimpleParameterList in the Ecma 2015 spec.
@@ -200,7 +208,10 @@ extension ASTArena {
             next = parameter.next
         }
         return ParameterRange(
-            start: start, count: parameters.count, isSimpleParameterList: parameters.isSimpleParameterList)
+            start: start,
+            count: parameters.count,
+            isSimpleParameterList: parameters.isSimpleParameterList
+        )
     }
 
     func parameter(at index: Int, of range: ParameterRange) -> (pattern: PatternID, defaultValue: ExprID?) {

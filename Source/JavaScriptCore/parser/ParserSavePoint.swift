@@ -65,7 +65,11 @@ extension Parser {
         nextWithoutClearingLineTerminator([], &facade)
     }
 
-    mutating func restoreSavePoint<B: TreeBuilder & ~Copyable>(_ context: inout B, _ savePoint: SavePoint, _ facade: inout JSC.JSParseFacade) {
+    mutating func restoreSavePoint<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ savePoint: SavePoint,
+        _ facade: inout JSC.JSParseFacade
+    ) {
         restoreLexerState(savePoint.lexerState, &facade)
         parserState = savePoint.parserState
         context.setUnaryTokenStackDepth(&facade, savePoint.unaryTokenStackDepth)
@@ -90,7 +94,8 @@ extension Parser {
         context.setUnaryTokenStackDepth(&facade, state.unaryTokenStackDepth)
     }
 
-    mutating func lexCurrentTokenAgainUnderCurrentContext<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) {
+    mutating func lexCurrentTokenAgainUnderCurrentContext<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade)
+    {
         let savePoint = createSavePoint(&context, &facade)
         restoreSavePoint(&context, savePoint, &facade)
     }

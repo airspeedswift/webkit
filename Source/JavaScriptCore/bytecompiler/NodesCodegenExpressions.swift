@@ -1221,7 +1221,11 @@ extension BytecodeGenerator {
             if privateTraits.isMethod() {
                 let variable = variable(identifierName, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                    variable,
+                    base: base,
+                    isStatic: privateTraits.isStatic(),
+                    in: &context
+                )
                 defer {
                     registers.deref(scope)
                     registers.deref(privateBrandSymbol)
@@ -1232,7 +1236,11 @@ extension BytecodeGenerator {
             if privateTraits.isGetter() {
                 let variable = variable(identifierName, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                    variable,
+                    base: base,
+                    isStatic: privateTraits.isStatic(),
+                    in: &context
+                )
                 defer {
                     registers.deref(scope)
                     registers.deref(privateBrandSymbol)
@@ -1275,7 +1283,11 @@ extension BytecodeGenerator {
                 // We need to perform brand check to follow the spec
                 let variable = variable(identifierName, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                    variable,
+                    base: base,
+                    isStatic: privateTraits.isStatic(),
+                    in: &context
+                )
                 defer {
                     registers.deref(scope)
                     registers.deref(privateBrandSymbol)
@@ -1333,7 +1345,11 @@ extension BytecodeGenerator {
             if privateTraits.isSetter() {
                 let variable = variable(identifierName, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                    variable,
+                    base: base,
+                    isStatic: privateTraits.isStatic(),
+                    in: &context
+                )
                 defer {
                     registers.deref(scope)
                     registers.deref(privateBrandSymbol)
@@ -1376,7 +1392,11 @@ extension BytecodeGenerator {
             if privateTraits.isGetter() || privateTraits.isMethod() {
                 let variable = variable(identifierName, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable, base: base, isStatic: privateTraits.isStatic(), in: &context)
+                    variable,
+                    base: base,
+                    isStatic: privateTraits.isStatic(),
+                    in: &context
+                )
                 defer {
                     registers.deref(scope)
                     registers.deref(privateBrandSymbol)
