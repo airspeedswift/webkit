@@ -1067,12 +1067,17 @@ struct BMPImageReader {
         } else {
             // RGB data. Decode pixels one at a time, left to right. decodedOffset
             // is at startX, which an RLE absolute-mode run may put mid-row.
-            // The masks, the shifts, the column and the alpha state live in locals for the row: as members of
-            // `self` each is loaded and stored per pixel, and each array read is bounds-checked.
+            // The column and the alpha state live in locals for the row and are written back once.
+            let alphaMask = bitMasks[3]
+            var seenNonZero = seenNonZeroAlphaPixel
+            var seenZero = seenZeroAlphaPixel
+            var x = coordX
+            // Cannot overflow: (coordX - startX) * bytesPerPixel < unpaddedNumBytes,
+            // and decodedOffset is an offset into the data.
+            var offset = decodedOffset &+ (x &- startX) &* bytesPerPixel
             let redMask = bitMasks[0]
             let greenMask = bitMasks[1]
             let blueMask = bitMasks[2]
-            let alphaMask = bitMasks[3]
             let redRight = bitShiftsRight[0]
             let greenRight = bitShiftsRight[1]
             let blueRight = bitShiftsRight[2]
@@ -1081,13 +1086,15 @@ struct BMPImageReader {
             let greenLeft = bitShiftsLeft[1]
             let blueLeft = bitShiftsLeft[2]
             let alphaLeft = bitShiftsLeft[3]
-            var seenNonZero = seenNonZeroAlphaPixel
-            var seenZero = seenZeroAlphaPixel
-            var x = coordX
-            // Cannot overflow: (coordX - startX) * bytesPerPixel < unpaddedNumBytes,
-            // and decodedOffset is an offset into the data.
-            var offset = decodedOffset &+ (x &- startX) &* bytesPerPixel
-            while x < endX {
+
+            // Some BMPs specify an alpha channel but don't use it (all
+            // 0s). Decode as opaque until a non-zero alpha is seen;
+            // then clear previously-decoded pixels to transparent and
+            // use the real alpha. Avoid hasAlpha for all-255 images.
+            // Until a non-zero alpha has been seen (and the pixels cleared if zero alphas came first) each pixel
+            // updates the state. Once seenNonZero && !seenZero, which nothing undoes, the rest of the row has no
+            // state but whether an alpha differs from 255.
+            while x < endX && !(seenNonZero && !seenZero) {
                 let pixel: UInt32
                 switch bytesPerPixel {
                 case 2:
@@ -1098,11 +1105,6 @@ struct BMPImageReader {
                     // Unreachable: bitCount is 16 or 32 here.
                     pixel = 0
                 }
-
-                // Some BMPs specify an alpha channel but don't use it (all
-                // 0s). Decode as opaque until a non-zero alpha is seen;
-                // then clear previously-decoded pixels to transparent and
-                // use the real alpha. Avoid hasAlpha for all-255 images.
                 var alpha = alphaMask != 0 ? ((pixel & alphaMask) &>> alphaRight) &<< alphaLeft : 0xff
                 if !seenNonZero && alpha == 0 {
                     seenZero = true
@@ -1117,7 +1119,6 @@ struct BMPImageReader {
                         sawAlpha = true
                     }
                 }
-
                 // The components and the alpha are <= 255.
                 pixels[rowStart &+ x] = ImageBackingStorePixels.pixelValue(
                     premultiplyAlpha: premultiplyAlpha,
@@ -1128,11 +1129,113 @@ struct BMPImageReader {
                 x += 1
                 offset &+= bytesPerPixel
             }
+            if x < endX {
+                // The common layouts have their channel extraction as constants (the generic loop's twelve masks and
+                // shifts do not fit in the registers and are reloaded from the stack for every pixel).
+                var notOpaque: UInt32 = 0
+                let layoutMasks = (redMask, greenMask, blueMask, alphaMask)
+                let layoutRights = (redRight, greenRight, blueRight, alphaRight)
+                let layoutLefts = (redLeft, greenLeft, blueLeft, alphaLeft)
+                if bytesPerPixel == 4 && layoutMasks == (0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0xff00_0000)
+                    && layoutRights == (16, 8, 0, 24) && layoutLefts == (0, 0, 0, 0)
+                {
+                    // BGRA.
+                    Self.decodeOpaqueStateRow(
+                        data, &offset, &x, endX, 4, &pixels, rowStart, premultiplyAlpha, &notOpaque,
+                        read: { Self.readUint32($0, $1) },
+                        channels: { ($0 &>> 16, $0 &>> 8, $0, $0 &>> 24) })
+                } else if bytesPerPixel == 4
+                    && layoutMasks == (0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0)
+                    && layoutRights == (16, 8, 0, 0) && layoutLefts == (0, 0, 0, 0)
+                {
+                    // BGRX.
+                    Self.decodeOpaqueStateRow(
+                        data, &offset, &x, endX, 4, &pixels, rowStart, premultiplyAlpha, &notOpaque,
+                        read: { Self.readUint32($0, $1) },
+                        channels: { ($0 &>> 16, $0 &>> 8, $0, 0xff) })
+                } else if bytesPerPixel == 2 && layoutMasks == (0x7c00, 0x03e0, 0x001f, 0)
+                    && layoutRights == (10, 5, 0, 0) && layoutLefts == (3, 3, 3, 0)
+                {
+                    // RGB555.
+                    Self.decodeOpaqueStateRow(
+                        data, &offset, &x, endX, 2, &pixels, rowStart, premultiplyAlpha, &notOpaque,
+                        read: { UInt32(Self.readUint16($0, $1)) },
+                        channels: { ((($0 &>> 10) & 0x1f) &<< 3, (($0 &>> 5) & 0x1f) &<< 3, ($0 & 0x1f) &<< 3, 0xff) })
+                } else if bytesPerPixel == 2 && layoutMasks == (0xf800, 0x07e0, 0x001f, 0)
+                    && layoutRights == (11, 5, 0, 0) && layoutLefts == (3, 2, 3, 0)
+                {
+                    // RGB565.
+                    Self.decodeOpaqueStateRow(
+                        data, &offset, &x, endX, 2, &pixels, rowStart, premultiplyAlpha, &notOpaque,
+                        read: { UInt32(Self.readUint16($0, $1)) },
+                        channels: { ((($0 &>> 11) & 0x1f) &<< 3, (($0 &>> 5) & 0x3f) &<< 2, ($0 & 0x1f) &<< 3, 0xff) })
+                } else if bytesPerPixel == 4 {
+                    let opaqueFill: UInt32 = alphaMask != 0 ? 0 : 0xff
+                    Self.decodeOpaqueStateRow(
+                        data, &offset, &x, endX, 4, &pixels, rowStart, premultiplyAlpha, &notOpaque,
+                        read: { Self.readUint32($0, $1) },
+                        channels: {
+                            (
+                                (($0 & redMask) &>> redRight) &<< redLeft,
+                                (($0 & greenMask) &>> greenRight) &<< greenLeft,
+                                (($0 & blueMask) &>> blueRight) &<< blueLeft,
+                                ((($0 & alphaMask) &>> alphaRight) &<< alphaLeft) | opaqueFill
+                            )
+                        })
+                } else {
+                    let opaqueFill: UInt32 = alphaMask != 0 ? 0 : 0xff
+                    Self.decodeOpaqueStateRow(
+                        data, &offset, &x, endX, 2, &pixels, rowStart, premultiplyAlpha, &notOpaque,
+                        read: { UInt32(Self.readUint16($0, $1)) },
+                        channels: {
+                            (
+                                (($0 & redMask) &>> redRight) &<< redLeft,
+                                (($0 & greenMask) &>> greenRight) &<< greenLeft,
+                                (($0 & blueMask) &>> blueRight) &<< blueLeft,
+                                ((($0 & alphaMask) &>> alphaRight) &<< alphaLeft) | opaqueFill
+                            )
+                        })
+                }
+                if notOpaque != 0 {
+                    sawAlpha = true
+                }
+            }
             coordX = x
             seenNonZeroAlphaPixel = seenNonZero
             seenZeroAlphaPixel = seenZero
         }
         return true
+    }
+
+    // The pixels of a row from column x on, once the alpha state is settled (a non-zero alpha was seen and
+    // no zero alpha is pending): writes them and leaves in |notOpaque| non-zero if any alpha was not 255.
+    // |read| and |channels| (r, g, b, a, each <= 255) are inlined, so each layout is its own loop.
+    @inline(always)
+    private static func decodeOpaqueStateRow(
+        _ data: Span<UInt8>, _ offset: inout Int, _ x: inout Int, _ endX: Int, _ bytesPerPixel: Int,
+        _ pixels: inout MutableSpan<UInt32>, _ rowStart: Int, _ premultiplyAlpha: Bool,
+        _ notOpaque: inout UInt32, read: (Span<UInt8>, Int) -> UInt32,
+        channels: (UInt32) -> (UInt32, UInt32, UInt32, UInt32)
+    ) {
+        var column = x
+        // The row's bytes once, so that the reads below are checked against this span (the caller's counts keep
+        // (endX - x) * bytesPerPixel within data, as for the per-pixel reads before).
+        let bytes = data.extracting(offset..<(offset &+ (endX &- x) &* bytesPerPixel))
+        var position = 0
+        var diff: UInt32 = 0
+        while column < endX {
+            let (r, g, b, a) = channels(read(bytes, position))
+            diff |= a ^ 255
+            pixels[rowStart &+ column] = ImageBackingStorePixels.pixelValue(
+                premultiplyAlpha: premultiplyAlpha,
+                r: UInt8(truncatingIfNeeded: r), g: UInt8(truncatingIfNeeded: g),
+                b: UInt8(truncatingIfNeeded: b), a: UInt8(truncatingIfNeeded: a))
+            column += 1
+            position &+= bytesPerPixel
+        }
+        x = column
+        offset &+= position
+        notOpaque |= diff
     }
 
     // decodeRowPixels() for 24-bit pixels, which have no alpha mask: each pixel
