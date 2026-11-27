@@ -1007,7 +1007,7 @@ struct BytecodeGenerator: ~Copyable {
     @discardableResult
     mutating func emitNodeForProperty(_ dst: RegisterID?, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
         if case .string(let value) = arena[node].kind, let index = Optional(fromCxx: context.parseIndex(identifier(value, in: &context))) {
-            return emitLoad(dst, JSC.JSValue.encode(JSC.jsNumber(index)), in: &context)
+            return emitLoad(dst, GeneratorContext.encodedNumber(index), in: &context)
         }
         return emitNode(dst, node, in: &context)
     }
@@ -1148,12 +1148,12 @@ struct BytecodeGenerator: ~Copyable {
     }
 
     mutating func emitIsNull(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        let null = addConstantValue(JSC.JSValue.encode(JSC.jsNull()), in: &context)
+        let null = addConstantValue(GeneratorContext.encodedNull(), in: &context)
         return emitEqualityOp(.stricteq, dst: dst, src, null, in: &context)
     }
 
     mutating func emitIsUndefined(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        let undefined = addConstantValue(JSC.JSValue.encode(JSC.jsUndefined()), in: &context)
+        let undefined = addConstantValue(GeneratorContext.encodedUndefined(), in: &context)
         return emitEqualityOp(.stricteq, dst: dst, src, undefined, in: &context)
     }
 
@@ -1215,12 +1215,12 @@ struct BytecodeGenerator: ~Copyable {
 
     @discardableResult
     mutating func emitLoad(_ dst: RegisterID?, _ type: CompletionType, in context: inout GeneratorContext) -> RegisterID? {
-        emitLoad(dst, JSC.JSValue.encode(JSC.jsNumber(type.rawValue)), in: &context)
+        emitLoad(dst, GeneratorContext.encodedNumber(type.rawValue), in: &context)
     }
 
     @discardableResult
     mutating func emitLoad(_ dst: RegisterID?, _ mode: JSC.JSGenGeneratorResumeMode, in context: inout GeneratorContext) -> RegisterID? {
-        emitLoad(dst, JSC.JSValue.encode(JSC.jsNumber(Int32(mode.rawValue))), in: &context)
+        emitLoad(dst, GeneratorContext.encodedNumber(Int32(mode.rawValue)), in: &context)
     }
 
     mutating func emitDirectSetPrototypeOf(
