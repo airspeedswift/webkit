@@ -33,6 +33,7 @@
 #include "ExpressionInfoInlines.h"
 #include "IndexingTypeInlines.h"
 #include "JSArrayIterator.h"
+#include "JSAsyncGenerator.h"
 #include "JSAsyncDisposableStack.h"
 #include "JSBigInt.h"
 #include "JSCellButterfly.h"
@@ -62,6 +63,9 @@ static_assert(!static_cast<int32_t>(JSGenGeneratorArgument::ThisValue) && !stati
 static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ThrowMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode));
 static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ReturnMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ReturnMode));
 static_assert(!static_cast<int32_t>(JSGenGeneratorResumeMode::NormalMode) && !static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode));
+static_assert(static_cast<int32_t>(JSGenAsyncGeneratorSuspendReason::Await) == static_cast<int32_t>(JSAsyncGenerator::AsyncGeneratorSuspendReason::Await));
+static_assert(static_cast<int32_t>(JSGenAsyncGeneratorSuspendReason::Yield) == static_cast<int32_t>(JSAsyncGenerator::AsyncGeneratorSuspendReason::Yield));
+static_assert(static_cast<int32_t>(JSGenAsyncGeneratorSuspendReason::YieldNoAwait) == static_cast<int32_t>(JSAsyncGenerator::AsyncGeneratorSuspendReason::YieldNoAwait));
 
 // The shape that keeps the facade's address (UNSAFETY.md, "Two routes"; knowledge/cxx-state-from-swift.md).
 static_assert(std::is_empty_v<BytecodeGeneratorContext>);
