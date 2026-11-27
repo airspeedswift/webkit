@@ -30,6 +30,7 @@
 #include "ParserArena.h"
 #include "VariableEnvironment.h"
 #include <wtf/Noncopyable.h>
+#include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 
 namespace JSC {
@@ -62,6 +63,7 @@ void releaseParsedRoot(ParsedRootHandle);
 // iterates (BytecodeGeneratorContext's environment snapshot). Indices are checked on every read.
 class ParsedRootStorage {
     WTF_MAKE_NONCOPYABLE(ParsedRootStorage);
+    WTF_MAKE_TZONE_ALLOCATED(ParsedRootStorage);
 public:
     ParsedRootStorage() = default;
     ~ParsedRootStorage() { }

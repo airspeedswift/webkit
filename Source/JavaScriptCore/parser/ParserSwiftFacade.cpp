@@ -85,6 +85,7 @@ double parseIntOverflow8(std::span<const uint8_t> characters NOESCAPE, int radix
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ModuleScopeData);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(ParsedRootStorage);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(JSParseScopeStorage);
 
 void JSToken::dump(PrintStream& out) const
