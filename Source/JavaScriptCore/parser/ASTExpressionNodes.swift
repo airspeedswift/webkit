@@ -1072,7 +1072,7 @@ struct ClassExprNode {
 
 struct DestructuringAssignmentNode {
     let bindings: PatternID
-    let initializer: ExprID
+    let initializer: ExprID?
 }
 
 // MARK: Making nodes

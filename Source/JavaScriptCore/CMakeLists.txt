@@ -1935,6 +1935,8 @@ set(_jsc_swift_sources
     parser/ParserTypes.swift
     parser/SyntaxChecker.swift
     parser/TreeBuilder.swift
+    parser/ParsedRootSwift.swift
+    parser/ASTBuilderStatements.swift
     parser/ASTBuilder.swift
     bytecompiler/BytecodeGenerator.swift
     bytecompiler/StaticPropertyAnalyzer.swift

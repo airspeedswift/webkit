@@ -107,6 +107,17 @@ extension JSC.JSTextPosition {
     }
 }
 
+/// What a statement, a module item and a scope node hold: where it starts and ends in the source.
+struct NodeHeader: ASTNode {
+    var position: JSC.JSTextPosition
+    var endOffset: Int32 = -1
+    var needsDebugHook = false
+
+    init(location: JSC.JSTokenLocation) {
+        position = JSC.JSTextPosition(location)
+    }
+}
+
 /// Where a node that can throw reports the exception: the divot and the range around it.
 struct ThrowableExpressionData {
     private(set) var divot = JSC.JSTextPosition()
@@ -175,6 +186,8 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node> {
         try body(&nodes[Int(id.index)])
     }
 }
+
+extension ASTNodeBuffer: Sendable where Node: Sendable {}
 
 /// Every node of one parse.
 ///
