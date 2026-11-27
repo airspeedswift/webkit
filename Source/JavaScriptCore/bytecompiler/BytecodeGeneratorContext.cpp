@@ -275,6 +275,88 @@ unsigned BytecodeGeneratorContext::environmentSnapshot(uint32_t environment)
 
 uint16_t BytecodeGeneratorContext::snapshotBits(unsigned index) { return state().m_snapshotBits[index]; }
 
+Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier) { return state().m_root.identifier(identifier.index); }
+
+Identifier BytecodeGeneratorContext::wellKnownName(JSGenName name)
+{
+    auto& names = *state().vm().propertyNames;
+    switch (name) {
+    case JSGenName::Arguments: return names.arguments;
+    case JSGenName::ThisPrivateName: return names.builtinNames().thisPrivateName();
+    case JSGenName::NewTargetLocalPrivateName: return names.builtinNames().newTargetLocalPrivateName();
+    case JSGenName::DerivedConstructorPrivateName: return names.builtinNames().derivedConstructorPrivateName();
+    case JSGenName::PrivateClassBrandPrivateName: return names.builtinNames().privateClassBrandPrivateName();
+    case JSGenName::PrivateBrandPrivateName: return names.builtinNames().privateBrandPrivateName();
+    case JSGenName::StarNamespacePrivateName: return names.starNamespacePrivateName;
+    case JSGenName::MetaPrivateName: return names.builtinNames().metaPrivateName();
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
+
+uint32_t BytecodeGeneratorContext::createEnvironment() { return state().m_root.addEnvironment({ }); }
+
+void BytecodeGeneratorContext::environmentAdd(uint32_t environment, const Identifier& identifier, uint16_t bits)
+{
+    // The scope code adds the parameter, function name and arrow function context scopes' names, which are only these.
+    RELEASE_ASSERT(!(bits & ~(VariableEnvironmentEntry::IsCaptured | VariableEnvironmentEntry::IsConst | VariableEnvironmentEntry::IsLet)));
+    auto& entry = state().m_root.environment(environment).add(identifier).iterator->value;
+    if (bits & VariableEnvironmentEntry::IsCaptured)
+        entry.setIsCaptured();
+    if (bits & VariableEnvironmentEntry::IsConst)
+        entry.setIsConst();
+    if (bits & VariableEnvironmentEntry::IsLet)
+        entry.setIsLet();
+}
+
+unsigned BytecodeGeneratorContext::environmentSize(uint32_t environment) { return state().m_root.environment(environment).size(); }
+void BytecodeGeneratorContext::environmentMarkAllVariablesAsCaptured(uint32_t environment) { state().m_root.environment(environment).markAllVariablesAsCaptured(); }
+bool BytecodeGeneratorContext::environmentHasCapturedVariables(uint32_t environment) { return state().m_root.environment(environment).hasCapturedVariables(); }
+
+std::optional<uint16_t> BytecodeGeneratorContext::environmentFind(uint32_t environment, const Identifier& identifier)
+{
+    auto& variables = state().m_root.environment(environment);
+    auto iterator = variables.find(identifier.impl());
+    if (iterator == variables.end())
+        return std::nullopt;
+    return iterator->value.bits();
+}
+
+unsigned BytecodeGeneratorContext::environmentPrivateNamesSize(uint32_t environment) { return state().m_root.environment(environment).privateNamesSize(); }
+
+std::optional<PrivateNameEntry> BytecodeGeneratorContext::environmentPrivateNameFind(uint32_t environment, const Identifier& identifier)
+{
+    auto* privateEnvironment = state().m_root.environment(environment).privateNameEnvironment();
+    if (!privateEnvironment)
+        return std::nullopt;
+    auto iterator = privateEnvironment->find(identifier.impl());
+    if (iterator == privateEnvironment->end())
+        return std::nullopt;
+    return iterator->value;
+}
+
+Identifier BytecodeGeneratorContext::functionMetadataName(uint32_t functionMetadata) { return state().m_root.functionMetadata(functionMetadata).ident(); }
+
+JSGenFunctionMetadataTraits BytecodeGeneratorContext::functionMetadataTraits(uint32_t functionMetadata)
+{
+    auto& metadata = state().m_root.functionMetadata(functionMetadata);
+    return { metadata.parseMode(), metadata.constructorKind(), metadata.privateBrandRequirement(), metadata.isConstructorAndNeedsClassFieldInitializer(), metadata.isSloppyModeHoistedFunction() };
+}
+
+SymbolTable::ScopeType BytecodeGeneratorContext::symbolTableScopeType(JSGenSymbolTable table) { return state().symbolTable(table).scopeType(); }
+void BytecodeGeneratorContext::markIsNestedLexicalScope(JSGenSymbolTable table) { state().symbolTable(table).markIsNestedLexicalScope(); }
+
+bool BytecodeGeneratorContext::tdzLinkChainContains(JSGenTDZLink link, const Identifier& identifier)
+{
+    for (auto* environment = state().tdzLink(link); environment; environment = environment->parent()) {
+        if (environment->contains(identifier.impl()))
+            return true;
+    }
+    return false;
+}
+
+void BytecodeGeneratorContext::setScopeRegister(VirtualRegister scopeRegister) { state().codeBlock().setScopeRegister(scopeRegister); }
+unsigned BytecodeGeneratorContext::llintBaselineCalleeSaveSpaceAsVirtualRegisters() { return CodeBlock::llintBaselineCalleeSaveSpaceAsVirtualRegisters(); }
+
 JSGenTDZLink BytecodeGeneratorContext::parentTDZLink() { return { 1 }; }
 
 JSGenTDZLink BytecodeGeneratorContext::takeIdentifierListAsTDZLink(JSGenTDZLink parent)

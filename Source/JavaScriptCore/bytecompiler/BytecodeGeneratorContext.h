@@ -101,6 +101,21 @@ struct JSGenWriter {
     uint32_t index { 0 };
 };
 
+// The names the scope code compares against or declares (propertyNames() and its builtinNames()).
+enum class JSGenName : uint8_t {
+    Arguments, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
+    PrivateClassBrandPrivateName, PrivateBrandPrivateName, StarNamespacePrivateName, MetaPrivateName,
+};
+
+// What the generator reads of a FunctionMetadataNode, which stays in C++.
+struct JSGenFunctionMetadataTraits {
+    SourceParseMode parseMode;
+    ConstructorKind constructorKind;
+    PrivateBrandRequirement privateBrandRequirement;
+    bool isConstructorAndNeedsClassFieldInitializer;
+    bool isSloppyModeHoistedFunction;
+};
+
 // The Options the generator reads, read once per generate entry.
 struct JSGenOptions {
     unsigned switchJumpTableAmountThreshold;
@@ -195,6 +210,28 @@ public:
     // The parse's variable environments (glue item 8), in their own order, then read by index.
     unsigned environmentSnapshot(uint32_t environment);
     uint16_t snapshotBits(unsigned index);
+
+    // The scope code (D1): the parse's identifiers and the names, the parse's environments by index, the function
+    // metadata, and what the scope code asks of a symbol table and the code block. An identifier key is the uniqued
+    // string's address, for comparing and hashing only (IdentifierRepHash); it is never turned back into a string.
+    Identifier parseIdentifier(JSParseIdentifier);
+    static uintptr_t identifierKey(const Identifier& identifier) { return reinterpret_cast<uintptr_t>(identifier.impl()); }
+    Identifier wellKnownName(JSGenName);
+    uint32_t createEnvironment();
+    void environmentAdd(uint32_t environment, const Identifier&, uint16_t bits);
+    unsigned environmentSize(uint32_t environment);
+    void environmentMarkAllVariablesAsCaptured(uint32_t environment);
+    bool environmentHasCapturedVariables(uint32_t environment);
+    std::optional<uint16_t> environmentFind(uint32_t environment, const Identifier&);
+    unsigned environmentPrivateNamesSize(uint32_t environment);
+    std::optional<PrivateNameEntry> environmentPrivateNameFind(uint32_t environment, const Identifier&);
+    Identifier functionMetadataName(uint32_t functionMetadata);
+    JSGenFunctionMetadataTraits functionMetadataTraits(uint32_t functionMetadata);
+    SymbolTable::ScopeType symbolTableScopeType(JSGenSymbolTable);
+    void markIsNestedLexicalScope(JSGenSymbolTable);
+    bool tdzLinkChainContains(JSGenTDZLink, const Identifier&);
+    void setScopeRegister(VirtualRegister);
+    static unsigned llintBaselineCalleeSaveSpaceAsVirtualRegisters();
 
     // TDZ links and private name environments (G7); the link from the entry is the handle the context starts with.
     JSGenTDZLink parentTDZLink();

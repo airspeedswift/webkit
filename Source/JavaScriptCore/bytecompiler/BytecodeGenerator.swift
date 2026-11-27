@@ -444,7 +444,12 @@ struct BytecodeGenerator: ~Copyable {
         case topLevelFunctionVariable
     }
 
-    typealias TDZMap = [IdentifierKey: TDZNecessityLevel]
+    // The C++ keys the map by the uniqued string; the identifier is kept for the TDZ link the map becomes.
+    struct TDZMapEntry {
+        let identifier: JSC.Identifier
+        var level: TDZNecessityLevel
+    }
+    typealias TDZMap = [IdentifierKey: TDZMapEntry]
 
     struct TDZStackEntry {
         var map: TDZMap
@@ -549,7 +554,7 @@ struct BytecodeGenerator: ~Copyable {
 
     var finallyDepth: UInt32 = 0
     var localScopeDepthValue: UInt32 = 0
-    private(set) var localScopeCount: UInt32 = 0
+    var localScopeCount: UInt32 = 0
 
     // FIXME: Restore overflow checking with UnsafeVectorOverflow once SegmentVector supports it.
     // https://bugs.webkit.org/show_bug.cgi?id=165980
@@ -732,15 +737,6 @@ struct BytecodeGenerator: ~Copyable {
         return result
     }
 
-    // This will be allocated in the temporary region of registers, but it will
-    // not be marked as a temporary. This will ensure that finalDestination() does
-    // not overwrite a block scope variable that it mistakes as a temporary. These
-    // registers can be (and are) reclaimed when the lexical scope they belong to
-    // is no longer on the symbol table stack.
-    mutating func newBlockScopeVariable(in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D1")
-    }
-
     // Returns a place to write intermediate values of an operation
     // which reuses dst if it is safe to do so.
     mutating func tempDestination(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID {
@@ -805,7 +801,7 @@ struct BytecodeGenerator: ~Copyable {
         return dst
     }
 
-    private mutating func reclaimFreeRegisters() {
+    mutating func reclaimFreeRegisters() {
         registers.reclaimFreeRegisters()
     }
 
@@ -1338,129 +1334,11 @@ extension BytecodeGenerator {
 // MARK: Scopes, variables and TDZ (BytecodeGeneratorScopes.swift)
 
 extension BytecodeGenerator {
-    func identifier(_ name: JSC.JSParseIdentifier, in context: inout GeneratorContext) -> JSC.Identifier { fatalError("D1") }
-    func key(of identifier: JSC.Identifier) -> IdentifierKey { fatalError("D1") }
-    mutating func isArgumentNumber(_ identifier: JSC.Identifier, _ argumentNumber: Int32) -> Bool { fatalError("D1") }
-    mutating func variable(
-        _ property: JSC.Identifier,
-        _ thisResolutionType: ThisResolutionType = .local,
-        in context: inout GeneratorContext
-    ) -> Variable { fatalError("D1") }
-    // Creates the variable, or asserts that the already-created variable is sufficiently compatible.
-    mutating func createVariable(
-        _ property: JSC.Identifier,
-        _ varKind: JSC.VarKind,
-        _ symbolTable: JSC.JSGenSymbolTable,
-        _ existingVariableMode: ExistingVariableMode = .verifyExisting,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
-    mutating func emitTDZCheck(_ target: RegisterID, in context: inout GeneratorContext) { fatalError("D1") }
-    mutating func needsTDZCheck(_ variable: Variable) -> Bool { fatalError("D1") }
-    mutating func emitTDZCheckIfNecessary(
-        _ variable: Variable,
-        _ target: RegisterID?,
-        _ scope: RegisterID?,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
-    mutating func liftTDZCheckIfPossible(_ variable: Variable) { fatalError("D1") }
-    mutating func hoistSloppyModeFunctionIfNecessary(_ metadata: FunctionMetadataHandle, in context: inout GeneratorContext) {
-        fatalError("D1")
-    }
-    mutating func pushClassHeadLexicalScope(_ environment: VariableEnvironmentHandle, in context: inout GeneratorContext) {
-        fatalError("D1")
-    }
-    mutating func popClassHeadLexicalScope(_ environment: VariableEnvironmentHandle, in context: inout GeneratorContext) {
-        fatalError("D1")
-    }
     mutating func tryResolveVariable(_ node: ExprID, in context: inout GeneratorContext) -> Variable? { fatalError("D1") }
-    mutating func restoreScopeRegister(in context: inout GeneratorContext) { fatalError("D1") }
-    mutating func restoreScopeRegister(_ lexicalScopeIndex: Int32, in context: inout GeneratorContext) { fatalError("D1") }
-    func labelScopeDepthToLexicalScopeIndex(_ labelScopeDepth: Int32) -> Int32 { fatalError("D1") }
-    mutating func emitPushCatchScope(_ environment: VariableEnvironmentHandle, _ scopeType: ScopeType, in context: inout GeneratorContext) {
-        fatalError("D1")
-    }
-    mutating func emitPopCatchScope(_ environment: VariableEnvironmentHandle, in context: inout GeneratorContext) { fatalError("D1") }
-    mutating func emitPushWithScope(_ objectScope: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D1") }
-    mutating func emitPopWithScope(in context: inout GeneratorContext) { fatalError("D1") }
-    func isSuperUsedInInnerArrowFunction() -> Bool { fatalError("D1") }
-    func isSuperCallUsedInInnerArrowFunction() -> Bool { fatalError("D1") }
-    func isThisUsedInInnerArrowFunction() -> Bool { fatalError("D1") }
-    mutating func pushLexicalScope(
-        _ node: VariableEnvironmentNode,
-        _ scopeType: ScopeType,
-        _ tdzCheckOptimization: TDZCheckOptimization,
-        _ nestedScopeType: NestedScopeType = .isNotNested,
-        shouldInitializeBlockScopedFunctions: Bool = true,
-        in context: inout GeneratorContext
-    ) -> RegisterID? { fatalError("D1") }
     mutating func pushClassLexicalScope(_ node: VariableEnvironmentNode, in context: inout GeneratorContext) { fatalError("D1") }
-    mutating func popLexicalScope(_ node: VariableEnvironmentNode, in context: inout GeneratorContext) { fatalError("D1") }
-    mutating func prepareLexicalScopeForNextForLoopIteration(
-        _ node: VariableEnvironmentNode,
-        _ loopSymbolTable: RegisterID?,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
     var labelScopeDepth: Int { labelScopes.count + Int(localScopeDepth) }
     var localScopeDepth: UInt32 { localScopeDepthValue }
-    mutating func pushLocalControlFlowScope() { fatalError("D1") }
-    mutating func popLocalControlFlowScope() { fatalError("D1") }
-    mutating func preserveTDZStack(_ preserved: inout PreservedTDZStack) { fatalError("D1") }
-    mutating func restoreTDZStack(_ preserved: PreservedTDZStack) { fatalError("D1") }
-    func getPrivateTraits(_ name: JSC.Identifier, in context: inout GeneratorContext) -> JSC.PrivateNameEntry { fatalError("D1") }
-    mutating func pushPrivateAccessNames(_ environment: JSC.JSGenPrivateNames, in context: inout GeneratorContext) { fatalError("D1") }
-    mutating func popPrivateAccessNames() { fatalError("D1") }
-    mutating func emitLoadPrivateName(_ variable: Variable, in context: inout GeneratorContext) -> RegisterID { fatalError("D1") }
 
-    private mutating func pushLexicalScopeInternal(
-        _ environment: VariableEnvironmentHandle,
-        _ tdzCheckOptimization: TDZCheckOptimization,
-        _ nestedScopeType: NestedScopeType,
-        _ tdzRequirement: TDZRequirement,
-        _ scopeType: ScopeType,
-        _ scopeRegisterType: ScopeRegisterType,
-        in context: inout GeneratorContext
-    ) -> RegisterID? { fatalError("D1") }
-    private mutating func initializeBlockScopedFunctions(
-        _ environment: VariableEnvironmentHandle,
-        _ functionStack: FunctionStackRange,
-        _ constantSymbolTable: RegisterID?,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
-    private mutating func popLexicalScopeInternal(_ environment: VariableEnvironmentHandle, in context: inout GeneratorContext) {
-        fatalError("D1")
-    }
-    private mutating func instantiateLexicalVariables(
-        _ environment: VariableEnvironmentHandle,
-        _ scopeType: ScopeType,
-        _ symbolTable: JSC.JSGenSymbolTable,
-        _ scopeRegisterType: ScopeRegisterType,
-        in context: inout GeneratorContext,
-        lookUpVarKind: (IdentifierKey) -> JSC.VarKind
-    ) -> Bool { fatalError("D1") }
-    private mutating func emitPrefillStackTDZVariables(
-        _ environment: VariableEnvironmentHandle,
-        _ symbolTable: JSC.JSGenSymbolTable,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
-    private mutating func emitGetParentScope(_ dst: RegisterID, _ scope: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D1")
-    }
-    private mutating func emitPushFunctionNameScope(
-        _ property: JSC.Identifier,
-        _ value: RegisterID,
-        isCaptured: Bool,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
-    private func isNewTargetUsedInInnerArrowFunction() -> Bool { fatalError("D1") }
-    private func isArgumentsUsedInInnerArrowFunction() -> Bool { fatalError("D1") }
-    private mutating func allocateCalleeSaveSpace(in context: inout GeneratorContext) { fatalError("D1") }
-    private func variableForLocalEntry(
-        _ property: JSC.Identifier,
-        _ entry: JSC.SymbolTableEntry.Fast,
-        symbolTableConstantIndex: Int32,
-        isLexicallyScoped: Bool
-    ) -> Variable { fatalError("D1") }
-    private mutating func allocateScope(in context: inout GeneratorContext) { fatalError("D1") }
     // Initializes the stack form the parameter; does nothing for the symbol table.
     private mutating func initializeNextParameter(in context: inout GeneratorContext) -> RegisterID { fatalError("D1") }
     private func visibleNameForParameter(_ pattern: PatternID) -> IdentifierKey? { fatalError("D1") }
@@ -1468,16 +1346,8 @@ extension BytecodeGenerator {
         _ metadata: FunctionMetadataHandle,
         in context: inout GeneratorContext
     ) -> JSC.JSGenFunctionExecutable { fatalError("D1") }
-    private mutating func getVariablesUnderTDZ(in context: inout GeneratorContext) -> JSC.JSGenTDZLink { fatalError("D1") }
     private func getParameterNames() -> [JSC.Identifier] { fatalError("D1") }
-    private mutating func getAvailablePrivateAccessNames(in context: inout GeneratorContext) -> JSC.JSGenPrivateNames? { fatalError("D1") }
     private mutating func initializeParameters(_ parameters: ParameterRange, in context: inout GeneratorContext) { fatalError("D1") }
-    private mutating func initializeVarLexicalEnvironment(
-        _ symbolTableConstantIndex: Int32,
-        _ functionSymbolTable: JSC.JSGenSymbolTable,
-        hasCapturedVariables: Bool,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
     private mutating func initializeDefaultParameterValuesAndSetupFunctionScopeStack(
         _ parameters: ParameterRange,
         isSimpleParameterList: Bool,
@@ -1486,18 +1356,6 @@ extension BytecodeGenerator {
         symbolTableConstantIndex: Int32,
         captures: (IdentifierKey) -> Bool,
         shouldCreateArgumentsVariableInParameterScope: Bool,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
-    private mutating func initializeArrowFunctionContextScopeIfNeeded(
-        _ functionSymbolTable: JSC.JSGenSymbolTable? = nil,
-        canReuseLexicalEnvironment: Bool = false,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
-    private func needsDerivedConstructorInArrowFunctionLexicalEnvironment() -> Bool { fatalError("D1") }
-    private mutating func pushTDZVariables(
-        _ environment: VariableEnvironmentHandle,
-        _ tdzCheckOptimization: TDZCheckOptimization,
-        _ tdzRequirement: TDZRequirement,
         in context: inout GeneratorContext
     ) { fatalError("D1") }
 }
@@ -2240,13 +2098,13 @@ extension BytecodeGenerator {
     private mutating func emitLogShadowChickenPrologueIfNecessary(in context: inout GeneratorContext) { fatalError("D2") }
     private mutating func emitLogShadowChickenTailIfNecessary(in context: inout GeneratorContext) { fatalError("D2") }
     private func hasConstant(_ identifier: JSC.Identifier) -> Bool { fatalError("D2") }
-    private mutating func addConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 { fatalError("D2") }
-    private mutating func addConstantValue(
+    mutating func addConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 { fatalError("D2") }
+    mutating func addConstantValue(
         _ value: JSC.EncodedJSValue,
         _ representation: JSC.SourceCodeRepresentation = .Other,
         in context: inout GeneratorContext
     ) -> RegisterID { fatalError("D2") }
-    private mutating func addConstantEmptyValue(in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
+    mutating func addConstantEmptyValue(in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
     mutating func addStringConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 { fatalError("D2") }
     mutating func addBigIntConstant(
         _ identifier: JSC.Identifier,

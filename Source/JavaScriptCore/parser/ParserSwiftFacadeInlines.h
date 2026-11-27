@@ -832,7 +832,11 @@ public:
         }
         return *m_rootStorage;
     }
-    std::unique_ptr<ParsedRootStorage> takeRootStorage() { return WTF::move(m_rootStorage); }
+    std::unique_ptr<ParsedRootStorage> takeRootStorage()
+    {
+        rootStorage().adoptIdentifiers(WTF::move(m_identifiers));
+        return WTF::move(m_rootStorage);
+    }
     FunctionMetadataNode& rootFunctionMetadata(uint32_t index) { return rootStorage().functionMetadata(index); }
     FunctionMetadataNode* rootFunction(uint32_t index) { return m_rootFunctions[index]; }
     SourceCode subExpression(unsigned openBrace, unsigned closeBrace)

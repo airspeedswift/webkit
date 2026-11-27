@@ -88,12 +88,17 @@ public:
         return m_moduleScopeData.size() - 1;
     }
     ModuleScopeData& moduleScopeData(uint32_t index) { return *m_moduleScopeData[index]; }
+    // The parse's identifier table (JSParseIdentifier indices), which the generator reads names through; the
+    // identifiers live in the arena.
+    void adoptIdentifiers(Vector<const Identifier*>&& identifiers) { m_identifiers = WTF::move(identifiers); }
+    const Identifier& identifier(uint32_t index) { return *m_identifiers[index]; }
 
 private:
     ParserArena m_arena;
     Vector<FunctionMetadataNode*> m_functionMetadata;
     Vector<VariableEnvironment> m_environments;
     Vector<RefPtr<ModuleScopeData>> m_moduleScopeData;
+    Vector<const Identifier*> m_identifiers;
 };
 
 // The result of parse<Root>, in place of std::unique_ptr<Root>: Root is one of the four root types, which name what
