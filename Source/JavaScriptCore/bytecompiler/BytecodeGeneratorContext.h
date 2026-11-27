@@ -141,6 +141,11 @@ public:
     void setNumVars(unsigned);
     unsigned addValueProfile();
     void setNumParameters(unsigned);
+    // The values the generator loads as constants, encoded: JSValue does not import as a safe type.
+    static EncodedJSValue encodedNumber(int32_t);
+    static EncodedJSValue encodedNumber(uint32_t);
+    static EncodedJSValue encodedNull();
+    static EncodedJSValue encodedUndefined();
     unsigned addConstant(EncodedJSValue, SourceCodeRepresentation);
     unsigned addLinkTimeConstant(LinkTimeConstant);
     unsigned addStringConstant(const Identifier&);

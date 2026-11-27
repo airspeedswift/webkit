@@ -123,6 +123,10 @@ unsigned BytecodeGeneratorContext::numVars() { return state().codeBlock().numVar
 void BytecodeGeneratorContext::setNumVars(unsigned count) { state().codeBlock().setNumVars(count); }
 unsigned BytecodeGeneratorContext::addValueProfile() { return state().codeBlock().metadata().addValueProfile(); }
 void BytecodeGeneratorContext::setNumParameters(unsigned count) { state().codeBlock().setNumParameters(count); }
+EncodedJSValue BytecodeGeneratorContext::encodedNumber(int32_t value) { return JSValue::encode(jsNumber(value)); }
+EncodedJSValue BytecodeGeneratorContext::encodedNumber(uint32_t value) { return JSValue::encode(jsNumber(value)); }
+EncodedJSValue BytecodeGeneratorContext::encodedNull() { return JSValue::encode(jsNull()); }
+EncodedJSValue BytecodeGeneratorContext::encodedUndefined() { return JSValue::encode(jsUndefined()); }
 unsigned BytecodeGeneratorContext::addConstant(EncodedJSValue value, SourceCodeRepresentation representation) { return state().codeBlock().addConstant(JSValue::decode(value), representation); }
 unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant) { return state().codeBlock().addConstant(constant); }
 unsigned BytecodeGeneratorContext::addStringConstant(const Identifier& identifier) { return state().codeBlock().addConstant(jsString(state().vm(), identifier.string())); }
