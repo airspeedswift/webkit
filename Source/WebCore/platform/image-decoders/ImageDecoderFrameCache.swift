@@ -175,8 +175,10 @@ struct ImageDecoderFrameCache: ~Copyable {
             return true
         }
         #endif
-        let maxPixels: Int64 = (1 << 29) - 1
-        return Int64(size.width) * Int64(size.height) > maxPixels
+        // unsigned long long(width) * unsigned long long(height): a negative dimension (a 2^31 JPEG XL width truncated
+        // to int) sign-extends, and the product wraps, as in ImageBackingStore::isOverSize.
+        let maxPixels: UInt64 = (1 << 29) - 1
+        return UInt64(bitPattern: Int64(size.width)) &* UInt64(bitPattern: Int64(size.height)) > maxPixels
     }
 
     func frameCount() -> Int {

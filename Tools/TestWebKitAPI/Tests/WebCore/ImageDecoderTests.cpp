@@ -830,6 +830,21 @@ TEST(ImageDecoder, JPEGXLClearFrameBufferCachePastEnd)
     decoder->clearFrameBufferCache(1 << 28);
 }
 
+// A codestream whose header gives 2^31 x 2^30: the width truncated to int is negative, and ImageBackingStore::isOverSize
+// multiplies the two as unsigned long long (the negative width sign-extends), so the size is refused.
+TEST(ImageDecoder, JPEGXLNegativeTruncatedWidthIsOverSize)
+{
+    static constexpr std::array<uint8_t, 23> bytes { {
+        0xff, 0x0a, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x13, 0x3c, 0xdc, 0xfe, 0x22, 0x00, 0xfa, 0xf3, 0x39, 0x1c, 0xb5, 0xc3, 0x58
+    } };
+    auto buffer = SharedBuffer::create(std::span<const uint8_t> { bytes });
+    RefPtr decoder = ImageDecoder::create(buffer.get(), "image/jxl"_s, AlphaOption::Premultiplied, GammaAndColorProfileOption::Applied);
+    ASSERT_TRUE(decoder);
+    decoder->setData(buffer.get(), true);
+    EXPECT_FALSE(decoder->isSizeAvailable());
+    EXPECT_EQ(IntSize(), decoder->size());
+}
+
 #endif // USE(JPEGXL)
 
 static Vector<uint8_t> makeThreeFrameAPNGWithDisposePrevious(size_t& cutAfterSecondFrame)
