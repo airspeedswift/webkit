@@ -334,9 +334,14 @@ enum JPEGYCbCr {
         into pixels: inout MutableSpan<UInt32>,
         at start: Int
     ) {
-        let luma = lumaRow.extracting(0..<width)
-        let blueDifference = blueDifferenceRow.extracting(0..<width)
-        let redDifference = redDifferenceRow.extracting(0..<width)
+        // One check for the three rows, in place of a sliced span of each: the loads below then see a span at least
+        // `width` long.
+        precondition(
+            width >= 0 && lumaRow.count >= width && blueDifferenceRow.count >= width && redDifferenceRow.count >= width
+        )
+        let luma = lumaRow
+        let blueDifference = blueDifferenceRow
+        let redDifference = redDifferenceRow
         var x = 0
         do {
             var bytes = pixels.mutableBytes
