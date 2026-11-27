@@ -925,7 +925,7 @@ extension BytecodeGenerator {
         return result
     }
 
-    fileprivate mutating func emitHomeObjectForCallee(in context: inout GeneratorContext) -> RegisterID {
+    mutating func emitHomeObjectForCallee(in context: inout GeneratorContext) -> RegisterID {
         let homeObjectPrivateName = context.commonIdentifier(.HomeObjectPrivateName)
         if (isDerivedClassContext || isDerivedConstructorContext) && parseMode != .ClassFieldInitializerMode {
             let derivedConstructor = emitLoadDerivedConstructorFromArrowFunctionLexicalEnvironment(in: &context)
@@ -2212,12 +2212,157 @@ extension BytecodeGenerator {
         return returnValue
     }
 
+    fileprivate func argumentListNode(_ node: ExprID) -> ArgumentListNode {
+        guard case .argumentList(let list) = arena[node].kind else {
+            preconditionFailure("an argument list holds only argument list nodes")
+        }
+        return list
+    }
+
+    // ExpressionNode::isSimpleArray: true only for an array literal without holes or spreads.
+    fileprivate func isSimpleArrayExpression(_ node: ExprID) -> Bool {
+        guard case .array(let array) = arena[node].kind else {
+            return false
+        }
+        return isSimpleArray(array)
+    }
+
     fileprivate mutating func emitHasOwnPropertyFunctionCallDotBytecode(
         _ call: FunctionCallDotNode,
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        fatalError("E2b")
+        let returnValue = finalDestination(dst, in: &context)
+        registers.ref(returnValue)
+        defer { registers.deref(returnValue) }
+        let base = requiredRegister(emitNode(call.base, in: &context))
+        registers.ref(base)
+        defer { registers.deref(base) }
+
+        if arena[call.base].isOptionalChainBase {
+            emitOptionalCheck(base, in: &context)
+        }
+
+        let exceptionData = call.exceptionData
+        emitExpressionInfo(
+            divot: exceptionData.subexpressionDivot,
+            divotStart: exceptionData.subexpressionStart,
+            divotEnd: exceptionData.subexpressionEnd,
+            in: &context
+        )
+
+        let function = emitGetById(
+            newTemporary(in: &context),
+            base: base,
+            property: context.commonIdentifier(.HasOwnProperty),
+            in: &context
+        )
+        registers.ref(function)
+        defer { registers.deref(function) }
+        if call.isOptionalCall {
+            emitOptionalCheck(function, in: &context)
+        }
+
+        guard let list = call.args.listNode, argumentListNode(list).next == nil else {
+            preconditionFailure("hasOwnProperty's call has one argument")
+        }
+        let argument = argumentListNode(list).expr
+        guard case .resolve(let argumentResolve) = arena[argument].kind else {
+            preconditionFailure("hasOwnProperty's argument is a resolve node")
+        }
+        var forInContext: Int?
+        let argumentVariable = variable(identifier(argumentResolve.identifier, in: &context), in: &context)
+        if argumentVariable.isLocal {
+            let property = requiredRegister(argumentVariable.local)
+            forInContext = findForInContext(property)
+        }
+
+        let canUseFastHasOwnProperty: Bool
+        if let forInContext, let baseVariable = forInContextStack[forInContext].baseVariable {
+            if case .resolve(let baseResolve) = arena[call.base].kind {
+                canUseFastHasOwnProperty = variable(identifier(baseResolve.identifier, in: &context), in: &context)
+                    .isEqual(to: baseVariable, key: { key(of: $0) })
+            } else if arena[call.base].isThisNode {
+                // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
+                canUseFastHasOwnProperty = variable(context.commonIdentifier(.ThisPrivateName), .local, in: &context)
+                    .isEqual(to: baseVariable, key: { key(of: $0) })
+            } else {
+                canUseFastHasOwnProperty = false
+            }
+        } else {
+            canUseFastHasOwnProperty = false
+        }
+
+        if let forInContext, canUseFastHasOwnProperty {
+            // It is possible that base register is variable and each for-in body replaces JS object in the base register with a different one.
+            // Even though, this is OK since HasOwnStructureProperty will reject the replaced JS object.
+            let realCall = newLabel()
+            defer { sink.labels.deref(realCall) }
+            let end = newLabel()
+            defer { sink.labels.deref(end) }
+
+            let branchInsnOffset = emitWideJumpIfNotFunctionHasOwnProperty(function, realCall, in: &context)
+            let mode = forInContextStack[forInContext].mode
+            let propertyName = requiredRegister(emitNode(argument, in: &context))
+            _ = emitEnumeratorHasOwnProperty(
+                returnValue,
+                base: base,
+                mode: mode,
+                propertyName: propertyName,
+                index: forInContextStack[forInContext].propertyOffset,
+                enumerator: forInContextStack[forInContext].enumerator,
+                in: &context
+            )
+            emitJump(end, in: &context)
+
+            emitLabel(realCall, in: &context)
+            do {
+                var callArguments = CallArguments(&self, call.args, in: &context)
+                move(callArguments.thisRegister, base, in: &context)
+                emitCallInTailPosition(
+                    returnValue,
+                    function,
+                    .noExpectedFunction,
+                    &callArguments,
+                    divot: exceptionData.divot,
+                    divotStart: exceptionData.divotStart,
+                    divotEnd: exceptionData.divotEnd,
+                    .yes,
+                    in: &context
+                )
+                callArguments.release(in: &self)
+            }
+
+            emitLabel(end, in: &context)
+
+            recordHasOwnPropertyInForInLoop(forInContext, branchOffset: branchInsnOffset, genericPath: realCall)
+        } else {
+            var callArguments = CallArguments(&self, call.args, in: &context)
+            move(callArguments.thisRegister, base, in: &context)
+            emitCallInTailPosition(
+                returnValue,
+                function,
+                .noExpectedFunction,
+                &callArguments,
+                divot: exceptionData.divot,
+                divotStart: exceptionData.divotStart,
+                divotEnd: exceptionData.divotEnd,
+                .yes,
+                in: &context
+            )
+            callArguments.release(in: &self)
+        }
+
+        emitProfileType(returnValue, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
+        return returnValue
+    }
+
+    // areTrivialApplyArguments
+    fileprivate func areTrivialApplyArguments(_ arguments: ArgumentsNode) -> Bool {
+        guard let list = arguments.listNode, let second = argumentListNode(list).next else {
+            return true
+        }
+        return argumentListNode(second).next == nil && isSimpleArrayExpression(argumentListNode(second).expr)
     }
 
     fileprivate mutating func emitApplyFunctionCallDotBytecode(
@@ -2226,7 +2371,300 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        fatalError("E2b")
+        // A few simple cases can be trivially handled as ordinary function calls.
+        // function.apply(), function.apply(arg) -> identical to function.call
+        // function.apply(thisArg, [arg0, arg1, ...]) -> can be trivially coerced into function.call(thisArg, arg0, arg1, ...) and saves object allocation
+        let mayBeCall = areTrivialApplyArguments(call.args)
+
+        let returnValue = finalDestination(dst, in: &context)
+        registers.ref(returnValue)
+        defer { registers.deref(returnValue) }
+        let base = requiredRegister(emitNode(call.base, in: &context))
+        registers.ref(base)
+        defer { registers.deref(base) }
+
+        if arena[call.base].isOptionalChainBase {
+            emitOptionalCheck(base, in: &context)
+        }
+
+        let exceptionData = call.exceptionData
+        var function: RegisterID?
+        defer { release(function) }
+        func makeFunction(_ generator: inout BytecodeGenerator, in context: inout GeneratorContext) {
+            let applyPublicName = context.commonIdentifier(.ApplyPublicName)
+            let made: RegisterID
+            if generator.arena[call.base].isSuperNode {
+                let thisValue = generator.ensureThis(in: &context)
+                generator.registers.ref(thisValue)
+                made = generator.emitGetById(
+                    generator.tempDestination(dst, in: &context),
+                    base: base,
+                    thisValue: thisValue,
+                    property: applyPublicName,
+                    in: &context
+                )
+                generator.registers.ref(made)
+                generator.registers.deref(thisValue)
+            } else {
+                made = generator.emitGetById(
+                    generator.tempDestination(dst, in: &context),
+                    base: base,
+                    property: applyPublicName,
+                    in: &context
+                )
+                generator.registers.ref(made)
+            }
+            generator.release(function)
+            function = made
+
+            if call.isOptionalCall {
+                generator.emitOptionalCheck(made, in: &context)
+            }
+        }
+
+        let emitCallCheck = !isBuiltinFunction
+        if distanceToInnermostCallOrApply > Self.maxDistanceToInnermostCallOrApply && emitCallCheck {
+            makeFunction(&self, in: &context)
+            var callArguments = CallArguments(&self, call.args, in: &context)
+            move(callArguments.thisRegister, base, in: &context)
+            emitCallInTailPosition(
+                returnValue,
+                requiredRegister(function),
+                .noExpectedFunction,
+                &callArguments,
+                divot: exceptionData.divot,
+                divotStart: exceptionData.divotStart,
+                divotEnd: exceptionData.divotEnd,
+                .yes,
+                in: &context
+            )
+            move(dst, returnValue, in: &context)
+            callArguments.release(in: &self)
+            return returnValue
+        }
+
+        let realCall = newLabel()
+        defer { sink.labels.deref(realCall) }
+        let end = newLabel()
+        defer { sink.labels.deref(end) }
+        emitExpressionInfo(
+            divot: exceptionData.subexpressionDivot,
+            divotStart: exceptionData.subexpressionStart,
+            divotEnd: exceptionData.subexpressionEnd,
+            in: &context
+        )
+        if emitCallCheck {
+            makeFunction(&self, in: &context)
+            emitJumpIfNotFunctionApply(requiredRegister(function), realCall, in: &context)
+        }
+        if mayBeCall {
+            if let list = call.args.listNode {
+                let first = argumentListNode(list)
+                if case .spread(let spread) = arena[first.expr].kind {
+                    let realFunction = requiredRegister(move(newTemporary(in: &context), base, in: &context))
+                    registers.ref(realFunction)
+                    defer { registers.deref(realFunction) }
+                    let index = requiredRegister(
+                        emitLoad(newTemporary(in: &context), GeneratorContext.encodedNumber(Int32(0)), in: &context)
+                    )
+                    registers.ref(index)
+                    defer { registers.deref(index) }
+                    let thisRegister = requiredRegister(emitLoadUndefined(newTemporary(in: &context), in: &context))
+                    registers.ref(thisRegister)
+                    defer { registers.deref(thisRegister) }
+                    let argumentsRegister = requiredRegister(emitLoadUndefined(newTemporary(in: &context), in: &context))
+                    registers.ref(argumentsRegister)
+                    defer { registers.deref(argumentsRegister) }
+
+                    emitEnumeration(exceptionData.base, subject: spread.expression, in: &context) { generator, context, value in
+                        let haveThis = generator.newLabel()
+                        defer { generator.sink.labels.deref(haveThis) }
+                        let end = generator.newLabel()
+                        defer { generator.sink.labels.deref(end) }
+                        let zero = generator.requiredRegister(
+                            generator.emitLoad(nil, GeneratorContext.encodedNumber(Int32(0)), in: &context)
+                        )
+                        generator.emitJumpIfFalse(
+                            generator.emitEqualityOp(
+                                OpStricteq.opcodeID,
+                                dst: generator.newTemporary(in: &context),
+                                index,
+                                zero,
+                                in: &context
+                            ),
+                            haveThis,
+                            in: &context
+                        )
+                        generator.move(thisRegister, value, in: &context)
+                        generator.emitLoad(index, GeneratorContext.encodedNumber(Int32(1)), in: &context)
+                        generator.emitJump(end, in: &context)
+                        generator.emitLabel(haveThis, in: &context)
+                        let one = generator.requiredRegister(
+                            generator.emitLoad(nil, GeneratorContext.encodedNumber(Int32(1)), in: &context)
+                        )
+                        generator.emitJumpIfFalse(
+                            generator.emitEqualityOp(
+                                OpStricteq.opcodeID,
+                                dst: generator.newTemporary(in: &context),
+                                index,
+                                one,
+                                in: &context
+                            ),
+                            end,
+                            in: &context
+                        )
+                        generator.move(argumentsRegister, value, in: &context)
+                        generator.emitLoad(index, GeneratorContext.encodedNumber(Int32(2)), in: &context)
+                        generator.emitLabel(end, in: &context)
+                    }
+                    emitCallVarargsInTailPosition(
+                        returnValue,
+                        realFunction,
+                        thisRegister: thisRegister,
+                        arguments: argumentsRegister,
+                        firstFreeRegister: newTemporary(in: &context),
+                        firstVarArgOffset: 0,
+                        divot: exceptionData.divot,
+                        divotStart: exceptionData.divotStart,
+                        divotEnd: exceptionData.divotEnd,
+                        .yes,
+                        in: &context
+                    )
+                } else if let second = first.next {
+                    assert(isSimpleArrayExpression(argumentListNode(second).expr))
+                    assert(argumentListNode(second).next == nil)
+                    guard case .array(let array) = arena[argumentListNode(second).expr].kind else {
+                        preconditionFailure("apply's second argument is a simple array here")
+                    }
+                    // The C++ replaces the call's arguments with ArrayNode::toArgumentList's list of the array's
+                    // elements. That list is not built: the elements are evaluated into the call frame's argument
+                    // registers here, before the call, which is where emitCall would evaluate the list.
+                    var elementCount: UInt32 = 0
+                    var element = array.elements
+                    while let current = element {
+                        elementCount += 1
+                        element = arena[current].next
+                    }
+                    let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
+                    registers.ref(realFunction)
+                    defer { registers.deref(realFunction) }
+                    var callArguments = CallArguments(&self, nil, additionalArguments: elementCount, in: &context)
+                    emitNode(callArguments.thisRegister, first.expr, in: &context)
+                    var argumentIndex = 0
+                    element = array.elements
+                    while let current = element {
+                        emitNode(callArguments.argumentRegister(argumentIndex), arena[current].value, in: &context)
+                        argumentIndex += 1
+                        element = arena[current].next
+                    }
+                    emitCallInTailPosition(
+                        returnValue,
+                        realFunction,
+                        .noExpectedFunction,
+                        &callArguments,
+                        divot: exceptionData.divot,
+                        divotStart: exceptionData.divotStart,
+                        divotEnd: exceptionData.divotEnd,
+                        .yes,
+                        in: &context
+                    )
+                    callArguments.release(in: &self)
+                } else {
+                    // The call's arguments without the first, which becomes `this`: none.
+                    let remainingArguments = ArgumentsNode(listNode: first.next, hasAssignments: call.args.hasAssignments)
+                    let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
+                    registers.ref(realFunction)
+                    defer { registers.deref(realFunction) }
+                    var callArguments = CallArguments(&self, remainingArguments, in: &context)
+                    emitNode(callArguments.thisRegister, first.expr, in: &context)
+                    emitCallInTailPosition(
+                        returnValue,
+                        realFunction,
+                        .noExpectedFunction,
+                        &callArguments,
+                        divot: exceptionData.divot,
+                        divotStart: exceptionData.divotStart,
+                        divotEnd: exceptionData.divotEnd,
+                        .yes,
+                        in: &context
+                    )
+                    callArguments.release(in: &self)
+                }
+            } else {
+                let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
+                registers.ref(realFunction)
+                defer { registers.deref(realFunction) }
+                var callArguments = CallArguments(&self, call.args, in: &context)
+                emitLoadUndefined(callArguments.thisRegister, in: &context)
+                emitCallInTailPosition(
+                    returnValue,
+                    realFunction,
+                    .noExpectedFunction,
+                    &callArguments,
+                    divot: exceptionData.divot,
+                    divotStart: exceptionData.divotStart,
+                    divotEnd: exceptionData.divotEnd,
+                    .yes,
+                    in: &context
+                )
+                callArguments.release(in: &self)
+            }
+        } else {
+            guard let list = call.args.listNode, var arguments = argumentListNode(list).next else {
+                preconditionFailure("apply's non-trivial arguments have a second argument")
+            }
+            let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
+            registers.ref(realFunction)
+            defer { registers.deref(realFunction) }
+            let thisRegister = retain(emitNode(argumentListNode(list).expr, in: &context))
+            defer { release(thisRegister) }
+            let argumentsRegister = retain(emitNode(argumentListNode(arguments).expr, in: &context))
+            defer { release(argumentsRegister) }
+
+            // Function.prototype.apply ignores extra arguments, but we still
+            // need to evaluate them for side effects.
+            while let next = argumentListNode(arguments).next {
+                arguments = next
+                emitNode(argumentListNode(arguments).expr, in: &context)
+            }
+
+            emitCallVarargsInTailPosition(
+                returnValue,
+                realFunction,
+                thisRegister: thisRegister,
+                arguments: argumentsRegister,
+                firstFreeRegister: newTemporary(in: &context),
+                firstVarArgOffset: 0,
+                divot: exceptionData.divot,
+                divotStart: exceptionData.divotStart,
+                divotEnd: exceptionData.divotEnd,
+                .yes,
+                in: &context
+            )
+        }
+        if emitCallCheck {
+            emitJump(end, in: &context)
+            emitLabel(realCall, in: &context)
+            do {
+                var callArguments = CallArguments(&self, call.args, in: &context)
+                move(callArguments.thisRegister, base, in: &context)
+                emitCallInTailPosition(
+                    returnValue,
+                    requiredRegister(function),
+                    .noExpectedFunction,
+                    &callArguments,
+                    divot: exceptionData.divot,
+                    divotStart: exceptionData.divotStart,
+                    divotEnd: exceptionData.divotEnd,
+                    .yes,
+                    in: &context
+                )
+                callArguments.release(in: &self)
+            }
+            emitLabel(end, in: &context)
+        }
+        emitProfileType(returnValue, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
+        return returnValue
     }
 
     fileprivate mutating func emitReflectConstructFunctionCallDotBytecode(
@@ -2234,11 +2672,795 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        fatalError("E2b")
+        guard let list = call.args.listNode, let argumentsList = argumentListNode(list).next else {
+            preconditionFailure("Reflect.construct's call has at least two arguments")
+        }
+        let newTargetNode = argumentListNode(argumentsList).next
+
+        let function = tempDestination(dst, in: &context)
+        registers.ref(function)
+        defer { registers.deref(function) }
+        let returnValue = finalDestination(dst, function, in: &context)
+        registers.ref(returnValue)
+        defer { registers.deref(returnValue) }
+
+        var argumentCount: UInt32 = 0
+        var argument: ExprID? = list
+        while let current = argument {
+            argumentCount += 1
+            argument = argumentListNode(current).next
+        }
+        var callArguments = CallArguments(&self, nil, additionalArguments: argumentCount, in: &context)
+
+        emitNode(callArguments.thisRegister, call.base, in: &context)
+        if arena[call.base].isOptionalChainBase {
+            emitOptionalCheck(callArguments.thisRegister, in: &context)
+        }
+        let exceptionData = call.exceptionData
+        emitExpressionInfo(
+            divot: exceptionData.subexpressionDivot,
+            divotStart: exceptionData.subexpressionStart,
+            divotEnd: exceptionData.subexpressionEnd,
+            in: &context
+        )
+        _ = emitGetById(function, base: callArguments.thisRegister, property: context.commonIdentifier(.Construct), in: &context)
+        if call.isOptionalCall {
+            emitOptionalCheck(function, in: &context)
+        }
+
+        let target = callArguments.argumentRegister(0)
+        let argumentsListRegister = callArguments.argumentRegister(1)
+        let newTarget = newTargetNode != nil ? callArguments.argumentRegister(2) : target
+
+        emitNode(target, argumentListNode(list).expr, in: &context)
+        var constructArguments: CallArguments?
+        let argumentsListExpression = argumentListNode(argumentsList).expr
+        if case .array(let array) = arena[argumentsListExpression].kind, isSimpleArray(array) {
+            var elementCount: UInt32 = 0
+            var element = array.elements
+            while let current = element {
+                elementCount += 1
+                element = arena[current].next
+            }
+            let arguments = CallArguments(&self, nil, additionalArguments: elementCount, in: &context)
+            var elementIndex = 0
+            element = array.elements
+            while let current = element {
+                emitNode(arguments.argumentRegister(elementIndex), arena[current].value, in: &context)
+                elementIndex += 1
+                element = arena[current].next
+            }
+            constructArguments = consume arguments
+        } else {
+            emitNode(argumentsListRegister, argumentsListExpression, in: &context)
+        }
+        var argumentIndex = 2
+        argument = newTargetNode
+        while let current = argument {
+            emitNode(callArguments.argumentRegister(argumentIndex), argumentListNode(current).expr, in: &context)
+            argumentIndex += 1
+            argument = argumentListNode(current).next
+        }
+
+        let realCall = newLabel()
+        defer { sink.labels.deref(realCall) }
+        let end = newLabel()
+        defer { sink.labels.deref(end) }
+        emitDebugHook(JSC.WillExecuteExpression, exceptionData.divotStart, in: &context)
+        emitJumpIfNotReflectConstruct(function, realCall, in: &context)
+        emitJumpIfFalse(emitIsConstructor(newTemporary(in: &context), target, in: &context), realCall, in: &context)
+        if newTargetNode != nil {
+            emitJumpIfFalse(emitIsConstructor(newTemporary(in: &context), newTarget, in: &context), realCall, in: &context)
+        }
+        if var arguments = constructArguments.take() {
+            emitConstruct(
+                returnValue,
+                target,
+                lazyThis: newTarget,
+                .noExpectedFunction,
+                &arguments,
+                divot: exceptionData.divot,
+                divotStart: exceptionData.divotStart,
+                divotEnd: exceptionData.divotEnd,
+                in: &context
+            )
+            constructArguments = consume arguments
+        } else {
+            if !arena[argumentsListExpression].isArrayLiteral {
+                emitJumpIfFalse(emitIsObject(newTemporary(in: &context), argumentsListRegister, in: &context), realCall, in: &context)
+            }
+            emitConstructVarargs(
+                returnValue,
+                target,
+                thisRegister: newTarget,
+                arguments: argumentsListRegister,
+                firstFreeRegister: newTemporary(in: &context),
+                firstVarArgOffset: 0,
+                divot: exceptionData.divot,
+                divotStart: exceptionData.divotStart,
+                divotEnd: exceptionData.divotEnd,
+                .no,
+                in: &context
+            )
+        }
+        emitJump(end, in: &context)
+
+        emitLabel(realCall, in: &context)
+        if var arguments = constructArguments.take() {
+            _ = emitNewArrayByReversingArguments(argumentsListRegister, &arguments, in: &context)
+            constructArguments = consume arguments
+        }
+        let result = emitCallInTailPosition(
+            returnValue,
+            function,
+            .noExpectedFunction,
+            &callArguments,
+            divot: exceptionData.divot,
+            divotStart: exceptionData.divotStart,
+            divotEnd: exceptionData.divotEnd,
+            .yes,
+            in: &context
+        )
+        emitLabel(end, in: &context)
+        emitProfileType(returnValue, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
+        if let arguments = constructArguments.take() {
+            arguments.release(in: &self)
+        }
+        callArguments.release(in: &self)
+        return result
+    }
+}
+
+// MARK: Property lists
+
+extension BytecodeGenerator {
+    fileprivate func propertyListNode(_ node: ExprID) -> PropertyListNode {
+        guard case .propertyList(let list) = arena[node].kind else {
+            preconditionFailure("a property list holds only property list nodes")
+        }
+        return list
     }
 
+    // `*node.name()`: the C++ dereferences the name of a property that has one.
+    fileprivate func requiredName(_ property: PropertyNode) -> JSC.JSParseIdentifier {
+        guard let name = property.name else {
+            preconditionFailure("a null property name where the C++ dereferences one")
+        }
+        return name
+    }
+
+    // PropertyNode::isUnderscoreProtoSetter(vm, node).
+    fileprivate mutating func isUnderscoreProtoSetter(_ property: PropertyNode, in context: inout GeneratorContext) -> Bool {
+        let underscoreProtoKey = key(of: context.commonIdentifier(.UnderscoreProto)).rawValue
+        return property.isUnderscoreProtoSetter(
+            underscoreProtoKey: underscoreProtoKey,
+            identifierKey: { name in key(of: identifier(name, in: &context)).rawValue }
+        )
+    }
+
+    // emitPutHomeObject
+    mutating func emitPutHomeObject(_ function: RegisterID, _ homeObject: RegisterID, in context: inout GeneratorContext) {
+        emitPutById(function, property: context.commonIdentifier(.HomeObjectPrivateName), value: homeObject, in: &context)
+    }
+
+    // needsHomeObject
+    fileprivate mutating func needsHomeObject(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
+        switch arena[node].kind {
+        case .funcExpr(let function), .arrowFuncExpr(let function), .methodDefinition(let function):
+            return context.functionMetadataSuperBinding(function.metadata.index) == .Needed
+        default:
+            return false
+        }
+    }
+
+    // PropertyListNode::emitDeclarePrivateFieldNames
+    mutating func emitDeclarePrivateFieldNames(_ list: ExprID, scope: RegisterID, in context: inout GeneratorContext) {
+        // Walk the list and declare any Private property names (e.g. `#foo`) in the provided scope.
+        var createPrivateSymbol: RegisterID?
+        defer { release(createPrivateSymbol) }
+        var p: ExprID? = list
+        while let current = p {
+            let item = propertyListNode(current)
+            p = item.next
+            let node = arena[item.node]
+            if node.type.contains(.privateField) {
+                if createPrivateSymbol == nil {
+                    createPrivateSymbol = retain(moveLinkTimeConstant(nil, .createPrivateSymbol, in: &context))
+                }
+                let function = requiredRegister(createPrivateSymbol)
+
+                var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
+                emitLoadUndefined(arguments.thisRegister, in: &context)
+                let name = identifier(requiredName(node), in: &context)
+                emitLoad(arguments.argumentRegister(0), name, in: &context)
+                let position = arena[list].position
+                let symbol = emitCall(
+                    finalDestination(nil, function, in: &context),
+                    function,
+                    .noExpectedFunction,
+                    &arguments,
+                    divot: position,
+                    divotStart: position,
+                    divotEnd: position,
+                    .no,
+                    in: &context
+                )
+                registers.ref(symbol)
+
+                let variable = variable(name, in: &context)
+                emitPutToScope(scope, variable, value: symbol, JSC.DoNotThrowIfNotFound, .ConstInitialization, in: &context)
+                registers.deref(symbol)
+                arguments.release(in: &self)
+            }
+        }
+    }
+
+    // PropertyListNode::emitBytecode(generator, dst): an object literal's properties.
     mutating func emitPropertyListBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
-        fatalError("E2b")
+        var instanceElementDefinitions: [ClassElementDefinition] = []
+        var staticElementDefinitions: [ClassElementDefinition] = []
+        let result = emitPropertyList(
+            node,
+            dstOrConstructor: dst,
+            prototype: nil,
+            instanceElementDefinitions: &instanceElementDefinitions,
+            staticElementDefinitions: &staticElementDefinitions,
+            in: &context
+        )
+        // The C++ passes no element vectors here, and asserts them where it appends.
+        assert(instanceElementDefinitions.isEmpty && staticElementDefinitions.isEmpty)
+        return result
+    }
+
+    // PropertyListNode::emitBytecode(generator, constructor, prototype, ...): a class's elements.
+    mutating func emitClassElementsBytecode(
+        _ node: ExprID,
+        constructor: RegisterID,
+        prototype: RegisterID,
+        instanceElementDefinitions: inout [ClassElementDefinition],
+        staticElementDefinitions: inout [ClassElementDefinition],
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
+        emitPropertyList(
+            node,
+            dstOrConstructor: constructor,
+            prototype: prototype,
+            instanceElementDefinitions: &instanceElementDefinitions,
+            staticElementDefinitions: &staticElementDefinitions,
+            in: &context
+        )
+    }
+
+    // makeClassElementDefinition
+    fileprivate mutating func makeClassElementDefinition(_ p: ExprID, in context: inout GeneratorContext) -> ClassElementDefinition {
+        let node = arena[propertyListNode(p).node]
+        let initializerPosition = node.assign.map { arena[$0].position }
+
+        let kind: ClassElementDefinition.Kind
+        if node.isStaticClassBlock {
+            kind = .staticInitializationBlock
+        } else if node.hasComputedName {
+            kind = .fieldWithComputedPropertyKey
+        } else if node.isPrivate {
+            kind = .fieldWithPrivatePropertyKey
+        } else {
+            kind = .fieldWithLiteralPropertyKey
+        }
+
+        return ClassElementDefinition(
+            ident: identifier(requiredName(node), in: &context),
+            position: arena[p].position,
+            initializerPosition: initializerPosition,
+            kind: kind
+        )
+    }
+
+    // A getter and a setter of one name, the GetterSetterMap's value.
+    fileprivate struct GetterSetterPair {
+        var first: ClassElementID
+        var second: ClassElementID?
+    }
+
+    fileprivate mutating func emitPropertyList(
+        _ list: ExprID,
+        dstOrConstructor: RegisterID?,
+        prototype: RegisterID?,
+        instanceElementDefinitions: inout [ClassElementDefinition],
+        staticElementDefinitions: inout [ClassElementDefinition],
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
+        if propertyListNode(list).hasPrivateAccessors {
+            emitPrivateAccessors(list, dstOrConstructor: dstOrConstructor, prototype: prototype, in: &context)
+        }
+
+        var p: ExprID? = list
+        var dst: RegisterID?
+
+        // Fast case: this loop just handles regular value properties.
+        while let current = p, arena[propertyListNode(current).node].type.contains(.constant) {
+            let item = propertyListNode(current)
+            p = item.next
+            let node = arena[item.node]
+            dst = node.isInstanceClassProperty ? prototype : dstOrConstructor
+
+            if !node.type.isDisjoint(with: [.privateGetter, .privateSetter]) {
+                continue
+            }
+
+            if node.isComputedClassField {
+                emitSaveComputedFieldName(item.node, in: &context)
+            }
+
+            if node.isInstanceClassField && !node.type.contains(.privateMethod) {
+                instanceElementDefinitions.append(makeClassElementDefinition(current, in: &context))
+                continue
+            }
+
+            if node.isStaticClassElement {
+                staticElementDefinitions.append(makeClassElementDefinition(current, in: &context))
+                continue
+            }
+
+            emitPutConstantProperty(list, requiredRegister(dst), item.node, in: &context)
+        }
+
+        // Were there any get/set properties?
+        if let remaining = p {
+            // Build a list of getter/setter pairs to try to put them at the same time. If we encounter
+            // a constant property by the same name as accessor or a computed property or a spread,
+            // just emit everything as that may override previous values.
+            var canOverrideProperties = false
+
+            // Looked up by name only, never iterated: their order does not reach the bytecode.
+            var instanceMap: [IdentifierKey: GetterSetterPair] = [:]
+            var staticMap: [IdentifierKey: GetterSetterPair] = [:]
+
+            // Build a map, pairing get/set values together.
+            var q: ExprID? = remaining
+            while let current = q {
+                let item = propertyListNode(current)
+                q = item.next
+                let node = arena[item.node]
+                if node.type.contains(.computed) || node.type.contains(.spread) {
+                    canOverrideProperties = true
+                    break
+                }
+
+                let name = key(of: identifier(requiredName(node), in: &context))
+                let existing = node.isStaticClassProperty ? staticMap[name] : instanceMap[name]
+                if node.type.contains(.constant) {
+                    if existing != nil {
+                        canOverrideProperties = true
+                        break
+                    }
+                    continue
+                }
+
+                // Duplicates are possible.
+                var pair = GetterSetterPair(first: item.node, second: nil)
+                if var resultPair = existing {
+                    if arena[resultPair.first].type == node.type {
+                        arena.modify(resultPair.first) { $0.setIsOverriddenByDuplicate() }
+                        resultPair.first = item.node
+                    } else {
+                        if let second = resultPair.second {
+                            arena.modify(second) { $0.setIsOverriddenByDuplicate() }
+                        }
+                        resultPair.second = item.node
+                    }
+                    pair = resultPair
+                }
+                if node.isStaticClassProperty {
+                    staticMap[name] = pair
+                } else {
+                    instanceMap[name] = pair
+                }
+            }
+
+            // Iterate over the remaining properties in the list.
+            p = remaining
+            while let current = p {
+                let item = propertyListNode(current)
+                p = item.next
+                let node = arena[item.node]
+                dst = node.isInstanceClassProperty ? prototype : dstOrConstructor
+
+                if node.isComputedClassField {
+                    emitSaveComputedFieldName(item.node, in: &context)
+                }
+
+                if !node.type.isDisjoint(with: [.privateGetter, .privateSetter]) {
+                    continue
+                }
+
+                if node.isInstanceClassField {
+                    assert(node.type.contains(.constant))
+                    instanceElementDefinitions.append(makeClassElementDefinition(current, in: &context))
+                    continue
+                }
+
+                if node.isStaticClassElement {
+                    staticElementDefinitions.append(makeClassElementDefinition(current, in: &context))
+                    continue
+                }
+
+                let dst = requiredRegister(dst)
+
+                // Handle regular values.
+                if node.type.contains(.constant) {
+                    emitPutConstantProperty(list, dst, item.node, in: &context)
+                    continue
+                } else if node.type.contains(.spread) {
+                    emitNode(dst, requiredExpression(node.assign), in: &context)
+                    continue
+                }
+
+                let assign = requiredExpression(node.assign)
+                let value = requiredRegister(emitNode(assign, in: &context))
+                registers.ref(value)
+                defer { registers.deref(value) }
+                if needsHomeObject(assign, in: &context) {
+                    emitPutHomeObject(value, dst, in: &context)
+                }
+
+                let attributes =
+                    node.isClassProperty
+                    ? JSC.PropertyAttribute.Accessor.rawValue | JSC.PropertyAttribute.DontEnum.rawValue
+                    : JSC.PropertyAttribute.Accessor.rawValue
+
+                assert(!node.type.isDisjoint(with: [.getter, .setter]))
+
+                // This is a get/set property which may be overridden by a computed property or spread later.
+                if canOverrideProperties {
+                    // Computed accessors.
+                    if node.type.contains(.computed) {
+                        var propertyName = retain(emitNode(requiredExpression(node.expressionName), in: &context))
+                        defer { release(propertyName) }
+                        if shouldSetFunctionName(assign) {
+                            let propertyKey = emitToPropertyKey(newTemporary(in: &context), requiredRegister(propertyName), in: &context)
+                            registers.ref(propertyKey)
+                            release(propertyName)
+                            propertyName = propertyKey
+                            emitSetFunctionName(value, propertyKey, in: &context)
+                        }
+                        if node.type.contains(.getter) {
+                            emitPutGetterByVal(
+                                dst,
+                                property: requiredRegister(propertyName),
+                                propertyDescriptorOptions: attributes,
+                                getter: value,
+                                in: &context
+                            )
+                        } else {
+                            emitPutSetterByVal(
+                                dst,
+                                property: requiredRegister(propertyName),
+                                propertyDescriptorOptions: attributes,
+                                setter: value,
+                                in: &context
+                            )
+                        }
+                        continue
+                    }
+
+                    let name = identifier(requiredName(node), in: &context)
+                    if node.type.contains(.getter) {
+                        emitPutGetterById(dst, property: name, propertyDescriptorOptions: attributes, getter: value, in: &context)
+                    } else {
+                        emitPutSetterById(dst, property: name, propertyDescriptorOptions: attributes, setter: value, in: &context)
+                    }
+                    continue
+                }
+
+                // This is a get/set property pair.
+                let name = identifier(requiredName(node), in: &context)
+                guard let pair = node.isStaticClassProperty ? staticMap[key(of: name)] : instanceMap[key(of: name)] else {
+                    preconditionFailure("every accessor is in its map")
+                }
+
+                // Was this already generated as a part of its partner?
+                if pair.second == item.node || node.isOverriddenByDuplicate {
+                    continue
+                }
+
+                // Generate the paired node now.
+                var getterReg: RegisterID?
+                var setterReg: RegisterID?
+                var secondReg: RegisterID?
+                defer {
+                    release(setterReg)
+                    release(getterReg)
+                }
+
+                if node.type.contains(.getter) {
+                    getterReg = retain(value)
+                    if let second = pair.second {
+                        assert(arena[second].type.contains(.setter))
+                        setterReg = retain(emitNode(requiredExpression(arena[second].assign), in: &context))
+                        secondReg = setterReg
+                    } else {
+                        setterReg = retain(emitLoadUndefined(nil, in: &context))
+                    }
+                } else {
+                    assert(node.type.contains(.setter))
+                    setterReg = retain(value)
+                    if let second = pair.second {
+                        assert(arena[second].type.contains(.getter))
+                        getterReg = retain(emitNode(requiredExpression(arena[second].assign), in: &context))
+                        secondReg = getterReg
+                    } else {
+                        getterReg = retain(emitLoadUndefined(nil, in: &context))
+                    }
+                }
+
+                if let second = pair.second {
+                    if needsHomeObject(requiredExpression(arena[second].assign), in: &context) {
+                        emitPutHomeObject(requiredRegister(secondReg), dst, in: &context)
+                    }
+                }
+
+                emitPutGetterSetter(
+                    dst,
+                    property: name,
+                    attributes: attributes,
+                    getter: requiredRegister(getterReg),
+                    setter: requiredRegister(setterReg),
+                    in: &context
+                )
+            }
+        }
+
+        return dstOrConstructor
+    }
+
+    // The private accessors of a class: each name's getter and setter, stored in one object.
+    fileprivate mutating func emitPrivateAccessors(
+        _ list: ExprID,
+        dstOrConstructor: RegisterID?,
+        prototype: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        // The C++ iterates a HashMap<UniquedStringImpl*, GetterSetterPair, IdentifierRepHash>, so the accessors are
+        // declared in its table's order, which the private names' symbol hashes decide. The context builds the same
+        // table from the names in list order and returns its order; the pairs are looked up by name.
+        var pairs: [GetterSetterPair] = []
+        var pairIndex: [IdentifierKey: Int] = [:]
+        var p: ExprID? = list
+        while let current = p {
+            let item = propertyListNode(current)
+            p = item.next
+            let node = arena[item.node]
+            if node.type.isDisjoint(with: [.privateGetter, .privateSetter]) {
+                continue
+            }
+
+            // We group private getters and setters to store them in a object
+            let name = identifier(requiredName(node), in: &context)
+            context.identifierListAppend(name)
+            // If the map already contains an element with node->name(),
+            // we need to store this node in the second part.
+            if let index = pairIndex[key(of: name)] {
+                pairs[index].second = item.node
+            } else {
+                pairIndex[key(of: name)] = pairs.count
+                pairs.append(GetterSetterPair(first: item.node, second: nil))
+            }
+        }
+        let count = context.takeIdentifierListAsPrivateAccessorOrder()
+        let order = (0..<count).map { key(of: context.snapshotName($0)) }
+
+        // Then we declare private accessors
+        for name in order {
+            guard let index = pairIndex[name] else {
+                preconditionFailure("the private accessor order holds only the list's names")
+            }
+            // FIXME: Use GetterSetter to store private accessors
+            // https://bugs.webkit.org/show_bug.cgi?id=221915
+            let getterSetterObj = emitNewObject(newTemporary(in: &context), in: &context)
+            registers.ref(getterSetterObj)
+            defer { registers.deref(getterSetterObj) }
+            let pair = pairs[index]
+
+            emitPutPrivateAccessor(
+                pair.first,
+                into: getterSetterObj,
+                dstOrConstructor: dstOrConstructor,
+                prototype: prototype,
+                in: &context
+            )
+
+            if let second = pair.second {
+                emitPutPrivateAccessor(
+                    second,
+                    into: getterSetterObj,
+                    dstOrConstructor: dstOrConstructor,
+                    prototype: prototype,
+                    in: &context
+                )
+            }
+
+            let variable = variable(identifier(requiredName(arena[pair.first]), in: &context), in: &context)
+            emitPutToScope(
+                scopeRegister,
+                variable,
+                value: getterSetterObj,
+                JSC.DoNotThrowIfNotFound,
+                .ConstInitialization,
+                in: &context
+            )
+        }
+    }
+
+    // emitPutAccessor
+    fileprivate mutating func emitPutPrivateAccessor(
+        _ propertyNode: ClassElementID,
+        into getterSetterObj: RegisterID,
+        dstOrConstructor: RegisterID?,
+        prototype: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        let node = arena[propertyNode]
+        let base = node.isInstanceClassProperty ? prototype : dstOrConstructor
+
+        let value = requiredRegister(emitNode(requiredExpression(node.assign), in: &context))
+        registers.ref(value)
+        defer { registers.deref(value) }
+        if node.needsSuperBinding {
+            emitPutHomeObject(value, requiredRegister(base), in: &context)
+        }
+        let setterOrGetterIdent =
+            node.type.contains(.privateGetter)
+            ? context.commonIdentifier(.GetPrivateName)
+            : context.commonIdentifier(.SetPrivateName)
+        emitDirectPutById(getterSetterObj, property: setterOrGetterIdent, value: value, in: &context)
+    }
+
+    // PropertyListNode::emitPutConstantProperty; `list` is the list emitting it, whose position the C++'s m_position is.
+    fileprivate mutating func emitPutConstantProperty(
+        _ list: ExprID,
+        _ newObj: RegisterID,
+        _ property: ClassElementID,
+        in context: inout GeneratorContext
+    ) {
+        let node = arena[property]
+        // Private fields are handled in a synthetic classFieldInitializer function, not here.
+        assert(!node.type.contains(.privateField))
+
+        let position = arena[list].position
+        let assign = requiredExpression(node.assign)
+        if isUnderscoreProtoSetter(node, in: &context) {
+            let prototype = requiredRegister(emitNode(assign, in: &context))
+            registers.ref(prototype)
+            defer { registers.deref(prototype) }
+            _ = emitDirectSetPrototypeOf(
+                .ignore,
+                base: newObj,
+                prototype: prototype,
+                divot: position,
+                divotStart: position,
+                divotEnd: position,
+                in: &context
+            )
+            return
+        }
+
+        let shouldSetFunctionName = shouldSetFunctionName(assign)
+
+        var propertyName: RegisterID?
+        defer { release(propertyName) }
+        if node.name == nil {
+            propertyName = retain(newTemporary(in: &context))
+            let expression = requiredExpression(node.expressionName)
+            if shouldSetFunctionName {
+                emitToPropertyKey(requiredRegister(propertyName), requiredRegister(emitNode(expression, in: &context)), in: &context)
+            } else {
+                emitNode(propertyName, expression, in: &context)
+            }
+        }
+
+        let value = requiredRegister(emitNode(assign, in: &context))
+        registers.ref(value)
+        defer { registers.deref(value) }
+        if needsHomeObject(assign, in: &context) {
+            emitPutHomeObject(value, newObj, in: &context)
+        }
+
+        if node.isClassProperty {
+            assert(node.needsSuperBinding)
+            assert(!node.type.contains(.privateSetter))
+            assert(!node.type.contains(.privateGetter))
+
+            if node.type.contains(.privateMethod) {
+                let variable = variable(identifier(requiredName(node), in: &context), in: &context)
+                emitPutToScope(scopeRegister, variable, value: value, JSC.DoNotThrowIfNotFound, .ConstInitialization, in: &context)
+                return
+            }
+
+            if let name = node.name {
+                let loaded = retain(emitLoad(nil, identifier(name, in: &context), in: &context))
+                release(propertyName)
+                propertyName = loaded
+            }
+
+            if shouldSetFunctionName {
+                emitSetFunctionName(value, requiredRegister(propertyName), in: &context)
+            }
+            emitCallDefineProperty(
+                newObj,
+                propertyNameRegister: requiredRegister(propertyName),
+                valueRegister: value,
+                getterRegister: nil,
+                setterRegister: nil,
+                options: BytecodeGenerator.PropertyDescriptorOption.propertyConfigurable.rawValue
+                    | BytecodeGenerator.PropertyDescriptorOption.propertyWritable.rawValue,
+                position,
+                in: &context
+            )
+            return
+        }
+
+        if let name = node.name {
+            assert(propertyName == nil)
+            let identifier = identifier(name, in: &context)
+            guard let index = Optional(fromCxx: context.parseIndex(identifier)) else {
+                emitDirectPutById(newObj, property: identifier, value: value, in: &context)
+                return
+            }
+
+            let loaded = retain(emitLoad(nil, GeneratorContext.encodedNumber(index), in: &context))
+            release(propertyName)
+            propertyName = loaded
+            emitDirectPutByVal(newObj, property: requiredRegister(propertyName), value: value, in: &context)
+            return
+        }
+
+        if shouldSetFunctionName {
+            emitSetFunctionName(value, requiredRegister(propertyName), in: &context)
+        }
+        emitDirectPutByVal(newObj, property: requiredRegister(propertyName), value: value, in: &context)
+    }
+
+    // PropertyListNode::emitSaveComputedFieldName
+    fileprivate mutating func emitSaveComputedFieldName(_ property: ClassElementID, in context: inout GeneratorContext) {
+        let node = arena[property]
+        assert(node.isComputedClassField)
+
+        // The 'name' refers to a synthetic private name in the class scope, where the property key is saved for later use.
+        let description = identifier(requiredName(node), in: &context)
+        let variable = variable(description, in: &context)
+        assert(variable.local == nil)
+
+        let propertyExpr = requiredRegister(emitNode(requiredExpression(node.expressionName), in: &context))
+        registers.ref(propertyExpr)
+        defer { registers.deref(propertyExpr) }
+        let propertyName = emitToPropertyKey(newTemporary(in: &context), propertyExpr, in: &context)
+        registers.ref(propertyName)
+        defer { registers.deref(propertyName) }
+
+        if node.isStaticClassField {
+            let validPropertyNameLabel = newLabel()
+            defer { sink.labels.deref(validPropertyNameLabel) }
+            let prototypeString = requiredRegister(
+                emitLoad(nil, addStringConstant(context.commonIdentifier(.Prototype), in: &context), in: &context)
+            )
+            registers.ref(prototypeString)
+            defer { registers.deref(prototypeString) }
+            let isPrototype = emitBinaryOp(
+                OpStricteq.opcodeID,
+                dst: newTemporary(in: &context),
+                prototypeString,
+                propertyName,
+                JSC.OperandTypes(JSC.ResultType.stringType(), JSC.ResultType.stringType()),
+                in: &context
+            )
+            emitJumpIfFalse(isPrototype, validPropertyNameLabel, in: &context)
+            emitThrowTypeError("Cannot declare a static field named 'prototype'", in: &context)
+            emitLabel(validPropertyNameLabel, in: &context)
+        }
+
+        let scope = retain(emitResolveScope(nil, variable, in: &context))
+        defer { release(scope) }
+        emitPutToScope(scope, variable, value: propertyName, JSC.ThrowIfNotFound, .ConstInitialization, in: &context)
     }
 }
 

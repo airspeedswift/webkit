@@ -167,6 +167,16 @@ struct Variable {
     var isConst: Bool { isReadOnly && isLexicallyScoped }
 
     mutating func setIsReadOnly() { attributes |= JSC.PropertyAttribute.ReadOnly.rawValue }
+
+    // Variable's defaulted operator==, member by member: the identifiers by their uniqued strings (`key`), the offsets
+    // by kind and raw offset (an invalid offset's is always UINT_MAX, and rawOffset asserts a valid one), the locals by
+    // register.
+    func isEqual(to other: Variable, key: (JSC.Identifier) -> IdentifierKey) -> Bool {
+        key(ident) == key(other.ident) && offset.kind() == other.offset.kind()
+            && (offset.kind() == JSC.VarKind.Invalid || offset.rawOffset() == other.offset.rawOffset())
+            && local == other.local && attributes == other.attributes && kind == other.kind
+            && tableConstantIndex == other.tableConstantIndex && isLexicallyScoped == other.isLexicallyScoped
+    }
 }
 
 // MARK: Completion records
@@ -1496,17 +1506,6 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         fatalError("E3")
-    }
-
-    mutating func emitClassElementsBytecode(
-        _ node: ExprID,
-        constructor: RegisterID,
-        prototype: RegisterID,
-        instanceElementDefinitions: inout [ClassElementDefinition],
-        staticElementDefinitions: inout [ClassElementDefinition],
-        in context: inout GeneratorContext
-    ) -> RegisterID? {
-        fatalError("F1")
     }
 }
 

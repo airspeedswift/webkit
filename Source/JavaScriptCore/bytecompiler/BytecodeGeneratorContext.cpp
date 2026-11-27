@@ -277,6 +277,16 @@ Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier iden
         return names.builtinNames().callPublicName();
     case JSGenCommonIdentifier::AssertPrivateName:
         return names.builtinNames().assertPrivateName();
+    case JSGenCommonIdentifier::UnderscoreProto:
+        return names.underscoreProto;
+    case JSGenCommonIdentifier::HasOwnProperty:
+        return names.hasOwnProperty;
+    case JSGenCommonIdentifier::Construct:
+        return names.construct;
+    case JSGenCommonIdentifier::ApplyPublicName:
+        return names.builtinNames().applyPublicName();
+    case JSGenCommonIdentifier::Prototype:
+        return names.prototype;
     }
     RELEASE_ASSERT_NOT_REACHED();
 }
@@ -416,6 +426,22 @@ unsigned BytecodeGeneratorContext::symbolTableSnapshot(JSGenSymbolTable table)
     ConcurrentJSLocker locker(NoLockingNecessary);
     for (auto iterator = symbolTable.begin(locker); iterator != symbolTable.end(locker); ++iterator)
         s.m_snapshotNames.append(Identifier::fromUid(s.vm(), iterator->key.get()));
+    return s.m_snapshotNames.size();
+}
+
+// The map PropertyListNode::emitBytecode groups private getters and setters in (its value does not reach the order),
+// filled by adding each name in list order, as the C++ codegen did; the order is the table's, set by the private
+// names' symbol hashes.
+unsigned BytecodeGeneratorContext::takeIdentifierListAsPrivateAccessorOrder()
+{
+    auto& s = state();
+    HashMap<UniquedStringImpl*, unsigned, IdentifierRepHash> privateAccessorMap;
+    auto names = std::exchange(s.m_identifierList, { });
+    for (auto& name : names)
+        privateAccessorMap.add(name.impl(), 0);
+    s.m_snapshotNames.clear();
+    for (auto& entry : privateAccessorMap)
+        s.m_snapshotNames.append(Identifier::fromUid(s.vm(), entry.key));
     return s.m_snapshotNames.size();
 }
 

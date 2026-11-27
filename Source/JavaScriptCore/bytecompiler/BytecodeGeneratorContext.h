@@ -111,6 +111,7 @@ enum class JSGenCommonIdentifier : uint8_t {
     Name, Arguments,
     EmptyIdentifier, IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword, ThrowKeyword, Next, Done, Value,
     Eval, HomeObjectPrivateName, GetPrivateName, SetPrivateName, CallPublicName, AssertPrivateName,
+    UnderscoreProto, HasOwnProperty, Construct, ApplyPublicName, Prototype,
 };
 
 // A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
@@ -243,6 +244,9 @@ public:
     unsigned takeIdentifierListAsSetConstant();
     void takeIdentifierListAsEvalVariables();
     void takeIdentifierListAsEvalHoistingCandidates();
+    // PropertyListNode's private accessors: the list's names in the order its HashMap<UniquedStringImpl*, ...,
+    // IdentifierRepHash> iterates them, then read by index (snapshotName).
+    unsigned takeIdentifierListAsPrivateAccessorOrder();
 
     // Jump tables (G8).
     unsigned addSwitchJumpTable();
