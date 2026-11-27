@@ -2371,7 +2371,12 @@ extension BytecodeGenerator {
         )
         let newConstructor: RegisterID
         if let constructorExpression = node.constructorExpression {
-            guard case .funcExpr(let funcExpr) = arena[constructorExpression].kind else {
+            // A written constructor is a method definition; C++'s isFuncExprNode() takes both kinds.
+            let funcExpr: BaseFuncExprNode
+            switch arena[constructorExpression].kind {
+            case .funcExpr(let function), .methodDefinition(let function):
+                funcExpr = function
+            default:
                 preconditionFailure("a class constructor is a function expression")
             }
             let metadata = funcExpr.metadata.index
