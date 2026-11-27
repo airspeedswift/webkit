@@ -55,27 +55,27 @@ extension JPEGDecompressor {
     func decompressOnePass(_ encoded: Span<UInt8>) throws(JPEGStop) {
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
-        let geometry = scanGeometry()
-        // Indexed in a loop below; a local keeps each MCU from copying the whole array out of `geometry`.
-        let geometryComponents = geometry.components
+        // The scan's values, built once for the scan and moved out of the class for the call (and back when it leaves),
+        // so the call retains no array of the class and makes one exclusivity-checked access for all of them.
+        var scan = JPEGOnePassScan()
+        swap(&scan, &onePassScan)
+        if !scan.valid {
+            scan = JPEGOnePassScan(
+                valid: true, geometry: scanGeometry(), membership: mcuMembership, tableNumbers: scanTables,
+                dcTables: dcDerived, acTables: acDerived, multipliers: multipliers, planeOffsets: planeOffsets,
+                planeWidths: planeWidths)
+        }
+        let geometryCount = scan.geometry.count
         var buffer = mcuBuffer
         mcuBuffer = []
         // The planes are taken out of the class for the iMCU row, so the IDCT's stores make no exclusivity-checked
         // access; nothing the entropy decoders call reads `planes`.
         var outputPlanes = planes
         planes = []
-        let blockMultipliers = multipliers
-        let multiplierTables = blockMultipliers.span
-        let offsets = planeOffsets
-        let widths = planeWidths
         let usedCoefficients = blocksInMCU * 64
         // decode_mcu_fast's inputs, read once: the sequential Huffman decoder, the one case in which an MCU can take
         // the fast path (with a restart interval too: the restart test comes before the choice, as in decode_mcu).
         let fastCapable = !arithmeticCode && !progressiveMode
-        let membership = mcuMembership
-        let tableNumbers = scanTables
-        let dcTables = dcDerived
-        let acTables = acDerived
         var entropy = loadFastEntropyState()
         // The marker flags the fills set, which the class gets back when the call leaves.
         var insufficient = insufficientData
@@ -91,15 +91,22 @@ extension JPEGDecompressor {
             }
             mcuBuffer = buffer
             planes = outputPlanes
+            swap(&scan, &onePassScan)
         }
         // Loop to process as much as one whole iMCU row. The planes go to the IDCT as one span for the row.
         do {
             var planeSpan = outputPlanes.mutableSpan
+            // Indexed in the loops below, as spans: no MCU copies an array out of the scan's values. They end with
+            // this block, before the scan goes back to the class.
+            let geometryComponents = scan.geometry.components.span
+            let multiplierTables = scan.multipliers.span
+            let offsets = scan.planeOffsets.span
+            let widths = scan.planeWidths.span
             for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
                 for mcuColumn in mcuCounter...lastMCUColumn {
                     // Try to fetch an MCU. Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared
                     // in one memset, as jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does.
-                    do {
+                    if !fastCapable {
                         // blocksInMCU is at most maxBlocksInMCU, so the bound is the MCU's; the min lets the loop
                         // lower to one memset with no per-element check.
                         var blocks = buffer.mutableSpan
@@ -111,6 +118,11 @@ extension JPEGDecompressor {
                     // of the call, the fast decoder and decode_mcu_slow alike: the class holds it again when the call
                     // leaves. The flags a fill sets are in `insufficient` and `unread` likewise.
                     if fastCapable {
+                        // The one span of the MCU's blocks clears them, then the decoders fill them.
+                        var coefficients = buffer.mutableSpan
+                        for i in 0..<min(usedCoefficients, coefficients.count) {
+                            coefficients[i] = 0
+                        }
                         // Process restart marker if needed; may have to suspend. The class holds the state while
                         // it runs, and a suspension leaves it as process_restart left it.
                         if interval != 0 && restartsLeft == 0 {
@@ -133,13 +145,13 @@ extension JPEGDecompressor {
                             restartsLeft = restartsToGo
                         }
                         if !insufficient {
-                            var coefficients = buffer.mutableSpan
                             var decoded = false
                             if unread == 0 && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU
                             {
                                 decoded = Self.decodeMCUFast(
-                                    encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU, membership: membership,
-                                    tableNumbers: tableNumbers, dcTables: dcTables, acTables: acTables, state: &entropy)
+                                    encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU, membership: scan.membership,
+                                    tableNumbers: scan.tableNumbers, dcTables: scan.dcTables, acTables: scan.acTables,
+                                    state: &entropy)
                             }
                             if !decoded {
                                 // An MCU that meets a marker, or that may need more input than the source holds, is
@@ -155,8 +167,8 @@ extension JPEGDecompressor {
                                     }
                                     try Self.decodeMCUSlow(
                                         encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU,
-                                        membership: membership, tableNumbers: tableNumbers, dcTables: dcTables,
-                                        acTables: acTables, state: &state, dc: &dc)
+                                        membership: scan.membership, tableNumbers: scan.tableNumbers,
+                                        dcTables: scan.dcTables, acTables: scan.acTables, state: &state, dc: &dc)
                                 } catch .suspend {
                                     // Suspension forced; update state counters and exit
                                     mcuVerticalOffset = yOffset
@@ -186,7 +198,7 @@ extension JPEGDecompressor {
                     // blocks at the right and bottom edges (but blkn gets incremented past them!).
                     var blkn = 0
                     let mcuBlocks = buffer.span
-                    for scanIndex in 0..<geometry.count {
+                    for scanIndex in 0..<geometryCount {
                         let component = geometryComponents[scanIndex]
                         let index = component.index
                         let multiplier = multiplierTables.extracting(index * 64..<(index * 64 + 64))
@@ -426,6 +438,20 @@ extension JPEGDecompressor {
         planes = allPlanes
         outputIMCURow += 1
     }
+}
+
+/// What decompress_onepass reads of the class for a scan, built on its first call and valid until the scan, the planes,
+/// the Huffman tables or the multipliers are set up again.
+struct JPEGOnePassScan {
+    var valid = false
+    var geometry = JPEGScanGeometry()
+    var membership = InlineArray<10, Int>(repeating: 0)
+    var tableNumbers = (dc: InlineArray<4, Int>(repeating: 0), ac: InlineArray<4, Int>(repeating: 0))
+    var dcTables: [JPEGDerivedHuffmanTable] = []
+    var acTables: [JPEGDerivedHuffmanTable] = []
+    var multipliers: [Int16] = []
+    var planeOffsets: [Int] = []
+    var planeWidths: [Int] = []
 }
 
 /// The values of one scan component that the coefficient controller's MCU loops read.

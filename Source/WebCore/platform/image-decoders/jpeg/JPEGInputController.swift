@@ -65,6 +65,7 @@ extension JPEGDecompressor {
 
     /// per_scan_setup: do computations that are needed before processing a JPEG scan.
     func perScanSetup() throws(JPEGStop) {
+        onePassScan.valid = false
         if scanComponents.count == 1 {
             // Noninterleaved (single-component) scan
             let index = scanComponents[0]
@@ -309,6 +310,7 @@ extension JPEGDecompressor {
             }
         }
         // jinit_inverse_dct: the multiplier tables start zeroed.
+        onePassScan.valid = false
         multipliers = [Int16](repeating: 0, count: components.count * 64)
         planeWidths = components.map { $0.widthInBlocks * dataUnit }
         planeOffsets = [0]
@@ -367,6 +369,7 @@ extension JPEGDecompressor {
 
     /// prepare_for_output_pass: the IDCT multipliers, and the main controller's and upsampler's start_pass.
     func prepareForOutputPass() {
+        onePassScan.valid = false
         for index in components.indices {
             // ISLOW: multipliers are equal to raw quantization coefficients
             guard let table = components[index].quantTable else {

@@ -294,6 +294,8 @@ final class JPEGDecompressor {
 
     /// The ISLOW multiplier tables, as `ISLOW_MULT_TYPE` (short): component `i`'s 64 are at `multipliers[i * 64]`.
     var multipliers: [Int16] = []
+    /// decompress_onepass's view of the scan, moved out of here by each call.
+    var onePassScan = JPEGOnePassScan()
     /// The samples of the iMCU rows decoded in this output pass, the components' planes one after the other:
     /// component `i`'s plane is `planes[planeOffsets[i]..<planeOffsets[i + 1]]`, `planeWidths[i]` samples a row.
     var planes: [UInt8] = []
