@@ -93,12 +93,12 @@ extension BytecodeGenerator {
     // The register of constant pool entry `index`.
     @inline(always)
     private func constantRegister(_ index: UInt32) -> RegisterID {
-        registers.constant(Int(index), JSC.VirtualRegister(JSC.FirstConstantRegisterIndex + Int32(index)))
+        registers.constant(Int(index), JSC.VirtualRegister(GeneratorContext.firstConstantRegisterIndex() + Int32(index)))
     }
 
     mutating func addConstantIndex(in context: inout GeneratorContext) -> UInt32 {
         let index = UInt32(nextConstantOffset)
-        _ = registers.newConstant(JSC.VirtualRegister(JSC.FirstConstantRegisterIndex + nextConstantOffset))
+        _ = registers.newConstant(JSC.VirtualRegister(GeneratorContext.firstConstantRegisterIndex() + nextConstantOffset))
         nextConstantOffset += 1
         return index
     }
@@ -1469,7 +1469,7 @@ extension BytecodeGenerator {
         OpJnundefinedOrNull.emit(into: &sink, context: &context, value: value.virtualRegister, targetLabel: boundTarget)
 
         if let propertyName, !propertyName.isNull() {
-            if let errorMessage = context.destructuringErrorMessage(propertyName) {
+            if let errorMessage = Optional(fromCxx: context.destructuringErrorMessage(propertyName)) {
                 emitThrowTypeError(message: errorMessage, in: &context)
             } else {
                 emitThrowTypeError("Cannot destructure null or undefined value", in: &context)
@@ -1956,7 +1956,7 @@ extension BytecodeGenerator {
                 value: value.virtualRegister,
                 getPutInfo: getPutInfo,
                 symbolTableOrScopeDepth: symbolTableOrScopeDepth,
-                offset: offset.isValid() ? offset.offset() : 0
+                offset: !offset ? 0 : offset.offset()
             )
             return value
 
@@ -2574,7 +2574,7 @@ extension BytecodeGenerator {
                 argv: stackOffset,
                 thisValue: thisRegister.virtualRegister,
                 scope: scope.virtualRegister,
-                lexicallyScopedFeatures: features,
+                lexicallyScopedFeatures: UInt32(features),
                 valueProfile: valueProfile
             )
         case OpCallIgnoreResult.opcodeID:
@@ -3456,7 +3456,7 @@ extension BytecodeGenerator {
             var: brandIndex,
             getPutInfo: getPutInfo,
             localScopeDepth: 0,
-            offset: isStatic ? JSC.PrivateNameEntry.privateClassBrandOffset : JSC.PrivateNameEntry.privateBrandOffset,
+            offset: isStatic ? GeneratorContext.privateClassBrandOffset() : GeneratorContext.privateBrandOffset(),
             valueProfile: valueProfile
         )
         return dst

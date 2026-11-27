@@ -222,6 +222,10 @@ public:
     static int32_t encodedAsInt32(EncodedJSValue);
     // ASSERT_ENABLED, which FunctionCallResolveNode's @assert elision tests.
     static bool assertEnabled() { return ASSERT_ENABLED; }
+    // Namespace-scope and static constexpr constants do not import into Swift.
+    static int32_t firstConstantRegisterIndex() { return FirstConstantRegisterIndex; }
+    static unsigned privateBrandOffset() { return PrivateNameEntry::privateBrandOffset; }
+    static unsigned privateClassBrandOffset() { return PrivateNameEntry::privateClassBrandOffset; }
     unsigned addConstant(EncodedJSValue, SourceCodeRepresentation);
     unsigned addLinkTimeConstant(LinkTimeConstant);
     EncodedJSValue makeString(const Identifier&);
