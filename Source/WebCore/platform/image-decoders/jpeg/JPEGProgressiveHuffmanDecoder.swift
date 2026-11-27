@@ -177,7 +177,7 @@ extension JPEGDecompressor {
             if s != 0 {
                 try Self.checkBitBuffer(encoded, &state, s)
                 let r = Self.getBits(&state, s)
-                s = Self.huffExtend(r, s)
+                s = Self.huffExtendWindow(r, s)
             }
             // Convert DC difference to actual value, update last_dc_val
             let sum = s + Int(dc[scanIndex])
@@ -221,7 +221,7 @@ extension JPEGDecompressor {
                     k += r
                     try Self.checkBitBuffer(encoded, &state, s)
                     r = Self.getBits(&state, s)
-                    s = Self.huffExtend(r, s)
+                    s = Self.huffExtendWindow(r, s)
                     // Scale and output coefficient in natural (dezigzagged) order
                     blocks[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s << al)
                 } else if r == 15 {

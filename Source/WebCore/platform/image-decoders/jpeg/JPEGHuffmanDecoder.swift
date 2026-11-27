@@ -629,7 +629,7 @@ extension JPEGDecompressor {
             var s = reader.decode(dcTable, bytes)
             if s != 0 {
                 reader.fill(bytes)
-                s = Self.huffExtend(reader.getBits(s), s)
+                s = Self.huffExtendWindow(reader.getBits(s), s)
             }
             let value = Int32(truncatingIfNeeded: s) &+ dc[scanIndex]
             dc[scanIndex] = value
@@ -645,7 +645,7 @@ extension JPEGDecompressor {
                 if s != 0 {
                     k &+= r
                     reader.fill(bytes)
-                    s = Self.huffExtend(reader.getBits(s), s)
+                    s = Self.huffExtendWindow(reader.getBits(s), s)
                     coefficients[offset &+ jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s)
                 } else {
                     if r != 15 {
