@@ -300,9 +300,11 @@ extension BytecodeGenerator {
     }
 
     // The private getter and setter call of PostfixNode::emitDot and PrefixNode::emitDot.
+    // dst nil: a new temporary taken at the call, after the accessor's own registers, where the C++ evaluates its
+    // `generator.newTemporary()` argument of emitCall.
     private mutating func emitPrivateAccessorCall(
         _ accessorName: JSC.JSGenCommonIdentifier,
-        _ dst: RegisterID,
+        _ dst: RegisterID?,
         scope: RegisterID,
         _ variable: Variable,
         base: RegisterID,
@@ -322,15 +324,17 @@ extension BytecodeGenerator {
         var args = CallArguments(&self, nil, additionalArguments: argument == nil ? 0 : 1, in: &context)
         move(args.thisRegister, base, in: &context)
         guard let argument else {
+            let callDst = dst ?? newTemporary(in: &context)
             let result = emitCall(
-                dst, accessorFunction, .noExpectedFunction, &args, divot: position, divotStart: position,
+                callDst, accessorFunction, .noExpectedFunction, &args, divot: position, divotStart: position,
                 divotEnd: position, .yes, in: &context)
             args.release(in: &self)
             return result
         }
         move(args.argumentRegister(0), argument, in: &context)
+        let callDst = dst ?? newTemporary(in: &context)
         emitCallIgnoreResult(
-            dst, accessorFunction, .noExpectedFunction, &args, divot: position, divotStart: position,
+            callDst, accessorFunction, .noExpectedFunction, &args, divot: position, divotStart: position,
             divotEnd: position, .yes, in: &context)
         args.release(in: &self)
         return nil
@@ -416,7 +420,7 @@ extension BytecodeGenerator {
                 reassignOperand(
                     &value,
                     emitPrivateAccessorCall(
-                        .GetPrivateName, newTemporary(in: &context), scope: scope, variable, base: base, argument: nil,
+                        .GetPrivateName, nil, scope: scope, variable, base: base, argument: nil,
                         position: position, in: &context))
             } else {
                 emitThrowTypeError("Trying to access an undefined private getter", in: &context)
@@ -432,7 +436,7 @@ extension BytecodeGenerator {
 
             if privateTraits.isSetter() {
                 _ = emitPrivateAccessorCall(
-                    .SetPrivateName, newTemporary(in: &context), scope: scope, variable, base: base,
+                    .SetPrivateName, nil, scope: scope, variable, base: base,
                     argument: valueRegister, position: position, in: &context)
                 emitProfileType(valueRegister, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
                 return move(dst, oldValue, in: &context)
@@ -858,7 +862,7 @@ extension BytecodeGenerator {
 
             if privateTraits.isSetter() {
                 _ = emitPrivateAccessorCall(
-                    .SetPrivateName, newTemporary(in: &context), scope: scope, variable, base: base,
+                    .SetPrivateName, nil, scope: scope, variable, base: base,
                     argument: accessorValue, position: position, in: &context)
                 emitProfileType(accessorValue, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
                 return move(dst, propDst, in: &context)
