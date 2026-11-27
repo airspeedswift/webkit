@@ -43,6 +43,8 @@
 #include "JSBigInt.h"
 #include "Nodes.h"
 #include "ParserError.h"
+#include "SymbolTableInlines.h"
+#include "VariableEnvironmentInlines.h"
 #include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift: JSBigInt's, the parser's,
 #include "ParserSwiftTypes.h" // Temporal's and the Yarr interpreter's too.
 #include "TemporalSwiftBoundary.h"
