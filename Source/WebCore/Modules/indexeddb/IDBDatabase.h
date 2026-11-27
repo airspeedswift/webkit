@@ -141,7 +141,7 @@ private:
     
     const EventNames& m_eventNames; // Need to cache this so we can use it from GC threads.
     std::atomic<bool> m_isContextSuspended { false };
-};
+} SWIFT_PRIVATE_FILEID("WebCore/IDBDatabase.swift");
 
 } // namespace WebCore
 

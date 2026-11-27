@@ -377,6 +377,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/indexeddb/IDBActiveDOMObjectInlines.h
     Modules/indexeddb/IDBCursor.h
     Modules/indexeddb/IDBCursorDirection.h
+    Modules/indexeddb/IDBDatabase.h
     Modules/indexeddb/IDBDatabaseIdentifier.h
     Modules/indexeddb/IDBDatabaseNameAndVersionRequest.h
     Modules/indexeddb/IDBFactory.h
@@ -398,6 +399,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/indexeddb/IDBTransactionDurability.h
     Modules/indexeddb/IDBTransactionMode.h
     Modules/indexeddb/IDBValue.h
+    Modules/indexeddb/IDBVersionChangeEvent.h
     Modules/indexeddb/IndexedDB.h
     Modules/indexeddb/client/IDBConnectionProxy.h
     Modules/indexeddb/client/IDBConnectionToServer.h
