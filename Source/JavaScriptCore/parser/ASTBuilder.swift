@@ -180,7 +180,7 @@ extension ASTBuilder {
 
     /// Moves a scope's environment into the parsed root, which keeps it for the generator.
     mutating func rootEnvironment(_ facade: inout JSC.JSParseFacade, _ environment: JSC.JSParseEnvironment) -> VariableEnvironmentHandle {
-        VariableEnvironmentHandle(index: facade.moveEnvironmentToRoot(environment))
+        VariableEnvironmentHandle(index: facade.adoptEnvironment(environment))
     }
 
     func isWellKnown(_ facade: inout JSC.JSParseFacade, _ identifier: JSC.JSParseIdentifier, _ name: JSC.JSParseWellKnownName) -> Bool {
@@ -1810,7 +1810,7 @@ extension ASTBuilder {
 
     /// The end of an arrow function's source, which leaves out the token after an expression body.
     private func arrowFunctionEndOffset(_ facade: inout JSC.JSParseFacade, _ functionInfo: FunctionInfo<Self>) -> UInt32 {
-        let isExpressionBody = facade.isArrowFunctionBodyExpression(functionMetadata(functionInfo.body).index)
+        let isExpressionBody = facade.functionMetadataIsArrowFunctionBodyExpression(functionMetadata(functionInfo.body).index)
         return isExpressionBody ? functionInfo.endOffset &- 1 : functionInfo.endOffset
     }
 
