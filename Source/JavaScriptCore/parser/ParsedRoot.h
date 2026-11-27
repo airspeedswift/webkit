@@ -31,6 +31,7 @@
 #include "ParserSwiftTypes.h"
 #include "VariableEnvironment.h"
 #include <wtf/Noncopyable.h>
+#include <wtf/SegmentedVector.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 
@@ -84,8 +85,8 @@ public:
     // A copy of an identifier the caller of the parse owns (the callee name), which the table may then point to.
     const Identifier& keepIdentifier(const Identifier& identifier)
     {
-        m_keptIdentifiers.append(makeUnique<Identifier>(identifier));
-        return *m_keptIdentifiers.last();
+        m_keptIdentifiers.append(identifier);
+        return m_keptIdentifiers.last();
     }
 
 private:
@@ -94,7 +95,7 @@ private:
     Vector<VariableEnvironment> m_environments;
     Vector<RefPtr<ModuleScopeData>> m_moduleScopeData;
     Vector<const Identifier*> m_identifiers;
-    Vector<std::unique_ptr<Identifier>> m_keptIdentifiers;
+    SegmentedVector<Identifier, 1> m_keptIdentifiers; // Never moves an element, which the table points to.
 };
 
 // The result of parse<Root>, in place of std::unique_ptr<Root>: Root is one of the four root types, which name what
