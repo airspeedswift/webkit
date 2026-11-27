@@ -1485,28 +1485,6 @@ extension BytecodeGenerator {
     mutating func emitScopeNodeBytecode(in context: inout GeneratorContext) {
         fatalError("F1")
     }
-
-    mutating func bindValue(_ pattern: PatternID, _ value: RegisterID, in context: inout GeneratorContext) {
-        fatalError("E3")
-    }
-
-    mutating func emitRestParameter(_ pattern: PatternID, in context: inout GeneratorContext) {
-        fatalError("E3")
-    }
-
-    func collectBoundIdentifiers(_ pattern: PatternID, into identifiers: inout [JSC.Identifier], in context: inout GeneratorContext) {
-        fatalError("E3")
-    }
-
-    mutating func emitBytecodeInConditionContext(
-        _ node: ExprID,
-        trueTarget: Label,
-        falseTarget: Label,
-        fallThroughMode: JSC.FallThroughMode,
-        in context: inout GeneratorContext
-    ) {
-        fatalError("E3")
-    }
 }
 
 // MARK: Scopes, variables and TDZ (BytecodeGeneratorScopes.swift)
