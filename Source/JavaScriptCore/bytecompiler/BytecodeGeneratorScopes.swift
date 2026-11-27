@@ -978,7 +978,7 @@ extension BytecodeGenerator {
         emitPutToScope(last.scope, functionVar, value: value, JSC.ThrowIfNotFound, .NotInitialization, in: &context)
     }
 
-    private func isNewTargetUsedInInnerArrowFunction() -> Bool {
+    func isNewTargetUsedInInnerArrowFunction() -> Bool {
         scopeNode.doAnyInnerArrowFunctionsUseNewTarget || scopeNode.doAnyInnerArrowFunctionsUseSuperCall
             || scopeNode.doAnyInnerArrowFunctionsUseEval || usesEval
     }
@@ -1046,7 +1046,7 @@ extension BytecodeGenerator {
         return scopeRegister
     }
 
-    private mutating func getVariablesUnderTDZ(in context: inout GeneratorContext) -> JSC.JSGenTDZLink {
+    mutating func getVariablesUnderTDZ(in context: inout GeneratorContext) -> JSC.JSGenTDZLink {
         var parent = cachedParentTDZ
         if tdzStack.isEmpty {
             return parent
@@ -1071,7 +1071,7 @@ extension BytecodeGenerator {
     }
 
     // A private name environment is a map: the order its names are added in does not reach the output (PREREG R10-6).
-    private mutating func getAvailablePrivateAccessNames(in context: inout GeneratorContext) -> JSC.JSGenPrivateNames? {
+    mutating func getAvailablePrivateAccessNames(in context: inout GeneratorContext) -> JSC.JSGenPrivateNames? {
         let result = context.createPrivateNames(JSC.JSGenPrivateNames())
         var excludedNames = Set<IdentifierKey>()
         var size = 0
@@ -1202,7 +1202,7 @@ extension BytecodeGenerator {
         }
     }
 
-    private func needsDerivedConstructorInArrowFunctionLexicalEnvironment() -> Bool {
+    func needsDerivedConstructorInArrowFunctionLexicalEnvironment() -> Bool {
         assert(codeBlock.isClassContext || !(isConstructor && constructorKind == .Extends))
         return codeBlock.isClassContext && isSuperUsedInInnerArrowFunction()
     }
