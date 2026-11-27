@@ -1491,6 +1491,13 @@
 		00647BA878574E9595517BC0 /* ASTStatementNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A8B23F61AF348489C3F6EA5 /* ASTStatementNodes.swift */; };
 		05E1983F63CF4B64BCEA242B /* ASTPatternNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C05C8457B794B0AB09161A6 /* ASTPatternNodes.swift */; };
 		598CF34ECE2C468DBE710726 /* ASTFunctionNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CD54E8AEAA4423C9E1A1DE0 /* ASTFunctionNodes.swift */; };
+		5FE793DCC86D41238DCE9554 /* BytecodeInstructionSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB7700E6EC1148769E7D23BB /* BytecodeInstructionSink.swift */; };
+		EC84D4E97D114E3D88E41544 /* GeneratorInstructionSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EE98FCE7EE34CA7A29C845D /* GeneratorInstructionSink.swift */; };
+		1D9C5F586F1F418EAC29A71D /* Label.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E2220F4760A4957AC4788DE /* Label.swift */; };
+		17F04E994EF94E21BC949AE9 /* RegisterID.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62B376AD96540DBAC988955 /* RegisterID.swift */; };
+		62A498246C80469FAB980EE8 /* StaticPropertyAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEFF0086DE8149BEAE1B990F /* StaticPropertyAnalyzer.swift */; };
+		276716B1E5964177A47562C5 /* BytecodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61AE369BFDA0471995C5F857 /* BytecodeGenerator.swift */; };
+		5E2FC379B09E4CF1B9C30936 /* BytecodeEmitters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E5E4A0049A145EEACBA045A /* BytecodeEmitters.swift */; };
 		6F255A0936E2423AA117F72A /* TreeBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1913FDA7B5D1441EB6E375E5 /* TreeBuilder.swift */; };
 		E81219DA859D4B2596205C56 /* ParserScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E8FCA1A31D14ABDBF593DDD /* ParserScope.swift */; };
 		C4EA979CBD5441FCB27F186E /* ParserTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DBA39B9B0F5457E8A042ABB /* ParserTokens.swift */; };
@@ -5304,6 +5311,13 @@
 		9A8B23F61AF348489C3F6EA5 /* ASTStatementNodes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTStatementNodes.swift; sourceTree = "<group>"; };
 		6C05C8457B794B0AB09161A6 /* ASTPatternNodes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTPatternNodes.swift; sourceTree = "<group>"; };
 		1CD54E8AEAA4423C9E1A1DE0 /* ASTFunctionNodes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTFunctionNodes.swift; sourceTree = "<group>"; };
+		AB7700E6EC1148769E7D23BB /* BytecodeInstructionSink.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BytecodeInstructionSink.swift; sourceTree = "<group>"; };
+		9EE98FCE7EE34CA7A29C845D /* GeneratorInstructionSink.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratorInstructionSink.swift; sourceTree = "<group>"; };
+		6E2220F4760A4957AC4788DE /* Label.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Label.swift; sourceTree = "<group>"; };
+		E62B376AD96540DBAC988955 /* RegisterID.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RegisterID.swift; sourceTree = "<group>"; };
+		AEFF0086DE8149BEAE1B990F /* StaticPropertyAnalyzer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StaticPropertyAnalyzer.swift; sourceTree = "<group>"; };
+		61AE369BFDA0471995C5F857 /* BytecodeGenerator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BytecodeGenerator.swift; sourceTree = "<group>"; };
+		0E5E4A0049A145EEACBA045A /* BytecodeEmitters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BytecodeEmitters.swift; path = DerivedSources/JavaScriptCore/BytecodeEmitters.swift; sourceTree = BUILT_PRODUCTS_DIR; };
 		1913FDA7B5D1441EB6E375E5 /* TreeBuilder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TreeBuilder.swift; sourceTree = "<group>"; };
 		7E8FCA1A31D14ABDBF593DDD /* ParserScope.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParserScope.swift; sourceTree = "<group>"; };
 		6DBA39B9B0F5457E8A042ABB /* ParserTokens.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParserTokens.swift; sourceTree = "<group>"; };
@@ -8881,6 +8895,12 @@
 				969A07200ED1CE3300F1F681 /* BytecodeGenerator.cpp */,
 				969A07210ED1CE3300F1F681 /* BytecodeGenerator.h */,
 				D736C183EFA04D76BC303F9F /* BytecodeGeneratorContext.h */,
+				61AE369BFDA0471995C5F857 /* BytecodeGenerator.swift */,
+				AEFF0086DE8149BEAE1B990F /* StaticPropertyAnalyzer.swift */,
+				E62B376AD96540DBAC988955 /* RegisterID.swift */,
+				6E2220F4760A4957AC4788DE /* Label.swift */,
+				9EE98FCE7EE34CA7A29C845D /* GeneratorInstructionSink.swift */,
+				AB7700E6EC1148769E7D23BB /* BytecodeInstructionSink.swift */,
 				14C5AD6622F1866C00F1FB83 /* BytecodeGeneratorInlines.h */,
 				969A07270ED1CE6900F1F681 /* Label.h */,
 				960097A50EBABB58007A7297 /* LabelScope.h */,
@@ -8907,6 +8927,7 @@
 				57042431002C4AAA8D97FD5A /* LexerCharacterTypes.swift */,
 				EF707F00EE5B47FFBD2584A6 /* LexerIdentifiers.swift */,
 				902F7803F7664523B4222157 /* KeywordLookup.swift */,
+				0E5E4A0049A145EEACBA045A /* BytecodeEmitters.swift */,
 				6C5412F2F7B14B87B81858AA /* LexerNumbers.swift */,
 				2592D3BA3FC14835BBAB3E56 /* LexerScanning.swift */,
 				CE861DA63F20465BBB2D6F40 /* LexerStrings.swift */,
@@ -14682,6 +14703,13 @@
 				EF8F24ED81494398BB410090 /* ParserStatements.swift in Sources */,
 				7CC7F75D70712D629C9CCDD6 /* ParserTokenStream.swift in Sources */,
 				6F255A0936E2423AA117F72A /* TreeBuilder.swift in Sources */,
+				5E2FC379B09E4CF1B9C30936 /* BytecodeEmitters.swift in Sources */,
+				276716B1E5964177A47562C5 /* BytecodeGenerator.swift in Sources */,
+				62A498246C80469FAB980EE8 /* StaticPropertyAnalyzer.swift in Sources */,
+				17F04E994EF94E21BC949AE9 /* RegisterID.swift in Sources */,
+				1D9C5F586F1F418EAC29A71D /* Label.swift in Sources */,
+				EC84D4E97D114E3D88E41544 /* GeneratorInstructionSink.swift in Sources */,
+				5FE793DCC86D41238DCE9554 /* BytecodeInstructionSink.swift in Sources */,
 				598CF34ECE2C468DBE710726 /* ASTFunctionNodes.swift in Sources */,
 				05E1983F63CF4B64BCEA242B /* ASTPatternNodes.swift in Sources */,
 				00647BA878574E9595517BC0 /* ASTStatementNodes.swift in Sources */,

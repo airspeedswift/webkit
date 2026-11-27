@@ -1935,6 +1935,12 @@ set(_jsc_swift_sources
     parser/ParserTypes.swift
     parser/SyntaxChecker.swift
     parser/TreeBuilder.swift
+    bytecompiler/BytecodeGenerator.swift
+    bytecompiler/StaticPropertyAnalyzer.swift
+    bytecompiler/RegisterID.swift
+    bytecompiler/Label.swift
+    bytecompiler/GeneratorInstructionSink.swift
+    bytecompiler/BytecodeInstructionSink.swift
     parser/ASTFunctionNodes.swift
     parser/ASTPatternNodes.swift
     parser/ASTStatementNodes.swift
@@ -1964,6 +1970,7 @@ set(_jsc_swift_sources
 list(TRANSFORM _jsc_swift_sources PREPEND "${JAVASCRIPTCORE_DIR}/")
 # The lexer's keyword lookup, generated from Keywords.table, built before the Swift command that lists it in DEPENDS.
 list(APPEND _jsc_swift_sources "${JavaScriptCore_DERIVED_SOURCES_DIR}/KeywordLookup.swift")
+list(APPEND _jsc_swift_sources "${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitters.swift")
 set(_jsc_swift_dir "${JavaScriptCore_DERIVED_SOURCES_DIR}/JSCSwift")
 set(_jsc_swift_obj "${_jsc_swift_dir}/JSCSwift.${_jsc_swift_object_suffix}")
 set(_jsc_swift_hdr "${JavaScriptCore_DERIVED_SOURCES_DIR}/JSCSwift-Swift.h")
