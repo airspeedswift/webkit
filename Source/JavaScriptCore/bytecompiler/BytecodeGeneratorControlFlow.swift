@@ -2298,7 +2298,7 @@ extension BytecodeGenerator {
                         emitIteratorGenericClose(iterator, node, emitAwaitInClose, in: &context)
 
                         emitThrowTypeError(
-                            "The iterator, to which yield* delegated iteration, does not have a 'throw' method.",
+                            .yieldDelegateWithoutThrow,
                             in: &context
                         )
 

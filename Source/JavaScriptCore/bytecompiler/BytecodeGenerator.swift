@@ -199,9 +199,27 @@ enum StaticErrorMessage: Int, CaseIterable {
     case staticPrivateMethodOrAccessor
     case staticPrivateMethodOrAccessorOfNonObject
     case superCalledTwice
+    case yieldDelegateWithoutThrow
+    case postfixIncrementNotReference
+    case postfixDecrementNotReference
+    case prefixIncrementNotReference
+    case prefixDecrementNotReference
+    case deleteSuperProperty
+    case assignmentNotReference
+    case forInNotReference
+    case forOfNotReference
 
-    var text: String {
+    var text: Swift.String {
         switch self {
+        case .yieldDelegateWithoutThrow: "The iterator, to which yield* delegated iteration, does not have a 'throw' method."
+        case .postfixIncrementNotReference: "Postfix ++ operator applied to value that is not a reference."
+        case .postfixDecrementNotReference: "Postfix -- operator applied to value that is not a reference."
+        case .prefixIncrementNotReference: "Prefix ++ operator applied to value that is not a reference."
+        case .prefixDecrementNotReference: "Prefix -- operator applied to value that is not a reference."
+        case .deleteSuperProperty: "Cannot delete a super property"
+        case .assignmentNotReference: "Left side of assignment is not a reference."
+        case .forInNotReference: "Left side of for-in statement is not a reference."
+        case .forOfNotReference: "Left side of for-of statement is not a reference."
         case .undefinedPrivateGetter: "Trying to access an undefined private getter"
         case .undefinedPrivateSetter: "Trying to access an undefined private setter"
         case .iteratorResultNotObject: "Iterator result interface is not an object."

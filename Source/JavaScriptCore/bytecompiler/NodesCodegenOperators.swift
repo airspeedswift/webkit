@@ -500,8 +500,8 @@ extension BytecodeGenerator {
         return emitThrowReferenceError(
             postfix.exceptionData.base,
             postfix.operator == .plusPlus
-                ? "Postfix ++ operator applied to value that is not a reference."
-                : "Postfix -- operator applied to value that is not a reference.",
+                ? .postfixIncrementNotReference
+                : .postfixDecrementNotReference,
             dst, in: &context)
     }
 }
@@ -551,7 +551,7 @@ extension BytecodeGenerator {
         let data = delete.exceptionData
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         if arena[delete.base].isSuperNode {
-            return emitThrowReferenceError(data, "Cannot delete a super property", dst, in: &context)
+            return emitThrowReferenceError(data, .deleteSuperProperty, dst, in: &context)
         }
         return emitDeleteByVal(finalDest, base: r0, property: r1, in: &context)
     }
@@ -576,7 +576,7 @@ extension BytecodeGenerator {
         let data = delete.exceptionData
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         if arena[delete.base].isSuperNode {
-            return emitThrowReferenceError(data, "Cannot delete a super property", dst, in: &context)
+            return emitThrowReferenceError(data, .deleteSuperProperty, dst, in: &context)
         }
         return emitDeleteById(
             finalDest, base: r0, property: identifier(delete.identifier, in: &context), in: &context)
@@ -917,8 +917,8 @@ extension BytecodeGenerator {
         return emitThrowReferenceError(
             prefix.exceptionData.base,
             prefix.operator == .plusPlus
-                ? "Prefix ++ operator applied to value that is not a reference."
-                : "Prefix -- operator applied to value that is not a reference.",
+                ? .prefixIncrementNotReference
+                : .prefixDecrementNotReference,
             dst, in: &context)
     }
 }
@@ -2283,7 +2283,7 @@ extension BytecodeGenerator {
         }
         assert(arena[assign.left].isFunctionCall)
         emitNode(assign.left, in: &context)
-        return emitThrowReferenceError(assign.exceptionData, "Left side of assignment is not a reference.", dst, in: &context)
+        return emitThrowReferenceError(assign.exceptionData, .assignmentNotReference, dst, in: &context)
     }
 
     // The subscript of AssignBracketNode, ReadModifyBracketNode and ShortCircuitReadModifyBracketNode: never evaluated

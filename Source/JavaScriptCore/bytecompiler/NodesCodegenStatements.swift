@@ -724,7 +724,7 @@ extension BytecodeGenerator {
         if !lexpr.isAssignResolveNode && !lexpr.isAssignmentLocation {
             assert(lexpr.isFunctionCall)
             emitNode(node.lexpr, in: &context)
-            emitThrowReferenceError(node.exceptionData, "Left side of for-in statement is not a reference.", in: &context)
+            emitThrowReferenceError(node.exceptionData, .forInNotReference, in: &context)
             return
         }
 
@@ -833,7 +833,7 @@ extension BytecodeGenerator {
         if !arena[node.lexpr].isAssignmentLocation {
             assert(arena[node.lexpr].isFunctionCall)
             emitNode(node.lexpr, in: &context)
-            emitThrowReferenceError(node.exceptionData, "Left side of for-of statement is not a reference.", in: &context)
+            emitThrowReferenceError(node.exceptionData, .forOfNotReference, in: &context)
             return
         }
 
