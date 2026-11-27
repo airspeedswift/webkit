@@ -42,6 +42,8 @@ namespace JSC {
 
     class FunctionMetadataNode;
 
+    typedef SmallSet<UniquedStringImpl*> UniquedStringImplPtrSet;
+
     enum class Operator : uint8_t {
         Equal,
         PlusEq,
