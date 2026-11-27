@@ -375,7 +375,7 @@ extension BytecodeGenerator {
                 do {
                     let valueIsSet = newLabel()
                     defer { sink.labels.deref(valueIsSet) }
-                    let nextArgs = emitArrayPatternNext(value, state, in: &context)
+                    var nextArgs = emitArrayPatternNext(value, state, in: &context)
                     emitJumpIfFalse(state.done, valueIsSet, in: &context)
                     emitLabel(iterationSkipped, in: &context)
                     _ = emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
@@ -421,7 +421,7 @@ extension BytecodeGenerator {
                 registers.ref(value)
                 defer { registers.deref(value) }
                 do {
-                    let nextArgs = emitArrayPatternNext(value, state, in: &context)
+                    var nextArgs = emitArrayPatternNext(value, state, in: &context)
                     emitJumpIfTrue(state.done, iterationDone, in: &context)
                     nextArgs.release(in: &self)
                 }
@@ -637,7 +637,7 @@ extension BytecodeGenerator {
                     }
                 }
             }
-            if let restArguments = args.take() {
+            if var restArguments = args.take() {
                 restArguments.release(in: &self)
             }
         }
