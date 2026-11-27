@@ -520,10 +520,6 @@ extension JPEGDecompressor {
         }
         // If we've run out of data, just leave the MCU set to zeroes. This way, we return uniform
         // gray for the remainder of the segment.
-        if progressiveMode {
-            try decodeProgressiveMCU(encoded, &blocks, blockOffsets)
-            return
-        }
         if !insufficientData {
             // decode_mcu_fast is used when the MCU cannot need more input than the source holds
             // and no restart interval is set. It decodes the same bits to the same coefficients as

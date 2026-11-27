@@ -192,8 +192,6 @@ extension JPEGDecompressor {
             return try decompressLossless(encoded)
         }
         let geometry = scanGeometry()
-        let geometryComponents = geometry.components
-        let first = geometryComponents[0]
         // The coefficients are taken out of the class for the iMCU row, so each MCU's decode makes no
         // exclusivity-checked access to them; nothing the entropy decoders call reads `wholeImage`.
         var image = wholeImage
@@ -201,55 +199,29 @@ extension JPEGDecompressor {
         defer {
             wholeImage = image
         }
-        // Loop to process one whole iMCU row
-        for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
-            for mcuColumn in mcuCounter..<mcusPerRow {
-                // Construct list of pointers to DCT blocks belonging to this MCU
-                var offsets = InlineArray<10, Int>(repeating: 0)
-                var blkn = 0
-                if geometry.count == 1 {
-                    // A one-component scan (every progressive AC scan): a constant index, so nothing is copied
-                    // out of the array.
-                    let startColumn = mcuColumn * first.mcuWidth
-                    for yIndex in 0..<first.mcuHeight {
-                        let blockRow = inputIMCURow * first.vSampFactor + yIndex + yOffset
-                        for xIndex in 0..<first.mcuWidth {
-                            let blockColumn = startColumn + xIndex
-                            let blockIndex = blockRow * first.wholeImageBlockWidth + blockColumn
-                            offsets[blkn] = first.wholeImageBase + blockIndex * 64
-                            blkn += 1
-                        }
+        if progressiveMode && !arithmeticCode {
+            try consumeProgressiveRow(encoded, &image, geometry)
+        } else {
+            // Loop to process one whole iMCU row
+            for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+                for mcuColumn in mcuCounter..<mcusPerRow {
+                    let offsets = blockOffsets(geometry, mcuColumn: mcuColumn, yOffset: yOffset)
+                    if !insufficientData {
+                        lastGoodIMCURow = inputIMCURow
                     }
-                } else {
-                    for scanIndex in 0..<geometry.count {
-                        let component = geometryComponents[scanIndex]
-                        let startColumn = mcuColumn * component.mcuWidth
-                        let base = component.wholeImageBase
-                        let blockWidth = component.wholeImageBlockWidth
-                        for yIndex in 0..<component.mcuHeight {
-                            let blockRow = inputIMCURow * component.vSampFactor + yIndex + yOffset
-                            for xIndex in 0..<component.mcuWidth {
-                                offsets[blkn] = base + (blockRow * blockWidth + startColumn + xIndex) * 64
-                                blkn += 1
-                            }
-                        }
+                    // Try to fetch the MCU.
+                    do {
+                        try decodeMCU(encoded, &image, offsets)
+                    } catch .suspend {
+                        // Suspension forced; update state counters and exit
+                        mcuVerticalOffset = yOffset
+                        mcuCounter = mcuColumn
+                        throw .suspend
                     }
                 }
-                if !insufficientData {
-                    lastGoodIMCURow = inputIMCURow
-                }
-                // Try to fetch the MCU.
-                do {
-                    try decodeMCU(encoded, &image, offsets)
-                } catch .suspend {
-                    // Suspension forced; update state counters and exit
-                    mcuVerticalOffset = yOffset
-                    mcuCounter = mcuColumn
-                    throw .suspend
-                }
+                // Completed an MCU row, but perhaps not an iMCU row
+                mcuCounter = 0
             }
-            // Completed an MCU row, but perhaps not an iMCU row
-            mcuCounter = 0
         }
         // Completed the iMCU row, advance counters for next one
         inputIMCURow += 1
@@ -260,6 +232,89 @@ extension JPEGDecompressor {
         // Completed the scan
         inScan = false
         return .scanCompleted
+    }
+
+    /// The offsets in the whole-image coefficients of the blocks of the MCU at `mcuColumn` in MCU row `yOffset` of the
+    /// iMCU row.
+    func blockOffsets(_ geometry: JPEGScanGeometry, mcuColumn: Int, yOffset: Int) -> InlineArray<10, Int> {
+        var offsets = InlineArray<10, Int>(repeating: 0)
+        var blkn = 0
+        if geometry.count == 1 {
+            // A one-component scan (every progressive AC scan): a constant index, so nothing is copied
+            // out of the array.
+            let startColumn = mcuColumn * geometry.components[0].mcuWidth
+            for yIndex in 0..<geometry.components[0].mcuHeight {
+                let blockRow = inputIMCURow * geometry.components[0].vSampFactor + yIndex + yOffset
+                for xIndex in 0..<geometry.components[0].mcuWidth {
+                    let blockColumn = startColumn + xIndex
+                    let blockIndex = blockRow * geometry.components[0].wholeImageBlockWidth + blockColumn
+                    offsets[blkn] = geometry.components[0].wholeImageBase + blockIndex * 64
+                    blkn += 1
+                }
+            }
+        } else {
+            for scanIndex in 0..<geometry.count {
+                let component = geometry.components[scanIndex]
+                let startColumn = mcuColumn * component.mcuWidth
+                let base = component.wholeImageBase
+                let blockWidth = component.wholeImageBlockWidth
+                for yIndex in 0..<component.mcuHeight {
+                    let blockRow = inputIMCURow * component.vSampFactor + yIndex + yOffset
+                    for xIndex in 0..<component.mcuWidth {
+                        offsets[blkn] = base + (blockRow * blockWidth + startColumn + xIndex) * 64
+                        blkn += 1
+                    }
+                }
+            }
+        }
+        return offsets
+    }
+
+    /// consume_data's loop for a progressive Huffman scan: the scan's values, the entropy state and the coefficients
+    /// of the iMCU row stay in locals across its MCUs, so no MCU reads or writes the class, retains a table or checks
+    /// the array's uniqueness. The state goes back to the class when the loop leaves, completed or suspended; a restart
+    /// marker, which needs the class, writes it back and reads it again.
+    func consumeProgressiveRow(
+        _ encoded: Span<UInt8>, _ image: inout [Int16], _ geometry: JPEGScanGeometry
+    ) throws(JPEGStop) {
+        let scan = makeProgressiveScan()
+        var entropy = loadProgressiveEntropy()
+        var lastGood = lastGoodIMCURow
+        defer {
+            storeProgressiveEntropy(entropy)
+            lastGoodIMCURow = lastGood
+        }
+        var coefficients = image.mutableSpan
+        for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+            for mcuColumn in mcuCounter..<mcusPerRow {
+                let offsets = blockOffsets(geometry, mcuColumn: mcuColumn, yOffset: yOffset)
+                if !entropy.state.insufficientData {
+                    lastGood = inputIMCURow
+                }
+                // Try to fetch the MCU.
+                do throws(JPEGStop) {
+                    // Process restart marker if needed; may have to suspend
+                    if scan.restartInterval != 0 && entropy.restartsToGo == 0 {
+                        storeProgressiveEntropy(entropy)
+                        do throws(JPEGStop) {
+                            try processRestart(encoded)
+                        } catch {
+                            entropy = loadProgressiveEntropy()
+                            throw error
+                        }
+                        entropy = loadProgressiveEntropy()
+                    }
+                    try Self.decodeProgressiveMCU(encoded, &coefficients, offsets, scan, &entropy)
+                } catch .suspend {
+                    // Suspension forced; update state counters and exit
+                    mcuVerticalOffset = yOffset
+                    mcuCounter = mcuColumn
+                    throw .suspend
+                }
+            }
+            // Completed an MCU row, but perhaps not an iMCU row
+            mcuCounter = 0
+        }
     }
 
     /// decompress_data: decompress and return some data in the multi-scan case. Always attempts to emit one

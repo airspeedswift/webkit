@@ -89,76 +89,72 @@ extension JPEGDecompressor {
         }
     }
 
-    /// The four decode_mcu routines of jdphuff.c. Each suspends with the saved state as it was at the start of the
-    /// MCU, except for the coefficients it wrote, which the next call writes again.
-    func decodeProgressiveMCU(
-        _ encoded: Span<UInt8>, _ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop
-    ) {
-        // Process restart marker if needed; may have to suspend
-        if restartInterval != 0 && restartsToGo == 0 {
-            try processRestart(encoded)
-        }
-        switch scanDecoder {
+    /// The four decode_mcu routines of jdphuff.c, over the entropy state the caller keeps in locals for the MCUs of a
+    /// call. Each suspends with the saved state as it was at the start of the MCU, except for the coefficients it
+    /// wrote, which the next call writes again, and the flags a fill sets, which stay set.
+    static func decodeProgressiveMCU(
+        _ encoded: Span<UInt8>,
+        _ blocks: inout MutableSpan<Int16>,
+        _ blockOffsets: InlineArray<10, Int>,
+        _ scan: borrowing JPEGProgressiveScan,
+        _ entropy: inout JPEGProgressiveEntropy
+    ) throws(JPEGStop) {
+        switch scan.decoder {
         case .dcRefine:
             // Not worth the cycles to check insufficient_data here, since we will not change the data
             // anyway if we read zeroes.
-            var state = makeBitState()
+            var state = entropy.state
             defer {
-                storeBitFlags(state)
+                entropy.adoptFlags(state)
             }
-            let p1 = Int16(truncatingIfNeeded: 1 << al)
-            for blkn in 0..<blocksInMCU {
+            let p1 = Int16(truncatingIfNeeded: 1 << scan.al)
+            for blkn in 0..<scan.blocksInMCU {
                 // Encoded data is simply the next bit of the two's-complement DC value
                 try Self.checkBitBuffer(encoded, &state, 1)
                 if Self.getBits(&state, 1) != 0 {
                     blocks[blockOffsets[blkn]] |= p1
                 }
             }
-            position = state.cursor
-            getBuffer = state.buffer
-            bitsLeft = state.bits
+            entropy.adoptPosition(state)
         case .sequential:
             break
         case .dcFirst, .acFirst, .acRefine:
             // If we've run out of data, just leave the MCU set to zeroes (the refinement scan leaves
             // it alone). This way, we return uniform gray for the remainder of the segment.
-            if !insufficientData {
-                switch scanDecoder {
+            if !entropy.state.insufficientData {
+                switch scan.decoder {
                 case .dcFirst:
-                    try decodeDCFirst(encoded, &blocks, blockOffsets)
+                    try Self.decodeDCFirst(encoded, &blocks, blockOffsets, scan, &entropy)
                 case .acFirst:
-                    try decodeACFirst(encoded, &blocks, blockOffsets[0])
+                    try Self.decodeACFirst(encoded, &blocks, blockOffsets[0], scan, &entropy)
                 default:
-                    try decodeACRefine(encoded, &blocks, blockOffsets[0])
+                    try Self.decodeACRefine(encoded, &blocks, blockOffsets[0], scan, &entropy)
                 }
             }
         }
         // Account for restart interval (no-op if not using restarts)
-        if restartInterval != 0 {
-            restartsToGo -= 1
+        if scan.restartInterval != 0 {
+            entropy.restartsToGo -= 1
         }
     }
 
     /// decode_mcu_DC_first.
-    func decodeDCFirst(
-        _ encoded: Span<UInt8>, _ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop
-    ) {
-        var state = makeBitState()
+    static func decodeDCFirst(
+        _ encoded: Span<UInt8>,
+        _ blocks: inout MutableSpan<Int16>,
+        _ blockOffsets: InlineArray<10, Int>,
+        _ scan: borrowing JPEGProgressiveScan,
+        _ entropy: inout JPEGProgressiveEntropy
+    ) throws(JPEGStop) {
+        var state = entropy.state
         defer {
-            storeBitFlags(state)
+            entropy.adoptFlags(state)
         }
-        var dc = InlineArray<4, Int32>(repeating: 0)
-        for i in 0..<4 {
-            dc[i] = lastDCValue[i]
-        }
-        let dcTables = dcDerived
-        let membership = mcuMembership
-        let tableNumbers = scanTables
-        for blkn in 0..<blocksInMCU {
-            let scanIndex = membership[blkn]
-            let dcTable = dcTables[tableNumbers.dc[scanIndex]]
+        var dc = entropy.dc
+        for blkn in 0..<scan.blocksInMCU {
+            let scanIndex = scan.membership[blkn]
             // Section F.2.2.1: decode the DC coefficient difference
-            var s = try Self.huffDecode(encoded, &state, dcTable)
+            var s = try Self.huffDecode(encoded, &state, scan.dcTables[scan.dcTableNumbers[scanIndex]])
             if s != 0 {
                 try Self.checkBitBuffer(encoded, &state, s)
                 let r = Self.getBits(&state, s)
@@ -171,32 +167,35 @@ extension JPEGDecompressor {
             }
             dc[scanIndex] = Int32(sum)
             // Scale and output the coefficient
-            blocks[blockOffsets[blkn]] = Int16(truncatingIfNeeded: sum << al)
+            blocks[blockOffsets[blkn]] = Int16(truncatingIfNeeded: sum << scan.al)
         }
         // Completed MCU, so update state
-        position = state.cursor
-        getBuffer = state.buffer
-        bitsLeft = state.bits
-        for i in 0..<4 {
-            lastDCValue[i] = dc[i]
-        }
+        entropy.adoptPosition(state)
+        entropy.dc = dc
     }
 
     /// decode_mcu_AC_first.
-    func decodeACFirst(_ encoded: Span<UInt8>, _ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
-        var run = eobRun
+    static func decodeACFirst(
+        _ encoded: Span<UInt8>,
+        _ blocks: inout MutableSpan<Int16>,
+        _ offset: Int,
+        _ scan: borrowing JPEGProgressiveScan,
+        _ entropy: inout JPEGProgressiveEntropy
+    ) throws(JPEGStop) {
+        var run = entropy.eobRun
         if run > 0 {
             // if it's a band of zeroes, process it now (we do nothing)
             run -= 1
         } else {
-            var state = makeBitState()
+            var state = entropy.state
             defer {
-                storeBitFlags(state)
+                entropy.adoptFlags(state)
             }
-            let table = acDerived[scanTables.ac[0]]
-            var k = ss
+            let al = scan.al
+            let se = scan.se
+            var k = scan.ss
             while k <= se {
-                var s = try Self.huffDecode(encoded, &state, table)
+                var s = try Self.huffDecode(encoded, &state, scan.acTable)
                 var r = s >> 4
                 s &= 15
                 if s != 0 {
@@ -223,12 +222,10 @@ extension JPEGDecompressor {
                 }
                 k += 1
             }
-            position = state.cursor
-            getBuffer = state.buffer
-            bitsLeft = state.bits
+            entropy.adoptPosition(state)
         }
         // Completed MCU, so update state
-        eobRun = run
+        entropy.eobRun = run
     }
 
     /// The nonzero coefficients of the 64 at `offset`, as a mask with one bit per zigzag position: the natural-order
@@ -249,18 +246,24 @@ extension JPEGDecompressor {
 
     /// decode_mcu_AC_refine. The block's 64 coefficients are worked on in place through a mutable span of the caller's
     /// array, so the loops copy nothing and read and write no array of the class.
-    func decodeACRefine(_ encoded: Span<UInt8>, _ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
-        var state = makeBitState()
+    static func decodeACRefine(
+        _ encoded: Span<UInt8>,
+        _ block: inout MutableSpan<Int16>,
+        _ offset: Int,
+        _ scan: borrowing JPEGProgressiveScan,
+        _ entropy: inout JPEGProgressiveEntropy
+    ) throws(JPEGStop) {
+        var state = entropy.state
         defer {
-            storeBitFlags(state)
+            entropy.adoptFlags(state)
         }
-        var run = eobRun
-        let table = acDerived[scanTables.ac[0]]
-        let p1 = 1 << al  // 1 in the bit position being coded
-        let m1 = -1 << al  // -1 in the bit position being coded
-        // The coefficients are read and written in place: the block is `blocks[offset ..< offset + 64]`, and every
+        var run = entropy.eobRun
+        let ss = scan.ss
+        let se = scan.se
+        let p1 = 1 << scan.al  // 1 in the bit position being coded
+        let m1 = -1 << scan.al  // -1 in the bit position being coded
+        // The coefficients are read and written in place: the block is `block[offset ..< offset + 64]`, and every
         // index into it is under 64 (masked), so the span's check is the only one.
-        var block = blocks.mutableSpan
         // If we are forced to suspend, we must undo the assignments to any newly nonzero coefficients
         // in the block, because otherwise we'd get confused next time about which coefficients were already
         // nonzero. But we need not undo addition of bits to already-nonzero coefficients; instead, we can test the
@@ -279,7 +282,7 @@ extension JPEGDecompressor {
             var k = ss
             if run == 0 {
                 while k <= se {
-                    var s = try Self.huffDecode(encoded, &state, table)
+                    var s = try Self.huffDecode(encoded, &state, scan.acTable)
                     var r = s >> 4
                     s &= 15
                     if s != 0 {
@@ -364,10 +367,80 @@ extension JPEGDecompressor {
             throw error
         }
         // Completed MCU, so update state
-        position = state.cursor
-        getBuffer = state.buffer
-        bitsLeft = state.bits
-        eobRun = run
+        entropy.adoptPosition(state)
+        entropy.eobRun = run
+    }
+}
+
+/// The values of a progressive Huffman scan that its MCU decoders read, taken out of the class once per call.
+struct JPEGProgressiveScan {
+    var decoder = JPEGDecompressor.ScanDecoder.sequential
+    var restartInterval = 0
+    var blocksInMCU = 0
+    var ss = 0
+    var se = 0
+    var al = 0
+    /// The scan component of each block of an MCU, and the DC table number of each scan component.
+    var membership = InlineArray<10, Int>(repeating: 0)
+    var dcTableNumbers = InlineArray<4, Int>(repeating: 0)
+    var dcTables: [JPEGDerivedHuffmanTable] = []
+    /// The scan's AC table (an AC scan has one component).
+    var acTable = JPEGDerivedHuffmanTable()
+}
+
+/// The entropy state that carries from one MCU of a progressive Huffman scan to the next, as the class holds it between
+/// calls: the bit buffer with the marker flags, the end-of-band run, the restart count and the DC predictions.
+struct JPEGProgressiveEntropy {
+    var state: JPEGDecompressor.BitState
+    var eobRun: Int
+    var restartsToGo: Int
+    var dc: InlineArray<4, Int32>
+
+    /// A completed MCU's bit buffer position.
+    @inline(always)
+    mutating func adoptPosition(_ other: JPEGDecompressor.BitState) {
+        state.cursor = other.cursor
+        state.buffer = other.buffer
+        state.bits = other.bits
+    }
+
+    /// The flags a fill set: kept when the MCU suspends, too.
+    @inline(always)
+    mutating func adoptFlags(_ other: JPEGDecompressor.BitState) {
+        state.unreadMarker = other.unreadMarker
+        state.insufficientData = other.insufficientData
+    }
+}
+
+extension JPEGDecompressor {
+    func makeProgressiveScan() -> JPEGProgressiveScan {
+        var scan = JPEGProgressiveScan()
+        scan.decoder = scanDecoder
+        scan.restartInterval = restartInterval
+        scan.blocksInMCU = blocksInMCU
+        scan.ss = ss
+        scan.se = se
+        scan.al = al
+        scan.membership = mcuMembership
+        scan.dcTableNumbers = scanTables.dc
+        scan.dcTables = dcDerived
+        scan.acTable = acDerived[scanTables.ac[0]]
+        return scan
+    }
+
+    func loadProgressiveEntropy() -> JPEGProgressiveEntropy {
+        JPEGProgressiveEntropy(state: makeBitState(), eobRun: eobRun, restartsToGo: restartsToGo, dc: lastDCValue)
+    }
+
+    func storeProgressiveEntropy(_ entropy: JPEGProgressiveEntropy) {
+        position = entropy.state.cursor
+        getBuffer = entropy.state.buffer
+        bitsLeft = entropy.state.bits
+        unreadMarker = entropy.state.unreadMarker
+        insufficientData = entropy.state.insufficientData
+        eobRun = entropy.eobRun
+        restartsToGo = entropy.restartsToGo
+        lastDCValue = entropy.dc
     }
 }
 
