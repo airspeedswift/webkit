@@ -25,6 +25,7 @@
 #include "config.h"
 #include "Parser.h"
 
+#include "BuiltinNames.h"
 #include "DecimalNumberScanner.h"
 #include "JSBigIntSwiftDigits.h"
 #include "JSCInlines.h"
