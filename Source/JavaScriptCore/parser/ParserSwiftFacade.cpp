@@ -742,4 +742,9 @@ template ParsedRoot<ModuleProgramNode> parseWithSwift<ModuleProgramNode>(VM&, co
 template ParsedRoot<EvalNode> parseWithSwift<EvalNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
 template ParsedRoot<FunctionNode> parseWithSwift<FunctionNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
 
+void releaseParsedRoot(ParsedRootHandle handle)
+{
+    JSCSwift::jscReleaseParsedRoot(handle.index);
+}
+
 } // namespace JSC
