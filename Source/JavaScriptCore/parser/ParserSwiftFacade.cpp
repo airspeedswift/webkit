@@ -603,7 +603,8 @@ static JSParseResult runSwiftParse(JSParseState& state, const SourceCode& source
     StringView characters = source.provider()->source();
     modes.startOffset = source.startOffset();
     modes.endOffset = source.endOffset();
-    modes.calleeName = calleeName && !calleeName->isNull() ? state.addIdentifier(*calleeName) : JSParseIdentifier { };
+    // The callee name is the caller's, so the parsed root keeps a copy, which the generator reads after the parse.
+    modes.calleeName = calleeName && !calleeName->isNull() ? state.addIdentifier(state.rootStorage().keepIdentifier(*calleeName)) : JSParseIdentifier { };
     modes.rootKind = rootKind;
     modes.hasParentScopePrivateNames = hasParentScopePrivateNames;
     modes.useSourceProviderCache = Options::useSourceProviderCache();

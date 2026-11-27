@@ -79,7 +79,14 @@ public:
     // The parse's identifier table (JSParseIdentifier indices), which the generator reads names through; the
     // identifiers live in the arena.
     void adoptIdentifiers(Vector<const Identifier*>&& identifiers) { m_identifiers = WTF::move(identifiers); }
-    const Identifier& identifier(uint32_t index) { return *m_identifiers[index]; }
+    // Index 0, the null handle, is nullptr.
+    const Identifier* identifierOrNull(uint32_t index) { return m_identifiers[index]; }
+    // A copy of an identifier the caller of the parse owns (the callee name), which the table may then point to.
+    const Identifier& keepIdentifier(const Identifier& identifier)
+    {
+        m_keptIdentifiers.append(makeUnique<Identifier>(identifier));
+        return *m_keptIdentifiers.last();
+    }
 
 private:
     ParserArena m_arena;
@@ -87,6 +94,7 @@ private:
     Vector<VariableEnvironment> m_environments;
     Vector<RefPtr<ModuleScopeData>> m_moduleScopeData;
     Vector<const Identifier*> m_identifiers;
+    Vector<std::unique_ptr<Identifier>> m_keptIdentifiers;
 };
 
 // The result of parse<Root>, in place of std::unique_ptr<Root>: Root is one of the four root types, which name what

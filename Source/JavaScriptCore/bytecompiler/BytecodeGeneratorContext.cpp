@@ -487,7 +487,11 @@ unsigned BytecodeGeneratorContext::environmentSnapshot(uint32_t environment)
 
 uint16_t BytecodeGeneratorContext::snapshotBits(unsigned index) { return state().m_snapshotBits[index]; }
 
-Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier) { return state().m_root.identifier(identifier.index); }
+Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier)
+{
+    auto* result = state().m_root.identifierOrNull(identifier.index);
+    return result ? *result : Identifier();
+}
 
 Identifier BytecodeGeneratorContext::wellKnownName(JSGenName name)
 {
