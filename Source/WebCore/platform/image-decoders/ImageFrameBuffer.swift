@@ -127,34 +127,27 @@ struct SRGBA8 {
 }
 
 enum ImageBackingStoreColor {
-    /// fastDivideBy255 (ColorUtilities.h). Exact for every 16-bit input;
-    /// no intermediate can overflow: approximation*255 <= value, remainder + 1 <= 511.
-    static func fastDivideBy255(_ value: UInt16) -> UInt16 {
-        let approximation = value >> 8
-        let remainder = value - (approximation * 255) + 1
-        return approximation + (remainder >> 8)
+    /// fastDivideBy255 (ColorUtilities.h) for a value of at most 65535, in wrapping 32-bit arithmetic:
+    /// (v + 1 + (v >> 8)) >> 8 is approximation + ((value - approximation * 255 + 1) >> 8), and no
+    /// intermediate can overflow (v + 1 + (v >> 8) <= 65791).
+    @inline(always)
+    static func fastDivideBy255(_ value: UInt32) -> UInt32 {
+        (value &+ 1 &+ (value &>> 8)) &>> 8
     }
 
-    /// clampedComponent for SRGBA<uint8_t>, componentInfo [0, 255].
-    private static func clampedComponent(_ value: UInt16) -> UInt8 {
-        UInt8(min(value, 255))
-    }
-
-    /// premultipliedFlooring(SRGBA<uint8_t>).
+    /// premultipliedFlooring(SRGBA<uint8_t>), without a branch: alpha 0 gives 0 for every channel
+    /// and alpha 255 gives the channel (fastDivideBy255(c * a) <= c <= 255, so the clamp of
+    /// clampedComponent never changes it).
+    @inline(always)
     static func premultipliedFlooring(_ color: SRGBA8) -> SRGBA8 {
-        let a = color.alpha
-        if a == 0 {
-            return SRGBA8(red: 0, green: 0, blue: 0, alpha: 0)
-        }
-        if a == 255 {
-            return color
-        }
+        let a = UInt32(color.alpha)
+        @inline(always)
         func premultiply(_ c: UInt8) -> UInt8 {
-            clampedComponent(fastDivideBy255(UInt16(c) * UInt16(a)))
+            UInt8(truncatingIfNeeded: fastDivideBy255(UInt32(c) &* a))
         }
         return SRGBA8(
             red: premultiply(color.red), green: premultiply(color.green),
-            blue: premultiply(color.blue), alpha: a)
+            blue: premultiply(color.blue), alpha: color.alpha)
     }
 
     /// PackedColor::ARGB(ResolvedColorType<SRGBA<uint8_t>>).
@@ -179,9 +172,10 @@ enum ImageBackingStoreColor {
         if a == 0 || a == 255 {
             return color
         }
-        // unpremultipliedComponentByte, clamped: (c * 255 + a - 1) / a.
+        // unpremultipliedComponentByte, clamped: (c * 255 + a - 1) / a. c * 255 + a - 1 <= 65279.
+        let divisor = UInt32(a)
         func unpremultiply(_ c: UInt8) -> UInt8 {
-            UInt8(min((UInt32(c) * 255 + UInt32(a) - 1) / UInt32(a), 255))
+            UInt8(truncatingIfNeeded: min((UInt32(c) &* 255 &+ divisor &- 1) / divisor, 255))
         }
         return SRGBA8(
             red: unpremultiply(color.red),
@@ -198,15 +192,13 @@ enum ImageBackingStoreColor {
 /// pixels are `pixels` (the store's m_pixelsSpan, row by row).
 enum ImageBackingStorePixels {
     /// ImageBackingStore::pixelValue.
+    @inline(always)
     static func pixelValue(premultiplyAlpha: Bool, r: UInt8, g: UInt8, b: UInt8, a: UInt8) -> UInt32
     {
-        if premultiplyAlpha && a == 0 {
-            return 0
-        }
-
         var result = SRGBA8(red: r, green: g, blue: b, alpha: a)
 
-        if premultiplyAlpha && a < 255 {
+        // Alpha 0 premultiplies to 0 and alpha 255 to the colour, so the special cases of the C++ need no branch.
+        if premultiplyAlpha {
             result = ImageBackingStoreColor.premultipliedFlooring(result)
         }
 
@@ -238,14 +230,20 @@ enum ImageBackingStorePixels {
         let d = 255 - a
 
         // c * a + p * d <= 255 * 255, and the alpha sum <= a + d.
+        let alpha = UInt32(a)
+        let inverse = UInt32(d)
+        @inline(always)
         func blend(_ c: UInt8, _ p: UInt8) -> UInt8 {
-            UInt8(ImageBackingStoreColor.fastDivideBy255(UInt16(c) * UInt16(a) + UInt16(p) * UInt16(d)))
+            UInt8(
+                truncatingIfNeeded: ImageBackingStoreColor.fastDivideBy255(
+                    UInt32(c) &* alpha &+ UInt32(p) &* inverse))
         }
         let result = SRGBA8(
             red: blend(r, pixel.red),
             green: blend(g, pixel.green),
             blue: blend(b, pixel.blue),
-            alpha: a + UInt8(ImageBackingStoreColor.fastDivideBy255(UInt16(d) * UInt16(pixel.alpha)))
+            alpha: a &+ UInt8(
+                truncatingIfNeeded: ImageBackingStoreColor.fastDivideBy255(inverse &* UInt32(pixel.alpha)))
         )
 
         return ImageBackingStoreColor.packARGB(premultiplyAlpha ? result : ImageBackingStoreColor.unpremultiplied(result))
