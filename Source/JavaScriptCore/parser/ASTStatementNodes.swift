@@ -255,7 +255,7 @@ struct ExportNamedDeclaration {
 // MARK: Storage
 
 /// The statement half's lists that are not nodes of a family.
-struct StatementListBuffers {
+struct StatementListBuffers: ~Copyable {
     var caseClauses = ASTNodeBuffer<CaseClauseID, CaseClauseNode>()
     var functionStacks: [FunctionMetadataHandle] = []
     var parameters = ASTNodeBuffer<ParameterID, ParameterNode>()

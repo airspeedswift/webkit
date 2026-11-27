@@ -168,9 +168,10 @@ enum AssignmentContext: UInt8 {
 ///
 /// A node holds no reference (`BitwiseCopyable`), so reading or making one copies its bytes, growing the buffer is a
 /// move of its bytes, and freeing the buffer visits no node: a node kind that held an array or a class would make every
-/// read of every family a call to the type's copy and destroy witnesses.
-struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable> {
-    private var nodes: [Node] = []
+/// read of every family a call to the type's copy and destroy witnesses. The buffer has one owner (`UniqueArray`), so
+/// an append is a capacity test and a store, with no shared-storage check and no object header to allocate.
+struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
+    private var nodes = UniqueArray<Node>()
     /// What the first node reserves, so a family the parse makes many of does not grow by doubling from one node; a
     /// family the parse never makes allocates nothing.
     private let initialCapacity: Int
@@ -183,8 +184,10 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable> {
 
     mutating func append(_ node: Node) -> ID {
         let id = ID(index: UInt32(nodes.count))
-        if nodes.isEmpty {
-            nodes.reserveCapacity(initialCapacity)
+        if nodes.freeCapacity == 0 {
+            // A buffer the estimate did not hold doubles, so a large parse copies its nodes a few times, not once
+            // per half again.
+            nodes.reserveCapacity(max(initialCapacity, 2 * nodes.capacity))
         }
         nodes.append(node)
         return id
@@ -220,11 +223,12 @@ struct ASTArena: ~Copyable {
     var statementLists = StatementListBuffers()
 
     /// An arena for a parse of `sourceLength` characters, each family reserving room for the nodes such a source
-    /// usually makes (one expression per five characters, one statement per 24, ...) when its first node is made, at
-    /// least a few and at most 65,536 (a larger parse grows past it by doubling).
+    /// usually makes (one expression per five characters, one statement per 24, ...) when its first node is made, and
+    /// at least a few, so a parse whose source is like most rarely grows a family. The room is address space: a large
+    /// allocation's pages are touched only as nodes are written into them.
     init(sourceLength: Int = 0) {
         func capacity(charactersPerNode: Int, minimum: Int) -> Int {
-            min(max(sourceLength / charactersPerNode, minimum), 1 << 16)
+            max(sourceLength / charactersPerNode, minimum)
         }
         expressions = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 5, minimum: 16))
         statements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 24, minimum: 8))

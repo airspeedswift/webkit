@@ -115,10 +115,10 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     consuming func takeArena() -> ASTArena { arena }
     private(set) var codeFeatures: JSC.CodeFeatures = 0
     private(set) var evalCount: Int32 = 0
-    private var binaryOperandStack: [BinaryOperand] = []
-    private var assignmentInfoStack: [AssignmentInfo] = []
-    private var binaryOperatorStack: [BinaryOperator] = []
-    private var unaryTokenStack: [UnaryToken] = []
+    private var binaryOperandStack = UniqueArray<BinaryOperand>(capacity: 16)
+    private var assignmentInfoStack = UniqueArray<AssignmentInfo>(capacity: 16)
+    private var binaryOperatorStack = UniqueArray<BinaryOperator>(capacity: 16)
+    private var unaryTokenStack = UniqueArray<UnaryToken>(capacity: 16)
     // The lists the parser appends to after making them; a node holds the index of its list.
     var parameterLists: [FunctionParameters] = []
     var clauseLists: [CaseClauseList] = []
@@ -128,10 +128,6 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     /// small fixed capacity holds most parses without growing.
     init(sourceLength: Int) {
         arena = ASTArena(sourceLength: sourceLength)
-        binaryOperandStack.reserveCapacity(16)
-        assignmentInfoStack.reserveCapacity(16)
-        binaryOperatorStack.reserveCapacity(16)
-        unaryTokenStack.reserveCapacity(16)
     }
 }
 
