@@ -1120,13 +1120,12 @@ extension BytecodeGenerator {
             base = retain(emitNode(bracket.base, in: &context))
         } else {
             let rightIsPure = isPure(bracket.subscript, in: &context)
-            base = retain(
-                emitNodeForLeftHandSide(
-                    bracket.base,
-                    rightHasAssignments: bracket.subscriptHasAssignments,
-                    rightIsPure: rightIsPure,
-                    in: &context
-                )
+            // emitNodeForLeftHandSide returns the register with the reference the release below drops.
+            base = emitNodeForLeftHandSide(
+                bracket.base,
+                rightHasAssignments: bracket.subscriptHasAssignments,
+                rightIsPure: rightIsPure,
+                in: &context
             )
         }
         defer { release(base) }
@@ -1872,13 +1871,12 @@ extension BytecodeGenerator {
                 base = retain(emitNode(call.base, in: &context))
             } else {
                 let rightIsPure = isPure(call.subscript, in: &context)
-                base = retain(
-                    emitNodeForLeftHandSide(
-                        call.base,
-                        rightHasAssignments: call.subscriptHasAssignments,
-                        rightIsPure: rightIsPure,
-                        in: &context
-                    )
+                // emitNodeForLeftHandSide returns the register with the reference the release below drops.
+                base = emitNodeForLeftHandSide(
+                    call.base,
+                    rightHasAssignments: call.subscriptHasAssignments,
+                    rightIsPure: rightIsPure,
+                    in: &context
                 )
             }
 
