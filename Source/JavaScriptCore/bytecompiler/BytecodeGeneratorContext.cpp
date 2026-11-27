@@ -216,8 +216,37 @@ Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier iden
         return names.builtinNames().privateBrandPrivateName();
     case JSGenCommonIdentifier::PrivateClassBrandPrivateName:
         return names.builtinNames().privateClassBrandPrivateName();
+    case JSGenCommonIdentifier::Object:
+        return names.Object;
+    case JSGenCommonIdentifier::ObjectPrivateName:
+        return names.builtinNames().ObjectPrivateName();
+    case JSGenCommonIdentifier::Array:
+        return names.Array;
+    case JSGenCommonIdentifier::ArrayPrivateName:
+        return names.builtinNames().ArrayPrivateName();
+    case JSGenCommonIdentifier::ThisPrivateName:
+        return names.builtinNames().thisPrivateName();
+    case JSGenCommonIdentifier::NewTargetLocalPrivateName:
+        return names.builtinNames().newTargetLocalPrivateName();
+    case JSGenCommonIdentifier::DerivedConstructorPrivateName:
+        return names.builtinNames().derivedConstructorPrivateName();
     }
     RELEASE_ASSERT_NOT_REACHED();
+}
+
+// emitReadOnlyExceptionIfNeeded's message.
+Identifier BytecodeGeneratorContext::readonlyPropertyWriteErrorMessage()
+{
+    return Identifier::fromString(state().vm(), ReadonlyPropertyWriteError);
+}
+
+// emitRequireObjectCoercibleForDestructuring's message for a named property; nullopt where tryMakeString fails.
+std::optional<Identifier> BytecodeGeneratorContext::destructuringErrorMessage(const Identifier& propertyName)
+{
+    auto errorMessageStr = tryMakeString("Cannot destructure property '"_s, propertyName.string(), "' from null or undefined value"_s);
+    if (!errorMessageStr) [[unlikely]]
+        return std::nullopt;
+    return Identifier::fromString(state().vm(), errorMessageStr);
 }
 
 bool BytecodeGeneratorContext::isAtomString(EncodedJSValue encoded)
@@ -232,6 +261,20 @@ bool BytecodeGeneratorContext::isAtomString(EncodedJSValue encoded)
 IndexingType BytecodeGeneratorContext::leastUpperBoundOfIndexingTypeAndValue(IndexingType type, EncodedJSValue value) { return JSC::leastUpperBoundOfIndexingTypeAndValue(type, JSValue::decode(value)); }
 
 void BytecodeGeneratorContext::identifierListAppend(const Identifier& identifier) { state().m_identifierList.append(identifier); }
+
+void BytecodeGeneratorContext::setHasTailCalls() { state().codeBlock().setHasTailCalls(); }
+
+// emitSpreadElements' bitVector.set(argv.size(), ...): one bit per element, in order.
+void BytecodeGeneratorContext::bitVectorListAppend(bool bit) { state().m_bitVectorList.append(bit); }
+
+unsigned BytecodeGeneratorContext::takeBitVectorListAsBitVector()
+{
+    BitVector bitVector;
+    auto bits = std::exchange(state().m_bitVectorList, { });
+    for (size_t i = 0; i < bits.size(); ++i)
+        bitVector.set(i, bits[i]);
+    return state().codeBlock().addBitVector(WTF::move(bitVector));
+}
 
 unsigned BytecodeGeneratorContext::takeIdentifierListAsSetConstant()
 {
@@ -306,6 +349,7 @@ void BytecodeGeneratorContext::setUsesSloppyEval(JSGenSymbolTable table, bool va
 void BytecodeGeneratorContext::symbolTableAdd(JSGenSymbolTable table, const Identifier& name, SymbolTableEntry entry) { state().symbolTable(table).add(NoLockingNecessary, name.impl(), WTF::move(entry)); }
 void BytecodeGeneratorContext::symbolTableSet(JSGenSymbolTable table, const Identifier& name, SymbolTableEntry entry) { state().symbolTable(table).set(NoLockingNecessary, name.impl(), WTF::move(entry)); }
 SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, const Identifier& name) { return state().symbolTable(table).get(NoLockingNecessary, name.impl()); }
+SymbolTable::ScopeType BytecodeGeneratorContext::symbolTableScopeType(JSGenSymbolTable table) { return state().symbolTable(table).scopeType(); }
 ScopeOffset BytecodeGeneratorContext::takeNextScopeOffset(JSGenSymbolTable table) { return state().symbolTable(table).takeNextScopeOffset(NoLockingNecessary); }
 void BytecodeGeneratorContext::symbolTableAddPrivateName(JSGenSymbolTable table, const Identifier& name, PrivateNameEntry entry) { state().symbolTable(table).addPrivateName(name.impl(), entry); }
 
@@ -746,6 +790,8 @@ unsigned BytecodeGeneratorContext::internalFieldIndex(JSGenInternalField field)
     case JSGenInternalField::AsyncDisposableStackCapability: return static_cast<unsigned>(JSAsyncDisposableStack::Field::Capability);
     case JSGenInternalField::AsyncFunctionGeneratorContext: return static_cast<unsigned>(JSAsyncFunctionGenerator::Field::Context);
     case JSGenInternalField::ModuleRecordFrame: return static_cast<unsigned>(AbstractModuleRecord::Field::Frame);
+    case JSGenInternalField::AsyncGeneratorNext: return static_cast<unsigned>(JSAsyncGenerator::Field::Next);
+    case JSGenInternalField::AsyncGeneratorThis: return static_cast<unsigned>(JSAsyncGenerator::Field::This);
     }
     RELEASE_ASSERT_NOT_REACHED();
 }

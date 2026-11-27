@@ -89,6 +89,7 @@ enum class JSGenInternalField : uint8_t {
     WrapForValidIteratorIteratedIterator, WrapForValidIteratorIteratedNextMethod,
     DisposableStackState, DisposableStackCapability, AsyncDisposableStackState, AsyncDisposableStackCapability,
     AsyncFunctionGeneratorContext, ModuleRecordFrame,
+    AsyncGeneratorNext, AsyncGeneratorThis,
 };
 
 // JSGenerator's argument registers and resume modes, and JSAsyncGenerator's suspend reasons, which the Swift generator emits as numbers; JSGenerator.h, a cell's
@@ -101,7 +102,10 @@ enum class JSGenAsyncGeneratorSuspendReason : int32_t { Await, Yield, YieldNoAwa
 enum class JSGenConstantString : uint8_t { NotString, Empty, U, Undefined, Boolean, Number, String, Symbol, BigInt, Object, Function, Other };
 
 // The VM's property names the generator compares or loads.
-enum class JSGenCommonIdentifier : uint8_t { Length, InstanceFieldInitializerPrivateName, PrivateBrandPrivateName, PrivateClassBrandPrivateName };
+enum class JSGenCommonIdentifier : uint8_t {
+    Length, InstanceFieldInitializerPrivateName, PrivateBrandPrivateName, PrivateClassBrandPrivateName,
+    Object, ObjectPrivateName, Array, ArrayPrivateName, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
+};
 
 // A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
 struct JSGenWriter {
@@ -186,11 +190,16 @@ public:
     void addExceptionHandler(const UnlinkedHandlerInfo&);
     unsigned addFunctionDecl(JSGenFunctionExecutable);
     unsigned addFunctionExpr(JSGenFunctionExecutable);
+    void setHasTailCalls();
+    void bitVectorListAppend(bool);
+    unsigned takeBitVectorListAsBitVector();
     // A constant's value, read back by the peephole and the folds; and the cell reads on a value (H3).
     EncodedJSValue constantValue(VirtualRegister);
     TriState pureToBoolean(EncodedJSValue);
     JSGenConstantString constantStringKind(VirtualRegister);
     Identifier commonIdentifier(JSGenCommonIdentifier);
+    Identifier readonlyPropertyWriteErrorMessage();
+    std::optional<Identifier> destructuringErrorMessage(const Identifier& propertyName);
     bool isAtomString(EncodedJSValue);
     IndexingType leastUpperBoundOfIndexingTypeAndValue(IndexingType, EncodedJSValue);
     // Lists built one entry at a time, then taken whole: identifier sets, eval variables, hoisting candidates (G4).
@@ -216,6 +225,7 @@ public:
     void symbolTableAdd(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
     void symbolTableSet(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
     SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, const Identifier&);
+    SymbolTable::ScopeType symbolTableScopeType(JSGenSymbolTable);
     ScopeOffset takeNextScopeOffset(JSGenSymbolTable);
     void symbolTableAddPrivateName(JSGenSymbolTable, const Identifier&, PrivateNameEntry);
     // The table's names in its own (WTF hash) order, then read by index.
@@ -355,6 +365,7 @@ private:
     HashSet<Ref<TemplateObjectDescriptor>> m_templateObjectDescriptors;
     HashMap<int, JSTemplateObjectDescriptor*, WTF::IntHash<int>, WTF::UnsignedWithZeroKeyHashTraits<int>> m_templateDescriptors;
     Vector<JSValue> m_constantArray;
+    Vector<bool> m_bitVectorList;
     Vector<unsigned> m_yieldPoints;
     Vector<FastBitVector> m_yieldLiveness;
 };

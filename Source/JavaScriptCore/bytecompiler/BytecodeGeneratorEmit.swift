@@ -1383,3 +1383,1693 @@ extension BytecodeGenerator {
         return dst
     }
 }
+
+// MARK: Type checks, coercions and small emitters
+
+extension BytecodeGenerator {
+    // A RegisterID* the C++ dereferences (an operand's VirtualRegister); null there is a null dereference.
+    @inline(always)
+    private func requireRegister(_ register: RegisterID?) -> RegisterID {
+        guard let register else {
+            preconditionFailure("a null register where the C++ dereferences one")
+        }
+        return register
+    }
+
+    @discardableResult
+    mutating func emitIsCellWithType(
+        _ dst: RegisterID,
+        _ src: RegisterID,
+        _ type: JSC.JSType,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        OpIsCellWithType.emit(
+            into: &sink,
+            context: &context,
+            dst: dst.virtualRegister,
+            operand: src.virtualRegister,
+            type: type
+        )
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitIsObject(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
+        OpIsObject.emit(into: &sink, context: &context, dst: dst.virtualRegister, operand: src.virtualRegister)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitIsCallable(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
+        OpIsCallable.emit(into: &sink, context: &context, dst: dst.virtualRegister, operand: src.virtualRegister)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitIsConstructor(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
+        OpIsConstructor.emit(into: &sink, context: &context, dst: dst.virtualRegister, operand: src.virtualRegister)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitIsNumber(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
+        OpIsNumber.emit(into: &sink, context: &context, dst: dst.virtualRegister, operand: src.virtualRegister)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitIsUndefinedOrNull(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
+        OpIsUndefinedOrNull.emit(into: &sink, context: &context, dst: dst.virtualRegister, operand: src.virtualRegister)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitIsEmpty(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
+        OpIsEmpty.emit(into: &sink, context: &context, dst: dst.virtualRegister, operand: src.virtualRegister)
+        return dst
+    }
+
+    mutating func emitRequireObjectCoercible(_ value: RegisterID, error: StaticString, in context: inout GeneratorContext) {
+        let target = newLabel()
+        defer { sink.labels.deref(target) }
+        let boundTarget = sink.labels.bind(target)
+        OpJnundefinedOrNull.emit(into: &sink, context: &context, value: value.virtualRegister, targetLabel: boundTarget)
+        emitThrowTypeError(error, in: &context)
+        emitLabel(target, in: &context)
+    }
+
+    mutating func emitRequireObjectCoercibleForDestructuring(
+        _ value: RegisterID,
+        propertyName: JSC.Identifier?,
+        in context: inout GeneratorContext
+    ) {
+        let target = newLabel()
+        defer { sink.labels.deref(target) }
+        let boundTarget = sink.labels.bind(target)
+        OpJnundefinedOrNull.emit(into: &sink, context: &context, value: value.virtualRegister, targetLabel: boundTarget)
+
+        if let propertyName, !propertyName.isNull() {
+            if let errorMessage = context.destructuringErrorMessage(propertyName) {
+                emitThrowTypeError(message: errorMessage, in: &context)
+            } else {
+                emitThrowTypeError("Cannot destructure null or undefined value", in: &context)
+            }
+        } else {
+            emitThrowTypeError("Cannot destructure null or undefined value", in: &context)
+        }
+
+        emitLabel(target, in: &context)
+    }
+
+    @discardableResult
+    mutating func emitRestParameter(_ result: RegisterID, numParametersToSkip: UInt32, in context: inout GeneratorContext) -> RegisterID {
+        OpCreateRest.emit(into: &sink, context: &context, dst: result.virtualRegister, numParametersToSkip: numParametersToSkip)
+
+        return result
+    }
+
+    mutating func emitReadOnlyExceptionIfNeeded(_ variable: Variable, in context: inout GeneratorContext) -> Bool {
+        // If we're in strict mode, we always throw.
+        // If we're not in strict mode, we throw for "const" variables but not the function callee.
+        if ecmaMode.isStrict() || variable.isConst {
+            emitThrowTypeError(message: context.readonlyPropertyWriteErrorMessage(), in: &context)
+            return true
+        }
+        return false
+    }
+
+    @discardableResult
+    mutating func emitArgumentCount(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID {
+        OpArgumentCount.emit(into: &sink, context: &context, dst: dst.virtualRegister)
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitThrowExpressionTooDeepException(in context: inout GeneratorContext) -> RegisterID? {
+        // It would be nice to do an even better job of identifying exactly where the expression is.
+        // And we could make the caller pass the node pointer in, if there was some way of getting
+        // that from an arbitrary node. However, calling emitExpressionInfo without any useful data
+        // is still good enough to get us an accurate line number.
+        expressionTooDeep = true
+        return newTemporary(in: &context)
+    }
+
+    mutating func emitSetFunctionName(_ value: RegisterID, _ name: JSC.Identifier, in context: inout GeneratorContext) {
+        let temporary = newTemporary(in: &context)
+        guard let name = emitLoad(temporary, name, in: &context) else {
+            preconditionFailure("emitLoad into a register returns it")
+        }
+        registers.ref(name)
+        defer { registers.deref(name) }
+
+        // FIXME: We should use an op_call to an internal function here instead.
+        // https://bugs.webkit.org/show_bug.cgi?id=155547
+        OpSetFunctionName.emit(into: &sink, context: &context, function: value.virtualRegister, name: name.virtualRegister)
+    }
+
+    mutating func emitSetFunctionName(_ value: RegisterID, _ name: RegisterID, in context: inout GeneratorContext) {
+        // FIXME: We should use an op_call to an internal function here instead.
+        // https://bugs.webkit.org/show_bug.cgi?id=155547
+        OpSetFunctionName.emit(into: &sink, context: &context, function: value.virtualRegister, name: name.virtualRegister)
+    }
+
+    // Initialize object with generator fields (@generatorThis, @generatorNext, @generatorState, @generatorFrame)
+    mutating func emitPutGeneratorFields(nextFunction: RegisterID, in context: inout GeneratorContext) {
+        let generator = requireRegister(generatorRegister)
+        emitPutInternalField(generator, index: context.internalFieldIndex(.GeneratorNext), value: nextFunction, in: &context)
+
+        // We do not store 'this' in arrow function within constructor,
+        // because it might be not initialized, if super is called later.
+        if !(isDerivedConstructorContext && parseMode == .AsyncArrowFunctionMode) {
+            emitPutInternalField(generator, index: context.internalFieldIndex(.GeneratorThis), value: thisRegister, in: &context)
+        }
+    }
+
+    mutating func emitPutAsyncGeneratorFields(nextFunction: RegisterID, in context: inout GeneratorContext) {
+        assert(JSC.isAsyncGeneratorWrapperParseMode(parseMode))
+
+        let generator = requireRegister(generatorRegister)
+        emitPutInternalField(generator, index: context.internalFieldIndex(.AsyncGeneratorNext), value: nextFunction, in: &context)
+        emitPutInternalField(generator, index: context.internalFieldIndex(.AsyncGeneratorThis), value: thisRegister, in: &context)
+    }
+
+    func expectedFunctionForIdentifier(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> ExpectedFunction {
+        if shouldEmitDebugHooks {
+            return .noExpectedFunction
+        }
+        let identifierKey = key(of: identifier)
+        if identifierKey == key(of: context.commonIdentifier(.Object))
+            || identifierKey == key(of: context.commonIdentifier(.ObjectPrivateName))
+        {
+            return .expectObjectConstructor
+        }
+        if identifierKey == key(of: context.commonIdentifier(.Array))
+            || identifierKey == key(of: context.commonIdentifier(.ArrayPrivateName))
+        {
+            return .expectArrayConstructor
+        }
+        return .noExpectedFunction
+    }
+
+    private func computeFeaturesForCallDirectEval() -> JSC.LexicallyScopedFeatures {
+        var features = lexicallyScopedFeatures
+
+        for entry in lexicalScopeStack.reversed() where entry.isWithScope {
+            features |= JSC.TaintedByWithScopeLexicallyScopedFeature
+            break
+        }
+
+        return features
+    }
+}
+
+// MARK: Type profiler, debugger and shadow chicken hooks
+
+extension BytecodeGenerator {
+    private mutating func emitTypeProfilerExpressionInfo(
+        startDivot: JSC.JSTextPosition,
+        endDivot: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) {
+        assert(shouldEmitTypeProfilerHooks)
+
+        // Ranges are inclusive of their endpoints, AND 0 indexed.
+        let start = UInt32(bitPattern: startDivot.offset)
+        // End Ranges already go one past the inclusive range, so subtract 1.
+        let end = UInt32(bitPattern: endDivot.offset) &- 1
+        // The C++'s unsigned arithmetic: an instruction was just emitted, so the size is at least 1.
+        let instructionOffset = context.position() &- 1
+        context.addTypeProfilerExpressionInfo(instructionOffset, start, end)
+    }
+
+    // This doesn't emit expression info. If using this, make sure you shouldn't be emitting text offset.
+    mutating func emitProfileType(_ registerToProfile: RegisterID?, _ flag: JSC.ProfileTypeBytecodeFlag, in context: inout GeneratorContext)
+    {
+        if !shouldEmitTypeProfilerHooks {
+            return
+        }
+
+        guard let registerToProfile else {
+            return
+        }
+
+        let type = resolveType(in: &context)
+        OpProfileType.emit(
+            into: &sink,
+            context: &context,
+            targetVirtualRegister: registerToProfile.virtualRegister,
+            symbolTableOrScopeDepth: JSC.SymbolTableOrScopeDepth(),
+            flag: flag,
+            identifier: 0,
+            resolveType: type
+        )
+
+        // Don't emit expression info for this version of profile type. This generally means
+        // we're profiling information for something that isn't in the actual text of a JavaScript
+        // program. For example, implicit return undefined from a function call.
+    }
+
+    // These variables are associated with variables in a program. They could be Locals, ResolvedClosureVar, or ClosureVar.
+    mutating func emitProfileType(
+        _ registerToProfile: RegisterID?,
+        _ variable: Variable,
+        startDivot: JSC.JSTextPosition,
+        endDivot: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) {
+        if !shouldEmitTypeProfilerHooks {
+            return
+        }
+
+        guard let registerToProfile else {
+            return
+        }
+
+        let flag: JSC.ProfileTypeBytecodeFlag
+        let symbolTableOrScopeDepth: JSC.SymbolTableOrScopeDepth
+        if variable.local != nil || variable.offset.isScope() {
+            flag = JSC.ProfileTypeBytecodeLocallyResolved
+            assert(variable.symbolTableConstantIndex != 0)
+            symbolTableOrScopeDepth = .symbolTable(JSC.VirtualRegister(variable.symbolTableConstantIndex))
+        } else {
+            flag = JSC.ProfileTypeBytecodeClosureVar
+            symbolTableOrScopeDepth = .scopeDepth(localScopeDepth)
+        }
+
+        let identifier = addConstant(variable.ident, in: &context)
+        let type = resolveType(in: &context)
+        OpProfileType.emit(
+            into: &sink,
+            context: &context,
+            targetVirtualRegister: registerToProfile.virtualRegister,
+            symbolTableOrScopeDepth: symbolTableOrScopeDepth,
+            flag: flag,
+            identifier: identifier,
+            resolveType: type
+        )
+        emitTypeProfilerExpressionInfo(startDivot: startDivot, endDivot: endDivot, in: &context)
+    }
+
+    mutating func emitProfileType(
+        _ registerToProfile: RegisterID?,
+        _ flag: JSC.ProfileTypeBytecodeFlag,
+        startDivot: JSC.JSTextPosition,
+        endDivot: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) {
+        if !shouldEmitTypeProfilerHooks {
+            return
+        }
+
+        guard let registerToProfile else {
+            return
+        }
+
+        let type = resolveType(in: &context)
+        OpProfileType.emit(
+            into: &sink,
+            context: &context,
+            targetVirtualRegister: registerToProfile.virtualRegister,
+            symbolTableOrScopeDepth: JSC.SymbolTableOrScopeDepth(),
+            flag: flag,
+            identifier: 0,
+            resolveType: type
+        )
+        emitTypeProfilerExpressionInfo(startDivot: startDivot, endDivot: endDivot, in: &context)
+    }
+
+    // These are not associated with variables and don't have a global id.
+    mutating func emitProfileType(
+        _ registerToProfile: RegisterID?,
+        startDivot: JSC.JSTextPosition,
+        endDivot: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) {
+        emitProfileType(
+            registerToProfile,
+            JSC.ProfileTypeBytecodeDoesNotHaveGlobalID,
+            startDivot: startDivot,
+            endDivot: endDivot,
+            in: &context
+        )
+    }
+
+    mutating func emitDebugHook(
+        _ type: JSC.DebugHookType,
+        _ position: JSC.JSTextPosition,
+        data: RegisterID? = nil,
+        in context: inout GeneratorContext
+    ) {
+        if !shouldEmitDebugHooks {
+            return
+        }
+
+        if lastDebugHook.position == position && lastDebugHook.type == type {
+            return
+        }
+
+        lastDebugHook.position = position
+        lastDebugHook.type = type
+
+        emitExpressionInfo(divot: position, divotStart: position, divotEnd: position, in: &context)
+
+        let data = data ?? requireRegister(emitLoad(nil, GeneratorContext.encodedUndefined(), in: &context))
+        OpDebug.emit(into: &sink, context: &context, debugHookType: type, data: data.virtualRegister)
+    }
+
+    mutating func emitDebugHook(_ node: StmtID, data: RegisterID? = nil, in context: inout GeneratorContext) {
+        // DebuggerStatementNode will output its own special debug hook.
+        if case .debugger = arena[node].kind {
+            return
+        }
+
+        emitDebugHook(JSC.WillExecuteStatement, arena[node].header.position, data: data, in: &context)
+    }
+
+    mutating func emitDebugHook(_ node: ExprID, data: RegisterID? = nil, in context: inout GeneratorContext) {
+        emitDebugHook(JSC.WillExecuteStatement, arena[node].position, data: data, in: &context)
+    }
+
+    mutating func emitWillLeaveCallFrameDebugHook(in context: inout GeneratorContext) {
+        emitDebugHook(JSC.WillLeaveCallFrame, scopeNode.header.position, in: &context)
+    }
+
+    mutating func emitLogShadowChickenPrologueIfNecessary(in context: inout GeneratorContext) {
+        if !shouldEmitDebugHooks && !options.alwaysUseShadowChicken {
+            return
+        }
+        let scope = requireRegister(scopeRegister)
+        OpLogShadowChickenPrologue.emit(into: &sink, context: &context, scope: scope.virtualRegister)
+    }
+
+    private mutating func emitLogShadowChickenTailIfNecessary(in context: inout GeneratorContext) {
+        if !shouldEmitDebugHooks && !options.alwaysUseShadowChicken {
+            return
+        }
+        let scope = requireRegister(scopeRegister)
+        OpLogShadowChickenTail.emit(
+            into: &sink,
+            context: &context,
+            thisValue: thisRegister.virtualRegister,
+            scope: scope.virtualRegister
+        )
+    }
+}
+
+// MARK: Scope resolution
+
+extension BytecodeGenerator {
+    func resolveType(in context: inout GeneratorContext) -> JSC.ResolveType {
+        for entry in lexicalScopeStack.reversed() {
+            if entry.isWithScope {
+                return JSC.Dynamic
+            }
+            if usesSloppyEval && context.symbolTableScopeType(entry.symbolTable) == .FunctionNameScope {
+                // We never want to assign to a FunctionNameScope. Returning Dynamic here achieves this goal.
+                // If we aren't in non-strict eval mode, then NodesCodeGen needs to take care not to emit
+                // a put_to_scope with the destination being the function name scope variable.
+                return JSC.Dynamic
+            }
+        }
+
+        if usesSloppyEval {
+            return JSC.GlobalPropertyWithVarInjectionChecks
+        }
+        return JSC.GlobalProperty
+    }
+
+    mutating func emitResolveScope(_ dst: RegisterID?, _ variable: Variable, in context: inout GeneratorContext) -> RegisterID? {
+        switch variable.offset.kind() {
+        case .Stack:
+            return nil
+
+        case .DirectArgument:
+            return argumentsRegister
+
+        case .Scope:
+            // This always refers to the activation that *we* allocated, and not the current scope that code
+            // lives in. Note that this will change once we have proper support for block scoping. Once that
+            // changes, it will be correct for this code to return scopeRegister(). The only reason why we
+            // don't do that already is that m_lexicalEnvironment is required by ConstDeclNode. ConstDeclNode
+            // requires weird things because it is a shameful pile of nonsense, but block scoping would make
+            // that code sensible and obviate the need for us to do bad things.
+            for entry in lexicalScopeStack.reversed() {
+                // We should not resolve a variable to VarKind::Scope if a "with" scope lies in between the current
+                // scope and the resolved scope.
+                precondition(!entry.isWithScope)
+
+                if context.symbolTableGet(entry.symbolTable, variable.ident).isNull() {
+                    continue
+                }
+
+                guard let scope = entry.scope else {
+                    preconditionFailure("a scope that holds the variable has a register")
+                }
+                return scope
+            }
+
+            preconditionFailure("a scope variable resolves to a scope on the stack")
+
+        case .Invalid:
+            // Indicates non-local resolution.
+
+            let dst = tempDestination(dst, in: &context)
+            let killed = kill(dst, in: &context)
+            let scope = requireRegister(scopeRegister)
+            let variableIndex = addConstant(variable.ident, in: &context)
+            let type = resolveType(in: &context)
+            OpResolveScope.emit(
+                into: &sink,
+                context: &context,
+                dst: killed.virtualRegister,
+                scope: scope.virtualRegister,
+                var: variableIndex,
+                resolveType: type,
+                localScopeDepth: localScopeDepth
+            )
+            return dst
+
+        @unknown default:
+            preconditionFailure("an unknown VarKind")
+        }
+    }
+
+    @discardableResult
+    mutating func emitGetFromScope(
+        _ dst: RegisterID,
+        scope: RegisterID?,
+        _ variable: Variable,
+        _ resolveMode: JSC.ResolveMode,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        switch variable.offset.kind() {
+        case .Stack:
+            return requireRegister(move(dst, requireRegister(variable.local), in: &context))
+
+        case .DirectArgument:
+            let killed = kill(dst, in: &context)
+            let scope = requireRegister(scope)
+            let valueProfile = nextValueProfileIndex(in: &context)
+            OpGetFromArguments.emit(
+                into: &sink,
+                context: &context,
+                dst: killed.virtualRegister,
+                arguments: scope.virtualRegister,
+                index: variable.offset.capturedArgumentsOffset().offset(),
+                valueProfile: valueProfile
+            )
+            return dst
+
+        case .Scope, .Invalid:
+            let killed = kill(dst, in: &context)
+            let scope = requireRegister(scope)
+            let variableIndex = addConstant(variable.ident, in: &context)
+            let isScope = variable.offset.isScope()
+            let type = isScope ? JSC.ResolvedClosureVar : resolveType(in: &context)
+            let getPutInfo = JSC.GetPutInfo(resolveMode, type, JSC.InitializationMode.NotInitialization, ecmaMode)
+            let offset = isScope ? variable.offset.scopeOffset().offset() : 0
+            let valueProfile = nextValueProfileIndex(in: &context)
+            OpGetFromScope.emit(
+                into: &sink,
+                context: &context,
+                dst: killed.virtualRegister,
+                scope: scope.virtualRegister,
+                var: variableIndex,
+                getPutInfo: getPutInfo,
+                localScopeDepth: localScopeDepth,
+                offset: offset,
+                valueProfile: valueProfile
+            )
+            return dst
+
+        @unknown default:
+            preconditionFailure("an unknown VarKind")
+        }
+    }
+
+    @discardableResult
+    mutating func emitPutToScope(
+        _ scope: RegisterID?,
+        _ variable: Variable,
+        value: RegisterID,
+        _ resolveMode: JSC.ResolveMode,
+        _ initializationMode: JSC.InitializationMode,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        switch variable.offset.kind() {
+        case .Stack:
+            move(requireRegister(variable.local), value, in: &context)
+            return value
+
+        case .DirectArgument:
+            let scope = requireRegister(scope)
+            OpPutToArguments.emit(
+                into: &sink,
+                context: &context,
+                arguments: scope.virtualRegister,
+                index: variable.offset.capturedArgumentsOffset().offset(),
+                value: value.virtualRegister
+            )
+            return value
+
+        case .Scope, .Invalid:
+            let getPutInfo: JSC.GetPutInfo
+            let symbolTableOrScopeDepth: JSC.SymbolTableOrScopeDepth
+            var offset = JSC.ScopeOffset()
+            if variable.offset.isScope() {
+                offset = variable.offset.scopeOffset()
+                getPutInfo = JSC.GetPutInfo(resolveMode, JSC.ResolvedClosureVar, initializationMode, ecmaMode)
+                symbolTableOrScopeDepth = .symbolTable(JSC.VirtualRegister(variable.symbolTableConstantIndex))
+            } else {
+                let type = resolveType(in: &context)
+                assert(type != JSC.ResolvedClosureVar)
+                getPutInfo = JSC.GetPutInfo(resolveMode, type, initializationMode, ecmaMode)
+                symbolTableOrScopeDepth = .scopeDepth(localScopeDepth)
+            }
+            let scope = requireRegister(scope)
+            let variableIndex = addConstant(variable.ident, in: &context)
+            OpPutToScope.emit(
+                into: &sink,
+                context: &context,
+                scope: scope.virtualRegister,
+                var: variableIndex,
+                value: value.virtualRegister,
+                getPutInfo: getPutInfo,
+                symbolTableOrScopeDepth: symbolTableOrScopeDepth,
+                offset: offset.isValid() ? offset.offset() : 0
+            )
+            return value
+
+        @unknown default:
+            preconditionFailure("an unknown VarKind")
+        }
+    }
+
+    @discardableResult
+    mutating func emitPutToScopeDynamic(
+        _ scope: RegisterID,
+        _ identifier: JSC.Identifier,
+        value: RegisterID,
+        _ resolveMode: JSC.ResolveMode,
+        _ initializationMode: JSC.InitializationMode,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let getPutInfo = JSC.GetPutInfo(resolveMode, JSC.Dynamic, initializationMode, ecmaMode)
+        let scopeOffset: UInt32 = 0
+        let identifierIndex = addConstant(identifier, in: &context)
+        OpPutToScope.emit(
+            into: &sink,
+            context: &context,
+            scope: scope.virtualRegister,
+            var: identifierIndex,
+            value: value.virtualRegister,
+            getPutInfo: getPutInfo,
+            symbolTableOrScopeDepth: .scopeDepth(localScopeDepth),
+            offset: scopeOffset
+        )
+        return value
+    }
+
+    mutating func emitResolveScopeForHoistingFuncDeclInEval(
+        _ dst: RegisterID?,
+        _ property: JSC.Identifier,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let result = finalDestination(dst, in: &context)
+        registers.ref(result)
+        defer { registers.deref(result) }
+        let scope = newTemporary(in: &context)
+        registers.ref(scope)
+        defer { registers.deref(scope) }
+        if let topLevelScopeRegister {
+            move(scope, topLevelScopeRegister, in: &context)
+        } else {
+            OpGetScope.emit(into: &sink, context: &context, dst: scope.virtualRegister)
+        }
+        let killed = kill(result, in: &context)
+        let propertyIndex = addConstant(property, in: &context)
+        OpResolveScopeForHoistingFuncDeclInEval.emit(
+            into: &sink,
+            context: &context,
+            dst: killed.virtualRegister,
+            scope: scope.virtualRegister,
+            property: propertyIndex
+        )
+        return result
+    }
+
+    @discardableResult
+    mutating func initializeVariable(_ variable: Variable, value: RegisterID, in context: inout GeneratorContext) -> RegisterID {
+        precondition(variable.offset.kind() != .Invalid)
+        let scope = emitResolveScope(nil, variable, in: &context)
+        return emitPutToScope(scope, variable, value: value, JSC.ThrowIfNotFound, .NotInitialization, in: &context)
+    }
+
+    mutating func emitGetGlobalPrivate(_ dst: RegisterID?, property: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID {
+        let dst = tempDestination(dst, in: &context)
+        let variable = variable(property, in: &context)
+        if let local = variable.local {
+            return requireRegister(move(dst, local, in: &context))
+        }
+
+        let scope = newTemporary(in: &context)
+        registers.ref(scope)
+        defer { registers.deref(scope) }
+        move(scope, requireRegister(emitResolveScope(scope, variable, in: &context)), in: &context)
+        return emitGetFromScope(dst, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
+    }
+}
+
+// MARK: Arrow function lexical environment
+
+extension BytecodeGenerator {
+    mutating func emitLoadArrowFunctionLexicalEnvironment(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID? {
+        // The C++ asserts isArrowFunction() || isArrowFunctionContext() || ConstructorKind::Extends || EvalCode ||
+        // ClassFieldInitializerMode here; CodeBlockTraits does not carry isArrowFunctionContext yet (HANDOFF), so the
+        // assertion waits for it rather than firing in an arrow function context.
+
+        let variable = variable(identifier, .scoped, in: &context)
+        return emitResolveScope(nil, variable, in: &context)
+    }
+
+    mutating func emitLoadThisFromArrowFunctionLexicalEnvironment(in context: inout GeneratorContext) {
+        let thisPrivateName = context.commonIdentifier(.ThisPrivateName)
+        let scope = emitLoadArrowFunctionLexicalEnvironment(thisPrivateName, in: &context)
+        let variable = variable(thisPrivateName, .scoped, in: &context)
+        emitGetFromScope(thisRegister, scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
+    }
+
+    mutating func emitLoadNewTargetFromArrowFunctionLexicalEnvironment(in context: inout GeneratorContext) -> RegisterID {
+        let newTargetLocalPrivateName = context.commonIdentifier(.NewTargetLocalPrivateName)
+        let newTargetVar = variable(newTargetLocalPrivateName, in: &context)
+
+        let scope = emitLoadArrowFunctionLexicalEnvironment(newTargetLocalPrivateName, in: &context)
+        return emitGetFromScope(newTarget, scope: scope, newTargetVar, JSC.ThrowIfNotFound, in: &context)
+    }
+
+    mutating func emitLoadDerivedConstructorFromArrowFunctionLexicalEnvironment(in context: inout GeneratorContext) -> RegisterID {
+        let derivedConstructorPrivateName = context.commonIdentifier(.DerivedConstructorPrivateName)
+        let protoScopeVar = variable(derivedConstructorPrivateName, in: &context)
+        let dst = newTemporary(in: &context)
+        let scope = emitLoadArrowFunctionLexicalEnvironment(derivedConstructorPrivateName, in: &context)
+        return emitGetFromScope(dst, scope: scope, protoScopeVar, JSC.ThrowIfNotFound, in: &context)
+    }
+
+    mutating func emitLoadDerivedConstructor(in context: inout GeneratorContext) -> RegisterID {
+        assert(constructorKind == .Extends || isDerivedConstructorContext)
+        if constructorKind == .Extends {
+            return calleeRegister
+        }
+        return emitLoadDerivedConstructorFromArrowFunctionLexicalEnvironment(in: &context)
+    }
+
+    @discardableResult
+    mutating func ensureThis(in context: inout GeneratorContext) -> RegisterID {
+        if constructorKind == .Extends || isDerivedConstructorContext {
+            if (needsToUpdateArrowFunctionContext && isSuperCallUsedInInnerArrowFunction())
+                || parseMode == .AsyncArrowFunctionBodyMode
+            {
+                emitLoadThisFromArrowFunctionLexicalEnvironment(in: &context)
+            }
+
+            emitTDZCheck(thisRegister, in: &context)
+        }
+
+        return thisRegister
+    }
+
+    mutating func emitPutNewTargetToArrowFunctionContextScope(in context: inout GeneratorContext) {
+        if isNewTargetUsedInInnerArrowFunction() {
+            assert(arrowFunctionContextLexicalEnvironmentRegister != nil)
+
+            let newTargetVar = variable(context.commonIdentifier(.NewTargetLocalPrivateName), in: &context)
+            emitPutToScope(
+                arrowFunctionContextLexicalEnvironmentRegister,
+                newTargetVar,
+                value: newTarget,
+                JSC.DoNotThrowIfNotFound,
+                .Initialization,
+                in: &context
+            )
+        }
+    }
+
+    mutating func emitPutDerivedConstructorToArrowFunctionContextScope(in context: inout GeneratorContext) {
+        if needsDerivedConstructorInArrowFunctionLexicalEnvironment() {
+            assert(arrowFunctionContextLexicalEnvironmentRegister != nil)
+
+            let protoScope = variable(context.commonIdentifier(.DerivedConstructorPrivateName), in: &context)
+            emitPutToScope(
+                arrowFunctionContextLexicalEnvironmentRegister,
+                protoScope,
+                value: calleeRegister,
+                JSC.DoNotThrowIfNotFound,
+                .Initialization,
+                in: &context
+            )
+        }
+    }
+
+    mutating func emitPutThisToArrowFunctionContextScope(in context: inout GeneratorContext) {
+        if isThisUsedInInnerArrowFunction() || (scopeNode.usesSuperCall && codeType == JSC.EvalCode) {
+            assert(isDerivedConstructorContext || arrowFunctionContextLexicalEnvironmentRegister != nil)
+
+            let thisPrivateName = context.commonIdentifier(.ThisPrivateName)
+            let thisVar = variable(thisPrivateName, .scoped, in: &context)
+            let scope =
+                isDerivedConstructorContext
+                ? emitLoadArrowFunctionLexicalEnvironment(thisPrivateName, in: &context)
+                : arrowFunctionContextLexicalEnvironmentRegister
+
+            emitPutToScope(scope, thisVar, value: thisRegister, JSC.ThrowIfNotFound, .NotInitialization, in: &context)
+        }
+    }
+}
+
+// MARK: Calls and constructs
+
+extension BytecodeGenerator {
+    // The C++'s VarArgsOp<CallOp>::type.
+    private static func varargsOpcode(for opcodeID: OpcodeID) -> OpcodeID {
+        switch opcodeID {
+        case OpCall.opcodeID, OpCallIgnoreResult.opcodeID, OpCallDirectEval.opcodeID: OpCallVarargs.opcodeID
+        case OpTailCall.opcodeID: OpTailCallVarargs.opcodeID
+        case OpConstruct.opcodeID: OpConstructVarargs.opcodeID
+        case OpSuperConstruct.opcodeID: OpSuperConstructVarargs.opcodeID
+        default: preconditionFailure("no varargs form")
+        }
+    }
+
+    // The single spread argument of `f(...x)`, if the call has one.
+    private func spreadArgument(of arguments: borrowing CallArguments) -> SpreadExpressionNode? {
+        guard let list = arguments.argumentsNode?.listNode,
+            case .argumentList(let node) = arena[list].kind,
+            case .spread(let spread) = arena[node.expr].kind
+        else {
+            return nil
+        }
+        precondition(node.next == nil)
+        return spread
+    }
+
+    // Evaluates elements into a fresh descending range of registers, spreading where marked, and
+    // returns the index of the bit vector that says which elements were spread.
+    private mutating func emitSpreadElements(_ elements: ElementID?, argv: inout [RegisterID], in context: inout GeneratorContext) -> UInt32
+    {
+        var node = elements
+        while let current = node {
+            context.bitVectorListAppend(arena[arena[current].value].isSpreadExpression)
+
+            let register = newTemporary(in: &context)
+            registers.ref(register)
+            argv.append(register)
+            // The consuming opcodes require the values to be a sequential range of registers.
+            precondition(argv.count == 1 || argv[argv.count - 1].index == argv[argv.count - 2].index - 1)
+            node = arena[current].next
+        }
+
+        precondition(!argv.isEmpty)
+
+        do {
+            var i = 0
+            var node = elements
+            while let current = node {
+                let value = arena[current].value
+                if case .spread(let spread) = arena[value].kind {
+                    let expression = spread.expression
+                    let tmp = newTemporary(in: &context)
+                    registers.ref(tmp)
+                    defer { registers.deref(tmp) }
+                    emitNode(tmp, expression, in: &context)
+
+                    emitExpressionInfo(
+                        divot: spread.exceptionData.divot,
+                        divotStart: spread.exceptionData.divotStart,
+                        divotEnd: spread.exceptionData.divotEnd,
+                        in: &context
+                    )
+                    OpSpread.emit(into: &sink, context: &context, dst: argv[i].virtualRegister, argument: tmp.virtualRegister)
+                } else {
+                    emitNode(argv[i], value, in: &context)
+                }
+                i += 1
+                node = arena[current].next
+            }
+        }
+
+        return context.takeBitVectorListAsBitVector()
+    }
+
+    // The public emitCall and the template emitCall<CallOp>: op_call, op_call_ignore_result or op_tail_call.
+    @discardableResult
+    mutating func emitCall(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        _ expectedFunction: ExpectedFunction,
+        _ arguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        emitCall(
+            OpCall.opcodeID,
+            dst,
+            function,
+            expectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
+    }
+
+    mutating func emitCallIgnoreResult(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        _ expectedFunction: ExpectedFunction,
+        _ arguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) {
+        emitCall(
+            OpCallIgnoreResult.opcodeID,
+            dst,
+            function,
+            expectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
+    }
+
+    @discardableResult
+    mutating func emitCallInTailPosition(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        _ expectedFunction: ExpectedFunction,
+        _ arguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let opcodeID: OpcodeID
+        if allowTailCallOptimization {
+            context.setHasTailCalls()
+            opcodeID = OpTailCall.opcodeID
+        } else if allowCallIgnoreResultOptimization {
+            opcodeID = OpCallIgnoreResult.opcodeID
+        } else {
+            opcodeID = OpCall.opcodeID
+        }
+        return emitCall(
+            opcodeID,
+            dst,
+            function,
+            expectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
+    }
+
+    @discardableResult
+    mutating func emitCallDirectEval(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        _ arguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        emitCall(
+            OpCallDirectEval.opcodeID,
+            dst,
+            function,
+            .noExpectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
+    }
+
+    // Helper for emitCall() and emitConstruct(). This works because the set of
+    // expected functions have identical behavior for both call and construct
+    // (i.e. "Object()" is identical to "new Object()").
+    private mutating func emitExpectedFunctionSnippet(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        _ expectedFunction: ExpectedFunction,
+        _ arguments: inout CallArguments,
+        done: Label,
+        in context: inout GeneratorContext
+    ) -> ExpectedFunction {
+        let realCall = newLabel()
+        defer { sink.labels.deref(realCall) }
+        switch expectedFunction {
+        case .expectObjectConstructor:
+            // If the number of arguments is non-zero, then we can't do anything interesting.
+            if arguments.argumentCountIncludingThis >= 2 {
+                return .noExpectedFunction
+            }
+
+            let object = moveLinkTimeConstant(nil, .Object, in: &context)
+            let boundRealCall = sink.labels.bind(realCall)
+            OpJneqPtr.emit(
+                into: &sink,
+                context: &context,
+                value: function.virtualRegister,
+                specialPointer: object.virtualRegister,
+                targetLabel: boundRealCall
+            )
+
+            if dst != ignoredResult {
+                _ = emitNewObject(dst, in: &context)
+            }
+
+        case .expectArrayConstructor:
+            // If you're doing anything other than "new Array()" or "new Array(foo)" then we
+            // don't do inline it, for now. The only reason is that call arguments are in
+            // the opposite order of what op_new_array expects, so we'd either need to change
+            // how op_new_array works or we'd need an op_new_array_reverse. Neither of these
+            // things sounds like it's worth it.
+            if arguments.argumentCountIncludingThis > 2 {
+                return .noExpectedFunction
+            }
+
+            let array = moveLinkTimeConstant(nil, .Array, in: &context)
+            let boundRealCall = sink.labels.bind(realCall)
+            OpJneqPtr.emit(
+                into: &sink,
+                context: &context,
+                value: function.virtualRegister,
+                specialPointer: array.virtualRegister,
+                targetLabel: boundRealCall
+            )
+
+            if dst != ignoredResult {
+                if arguments.argumentCountIncludingThis == 2 {
+                    _ = emitNewArrayWithSize(dst, length: arguments.argumentRegister(0), in: &context)
+                } else {
+                    assert(arguments.argumentCountIncludingThis == 1)
+                    OpNewArray.emit(
+                        into: &sink,
+                        context: &context,
+                        dst: dst.virtualRegister,
+                        argv: JSC.VirtualRegister(0),
+                        argc: 0,
+                        recommendedIndexingType: JSC.ArrayWithUndecided
+                    )
+                }
+            }
+
+        case .noExpectedFunction:
+            return .noExpectedFunction
+        }
+
+        let boundDone = sink.labels.bind(done)
+        OpJmp.emit(into: &sink, context: &context, targetLabel: boundDone)
+        emitLabel(realCall, in: &context)
+
+        return expectedFunction
+    }
+
+    @discardableResult
+    private mutating func emitCall(
+        _ opcodeID: OpcodeID,
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        _ expectedFunction: ExpectedFunction,
+        _ arguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        assert(
+            opcodeID == OpCall.opcodeID || opcodeID == OpCallDirectEval.opcodeID || opcodeID == OpTailCall.opcodeID
+                || opcodeID == OpCallIgnoreResult.opcodeID
+        )
+        assert(registers.refCount(of: function) != 0)
+
+        // Generate code for arguments.
+        var argument = 0
+        if let argumentsNode = arguments.argumentsNode {
+            if let spread = spreadArgument(of: arguments) {
+                precondition(opcodeID != OpCallDirectEval.opcodeID)
+                let expression = spread.expression
+                if case .array(let arrayNode) = arena[expression].kind {
+                    let elements = arrayNode.elements
+                    if let elements, arena[elements].next == nil,
+                        case .spread(let innerSpread) = arena[arena[elements].value].kind
+                    {
+                        let expression = innerSpread.expression
+                        let argumentRegister = tempDestination(
+                            emitNode(arguments.argumentRegister(0), expression, in: &context),
+                            in: &context
+                        )
+                        registers.ref(argumentRegister)
+                        defer { registers.deref(argumentRegister) }
+                        emitExpressionInfo(
+                            divot: innerSpread.exceptionData.divot,
+                            divotStart: innerSpread.exceptionData.divotStart,
+                            divotEnd: innerSpread.exceptionData.divotEnd,
+                            in: &context
+                        )
+                        OpSpread.emit(
+                            into: &sink,
+                            context: &context,
+                            dst: argumentRegister.virtualRegister,
+                            argument: argumentRegister.virtualRegister
+                        )
+
+                        let firstFree = newTemporary(in: &context)
+                        return emitCallVarargs(
+                            Self.varargsOpcode(for: opcodeID),
+                            dst,
+                            function,
+                            thisRegister: arguments.thisRegister,
+                            arguments: argumentRegister,
+                            firstFreeRegister: firstFree,
+                            firstVarArgOffset: 0,
+                            divot: divot,
+                            divotStart: divotStart,
+                            divotEnd: divotEnd,
+                            debuggableCall,
+                            in: &context
+                        )
+                    }
+
+                    if Self.varargsOpcode(for: opcodeID) == OpCallVarargs.opcodeID, elements != nil {
+                        // This array literal is the one the parser synthesizes for f(a, ...b, c), so it
+                        // never has holes: unlike a user-written literal, its elements come straight from
+                        // the argument list. op_call_varargs_with_spread cannot express holes.
+                        assert(!arena.hasElision(arrayNode))
+                        return emitCallVarargsWithSpread(
+                            dst,
+                            function,
+                            thisRegister: arguments.thisRegister,
+                            elements,
+                            divot: divot,
+                            divotStart: divotStart,
+                            divotEnd: divotEnd,
+                            debuggableCall,
+                            in: &context
+                        )
+                    }
+                }
+                let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
+                if let argumentRegister { registers.ref(argumentRegister) }
+                defer { if let argumentRegister { registers.deref(argumentRegister) } }
+                let firstFree = newTemporary(in: &context)
+                return emitCallVarargs(
+                    Self.varargsOpcode(for: opcodeID),
+                    dst,
+                    function,
+                    thisRegister: arguments.thisRegister,
+                    arguments: argumentRegister,
+                    firstFreeRegister: firstFree,
+                    firstVarArgOffset: 0,
+                    divot: divot,
+                    divotStart: divotStart,
+                    divotEnd: divotEnd,
+                    debuggableCall,
+                    in: &context
+                )
+            }
+            var node = argumentsNode.listNode
+            while let current = node {
+                emitNode(arguments.argumentRegister(argument), current, in: &context)
+                argument += 1
+                guard case .argumentList(let list) = arena[current].kind else {
+                    preconditionFailure("an argument list holds only argument list nodes")
+                }
+                node = list.next
+            }
+        }
+
+        // Reserve space for call frame.
+        var callFrame: [RegisterID] = []
+        callFrame.reserveCapacity(Int(callFrameHeaderSizeInRegisters))
+        for _ in 0..<callFrameHeaderSizeInRegisters {
+            let register = newTemporary(in: &context)
+            registers.ref(register)
+            callFrame.append(register)
+        }
+        defer {
+            for register in callFrame {
+                registers.deref(register)
+            }
+        }
+
+        if shouldEmitDebugHooks && debuggableCall == .yes {
+            emitDebugHook(JSC.WillExecuteExpression, divotStart, in: &context)
+        }
+
+        emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
+
+        let done = newLabel()
+        defer { sink.labels.deref(done) }
+        let expectedFunction = emitExpectedFunctionSnippet(dst, function, expectedFunction, &arguments, done: done, in: &context)
+
+        if opcodeID == OpTailCall.opcodeID {
+            emitLogShadowChickenTailIfNecessary(in: &context)
+        }
+
+        // Emit call.
+        assert(dst != ignoredResult)
+        let argumentCountIncludingThis = arguments.argumentCountIncludingThis
+        let stackOffset = arguments.stackOffset
+        switch opcodeID {
+        case OpCallDirectEval.opcodeID:
+            let scope = requireRegister(scopeRegister)
+            let features = computeFeaturesForCallDirectEval()
+            let valueProfile = nextValueProfileIndex(in: &context)
+            OpCallDirectEval.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                argc: argumentCountIncludingThis,
+                argv: stackOffset,
+                thisValue: thisRegister.virtualRegister,
+                scope: scope.virtualRegister,
+                lexicallyScopedFeatures: features,
+                valueProfile: valueProfile
+            )
+        case OpCallIgnoreResult.opcodeID:
+            OpCallIgnoreResult.emit(
+                into: &sink,
+                context: &context,
+                callee: function.virtualRegister,
+                argc: argumentCountIncludingThis,
+                argv: stackOffset
+            )
+            if shouldEmitTypeProfilerHooks {
+                emitLoad(dst, GeneratorContext.encodedUndefined(), in: &context)
+            }
+        case OpTailCall.opcodeID:
+            OpTailCall.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                argc: argumentCountIncludingThis,
+                argv: stackOffset
+            )
+        default:
+            let valueProfile = nextValueProfileIndex(in: &context)
+            OpCall.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                argc: argumentCountIncludingThis,
+                argv: stackOffset,
+                valueProfile: valueProfile
+            )
+        }
+
+        if expectedFunction != .noExpectedFunction {
+            emitLabel(done, in: &context)
+        }
+
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitCallVarargsWithSpread(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        thisRegister: RegisterID?,
+        _ elements: ElementID?,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        var argv: [RegisterID] = []
+        defer {
+            for register in argv {
+                registers.deref(register)
+            }
+        }
+        let bitVectorIndex = emitSpreadElements(elements, argv: &argv, in: &context)
+        // firstFree must be below every argv register so that numUsedStackSlots (= -firstFree) covers the
+        // whole argument block and the callee frame is placed beneath it.
+        let firstFreeRegister = newTemporary(in: &context)
+        registers.ref(firstFreeRegister)
+        defer { registers.deref(firstFreeRegister) }
+
+        if shouldEmitDebugHooks && debuggableCall == .yes {
+            emitDebugHook(JSC.WillExecuteExpression, divotStart, in: &context)
+        }
+
+        emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
+        assert(dst != ignoredResult)
+        let thisValue = requireRegister(thisRegister)
+        let valueProfile = nextValueProfileIndex(in: &context)
+        OpCallVarargsWithSpread.emit(
+            into: &sink,
+            context: &context,
+            dst: dst.virtualRegister,
+            callee: function.virtualRegister,
+            thisValue: thisValue.virtualRegister,
+            firstFree: firstFreeRegister.virtualRegister,
+            argv: argv[0].virtualRegister,
+            argc: UInt32(argv.count),
+            bitVector: bitVectorIndex,
+            valueProfile: valueProfile
+        )
+        return dst
+    }
+
+    // The public emitCallVarargs and the template emitCallVarargs<CallOp>: op_call_varargs, op_tail_call_varargs or op_construct_varargs.
+    @discardableResult
+    mutating func emitCallVarargs(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        thisRegister: RegisterID?,
+        arguments: RegisterID?,
+        firstFreeRegister: RegisterID,
+        firstVarArgOffset: Int32,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        emitCallVarargs(
+            OpCallVarargs.opcodeID,
+            dst,
+            function,
+            thisRegister: thisRegister,
+            arguments: arguments,
+            firstFreeRegister: firstFreeRegister,
+            firstVarArgOffset: firstVarArgOffset,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
+    }
+
+    @discardableResult
+    mutating func emitCallVarargsInTailPosition(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        thisRegister: RegisterID?,
+        arguments: RegisterID?,
+        firstFreeRegister: RegisterID,
+        firstVarArgOffset: Int32,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        emitCallVarargs(
+            allowTailCallOptimization ? OpTailCallVarargs.opcodeID : OpCallVarargs.opcodeID,
+            dst,
+            function,
+            thisRegister: thisRegister,
+            arguments: arguments,
+            firstFreeRegister: firstFreeRegister,
+            firstVarArgOffset: firstVarArgOffset,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
+    }
+
+    @discardableResult
+    mutating func emitConstructVarargs(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        thisRegister: RegisterID?,
+        arguments: RegisterID?,
+        firstFreeRegister: RegisterID,
+        firstVarArgOffset: Int32,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        emitCallVarargs(
+            OpConstructVarargs.opcodeID,
+            dst,
+            function,
+            thisRegister: thisRegister,
+            arguments: arguments,
+            firstFreeRegister: firstFreeRegister,
+            firstVarArgOffset: firstVarArgOffset,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
+    }
+
+    @discardableResult
+    private mutating func emitSuperConstructVarargs(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        thisRegister: RegisterID?,
+        arguments: RegisterID?,
+        firstFreeRegister: RegisterID,
+        firstVarArgOffset: Int32,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        emitCallVarargs(
+            OpSuperConstructVarargs.opcodeID,
+            dst,
+            function,
+            thisRegister: thisRegister,
+            arguments: arguments,
+            firstFreeRegister: firstFreeRegister,
+            firstVarArgOffset: firstVarArgOffset,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
+    }
+
+    private mutating func emitCallVarargs(
+        _ opcodeID: OpcodeID,
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        thisRegister: RegisterID?,
+        arguments: RegisterID?,
+        firstFreeRegister: RegisterID,
+        firstVarArgOffset: Int32,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        if shouldEmitDebugHooks && debuggableCall == .yes {
+            emitDebugHook(JSC.WillExecuteExpression, divotStart, in: &context)
+        }
+
+        emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
+
+        if opcodeID == OpTailCallVarargs.opcodeID {
+            emitLogShadowChickenTailIfNecessary(in: &context)
+        }
+
+        // Emit call.
+        assert(dst != ignoredResult)
+        let thisValue = requireRegister(thisRegister).virtualRegister
+        let argumentsRegister = arguments?.virtualRegister ?? JSC.VirtualRegister(0)
+        switch opcodeID {
+        case OpTailCallVarargs.opcodeID:
+            OpTailCallVarargs.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                thisValue: thisValue,
+                arguments: argumentsRegister,
+                firstFree: firstFreeRegister.virtualRegister,
+                firstVarArg: firstVarArgOffset
+            )
+        case OpConstructVarargs.opcodeID:
+            let valueProfile = nextValueProfileIndex(in: &context)
+            OpConstructVarargs.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                thisValue: thisValue,
+                arguments: argumentsRegister,
+                firstFree: firstFreeRegister.virtualRegister,
+                firstVarArg: firstVarArgOffset,
+                valueProfile: valueProfile
+            )
+        case OpSuperConstructVarargs.opcodeID:
+            let valueProfile = nextValueProfileIndex(in: &context)
+            OpSuperConstructVarargs.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                thisValue: thisValue,
+                arguments: argumentsRegister,
+                firstFree: firstFreeRegister.virtualRegister,
+                firstVarArg: firstVarArgOffset,
+                valueProfile: valueProfile
+            )
+        default:
+            assert(opcodeID == OpCallVarargs.opcodeID)
+            let valueProfile = nextValueProfileIndex(in: &context)
+            OpCallVarargs.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                thisValue: thisValue,
+                arguments: argumentsRegister,
+                firstFree: firstFreeRegister.virtualRegister,
+                firstVarArg: firstVarArgOffset,
+                valueProfile: valueProfile
+            )
+        }
+        return dst
+    }
+
+    @discardableResult
+    mutating func emitConstruct(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        lazyThis: RegisterID?,
+        _ expectedFunction: ExpectedFunction,
+        _ arguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        emitConstructImpl(
+            OpConstruct.opcodeID,
+            dst,
+            function,
+            lazyThis: lazyThis,
+            expectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            isDefaultDerivedConstructorCall: false,
+            in: &context
+        )
+    }
+
+    @discardableResult
+    mutating func emitSuperConstruct(
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        lazyThis: RegisterID?,
+        _ expectedFunction: ExpectedFunction,
+        _ arguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        isDefaultDerivedConstructorCall: Bool,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        emitConstructImpl(
+            OpSuperConstruct.opcodeID,
+            dst,
+            function,
+            lazyThis: lazyThis,
+            expectedFunction,
+            &arguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            isDefaultDerivedConstructorCall: isDefaultDerivedConstructorCall,
+            in: &context
+        )
+    }
+
+    // The template emitConstructImpl<ConstructOp>: op_construct or op_super_construct.
+    private mutating func emitConstructImpl(
+        _ opcodeID: OpcodeID,
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        lazyThis: RegisterID?,
+        _ expectedFunction: ExpectedFunction,
+        _ arguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        isDefaultDerivedConstructorCall: Bool,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        assert(registers.refCount(of: function) != 0)
+        // Generate code for arguments.
+        var argument = 0
+        if let argumentsNode = arguments.argumentsNode {
+            if let spread = spreadArgument(of: arguments) {
+                let expression = spread.expression
+                if case .array(let arrayNode) = arena[expression].kind, let elements = arrayNode.elements,
+                    arena[elements].next == nil,
+                    case .spread(let innerSpread) = arena[arena[elements].value].kind
+                {
+                    let expression = innerSpread.expression
+                    let argumentRegister = tempDestination(
+                        emitNode(arguments.argumentRegister(0), expression, in: &context),
+                        in: &context
+                    )
+                    registers.ref(argumentRegister)
+                    defer { registers.deref(argumentRegister) }
+                    if !isDefaultDerivedConstructorCall {
+                        emitExpressionInfo(
+                            divot: innerSpread.exceptionData.divot,
+                            divotStart: innerSpread.exceptionData.divotStart,
+                            divotEnd: innerSpread.exceptionData.divotEnd,
+                            in: &context
+                        )
+                        OpSpread.emit(
+                            into: &sink,
+                            context: &context,
+                            dst: argumentRegister.virtualRegister,
+                            argument: argumentRegister.virtualRegister
+                        )
+                    }
+                    move(arguments.thisRegister, requireRegister(lazyThis), in: &context)
+                    let firstFree = newTemporary(in: &context)
+                    return emitCallVarargs(
+                        Self.varargsOpcode(for: opcodeID),
+                        dst,
+                        function,
+                        thisRegister: arguments.thisRegister,
+                        arguments: argumentRegister,
+                        firstFreeRegister: firstFree,
+                        firstVarArgOffset: 0,
+                        divot: divot,
+                        divotStart: divotStart,
+                        divotEnd: divotEnd,
+                        .no,
+                        in: &context
+                    )
+                }
+                let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
+                if let argumentRegister { registers.ref(argumentRegister) }
+                defer { if let argumentRegister { registers.deref(argumentRegister) } }
+                move(arguments.thisRegister, requireRegister(lazyThis), in: &context)
+                let firstFree = newTemporary(in: &context)
+                return emitCallVarargs(
+                    Self.varargsOpcode(for: opcodeID),
+                    dst,
+                    function,
+                    thisRegister: arguments.thisRegister,
+                    arguments: argumentRegister,
+                    firstFreeRegister: firstFree,
+                    firstVarArgOffset: 0,
+                    divot: divot,
+                    divotStart: divotStart,
+                    divotEnd: divotEnd,
+                    .no,
+                    in: &context
+                )
+            }
+            var node = argumentsNode.listNode
+            while let current = node {
+                emitNode(arguments.argumentRegister(argument), current, in: &context)
+                argument += 1
+                guard case .argumentList(let list) = arena[current].kind else {
+                    preconditionFailure("an argument list holds only argument list nodes")
+                }
+                node = list.next
+            }
+        }
+
+        move(arguments.thisRegister, requireRegister(lazyThis), in: &context)
+
+        // Reserve space for call frame.
+        var callFrame: [RegisterID] = []
+        callFrame.reserveCapacity(Int(callFrameHeaderSizeInRegisters))
+        for _ in 0..<callFrameHeaderSizeInRegisters {
+            let register = newTemporary(in: &context)
+            registers.ref(register)
+            callFrame.append(register)
+        }
+        defer {
+            for register in callFrame {
+                registers.deref(register)
+            }
+        }
+
+        emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
+
+        let done = newLabel()
+        defer { sink.labels.deref(done) }
+        let expectedFunction = emitExpectedFunctionSnippet(dst, function, expectedFunction, &arguments, done: done, in: &context)
+
+        let argumentCountIncludingThis = arguments.argumentCountIncludingThis
+        let stackOffset = arguments.stackOffset
+        let valueProfile = nextValueProfileIndex(in: &context)
+        if opcodeID == OpSuperConstruct.opcodeID {
+            OpSuperConstruct.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                argc: argumentCountIncludingThis,
+                argv: stackOffset,
+                valueProfile: valueProfile
+            )
+        } else {
+            assert(opcodeID == OpConstruct.opcodeID)
+            OpConstruct.emit(
+                into: &sink,
+                context: &context,
+                dst: dst.virtualRegister,
+                callee: function.virtualRegister,
+                argc: argumentCountIncludingThis,
+                argv: stackOffset,
+                valueProfile: valueProfile
+            )
+        }
+
+        if expectedFunction != .noExpectedFunction {
+            emitLabel(done, in: &context)
+        }
+
+        return dst
+    }
+}
