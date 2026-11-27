@@ -316,7 +316,9 @@ set(GENERATOR
     generator/OpcodeGroup.rb
     generator/Options.rb
     generator/Section.rb
+    generator/RoundTrip.rb
     generator/Swift.rb
+    API/tests/BytecodeEmitterBenchMix.txt
     generator/Template.rb
     generator/Type.rb
     generator/Wasm.rb
@@ -324,10 +326,10 @@ set(GENERATOR
 )
 
 add_custom_command(
-    OUTPUT ${JavaScriptCore_DERIVED_SOURCES_DIR}/Bytecodes.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/InitBytecodes.asm ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeStructs.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeIndices.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeDumperGenerated.cpp ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitters.swift
+    OUTPUT ${JavaScriptCore_DERIVED_SOURCES_DIR}/Bytecodes.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/InitBytecodes.asm ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeStructs.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeIndices.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeDumperGenerated.cpp ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitters.swift ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitterRoundTripCases.h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitterRoundTripDriver.swift
     MAIN_DEPENDENCY ${JAVASCRIPTCORE_DIR}/generator/main.rb
     DEPENDS ${GENERATOR} bytecode/BytecodeList.rb ${JAVASCRIPTCORE_DIR}/wasm/wasm.json
-    COMMAND ${Ruby_EXECUTABLE} ${JAVASCRIPTCORE_DIR}/generator/main.rb --bytecodes_h ${JavaScriptCore_DERIVED_SOURCES_DIR}/Bytecodes.h --init_bytecodes_asm ${JavaScriptCore_DERIVED_SOURCES_DIR}/InitBytecodes.asm --bytecode_structs_h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeStructs.h --bytecode_indices_h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeIndices.h ${JAVASCRIPTCORE_DIR}/bytecode/BytecodeList.rb --wasm_json ${JAVASCRIPTCORE_DIR}/wasm/wasm.json  --bytecode_dumper ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeDumperGenerated.cpp --bytecode_emitters_swift ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitters.swift
+    COMMAND ${Ruby_EXECUTABLE} ${JAVASCRIPTCORE_DIR}/generator/main.rb --bytecodes_h ${JavaScriptCore_DERIVED_SOURCES_DIR}/Bytecodes.h --init_bytecodes_asm ${JavaScriptCore_DERIVED_SOURCES_DIR}/InitBytecodes.asm --bytecode_structs_h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeStructs.h --bytecode_indices_h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeIndices.h ${JAVASCRIPTCORE_DIR}/bytecode/BytecodeList.rb --wasm_json ${JAVASCRIPTCORE_DIR}/wasm/wasm.json  --bytecode_dumper ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeDumperGenerated.cpp --bytecode_emitters_swift ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitters.swift --bytecode_round_trip_cases_h ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitterRoundTripCases.h --bytecode_round_trip_driver_swift ${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitterRoundTripDriver.swift --bytecode_round_trip_mix ${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterBenchMix.txt
     VERBATIM)
 add_custom_target(Bytecodes DEPENDS "${JavaScriptCore_DERIVED_SOURCES_DIR}/Bytecodes.h")
 
@@ -2080,6 +2082,36 @@ list(APPEND JavaScriptCore_SOURCES "${_jsc_swift_obj}")
 set_source_files_properties("${_jsc_swift_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 # JSBigInt.cpp, Temporal's C++ and YarrInterpreter.cpp, in unified sources, include the generated header.
 list(APPEND JavaScriptCore_DEPENDENCIES JSCSwift)
+
+# The emitter round-trip test's Swift, apart from JSCSwift so that the production module holds none of the test's
+# instantiations of the emitters: the sink, the generated emitters and driver, and the test's sink and operands, in
+# a module of their own that only testapi links. Its boundary adds API/tests/BytecodeEmitterFakeGenerator.h.
+if (DEVELOPER_MODE)
+    set(_jsc_emitter_test_dir "${JavaScriptCore_DERIVED_SOURCES_DIR}/JSCEmitterRoundTripSwift")
+    set(_jsc_emitter_test_obj "${_jsc_emitter_test_dir}/JSCEmitterRoundTripSwift.${_jsc_swift_object_suffix}")
+    set(_jsc_emitter_test_hdr "${JavaScriptCore_DERIVED_SOURCES_DIR}/JSCEmitterRoundTripSwift-Swift.h")
+    file(MAKE_DIRECTORY "${_jsc_emitter_test_dir}")
+    set(_jsc_emitter_test_sources
+        bytecompiler/BytecodeInstructionSink.swift
+        API/tests/BytecodeEmitterRoundTripSupport.swift
+        "${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitters.swift"
+        "${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitterRoundTripDriver.swift")
+    add_custom_command(
+        OUTPUT "${_jsc_emitter_test_obj}" "${_jsc_emitter_test_hdr}"
+        COMMAND "${ORIGINAL_Swift_COMPILER}" ${_jsc_swift_flags} ${_jsc_swift_extra}
+            -module-name JSCEmitterRoundTripSwift
+            -Xcc "-fmodule-map-file=${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterRoundTrip.modulemap"
+            -Xcc "-I${JAVASCRIPTCORE_DIR}/API/tests" -Xcc "-I${JavaScriptCore_DERIVED_SOURCES_DIR}"
+            -emit-clang-header-path "${_jsc_emitter_test_hdr}"
+            -c ${_jsc_emitter_test_sources} -o "${_jsc_emitter_test_obj}"
+        DEPENDS ${_jsc_emitter_test_sources} ${_jsc_swift_boundary_outputs} "${_jsc_swift_importer_resp}" "${_jsc_swift_platform_resp}"
+            "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterRoundTrip.modulemap"
+            "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterFakeGenerator.h"
+        COMMENT "Compiling JSCEmitterRoundTripSwift"
+        VERBATIM)
+    add_custom_target(JSCEmitterRoundTripSwift DEPENDS "${_jsc_emitter_test_obj}" "${_jsc_emitter_test_hdr}")
+    add_dependencies(JSCEmitterRoundTripSwift JSCSwift)
+endif ()
 
 set(_jsc_json_swift_dir "${JavaScriptCore_DERIVED_SOURCES_DIR}/LiteralParserSwift")
 set(_jsc_json_swift_obj "${_jsc_json_swift_dir}/LiteralParserSwift.${_jsc_swift_object_suffix}")
