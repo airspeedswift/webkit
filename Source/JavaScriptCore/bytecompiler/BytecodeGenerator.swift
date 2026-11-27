@@ -1473,20 +1473,6 @@ extension JSC.JSTextPosition {
     fileprivate var isValid: Bool { offset != JSC.JSTextPosition().offset }
 }
 
-// MARK: Node dispatch (code generation)
-
-// Each node family's emitBytecode, the codegen slices' switch over the node kinds.
-extension BytecodeGenerator {
-    mutating func emitBytecode(_ node: StmtID, _ dst: RegisterID?, in context: inout GeneratorContext) {
-        fatalError("F1")
-    }
-
-    // m_scopeNode->emitBytecode(*this): the root's own codegen (ProgramNode, EvalNode, ModuleProgramNode, FunctionNode).
-    mutating func emitScopeNodeBytecode(in context: inout GeneratorContext) {
-        fatalError("F1")
-    }
-}
-
 // MARK: Scopes, variables and TDZ (BytecodeGeneratorScopes.swift)
 
 extension BytecodeGenerator {
