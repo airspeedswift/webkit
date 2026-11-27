@@ -1492,6 +1492,7 @@
 		C7AEA5D48841498DBC425F18 /* ParserTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C9B8F68146443991AACE74 /* ParserTypes.swift */; };
 		D891225940824402A8F32A33 /* SyntaxChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F062054A34A4509B5D2AE14 /* SyntaxChecker.swift */; };
 		E8926A5CC5EA443490B3E2A4 /* ParserSwiftFacadeInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 173FD01E69064D368B89030B /* ParserSwiftFacadeInlines.h */; };
+		9334B4E376284BDF80EE771C /* ParsedRoot.h in Headers */ = {isa = PBXBuildFile; fileRef = 8836A812F05440089847F7C6 /* ParsedRoot.h */; };
 		D0CCB21A627A49D79603E811 /* ParserSwiftTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 724A972713C043B5A63813B3 /* ParserSwiftTypes.h */; };
 		B4C152F41E93449BA9C1565A /* YarrByteCompiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3154603EA8F44BFDBC1F19BA /* YarrByteCompiler.swift */; };
 		448518380D684262A3243044 /* YarrInterpreterMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7369A0B408BD45CAB40FF17A /* YarrInterpreterMatcher.swift */; };
@@ -1593,6 +1594,7 @@
 		9688CB160ED12B4E001D6499 /* RegisterInfo.h in Headers */ = {isa = PBXBuildFile; fileRef = 9688CB140ED12B4E001D6499 /* RegisterInfo.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9688CB160ED12B4E001D649F /* X86Assembler.h in Headers */ = {isa = PBXBuildFile; fileRef = 9688CB140ED12B4E001D649F /* X86Assembler.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		969A07230ED1CE3300F1F681 /* BytecodeGenerator.h in Headers */ = {isa = PBXBuildFile; fileRef = 969A07210ED1CE3300F1F681 /* BytecodeGenerator.h */; };
+		5EE676243E1F446D82ACBCB2 /* BytecodeGeneratorContext.h in Headers */ = {isa = PBXBuildFile; fileRef = D736C183EFA04D76BC303F9F /* BytecodeGeneratorContext.h */; };
 		969A072A0ED1CE6900F1F681 /* Label.h in Headers */ = {isa = PBXBuildFile; fileRef = 969A07270ED1CE6900F1F681 /* Label.h */; };
 		969A072B0ED1CE6900F1F681 /* RegisterID.h in Headers */ = {isa = PBXBuildFile; fileRef = 969A07280ED1CE6900F1F681 /* RegisterID.h */; };
 		969A07970ED1D3AE00F1F681 /* CodeBlock.h in Headers */ = {isa = PBXBuildFile; fileRef = 969A07910ED1D3AE00F1F681 /* CodeBlock.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -5298,6 +5300,7 @@
 		C1C9B8F68146443991AACE74 /* ParserTypes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParserTypes.swift; sourceTree = "<group>"; };
 		0F062054A34A4509B5D2AE14 /* SyntaxChecker.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SyntaxChecker.swift; sourceTree = "<group>"; };
 		173FD01E69064D368B89030B /* ParserSwiftFacadeInlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ParserSwiftFacadeInlines.h; sourceTree = "<group>"; };
+		8836A812F05440089847F7C6 /* ParsedRoot.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ParsedRoot.h; sourceTree = "<group>"; };
 		EE2E97B02C5A96ECAE0CA6B3 /* ASTBuilder.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ASTBuilder.cpp; sourceTree = "<group>"; };
 		CC750564ABE87BFE67CAD633 /* ParserSwiftFacade.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ParserSwiftFacade.cpp; sourceTree = "<group>"; };
 		724A972713C043B5A63813B3 /* ParserSwiftTypes.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ParserSwiftTypes.h; sourceTree = "<group>"; };
@@ -5486,6 +5489,7 @@
 		9688CB140ED12B4E001D649F /* X86Assembler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = X86Assembler.h; sourceTree = "<group>"; };
 		969A07200ED1CE3300F1F681 /* BytecodeGenerator.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BytecodeGenerator.cpp; sourceTree = "<group>"; };
 		969A07210ED1CE3300F1F681 /* BytecodeGenerator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BytecodeGenerator.h; sourceTree = "<group>"; };
+		D736C183EFA04D76BC303F9F /* BytecodeGeneratorContext.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BytecodeGeneratorContext.h; sourceTree = "<group>"; };
 		969A07270ED1CE6900F1F681 /* Label.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Label.h; sourceTree = "<group>"; };
 		969A07280ED1CE6900F1F681 /* RegisterID.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RegisterID.h; sourceTree = "<group>"; };
 		969A07900ED1D3AE00F1F681 /* CodeBlock.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CodeBlock.cpp; sourceTree = "<group>"; };
@@ -8866,6 +8870,7 @@
 			children = (
 				969A07200ED1CE3300F1F681 /* BytecodeGenerator.cpp */,
 				969A07210ED1CE3300F1F681 /* BytecodeGenerator.h */,
+				D736C183EFA04D76BC303F9F /* BytecodeGeneratorContext.h */,
 				14C5AD6622F1866C00F1FB83 /* BytecodeGeneratorInlines.h */,
 				969A07270ED1CE6900F1F681 /* Label.h */,
 				960097A50EBABB58007A7297 /* LabelScope.h */,
@@ -8928,6 +8933,7 @@
 				5F1BEF1F2A9F96A75013BBA4 /* ParserScopeStack.swift */,
 				11BB82BE4BE0483C814CB57F /* ParserStatements.swift */,
 				173FD01E69064D368B89030B /* ParserSwiftFacadeInlines.h */,
+				8836A812F05440089847F7C6 /* ParsedRoot.h */,
 				CC750564ABE87BFE67CAD633 /* ParserSwiftFacade.cpp */,
 				724A972713C043B5A63813B3 /* ParserSwiftTypes.h */,
 				65303D631447B9E100D3F904 /* ParserTokens.h */,
@@ -11749,6 +11755,7 @@
 				0F21C27F14BEAA8200ADC64B /* BytecodeConventions.h in Headers */,
 				E3D877741E65C0A000BE945A /* BytecodeDumper.h in Headers */,
 				969A07230ED1CE3300F1F681 /* BytecodeGenerator.h in Headers */,
+				5EE676243E1F446D82ACBCB2 /* BytecodeGeneratorContext.h in Headers */,
 				E328DAE81D38D005001A2529 /* BytecodeGeneratorification.h in Headers */,
 				E328DAE91D38D005001A2529 /* BytecodeGraph.h in Headers */,
 				53663FDA23562F96005EA68C /* BytecodeIndex.h in Headers */,
@@ -13416,6 +13423,7 @@
 				86704B8512DBA33700A9FE7B /* YarrInterpreter.h in Headers */,
 				59940B1D602E4E2A8049A666 /* YarrInterpreterSwiftTypes.h in Headers */,
 				E8926A5CC5EA443490B3E2A4 /* ParserSwiftFacadeInlines.h in Headers */,
+				9334B4E376284BDF80EE771C /* ParsedRoot.h in Headers */,
 				D0CCB21A627A49D79603E811 /* ParserSwiftTypes.h in Headers */,
 				86704B8712DBA33700A9FE7B /* YarrJIT.h in Headers */,
 				653BC43F26D013A600D8BE20 /* YarrJITRegisters.h in Headers */,
