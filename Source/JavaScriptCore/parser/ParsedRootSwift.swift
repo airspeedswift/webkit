@@ -163,6 +163,8 @@ extension ASTBuilder {
             kind = .function(
                 .init(identifier: description.calleeName, functionMode: description.functionMode, parameters: parameters)
             )
+        @unknown default:
+            preconditionFailure("not a root kind")
         }
         var scope = ScopeNode(
             start: description.startLocation,

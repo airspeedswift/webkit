@@ -491,7 +491,7 @@ extension ASTBuilder {
     }
 
     func hasArgumentsFeature() -> Bool {
-        features & Int32(JSC.ArgumentsFeature) != 0
+        codeFeatures & JSC.ArgumentsFeature != 0
     }
 }
 
@@ -1130,10 +1130,6 @@ extension ASTBuilder.Node {
         if case .null = self { return nil }
         return statement
     }
-    fileprivate var expression: ExprID {
-        guard case .expression(let id) = self else { preconditionFailure("not an expression") }
-        return id
-    }
     fileprivate var expressionOrNil: ExprID? {
         if case .null = self { return nil }
         return expression
@@ -1207,9 +1203,7 @@ extension ASTBuilder {
     mutating func createSourceElements(_ facade: inout JSC.JSParseFacade) -> Node {
         .sourceElements(createSourceElements())
     }
-    mutating func features(_ facade: inout JSC.JSParseFacade) -> Int32 { features }
     mutating func propagateArgumentsUse() { usesArguments() }
-    func hasArgumentsFeature(_ facade: inout JSC.JSParseFacade) -> Bool { hasArgumentsFeature() }
 
     mutating func appendStatement(_ facade: inout JSC.JSParseFacade, _ elements: Node, _ statement: Node) {
         appendStatement(elements.sourceElements, statement.statement)
@@ -1223,20 +1217,6 @@ extension ASTBuilder {
         _ expr: Node
     ) -> Node {
         .statement(createDeclarationStatement(location, expr.expression))
-    }
-    mutating func createEmptyVarExpression(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ identifier: JSC.JSParseIdentifier
-    ) -> Node {
-        .expression(createEmptyVarExpression(location, identifier))
-    }
-    mutating func createEmptyLetExpression(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ identifier: JSC.JSParseIdentifier
-    ) -> Node {
-        .expression(createEmptyLetExpression(location, identifier))
     }
     mutating func createExprStatement(
         _ facade: inout JSC.JSParseFacade,
@@ -1588,44 +1568,6 @@ extension ASTBuilder {
     ) -> Node {
         .statement(createFuncDeclStatement(&facade, location, FunctionParts(functionInfo)))
     }
-    mutating func createFunctionExpr(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ functionInfo: FunctionInfo<ASTBuilder>
-    ) -> Node {
-        .expression(createFunctionExpr(&facade, location, FunctionParts(functionInfo)))
-    }
-    mutating func createGeneratorFunctionBody(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ functionInfo: FunctionInfo<ASTBuilder>,
-        _ name: JSC.JSParseIdentifier
-    ) -> Node {
-        .expression(createGeneratorFunctionBody(&facade, location, FunctionParts(functionInfo), name))
-    }
-    mutating func createAsyncFunctionBody(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ functionInfo: FunctionInfo<ASTBuilder>,
-        _ parseMode: JSC.SourceParseMode,
-        _ name: JSC.JSParseIdentifier
-    ) -> Node {
-        .expression(createAsyncFunctionBody(&facade, location, FunctionParts(functionInfo), parseMode, name))
-    }
-    mutating func createMethodDefinition(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ functionInfo: FunctionInfo<ASTBuilder>
-    ) -> Node {
-        .expression(createMethodDefinition(&facade, location, FunctionParts(functionInfo)))
-    }
-    mutating func createArrowFunctionExpr(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ functionInfo: FunctionInfo<ASTBuilder>
-    ) -> Node {
-        .expression(createArrowFunctionExpr(&facade, location, FunctionParts(functionInfo)))
-    }
     mutating func createFormalParameterList(_ facade: inout JSC.JSParseFacade) -> Node {
         .parameterList(createFormalParameterList())
     }
@@ -1645,35 +1587,6 @@ extension ASTBuilder {
         -> Node
     {
         .pattern(createRestParameter(pattern.pattern, numParametersToSkip: numParametersToSkip))
-    }
-    mutating func createClassExpr(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ classInfo: ClassInfo,
-        _ classHeadEnvironment: JSC.JSParseEnvironment,
-        _ classEnvironment: JSC.JSParseEnvironment,
-        _ constructor: Node,
-        _ parentClass: Node,
-        _ classElements: Node,
-        _ start: JSC.JSTextPosition,
-        _ divot: JSC.JSTextPosition,
-        _ end: JSC.JSTextPosition
-    ) -> Node {
-        .expression(
-            createClassExpr(
-                &facade,
-                location,
-                classInfo,
-                classHeadEnvironment,
-                classEnvironment,
-                constructor.expressionOrNil,
-                parentClass.expressionOrNil,
-                classElements.expressionOrNil,
-                start,
-                divot,
-                end
-            )
-        )
     }
     mutating func createClassDeclStatement(
         _ facade: inout JSC.JSParseFacade,
@@ -1695,14 +1608,6 @@ extension ASTBuilder {
     }
 
     // Patterns
-    mutating func createDestructuringAssignment(
-        _ facade: inout JSC.JSParseFacade,
-        _ location: JSC.JSTokenLocation,
-        _ pattern: Node,
-        _ initializer: Node
-    ) -> Node {
-        .expression(createDestructuringAssignment(location, pattern.pattern, initializer.expressionOrNil))
-    }
     mutating func createArrayPattern(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation) -> Node {
         .pattern(createArrayPattern())
     }
