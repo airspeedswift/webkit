@@ -113,3 +113,12 @@ WK_USER_LTO_MODE_thin = YES_THIN;
 WK_USER_LTO_MODE_none = NO;
 WK_USER_LTO_MODE_ = $(WK_DEFAULT_LTO_MODE);
 WK_DEFAULT_LTO_MODE = $(WK_USER_LTO_MODE_thin);
+
+// local: with an assertions-enabled Swift toolchain, the build service's in-process dependency scan of this project's
+// Swift asserts ("Wrote the same PCM with different contents", InProcessModuleCache.cpp) and crashes the build service.
+// So the Swift driver runs as a process of its own, which scans and builds the explicit modules itself
+// (WK_LOCAL_EXPLICIT_MODULE_BUILD_SWIFT_FLAGS is in CommonBase.xcconfig's OTHER_SWIFT_FLAGS).
+SWIFT_USE_INTEGRATED_DRIVER = NO;
+_EXPERIMENTAL_SWIFT_EXPLICIT_MODULES = NO;
+SWIFT_ENABLE_EXPLICIT_MODULES = NO;
+WK_LOCAL_EXPLICIT_MODULE_BUILD_SWIFT_FLAGS = -explicit-module-build;
