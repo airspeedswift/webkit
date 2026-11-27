@@ -2800,7 +2800,7 @@ extension BytecodeGenerator {
         )
         emitLabel(end, in: &context)
         emitProfileType(returnValue, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
-        if let arguments = constructArguments.take() {
+        if var arguments = constructArguments.take() {
             arguments.release(in: &self)
         }
         callArguments.release(in: &self)
