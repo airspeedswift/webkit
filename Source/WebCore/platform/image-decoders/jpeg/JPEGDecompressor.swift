@@ -85,6 +85,10 @@ struct JPEGDerivedHuffmanTable {
     static let valuesStart = valueOffsetStart + 18
     var entries = [Int32](repeating: 0, count: valuesStart + 256)
 
+    /// The four tables a scan has not set yet, built once and shared (by reference, until a scan sets one): a decoder
+    /// allocates and zeroes no 2 KB table of its own for each of them.
+    static let unused = [JPEGDerivedHuffmanTable](repeating: JPEGDerivedHuffmanTable(), count: 4)
+
     @inline(always)
     func lookup(_ index: Int) -> Int {
         Int(entries[index])
@@ -208,8 +212,8 @@ final class JPEGDecompressor {
     // MARK: Huffman decoder (jdhuff.c)
 
     /// The tables of the current scan; one that no scan component uses is never read.
-    var dcDerived = [JPEGDerivedHuffmanTable](repeating: JPEGDerivedHuffmanTable(), count: 4)
-    var acDerived = [JPEGDerivedHuffmanTable](repeating: JPEGDerivedHuffmanTable(), count: 4)
+    var dcDerived = JPEGDerivedHuffmanTable.unused
+    var acDerived = JPEGDerivedHuffmanTable.unused
     /// scanTableNumbers() of the current scan, set at its start_pass.
     var scanTables = (dc: InlineArray<4, Int>(repeating: 0), ac: InlineArray<4, Int>(repeating: 0))
     var getBuffer: UInt64 = 0

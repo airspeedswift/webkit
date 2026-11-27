@@ -23,10 +23,21 @@ extension JPEGDecompressor {
         }
         scanDecoder = .sequential
         // Ss != 0, Se != 63, Ah != 0 or Al != 0 is a warning (JWRN_NOT_SEQUENTIAL).
+        // A table that several components use is derived once (the same bytes give the same derived table, and an
+        // invalid one fails at its first component either way).
+        var derivedDC = 0
+        var derivedAC = 0
         for (scanIndex, index) in scanComponents.enumerated() {
-            let component = components[index]
-            dcDerived[component.dcTableNumber & 3] = try makeDerivedTable(isDC: true, component.dcTableNumber)
-            acDerived[component.acTableNumber & 3] = try makeDerivedTable(isDC: false, component.acTableNumber)
+            let dcNumber = components[index].dcTableNumber
+            let acNumber = components[index].acTableNumber
+            if dcNumber < 0 || dcNumber >= 4 || derivedDC & (1 << dcNumber) == 0 {
+                dcDerived[dcNumber & 3] = try makeDerivedTable(isDC: true, dcNumber)
+                derivedDC |= (1 << (dcNumber & 3))
+            }
+            if acNumber < 0 || acNumber >= 4 || derivedAC & (1 << acNumber) == 0 {
+                acDerived[acNumber & 3] = try makeDerivedTable(isDC: false, acNumber)
+                derivedAC |= (1 << (acNumber & 3))
+            }
             lastDCValue[scanIndex] = 0
         }
         // Initialize bitread state variables
@@ -39,10 +50,26 @@ extension JPEGDecompressor {
 
     /// jpeg_make_d_derived_tbl: compute the derived values for a Huffman table.
     func makeDerivedTable(isDC: Bool, _ number: Int) throws(JPEGStop) -> JPEGDerivedHuffmanTable {
-        guard number >= 0, number < 4, let table = isDC ? dcHuffmanTables[number] : acHuffmanTables[number] else {
+        guard number >= 0, number < 4 else {
             throw .error(.noHuffTable)
         }
-        // A table with the bytes of a standard one has its derived table already: the same entries, built once.
+        // One copy of the 273-byte table, not one per branch of a conditional.
+        if isDC {
+            guard let table = dcHuffmanTables[number] else {
+                throw .error(.noHuffTable)
+            }
+            return try Self.derivedTable(table, isDC: true, lossless: lossless)
+        }
+        guard let table = acHuffmanTables[number] else {
+            throw .error(.noHuffTable)
+        }
+        return try Self.derivedTable(table, isDC: false, lossless: lossless)
+    }
+
+    /// The derived table of `table`: the standard one's, built once, when it has the bytes of a standard table.
+    static func derivedTable(_ table: JPEGHuffmanTable, isDC: Bool, lossless: Bool) throws(JPEGStop)
+        -> JPEGDerivedHuffmanTable
+    {
         if let standard = JPEGStandardHuffmanTables.derivedTable(matching: table, isDC: isDC) {
             return standard
         }
