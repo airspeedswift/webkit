@@ -85,10 +85,14 @@ extension PNGImageReader {
         }
 
         if header.colorType == PNGImageHeader.colorTypePalette {
+            // Locals: the members would each pay an exclusivity check per entry.
+            let colors = palette
+            let alphas = transparencyAlpha
+            let alphaCount = transparencyCount
             paletteWords = (0..<256).map { index in
-                let alpha: UInt8 = index < transparencyCount ? transparencyAlpha[index] : 255
-                return UInt32(palette[3 * index]) | UInt32(palette[3 * index + 1]) << 8
-                    | UInt32(palette[3 * index + 2]) << 16 | UInt32(alpha) << 24
+                let alpha: UInt8 = index < alphaCount ? alphas[index] : 255
+                return UInt32(colors[3 * index]) | UInt32(colors[3 * index + 1]) << 8
+                    | UInt32(colors[3 * index + 2]) << 16 | UInt32(alpha) << 24
             }
         }
 
