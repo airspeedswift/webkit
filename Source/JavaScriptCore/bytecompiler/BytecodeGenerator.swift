@@ -71,6 +71,9 @@ struct CodeGenerationMode: OptionSet {
 
 // MARK: CallArguments
 
+// CallFrame::headerSizeInRegisters; CallFrame.h's frame class does not import.
+private let callFrameHeaderSizeInRegisters = JSC.CallFrameSlot.argumentCountIncludingThis.rawValue + 1
+
 // The registers of a call frame being built: `this` first, then the arguments, in a fresh descending range. It holds
 // a reference to each until `release(in:)`, where the C++'s destructor releases them.
 struct CallArguments: ~Copyable {
@@ -80,7 +83,7 @@ struct CallArguments: ~Copyable {
 
     var thisRegister: RegisterID { argv[0] }
     func argumentRegister(_ i: Int) -> RegisterID { argv[i + 1] }
-    var stackOffset: UInt32 { UInt32(bitPattern: -argv[0].index + JSC.CallFrame.headerSizeInRegisters) }
+    var stackOffset: UInt32 { UInt32(bitPattern: -argv[0].index + callFrameHeaderSizeInRegisters) }
     var argumentCountIncludingThis: UInt32 { UInt32(argv.count) }
 
     init(_ generator: inout BytecodeGenerator, _ argumentsNode: ArgumentsNode?, additionalArguments: UInt32 = 0) {
@@ -91,6 +94,24 @@ struct CallArguments: ~Copyable {
     consuming func release(in generator: inout BytecodeGenerator) {
         fatalError("D2")
     }
+}
+
+// MARK: Class element definitions
+
+// UnlinkedFunctionExecutable::ClassElementDefinition, which does not import (the executable is a cell); the context's
+// class-field-initializer member takes these and builds the C++ ones.
+struct ClassElementDefinition {
+    enum Kind: UInt8 {
+        case fieldWithLiteralPropertyKey = 0
+        case fieldWithComputedPropertyKey = 1
+        case fieldWithPrivatePropertyKey = 2
+        case staticInitializationBlock = 3
+    }
+
+    var ident: JSC.Identifier
+    var position: JSC.JSTextPosition
+    var initializerPosition: JSC.JSTextPosition?
+    var kind: Kind
 }
 
 // MARK: Variable
@@ -598,7 +619,7 @@ struct BytecodeGenerator: ~Copyable {
         self.generatorOrAsyncWrapperFunctionParameterNames = generatorOrAsyncWrapperFunctionParameterNames
         options = context.options()
         ignoredResultRegister = RegisterID(.ignoredResult, JSC.VirtualRegister())
-        thisRegister = RegisterID(.this, JSC.virtualRegisterForArgumentIncludingThis(0))
+        thisRegister = RegisterID(.this, JSC.virtualRegisterForArgumentIncludingThis(0, 0))
         calleeRegister = RegisterID(.callee, JSC.VirtualRegister(JSC.CallFrameSlot.callee))
         isBuiltinFunction = codeBlock.isBuiltinFunction
         isBuiltinDefaultClassConstructor = codeBlock.isBuiltinDefaultClassConstructor
@@ -655,7 +676,7 @@ struct BytecodeGenerator: ~Copyable {
 
     private func generatorArgument(_ argument: JSC.JSGenGeneratorArgument) -> RegisterID {
         let index = Int(argument.rawValue)
-        return registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index)))
+        return registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
     }
 
     // Functions for handling of dst register
@@ -770,7 +791,7 @@ struct BytecodeGenerator: ~Copyable {
             return registers.local(Int(virtualRegister.toLocal()))
         }
 
-        if virtualRegister.offset() == JSC.CallFrameSlot.callee {
+        if virtualRegister.offset() == JSC.CallFrameSlot.callee.rawValue {
             return calleeRegister
         }
 
@@ -962,8 +983,8 @@ struct BytecodeGenerator: ~Copyable {
         _ node: ExprID,
         constructor: RegisterID,
         prototype: RegisterID,
-        instanceElementDefinitions: inout [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
-        staticElementDefinitions: inout [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
+        instanceElementDefinitions: inout [ClassElementDefinition],
+        staticElementDefinitions: inout [ClassElementDefinition],
         in context: inout GeneratorContext
     ) -> RegisterID? {
         assert(registers.refCount(of: constructor) != 0 && registers.refCount(of: prototype) != 0)
@@ -985,8 +1006,8 @@ struct BytecodeGenerator: ~Copyable {
 
     @discardableResult
     mutating func emitNodeForProperty(_ dst: RegisterID?, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
-        if case .string(let value) = arena[node].kind, let index = context.parseIndex(identifier(value, in: &context)) {
-            return emitLoad(dst, JSC.jsNumber(index), in: &context)
+        if case .string(let value) = arena[node].kind, let index = Optional(fromCxx: context.parseIndex(identifier(value, in: &context))) {
+            return emitLoad(dst, JSC.JSValue.encode(JSC.jsNumber(index)), in: &context)
         }
         return emitNode(dst, node, in: &context)
     }
@@ -1127,12 +1148,12 @@ struct BytecodeGenerator: ~Copyable {
     }
 
     mutating func emitIsNull(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        let null = addConstantValue(JSC.jsNull(), in: &context)
+        let null = addConstantValue(JSC.JSValue.encode(JSC.jsNull()), in: &context)
         return emitEqualityOp(.stricteq, dst: dst, src, null, in: &context)
     }
 
     mutating func emitIsUndefined(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        let undefined = addConstantValue(JSC.jsUndefined(), in: &context)
+        let undefined = addConstantValue(JSC.JSValue.encode(JSC.jsUndefined()), in: &context)
         return emitEqualityOp(.stricteq, dst: dst, src, undefined, in: &context)
     }
 
@@ -1194,12 +1215,12 @@ struct BytecodeGenerator: ~Copyable {
 
     @discardableResult
     mutating func emitLoad(_ dst: RegisterID?, _ type: CompletionType, in context: inout GeneratorContext) -> RegisterID? {
-        emitLoad(dst, JSC.jsNumber(type.rawValue), in: &context)
+        emitLoad(dst, JSC.JSValue.encode(JSC.jsNumber(type.rawValue)), in: &context)
     }
 
     @discardableResult
     mutating func emitLoad(_ dst: RegisterID?, _ mode: JSC.JSGenGeneratorResumeMode, in context: inout GeneratorContext) -> RegisterID? {
-        emitLoad(dst, JSC.jsNumber(Int32(mode.rawValue)), in: &context)
+        emitLoad(dst, JSC.JSValue.encode(JSC.jsNumber(Int32(mode.rawValue))), in: &context)
     }
 
     mutating func emitDirectSetPrototypeOf(
@@ -1275,9 +1296,9 @@ struct BytecodeGenerator: ~Copyable {
     }
 }
 
-// JSTextPosition's `explicit operator bool` does not import.
+// JSTextPosition's `explicit operator bool` and its defaulted `==` do not import; the position is its offset.
 extension JSC.JSTextPosition {
-    fileprivate var isValid: Bool { self != JSC.JSTextPosition() }
+    fileprivate var isValid: Bool { offset != JSC.JSTextPosition().offset }
 }
 
 // MARK: Node dispatch (code generation)
@@ -1306,8 +1327,8 @@ extension BytecodeGenerator {
         _ node: ExprID,
         constructor: RegisterID,
         prototype: RegisterID,
-        instanceElementDefinitions: inout [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
-        staticElementDefinitions: inout [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
+        instanceElementDefinitions: inout [ClassElementDefinition],
+        staticElementDefinitions: inout [ClassElementDefinition],
         in context: inout GeneratorContext
     ) -> RegisterID? {
         fatalError("F1")
@@ -1612,7 +1633,7 @@ extension BytecodeGenerator {
     ) -> RegisterID { fatalError("D2") }
     mutating func emitNewClassFieldInitializerFunction(
         _ dst: RegisterID,
-        _ classElementDefinitions: consuming [JSC.UnlinkedFunctionExecutable.ClassElementDefinition],
+        _ classElementDefinitions: consuming [ClassElementDefinition],
         isDerived: Bool,
         in context: inout GeneratorContext
     ) -> RegisterID { fatalError("D2") }
@@ -2497,7 +2518,7 @@ extension BytecodeGenerator {
     ) { fatalError("D3") }
     mutating func emitYieldPoint(
         _ argument: RegisterID,
-        _ reason: JSC.JSAsyncGenerator.AsyncGeneratorSuspendReason,
+        _ reason: JSC.JSGenAsyncGeneratorSuspendReason,
         in context: inout GeneratorContext
     ) { fatalError("D3") }
     mutating func emitGeneratorStateLabel(in context: inout GeneratorContext) { fatalError("D3") }
