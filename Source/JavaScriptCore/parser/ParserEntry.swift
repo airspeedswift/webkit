@@ -63,7 +63,7 @@ private func parseSource<Unit: LexerCharacter>(
     let parsingContext: ParsingContext = modes.isFunctionConstructor ? .functionConstructor : .normal
     let parametersEndPosition = Optional(fromCxx: modes.functionConstructorParametersEndPosition).map { Int($0) }
 
-    var context = ASTBuilder()
+    var context = ASTBuilder(sourceLength: Int(modes.endOffset) - Int(min(modes.startOffset, modes.endOffset)))
     let inner = parser.parseInner(&context, modes.calleeName, parsingContext, parametersEndPosition, &facade)
     var result = parser.finishParse(inner.result, startLocation, &facade)
     if result.outcome == .Succeeded {

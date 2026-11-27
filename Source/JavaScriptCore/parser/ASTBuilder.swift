@@ -109,7 +109,7 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     static var dontBuildKeywords: LexerFlags { [] }
     static var dontBuildStrings: LexerFlags { [] }
 
-    var arena = ASTArena()
+    var arena: ASTArena
 
     /// The arena, moved out when the parse ends and the parsed root takes it.
     consuming func takeArena() -> ASTArena { arena }
@@ -124,7 +124,15 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     var clauseLists: [CaseClauseList] = []
     var moduleItemLists: [ModuleItemList] = []
 
-    init() {}
+    /// A builder for a parse of `sourceLength` characters. The operator stacks are as deep as an expression nests, so a
+    /// small fixed capacity holds most parses without growing.
+    init(sourceLength: Int) {
+        arena = ASTArena(sourceLength: sourceLength)
+        binaryOperandStack.reserveCapacity(16)
+        assignmentInfoStack.reserveCapacity(16)
+        binaryOperatorStack.reserveCapacity(16)
+        unaryTokenStack.reserveCapacity(16)
+    }
 }
 
 // MARK: Features

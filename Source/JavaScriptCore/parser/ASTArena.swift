@@ -171,11 +171,21 @@ enum AssignmentContext: UInt8 {
 /// read of every family a call to the type's copy and destroy witnesses.
 struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable> {
     private var nodes: [Node] = []
+    /// What the first node reserves, so a family the parse makes many of does not grow by doubling from one node; a
+    /// family the parse never makes allocates nothing.
+    private let initialCapacity: Int
+
+    init(initialCapacity: Int = 0) {
+        self.initialCapacity = initialCapacity
+    }
 
     var count: Int { nodes.count }
 
     mutating func append(_ node: Node) -> ID {
         let id = ID(index: UInt32(nodes.count))
+        if nodes.isEmpty {
+            nodes.reserveCapacity(initialCapacity)
+        }
         nodes.append(node)
         return id
     }
@@ -198,18 +208,33 @@ extension ASTNodeBuffer: Sendable where Node: Sendable {}
 /// The parse makes it, the bytecode generator reads it, and it is freed when the parsed root
 /// is released.
 struct ASTArena: ~Copyable {
-    private(set) var expressions = ASTNodeBuffer<ExprID, ExpressionNode>()
-    private(set) var statements = ASTNodeBuffer<StmtID, StatementNode>()
-    private(set) var patterns = ASTNodeBuffer<PatternID, DestructuringPatternNode>()
-    private(set) var sourceElements = ASTNodeBuffer<SourceElementsID, SourceElements>()
-    private(set) var classElements = ASTNodeBuffer<ClassElementID, PropertyNode>()
-    private(set) var moduleItems = ASTNodeBuffer<ModuleItemID, ModuleItemNode>()
-    private(set) var elements = ASTNodeBuffer<ElementID, ElementNode>()
-    private(set) var expressionLists = ASTNodeBuffer<ExpressionListID, ExpressionListNode>()
+    private(set) var expressions: ASTNodeBuffer<ExprID, ExpressionNode>
+    private(set) var statements: ASTNodeBuffer<StmtID, StatementNode>
+    private(set) var patterns: ASTNodeBuffer<PatternID, DestructuringPatternNode>
+    private(set) var sourceElements: ASTNodeBuffer<SourceElementsID, SourceElements>
+    private(set) var classElements: ASTNodeBuffer<ClassElementID, PropertyNode>
+    private(set) var moduleItems: ASTNodeBuffer<ModuleItemID, ModuleItemNode>
+    private(set) var elements: ASTNodeBuffer<ElementID, ElementNode>
+    private(set) var expressionLists: ASTNodeBuffer<ExpressionListID, ExpressionListNode>
     /// The lists statement nodes hold that are not nodes themselves: case clauses, parameters, specifier lists.
     var statementLists = StatementListBuffers()
 
-    init() {}
+    /// An arena for a parse of `sourceLength` characters, each family reserving room for the nodes such a source
+    /// usually makes (one expression per five characters, one statement per 24, ...) when its first node is made, at
+    /// least a few and at most 65,536 (a larger parse grows past it by doubling).
+    init(sourceLength: Int = 0) {
+        func capacity(charactersPerNode: Int, minimum: Int) -> Int {
+            min(max(sourceLength / charactersPerNode, minimum), 1 << 16)
+        }
+        expressions = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 5, minimum: 16))
+        statements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 24, minimum: 8))
+        patterns = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
+        sourceElements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 40, minimum: 4))
+        classElements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
+        moduleItems = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
+        elements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
+        expressionLists = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 32, minimum: 4))
+    }
 
     // MARK: Expressions
 
