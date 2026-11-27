@@ -105,6 +105,9 @@ bool BytecodeGeneratorContext::finalizeCodeBlock()
 
 unsigned BytecodeGeneratorContext::numCalleeLocals() { return state().codeBlock().numCalleeLocals(); }
 void BytecodeGeneratorContext::setNumCalleeLocals(unsigned count) { state().codeBlock().setNumCalleeLocals(count); }
+unsigned BytecodeGeneratorContext::numVars() { return state().codeBlock().numVars(); }
+void BytecodeGeneratorContext::setNumVars(unsigned count) { state().codeBlock().setNumVars(count); }
+unsigned BytecodeGeneratorContext::addValueProfile() { return state().codeBlock().metadata().addValueProfile(); }
 void BytecodeGeneratorContext::setNumParameters(unsigned count) { state().codeBlock().setNumParameters(count); }
 unsigned BytecodeGeneratorContext::addConstant(EncodedJSValue value, SourceCodeRepresentation representation) { return state().codeBlock().addConstant(JSValue::decode(value), representation); }
 unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant) { return state().codeBlock().addConstant(constant); }

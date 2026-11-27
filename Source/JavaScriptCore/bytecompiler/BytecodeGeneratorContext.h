@@ -126,6 +126,9 @@ public:
     // The code block (G4 and what UnlinkedCodeBlockGenerator's members Swift cannot reach take).
     unsigned numCalleeLocals();
     void setNumCalleeLocals(unsigned);
+    unsigned numVars();
+    void setNumVars(unsigned);
+    unsigned addValueProfile();
     void setNumParameters(unsigned);
     unsigned addConstant(EncodedJSValue, SourceCodeRepresentation);
     unsigned addLinkTimeConstant(LinkTimeConstant);
