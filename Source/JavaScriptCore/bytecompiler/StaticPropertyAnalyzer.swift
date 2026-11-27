@@ -84,7 +84,23 @@ struct StaticPropertyAnalyzer {
     }
 
     private var analyses: [Analysis] = []
-    private var analysisForRegister: [Int32: Int] = [:]
+    // The analysis of each register, by `slot(of:)`, -1 for none; `mappedCount` of them are not -1.
+    private var analysisForRegister: [Int32] = []
+    private var mappedCount = 0
+
+    // Locals (negative offsets) and arguments interleaved, so both stay dense. Constants have no analysis: their
+    // slots are past the table, and only a register that is written gets one.
+    @inline(always)
+    private static func slot(of register: Int32) -> Int {
+        register < 0 ? Int(~register) &* 2 : Int(register) &* 2 &+ 1
+    }
+
+    private func analysisIndex(for register: Int32) -> Int? {
+        let slot = Self.slot(of: register)
+        guard slot < analysisForRegister.count else { return nil }
+        let analysis = analysisForRegister[slot]
+        return analysis < 0 ? nil : Int(analysis)
+    }
 
     private mutating func newAnalysis(_ instructionOffset: Int) -> Int {
         analyses.append(Analysis(instructionOffset: instructionOffset))
@@ -93,21 +109,31 @@ struct StaticPropertyAnalyzer {
 
     private mutating func setAnalysis(_ analysis: Int, for register: Int32) {
         analyses[analysis].refCount += 1
-        if let previous = analysisForRegister.updateValue(analysis, forKey: register) {
-            analyses[previous].refCount -= 1
+        let slot = Self.slot(of: register)
+        if slot >= analysisForRegister.count {
+            analysisForRegister.append(contentsOf: repeatElement(-1, count: slot + 1 - analysisForRegister.count))
+        }
+        let previous = analysisForRegister[slot]
+        analysisForRegister[slot] = Int32(analysis)
+        if previous >= 0 {
+            analyses[Int(previous)].refCount -= 1
+        } else {
+            mappedCount += 1
         }
     }
 
     private mutating func removeAnalysis(for register: Int32) {
-        if let previous = analysisForRegister.removeValue(forKey: register) {
-            analyses[previous].refCount -= 1
-        }
+        let slot = Self.slot(of: register)
+        guard slot < analysisForRegister.count, analysisForRegister[slot] >= 0 else { return }
+        analyses[Int(analysisForRegister[slot])].refCount -= 1
+        analysisForRegister[slot] = -1
+        mappedCount -= 1
     }
 
     mutating func createThis(_ dst: RegisterID, instructionAt instructionOffset: Int) {
         // Can't have two 'this' in the same constructor.
-        assert(analysisForRegister[dst.index] == nil)
-        if analysisForRegister[dst.index] == nil {
+        assert(analysisIndex(for: dst.index) == nil)
+        if analysisIndex(for: dst.index) == nil {
             setAnalysis(newAnalysis(instructionOffset), for: dst.index)
         }
     }
@@ -119,7 +145,7 @@ struct StaticPropertyAnalyzer {
         context: inout Sink.Context
     ) {
         let analysis = newAnalysis(instructionOffset)
-        if let previous = analysisForRegister[dst.index] {
+        if let previous = analysisIndex(for: dst.index) {
             kill(previous, extraReferences: 0, sink: &sink, context: &context)
         }
         setAnalysis(analysis, for: dst.index)
@@ -127,19 +153,23 @@ struct StaticPropertyAnalyzer {
 
     // propertyIndex is an index into a uniqued set of strings.
     mutating func putById(_ dst: RegisterID, propertyIndex: UInt32) {
-        guard let analysis = analysisForRegister[dst.index] else {
+        guard mappedCount != 0, let analysis = analysisIndex(for: dst.index) else {
             return
         }
         analyses[analysis].propertyIndexes.insert(propertyIndex)
     }
 
     mutating func mov<Sink: BytecodeInstructionSink & ~Copyable>(_ dst: RegisterID, _ src: RegisterID, sink: inout Sink, context: inout Sink.Context) {
-        guard let analysis = analysisForRegister[src.index] else {
+        // No register has an analysis: the kill below would find none either.
+        guard mappedCount != 0 else {
+            return
+        }
+        guard let analysis = analysisIndex(for: src.index) else {
             kill(dst, sink: &sink, context: &context)
             return
         }
 
-        if let previous = analysisForRegister[dst.index] {
+        if let previous = analysisIndex(for: dst.index) {
             // The analysis being moved counts as one more alias while the previous one is killed.
             kill(previous, extraReferences: previous == analysis ? 1 : 0, sink: &sink, context: &context)
         }
@@ -199,7 +229,7 @@ struct StaticPropertyAnalyzer {
         // so we accept kills to any registers except for registers that have no inferred
         // properties yet.
 
-        guard let analysis = analysisForRegister[dst.index] else {
+        guard mappedCount != 0, let analysis = analysisIndex(for: dst.index) else {
             return
         }
         if analyses[analysis].propertyIndexes.isEmpty {
@@ -213,12 +243,14 @@ struct StaticPropertyAnalyzer {
     // Each analysis is recorded at most once, into its own instruction, so the order of the registers does not change
     // what is written.
     mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(sink: inout Sink, context: inout Sink.Context) {
-        for (_, analysis) in analysisForRegister {
+        for slot in analysisForRegister.indices where analysisForRegister[slot] >= 0 {
+            let analysis = Int(analysisForRegister[slot])
             // The register's alias still counts while its analysis is killed.
             kill(analysis, extraReferences: 0, sink: &sink, context: &context)
             analyses[analysis].refCount -= 1
         }
         analysisForRegister.removeAll()
+        mappedCount = 0
     }
 
     private func record<Sink: BytecodeInstructionSink & ~Copyable>(_ analysis: Analysis, sink: inout Sink, context: inout Sink.Context) {
