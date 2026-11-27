@@ -2190,7 +2190,7 @@ extension BytecodeGenerator {
             dst == ignoredResult ? result : requireRegister(move(tempDestination(result, in: &context), result, in: &context))
         registers.ref(forwardResult)
         defer { registers.deref(forwardResult) }
-        _ = emitPutProperty(assign, at: data.divot, base: base, value: forwardResult, in: &context)
+        _ = emitPutProperty(assign, at: arena[node].position, base: base, value: forwardResult, in: &context)
         emitProfileType(forwardResult, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
         return move(dst, forwardResult, in: &context)
     }
@@ -2215,7 +2215,7 @@ extension BytecodeGenerator {
         var thisValue: RegisterID? = nil
         defer { releaseOperand(thisValue) }
         let value = emitGetPropertyValue(
-            readModify, at: data.divot, tempDestination(dst, in: &context), base: base, thisValue: &thisValue, in: &context)
+            readModify, at: arena[node].position, tempDestination(dst, in: &context), base: base, thisValue: &thisValue, in: &context)
         registers.ref(value)
         defer { registers.deref(value) }
 
@@ -2224,7 +2224,7 @@ extension BytecodeGenerator {
             readModifyTypes(readModify.right), in: &context)
 
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-        let ret = emitPutProperty(readModify, at: data.divot, base: base, value: updatedValue, thisValue: &thisValue, in: &context)
+        let ret = emitPutProperty(readModify, at: arena[node].position, base: base, value: updatedValue, thisValue: &thisValue, in: &context)
         registers.ref(ret)
         defer { registers.deref(ret) }
         emitProfileType(updatedValue, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
@@ -2256,14 +2256,14 @@ extension BytecodeGenerator {
         emitExpressionInfo(
             divot: data.subexpressionDivot, divotStart: data.subexpressionStart, divotEnd: data.subexpressionEnd,
             in: &context)
-        _ = emitGetPropertyValue(readModify, at: data.divot, result, base: base, thisValue: &thisValue, in: &context)
+        _ = emitGetPropertyValue(readModify, at: arena[node].position, result, base: base, thisValue: &thisValue, in: &context)
         let afterAssignment = newLabel()
         defer { sink.labels.deref(afterAssignment) }
         emitShortCircuitAssignment(result, readModify.operator, afterAssignment, in: &context)
 
         emitNode(result, readModify.right, in: &context)
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-        _ = emitPutProperty(readModify, at: data.divot, base: base, value: result, thisValue: &thisValue, in: &context)
+        _ = emitPutProperty(readModify, at: arena[node].position, base: base, value: result, thisValue: &thisValue, in: &context)
         emitProfileType(result, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         emitLabel(afterAssignment, in: &context)
