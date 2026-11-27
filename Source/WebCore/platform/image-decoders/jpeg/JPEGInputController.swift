@@ -309,7 +309,7 @@ extension JPEGDecompressor {
             }
         }
         // jinit_inverse_dct: the multiplier tables start zeroed.
-        multipliers = [InlineArray<64, Int16>](repeating: InlineArray(repeating: 0), count: components.count)
+        multipliers = [Int16](repeating: 0, count: components.count * 64)
         planeWidths = components.map { $0.widthInBlocks * dataUnit }
         planeOffsets = [0]
         planeOffsets.reserveCapacity(components.count + 1)
@@ -372,7 +372,9 @@ extension JPEGDecompressor {
             guard let table = components[index].quantTable else {
                 continue
             }
-            multipliers[index] = InlineArray { Int16(truncatingIfNeeded: table[$0]) }
+            for k in 0..<64 {
+                multipliers[index * 64 + k] = Int16(truncatingIfNeeded: table[k])
+            }
         }
         if lossless {
             // start_pass_lossless is the inverse DCT's start_pass: every output pass sets the

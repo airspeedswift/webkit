@@ -292,8 +292,8 @@ final class JPEGDecompressor {
 
     // MARK: IDCT and sample planes
 
-    /// The ISLOW multiplier tables, per component, as `ISLOW_MULT_TYPE` (short).
-    var multipliers: [InlineArray<64, Int16>] = []
+    /// The ISLOW multiplier tables, as `ISLOW_MULT_TYPE` (short): component `i`'s 64 are at `multipliers[i * 64]`.
+    var multipliers: [Int16] = []
     /// The samples of the iMCU rows decoded in this output pass, the components' planes one after the other:
     /// component `i`'s plane is `planes[planeOffsets[i]..<planeOffsets[i + 1]]`, `planeWidths[i]` samples a row.
     var planes: [UInt8] = []

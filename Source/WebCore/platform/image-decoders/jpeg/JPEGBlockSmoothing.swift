@@ -194,7 +194,8 @@ extension JPEGDecompressor {
             let width = wholeImageBlockWidth[ci]
             let base = wholeImageBase[ci]
             let imageBlockRows = blockRows * totalIMCURows
-            let multiplier = multipliers[ci]
+            let allMultipliers = multipliers
+            let multiplier = allMultipliers.span.extracting(ci * 64..<(ci * 64 + 64))
             let planeWidth = planeWidths[ci]
             let planeStart = offsets[ci]
             func dcValue(_ blockRow: Int, _ column: Int) -> Int {
@@ -265,7 +266,7 @@ extension JPEGDecompressor {
                     // OK, do the IDCT
                     Self.inverseDCT(
                         workspace.span,
-                        multiplier.span,
+                        multiplier,
                         into: &plane,
                         at: planeStart + current * 8 * planeWidth + blockNum * 8,
                         width: planeWidth

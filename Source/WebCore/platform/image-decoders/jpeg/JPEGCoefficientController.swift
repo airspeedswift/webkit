@@ -65,6 +65,7 @@ extension JPEGDecompressor {
         var outputPlanes = planes
         planes = []
         let blockMultipliers = multipliers
+        let multiplierTables = blockMultipliers.span
         let offsets = planeOffsets
         let widths = planeWidths
         let usedCoefficients = blocksInMCU * 64
@@ -184,10 +185,11 @@ extension JPEGDecompressor {
                     // Determine where data should go in output_buf and do the IDCT thing. We skip dummy
                     // blocks at the right and bottom edges (but blkn gets incremented past them!).
                     var blkn = 0
+                    let mcuBlocks = buffer.span
                     for scanIndex in 0..<geometry.count {
                         let component = geometryComponents[scanIndex]
                         let index = component.index
-                        let multiplier = blockMultipliers[index]
+                        let multiplier = multiplierTables.extracting(index * 64..<(index * 64 + 64))
                         let planeWidth = widths[index]
                         let planeStart = offsets[index]
                         let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
@@ -195,17 +197,17 @@ extension JPEGDecompressor {
                         var outputRow = (inputIMCURow * component.vSampFactor + yOffset) * 8
                         for yIndex in 0..<component.mcuHeight {
                             if inputIMCURow < lastIMCURow || yOffset + yIndex < component.lastRowHeight {
-                                var outputColumn = startColumn
+                                var destination = planeStart + outputRow * planeWidth + startColumn
                                 for xIndex in 0..<usefulWidth {
                                     let offset = (blkn + xIndex) * 64
                                     Self.inverseDCT(
-                                        buffer.span.extracting(offset..<(offset + 64)),
-                                        multiplier.span,
+                                        mcuBlocks.extracting(offset..<(offset + 64)),
+                                        multiplier,
                                         into: &planeSpan,
-                                        at: planeStart + outputRow * planeWidth + outputColumn,
+                                        at: destination,
                                         width: planeWidth
                                     )
-                                    outputColumn += 8
+                                    destination += 8
                                 }
                             }
                             blkn += component.mcuWidth
@@ -390,10 +392,11 @@ extension JPEGDecompressor {
         var allPlanes = planes
         planes = []
         let offsets = planeOffsets
+        let allMultipliers = multipliers
         var plane = allPlanes.mutableSpan
         for index in components.indices {
             let component = components[index]
-            let multiplier = multipliers[index]
+            let multiplier = allMultipliers.span.extracting(index * 64..<(index * 64 + 64))
             let planeWidth = planeWidths[index]
             let base = wholeImageBase[index]
             let blockWidth = wholeImageBlockWidth[index]
@@ -412,7 +415,7 @@ extension JPEGDecompressor {
                     let offset = base + (arrayRow * blockWidth + blockNumber) * 64
                     Self.inverseDCT(
                         coefficients.extracting(offset..<(offset + 64)),
-                        multiplier.span,
+                        multiplier,
                         into: &plane,
                         at: planeStart + outputRow * planeWidth + blockNumber * 8,
                         width: planeWidth
