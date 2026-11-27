@@ -317,9 +317,12 @@ extension JPEGDecompressor {
         planeOffsets.reserveCapacity(components.count + 1)
         var outputComponents = InlineArray<4, JPEGOutputComponent>(repeating: JPEGOutputComponent())
         for (index, component) in components.enumerated() {
-            // Each plane is its width by the rows of all its iMCU rows.
+            // Each plane is its width by the rows of all its iMCU rows; in a lossless file it is one iMCU row, the
+            // sample buffer of jddiffct.c (the whole image is kept only by `wholeSamples`, for a multi-scan or
+            // buffered-image file, as the C++'s whole_image arrays are).
             let start = planeOffsets[index]
-            let end = start + planeWidths[index] * totalIMCURows * component.vSampFactor * dataUnit
+            let ringRows = lossless ? component.vSampFactor : 0
+            let end = start + planeWidths[index] * (lossless ? 1 : totalIMCURows) * component.vSampFactor * dataUnit
             planeOffsets.append(end)
             outputComponents[index] = JPEGOutputComponent(
                 planeStart: start,
@@ -327,7 +330,8 @@ extension JPEGDecompressor {
                 stride: planeWidths[index],
                 width: component.downsampledWidth,
                 height: component.downsampledHeight,
-                method: upsampleMethods[index]
+                method: upsampleMethods[index],
+                ringRows: ringRows
             )
         }
         outputGeometry = JPEGOutputGeometry(count: components.count, components: outputComponents)

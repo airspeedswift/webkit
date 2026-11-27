@@ -328,6 +328,9 @@ struct JPEGOutputComponent {
     var width = 0
     var height = 0
     var method = JPEGUpsample.fullSize
+    /// 0 when the plane holds every row of the component; otherwise the plane is one iMCU row of this many rows
+    /// (lossless files), and row `r` of the component is at row `r % ringRows`.
+    var ringRows = 0
 }
 
 /// The components `readScanline` upsamples: one, three or four, as `masterSelection` accepts only the colour spaces

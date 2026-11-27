@@ -87,6 +87,7 @@ extension JPEGDecompressor {
                 height: component.height,
                 width: component.width,
                 stride: component.stride,
+                ringRows: component.ringRows,
                 method: component.method,
                 outputWidth: outputWidth,
                 into: &allRows,
@@ -206,7 +207,7 @@ extension JPEGDecompressor {
     static func fullSizeStart(_ geometry: JPEGOutputGeometry, _ index: Int, _ y: Int) -> Int {
         let component = geometry.components[index]
         let row = y < 0 ? 0 : (y >= component.height ? component.height - 1 : y)
-        return component.planeStart + row * component.stride
+        return component.planeStart + (component.ringRows == 0 ? row : row % component.ringRows) * component.stride
     }
 
     /// The colour converter for out_color_space JCS_CMYK: the row `readScanline` made, as C M Y K into `output`.

@@ -71,13 +71,15 @@ extension JPEGDecompressor {
         height: Int,
         width: Int,
         stride: Int,
+        ringRows: Int,
         method: JPEGUpsample,
         outputWidth: Int,
         into output: inout MutableSpan<UInt8>,
         at outputStart: Int
     ) {
         func rowStart(_ y: Int) -> Int {
-            (y < 0 ? 0 : (y >= height ? height - 1 : y)) * stride
+            let row = y < 0 ? 0 : (y >= height ? height - 1 : y)
+            return (ringRows == 0 ? row : row % ringRows) * stride
         }
         switch method {
         case .fullSize:

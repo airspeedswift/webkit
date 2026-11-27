@@ -247,7 +247,9 @@ extension JPEGDecompressor {
             let widthInBlocks = component.widthInBlocks
             for row in 0..<rows {
                 undifference(index, row: row, previous: previous)
+                // The planes of a single-scan file hold the iMCU row alone (the sample buffer of jddiffct.c).
                 let destination = (inputIMCURow * component.vSampFactor + row) * planeWidth
+                let planeRow = row * planeWidth
                 let source = row * stride
                 let undiff = undiffRows[index]
                 let undiffSpan = undiff.span
@@ -266,7 +268,7 @@ extension JPEGDecompressor {
                 } else {
                     var span = storedPlanes.mutableSpan
                     for x in 0..<widthInBlocks {
-                        span[planeOffset + destination + x] = UInt8(truncatingIfNeeded: undiffSpan[source + x] << shift)
+                        span[planeOffset + planeRow + x] = UInt8(truncatingIfNeeded: undiffSpan[source + x] << shift)
                     }
                 }
                 previous = row
@@ -315,7 +317,7 @@ extension JPEGDecompressor {
             for row in 0..<rows {
                 let start = (outputIMCURow * component.vSampFactor + row) * planeWidths[index]
                 for x in 0..<component.widthInBlocks {
-                    planes[planeOffsets[index] + start + x] = wholeSamples[index][start + x]
+                    planes[planeOffsets[index] + row * planeWidths[index] + x] = wholeSamples[index][start + x]
                 }
             }
         }
