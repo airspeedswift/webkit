@@ -110,9 +110,10 @@ struct RegisterPool: ~Copyable {
     var argumentCount: Int { arguments.count }
     var constantCount: Int { constants.count }
 
-    mutating func newLocal() -> RegisterID {
+    // A temporary is marked as it is appended, so making one reads no slot back.
+    mutating func newLocal(isTemporary: Bool = false) -> RegisterID {
         let slot = locals.count
-        locals.append(Entry())
+        locals.append(Entry(isTemporary: isTemporary))
         return RegisterID(kind: .local, slot: slot, virtualRegister: JSC.virtualRegisterForLocal(Int32(slot)))
     }
 
@@ -188,10 +189,6 @@ struct RegisterPool: ~Copyable {
                 break
             }
         }
-    }
-
-    mutating func setTemporary(_ register: RegisterID) {
-        self[register].isTemporary = true
     }
 
     func isTemporary(_ register: RegisterID) -> Bool {

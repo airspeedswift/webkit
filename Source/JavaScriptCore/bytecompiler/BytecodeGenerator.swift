@@ -1034,8 +1034,8 @@ struct BytecodeGenerator: ~Copyable {
     // Functions for handling of dst register
     var ignoredResult: RegisterID { ignoredResultRegister }
 
-    mutating func newRegister(in context: inout GeneratorContext) -> RegisterID {
-        let result = registers.newLocal()
+    mutating func newRegister(isTemporary: Bool = false, in context: inout GeneratorContext) -> RegisterID {
+        let result = registers.newLocal(isTemporary: isTemporary)
         var numCalleeLocals = max(Int(context.numCalleeLocals()), registers.localCount)
         let alignment = Int(JSC.stackAlignmentRegisters())
         numCalleeLocals = (numCalleeLocals + alignment - 1) / alignment * alignment
@@ -1051,17 +1051,13 @@ struct BytecodeGenerator: ~Copyable {
     mutating func newTemporary(in context: inout GeneratorContext) -> RegisterID {
         reclaimFreeRegisters()
 
-        let result = newRegister(in: &context)
-        registers.setTemporary(result)
-        return result
+        return newRegister(isTemporary: true, in: &context)
     }
 
     mutating func newTemporaries(_ count: Int, in context: inout GeneratorContext, _ body: (RegisterID) -> Void) {
         reclaimFreeRegisters()
         for _ in 0..<count {
-            let result = newRegister(in: &context)
-            registers.setTemporary(result)
-            body(result)
+            body(newRegister(isTemporary: true, in: &context))
         }
     }
 
