@@ -3404,7 +3404,9 @@ extension BytecodeGenerator {
 
         var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         emitLoad(arguments.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
-        emitLoad(arguments.argumentRegister(0), context.emptyString(), in: &context)
+        // The C++ passes jsEmptyString(m_vm), a JSString*, which overload resolution sends to emitLoad(RegisterID*, bool):
+        // the description argument is the constant true, not the empty string.
+        emitLoad(arguments.argumentRegister(0), true, in: &context)
         let newSymbol = emitCall(
             finalDestination(nil, createPrivateSymbol, in: &context),
             createPrivateSymbol,

@@ -230,7 +230,6 @@ public:
     unsigned addLinkTimeConstant(LinkTimeConstant);
     EncodedJSValue makeString(const Identifier&);
     EncodedJSValue makeOwnedString(const Identifier&);
-    EncodedJSValue emptyString();
     EncodedJSValue makeBigInt(const Identifier&, uint8_t radix, bool sign);
     unsigned addSymbolTableConstant(JSGenSymbolTable);
     void addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset);

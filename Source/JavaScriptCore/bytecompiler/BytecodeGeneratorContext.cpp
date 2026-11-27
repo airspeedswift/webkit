@@ -182,7 +182,6 @@ int32_t BytecodeGeneratorContext::encodedAsInt32(EncodedJSValue encoded)
 
 unsigned BytecodeGeneratorContext::addConstant(EncodedJSValue value, SourceCodeRepresentation representation) { return state().codeBlock().addConstant(JSValue::decode(value), representation); }
 unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant) { return state().codeBlock().addConstant(constant); }
-EncodedJSValue BytecodeGeneratorContext::emptyString() { return JSValue::encode(jsEmptyString(state().vm())); }
 EncodedJSValue BytecodeGeneratorContext::makeString(const Identifier& identifier) { return JSValue::encode(jsString(state().vm(), identifier.string())); }
 EncodedJSValue BytecodeGeneratorContext::makeOwnedString(const Identifier& identifier) { return JSValue::encode(jsOwnedString(state().vm(), identifier.string())); }
 
