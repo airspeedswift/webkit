@@ -56,7 +56,11 @@ extension BytecodeGenerator {
         _ identifier: JSC.JSParseIdentifier,
         in context: inout GeneratorContext
     ) -> IdentifierKey? {
-        identifier.isNull ? nil : key(of: self.identifier(identifier, in: &context))
+        // An unlabeled break or continue carries the parse's null identifier, a well-known handle that is not the
+        // null handle: test the identifier itself, as C++ tests Identifier::isNull().
+        guard !identifier.isNull else { return nil }
+        let name = self.identifier(identifier, in: &context)
+        return name.isNull() ? nil : key(of: name)
     }
 
     fileprivate func breakLabel(_ scope: LabelScope) -> Label {
