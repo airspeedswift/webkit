@@ -212,12 +212,12 @@ struct FinallyContextID: Equatable {
 
 struct FinallyContext {
     let outerContext: FinallyContextID?
-    let finallyLabel: Label?
+    let finallyLabel: Label
     private(set) var numberOfBreaksOrContinues: UInt32 = 0
     private(set) var handlesReturns = false
     private(set) var jumps: [FinallyJump] = []
-    let completionTypeRegister: RegisterID?
-    let completionValueRegister: RegisterID?
+    let completionTypeRegister: RegisterID
+    let completionValueRegister: RegisterID
 
     // The completion record's registers are made and referenced by BytecodeGenerator.newFinallyContext(finallyLabel:in:).
     init(outerContext: FinallyContextID?, finallyLabel: Label, completionTypeRegister: RegisterID, completionValueRegister: RegisterID) {
@@ -1313,10 +1313,6 @@ struct BytecodeGenerator: ~Copyable {
 
     mutating func invalidateLoadedPrivateNames() { loadedPrivateNames.removeAll(keepingCapacity: true) }
 
-    func findForInContext(_ property: RegisterID) -> Int? {
-        fatalError("D3")
-    }
-
     // MARK: Strict mode and the super sampler
 
     // StrictModeScope
@@ -1395,31 +1391,6 @@ extension BytecodeGenerator {
 // MARK: Control flow (BytecodeGeneratorControlFlow.swift)
 
 extension BytecodeGenerator {
-    mutating func newFinallyContext(finallyLabel: Label, in context: inout GeneratorContext) -> FinallyContextID { fatalError("D3") }
-    mutating func releaseFinallyContext(_ finallyContext: FinallyContextID) { fatalError("D3") }
-    mutating func emitAsyncIteratorOpen(
-        _ iterator: RegisterID,
-        next: RegisterID,
-        symbolIterator: RegisterID,
-        iterable: inout CallArguments,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitGetGenericAsyncIterator(
-        _ iterator: RegisterID,
-        next: RegisterID,
-        subject: RegisterID,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitAsyncIteratorNext(
-        _ dst: RegisterID,
-        next: RegisterID,
-        iterator: RegisterID,
-        value: RegisterID,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D3") }
     mutating func emitTryWithFinallyThatDoesNotShadowException(emitTry: Body, emitFinally: Body, in context: inout GeneratorContext) {
         fatalError("D3")
     }
@@ -1450,226 +1421,11 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext,
         _ callBack: (inout BytecodeGenerator, inout GeneratorContext, RegisterID) -> Void
     ) { fatalError("D3") }
-    @discardableResult
-    mutating func emitReturn(_ src: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D3") }
-    mutating func emitLoopHint(in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitJump(_ target: Label, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitJumpIfTrue(_ condition: RegisterID, _ target: Label, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitJumpIfFalse(_ condition: RegisterID, _ target: Label, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitJumpIfNotFunctionCall(_ condition: RegisterID, _ target: Label, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitJumpIfNotFunctionApply(_ condition: RegisterID, _ target: Label, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitJumpIfNotReflectConstruct(_ condition: RegisterID, _ target: Label, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitJumpIfNotEvalFunction(_ condition: RegisterID, _ target: Label, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitJumpIfEmptyPropertyNameEnumerator(_ condition: RegisterID, _ target: Label, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitJumpIfSentinelString(_ condition: RegisterID, _ target: Label, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitWideJumpIfNotFunctionHasOwnProperty(
-        _ condition: RegisterID,
-        _ target: Label,
-        in context: inout GeneratorContext
-    ) -> UInt32 { fatalError("D3") }
-    mutating func recordHasOwnPropertyInForInLoop(_ forInContext: Int, branchOffset: UInt32, genericPath: Label) { fatalError("D3") }
-    // The template fuseCompareAndJump<BinOp, JmpOp>: the compare op the last instruction is, and the jump to fuse it into.
-    mutating func fuseCompareAndJump(
-        _ binaryOp: OpcodeID,
-        _ jumpOp: OpcodeID,
-        _ condition: RegisterID,
-        _ target: Label,
-        swapOperands: Bool = false,
-        in context: inout GeneratorContext
-    ) -> Bool { fatalError("D3") }
-    // The template fuseTestAndJmp<UnaryOp, JmpOp>.
-    mutating func fuseTestAndJmp(
-        _ unaryOp: OpcodeID,
-        _ jumpOp: OpcodeID,
-        _ condition: RegisterID,
-        _ target: Label,
-        in context: inout GeneratorContext
-    ) -> Bool { fatalError("D3") }
-    mutating func emitEnter(in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitCheckTraps(in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitGetPropertyEnumerator(_ dst: RegisterID, base: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D3")
-    }
-    mutating func emitEnumeratorNext(
-        propertyName: RegisterID,
-        mode: RegisterID,
-        index: RegisterID,
-        base: RegisterID,
-        enumerator: RegisterID,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitEnumeratorHasOwnProperty(
-        _ dst: RegisterID,
-        base: RegisterID,
-        mode: RegisterID,
-        propertyName: RegisterID,
-        index: RegisterID,
-        enumerator: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D3") }
-    mutating func emitIteratorOpen(
-        _ iterator: RegisterID,
-        nextOrIndex: RegisterID,
-        symbolIterator: RegisterID,
-        iterable: inout CallArguments,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitIteratorNext(
-        done: RegisterID,
-        value: RegisterID,
-        iterable: RegisterID,
-        nextOrIndex: RegisterID,
-        iterator: inout CallArguments,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitGetGenericIterator(
-        _ argument: RegisterID,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D3") }
-    mutating func emitIteratorGenericNext(
-        _ dst: RegisterID,
-        nextMethod: RegisterID,
-        iterator: RegisterID,
-        _ node: ThrowableExpressionData,
-        _ emitAwait: EmitAwait = .no,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D3") }
-    mutating func emitIteratorGenericNextWithValue(
-        _ dst: RegisterID,
-        nextMethod: RegisterID,
-        iterator: RegisterID,
-        value: RegisterID,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D3") }
-    mutating func emitIteratorGenericClose(
-        _ iterator: RegisterID,
-        _ node: ThrowableExpressionData,
-        _ emitAwait: EmitAwait = .no,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitIteratorClose(
-        _ iterator: RegisterID,
-        nextOrIndex: RegisterID,
-        iterable: RegisterID,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    private mutating func emitCallIterator(
-        _ iterator: RegisterID,
-        argument: RegisterID,
-        _ node: ThrowableExpressionData,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D3") }
-    // Start a try block. 'start' must have been emitted.
-    mutating func pushTry(start: Label, handlerLabel: Label, _ handlerType: JSC.HandlerType) -> TryDataID { fatalError("D3") }
-    // End a try block. 'end' must have been emitted.
-    mutating func popTry(_ tryData: TryDataID, end: Label) { fatalError("D3") }
-    mutating func emitOutOfLineCatchHandler(
-        thrownValueRegister: RegisterID,
-        completionTypeRegister: RegisterID?,
-        _ tryData: TryDataID,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitOutOfLineFinallyHandler(
-        exceptionRegister: RegisterID,
-        completionTypeRegister: RegisterID,
-        _ tryData: TryDataID,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    private mutating func emitOutOfLineExceptionHandler(
-        exceptionRegister: RegisterID?,
-        thrownValueRegister: RegisterID?,
-        completionTypeRegister: RegisterID?,
-        _ tryData: TryDataID,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitThrow(_ exception: RegisterID, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitThrowStaticError(_ errorType: JSC.ErrorTypeWithExtension, _ message: RegisterID, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func emitThrowStaticError(_ errorType: JSC.ErrorTypeWithExtension, message: JSC.Identifier, in context: inout GeneratorContext)
-    { fatalError("D3") }
-    mutating func emitThrowReferenceError(_ message: StaticString, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitThrowTypeError(_ message: StaticString, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitThrowTypeError(message: JSC.Identifier, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitThrowRangeError(message: JSC.Identifier, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitThrowOutOfMemoryError(in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitJumpViaFinallyIfNeeded(targetLabelScopeDepth: Int32, _ jumpTarget: Label, in context: inout GeneratorContext) -> Bool
-    { fatalError("D3") }
-    mutating func emitReturnViaFinallyIfNeeded(_ returnRegister: RegisterID, in context: inout GeneratorContext) -> Bool {
-        fatalError("D3")
-    }
-    mutating func emitFinallyCompletion(
-        _ finallyContext: FinallyContextID,
-        normalCompletionLabel: Label,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func pushFinallyControlFlowScope(_ finallyContext: FinallyContextID) { fatalError("D3") }
-    mutating func popFinallyControlFlowScope() { fatalError("D3") }
-    mutating func pushOptionalChainTarget() { fatalError("D3") }
-    mutating func pushOptionalChainTarget(_ target: Label) { fatalError("D3") }
-    mutating func popOptionalChainTarget(in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func popOptionalChainTarget(_ dst: RegisterID, isDelete: Bool, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func discardOptionalChainTarget() { fatalError("D3") }
-    mutating func emitOptionalCheck(_ src: RegisterID, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func pushForInScope(
-        local: RegisterID,
-        propertyName: RegisterID,
-        propertyOffset: RegisterID,
-        enumerator: RegisterID,
-        mode: RegisterID,
-        base: Variable?,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func popForInScope(local: RegisterID, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func beginSwitch(_ scrutinee: RegisterID, _ switchType: JSC.SwitchInfo.SwitchType, in context: inout GeneratorContext) {
-        fatalError("D3")
-    }
-    mutating func endSwitch(
-        _ labels: [Label],
-        _ nodes: [ExprID],
-        defaultLabel: Label,
-        min: Int32,
-        range: Int32,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitYieldPoint(
-        _ argument: RegisterID,
-        _ reason: JSC.JSGenAsyncGeneratorSuspendReason,
-        in context: inout GeneratorContext
-    ) { fatalError("D3") }
-    mutating func emitGeneratorStateLabel(in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitGeneratorStateChange(_ state: Int32, in context: inout GeneratorContext) { fatalError("D3") }
-    mutating func emitYield(_ argument: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D3") }
-    mutating func emitAwait(
-        _ dst: RegisterID,
-        _ src: RegisterID,
-        _ position: JSC.JSTextPosition,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D3") }
     mutating func emitDelegateYield(
         _ argument: RegisterID,
         _ node: ThrowableExpressionData,
         in context: inout GeneratorContext
     ) -> RegisterID { fatalError("D3") }
-    // The template setTargetForJumpInstruction<JumpOp> is GeneratorInstructionSink's jump patching.
-    mutating func asyncFuncParametersTryCatchWrap(in context: inout GeneratorContext, _ emitBytecode: Body) { fatalError("D3") }
 }
 
 // MARK: Generation and finalization (BytecodeGeneratorEntry.swift)

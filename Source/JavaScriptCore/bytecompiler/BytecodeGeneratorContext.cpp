@@ -64,6 +64,8 @@ static_assert(static_cast<int32_t>(JSGenGeneratorArgument::ResumeMode) == static
 static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Value) == static_cast<int32_t>(JSGenerator::Argument::Value));
 static_assert(static_cast<int32_t>(JSGenGeneratorArgument::State) == static_cast<int32_t>(JSGenerator::Argument::State));
 static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Generator) == static_cast<int32_t>(JSGenerator::Argument::Generator));
+static_assert(JSAsyncGenerator::reasonShift == 2); // BytecodeGeneratorControlFlow.swift's reasonShift.
+static_assert(static_cast<unsigned>(JSGenerator::Field::State) == static_cast<unsigned>(JSAsyncGenerator::Field::State));
 static_assert(!static_cast<int32_t>(JSGenGeneratorArgument::ThisValue) && !static_cast<int32_t>(JSGenerator::Argument::ThisValue));
 static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Frame) == static_cast<int32_t>(JSGenerator::Argument::NumberOfArguments));
 static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ThrowMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode));
@@ -236,6 +238,14 @@ Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier iden
         return names.name;
     case JSGenCommonIdentifier::Arguments:
         return names.arguments;
+    case JSGenCommonIdentifier::EmptyIdentifier:
+        return names.emptyIdentifier;
+    case JSGenCommonIdentifier::IteratorSymbol:
+        return names.iteratorSymbol;
+    case JSGenCommonIdentifier::AsyncIteratorSymbol:
+        return names.asyncIteratorSymbol;
+    case JSGenCommonIdentifier::ReturnKeyword:
+        return names.returnKeyword;
     }
     RELEASE_ASSERT_NOT_REACHED();
 }
@@ -333,7 +343,15 @@ bool BytecodeGeneratorContext::addStringJumpTableEntry(unsigned table, const Ide
     return result.isNewEntry;
 }
 
-void BytecodeGeneratorContext::finishStringJumpTable(unsigned table, int32_t defaultOffset) { state().codeBlock().unlinkedStringSwitchJumpTable(table).m_defaultOffset = defaultOffset; }
+void BytecodeGeneratorContext::finishStringJumpTable(unsigned table, int32_t defaultOffset)
+{
+    auto& jumpTable = state().codeBlock().unlinkedStringSwitchJumpTable(table);
+    jumpTable.m_defaultOffset = defaultOffset;
+    if (jumpTable.m_offsetTable.isEmpty()) {
+        jumpTable.m_minLength = 0;
+        jumpTable.m_maxLength = 0;
+    }
+}
 
 JSGenSymbolTable BytecodeGeneratorContext::createSymbolTable(SymbolTable::ScopeType type)
 {
@@ -843,6 +861,7 @@ unsigned BytecodeGeneratorContext::internalFieldIndex(JSGenInternalField field)
     case JSGenInternalField::ModuleRecordFrame: return static_cast<unsigned>(AbstractModuleRecord::Field::Frame);
     case JSGenInternalField::AsyncGeneratorNext: return static_cast<unsigned>(JSAsyncGenerator::Field::Next);
     case JSGenInternalField::AsyncGeneratorThis: return static_cast<unsigned>(JSAsyncGenerator::Field::This);
+    case JSGenInternalField::ModuleRecordState: return static_cast<unsigned>(AbstractModuleRecord::Field::State);
     }
     RELEASE_ASSERT_NOT_REACHED();
 }
@@ -865,5 +884,23 @@ JSGenOptions BytecodeGeneratorContext::options()
 
 uint64_t BytecodeGeneratorContext::speculationFromString(const Identifier& name) { return JSC::speculationFromString(name.string()); }
 std::optional<uint32_t> BytecodeGeneratorContext::parseIndex(const Identifier& name) { return JSC::parseIndex(name); }
+
+Identifier BytecodeGeneratorContext::identifierFromASCII(const std::string& string) { return Identifier::fromString(state().vm(), String::fromLatin1(string.c_str())); }
+
+char16_t BytecodeGeneratorContext::singleCharacter(const Identifier& clause)
+{
+    ASSERT(clause.length() == 1);
+    return clause.impl()->at(0);
+}
+
+std::optional<Identifier> BytecodeGeneratorContext::derivedConstructorReturnTypeErrorMessage(const Identifier& className)
+{
+    if (!className.string() || className.string().isEmpty())
+        return std::nullopt;
+    auto message = tryMakeString("Cannot return a non-object type in the constructor of a derived class "_s, className.string(), "."_s);
+    if (!message) [[unlikely]]
+        return std::nullopt;
+    return Identifier::fromString(state().vm(), message);
+}
 
 } // namespace JSC

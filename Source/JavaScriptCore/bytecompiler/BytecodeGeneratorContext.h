@@ -92,6 +92,7 @@ enum class JSGenInternalField : uint8_t {
     DisposableStackState, DisposableStackCapability, AsyncDisposableStackState, AsyncDisposableStackCapability,
     AsyncFunctionGeneratorContext, ModuleRecordFrame,
     AsyncGeneratorNext, AsyncGeneratorThis,
+    ModuleRecordState,
 };
 
 // JSGenerator's argument registers and resume modes, and JSAsyncGenerator's suspend reasons, which the Swift generator emits as numbers; JSGenerator.h, a cell's
@@ -108,6 +109,7 @@ enum class JSGenCommonIdentifier : uint8_t {
     Length, InstanceFieldInitializerPrivateName, PrivateBrandPrivateName, PrivateClassBrandPrivateName,
     Object, ObjectPrivateName, Array, ArrayPrivateName, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
     Name, Arguments,
+    EmptyIdentifier, IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword,
 };
 
 // A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
@@ -311,6 +313,10 @@ public:
     JSGenOptions options();
     uint64_t speculationFromString(const Identifier&);
     std::optional<uint32_t> parseIndex(const Identifier&);
+    Identifier identifierFromASCII(const std::string&);
+    char16_t singleCharacter(const Identifier&);
+    // The message for a non-object returned from a derived class's constructor, if the class has a name and the message fits.
+    std::optional<Identifier> derivedConstructorReturnTypeErrorMessage(const Identifier& className);
 
 protected:
     BytecodeGeneratorContext() = default;
