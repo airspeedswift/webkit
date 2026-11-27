@@ -1935,6 +1935,17 @@ set(_jsc_swift_sources
     parser/ParserTypes.swift
     parser/SyntaxChecker.swift
     parser/TreeBuilder.swift
+    bytecompiler/NodesCodegenStatements.swift
+    bytecompiler/NodesCodegenOperators.swift
+    bytecompiler/NodesCodegenIntrinsics.swift
+    bytecompiler/NodesCodegenExpressions.swift
+    bytecompiler/NodesCodegenDestructuring.swift
+    bytecompiler/BytecodeGeneratorScopes.swift
+    bytecompiler/BytecodeGeneratorEntry.swift
+    bytecompiler/BytecodeGeneratorEmit.swift
+    bytecompiler/BytecodeGeneratorControlFlow.swift
+    bytecode/BytecodeRewriter.swift
+    bytecode/BytecodeGeneratorification.swift
     parser/ParsedRootSwift.swift
     parser/ASTBuilderStatements.swift
     parser/ASTBuilder.swift
