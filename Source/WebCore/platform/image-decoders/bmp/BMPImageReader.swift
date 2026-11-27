@@ -993,12 +993,19 @@ struct BMPImageReader {
                         let firstValue = colorValue(firstColorIndex)
                         let secondValue = colorValue(secondColorIndex)
                         sink.withFramePixels(frameIndex) { pixels in
-                            var useFirst = true
-                            while coordX < endX {
-                                pixels[row.lowerBound + coordX] = useFirst ? firstValue : secondValue
-                                coordX += 1
-                                useFirst.toggle()
+                            // Two pixels per iteration, the first colour then the second.
+                            let base = row.lowerBound
+                            var x = coordX
+                            while x + 2 <= endX {
+                                pixels[base + x] = firstValue
+                                pixels[base + x + 1] = secondValue
+                                x += 2
                             }
+                            if x < endX {
+                                pixels[base + x] = firstValue
+                                x += 1
+                            }
+                            coordX = x
                         }
                     }
 
