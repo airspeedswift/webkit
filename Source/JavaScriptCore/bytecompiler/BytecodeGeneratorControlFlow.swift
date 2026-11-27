@@ -1961,7 +1961,7 @@ extension BytecodeGenerator {
         _ src: RegisterID,
         _ position: JSC.JSTextPosition,
         in context: inout GeneratorContext
-    ) -> RegisterID {
+    ) -> RegisterID? {
         emitDebugHook(JSC.WillAwait, position, data: generatorRegister, in: &context)
         emitYieldPoint(src, .Await, in: &context)
 
@@ -1971,7 +1971,8 @@ extension BytecodeGenerator {
         emitThrow(generatorValueRegister, in: &context)
 
         emitLabel(normalLabel, in: &context)
-        guard let result = move(dst, generatorValueRegister, in: &context) else { preconditionFailure("a move has a destination") }
+        // nil for an ignored result (an `await` statement), as C++'s move() returns nullptr there.
+        let result = move(dst, generatorValueRegister, in: &context)
         emitDebugHook(JSC.DidAwait, position, data: generatorRegister, in: &context)
         return result
     }
