@@ -40,6 +40,7 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/Threading.h>
 
+#include "BytecodeGeneratorContext.h"
 #include "TemporalSwiftBoundary.h" // JSCSwift-Swift.h declares the whole module's Swift, Temporal's too.
 #include "JSCSwift-Swift.h"
 
