@@ -28,14 +28,11 @@ internal import JSCSwiftBoundary
 protocol TreeHandle {
     static var null: Self { get }
     var isNull: Bool { get }
-    /// The facade's node handle: the handle itself for the AST builder's, nil for the syntax checker's, which keeps no node.
-    var parseNode: JSC.JSParseNode? { get }
 }
 
 extension JSC.JSParseNode: TreeHandle {
     static var null: JSC.JSParseNode { JSC.JSParseNode() }
     var isNull: Bool { index == 0 }
-    var parseNode: JSC.JSParseNode? { self }
 }
 
 extension JSC.JSParseIdentifier {
@@ -886,4 +883,21 @@ protocol TreeBuilder: ~Copyable {
     mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> JSC.JSTextPosition
     mutating func propagateArgumentsUse(_ facade: inout JSC.JSParseFacade)
     mutating func hasArgumentsFeature(_ facade: inout JSC.JSParseFacade) -> Bool
+
+    // The parser's reads and writes of a node it made, which only a builder that keeps nodes answers.
+    /// Whether the expression is a dot access of call or apply: the AST builder tracks the call-or-apply depth.
+    mutating func isCallOrApplyDotAccessor(_ facade: inout JSC.JSParseFacade, _ expression: Node) -> Bool
+    mutating func setClassElementsHasPrivateAccessors(
+        _ facade: inout JSC.JSParseFacade,
+        _ classElements: Node,
+        _ hasPrivateAccessors: Bool
+    )
+    /// Adds a function declaration's metadata to the function declarations of the scope that declares it and, for a
+    /// sloppy mode hoisting candidate (Annex B.3.2), to its candidates, with no duplicate declaration check.
+    mutating func appendFunctionDeclaration(
+        _ facade: inout JSC.JSParseFacade,
+        _ body: FunctionBody,
+        to scope: JSC.JSParseScope,
+        isSloppyModeHoistingCandidate: Bool
+    )
 }

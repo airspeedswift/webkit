@@ -596,19 +596,16 @@ static String swiftParseDirective(StringView characters, const std::optional<JSP
     return characters.substring(extent->start, extent->length).toString();
 }
 
-// Runs the Swift parser over the source and makes the ParsedNode, or sets error.
-template<class ParsedNode>
-static std::unique_ptr<ParsedNode> parseWithSwiftWithoutTiming(VM& vm, const SourceCode& source, JSParseModes modes, const Identifier* calleeName, const PrivateNameEnvironment* parentScopePrivateNames, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>* classElementDefinitions, DebuggerParseData* debuggerParseData, ParserError& error)
+// Runs the Swift parser over the source, into the state's builder: a parsed root, or the C++ nodes for
+// modes.buildsCxxNodes.
+static JSParseResult runSwiftParse(JSParseState& state, const SourceCode& source, JSParseModes modes, const Identifier* calleeName, bool hasParentScopePrivateNames, JSParseRootKind rootKind)
 {
     StringView characters = source.provider()->source();
-    ParserArena arena;
-    JSParseState state(vm, arena, source, parentScopePrivateNames, classElementDefinitions, debuggerParseData, isModuleParseMode(modes.parseMode));
-
     modes.startOffset = source.startOffset();
     modes.endOffset = source.endOffset();
     modes.calleeName = calleeName && !calleeName->isNull() ? state.addIdentifier(*calleeName) : JSParseIdentifier { };
-    modes.rootKind = swiftParseRootKind<ParsedNode>();
-    modes.hasParentScopePrivateNames = !!parentScopePrivateNames;
+    modes.rootKind = rootKind;
+    modes.hasParentScopePrivateNames = hasParentScopePrivateNames;
     modes.useSourceProviderCache = Options::useSourceProviderCache();
     modes.exposePrivateIdentifiers = Options::exposePrivateIdentifiers();
     modes.useExplicitResourceManagement = Options::useExplicitResourceManagement();
@@ -618,33 +615,17 @@ static std::unique_ptr<ParsedNode> parseWithSwiftWithoutTiming(VM& vm, const Sou
         ? JSCSwift::jscParse8(spanReinterpretCast<const uint8_t>(characters.span8()), modes, state)
         : JSCSwift::jscParse16(characters.span16(), modes, state);
 
-    if (result.outcome == JSParseOutcome::Succeeded) {
-        auto rootScope = state.takeRootScope(result.rootScope);
-        JSTokenLocation endLocation;
-        endLocation.startOffset = result.endOffset;
-        auto node = makeUnique<ParsedNode>(arena,
-            result.startLocation,
-            endLocation,
-            state.template node<SourceElements>(result.sourceElements),
-            WTF::move(rootScope->declaredVariables),
-            WTF::move(rootScope->functionDeclarations),
-            WTF::move(rootScope->lexicalVariables),
-            state.template nodeOrNull<FunctionParameters>(result.parameters),
-            source,
-            result.features,
-            result.lexicallyScopedFeatures,
-            result.innerArrowFunctionFeatures,
-            state.takeModuleScopeData());
-        node->setStartOffset(result.endOffset);
-        node->setEndOffset(result.endOffset);
-        node->setUsedPrivateNameCount(result.usedPrivateNameCount);
-        if (!isFunctionParseMode(modes.parseMode)) {
-            source.provider()->setSourceURLDirective(swiftParseDirective(characters, result.sourceURLDirective));
-            source.provider()->setSourceMappingURLDirective(swiftParseDirective(characters, result.sourceMappingURLDirective));
-        }
-        return node;
+    if (result.outcome == JSParseOutcome::Succeeded && !isFunctionParseMode(modes.parseMode)) {
+        source.provider()->setSourceURLDirective(swiftParseDirective(characters, result.sourceURLDirective));
+        source.provider()->setSourceMappingURLDirective(swiftParseDirective(characters, result.sourceMappingURLDirective));
     }
+    return result;
+}
 
+// Makes the ParserError of a parse that did not succeed.
+template<class ParsedNode>
+static void setSwiftParseError(const SourceCode& source, JSParseState& state, const JSParseResult& result, ParserError& error)
+{
     JSToken token;
     token.m_type = result.tokenType;
     token.m_startPosition = result.tokenStartPosition;
@@ -652,7 +633,7 @@ static std::unique_ptr<ParsedNode> parseWithSwiftWithoutTiming(VM& vm, const Sou
 
     if (result.outcome == JSParseOutcome::StackOverflow) {
         error = ParserError(ParserError::StackOverflow, ParserError::SyntaxErrorNone, token);
-        return nullptr;
+        return;
     }
 
     int errorLine = static_cast<int>(source.provider()->documentLineColumnForOffset(result.endOffset).line);
@@ -668,11 +649,11 @@ static std::unique_ptr<ParsedNode> parseWithSwiftWithoutTiming(VM& vm, const Sou
             errorType = ParserError::SyntaxErrorUnterminatedLiteral;
     }
     error = ParserError(std::is_same_v<ParsedNode, EvalNode> ? ParserError::EvalError : ParserError::SyntaxError, errorType, token, errorMessage, errorLine);
-    return nullptr;
 }
 
-template<class ParsedNode>
-std::unique_ptr<ParsedNode> parseWithSwift(VM& vm, const SourceCode& source, const JSParseModes& modes, const Identifier* calleeName, const PrivateNameEnvironment* parentScopePrivateNames, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>* classElementDefinitions, DebuggerParseData* debuggerParseData, ParserError& error)
+// Runs parse, a parse of source, with the parse count and the parse time the options ask for.
+template<typename Parse>
+static auto timeSwiftParse(const SourceCode& source, const Parse& parse)
 {
     ASSERT(!source.provider()->source().isNull());
 
@@ -680,7 +661,7 @@ std::unique_ptr<ParsedNode> parseWithSwift(VM& vm, const SourceCode& source, con
     if (Options::reportParseTimes()) [[unlikely]]
         before = MonotonicTime::now();
 
-    auto result = parseWithSwiftWithoutTiming<ParsedNode>(vm, source, modes, calleeName, parentScopePrivateNames, classElementDefinitions, debuggerParseData, error);
+    auto result = parse();
 
     if (Options::countParseTimes()) [[unlikely]]
         globalParseCount++;
@@ -694,9 +675,71 @@ std::unique_ptr<ParsedNode> parseWithSwift(VM& vm, const SourceCode& source, con
     return result;
 }
 
-template std::unique_ptr<ProgramNode> parseWithSwift<ProgramNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
-template std::unique_ptr<ModuleProgramNode> parseWithSwift<ModuleProgramNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
-template std::unique_ptr<EvalNode> parseWithSwift<EvalNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
-template std::unique_ptr<FunctionNode> parseWithSwift<FunctionNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
+template<class ParsedNode>
+ParsedRoot<ParsedNode> parseWithSwift(VM& vm, const SourceCode& source, const JSParseModes& modes, const Identifier* calleeName, const PrivateNameEnvironment* parentScopePrivateNames, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>* classElementDefinitions, DebuggerParseData* debuggerParseData, ParserError& error)
+{
+    return timeSwiftParse(source, [&] {
+        // The parse allocates in the storage's arena (the identifiers, the FunctionMetadataNodes), which the parsed
+        // root owns: it outlives the parser.
+        auto storage = makeUnique<ParsedRootStorage>();
+        JSParseState state(vm, storage->arena(), source, parentScopePrivateNames, classElementDefinitions, debuggerParseData, isModuleParseMode(modes.parseMode));
+        state.adoptRootStorage(WTF::move(storage));
+
+        auto result = runSwiftParse(state, source, modes, calleeName, !!parentScopePrivateNames, swiftParseRootKind<ParsedNode>());
+        if (result.outcome != JSParseOutcome::Succeeded) {
+            setSwiftParseError<ParsedNode>(source, state, result, error);
+            return ParsedRoot<ParsedNode>();
+        }
+        auto rootStorage = state.takeRootStorage();
+        auto* singleFunctionExpression = result.singleFunctionExpression ? &rootStorage->functionMetadata(*result.singleFunctionExpression) : nullptr;
+        auto* singleFunctionDeclaration = result.singleFunctionDeclaration ? &rootStorage->functionMetadata(*result.singleFunctionDeclaration) : nullptr;
+        return ParsedRoot<ParsedNode>(result.rootHandle, result.rootInfo, WTF::move(rootStorage), singleFunctionExpression, singleFunctionDeclaration);
+    });
+}
+
+std::unique_ptr<ModuleProgramNode> parseModuleForAnalysis(VM& vm, const SourceCode& source, ParserError& error)
+{
+    return timeSwiftParse(source, [&]() -> std::unique_ptr<ModuleProgramNode> {
+        JSParseModes modes;
+        modes.lexicallyScopedFeatures = StrictModeLexicallyScopedFeature;
+        modes.scriptMode = JSParserScriptMode::Module;
+        modes.parseMode = SourceParseMode::ModuleAnalyzeMode;
+        modes.buildsCxxNodes = true;
+
+        ParserArena arena;
+        JSParseState state(vm, arena, source, nullptr, nullptr, nullptr, true);
+        auto result = runSwiftParse(state, source, modes, nullptr, false, JSParseRootKind::ModuleProgram);
+        if (result.outcome != JSParseOutcome::Succeeded) {
+            setSwiftParseError<ModuleProgramNode>(source, state, result, error);
+            return nullptr;
+        }
+
+        auto rootScope = state.takeRootScope(result.rootScope);
+        JSTokenLocation endLocation;
+        endLocation.startOffset = result.endOffset;
+        auto node = makeUnique<ModuleProgramNode>(arena,
+            result.startLocation,
+            endLocation,
+            state.template node<SourceElements>(result.sourceElements),
+            WTF::move(rootScope->declaredVariables),
+            WTF::move(rootScope->functionDeclarations),
+            WTF::move(rootScope->lexicalVariables),
+            state.template nodeOrNull<FunctionParameters>(result.parameters),
+            source,
+            result.features,
+            result.lexicallyScopedFeatures,
+            result.innerArrowFunctionFeatures,
+            state.takeModuleScopeData());
+        node->setStartOffset(result.endOffset);
+        node->setEndOffset(result.endOffset);
+        node->setUsedPrivateNameCount(result.usedPrivateNameCount);
+        return node;
+    });
+}
+
+template ParsedRoot<ProgramNode> parseWithSwift<ProgramNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
+template ParsedRoot<ModuleProgramNode> parseWithSwift<ModuleProgramNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
+template ParsedRoot<EvalNode> parseWithSwift<EvalNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
+template ParsedRoot<FunctionNode> parseWithSwift<FunctionNode>(VM&, const SourceCode&, const JSParseModes&, const Identifier*, const PrivateNameEnvironment*, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>*, DebuggerParseData*, ParserError&);
 
 } // namespace JSC

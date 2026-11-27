@@ -28,6 +28,7 @@
 #include "ModuleScopeData.h"
 #include "ParserModes.h"
 #include "ParserArena.h"
+#include "ParserSwiftTypes.h"
 #include "VariableEnvironment.h"
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
@@ -40,19 +41,6 @@ class FunctionMetadataNode;
 class FunctionNode;
 class ModuleProgramNode;
 class ProgramNode;
-
-// The Swift parser's tree for one parse: an index into the Swift table of arenas (ParsedRootSwift.swift). 0 is no tree.
-struct ParsedRootHandle {
-    uint32_t index { 0 };
-};
-
-// What the readers read of a root, filled in from the parse's result, so that no read crosses into Swift.
-struct ParsedRootInfo {
-    CodeFeatures features { NoFeatures };
-    LexicallyScopedFeatures lexicallyScopedFeatures { NoLexicallyScopedFeatures };
-    bool hasCapturedVariables { false };
-    unsigned usedPrivateNameCount { 0 };
-};
 
 // Frees the Swift arena of a handle; defined with the Swift parser's entry points (ParserSwiftFacade.cpp), which call
 // the Swift release entry. A handle is released once: ParsedRoot's destructor is the only caller.
@@ -110,11 +98,12 @@ class ParsedRoot {
     static_assert(std::is_same_v<Root, ProgramNode> || std::is_same_v<Root, EvalNode> || std::is_same_v<Root, ModuleProgramNode> || std::is_same_v<Root, FunctionNode>);
 public:
     ParsedRoot() = default;
-    ParsedRoot(ParsedRootHandle handle, const ParsedRootInfo& info, std::unique_ptr<ParsedRootStorage> storage, FunctionMetadataNode* singleFunctionExpression = nullptr)
+    ParsedRoot(ParsedRootHandle handle, const ParsedRootInfo& info, std::unique_ptr<ParsedRootStorage> storage, FunctionMetadataNode* singleFunctionExpression, FunctionMetadataNode* singleFunctionDeclaration)
         : m_handle(handle)
         , m_info(info)
         , m_storage(WTF::move(storage))
         , m_singleFunctionExpression(singleFunctionExpression)
+        , m_singleFunctionDeclaration(singleFunctionDeclaration)
     {
         RELEASE_ASSERT(m_handle.index && m_storage);
     }
@@ -123,6 +112,7 @@ public:
         , m_info(other.m_info)
         , m_storage(WTF::move(other.m_storage))
         , m_singleFunctionExpression(std::exchange(other.m_singleFunctionExpression, nullptr))
+        , m_singleFunctionDeclaration(std::exchange(other.m_singleFunctionDeclaration, nullptr))
     {
     }
     ParsedRoot& operator=(ParsedRoot&&) = delete;
@@ -143,12 +133,15 @@ public:
     // A program that is one expression statement whose expression is a function expression (BuiltinExecutables), or
     // nullptr: singleStatement()'s reads, made by the parse.
     FunctionMetadataNode* singleFunctionExpression() const { return m_singleFunctionExpression; }
+    // A program that is one function declaration (the Function constructor's), or nullptr.
+    FunctionMetadataNode* singleFunctionDeclaration() const { return m_singleFunctionDeclaration; }
 
 private:
     ParsedRootHandle m_handle;
     ParsedRootInfo m_info;
     std::unique_ptr<ParsedRootStorage> m_storage;
     FunctionMetadataNode* m_singleFunctionExpression { nullptr };
+    FunctionMetadataNode* m_singleFunctionDeclaration { nullptr };
 };
 
 } // namespace JSC

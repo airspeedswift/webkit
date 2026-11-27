@@ -353,7 +353,7 @@ extension Parser {
                         let expressionEnd = lastTokenEndPosition
                         // Only the AST builder tracks the depth.
                         var hasCallOrApplyDepthScope = false
-                        if B.createsAST, let node = base.parseNode, facade.isCallOrApplyDotAccessor(node) {
+                        if B.createsAST, context.isCallOrApplyDotAccessor(&facade, base) {
                             pushCallOrApplyDepthScope()
                             hasCallOrApplyDepthScope = true
                         }

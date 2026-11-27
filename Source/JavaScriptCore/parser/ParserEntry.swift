@@ -22,7 +22,9 @@
 internal import JSCSwiftBoundary
 
 // The Swift parser's entry points, called through JSC::parseWithSwift (ParserSwiftFacade.cpp) for every parse. The root
-// is built with ASTBuilderAdapter; the grammar makes its own SyntaxChecker for the syntax-only passes.
+// is built with ASTBuilder into a parsed root (ParsedRootSwift.swift), or with ASTBuilderAdapter into C++ nodes for
+// the one reader that still walks them (modes.buildsCxxNodes); the grammar makes its own SyntaxChecker for the
+// syntax-only passes.
 
 // `input` is the provider's characters, which the caller's `SourceCode` keeps alive for the whole call and nothing writes.
 // `facade` is the `JSParseState` on the stack of JSC::parseWithSwift; the C++ it reaches runs no script and never calls
@@ -62,28 +64,85 @@ private func parseSource<Unit: LexerCharacter>(
     let parsingContext: ParsingContext = modes.isFunctionConstructor ? .functionConstructor : .normal
     let parametersEndPosition = Optional(fromCxx: modes.functionConstructorParametersEndPosition).map { Int($0) }
 
-    var context = ASTBuilderAdapter()
-    var result = parser.parseInner(&context, modes.calleeName, parsingContext, parametersEndPosition, &facade)
+    if modes.buildsCxxNodes {
+        var context = ASTBuilderAdapter()
+        let inner = parser.parseInner(&context, modes.calleeName, parsingContext, parametersEndPosition, &facade)
+        var result = parser.finishParse(inner.result, startLocation, &facade)
+        result.sourceElements = inner.sourceElements
+        result.parameters = inner.parameters
+        return result
+    }
 
-    // The lexer's message wins over the parser's.
-    if parser.lexer.sawError {
-        parser.lexer.appendErrorMessage(&facade)
-    } else if result.outcome != .Succeeded {
-        parser.flushErrorMessage(&facade)
-    }
-    parser.lexer.clear()
-    result.startLocation = startLocation
-    result.endOffset = UInt32(truncatingIfNeeded: parser.lexer.currentOffset)
-    result.tokenType = parser.token.type
-    result.tokenStartPosition = parser.tokenStartPosition
-    result.tokenEndPosition = parser.tokenEndPosition
-    if let extent = parser.lexer.sourceURLDirective {
-        result.sourceURLDirective = .init(extent)
-    }
-    if let extent = parser.lexer.sourceMappingURLDirective {
-        result.sourceMappingURLDirective = .init(extent)
+    var context = ASTBuilder()
+    let inner = parser.parseInner(&context, modes.calleeName, parsingContext, parametersEndPosition, &facade)
+    var result = parser.finishParse(inner.result, startLocation, &facade)
+    if result.outcome == .Succeeded {
+        var endLocation = JSC.JSTokenLocation()
+        endLocation.startOffset = result.endOffset
+        var sourceElements: SourceElementsID?
+        if case .sourceElements(let id) = inner.sourceElements {
+            sourceElements = id
+        }
+        var parameters: Int?
+        if case .parameters(let index) = inner.parameters {
+            parameters = index
+        }
+        let description = ParsedRootDescription(
+            kind: modes.rootKind,
+            startLocation: startLocation,
+            endLocation: endLocation,
+            source: JSC.JSParseExtent(start: modes.startOffset, length: modes.endOffset &- modes.startOffset),
+            sourceElements: sourceElements,
+            parameters: parameters,
+            calleeName: modes.calleeName,
+            functionMode: modes.functionMode,
+            rootScope: result.rootScope,
+            features: result.features,
+            lexicallyScopedFeatures: result.lexicallyScopedFeatures,
+            innerArrowFunctionFeatures: result.innerArrowFunctionFeatures,
+            usedPrivateNameCount: result.usedPrivateNameCount
+        )
+        context.makeParsedRoot(&facade, description, into: &result)
     }
     return result
+}
+
+/// What parseInner makes: the result the caller reads and the root's two nodes, which the caller turns into what its
+/// builder's root holds.
+struct InnerParseResult<Builder: TreeBuilder & ~Copyable> {
+    var result = JSC.JSParseResult()
+    var sourceElements = Builder.Node.null
+    var parameters = Builder.Node.null
+}
+
+extension Parser {
+    /// The end of a parse, either builder: the error message and the lexer's position.
+    fileprivate mutating func finishParse(
+        _ innerResult: JSC.JSParseResult,
+        _ startLocation: JSC.JSTokenLocation,
+        _ facade: inout JSC.JSParseFacade
+    ) -> JSC.JSParseResult {
+        var result = innerResult
+        // The lexer's message wins over the parser's.
+        if lexer.sawError {
+            lexer.appendErrorMessage(&facade)
+        } else if result.outcome != .Succeeded {
+            flushErrorMessage(&facade)
+        }
+        lexer.clear()
+        result.startLocation = startLocation
+        result.endOffset = UInt32(truncatingIfNeeded: lexer.currentOffset)
+        result.tokenType = token.type
+        result.tokenStartPosition = tokenStartPosition
+        result.tokenEndPosition = tokenEndPosition
+        if let extent = lexer.sourceURLDirective {
+            result.sourceURLDirective = .init(extent)
+        }
+        if let extent = lexer.sourceMappingURLDirective {
+            result.sourceMappingURLDirective = .init(extent)
+        }
+        return result
+    }
 }
 
 extension Parser {
@@ -96,7 +155,7 @@ extension Parser {
         _ parsingContext: ParsingContext,
         _ functionConstructorParametersEndPosition: Int?,
         _ facade: inout JSC.JSParseFacade
-    ) -> JSC.JSParseResult where B.Node == JSC.JSParseNode {
+    ) -> InnerParseResult<B> {
         let parseMode = self.parseMode
         let root = topScope
         scopes[root].setIsLexicalScope()
@@ -232,24 +291,26 @@ extension Parser {
             features |= JSC.AwaitFeature
         }
 
+        var inner = InnerParseResult<B>()
+        inner.sourceElements = sourceElements
+        inner.parameters = parameters
         var result = JSC.JSParseResult()
         result.outcome = .Succeeded
-        result.sourceElements = sourceElements
-        result.parameters = parameters
         result.rootScope = scopes[root].storage
         result.features = features
         result.innerArrowFunctionFeatures = scopes[root].innerArrowFunctionFeatures.rawValue
         result.lexicallyScopedFeatures = scopes[root].lexicallyScopedFeatures.rawValue
         result.usedPrivateNameCount = usedPrivateNameCount
-        return result
+        inner.result = result
+        return inner
     }
 
-    private mutating func failedParseInner(_ defaultMessage: ErrorMessage?) -> JSC.JSParseResult {
+    private mutating func failedParseInner<B: TreeBuilder & ~Copyable>(_ defaultMessage: ErrorMessage?) -> InnerParseResult<B> {
         if !hasError {
             setErrorMessage(defaultMessage ?? "Parser error")
         }
-        var result = JSC.JSParseResult()
-        result.outcome = hasStackOverflow ? .StackOverflow : .SyntaxError
-        return result
+        var inner = InnerParseResult<B>()
+        inner.result.outcome = hasStackOverflow ? .StackOverflow : .SyntaxError
+        return inner
     }
 }

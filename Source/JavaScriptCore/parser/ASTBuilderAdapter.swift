@@ -1707,6 +1707,27 @@ struct ASTBuilderAdapter: TreeBuilder {
     ) {
         facade.propagateArgumentsUse()
     }
+    mutating func isCallOrApplyDotAccessor(_ facade: inout JSC.JSParseFacade, _ expression: Node) -> Bool {
+        facade.isCallOrApplyDotAccessor(expression)
+    }
+    mutating func setClassElementsHasPrivateAccessors(
+        _ facade: inout JSC.JSParseFacade,
+        _ classElements: Node,
+        _ hasPrivateAccessors: Bool
+    ) {
+        facade.setClassElementsHasPrivateAccessors(classElements, hasPrivateAccessors)
+    }
+    mutating func appendFunctionDeclaration(
+        _ facade: inout JSC.JSParseFacade,
+        _ body: Node,
+        to scope: JSC.JSParseScope,
+        isSloppyModeHoistingCandidate: Bool
+    ) {
+        facade.appendFunction(scope, body)
+        if isSloppyModeHoistingCandidate {
+            facade.addSloppyModeFunctionHoistingCandidate(scope, body, false)
+        }
+    }
     @inline(always)
     mutating func hasArgumentsFeature(
         _ facade: inout JSC.JSParseFacade

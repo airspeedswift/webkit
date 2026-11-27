@@ -535,20 +535,6 @@ struct Scope: ~Copyable {
         _ = facade.nameSetAdd(storage, .VariablesBeingHoisted, ident)
     }
 
-    func addSloppyModeFunctionHoistingCandidate(
-        _ metadata: JSC.JSParseNode,
-        needsDuplicateDeclarationCheck: Bool,
-        _ facade: inout JSC.JSParseFacade
-    ) {
-        assert(!metadata.isNull)
-        assert(!strictMode)
-        facade.addSloppyModeFunctionHoistingCandidate(storage, metadata, needsDuplicateDeclarationCheck)
-    }
-
-    func appendFunction(_ metadata: JSC.JSParseNode, _ facade: inout JSC.JSParseFacade) {
-        assert(!metadata.isNull)
-        facade.appendFunction(storage, metadata)
-    }
 
     mutating func declareLexicalVariable(
         _ ident: JSC.JSParseIdentifier,

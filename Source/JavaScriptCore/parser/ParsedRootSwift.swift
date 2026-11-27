@@ -60,6 +60,20 @@ final class ParsedRootSwift: Sendable {
             return nil
         }
     }
+
+    /// The function metadata of a program that is one function declaration: the reads
+    /// `ProgramNode::singleStatement()` serves the Function constructor with (CodeCache.cpp).
+    fileprivate static func singleFunctionDeclaration(
+        _ arena: borrowing ASTArena,
+        _ scope: ScopeNode
+    ) -> FunctionMetadataHandle? {
+        guard let statement = arena.singleStatement(of: scope),
+            case .functionDeclaration(let function) = arena[statement].kind
+        else {
+            return nil
+        }
+        return function
+    }
 }
 
 // MARK: The table of roots
@@ -115,14 +129,6 @@ func jscReleaseParsedRoot(_ index: UInt32) {
 
 // MARK: Making the root
 
-/// What a parse hands to the C++ `ParsedRoot`: its handle, the values its readers read and, for BuiltinExecutables, the
-/// function metadata of `singleFunctionExpression()` (0 for none).
-struct JSParsedRootResult {
-    var handle = JSC.ParsedRootHandle()
-    var info = JSC.ParsedRootInfo()
-    var singleFunctionExpression: UInt32 = 0
-}
-
 /// What the parse knows of the root when it ends.
 struct ParsedRootDescription {
     var kind: JSC.JSParseRootKind
@@ -143,11 +149,14 @@ struct ParsedRootDescription {
 
 extension ASTBuilder {
     /// The end of a successful parse: moves the root scope's environments to the parsed root's storage, makes the
-    /// root's scope node and takes the arena, which the builder gives up.
+    /// root's scope node and takes the arena, which the builder gives up. What the C++ `ParsedRoot` is made from goes
+    /// in `result`: the handle, the values its readers read and the function metadata of a program that is one
+    /// function expression or declaration (BuiltinExecutables, the Function constructor).
     consuming func makeParsedRoot(
         _ facade: inout JSC.JSParseFacade,
-        _ description: ParsedRootDescription
-    ) -> JSParsedRootResult {
+        _ description: ParsedRootDescription,
+        into result: inout JSC.JSParseResult
+    ) {
         let rootScope = facade.adoptRootScope(description.rootScope)
         var builder = self
         let functionStack = builder.adoptRootFunctionStack(&facade, count: rootScope.functionCount)
@@ -184,16 +193,19 @@ extension ASTBuilder {
         scope.header.endOffset = Int32(bitPattern: description.endLocation.startOffset)
         scope.header.startOffset = Int32(bitPattern: description.endLocation.startOffset)
 
-        var result = JSParsedRootResult()
-        result.info.features = scope.features
-        result.info.lexicallyScopedFeatures = scope.lexicallyScopedFeatures
-        result.info.hasCapturedVariables = facade.environmentHasCapturedVariables(rootScope.varDeclarations)
-        result.info.usedPrivateNameCount = scope.usedPrivateNameCount
+        result.rootInfo.features = scope.features
+        result.rootInfo.lexicallyScopedFeatures = scope.lexicallyScopedFeatures
+        result.rootInfo.hasCapturedVariables = facade.environmentHasCapturedVariables(rootScope.varDeclarations)
+        result.rootInfo.usedPrivateNameCount = scope.usedPrivateNameCount
         let arena = builder.takeArena()
-        result.singleFunctionExpression = ParsedRootSwift.singleFunctionExpression(arena, scope)?.index ?? 0
+        if let function = ParsedRootSwift.singleFunctionExpression(arena, scope) {
+            result.singleFunctionExpression = .init(function.index)
+        }
+        if let function = ParsedRootSwift.singleFunctionDeclaration(arena, scope) {
+            result.singleFunctionDeclaration = .init(function.index)
+        }
         let root = ParsedRootSwift(arena: arena, scope: scope)
-        result.handle = ParsedRootSwift.install(root)
-        return result
+        result.rootHandle = ParsedRootSwift.install(root)
     }
 
     /// The root scope's function declarations, as the facade's table has them: the parsed root's storage takes the

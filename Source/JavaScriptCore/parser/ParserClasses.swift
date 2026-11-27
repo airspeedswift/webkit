@@ -504,8 +504,12 @@ extension Parser {
         }
 
         if B.createsAST {
-            if !classElements.isNull, let node = classElements.parseNode {
-                facade.setClassElementsHasPrivateAccessors(node, declaresPrivateAccessor || declaresStaticPrivateAccessor)
+            if !classElements.isNull {
+                context.setClassElementsHasPrivateAccessors(
+                    &facade,
+                    classElements,
+                    declaresPrivateAccessor || declaresStaticPrivateAccessor
+                )
             }
         }
 

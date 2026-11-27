@@ -84,9 +84,7 @@ bool checkModuleSyntax(JSGlobalObject* globalObject, const SourceCode& source, P
     VM& vm = globalObject->vm();
     JSLockHolder lock(vm);
     RELEASE_ASSERT(vm.atomStringTable() == Thread::currentSingleton().atomStringTable());
-    std::unique_ptr<ModuleProgramNode> moduleProgramNode = parseRootNode<ModuleProgramNode>(
-        vm, source, ImplementationVisibility::Public, JSParserBuiltinMode::NotBuiltin,
-        StrictModeLexicallyScopedFeature, JSParserScriptMode::Module, SourceParseMode::ModuleAnalyzeMode, error);
+    std::unique_ptr<ModuleProgramNode> moduleProgramNode = parseModuleForAnalysis(vm, source, error);
     if (!moduleProgramNode)
         return false;
 

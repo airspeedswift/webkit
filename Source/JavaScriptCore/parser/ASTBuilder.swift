@@ -51,7 +51,6 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
         var isNull: Bool {
             if case .none = self { true } else { false }
         }
-        var parseNode: JSC.JSParseNode? { nil }
 
         var expression: ExprID? {
             if case .expression(let id) = self { id } else { nil }
@@ -146,6 +145,42 @@ extension ASTBuilder {
 
     mutating func features(_ facade: inout JSC.JSParseFacade) -> Int32 { Int32(codeFeatures) }
     mutating func propagateArgumentsUse(_ facade: inout JSC.JSParseFacade) { usesArguments() }
+
+    mutating func isCallOrApplyDotAccessor(_ facade: inout JSC.JSParseFacade, _ expression: Node) -> Bool {
+        guard let id = expression.expression, case .dotAccessor(let dot) = arena[id].kind else {
+            return false
+        }
+        return isWellKnown(&facade, dot.identifier, .callPublicName) || isWellKnown(&facade, dot.identifier, .applyPublicName)
+    }
+
+    mutating func setClassElementsHasPrivateAccessors(
+        _ facade: inout JSC.JSParseFacade,
+        _ classElements: Node,
+        _ hasPrivateAccessors: Bool
+    ) {
+        guard let id = classElements.expression else {
+            preconditionFailure("class elements are a property list")
+        }
+        arena.modify(id) { expression in
+            guard case .propertyList(var list) = expression.kind else {
+                preconditionFailure("class elements are a property list")
+            }
+            list.setHasPrivateAccessors(hasPrivateAccessors)
+            expression.kind = .propertyList(list)
+        }
+    }
+
+    mutating func appendFunctionDeclaration(
+        _ facade: inout JSC.JSParseFacade,
+        _ body: Node,
+        to scope: JSC.JSParseScope,
+        isSloppyModeHoistingCandidate: Bool
+    ) {
+        guard case .functionMetadata(let metadata) = body else {
+            preconditionFailure("a function declaration's body is its metadata")
+        }
+        facade.appendRootFunctionMetadata(scope, metadata.index, isSloppyModeHoistingCandidate)
+    }
     mutating func hasArgumentsFeature(_ facade: inout JSC.JSParseFacade) -> Bool {
         codeFeatures & JSC.ArgumentsFeature != 0
     }

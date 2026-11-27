@@ -1114,21 +1114,18 @@ extension Parser {
         }
 
         let result = context.createFuncDeclStatement(&facade, location, functionInfo)
-        if B.createsAST, let metadata = functionInfo.body.parseNode {
-            scopes[functionDeclaration.scope.index].appendFunction(metadata, &facade)
+        if B.createsAST {
+            // Functions declared inside a function inside a nested block scope in sloppy mode are subject to this
+            // rule defined inside Annex B.3.2 in the ECMA-262 spec: the function is created as a local block scoped
+            // variable, and assigned to a "var" variable when the block is evaluated, only if declaring such a "var"
+            // would not be a syntax error and there is no parameter with the same name.
             let isSloppyModeHoistingCandidate = statementDepth != 1 && !strictMode && parseMode == .NormalFunctionMode
-            if isSloppyModeHoistingCandidate {
-                // Functions declared inside a function inside a nested block scope in sloppy mode are subject to this
-                // rule defined inside Annex B.3.2 in the ECMA-262 spec: the function is created as a local block scoped
-                // variable, and assigned to a "var" variable when the block is evaluated, only if declaring such a "var"
-                // would not be a syntax error and there is no parameter with the same name.
-                scopes[functionDeclaration.scope.index]
-                    .addSloppyModeFunctionHoistingCandidate(
-                        metadata,
-                        needsDuplicateDeclarationCheck: false,
-                        &facade
-                    )
-            }
+            context.appendFunctionDeclaration(
+                &facade,
+                functionInfo.body,
+                to: scopes[functionDeclaration.scope.index].storage,
+                isSloppyModeHoistingCandidate: isSloppyModeHoistingCandidate
+            )
         }
         return result
     }
@@ -1206,8 +1203,13 @@ extension Parser {
         }
 
         let result = context.createFuncDeclStatement(&facade, location, functionInfo)
-        if B.createsAST, let metadata = functionInfo.body.parseNode {
-            scopes[functionDeclaration.scope.index].appendFunction(metadata, &facade)
+        if B.createsAST {
+            context.appendFunctionDeclaration(
+                &facade,
+                functionInfo.body,
+                to: scopes[functionDeclaration.scope.index].storage,
+                isSloppyModeHoistingCandidate: false
+            )
         }
         return result
     }

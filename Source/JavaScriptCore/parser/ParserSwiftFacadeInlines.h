@@ -469,6 +469,17 @@ public:
     ALWAYS_INLINE uint32_t functionStackCount(JSParseFunctionStack stack) { return state().functionStack(stack).size(); }
     ALWAYS_INLINE uint32_t adoptFunctionStackEntry(JSParseFunctionStack stack, uint32_t index) { auto& s = state(); return s.rootStorage().addFunctionMetadata(*s.functionStack(stack)[index]); }
     JSParseRootScope adoptRootScope(JSParseScope scope) { return state().adoptRootScope(scope); }
+    // A Swift tree's function declaration (ASTBuilder.appendFunctionDeclaration): appendFunction and, for a sloppy mode
+    // hoisting candidate, addSloppyModeFunctionHoistingCandidate with no duplicate declaration check.
+    ALWAYS_INLINE void appendRootFunctionMetadata(JSParseScope scope, uint32_t metadata, bool isSloppyModeHoistingCandidate)
+    {
+        auto& s = state();
+        auto& node = s.rootFunctionMetadata(metadata);
+        auto& storage = s.mutableScope(scope);
+        storage.functionDeclarations.append(&node);
+        if (isSloppyModeHoistingCandidate)
+            storage.sloppyModeFunctionHoistingCandidates.add(&node, false);
+    }
     ALWAYS_INLINE uint32_t adoptRootFunction(uint32_t index) { auto& s = state(); return s.rootStorage().addFunctionMetadata(*s.rootFunction(index)); }
     ALWAYS_INLINE uint32_t addModuleScopeData() { auto& s = state(); return s.rootStorage().addModuleScopeData(s.takeModuleScopeData()); }
     ALWAYS_INLINE JSParseNode createArrowFunctionExpr(const JSTokenLocation& location, const JSParseFunctionInfo& functionInfo) { auto& s = state(); return s.add(s.builder().createArrowFunctionExpr(location, s.functionInfo(functionInfo))); }
@@ -831,6 +842,13 @@ public:
             m_rootStorage->addEnvironment({ }); // Index 0: the null handle's empty environment.
         }
         return *m_rootStorage;
+    }
+    // A Swift tree's parse gives the state the storage whose arena it was made with.
+    void adoptRootStorage(std::unique_ptr<ParsedRootStorage> storage)
+    {
+        RELEASE_ASSERT(!m_rootStorage && storage);
+        m_rootStorage = WTF::move(storage);
+        m_rootStorage->addEnvironment({ }); // Index 0: the null handle's empty environment.
     }
     std::unique_ptr<ParsedRootStorage> takeRootStorage()
     {

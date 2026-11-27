@@ -102,6 +102,7 @@ struct JSParseModes {
     EvalContextType evalContextType { EvalContextType::None };
     ImplementationVisibility implementationVisibility { ImplementationVisibility::Public };
     bool isFunctionConstructor { false }; // parseFunctionForFunctionConstructor.
+    bool buildsCxxNodes { false }; // parseModuleForAnalysis: C++ nodes for ModuleAnalyzer, which still walks them.
     bool isInsideOrdinaryFunction { false };
     bool hasParentScopePrivateNames { false };
     // Options.
@@ -120,6 +121,19 @@ struct JSParseExtent {
 // How a parse ended.
 enum class JSParseOutcome : uint8_t { Succeeded, SyntaxError, StackOverflow };
 
+// The Swift parser's tree for one parse: an index into the Swift table of arenas (ParsedRootSwift.swift). 0 is no tree.
+struct ParsedRootHandle {
+    uint32_t index { 0 };
+};
+
+// What the readers read of a root, filled in from the parse's result, so that no read crosses into Swift.
+struct ParsedRootInfo {
+    CodeFeatures features { NoFeatures };
+    LexicallyScopedFeatures lexicallyScopedFeatures { NoLexicallyScopedFeatures };
+    bool hasCapturedVariables { false };
+    unsigned usedPrivateNameCount { 0 };
+};
+
 // What the Swift returns. On failure parseWithSwift makes the ParserError from the token fields and the facade's message.
 struct JSParseResult {
     JSParseOutcome outcome { JSParseOutcome::SyntaxError };
@@ -137,6 +151,12 @@ struct JSParseResult {
     JSTextPosition tokenEndPosition;
     std::optional<JSParseExtent> sourceURLDirective;
     std::optional<JSParseExtent> sourceMappingURLDirective;
+    // A Swift tree's parse (not buildsCxxNodes): the parsed root's handle, what its readers read, and the function
+    // metadata (ParsedRootStorage indices) of a program that is one function expression or one function declaration.
+    ParsedRootHandle rootHandle;
+    ParsedRootInfo rootInfo;
+    std::optional<uint32_t> singleFunctionExpression;
+    std::optional<uint32_t> singleFunctionDeclaration;
 };
 
 // ParserFunctionInfo<ASTBuilder> and ParserClassInfo<ASTBuilder>, with handles for the pointers.
