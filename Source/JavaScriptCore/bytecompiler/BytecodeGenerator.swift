@@ -1452,19 +1452,22 @@ struct BytecodeGenerator: ~Copyable {
     }
 
     func shouldGetArgumentsDotLengthFast(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
+        // The tests that read only the generator's own state come first, so the common case (a program body, or a
+        // function that needs its arguments object) fetches no identifier.
+        guard isFunctionNode,
+            !needsArguments,
+            !hasShadowsArgumentsCodeFeature,
+            !JSC.isArrowFunctionParseMode(parseMode),
+            !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode)
+        else { return false }
         let argumentsKey = key(of: context.commonIdentifier(.Arguments)).rawValue
         let lengthKey = key(of: context.commonIdentifier(.Length)).rawValue
-        return isFunctionNode
-            && !needsArguments
-            && !hasShadowsArgumentsCodeFeature
-            && arena.isArgumentsLengthAccess(
-                node,
-                argumentsKey: argumentsKey,
-                lengthKey: lengthKey,
-                identifierKey: { key(of: identifier($0, in: &context)).rawValue }
-            )
-            && !JSC.isArrowFunctionParseMode(parseMode)
-            && !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode)
+        return arena.isArgumentsLengthAccess(
+            node,
+            argumentsKey: argumentsKey,
+            lengthKey: lengthKey,
+            identifierKey: { key(of: identifier($0, in: &context)).rawValue }
+        )
     }
 
     // MARK: Equality, unary and binary ops
