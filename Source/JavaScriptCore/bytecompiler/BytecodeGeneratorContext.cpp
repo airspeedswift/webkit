@@ -50,6 +50,7 @@
 #include "JSDisposableStack.h"
 #include "JSGenerator.h"
 #include "JSIteratorHelper.h"
+#include "JSPropertyNameEnumerator.h"
 #include "JSCInlines.h"
 #include "JSTemplateObjectDescriptor.h"
 #include "JSWrapForValidIterator.h"
@@ -81,6 +82,8 @@ static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Frame) == static_cast
 static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ThrowMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode));
 static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ReturnMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ReturnMode));
 static_assert(!static_cast<int32_t>(JSGenGeneratorResumeMode::NormalMode) && !static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode));
+static_assert(static_cast<int32_t>(JSGenGeneratorState::Init) == static_cast<int32_t>(JSGenerator::State::Init));
+static_assert(static_cast<int32_t>(JSGenGeneratorState::Executing) == static_cast<int32_t>(JSGenerator::State::Executing));
 static_assert(static_cast<int32_t>(JSGenAsyncGeneratorSuspendReason::Await) == static_cast<int32_t>(JSAsyncGenerator::AsyncGeneratorSuspendReason::Await));
 static_assert(static_cast<int32_t>(JSGenAsyncGeneratorSuspendReason::Yield) == static_cast<int32_t>(JSAsyncGenerator::AsyncGeneratorSuspendReason::Yield));
 static_assert(static_cast<int32_t>(JSGenAsyncGeneratorSuspendReason::YieldNoAwait) == static_cast<int32_t>(JSAsyncGenerator::AsyncGeneratorSuspendReason::YieldNoAwait));
@@ -287,6 +290,8 @@ Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier iden
         return names.builtinNames().applyPublicName();
     case JSGenCommonIdentifier::Prototype:
         return names.prototype;
+    case JSGenCommonIdentifier::Constructor:
+        return names.constructor;
     }
     RELEASE_ASSERT_NOT_REACHED();
 }
@@ -576,6 +581,45 @@ JSGenFunctionMetadataTraits BytecodeGeneratorContext::functionMetadataTraits(uin
     return { metadata.parseMode(), metadata.constructorKind(), metadata.privateBrandRequirement(), metadata.isConstructorAndNeedsClassFieldInitializer(), metadata.isSloppyModeHoistedFunction() };
 }
 
+unsigned BytecodeGeneratorContext::environmentUsingDeclarationCount(uint32_t environment) { return state().m_root.environment(environment).usingDeclarationCount(); }
+bool BytecodeGeneratorContext::environmentHasUsingDeclaration(uint32_t environment) { return state().m_root.environment(environment).hasUsingDeclaration(); }
+bool BytecodeGeneratorContext::environmentHasAwaitUsingDeclaration(uint32_t environment) { return state().m_root.environment(environment).hasAwaitUsingDeclaration(); }
+bool BytecodeGeneratorContext::environmentHasPrivateNames(uint32_t environment) { return state().m_root.environment(environment).privateNamesSize(); }
+bool BytecodeGeneratorContext::environmentHasInstancePrivateMethodOrAccessor(uint32_t environment) { return state().m_root.environment(environment).hasInstancePrivateMethodOrAccessor(); }
+bool BytecodeGeneratorContext::environmentHasStaticPrivateMethodOrAccessor(uint32_t environment) { return state().m_root.environment(environment).hasStaticPrivateMethodOrAccessor(); }
+
+JSGenPrivateNames BytecodeGeneratorContext::environmentPrivateNames(uint32_t environment)
+{
+    auto& s = state();
+    auto* privateEnvironment = s.m_root.environment(environment).privateNameEnvironment();
+    if (!privateEnvironment)
+        return { 0 };
+    s.m_privateNames.append(makeUnique<PrivateNameEnvironment>(*privateEnvironment));
+    return { static_cast<uint32_t>(s.m_privateNames.size() - 1) };
+}
+
+void BytecodeGeneratorContext::setFunctionMetadataEcmaName(uint32_t functionMetadata, const Identifier& name) { state().m_root.functionMetadata(functionMetadata).setEcmaName(name); }
+
+// A class's source: the extent's last character is its closing brace, as the parser's subExpression takes it.
+static SourceCode bytecodeGeneratorClassSource(const SourceCode& source, JSParseExtent classSource)
+{
+    RELEASE_ASSERT(classSource.length <= std::numeric_limits<unsigned>::max() - classSource.start);
+    unsigned closeBrace = classSource.start + classSource.length;
+    RELEASE_ASSERT(closeBrace < source.provider()->source().length());
+    return source.subExpression(classSource.start, closeBrace);
+}
+
+void BytecodeGeneratorContext::setFunctionMetadataClassSource(uint32_t functionMetadata, JSParseExtent classSource)
+{
+    auto& s = state();
+    s.m_root.functionMetadata(functionMetadata).setClassSource(bytecodeGeneratorClassSource(s.m_source, classSource));
+}
+
+void BytecodeGeneratorContext::setFunctionMetadataNeedsClassFieldInitializer(uint32_t functionMetadata, bool value) { state().m_root.functionMetadata(functionMetadata).setNeedsClassFieldInitializer(value); }
+void BytecodeGeneratorContext::setFunctionMetadataPrivateBrandRequirement(uint32_t functionMetadata, PrivateBrandRequirement requirement) { state().m_root.functionMetadata(functionMetadata).setPrivateBrandRequirement(requirement); }
+SuperBinding BytecodeGeneratorContext::functionMetadataSuperBinding(uint32_t functionMetadata) { return state().m_root.functionMetadata(functionMetadata).superBinding(); }
+uint32_t BytecodeGeneratorContext::propertyNameEnumeratorInitMode() { return JSPropertyNameEnumerator::InitMode; }
+
 void BytecodeGeneratorContext::markIsNestedLexicalScope(JSGenSymbolTable table) { state().symbolTable(table).markIsNestedLexicalScope(); }
 
 bool BytecodeGeneratorContext::tdzLinkChainContains(JSGenTDZLink link, const Identifier& identifier)
@@ -660,13 +704,9 @@ Identifier BytecodeGeneratorContext::functionMetadataEcmaName(uint32_t functionM
 JSGenFunctionExecutable BytecodeGeneratorContext::createDefaultConstructor(ConstructorKind constructorKind, const Identifier& name, const Identifier& ecmaName, JSParseExtent classSource, NeedsClassFieldInitializer needsClassFieldInitializer, PrivateBrandRequirement privateBrandRequirement)
 {
     auto& s = state();
-    // The extent's last character is the class's closing brace, as the parser's subExpression takes it.
-    RELEASE_ASSERT(classSource.length <= std::numeric_limits<unsigned>::max() - classSource.start);
-    unsigned closeBrace = classSource.start + classSource.length;
-    RELEASE_ASSERT(closeBrace < s.m_source.provider()->source().length());
     UnlinkedFunctionExecutable* executable = s.vm().builtinExecutables()->createDefaultConstructor(constructorKind, name, needsClassFieldInitializer, privateBrandRequirement);
     executable->setEcmaName(ecmaName);
-    executable->setClassSource(s.m_source.subExpression(classSource.start, closeBrace));
+    executable->setClassSource(bytecodeGeneratorClassSource(s.m_source, classSource));
     s.m_functions.append(executable);
     return { static_cast<uint32_t>(s.m_functions.size() - 1) };
 }

@@ -227,7 +227,7 @@ extension BytecodeGenerator {
                 local,
                 variable,
                 startDivot: position,
-                endDivot: advanced(position, by: ident.length()),
+                endDivot: advanced(position, by: UInt32(ident.length())),
                 in: &context
             )
         } else {
@@ -247,7 +247,7 @@ extension BytecodeGenerator {
                 value,
                 variable,
                 startDivot: position,
-                endDivot: advanced(position, by: ident.length()),
+                endDivot: advanced(position, by: UInt32(ident.length())),
                 in: &context
             )
         }
@@ -271,7 +271,7 @@ extension BytecodeGenerator {
                 local,
                 variable,
                 startDivot: position,
-                endDivot: advanced(position, by: ident.length()),
+                endDivot: advanced(position, by: UInt32(ident.length())),
                 in: &context
             )
         } else {
@@ -293,7 +293,7 @@ extension BytecodeGenerator {
                 value,
                 variable,
                 startDivot: position,
-                endDivot: advanced(position, by: ident.length()),
+                endDivot: advanced(position, by: UInt32(ident.length())),
                 in: &context
             )
         }
@@ -646,7 +646,7 @@ extension BytecodeGenerator {
                 propertyName,
                 variable,
                 startDivot: lexprPosition,
-                endDivot: generator.advanced(lexprPosition, by: ident.length()),
+                endDivot: generator.advanced(lexprPosition, by: UInt32(ident.length())),
                 in: &context
             )
         }
@@ -664,7 +664,7 @@ extension BytecodeGenerator {
             defer { registers.deref(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitPutProperty(assignNode, base: base, value: propertyName, in: &context)
+            emitPutProperty(assignNode, at: data.divot, base: base, value: propertyName, in: &context)
             emitProfileType(propertyName, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         case .bracketAccessor(let assignNode):
@@ -688,13 +688,13 @@ extension BytecodeGenerator {
 
         case .destructuringAssignment(let assignNode):
             guard case .binding(let simpleBinding) = arena[assignNode.bindings].kind else {
-                emitBindValue(assignNode.bindings, propertyName, in: &context)
+                bindValue(assignNode.bindings, propertyName, in: &context)
                 return
             }
 
             let variable = variable(identifier(simpleBinding.boundProperty, in: &context), in: &context)
             guard let local = variable.local, !variable.isSpecial else {
-                emitBindValue(assignNode.bindings, propertyName, in: &context)
+                bindValue(assignNode.bindings, propertyName, in: &context)
                 return
             }
             _ = move(local, propertyName, in: &context)
@@ -916,7 +916,7 @@ extension BytecodeGenerator {
                 value,
                 variable,
                 startDivot: position,
-                endDivot: advanced(position, by: ident.length()),
+                endDivot: advanced(position, by: UInt32(ident.length())),
                 in: &context
             )
             if isUsingDeclaration {
@@ -934,7 +934,7 @@ extension BytecodeGenerator {
             defer { registers.deref(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitPutProperty(assignNode, base: base, value: value, in: &context)
+            emitPutProperty(assignNode, at: data.divot, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         case .bracketAccessor(let assignNode):
@@ -956,7 +956,7 @@ extension BytecodeGenerator {
             emitProfileType(value, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         case .destructuringAssignment(let assignNode):
-            emitBindValue(assignNode.bindings, value, in: &context)
+            bindValue(assignNode.bindings, value, in: &context)
 
         default:
             preconditionFailure("the left side of a for-of is a reference")
@@ -1159,8 +1159,8 @@ extension BytecodeGenerator {
             switch arena[clauseExpression].kind {
             case .number(let number):
                 let value = number.value
-                let intVal = JSC.truncateDoubleToInt32(value)
-                if typeForTable.rawValue & ~SwitchKind.number.rawValue != 0 || Double(intVal) != value {
+                // truncateDoubleToInt32 and a compare back: -0 is 0, NaN and out-of-range values are not int32.
+                guard typeForTable.rawValue & ~SwitchKind.number.rawValue == 0, let intVal = Int32(exactly: value) else {
                     typeForTable = .neither
                     return
                 }
@@ -1175,7 +1175,7 @@ extension BytecodeGenerator {
                 let value = identifier(name, in: &context)
                 singleCharacterSwitch = singleCharacterSwitch && value.length() == 1
                 if singleCharacterSwitch {
-                    let intVal = Int32(value[0])
+                    let intVal = Int32(context.singleCharacter(value))
                     minNum = min(minNum, intVal)
                     maxNum = max(maxNum, intVal)
                 }
@@ -1483,7 +1483,7 @@ extension BytecodeGenerator {
                     arena[catchPattern].isBindingNode ? .catchScopeWithSimpleParameter : .catchScope,
                     in: &context
                 )
-                emitBindValue(catchPattern, thrownValueRegister, in: &context)
+                bindValue(catchPattern, thrownValueRegister, in: &context)
             }
 
             emitProfileControlFlow(arena[node.tryBlock].header.endOffset + 1, in: &context)
@@ -1638,7 +1638,7 @@ extension BytecodeGenerator {
         let function = moveLinkTimeConstant(nil, constant, in: &context)
         registers.ref(function)
         defer { registers.deref(function) }
-        var arguments = CallArguments(&self, nil, additionalArguments: argumentCount)
+        var arguments = CallArguments(&self, nil, additionalArguments: argumentCount, in: &context)
         setArguments(&self, &context, arguments)
         let result = newTemporary(in: &context)
         if ignoringResult {
@@ -2026,7 +2026,7 @@ extension BytecodeGenerator {
         registers.ref(nextResult)
         defer { registers.deref(nextResult) }
         do {
-            var nextArguments = CallArguments(&self, nil, additionalArguments: 5)
+            var nextArguments = CallArguments(&self, nil, additionalArguments: 5, in: &context)
             _ = move(nextArguments.thisRegister, generatorThis, in: &context)
             _ = move(nextArguments.argumentRegister(0), generator, in: &context)
             emitLoad(
@@ -2228,7 +2228,7 @@ extension BytecodeGenerator {
 
         if let assign = node.assign {
             emitNode(value, assign, in: &context)
-            shouldSetFunctionName = self.shouldSetFunctionName(assign)
+            shouldSetFunctionName = self.shouldSetFunctionName(assign, in: &context)
             if shouldSetFunctionName && node.type != .computedName {
                 emitSetFunctionName(value, ident, in: &context)
             }
@@ -2239,7 +2239,7 @@ extension BytecodeGenerator {
         switch node.type {
         case .name:
             withStrictMode { generator in
-                if let index = context.parseIndex(ident) {
+                if let index = Optional(fromCxx: context.parseIndex(ident)) {
                     let propertyName = generator.required(
                         generator.emitLoad(nil, JSC.BytecodeGeneratorContext.encodedNumber(index), in: &context)
                     )
@@ -2263,7 +2263,7 @@ extension BytecodeGenerator {
             emitExpressionInfo(
                 divot: position,
                 divotStart: position,
-                divotEnd: advanced(position, by: ident.length()),
+                divotEnd: advanced(position, by: UInt32(ident.length())),
                 in: &context
             )
             let privateName = emitLoadPrivateName(variable, in: &context)
@@ -2292,7 +2292,7 @@ extension BytecodeGenerator {
                 privateName,
                 variable,
                 startDivot: position,
-                endDivot: advanced(position, by: ident.length()),
+                endDivot: advanced(position, by: UInt32(ident.length())),
                 in: &context
             )
             withStrictMode { generator in
@@ -2541,7 +2541,7 @@ extension BytecodeGenerator {
             // https://bugs.webkit.org/show_bug.cgi?id=196867
             emitPutHomeObject(staticFieldInitializer, constructor, in: &context)
 
-            var arguments = CallArguments(&self, nil)
+            var arguments = CallArguments(&self, nil, in: &context)
             _ = move(arguments.thisRegister, constructor, in: &context)
             emitCallIgnoreResult(
                 newTemporary(in: &context),

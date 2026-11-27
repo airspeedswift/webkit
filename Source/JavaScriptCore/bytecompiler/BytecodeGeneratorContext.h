@@ -100,6 +100,8 @@ enum class JSGenInternalField : uint8_t {
 enum class JSGenGeneratorArgument : int32_t { ThisValue, Generator, State, Value, ResumeMode, Frame };
 enum class JSGenGeneratorResumeMode : int32_t { NormalMode, ReturnMode, ThrowMode };
 enum class JSGenAsyncGeneratorSuspendReason : int32_t { Await, Yield, YieldNoAwait };
+// The JSGenerator states the generator stores (JSGenerator::State).
+enum class JSGenGeneratorState : int32_t { Init = 0, Executing = -2 };
 
 // What a constant register's string is, for the generator's peepholes: JSString does not import.
 enum class JSGenConstantString : uint8_t { NotString, Empty, U, Undefined, Boolean, Number, String, Symbol, BigInt, Object, Function, Other };
@@ -111,7 +113,7 @@ enum class JSGenCommonIdentifier : uint8_t {
     Name, Arguments,
     EmptyIdentifier, IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword, ThrowKeyword, Next, Done, Value,
     Eval, HomeObjectPrivateName, GetPrivateName, SetPrivateName, CallPublicName, AssertPrivateName,
-    UnderscoreProto, HasOwnProperty, Construct, ApplyPublicName, Prototype,
+    UnderscoreProto, HasOwnProperty, Construct, ApplyPublicName, Prototype, Constructor,
 };
 
 // A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
@@ -293,6 +295,21 @@ public:
     std::optional<PrivateNameEntry> environmentPrivateNameFind(uint32_t environment, const Identifier&);
     Identifier functionMetadataName(uint32_t functionMetadata);
     JSGenFunctionMetadataTraits functionMetadataTraits(uint32_t functionMetadata);
+    // What the statements and class codegen (F1) asks of an environment, and writes to a class constructor's metadata.
+    unsigned environmentUsingDeclarationCount(uint32_t environment);
+    bool environmentHasUsingDeclaration(uint32_t environment);
+    bool environmentHasAwaitUsingDeclaration(uint32_t environment);
+    bool environmentHasPrivateNames(uint32_t environment);
+    bool environmentHasInstancePrivateMethodOrAccessor(uint32_t environment);
+    bool environmentHasStaticPrivateMethodOrAccessor(uint32_t environment);
+    // A copy of the environment's private names, as a handle (null when it has none).
+    JSGenPrivateNames environmentPrivateNames(uint32_t environment);
+    void setFunctionMetadataEcmaName(uint32_t functionMetadata, const Identifier&);
+    void setFunctionMetadataClassSource(uint32_t functionMetadata, JSParseExtent classSource);
+    void setFunctionMetadataNeedsClassFieldInitializer(uint32_t functionMetadata, bool);
+    void setFunctionMetadataPrivateBrandRequirement(uint32_t functionMetadata, PrivateBrandRequirement);
+    SuperBinding functionMetadataSuperBinding(uint32_t functionMetadata);
+    static uint32_t propertyNameEnumeratorInitMode();
     void markIsNestedLexicalScope(JSGenSymbolTable);
     bool tdzLinkChainContains(JSGenTDZLink, const Identifier&);
     void setScopeRegister(VirtualRegister);
