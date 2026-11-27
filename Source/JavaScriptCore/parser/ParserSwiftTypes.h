@@ -24,7 +24,7 @@
  */
 
 // The values the C++ entry points (Parser.h) and the Swift parser (parser/ParserEntry.swift) exchange: handles, the
-// modes of a parse, its result, and the small structs that cross with the ASTBuilder facade (ParserSwiftFacadeInlines.h).
+// modes of a parse, its result, and the small structs that cross with the facade (ParserSwiftFacadeInlines.h).
 // Everything here is trivially copyable. A handle is an index into a per-parse table of ParserSwiftFacadeInlines.h's
 // JSParseState; 0 is null, and every facade member checks a handle before it loads through it.
 
@@ -51,14 +51,11 @@ using JSParseFacade = JSParseFacadeBase<JSParseState>;
 using JSParseInput8 = std::span<const uint8_t>;
 using JSParseInput16 = std::span<const char16_t>;
 
-// A node the ASTBuilder made, an identifier of the arena or the VM, a scope's C++ containers, and containers taken
+// An identifier of the arena or the VM, a scope's C++ containers, and containers taken
 // out of a scope for a node. Each kind is its own struct so that one cannot be passed for another. A scope handle is
 // its depth on the stack of live scopes: the Swift parser's Scope holds it, and it is removed from the Swift stack when
 // the scope is popped (a read through a ScopeRef checks its generation; a read by index into the live scope stack is
 // bounds-checked).
-struct JSParseNode {
-    uint32_t index { 0 };
-};
 struct JSParseIdentifier {
     uint32_t index { 0 };
 };
@@ -183,29 +180,11 @@ struct JSParseResult {
     std::optional<uint32_t> singleFunctionDeclaration;
 };
 
-// ParserFunctionInfo<ASTBuilder> and ParserClassInfo<ASTBuilder>, with handles for the pointers.
-struct JSParseFunctionInfo {
-    JSParseIdentifier name;
-    JSParseNode body;
-    uint32_t parameterCount { 0 };
-    uint32_t functionLength { 0 };
-    uint32_t startOffset { 0 };
-    uint32_t endOffset { 0 };
-};
-
+// What a class produces: its name and source range.
 struct JSParseClassInfo {
     JSParseIdentifier className;
     uint32_t startOffset { 0 };
     uint32_t endOffset { 0 };
-};
-
-// ASTBuilder::BinaryOperand: an expression and its BinaryOpInfo.
-struct JSParseBinaryOperand {
-    JSParseNode expression;
-    JSTextPosition start;
-    JSTextPosition divot;
-    JSTextPosition end;
-    bool hasAssignment { false };
 };
 
 // The scalar fields of a SourceProviderCacheItem the parser reads back on a hit, and the ones it records for a body

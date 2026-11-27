@@ -30,11 +30,6 @@ protocol TreeHandle {
     var isNull: Bool { get }
 }
 
-extension JSC.JSParseNode: TreeHandle {
-    static var null: JSC.JSParseNode { JSC.JSParseNode() }
-    var isNull: Bool { index == 0 }
-}
-
 extension JSC.JSParseIdentifier {
     var isNull: Bool { index == 0 }
 }

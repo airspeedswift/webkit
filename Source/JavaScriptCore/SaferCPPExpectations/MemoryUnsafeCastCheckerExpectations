@@ -57,7 +57,6 @@ jit/JITStubRoutine.cpp
 jit/JITThunks.cpp
 llint/LLIntSlowPaths.cpp
 parser/ASTBuilder.h
-parser/NodesAnalyzeModule.cpp
 runtime/ArrayBufferView.cpp
 runtime/ArrayStorage.h
 runtime/Butterfly.h

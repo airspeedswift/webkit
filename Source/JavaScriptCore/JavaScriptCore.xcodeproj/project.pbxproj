@@ -1461,7 +1461,6 @@
 		866739D313BFDE710023D87C /* Uint16WithFraction.h in Headers */ = {isa = PBXBuildFile; fileRef = 866739D113BFDE710023D87C /* Uint16WithFraction.h */; };
 		86704B4312DB8A8100A9FE7B /* YarrSyntaxChecker.h in Headers */ = {isa = PBXBuildFile; fileRef = 86704B4112DB8A8100A9FE7B /* YarrSyntaxChecker.h */; };
 		28DA0B3D52BD4C209CD643E1 /* ParserEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ECFA3FB0C914F7DBEAFE62E /* ParserEntry.swift */; };
-		457934DC43574B998324D034 /* ASTBuilderAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 503C5C47E26C463985CB753D /* ASTBuilderAdapter.swift */; };
 		51A3624AE866401BB0C99DEA /* Lexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF8C2AA8747F4909BEADEE34 /* Lexer.swift */; };
 		2F60424B34654E31B89416CE /* LexerIdentifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF707F00EE5B47FFBD2584A6 /* LexerIdentifiers.swift */; };
 		4B5E7BAD62544C12892D7242 /* LexerNumbers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C5412F2F7B14B87B81858AA /* LexerNumbers.swift */; };
@@ -5294,7 +5293,6 @@
 		86704B4012DB8A8100A9FE7B /* YarrSyntaxChecker.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = YarrSyntaxChecker.cpp; path = yarr/YarrSyntaxChecker.cpp; sourceTree = "<group>"; };
 		86704B4112DB8A8100A9FE7B /* YarrSyntaxChecker.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = YarrSyntaxChecker.h; path = yarr/YarrSyntaxChecker.h; sourceTree = "<group>"; };
 		9ECFA3FB0C914F7DBEAFE62E /* ParserEntry.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParserEntry.swift; sourceTree = "<group>"; };
-		503C5C47E26C463985CB753D /* ASTBuilderAdapter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTBuilderAdapter.swift; sourceTree = "<group>"; };
 		CF8C2AA8747F4909BEADEE34 /* Lexer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Lexer.swift; sourceTree = "<group>"; };
 		EF707F00EE5B47FFBD2584A6 /* LexerIdentifiers.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LexerIdentifiers.swift; sourceTree = "<group>"; };
 		6C5412F2F7B14B87B81858AA /* LexerNumbers.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LexerNumbers.swift; sourceTree = "<group>"; };
@@ -6455,7 +6453,6 @@
 		E3952C152F1DDF5700F5BEE8 /* B3WasmStructNewValue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = B3WasmStructNewValue.cpp; path = b3/B3WasmStructNewValue.cpp; sourceTree = "<group>"; };
 		E3952C162F1DDF5700F5BEE8 /* B3WasmStructSetValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = B3WasmStructSetValue.h; path = b3/B3WasmStructSetValue.h; sourceTree = "<group>"; };
 		E3952C172F1DDF5700F5BEE8 /* B3WasmStructSetValue.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = B3WasmStructSetValue.cpp; path = b3/B3WasmStructSetValue.cpp; sourceTree = "<group>"; };
-		E3963CEC1B73F75000EB4CE5 /* NodesAnalyzeModule.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NodesAnalyzeModule.cpp; sourceTree = "<group>"; };
 		E39BF39822A2288B00BD183E /* SymbolTableInlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SymbolTableInlines.h; sourceTree = "<group>"; };
 		E39D8B2C23021E1E00265852 /* WasmOperations.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WasmOperations.cpp; sourceTree = "<group>"; };
 		E39D8B2D23021E1E00265852 /* WasmOperations.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WasmOperations.h; sourceTree = "<group>"; };
@@ -8957,7 +8954,6 @@
 			children = (
 				EE2E97B02C5A96ECAE0CA6B3 /* ASTBuilder.cpp */,
 				A7A7EE7411B98B8D0065A14F /* ASTBuilder.h */,
-				503C5C47E26C463985CB753D /* ASTBuilderAdapter.swift */,
 				93F1981A08245AAE001E9ABC /* Keywords.table */,
 				CF8C2AA8747F4909BEADEE34 /* Lexer.swift */,
 				4787128FF9DE46878364B50D /* LexerCharacter.swift */,
@@ -8977,7 +8973,6 @@
 				930DAD030FB1EB1A0082D205 /* NodeConstructors.h */,
 				F692A86D0255597D01FF60F7 /* Nodes.cpp */,
 				F692A86E0255597D01FF60F7 /* Nodes.h */,
-				E3963CEC1B73F75000EB4CE5 /* NodesAnalyzeModule.cpp */,
 				93F0B3AA09BB4DC00068FCE3 /* Parser.h */,
 				50381386D0B6435699BDBB70 /* Parser.swift */,
 				93052C320FB792190048FDC3 /* ParserArena.cpp */,
@@ -14719,7 +14714,6 @@
 			files = (
 				B16D00010000000000000006 /* JSBigIntDigits.swift in Sources */,
 				28DA0B3D52BD4C209CD643E1 /* ParserEntry.swift in Sources */,
-				457934DC43574B998324D034 /* ASTBuilderAdapter.swift in Sources */,
 				51A3624AE866401BB0C99DEA /* Lexer.swift in Sources */,
 				2F60424B34654E31B89416CE /* LexerIdentifiers.swift in Sources */,
 				4B5E7BAD62544C12892D7242 /* LexerNumbers.swift in Sources */,

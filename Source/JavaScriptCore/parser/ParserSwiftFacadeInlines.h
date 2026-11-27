@@ -64,7 +64,7 @@
 #include "BytecodeGeneratorContext.h" // The Swift bytecode generator's context, which no installed header reaches.
 #include "DebuggerParseData.h"
 #include "IdentifierInlines.h" // IdentifierArena::makeLatin1Identifier calls Identifier::createLatin1.
-#include "JSCJSValueInlines.h" // The forwarders compile NodeConstructors.h into the Swift; its NumberNode needs JSValue(double).
+#include "Nodes.h" // createRootFunctionMetadata makes a FunctionMetadataNode.
 #include "LexerUnicodeProperties.h"
 #include "ModuleScopeData.h"
 #include "Options.h"
@@ -671,7 +671,7 @@ private:
     const PrivateNameEnvironment* m_parentScopePrivateNames;
     const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>* m_classElementDefinitions;
     StringBuilder m_errorMessage;
-    unsigned m_sourceEndOffset { 0 }; // The end of the SourceCode, in the provider's offsets (the offsets JSParseFunctionInfo and JSParseClassInfo carry).
+    unsigned m_sourceEndOffset { 0 }; // The end of the SourceCode, in the provider's offsets (the offsets JSParseClassInfo carries).
     const SourceCode& m_source;
     std::unique_ptr<ParsedRootStorage> m_rootStorage; // The Swift tree builder's; created on its first use.
     DeclarationStacks::FunctionStack m_rootFunctions; // adoptRootScope's root function declarations.

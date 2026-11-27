@@ -1905,7 +1905,6 @@ set(_jsc_swift_shared_flags
 # directories its C++ finds the others in, the -D set every Swift target's importer gets, and wtf/Platform.h's and
 # cmakeconfig.h's values.
 set(_jsc_swift_sources
-    parser/ASTBuilderAdapter.swift
     parser/Lexer.swift
     parser/LexerCharacter.swift
     parser/LexerCharacterTypes.swift

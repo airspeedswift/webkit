@@ -712,7 +712,6 @@ parser/ASTBuilder.cpp
 parser/LexerUnicodeProperties.cpp
 parser/ModuleAnalyzer.cpp
 parser/Nodes.cpp
-parser/NodesAnalyzeModule.cpp
 parser/ParserArena.cpp
 parser/ParserSwiftFacade.cpp
 parser/SourceCharacters.cpp
