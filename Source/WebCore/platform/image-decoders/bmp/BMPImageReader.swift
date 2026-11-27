@@ -351,11 +351,12 @@ struct BMPImageReader {
     }
 
     // The pixel value of the color given by |colorIndex| (the C++ setI()).
-    private func colorValue(_ colorIndex: Int, premultiplyAlpha: Bool) -> UInt32 {
+    // Its alpha is 0xff, which premultiplies to the colour itself, so there is no premultiply here.
+    @inline(always)
+    private func colorValue(_ colorIndex: Int) -> UInt32 {
         let entry = colorTable[colorIndex]
-        return ImageBackingStorePixels.pixelValue(
-            premultiplyAlpha: premultiplyAlpha, r: entry.rgbRed, g: entry.rgbGreen,
-            b: entry.rgbBlue, a: 0xff)
+        return ImageBackingStoreColor.packARGB(
+            SRGBA8(red: entry.rgbRed, green: entry.rgbGreen, blue: entry.rgbBlue, alpha: 0xff))
     }
 
     // Fills pixels from the current x up to, but not including, |endCoord|.
@@ -994,10 +995,8 @@ struct BMPImageReader {
                         }
                         let row = runRow
                         precondition(endX <= row.count)
-                        let firstValue = colorValue(
-                            firstColorIndex, premultiplyAlpha: premultiplyAlpha)
-                        let secondValue = colorValue(
-                            secondColorIndex, premultiplyAlpha: premultiplyAlpha)
+                        let firstValue = colorValue(firstColorIndex)
+                        let secondValue = colorValue(secondColorIndex)
                         sink.withFramePixels(frameIndex) { pixels in
                             var useFirst = true
                             while coordX < endX {
@@ -1071,8 +1070,7 @@ struct BMPImageReader {
                     if colorIndex >= Int(infoHeader.biClrUsed) {
                         return false
                     }
-                    pixels[rowStart &+ coordX] = colorValue(
-                        colorIndex, premultiplyAlpha: premultiplyAlpha)
+                    pixels[rowStart &+ coordX] = colorValue(colorIndex)
                     coordX += 1
                 }
                 // Smart shift: bits shifted out are discarded, as in
