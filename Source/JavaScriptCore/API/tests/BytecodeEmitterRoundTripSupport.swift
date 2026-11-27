@@ -241,13 +241,15 @@ struct FakeEmitterOwnedSink: BytecodeInstructionSink {
         if end > buffer.count {
             buffer.append(contentsOf: repeatElement(0, count: max(end, buffer.count * 2) - buffer.count))
         }
-        var destination = buffer.mutableSpan.extracting(position..<end)
+        var whole = buffer.mutableSpan
+        var destination = whole.extracting(position..<end)
         destination.update(fromContentsOf: bytes)
         position = end
     }
 
     mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
-        var destination = buffer.mutableSpan.extracting(offset..<(offset + bytes.count))
+        var whole = buffer.mutableSpan
+        var destination = whole.extracting(offset..<(offset + bytes.count))
         destination.update(fromContentsOf: bytes)
     }
 
