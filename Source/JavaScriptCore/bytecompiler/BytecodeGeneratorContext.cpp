@@ -127,16 +127,37 @@ void BytecodeGeneratorContext::setNumCalleeLocals(unsigned count) { state().code
 unsigned BytecodeGeneratorContext::numVars() { return state().codeBlock().numVars(); }
 void BytecodeGeneratorContext::setNumVars(unsigned count) { state().codeBlock().setNumVars(count); }
 unsigned BytecodeGeneratorContext::addValueProfile() { return state().codeBlock().metadata().addValueProfile(); }
+unsigned BytecodeGeneratorContext::addUnaryArithProfile() { return state().codeBlock().addUnaryArithProfile(); }
+unsigned BytecodeGeneratorContext::addBinaryArithProfile() { return state().codeBlock().addBinaryArithProfile(); }
+
+unsigned BytecodeGeneratorContext::addIdentifier(const Identifier& identifier)
+{
+    auto& codeBlock = state().codeBlock();
+    unsigned index = codeBlock.numberOfIdentifiers();
+    codeBlock.addIdentifier(identifier);
+    return index;
+}
+
 void BytecodeGeneratorContext::setNumParameters(unsigned count) { state().codeBlock().setNumParameters(count); }
 EncodedJSValue BytecodeGeneratorContext::encodedNumber(int32_t value) { return JSValue::encode(jsNumber(value)); }
 EncodedJSValue BytecodeGeneratorContext::encodedNumber(uint32_t value) { return JSValue::encode(jsNumber(value)); }
 EncodedJSValue BytecodeGeneratorContext::encodedNull() { return JSValue::encode(jsNull()); }
 EncodedJSValue BytecodeGeneratorContext::encodedUndefined() { return JSValue::encode(jsUndefined()); }
+EncodedJSValue BytecodeGeneratorContext::encodedEmpty() { return JSValue::encode(JSValue()); }
+EncodedJSValue BytecodeGeneratorContext::encodedBoolean(bool value) { return JSValue::encode(jsBoolean(value)); }
+
+EncodedJSValue BytecodeGeneratorContext::encodedAsDoubleIfInt32(EncodedJSValue encoded)
+{
+    JSValue value = JSValue::decode(encoded);
+    return value.isInt32() ? JSValue::encode(jsDoubleNumber(value.asNumber())) : encoded;
+}
+
 unsigned BytecodeGeneratorContext::addConstant(EncodedJSValue value, SourceCodeRepresentation representation) { return state().codeBlock().addConstant(JSValue::decode(value), representation); }
 unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant) { return state().codeBlock().addConstant(constant); }
-unsigned BytecodeGeneratorContext::addStringConstant(const Identifier& identifier) { return state().codeBlock().addConstant(jsString(state().vm(), identifier.string())); }
+EncodedJSValue BytecodeGeneratorContext::makeString(const Identifier& identifier) { return JSValue::encode(jsString(state().vm(), identifier.string())); }
+EncodedJSValue BytecodeGeneratorContext::makeOwnedString(const Identifier& identifier) { return JSValue::encode(jsOwnedString(state().vm(), identifier.string())); }
 
-unsigned BytecodeGeneratorContext::addBigIntConstant(const Identifier& identifier, uint8_t radix, bool sign)
+EncodedJSValue BytecodeGeneratorContext::makeBigInt(const Identifier& identifier, uint8_t radix, bool sign)
 {
     VM& vm = state().vm();
     DeferTermination deferScope(vm);
@@ -144,7 +165,7 @@ unsigned BytecodeGeneratorContext::addBigIntConstant(const Identifier& identifie
     auto parseIntSign = sign ? JSBigInt::ParseIntSign::Signed : JSBigInt::ParseIntSign::Unsigned;
     JSValue bigInt = JSBigInt::parseInt(nullptr, vm, identifier.string(), radix, JSBigInt::ErrorParseMode::ThrowExceptions, parseIntSign);
     scope.assertNoException();
-    return state().codeBlock().addConstant(bigInt);
+    return JSValue::encode(bigInt);
 }
 
 unsigned BytecodeGeneratorContext::addSymbolTableConstant(JSGenSymbolTable table) { auto& s = state(); return s.codeBlock().addConstant(&s.symbolTable(table)); }
@@ -162,6 +183,42 @@ EncodedJSValue BytecodeGeneratorContext::constantValue(VirtualRegister reg)
 }
 
 TriState BytecodeGeneratorContext::pureToBoolean(EncodedJSValue value) { return JSValue::decode(value).pureToBoolean(); }
+
+JSGenConstantString BytecodeGeneratorContext::constantStringKind(VirtualRegister reg)
+{
+    JSValue value = JSValue::decode(constantValue(reg));
+    if (!value.isString())
+        return JSGenConstantString::NotString;
+    String string = asString(value)->tryGetValue();
+    if (string.isEmpty())
+        return JSGenConstantString::Empty;
+    static constexpr std::pair<ASCIILiteral, JSGenConstantString> names[] = {
+        { "u"_s, JSGenConstantString::U }, { "undefined"_s, JSGenConstantString::Undefined }, { "boolean"_s, JSGenConstantString::Boolean },
+        { "number"_s, JSGenConstantString::Number }, { "string"_s, JSGenConstantString::String }, { "symbol"_s, JSGenConstantString::Symbol },
+        { "bigint"_s, JSGenConstantString::BigInt }, { "object"_s, JSGenConstantString::Object }, { "function"_s, JSGenConstantString::Function },
+    };
+    for (auto& [name, kind] : names) {
+        if (string == name)
+            return kind;
+    }
+    return JSGenConstantString::Other;
+}
+
+Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier identifier)
+{
+    auto& names = *state().vm().propertyNames;
+    switch (identifier) {
+    case JSGenCommonIdentifier::Length:
+        return names.length;
+    case JSGenCommonIdentifier::InstanceFieldInitializerPrivateName:
+        return names.builtinNames().instanceFieldInitializerPrivateName();
+    case JSGenCommonIdentifier::PrivateBrandPrivateName:
+        return names.builtinNames().privateBrandPrivateName();
+    case JSGenCommonIdentifier::PrivateClassBrandPrivateName:
+        return names.builtinNames().privateClassBrandPrivateName();
+    }
+    RELEASE_ASSERT_NOT_REACHED();
+}
 
 bool BytecodeGeneratorContext::isAtomString(EncodedJSValue encoded)
 {

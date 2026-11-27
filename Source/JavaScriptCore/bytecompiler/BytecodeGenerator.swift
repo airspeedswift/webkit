@@ -72,28 +72,19 @@ struct CodeGenerationMode: OptionSet {
 // MARK: CallArguments
 
 // CallFrame::headerSizeInRegisters; CallFrame.h's frame class does not import.
-private let callFrameHeaderSizeInRegisters = JSC.CallFrameSlot.argumentCountIncludingThis.rawValue + 1
+let callFrameHeaderSizeInRegisters = JSC.CallFrameSlot.argumentCountIncludingThis.rawValue + 1
 
 // The registers of a call frame being built: `this` first, then the arguments, in a fresh descending range. It holds
 // a reference to each until `release(in:)`, where the C++'s destructor releases them.
 struct CallArguments: ~Copyable {
     let argumentsNode: ArgumentsNode?
-    fileprivate(set) var argv: [RegisterID] = []
-    fileprivate(set) var allocatedRegisters: [RegisterID] = []
+    var argv: [RegisterID] = []
+    var allocatedRegisters: [RegisterID] = []
 
     var thisRegister: RegisterID { argv[0] }
     func argumentRegister(_ i: Int) -> RegisterID { argv[i + 1] }
     var stackOffset: UInt32 { UInt32(bitPattern: -argv[0].index + callFrameHeaderSizeInRegisters) }
     var argumentCountIncludingThis: UInt32 { UInt32(argv.count) }
-
-    init(_ generator: inout BytecodeGenerator, _ argumentsNode: ArgumentsNode?, additionalArguments: UInt32 = 0) {
-        self.argumentsNode = argumentsNode
-        fatalError("D2")
-    }
-
-    consuming func release(in generator: inout BytecodeGenerator) {
-        fatalError("D2")
-    }
 }
 
 // MARK: Class element definitions
@@ -587,8 +578,8 @@ struct BytecodeGenerator: ~Copyable {
     // Constant pool
     var identifierMap: [IdentifierKey: UInt32] = [:]
     var jsValueMap: [ConstantKey: UInt32] = [:]
-    var stringMap: [IdentifierKey: UInt32] = [:]
-    var bigIntMap: [BigIntKey: UInt64] = [:]
+    var stringMap: [IdentifierKey: JSC.EncodedJSValue] = [:]
+    var bigIntMap: [BigIntKey: JSC.EncodedJSValue] = [:]
     var templateDescriptorMap: [UInt64: JSC.JSGenTemplateObject] = [:]
 
     var defaultAllowCallIgnoreResultOptimization = false
@@ -896,7 +887,7 @@ struct BytecodeGenerator: ~Copyable {
         sink.setUsesCheckpoints(in: &context)
     }
 
-    private mutating func rewind(in context: inout GeneratorContext) {
+    mutating func rewind(in context: inout GeneratorContext) {
         sink.rewind(context: &context)
     }
 
@@ -1271,7 +1262,7 @@ struct BytecodeGenerator: ~Copyable {
         registers.ref(setPrototypeDirect)
         defer { registers.deref(setPrototypeDirect) }
 
-        var args = CallArguments(&self, nil, additionalArguments: 1)
+        var args = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         move(args.thisRegister, base, in: &context)
         move(args.argumentRegister(0), prototype, in: &context)
 
@@ -1401,63 +1392,6 @@ extension BytecodeGenerator {
     mutating func emitLoadNewTargetFromArrowFunctionLexicalEnvironment(in context: inout GeneratorContext) -> RegisterID {
         fatalError("D2")
     }
-    mutating func addConstantIndex(in context: inout GeneratorContext) -> UInt32 { fatalError("D2") }
-    @discardableResult
-    mutating func emitLoad(_ dst: RegisterID?, _ value: Bool, in context: inout GeneratorContext) -> RegisterID? { fatalError("D2") }
-    @discardableResult
-    mutating func emitLoad(_ dst: RegisterID?, _ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID? {
-        fatalError("D2")
-    }
-    @discardableResult
-    mutating func emitLoad(
-        _ dst: RegisterID?,
-        _ value: JSC.EncodedJSValue,
-        _ representation: JSC.SourceCodeRepresentation = .Other,
-        in context: inout GeneratorContext
-    ) -> RegisterID? { fatalError("D2") }
-    @discardableResult
-    mutating func emitLoad(_ dst: RegisterID?, excludedList: [JSC.Identifier], in context: inout GeneratorContext) -> RegisterID? {
-        fatalError("D2")
-    }
-    // The template emitUnaryOp<UnaryOp>: every unary op but op_negate, chosen by its opcode.
-    mutating func emitUnaryOp(_ opcodeID: OpcodeID, dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitUnaryOp(
-        _ opcodeID: OpcodeID,
-        dst: RegisterID,
-        _ src: RegisterID,
-        _ type: JSC.ResultType,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    // The template emitBinaryOp<BinaryOp> and the one taking an OpcodeID, which is the same choice made at run time.
-    mutating func emitBinaryOp(
-        _ opcodeID: OpcodeID,
-        dst: RegisterID,
-        _ src1: RegisterID,
-        _ src2: RegisterID,
-        _ types: JSC.OperandTypes = JSC.OperandTypes(),
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitEqualityOpImpl(_ dst: RegisterID, _ src1: RegisterID, _ src2: RegisterID, in context: inout GeneratorContext) -> Bool
-    { fatalError("D2") }
-    private mutating func tryEmitTypeofIsUndefinedForStringComparison(
-        isNotTypeofUndefined: Bool,
-        dst: RegisterID,
-        _ src1: RegisterID,
-        _ src2: RegisterID,
-        in context: inout GeneratorContext
-    ) -> Bool { fatalError("D2") }
-    mutating func emitCreateThis(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitCreatePromise(_ dst: RegisterID, newTarget: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitCreateGenerator(_ dst: RegisterID, newTarget: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitCreateAsyncGenerator(_ dst: RegisterID, newTarget: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
     mutating func emitInstanceFieldInitializationIfNeeded(
         _ dst: RegisterID,
         constructor: RegisterID,
@@ -1466,10 +1400,6 @@ extension BytecodeGenerator {
         divotEnd: JSC.JSTextPosition,
         in context: inout GeneratorContext
     ) -> RegisterID { fatalError("D2") }
-    mutating func emitNewObject(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitNewPromise(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitNewGenerator(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitNewAsyncFunctionGenerator(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
     // stops at first elision
     mutating func emitNewArray(
         _ dst: RegisterID,
@@ -1483,25 +1413,10 @@ extension BytecodeGenerator {
         _ arguments: inout CallArguments,
         in context: inout GeneratorContext
     ) -> RegisterID { fatalError("D2") }
-    mutating func emitNewArrayBuffer(
-        _ dst: RegisterID,
-        constantArray: UInt32,
-        recommendedIndexingType: JSC.IndexingType,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
     // FIXME: new_array_with_spread should use an array allocation profile and take a recommendedIndexingType
     mutating func emitNewArrayWithSpread(_ dst: RegisterID, _ elements: ElementID?, in context: inout GeneratorContext) -> RegisterID {
         fatalError("D2")
     }
-    mutating func emitNewArrayWithSize(_ dst: RegisterID, length: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitNewArrayWithSpecies(
-        _ dst: RegisterID,
-        length: RegisterID,
-        array: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
     mutating func emitNewFunction(_ dst: RegisterID, _ metadata: FunctionMetadataHandle, in context: inout GeneratorContext) -> RegisterID {
         fatalError("D2")
     }
@@ -1530,195 +1445,9 @@ extension BytecodeGenerator {
     mutating func emitNewMethodDefinition(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
         fatalError("D2")
     }
-    mutating func emitNewRegExp(_ dst: RegisterID, regExpConstant: UInt32, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
     mutating func shouldSetFunctionName(_ node: ExprID) -> Bool { fatalError("D2") }
     mutating func emitSetFunctionName(_ value: RegisterID, _ name: RegisterID, in context: inout GeneratorContext) { fatalError("D2") }
     mutating func emitSetFunctionName(_ value: RegisterID, _ name: JSC.Identifier, in context: inout GeneratorContext) { fatalError("D2") }
-    @discardableResult
-    mutating func moveLinkTimeConstant(_ dst: RegisterID?, _ type: JSC.LinkTimeConstant, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    @discardableResult
-    mutating func moveEmptyValue(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitToNumber(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitToNumeric(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitToString(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitToObject(
-        _ dst: RegisterID,
-        _ src: RegisterID,
-        message: JSC.Identifier,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitToThis(_ srcDst: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitToThis(in context: inout GeneratorContext) { emitToThis(thisRegister, in: &context) }
-    mutating func emitInc(_ srcDst: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitDec(_ srcDst: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitInstanceof(
-        _ dst: RegisterID,
-        value: RegisterID,
-        constructor: RegisterID,
-        hasInstanceOrPrototype: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitTypeOf(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitInByVal(_ dst: RegisterID, property: RegisterID, base: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitInById(
-        _ dst: RegisterID,
-        base: RegisterID,
-        property: JSC.Identifier,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitGetLength(_ dst: RegisterID, base: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func emitGetById(
-        _ dst: RegisterID,
-        base: RegisterID,
-        property: JSC.Identifier,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitGetById(
-        _ dst: RegisterID,
-        base: RegisterID,
-        thisValue: RegisterID,
-        property: JSC.Identifier,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitDirectGetById(
-        _ dst: RegisterID,
-        base: RegisterID,
-        property: JSC.Identifier,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitPutById(
-        _ base: RegisterID,
-        property: JSC.Identifier,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitPutById(
-        _ base: RegisterID,
-        thisValue: RegisterID,
-        property: JSC.Identifier,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitDirectPutById(
-        _ base: RegisterID,
-        property: JSC.Identifier,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitDeleteById(
-        _ dst: RegisterID,
-        base: RegisterID,
-        property: JSC.Identifier,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitGetByVal(_ dst: RegisterID, base: RegisterID, property: RegisterID, in context: inout GeneratorContext) -> RegisterID
-    { fatalError("D2") }
-    mutating func emitGetByVal(
-        _ dst: RegisterID,
-        base: RegisterID,
-        thisValue: RegisterID,
-        property: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitGetPrototypeOf(_ dst: RegisterID, value: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    @discardableResult
-    mutating func emitPutByVal(
-        _ base: RegisterID,
-        property: RegisterID,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitPutByVal(
-        _ base: RegisterID,
-        thisValue: RegisterID,
-        property: RegisterID,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitPutByValWithECMAMode(
-        _ base: RegisterID,
-        thisValue: RegisterID,
-        property: RegisterID,
-        value: RegisterID,
-        _ ecmaMode: JSC.ECMAMode,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitEnumeratorPutByVal(
-        _ forInContext: Int,
-        base: RegisterID,
-        property: RegisterID,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitDirectPutByVal(
-        _ base: RegisterID,
-        property: RegisterID,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitDeleteByVal(
-        _ dst: RegisterID,
-        base: RegisterID,
-        property: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitGetInternalField(_ dst: RegisterID, base: RegisterID, index: UInt32, in context: inout GeneratorContext) -> RegisterID
-    { fatalError("D2") }
-    @discardableResult
-    mutating func emitPutInternalField(
-        _ base: RegisterID,
-        index: UInt32,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitDefinePrivateField(
-        _ base: RegisterID,
-        property: RegisterID,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    @discardableResult
-    mutating func emitPrivateFieldPut(
-        _ base: RegisterID,
-        property: RegisterID,
-        value: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitGetPrivateName(
-        _ dst: RegisterID,
-        base: RegisterID,
-        property: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitHasPrivateName(
-        _ dst: RegisterID,
-        base: RegisterID,
-        property: RegisterID,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func emitHasStructureWithFlags(
-        _ dst: RegisterID,
-        _ src: RegisterID,
-        flags: UInt32,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
     mutating func emitCreatePrivateBrand(
         divot: JSC.JSTextPosition,
         divotStart: JSC.JSTextPosition,
@@ -1743,49 +1472,6 @@ extension BytecodeGenerator {
     mutating func emitCheckPrivateBrand(_ base: RegisterID, brand: RegisterID, isStatic: Bool, in context: inout GeneratorContext) {
         fatalError("D2")
     }
-    mutating func emitSuperSamplerBegin(in context: inout GeneratorContext) { fatalError("D2") }
-    mutating func emitSuperSamplerEnd(in context: inout GeneratorContext) { fatalError("D2") }
-    mutating func emitIdWithProfile(_ src: RegisterID, profile: JSC.SpeculatedType, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitUnreachable(in context: inout GeneratorContext) { fatalError("D2") }
-    mutating func emitPutGetterById(
-        _ base: RegisterID,
-        property: JSC.Identifier,
-        propertyDescriptorOptions: UInt32,
-        getter: RegisterID,
-        in context: inout GeneratorContext
-    ) { fatalError("D2") }
-    mutating func emitPutSetterById(
-        _ base: RegisterID,
-        property: JSC.Identifier,
-        propertyDescriptorOptions: UInt32,
-        setter: RegisterID,
-        in context: inout GeneratorContext
-    ) { fatalError("D2") }
-    mutating func emitPutGetterSetter(
-        _ base: RegisterID,
-        property: JSC.Identifier,
-        attributes: UInt32,
-        getter: RegisterID,
-        setter: RegisterID,
-        in context: inout GeneratorContext
-    ) { fatalError("D2") }
-    mutating func emitPutGetterByVal(
-        _ base: RegisterID,
-        property: RegisterID,
-        propertyDescriptorOptions: UInt32,
-        getter: RegisterID,
-        in context: inout GeneratorContext
-    ) { fatalError("D2") }
-    mutating func emitPutSetterByVal(
-        _ base: RegisterID,
-        property: RegisterID,
-        propertyDescriptorOptions: UInt32,
-        setter: RegisterID,
-        in context: inout GeneratorContext
-    ) { fatalError("D2") }
-    mutating func emitGetArgument(_ dst: RegisterID, index: Int32, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
     // Initialize object with generator fields (@generatorThis, @generatorNext, @generatorState, @generatorFrame)
     mutating func emitPutGeneratorFields(nextFunction: RegisterID, in context: inout GeneratorContext) { fatalError("D2") }
     mutating func emitPutAsyncGeneratorFields(nextFunction: RegisterID, in context: inout GeneratorContext) { fatalError("D2") }
@@ -1993,16 +1679,6 @@ extension BytecodeGenerator {
     // returns the index of the bit vector that says which elements were spread.
     private mutating func emitSpreadElements(_ elements: ElementID?, argv: inout [RegisterID], in context: inout GeneratorContext) -> UInt32
     { fatalError("D2") }
-    mutating func emitStrcat(_ dst: RegisterID, _ src: RegisterID, count: Int32, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitToPrimitive(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) { fatalError("D2") }
-    mutating func emitToPropertyKey(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
-    mutating func emitToPropertyKeyOrNumber(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        fatalError("D2")
-    }
     func resolveType() -> JSC.ResolveType { fatalError("D2") }
     mutating func emitResolveConstantLocal(_ dst: RegisterID, _ variable: Variable, in context: inout GeneratorContext) -> RegisterID {
         fatalError("D2")
@@ -2107,7 +1783,6 @@ extension BytecodeGenerator {
         endDivot: JSC.JSTextPosition,
         in context: inout GeneratorContext
     ) { fatalError("D2") }
-    mutating func emitProfileControlFlow(_ textOffset: Int32, in context: inout GeneratorContext) { fatalError("D2") }
     private mutating func emitTypeProfilerExpressionInfo(
         startDivot: JSC.JSTextPosition,
         endDivot: JSC.JSTextPosition,
@@ -2122,26 +1797,9 @@ extension BytecodeGenerator {
     mutating func emitDebugHook(_ node: StmtID, data: RegisterID? = nil, in context: inout GeneratorContext) { fatalError("D2") }
     mutating func emitDebugHook(_ node: ExprID, data: RegisterID? = nil, in context: inout GeneratorContext) { fatalError("D2") }
     mutating func emitWillLeaveCallFrameDebugHook(in context: inout GeneratorContext) { fatalError("D2") }
-    mutating func emitMove(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
     private mutating func retrieveLastUnaryOp(in context: inout GeneratorContext) -> (dstIndex: Int32, srcIndex: Int32) { fatalError("D2") }
     private mutating func emitLogShadowChickenPrologueIfNecessary(in context: inout GeneratorContext) { fatalError("D2") }
     private mutating func emitLogShadowChickenTailIfNecessary(in context: inout GeneratorContext) { fatalError("D2") }
-    private func hasConstant(_ identifier: JSC.Identifier) -> Bool { fatalError("D2") }
-    mutating func addConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 { fatalError("D2") }
-    mutating func addConstantValue(
-        _ value: JSC.EncodedJSValue,
-        _ representation: JSC.SourceCodeRepresentation = .Other,
-        in context: inout GeneratorContext
-    ) -> RegisterID { fatalError("D2") }
-    mutating func addConstantEmptyValue(in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
-    mutating func addStringConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 { fatalError("D2") }
-    mutating func addBigIntConstant(
-        _ identifier: JSC.Identifier,
-        radix: UInt8,
-        sign: Bool,
-        in context: inout GeneratorContext
-    ) -> JSC.EncodedJSValue { fatalError("D2") }
-    mutating func addTemplateObjectConstant(endOffset: Int32, in context: inout GeneratorContext) -> RegisterID { fatalError("D2") }
     @discardableResult
     mutating func emitThrowExpressionTooDeepException(in context: inout GeneratorContext) -> RegisterID? { fatalError("D2") }
 }

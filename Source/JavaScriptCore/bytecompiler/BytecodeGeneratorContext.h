@@ -97,6 +97,12 @@ enum class JSGenGeneratorArgument : int32_t { ThisValue, Generator, State, Value
 enum class JSGenGeneratorResumeMode : int32_t { NormalMode, ReturnMode, ThrowMode };
 enum class JSGenAsyncGeneratorSuspendReason : int32_t { Await, Yield, YieldNoAwait };
 
+// What a constant register's string is, for the generator's peepholes: JSString does not import.
+enum class JSGenConstantString : uint8_t { NotString, Empty, U, Undefined, Boolean, Number, String, Symbol, BigInt, Object, Function, Other };
+
+// The VM's property names the generator compares or loads.
+enum class JSGenCommonIdentifier : uint8_t { Length, InstanceFieldInitializerPrivateName, PrivateBrandPrivateName, PrivateClassBrandPrivateName };
+
 // A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
 struct JSGenWriter {
     uint32_t index { 0 };
@@ -156,16 +162,23 @@ public:
     unsigned numVars();
     void setNumVars(unsigned);
     unsigned addValueProfile();
+    unsigned addUnaryArithProfile();
+    unsigned addBinaryArithProfile();
+    unsigned addIdentifier(const Identifier&);
     void setNumParameters(unsigned);
     // The values the generator loads as constants, encoded: JSValue does not import as a safe type.
     static EncodedJSValue encodedNumber(int32_t);
     static EncodedJSValue encodedNumber(uint32_t);
     static EncodedJSValue encodedNull();
     static EncodedJSValue encodedUndefined();
+    static EncodedJSValue encodedEmpty();
+    static EncodedJSValue encodedBoolean(bool);
+    static EncodedJSValue encodedAsDoubleIfInt32(EncodedJSValue);
     unsigned addConstant(EncodedJSValue, SourceCodeRepresentation);
     unsigned addLinkTimeConstant(LinkTimeConstant);
-    unsigned addStringConstant(const Identifier&);
-    unsigned addBigIntConstant(const Identifier&, uint8_t radix, bool sign);
+    EncodedJSValue makeString(const Identifier&);
+    EncodedJSValue makeOwnedString(const Identifier&);
+    EncodedJSValue makeBigInt(const Identifier&, uint8_t radix, bool sign);
     unsigned addSymbolTableConstant(JSGenSymbolTable);
     void addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset);
     void addTypeProfilerExpressionInfo(unsigned instructionOffset, unsigned startDivot, unsigned endDivot);
@@ -176,6 +189,8 @@ public:
     // A constant's value, read back by the peephole and the folds; and the cell reads on a value (H3).
     EncodedJSValue constantValue(VirtualRegister);
     TriState pureToBoolean(EncodedJSValue);
+    JSGenConstantString constantStringKind(VirtualRegister);
+    Identifier commonIdentifier(JSGenCommonIdentifier);
     bool isAtomString(EncodedJSValue);
     IndexingType leastUpperBoundOfIndexingTypeAndValue(IndexingType, EncodedJSValue);
     // Lists built one entry at a time, then taken whole: identifier sets, eval variables, hoisting candidates (G4).
