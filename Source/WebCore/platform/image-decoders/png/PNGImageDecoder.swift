@@ -71,7 +71,7 @@ final class PNGImageDecoderState {
     static let libraryGammaMinimum = 1000
     static let libraryGammaMaximum = 10_000_000
 
-    static let maxPlayCount = 0x7fff_ffff  // PNG_UINT_31_MAX
+    static let maxPlayCount = 0x7fff_ffff // PNG_UINT_31_MAX
 
     var frameCount = 1
 
@@ -152,7 +152,10 @@ final class PNGImageDecoderState {
     /// calculating the image size. If decoding fails but there is no more
     /// data coming, sets the "decode failure" flag.
     func decode(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, onlySize: Bool, haltAtFrame: Int,
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        onlySize: Bool,
+        haltAtFrame: Int,
         allDataReceived: Bool
     ) {
         if frames.failed() {
@@ -179,7 +182,10 @@ final class PNGImageDecoderState {
 
     /// PNGImageReader::decode.
     func readerDecode(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, onlySize: Bool, haltAtFrame: Int
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        onlySize: Bool,
+        haltAtFrame: Int
     ) -> Bool {
         guard let reader else {
             return false
@@ -240,28 +246,28 @@ final class PNGImageDecoderState {
 
         hasInfo = true
         if isAnimated {
-            dataIHDR = Self.chunkHeader(13, [0x49, 0x48, 0x44, 0x52])  // "IHDR"
+            dataIHDR = Self.chunkHeader(13, [0x49, 0x48, 0x44, 0x52]) // "IHDR"
             Self.append32(&dataIHDR, header.width)
             Self.append32(&dataIHDR, header.height)
             dataIHDR += [
                 UInt8(header.bitDepth), UInt8(header.colorType), 0, 0, header.interlaced ? 1 : 0,
             ]
             if header.colorType == PNGImageHeader.colorTypePalette {
-                dataPLTE = Self.chunkHeader(3 * reader.paletteCount, [0x50, 0x4C, 0x54, 0x45])  // "PLTE"
+                dataPLTE = Self.chunkHeader(3 * reader.paletteCount, [0x50, 0x4C, 0x54, 0x45]) // "PLTE"
                 dataPLTE += reader.palette[0..<(3 * reader.paletteCount)]
             }
             if reader.hasTransparency {
                 switch header.colorType {
                 case PNGImageHeader.colorTypeRGB:
-                    datatRNS = Self.chunkHeader(6, [0x74, 0x52, 0x4E, 0x53])  // "tRNS"
+                    datatRNS = Self.chunkHeader(6, [0x74, 0x52, 0x4E, 0x53]) // "tRNS"
                     Self.append16(&datatRNS, reader.transparentRed)
                     Self.append16(&datatRNS, reader.transparentGreen)
                     Self.append16(&datatRNS, reader.transparentBlue)
                 case PNGImageHeader.colorTypeGray:
-                    datatRNS = Self.chunkHeader(2, [0x74, 0x52, 0x4E, 0x53])  // "tRNS"
+                    datatRNS = Self.chunkHeader(2, [0x74, 0x52, 0x4E, 0x53]) // "tRNS"
                     Self.append16(&datatRNS, reader.transparentGray)
                 case PNGImageHeader.colorTypePalette:
-                    datatRNS = Self.chunkHeader(reader.transparencyCount, [0x74, 0x52, 0x4E, 0x53])  // "tRNS"
+                    datatRNS = Self.chunkHeader(reader.transparencyCount, [0x74, 0x52, 0x4E, 0x53]) // "tRNS"
                     datatRNS += reader.transparencyAlpha[0..<reader.transparencyCount]
                 default:
                     break
@@ -446,7 +452,10 @@ final class PNGImageDecoderState {
     }
 
     func rowAvailable(
-        _ frames: inout ImageDecoderFrameCache, _ reader: PNGImageReader, _ rowIndex: Int, _ row: Span<UInt8>
+        _ frames: inout ImageDecoderFrameCache,
+        _ reader: PNGImageReader,
+        _ rowIndex: Int,
+        _ row: Span<UInt8>
     ) -> PNGImageReaderReply {
         guard let hasBuffer = prepareFrameBuffer(&frames) else {
             return .fail
@@ -553,7 +562,6 @@ final class PNGImageDecoderState {
         }
     }
 }
-
 
 // MARK: - ImageDecoderCore's calls
 

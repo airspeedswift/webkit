@@ -75,10 +75,11 @@ extension PNGImageReader {
                     gammaTable = table
                 }
             } else {
-                var sigBit = header.hasColor
+                var sigBit =
+                    header.hasColor
                     ? max(significantBits.red, significantBits.green, significantBits.blue) : significantBits.gray
                 sigBit = sigBit > 0 && sigBit < 16 ? 16 - sigBit : 0
-                let shift = min(max(sigBit, 16 - 11), 8)  // PNG_MAX_GAMMA_8
+                let shift = min(max(sigBit, 16 - 11), 8) // PNG_MAX_GAMMA_8
                 gammaShift = shift
                 gamma16Table = Self.build16To8Table(shift: shift, gamma: Self.reciprocal(correction))
             }
@@ -89,11 +90,12 @@ extension PNGImageReader {
             let colors = palette
             let alphas = transparencyAlpha
             let alphaCount = transparencyCount
-            paletteWords = (0..<256).map { index in
-                let alpha: UInt8 = index < alphaCount ? alphas[index] : 255
-                return UInt32(colors[3 * index]) | UInt32(colors[3 * index + 1]) << 8
-                    | UInt32(colors[3 * index + 2]) << 16 | UInt32(alpha) << 24
-            }
+            paletteWords = (0..<256)
+                .map { index in
+                    let alpha: UInt8 = index < alphaCount ? alphas[index] : 255
+                    return UInt32(colors[3 * index]) | UInt32(colors[3 * index + 1]) << 8
+                        | UInt32(colors[3 * index + 2]) << 16 | UInt32(alpha) << 24
+                }
         }
 
         pass = 0

@@ -44,7 +44,7 @@ extension PNGImageReader {
     /// png_handle_iCCP with png_icc_check_length, png_icc_check_header and png_icc_check_tag_table.
     func handleiCCP(_ data: Span<UInt8>, _ body: Int, _ header: PNGImageHeader) {
         let readLength = min(81, chunkLength)
-        guard chunkLength - readLength >= 2 + 5 + 4 else {  // LZ77Min
+        guard chunkLength - readLength >= 2 + 5 + 4 else { // LZ77Min
             return
         }
         var keywordLength = 0
@@ -80,11 +80,11 @@ extension PNGImageReader {
             return
         }
         switch Self.uint32(profile, 16) {
-        case 0x5247_4220:  // 'RGB '
+        case 0x5247_4220: // 'RGB '
             guard header.hasColor else {
                 return
             }
-        case 0x4752_4159:  // 'GRAY'
+        case 0x4752_4159: // 'GRAY'
             guard !header.hasColor else {
                 return
             }
@@ -92,13 +92,13 @@ extension PNGImageReader {
             return
         }
         switch Self.uint32(profile, 12) {
-        case 0x6162_7374, 0x6c69_6e6b:  // 'abst', 'link'
+        case 0x6162_7374, 0x6c69_6e6b: // 'abst', 'link'
             return
         default:
             break
         }
         switch Self.uint32(profile, 20) {
-        case 0x5859_5a20, 0x4c61_6220:  // 'XYZ ', 'Lab '
+        case 0x5859_5a20, 0x4c61_6220: // 'XYZ ', 'Lab '
             break
         default:
             return
@@ -127,8 +127,12 @@ extension PNGImageReader {
 
     /// png_inflate_read: fills `output[start..<end]`, or returns false when the stream ends or fails first.
     static func inflateExactly(
-        _ inflater: inout Inflater, _ input: Span<UInt8>, _ inputUsed: inout Int, into output: inout [UInt8],
-        from start: Int, to end: Int
+        _ inflater: inout Inflater,
+        _ input: Span<UInt8>,
+        _ inputUsed: inout Int,
+        into output: inout [UInt8],
+        from start: Int,
+        to end: Int
     ) -> Bool {
         var filled = start
         while filled < end {

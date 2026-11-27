@@ -140,9 +140,9 @@ final class PNGImageReader {
     }
 
     static let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-    static let maxChunkLength = 0x7fff_ffff  // PNG_UINT_31_MAX
-    static let userLimit = 1_000_000  // PNG_USER_WIDTH_MAX, PNG_USER_HEIGHT_MAX
-    static let userChunkMallocMax = 1_000_000_000  // pngusr.dfa
+    static let maxChunkLength = 0x7fff_ffff // PNG_UINT_31_MAX
+    static let userLimit = 1_000_000 // PNG_USER_WIDTH_MAX, PNG_USER_HEIGHT_MAX
+    static let userChunkMallocMax = 1_000_000_000 // pngusr.dfa
 
     static func type(_ name: String) -> UInt32 {
         var value: UInt32 = 0
@@ -253,7 +253,8 @@ final class PNGImageReader {
 
     /// png_process_data over the bytes past `position`.
     func process(
-        _ data: Span<UInt8>, _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
+        _ data: Span<UInt8>,
+        _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> PNGImageReaderResult {
         while true {
             switch phase {

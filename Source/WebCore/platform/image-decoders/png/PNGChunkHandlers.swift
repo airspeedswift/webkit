@@ -49,7 +49,7 @@ extension PNGImageReader {
             return .fail
         }
         imageDataRemaining = chunkLength
-        let typeBytes: [UInt8] = [0x49, 0x44, 0x41, 0x54]  // "IDAT"
+        let typeBytes: [UInt8] = [0x49, 0x44, 0x41, 0x54] // "IDAT"
         imageDataCRC = CRC32.update(0, with: typeBytes.span)
         phase = .imageData
         if afterIDAT {
@@ -67,7 +67,9 @@ extension PNGImageReader {
     /// png_handle_unknown for a chunk on the keep list: a chunk over the malloc limit is skipped, and one with a bad
     /// CRC is still delivered.
     func deliverKeptChunk(
-        _ data: Span<UInt8>, _ body: Int, _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
+        _ data: Span<UInt8>,
+        _ body: Int,
+        _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> ChunkResult {
         let type = chunkType
         guard type == Self.typeacTL || type == Self.typefcTL || type == Self.typefdAT,
@@ -93,7 +95,8 @@ extension PNGImageReader {
     }
 
     func handleChunk(
-        _ data: Span<UInt8>, _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
+        _ data: Span<UInt8>,
+        _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> ChunkResult {
         let type = chunkType
         let critical = Self.isCritical(type)
@@ -159,7 +162,8 @@ extension PNGImageReader {
         case Self.typebKGD:
             if !hasIDAT && !seenChunks.contains(type) && crcOK {
                 let expected = header.colorType == PNGImageHeader.colorTypePalette ? 1 : (header.hasColor ? 6 : 2)
-                let paletteOK = header.colorType != PNGImageHeader.colorTypePalette
+                let paletteOK =
+                    header.colorType != PNGImageHeader.colorTypePalette
                     || (hasPLTE && chunkLength == 1 && Int(data[body]) < paletteCount)
                 if chunkLength == expected && paletteOK {
                     seenChunks.insert(type)
@@ -180,7 +184,8 @@ extension PNGImageReader {
         [
             Self.typeIHDR, Self.typePLTE, Self.typeIDAT, Self.typeIEND, Self.typetRNS, Self.typegAMA, Self.typesRGB,
             Self.typecHRM, Self.typeiCCP, Self.typesBIT, Self.typebKGD,
-        ].contains(type) || Self.otherKnownChunks.contains(type)
+        ]
+        .contains(type) || Self.otherKnownChunks.contains(type)
     }
 
     /// The table checks for gAMA, sRGB, cHRM, sBIT and iCCP: before PLTE and IDAT, once, and the length.
@@ -210,7 +215,12 @@ extension PNGImageReader {
             return false
         }
         header = PNGImageHeader(
-            width: Int(width), height: Int(height), bitDepth: bitDepth, colorType: colorType, interlaced: interlace == 1)
+            width: Int(width),
+            height: Int(height),
+            bitDepth: bitDepth,
+            colorType: colorType,
+            interlaced: interlace == 1
+        )
         return true
     }
 

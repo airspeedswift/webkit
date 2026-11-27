@@ -43,7 +43,8 @@ internal import WebCoreImageCodecLibraries
 extension PNGImageReader {
     /// png_process_IDAT_data.
     func inflateImageData(
-        _ input: Span<UInt8>, _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
+        _ input: Span<UInt8>,
+        _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> Bool {
         guard let header, var stream = inflater.take() else {
             return false
@@ -59,8 +60,12 @@ extension PNGImageReader {
     }
 
     func inflateImageData(
-        _ header: PNGImageHeader, _ stream: inout Inflater, _ rows: inout PNGRowBuffers, _ plan: PNGTransformPlan,
-        _ input: Span<UInt8>, _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
+        _ header: PNGImageHeader,
+        _ stream: inout Inflater,
+        _ rows: inout PNGRowBuffers,
+        _ plan: PNGTransformPlan,
+        _ input: Span<UInt8>,
+        _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> Bool {
         var used = 0
         while used < input.count && !streamEnded {
@@ -98,7 +103,9 @@ extension PNGImageReader {
 
     /// png_push_process_row.
     func processRow(
-        _ header: PNGImageHeader, _ rows: inout PNGRowBuffers, _ plan: PNGTransformPlan,
+        _ header: PNGImageHeader,
+        _ rows: inout PNGRowBuffers,
+        _ plan: PNGTransformPlan,
         _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> Bool {
         guard unfilterAndTransformRow(header, &rows, plan) else {
@@ -186,7 +193,9 @@ extension PNGImageReader {
 
     /// png_push_process_row's png_read_filter_row and png_do_read_transformations: whether the row's filter is valid.
     func unfilterAndTransformRow(
-        _ header: PNGImageHeader, _ rows: inout PNGRowBuffers, _ plan: PNGTransformPlan
+        _ header: PNGImageHeader,
+        _ rows: inout PNGRowBuffers,
+        _ plan: PNGTransformPlan
     ) -> Bool {
         let rowBytes = header.rowBytes(width: passWidth)
         let filter = rows.row[0]
@@ -210,7 +219,9 @@ extension PNGImageReader {
 
     /// png_push_have_row and png_read_push_finish_row.
     func push(
-        _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply, _ rows: inout PNGRowBuffers, row: Bool
+        _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply,
+        _ rows: inout PNGRowBuffers,
+        row: Bool
     ) -> Bool {
         guard let header else {
             return false
@@ -512,7 +523,10 @@ extension PNGImageReader {
                 var bytes = output.mutableBytes
                 for x in 0..<width {
                     bytes.storeBytes(
-                        of: paletteWords[Int(indices[x])].littleEndian, toByteOffset: 4 * x, as: UInt32.self)
+                        of: paletteWords[Int(indices[x])].littleEndian,
+                        toByteOffset: 4 * x,
+                        as: UInt32.self
+                    )
                 }
             } else {
                 for x in 0..<width {
@@ -615,7 +629,9 @@ extension PNGImageReader {
 
     /// png_do_read_transformations for the C++'s transforms, then png_do_read_interlace.
     func transform(
-        _ header: PNGImageHeader, _ row: Span<UInt8>, _ transformedRow: inout MutableSpan<UInt8>,
+        _ header: PNGImageHeader,
+        _ row: Span<UInt8>,
+        _ transformedRow: inout MutableSpan<UInt8>,
         _ plan: PNGTransformPlan
     ) {
         let channels = outputChannels
