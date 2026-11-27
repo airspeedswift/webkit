@@ -137,7 +137,7 @@ final class GIFImageDecoderState {
         colorTableFilledCount = Self.fillColorTable(
             &colorTable, filledCount: colorTableFilledCount,
             colorMap: data.extracting(key.colorMap),
-            transparentIndex: key.transparentIndex, premultiplyAlpha: premultiplyAlpha)
+            transparentIndex: key.transparentIndex)
         colorTableKey = key
     }
 
@@ -146,17 +146,17 @@ final class GIFImageDecoderState {
     /// inout, here and in writeRow, so that it is accessed in place in the state.
     private static func fillColorTable(
         _ table: inout [256 of UInt32], filledCount: Int, colorMap: Span<UInt8>,
-        transparentIndex: Int, premultiplyAlpha: Bool
+        transparentIndex: Int
     ) -> Int {
         var entries = table.mutableSpan
         // An index is in the colour map when index * 3 + 2 < colorMap.count.
         let colorCount = min(colorMap.count / 3, 256)
         for index in 0..<colorCount {
             if index != transparentIndex {
-                entries[index] = ImageBackingStorePixels.pixelValue(
-                    premultiplyAlpha: premultiplyAlpha,
-                    r: colorMap[index * 3], g: colorMap[index * 3 + 1], b: colorMap[index * 3 + 2],
-                    a: 255)
+                // Every colour of the map is opaque, which premultiplying leaves as it is.
+                entries[index] =
+                    0xFF00_0000 | UInt32(colorMap[index * 3]) << 16 | UInt32(colorMap[index * 3 + 1]) << 8
+                    | UInt32(colorMap[index * 3 + 2])
             } else {
                 entries[index] = 0
             }
