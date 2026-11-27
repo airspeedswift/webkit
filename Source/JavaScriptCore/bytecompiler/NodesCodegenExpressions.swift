@@ -55,7 +55,8 @@ extension BytecodeGenerator {
         case .resolve(let resolve):
             return emitResolveBytecode(node, resolve, dst, in: &context)
         case .privateIdentifier:
-            return emitPrivateIdentifierBytecode(node, dst, in: &context)
+            // PrivateIdentifierNode::emitBytecode: a private name is only read as part of its member access or `in`.
+            preconditionFailure("a private identifier is not evaluated on its own")
         case .array(let array):
             return emitArrayBytecode(array, dst, in: &context)
         case .propertyList:
@@ -96,8 +97,8 @@ extension BytecodeGenerator {
             return emitReflectConstructFunctionCallDotBytecode(call, dst, in: &context)
         case .optionalChain(let optionalChain):
             return emitOptionalChainBytecode(optionalChain, dst, in: &context)
-        case .bytecodeIntrinsic:
-            return emitBytecodeIntrinsicBytecode(node, dst, in: &context)
+        case .bytecodeIntrinsic(let intrinsic):
+            return emitBytecode(intrinsic, dst, in: &context)
         case .deleteResolve:
             return emitDeleteResolveBytecode(node, dst, in: &context)
         case .deleteBracket:
@@ -152,22 +153,18 @@ extension BytecodeGenerator {
             return emitAssignErrorBytecode(node, dst, in: &context)
         case .comma:
             return emitCommaBytecode(node, dst, in: &context)
-        case .emptyVar:
-            return emitEmptyVarExpressionBytecode(node, dst, in: &context)
-        case .emptyLet:
-            return emitEmptyLetExpressionBytecode(node, dst, in: &context)
-        case .funcExpr:
-            return emitFuncExprBytecode(node, dst, in: &context)
-        case .arrowFuncExpr:
-            return emitArrowFuncExprBytecode(node, dst, in: &context)
-        case .methodDefinition:
-            return emitMethodDefinitionBytecode(node, dst, in: &context)
-        case .yield:
-            return emitYieldExprBytecode(node, dst, in: &context)
-        case .await:
-            return emitAwaitExprBytecode(node, dst, in: &context)
+        case .emptyVar(let name):
+            return emitEmptyVarExpressionBytecode(node, name, in: &context)
+        case .emptyLet(let name):
+            return emitEmptyLetExpressionBytecode(node, name, in: &context)
+        case .funcExpr, .arrowFuncExpr, .methodDefinition:
+            return emitFunctionExpressionBytecode(node, dst, in: &context)
+        case .yield(let yield):
+            return emitYieldExpressionBytecode(yield, dst, in: &context)
+        case .await(let await):
+            return emitAwaitExpressionBytecode(node, await, dst, in: &context)
         case .classExpr:
-            return emitClassExprBytecode(node, dst, in: &context)
+            return emitClassExpressionBytecode(node, dst, in: &context)
         case .destructuringAssignment:
             return emitDestructuringAssignmentBytecode(node, dst, in: &context)
         }
@@ -182,7 +179,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let result = requiredRegister(emitNode(node, in: &context))
-        if fallThroughMode == .FallThroughMeansTrue {
+        if fallThroughMode == JSC.FallThroughMeansTrue {
             emitJumpIfFalse(result, falseTarget, in: &context)
         } else {
             emitJumpIfTrue(result, trueTarget, in: &context)
@@ -204,7 +201,7 @@ extension BytecodeGenerator {
     mutating func getFromScopeCanThrow(_ resolve: ResolveNode, in context: inout GeneratorContext) -> Bool {
         let variable = variable(identifier(resolve.identifier, in: &context), in: &context)
         if variable.offset.isStack() || variable.offset.isScope() {
-            return !needsTDZCheck(variable)
+            return !needsTDZCheck(variable, in: &context)
         }
         return true
     }
@@ -257,7 +254,7 @@ extension JSC.JSTextPosition {
 
 extension BytecodeGenerator {
     // ConstantNode::jsValue: an empty value when a string or BigInt is too large to allocate.
-    fileprivate mutating func constantValue(_ node: ExprID, in context: inout GeneratorContext) -> JSC.EncodedJSValue {
+    mutating func constantValue(_ node: ExprID, in context: inout GeneratorContext) -> JSC.EncodedJSValue {
         switch arena[node].kind {
         case .null:
             return GeneratorContext.encodedNull()
@@ -301,9 +298,9 @@ extension BytecodeGenerator {
                 fallThroughMode: fallThroughMode,
                 in: &context
             )
-        } else if value == .True && fallThroughMode == .FallThroughMeansFalse {
+        } else if value == .True && fallThroughMode == JSC.FallThroughMeansFalse {
             emitJump(trueTarget, in: &context)
-        } else if value == .False && fallThroughMode == .FallThroughMeansTrue {
+        } else if value == .False && fallThroughMode == JSC.FallThroughMeansTrue {
             emitJump(falseTarget, in: &context)
         }
 
@@ -1046,7 +1043,7 @@ extension BytecodeGenerator {
         let scope = retain(emitResolveScope(dst, variable, in: &context))
         defer { release(scope) }
         let finalDest = finalDestination(dst, in: &context)
-        if !needsTDZCheck(variable) {
+        if !needsTDZCheck(variable, in: &context) {
             emitGetFromScope(finalDest, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
         } else {
             let uncheckedResult = newTemporary(in: &context)
@@ -1061,7 +1058,7 @@ extension BytecodeGenerator {
     }
 
     // The string of a subscript that is a string literal but not an array index.
-    fileprivate mutating func nonIndexStringElement(_ element: ExprID, in context: inout GeneratorContext) -> JSC.Identifier? {
+    mutating func nonIndexStringElement(_ element: ExprID, in context: inout GeneratorContext) -> JSC.Identifier? {
         guard case .string(let value) = arena[element].kind else {
             return nil
         }
@@ -1168,7 +1165,7 @@ extension BytecodeGenerator {
         let finalDest = finalDestination(dst, in: &context)
         registers.ref(finalDest)
         defer { registers.deref(finalDest) }
-        if shouldGetArgumentsDotLengthFast(node) {
+        if shouldGetArgumentsDotLengthFast(node, in: &context) {
             return emitArgumentCount(finalDest, in: &context)
         }
 
@@ -1978,7 +1975,7 @@ extension BytecodeGenerator {
         defer { registers.deref(returnValue) }
         var callArguments = CallArguments(&self, call.args, in: &context)
         let baseIsSuper = arena[call.base].isSuperNode
-        let shouldGetArgumentsDotLengthFast = shouldGetArgumentsDotLengthFast(node)
+        let shouldGetArgumentsDotLengthFast = shouldGetArgumentsDotLengthFast(node, in: &context)
         if baseIsSuper {
             move(callArguments.thisRegister, ensureThis(in: &context), in: &context)
         } else if shouldGetArgumentsDotLengthFast {
