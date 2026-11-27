@@ -393,8 +393,35 @@ final class PNGImageDecoderState {
         premultiplyAlpha: Bool
     ) -> UInt8 {
         var nonTrivialAlphaMask: UInt8 = 0
+        var x = 0
         if hasAlpha {
-            for x in 0..<width {
+            // Four pixels per iteration. c * a / 255 is (v + (v >> 8) + 1) >> 8 with
+            // v = c * a, the same value as fastDivideBy255; a == 0 gives 0 and
+            // a == 255 gives c, so the premultiply needs no branches.
+            let source = sourceRow.extracting(0..<(4 * width)).bytes
+            var destination = pixels.mutableBytes
+            var alphaMask = SIMD4<UInt32>()
+            while width - x >= 4 {
+                let word = source.load(fromByteOffset: 4 * x, as: SIMD4<UInt32>.self)
+                let a = word &>> 24
+                alphaMask |= 255 &- a
+                let r = word & 255
+                let g = (word &>> 8) & 255
+                let b = (word &>> 16) & 255
+                var packed: SIMD4<UInt32>
+                if premultiplyAlpha {
+                    let pr = ((r &* a) &+ ((r &* a) &>> 8) &+ 1) &>> 8
+                    let pg = ((g &* a) &+ ((g &* a) &>> 8) &+ 1) &>> 8
+                    let pb = ((b &* a) &+ ((b &* a) &>> 8) &+ 1) &>> 8
+                    packed = (a &<< 24) | (pr &<< 16) | (pg &<< 8) | pb
+                } else {
+                    packed = (a &<< 24) | (r &<< 16) | (g &<< 8) | b
+                }
+                destination.storeBytes(of: packed, toByteOffset: 4 * (destinationStart + x), as: SIMD4<UInt32>.self)
+                x += 4
+            }
+            nonTrivialAlphaMask = UInt8(truncatingIfNeeded: alphaMask[0] | alphaMask[1] | alphaMask[2] | alphaMask[3])
+            while x < width {
                 let offset = 4 * x
                 let alpha = sourceRow[offset + 3]
                 pixels[destinationStart + x] = ImageBackingStorePixels.pixelValue(
@@ -405,6 +432,7 @@ final class PNGImageDecoderState {
                     a: alpha
                 )
                 nonTrivialAlphaMask |= 255 - alpha
+                x += 1
             }
         } else {
             for x in 0..<width {
