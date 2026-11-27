@@ -441,11 +441,25 @@ final class PNGImageDecoderState {
                 x += 1
             }
         } else {
-            for x in 0..<width {
+            // Four pixels per iteration: one 16-byte load (12 bytes of pixels, 4 spare), one shuffle to the
+            // B, G, R, 255 bytes of four pixels and one 16-byte store.
+            let source = sourceRow.extracting(0..<(3 * width)).bytes
+            var destination = pixels.mutableBytes
+            while 3 * x + 16 <= 3 * width {
+                let v = source.load(fromByteOffset: 3 * x, as: SIMD16<UInt8>.self)
+                let shuffled = SIMD16<UInt8>(
+                    v[2], v[1], v[0], 255, v[5], v[4], v[3], 255,
+                    v[8], v[7], v[6], 255, v[11], v[10], v[9], 255
+                )
+                destination.storeBytes(of: shuffled, toByteOffset: 4 * (destinationStart + x), as: SIMD16<UInt8>.self)
+                x += 4
+            }
+            while x < width {
                 let offset = 3 * x
                 pixels[destinationStart + x] =
                     0xFF00_0000 | UInt32(sourceRow[offset]) << 16 | UInt32(sourceRow[offset + 1]) << 8
                     | UInt32(sourceRow[offset + 2])
+                x += 1
             }
         }
         return nonTrivialAlphaMask
