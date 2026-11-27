@@ -47,6 +47,8 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+internal import JSCSwiftBoundary
+
 // A register the generator names in an instruction. Two registers are the same only if they are the same slot: the
 // `this` register and argument 0 share a virtual register but are different registers.
 struct RegisterID: Equatable {

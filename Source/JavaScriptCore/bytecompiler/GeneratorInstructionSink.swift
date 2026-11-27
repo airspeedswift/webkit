@@ -75,6 +75,8 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 // THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+internal import JSCSwiftBoundary
+
 // The generator's instruction stream. The bytes are the context's, which every call takes `inout`; the labels and the
 // last instruction, which the peephole optimizations read, are kept here.
 struct GeneratorInstructionSink: ~Copyable {
