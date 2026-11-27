@@ -622,8 +622,11 @@ extension BytecodeGenerator {
             context.markIsNestedLexicalScope(symbolTable)
         }
 
+        // One snapshot of the environment for the three walks below: none of them changes the environment.
+        let entries = environmentEntries(environment, in: &context)
         let hasCapturedVariables = instantiateLexicalVariables(
             environment,
+            entries,
             scopeType,
             symbolTable,
             scopeRegisterType,
@@ -683,10 +686,10 @@ extension BytecodeGenerator {
                 symbolTableConstantIndex: symbolTableConstantIndex
             )
         )
-        pushTDZVariables(environment, tdzCheckOptimization, tdzRequirement, in: &context)
+        pushTDZVariables(entries, tdzCheckOptimization, tdzRequirement)
 
         if tdzRequirement == .underTDZ {
-            emitPrefillStackTDZVariables(environment, symbolTable, in: &context)
+            emitPrefillStackTDZVariables(entries, symbolTable, in: &context)
         }
         return constantSymbolTableResult
     }
@@ -809,6 +812,7 @@ extension BytecodeGenerator {
 
     private mutating func instantiateLexicalVariables(
         _ environment: VariableEnvironmentHandle,
+        _ entries: [(identifier: JSC.Identifier, bits: VariableEnvironmentEntryBits)],
         _ scopeType: ScopeType,
         _ symbolTable: JSC.JSGenSymbolTable,
         _ scopeRegisterType: ScopeRegisterType,
@@ -816,9 +820,11 @@ extension BytecodeGenerator {
         lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits) -> JSC.VarKind
     ) -> Bool {
         var hasCapturedVariables = false
-        let hasPrivateNames = context.environmentPrivateNamesSize(environment.index) != 0
-        let privateClassBrandKey = key(of: name(.PrivateClassBrandPrivateName, in: &context))
-        let privateBrandKey = key(of: name(.PrivateBrandPrivateName, in: &context))
+        // Only a class scope reads these.
+        let isClassScope = scopeType == .classScope
+        let hasPrivateNames = isClassScope && context.environmentPrivateNamesSize(environment.index) != 0
+        let privateClassBrandKey = isClassScope ? key(of: name(.PrivateClassBrandPrivateName, in: &context)) : IdentifierKey(rawValue: 0)
+        let privateBrandKey = isClassScope ? key(of: name(.PrivateBrandPrivateName, in: &context)) : IdentifierKey(rawValue: 0)
         // We need to ensure that @privateClassBrand and @privateBrand offsets are 0 and 1 respectively.
         // To ensure that, we first define them, and later, we filter them out from lexicalVariables.
         if scopeType == .classScope {
@@ -840,7 +846,7 @@ extension BytecodeGenerator {
             }
         }
 
-        for (identifier, bits) in environmentEntries(environment, in: &context) {
+        for (identifier, bits) in entries {
             assert(bits.contains(.isLet) || bits.contains(.isConst) || bits.contains(.isFunction))
             assert(!bits.contains(.isVar))
 
@@ -896,13 +902,13 @@ extension BytecodeGenerator {
     }
 
     private mutating func emitPrefillStackTDZVariables(
-        _ environment: VariableEnvironmentHandle,
+        _ entries: [(identifier: JSC.Identifier, bits: VariableEnvironmentEntryBits)],
         _ symbolTable: JSC.JSGenSymbolTable,
         in context: inout GeneratorContext
     ) {
         // Prefill stack variables with the TDZ empty value.
         // Scope variables will be initialized to the TDZ empty value when JSLexicalEnvironment is allocated.
-        for (identifier, bits) in environmentEntries(environment, in: &context) {
+        for (identifier, bits) in entries {
             // Imported bindings which are not the namespace bindings are not allocated
             // in the module environment as usual variables' way.
             // And since these types of the variables only seen in the module environment,
@@ -1209,12 +1215,11 @@ extension BytecodeGenerator {
     }
 
     private mutating func pushTDZVariables(
-        _ environment: VariableEnvironmentHandle,
+        _ entries: [(identifier: JSC.Identifier, bits: VariableEnvironmentEntryBits)],
         _ tdzCheckOptimization: TDZCheckOptimization,
-        _ tdzRequirement: TDZRequirement,
-        in context: inout GeneratorContext
+        _ tdzRequirement: TDZRequirement
     ) {
-        if context.environmentSize(environment.index) == 0 {
+        if entries.isEmpty {
             return
         }
 
@@ -1226,7 +1231,6 @@ extension BytecodeGenerator {
         }
 
         var map = TDZMap()
-        let entries = environmentEntries(environment, in: &context)
         map.reserveCapacity(entries.count)
         for (identifier, bits) in entries {
             map[key(of: identifier)] = TDZMapEntry(identifier: identifier, level: bits.contains(.isFunction) ? .notNeeded : level)
@@ -2082,6 +2086,7 @@ extension BytecodeGenerator {
         let lexicalVariables = scopeNode.lexicalVariables
         _ = instantiateLexicalVariables(
             lexicalVariables,
+            environmentEntries(lexicalVariables, in: &context),
             .letConstScope,
             moduleEnvironmentSymbolTable,
             .block,
@@ -2110,7 +2115,7 @@ extension BytecodeGenerator {
             )
         }
 
-        pushTDZVariables(lexicalVariables, .optimize, .underTDZ, in: &context)
+        pushTDZVariables(environmentEntries(lexicalVariables, in: &context), .optimize, .underTDZ)
         let isWithScope = false
 
         lexicalScopeStack.append(
@@ -2121,7 +2126,7 @@ extension BytecodeGenerator {
                 symbolTableConstantIndex: constantSymbolTable.index
             )
         )
-        emitPrefillStackTDZVariables(lexicalVariables, moduleEnvironmentSymbolTable, in: &context)
+        emitPrefillStackTDZVariables(environmentEntries(lexicalVariables, in: &context), moduleEnvironmentSymbolTable, in: &context)
 
         // makeFunction assumes that there's correct TDZ stack entries.
         // So it should be called after putting our lexical environment to the TDZ stack correctly.
