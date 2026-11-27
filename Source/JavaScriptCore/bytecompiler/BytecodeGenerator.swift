@@ -186,13 +186,18 @@ let callFrameHeaderSizeInRegisters = JSC.CallFrameSlot.argumentCountIncludingThi
 // a reference to each until `release(in:)`, where the C++'s destructor releases them.
 struct CallArguments: ~Copyable {
     let argumentsNode: ArgumentsNode?
-    var argv: [RegisterID] = []
+    // The registers, the arguments (`this` first) leading.
     var allocatedRegisters: [RegisterID] = []
+    var argumentCount = 0
 
-    var thisRegister: RegisterID { argv[0] }
-    func argumentRegister(_ i: Int) -> RegisterID { argv[i + 1] }
-    var stackOffset: UInt32 { UInt32(bitPattern: -argv[0].index + callFrameHeaderSizeInRegisters) }
-    var argumentCountIncludingThis: UInt32 { UInt32(argv.count) }
+    var argv: [RegisterID] { Array(allocatedRegisters.prefix(argumentCount)) }
+    var thisRegister: RegisterID { allocatedRegisters[0] }
+    func argumentRegister(_ i: Int) -> RegisterID {
+        precondition(i + 1 < argumentCount)
+        return allocatedRegisters[i + 1]
+    }
+    var stackOffset: UInt32 { UInt32(bitPattern: -allocatedRegisters[0].index + callFrameHeaderSizeInRegisters) }
+    var argumentCountIncludingThis: UInt32 { UInt32(argumentCount) }
 }
 
 // MARK: Class element definitions

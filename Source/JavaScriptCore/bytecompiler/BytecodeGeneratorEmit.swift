@@ -59,10 +59,11 @@ extension CallArguments {
 
         // Do not initialize index 0. The temporaries fill the slots from the last one down, so the first allocated
         // is the highest index.
-        var temporaries: [RegisterID] = []
-        temporaries.reserveCapacity(argvSize)
-        generator.newTemporaries(argvSize - 1, in: &context) { temporaries.append($0) }
-        var slots = temporaries.reversed() as [RegisterID]
+        // One more for the alignment register below.
+        var slots: [RegisterID] = []
+        slots.reserveCapacity(argvSize)
+        generator.newTemporaries(argvSize - 1, in: &context) { slots.append($0) }
+        slots.reverse()
         for slot in slots {
             generator.registers.ref(slot)
         }
@@ -72,10 +73,9 @@ extension CallArguments {
             let first = generator.newTemporary(in: &context)
             generator.registers.ref(first)
             slots.insert(first, at: 0)
-            argv = Array(slots.prefix(argumentCountIncludingThis))
-        } else {
-            argv = Array(slots.prefix(argumentCountIncludingThis))
         }
+        precondition(argumentCountIncludingThis <= slots.count)
+        argumentCount = argumentCountIncludingThis
         allocatedRegisters = slots
     }
 
