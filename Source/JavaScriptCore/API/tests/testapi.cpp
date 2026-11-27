@@ -1406,11 +1406,15 @@ int testCAPIViaCpp(const char* filter)
         failed.exchangeAdd(failures);
     }
 
-    // The emission microbenchmark, only when named: "bytecodeEmitterBenchCxx" or "bytecodeEmitterBenchSwift".
+    // The emission microbenchmark, only when named: "bytecodeEmitterBenchCxx", "bytecodeEmitterBenchSwift", "bytecodeEmitterBenchSwiftProd" or "bytecodeEmitterBenchSwiftOwned".
     if (filter && shouldRun("bytecodeEmitterBenchCxx()"))
         failed.exchangeAdd(testBytecodeEmitterBench("cxx", 20000));
     if (filter && shouldRun("bytecodeEmitterBenchSwift()"))
         failed.exchangeAdd(testBytecodeEmitterBench("swift", 20000));
+    if (filter && shouldRun("bytecodeEmitterBenchSwiftProd()"))
+        failed.exchangeAdd(testBytecodeEmitterBench("swiftprod", 20000));
+    if (filter && shouldRun("bytecodeEmitterBenchSwiftOwned()"))
+        failed.exchangeAdd(testBytecodeEmitterBench("swiftowned", 20000));
 
     if (tasks.isEmpty())
         return failed.load();

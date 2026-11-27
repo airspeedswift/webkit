@@ -30,6 +30,7 @@
 #include <limits>
 #include <span>
 #include <wtf/StdLibExtras.h>
+#include <wtf/text/WTFString.h>
 
 namespace JSC {
 
@@ -91,5 +92,17 @@ protected:
     bool m_usesCheckpoints { false };
     unsigned m_unresolvedJumpCount { 0 };
 };
+
+// The append in production's form (BytecodeGeneratorContext.h's bytecodeGeneratorAppend): an ALWAYS_INLINE free function over a
+// pointer and a length, which Swift sees as a function taking a Span (SafeInteropWrappers). The benchmark's second sink calls it.
+ALWAYS_INLINE void fakeEmitterAppend(FakeEmitterContext& context, const uint8_t* bytes NOESCAPE WTF_SWIFT_COUNTED_BY(length), size_t length)
+{
+    auto& writer = context.writer();
+    size_t position = writer.position();
+    if (position + length > writer.m_instructions.size())
+        writer.m_instructions.grow(position + length);
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(position, length), unsafeMakeSpan(bytes, length));
+    writer.seek(position + length);
+}
 
 } // namespace JSC

@@ -179,6 +179,107 @@ struct FakeEmitterGeneratorSink: BytecodeInstructionSink {
     }
 }
 
+// The benchmark's sink in production's append form: the free function over the span, as bytecodeGeneratorAppend is.
+struct FakeEmitterProdSink: BytecodeInstructionSink {
+    typealias Label = Int
+    typealias Context = JSC.FakeEmitterContext
+
+    func instructionPosition(in context: inout Context) -> Int {
+        Int(context.position())
+    }
+
+    mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context) {
+        JSC.fakeEmitterAppend(&context, bytes)
+    }
+
+    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
+        context.patch(UInt32(offset), bytes)
+    }
+
+    func instructionByte(at offset: Int, in context: inout Context) -> UInt8 {
+        context.instructionByte(UInt32(offset))
+    }
+
+    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+        context.recordOpcodeID(UInt32(opcodeID.rawValue))
+    }
+
+    mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32 {
+        context.addMetadata(UInt32(opcodeID.rawValue))
+    }
+
+    mutating func setUsesCheckpoints(in context: inout Context) {
+        context.setUsesCheckpoints()
+    }
+
+    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int, in context: inout Context) {
+        context.noteUnresolvedJump(UInt32(label), UInt32(instructionOffset))
+    }
+}
+
+@_expose(Cxx)
+func emitBenchMixSwiftProd(_ generator: inout JSC.FakeEmitterContext) {
+    var sink = FakeEmitterProdSink()
+    emitBenchMix(into: &sink, context: &generator)
+}
+
+// E2's floor: the sink keeps the instruction bytes in its own Swift buffer and writes each instruction in place through a
+// MutableSpan; the context holds no stream. The buffer grows by doubling.
+struct FakeEmitterOwnedSink: BytecodeInstructionSink {
+    typealias Label = Int
+    typealias Context = JSC.FakeEmitterContext
+
+    var buffer = [UInt8](repeating: 0, count: 16384)
+    var position = 0
+
+    func instructionPosition(in context: inout Context) -> Int {
+        position
+    }
+
+    mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context) {
+        let end = position + bytes.count
+        if end > buffer.count {
+            buffer.append(contentsOf: repeatElement(0, count: max(end, buffer.count * 2) - buffer.count))
+        }
+        var destination = buffer.mutableSpan.extracting(position..<end)
+        destination.update(fromContentsOf: bytes)
+        position = end
+    }
+
+    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
+        var destination = buffer.mutableSpan.extracting(offset..<(offset + bytes.count))
+        destination.update(fromContentsOf: bytes)
+    }
+
+    func instructionByte(at offset: Int, in context: inout Context) -> UInt8 {
+        buffer[offset]
+    }
+
+    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+        context.recordOpcodeID(UInt32(opcodeID.rawValue))
+    }
+
+    mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32 {
+        context.addMetadata(UInt32(opcodeID.rawValue))
+    }
+
+    mutating func setUsesCheckpoints(in context: inout Context) {
+        context.setUsesCheckpoints()
+    }
+
+    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int, in context: inout Context) {
+        context.noteUnresolvedJump(UInt32(label), UInt32(instructionOffset))
+    }
+}
+
+// Returns the bytes the mix wrote, which the benchmark counts as the other modes count the writer's position.
+@_expose(Cxx)
+func emitBenchMixSwiftOwned(_ generator: inout JSC.FakeEmitterContext) -> Int {
+    var sink = FakeEmitterOwnedSink()
+    emitBenchMix(into: &sink, context: &generator)
+    return sink.position
+}
+
 @_expose(Cxx)
 func emitBenchMixSwift(_ generator: inout JSC.FakeEmitterContext) {
     var sink = FakeEmitterGeneratorSink()

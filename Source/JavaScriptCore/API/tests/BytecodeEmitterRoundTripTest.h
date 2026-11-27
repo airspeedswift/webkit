@@ -36,7 +36,7 @@ extern "C" {
 int testBytecodeEmitterRoundTrip(void);
 
 // The emission microbenchmark: the opcode mix of BytecodeEmitterBenchMix.txt emitted `rounds` times into a real
-// instruction stream writer, through the C++ emitters (mode "cxx") or the Swift emitters (mode "swift"). Prints the
+// instruction stream writer, through the C++ emitters (mode "cxx") or the Swift emitters (mode "swift", "swiftprod" with production's append form, "swiftowned" into a sink-owned buffer). Prints the
 // number of instructions it emitted.
 int testBytecodeEmitterBench(const char* mode, unsigned rounds);
 

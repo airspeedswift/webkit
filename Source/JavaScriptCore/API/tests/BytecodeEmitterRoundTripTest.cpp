@@ -452,7 +452,9 @@ extern "C" int testBytecodeEmitterRoundTrip()
 extern "C" int testBytecodeEmitterBench(const char* mode, unsigned rounds)
 {
     bool useSwift = !strcmp(mode, "swift");
-    if (!useSwift && strcmp(mode, "cxx"))
+    bool useSwiftProd = !strcmp(mode, "swiftprod");
+    bool useSwiftOwned = !strcmp(mode, "swiftowned");
+    if (!useSwift && !useSwiftProd && !useSwiftOwned && strcmp(mode, "cxx"))
         return 1;
     unsigned perRound = 0;
     for (const auto& entry : s_emitterMix)
@@ -464,7 +466,12 @@ extern "C" int testBytecodeEmitterBench(const char* mode, unsigned rounds)
         gen.reset(0);
         if (useSwift)
             JSCEmitterRoundTripSwift::emitBenchMixSwift(gen);
-        else {
+        else if (useSwiftProd)
+            JSCEmitterRoundTripSwift::emitBenchMixSwiftProd(gen);
+        else if (useSwiftOwned) {
+            bytes += JSCEmitterRoundTripSwift::emitBenchMixSwiftOwned(gen);
+            continue;
+        } else {
             for (const auto& entry : s_emitterMix) {
                 for (unsigned i = 0; i < entry.count; ++i)
                     entry.bench(gen);
