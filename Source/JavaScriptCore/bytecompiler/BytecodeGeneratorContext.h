@@ -148,6 +148,8 @@ struct JSGenCodeBlockTraits {
     EvalContextType evalContextType;
     bool isBuiltinFunction;
     bool isBuiltinDefaultClassConstructor;
+    bool isArrowFunctionContext;
+    DerivedContextType derivedContextType;
     bool usesTypeProfiler;
     bool usesControlFlowProfiler;
     bool usesDebugger;
@@ -331,6 +333,10 @@ public:
     // (snapshotName), or nullopt when there are none.
     JSGenCodeBlockTraits codeBlockTraits();
     std::optional<unsigned> wrapperFunctionParameterNamesSnapshot();
+    // generate()'s writes (E1b): the code block's this register, and the dumps Options::dumpBytecodesBeforeGeneratorification
+    // asks for around generatorification (after: false before it, true after).
+    void setThisRegister(VirtualRegister);
+    void dumpBytecodesForGeneratorification(bool after);
     // The rewrite passes (GA2-GA4) and ForInContext::finalize's def scan (G10).
     bool rangeDefinesLocal(unsigned start, unsigned end, VirtualRegister);
 

@@ -29,6 +29,7 @@
 #include "AbstractModuleRecord.h"
 #include "BuiltinExecutables.h"
 #include "BuiltinNames.h"
+#include "BytecodeDumper.h"
 #include "BytecodeGraph.h"
 #include "BytecodeLivenessAnalysisInlines.h"
 #include "BytecodeUseDef.h"
@@ -40,7 +41,10 @@
 #include "JSAsyncGenerator.h"
 #include "JSAsyncDisposableStack.h"
 #include "JSBigInt.h"
-#include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift, JSBigInt's too.
+#include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift: JSBigInt's, the parser's,
+#include "ParserSwiftTypes.h" // Temporal's and the Yarr interpreter's too.
+#include "TemporalSwiftBoundary.h"
+#include "YarrInterpreterSwiftTypes.h"
 #include "JSCSwift-Swift.h"
 #include "JSCellButterfly.h"
 #include "JSDisposableStack.h"
@@ -734,15 +738,27 @@ JSGenCodeBlockTraits BytecodeGeneratorContext::codeBlockTraits()
 {
     auto& s = state();
     auto& codeBlock = s.codeBlock();
+    // What the generator does not forward is the unlinked code block's.
+    auto& unlinkedCodeBlock = *codeBlock.codeBlock();
     return {
-        codeBlock.codeType(), codeBlock.isConstructor(), codeBlock.isArrowFunction(), codeBlock.isClassContext(),
+        unlinkedCodeBlock.codeType(), codeBlock.isConstructor(), codeBlock.isArrowFunction(), codeBlock.isClassContext(),
         codeBlock.privateBrandRequirement(), codeBlock.constructorKind(), codeBlock.superBinding(), codeBlock.scriptMode(),
         codeBlock.needsClassFieldInitializer(), codeBlock.parseMode(), codeBlock.evalContextType(),
-        codeBlock.isBuiltinFunction(), codeBlock.isBuiltinDefaultClassConstructor(),
+        unlinkedCodeBlock.isBuiltinFunction(), unlinkedCodeBlock.isBuiltinDefaultClassConstructor(),
+        codeBlock.isArrowFunctionContext(), codeBlock.derivedContextType(),
         s.codeGenerationMode.contains(CodeGenerationMode::TypeProfiler),
         s.codeGenerationMode.contains(CodeGenerationMode::ControlFlowProfiler),
         s.codeGenerationMode.contains(CodeGenerationMode::Debugger),
     };
+}
+
+void BytecodeGeneratorContext::setThisRegister(VirtualRegister thisRegister) { state().codeBlock().setThisRegister(thisRegister); }
+
+void BytecodeGeneratorContext::dumpBytecodesForGeneratorification(bool after)
+{
+    auto& s = state();
+    dataLogLn(after ? "Bytecodes after generatorification" : "Bytecodes before generatorification");
+    CodeBlockBytecodeDumper<UnlinkedCodeBlockGenerator>::dumpBlock(&s.codeBlock(), s.writer(), WTF::dataFile());
 }
 
 std::optional<unsigned> BytecodeGeneratorContext::wrapperFunctionParameterNamesSnapshot()

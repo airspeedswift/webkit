@@ -1,28 +1,26 @@
-/*
- * Copyright (C) 2016 Yusuke Suzuki <utatane.tea@gmail.com>
- * Copyright (C) 2016-2026 Apple Inc. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in the
- *    documentation and/or other materials provided with the distribution.
- *
- * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
- * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
- * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
- * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
- * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
- * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
- * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
- * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
- * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
- * THE POSSIBILITY OF SUCH DAMAGE.
- */
+// Copyright (C) 2016 Yusuke Suzuki <utatane.tea@gmail.com>
+// Copyright (C) 2016-2026 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+// BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+// THE POSSIBILITY OF SUCH DAMAGE.
 
 internal import JSCSwiftBoundary
 
@@ -68,7 +66,7 @@ extension BytecodeGenerator {
             offset += Int(context.instructionLength(UInt32(offset)))
         }
 
-        // @cxx-comment bytecode/BytecodeGeneratorification.cpp:205-205
+        // We calculate the liveness at each merge point. This gives us the information which registers should be saved and resumed conservatively.
         for (index, data) in yields.enumerated() {
             JSC.bytecodeGeneratorSetYieldPoint(&context, UInt32(index), UInt32(data.point))
         }
@@ -80,7 +78,10 @@ extension BytecodeGenerator {
 
         var storages: [Storage?] = []
         func storageForGeneratorLocal(_ index: UInt32, _ context: inout GeneratorContext) -> Storage {
-            // @cxx-comment bytecode/BytecodeGeneratorification.cpp:144-147
+            // We assign a symbol to a register. There is one-on-one corresponding between a register and a symbol.
+            // By doing so, we allocate the specific storage to save the given register.
+            // This allow us not to save all the live registers even if the registers are not overwritten from the previous resuming time.
+            // It means that, the register can be retrieved even if the immediate previous op_save does not save it.
             if storages.count <= Int(index) {
                 storages.append(contentsOf: repeatElement(nil, count: Int(index) + 1 - storages.count))
             }
@@ -97,9 +98,9 @@ extension BytecodeGenerator {
         }
 
         var rewriter = BytecodeRewriter()
-        let getPutInfo = JSC.GetPutInfo(.DoNotThrowIfNotFound, .ResolvedClosureVar, .NotInitialization, ecmaMode)
+        let getPutInfo = JSC.GetPutInfo(JSC.DoNotThrowIfNotFound, JSC.ResolvedClosureVar, .NotInitialization, ecmaMode)
 
-        // @cxx-comment bytecode/BytecodeGeneratorification.cpp:215-215
+        // Setup the global switch for the generator.
         let nextToEnterPoint = enterPoint + Int(context.instructionLength(UInt32(enterPoint)))
         let switchTableIndex = context.addSwitchJumpTable()
         let state = generatorArgument(.State).virtualRegister
@@ -110,22 +111,26 @@ extension BytecodeGenerator {
 
         let scope = generatorArgument(.Frame).virtualRegister
         for data in yields {
-            // @cxx-comment bytecode/BytecodeGeneratorification.cpp:238-238
+            // Emit save sequence.
             rewriter.insertFragmentBefore(data.point, in: &context) { fragment, context in
                 for index in data.liveness {
                     let storage = storageForGeneratorLocal(index, &context)
                     OpPutToScope.emit(
-                        into: &fragment, context: &context, scope: scope, var: storage.identifierIndex,
-                        value: JSC.virtualRegisterForLocal(Int32(index)), getPutInfo: getPutInfo,
+                        into: &fragment,
+                        context: &context,
+                        scope: scope,
+                        var: storage.identifierIndex,
+                        value: JSC.virtualRegisterForLocal(Int32(index)),
+                        getPutInfo: getPutInfo,
                         symbolTableOrScopeDepth: .symbolTable(JSC.VirtualRegister(generatorFrameSymbolTableIndex)),
                         offset: storage.scopeOffset
                     )
                 }
-                // @cxx-comment bytecode/BytecodeGeneratorification.cpp:254-254
+                // Insert op_ret just after save sequence.
                 OpRet.emit(into: &fragment, context: &context, value: data.argument)
             }
 
-            // @cxx-comment bytecode/BytecodeGeneratorification.cpp:258-258
+            // Emit resume sequence.
             var valueProfiles: [UInt32] = []
             for _ in data.liveness {
                 valueProfiles.append(nextValueProfileIndex(in: &context))
@@ -134,9 +139,15 @@ extension BytecodeGenerator {
                 for (position, index) in data.liveness.enumerated() {
                     let storage = storageForGeneratorLocal(index, &context)
                     OpGetFromScope.emit(
-                        into: &fragment, context: &context, dst: JSC.virtualRegisterForLocal(Int32(index)), scope: scope,
-                        var: storage.identifierIndex, getPutInfo: getPutInfo, localScopeDepth: 0,
-                        offset: storage.scopeOffset, valueProfile: valueProfiles[position]
+                        into: &fragment,
+                        context: &context,
+                        dst: JSC.virtualRegisterForLocal(Int32(index)),
+                        scope: scope,
+                        var: storage.identifierIndex,
+                        getPutInfo: getPutInfo,
+                        localScopeDepth: 0,
+                        offset: storage.scopeOffset,
+                        valueProfile: valueProfiles[position]
                     )
                 }
             }
@@ -147,12 +158,16 @@ extension BytecodeGenerator {
             rewriter.replaceBytecodeWithFragment(frameData.point, in: &context) { fragment, context in
                 let operands = frameData.operands
                 if isEmpty {
-                    // @cxx-comment bytecode/BytecodeGeneratorification.cpp:281-281
+                    // This will cause us to put jsUndefined() into the generator frame's scope value.
                     OpMov.emit(into: &fragment, context: &context, dst: operands.dst, src: operands.initialValue)
                 } else {
                     OpCreateLexicalEnvironment.emit(
-                        into: &fragment, context: &context, dst: operands.dst, scope: operands.scope,
-                        symbolTable: operands.symbolTable, initialValue: operands.initialValue
+                        into: &fragment,
+                        context: &context,
+                        dst: operands.dst,
+                        scope: operands.scope,
+                        symbolTable: operands.symbolTable,
+                        initialValue: operands.initialValue
                     )
                 }
             }
@@ -160,16 +175,21 @@ extension BytecodeGenerator {
 
         // The switch's table: original offsets (jumpTable.add), then adjustJumpTargetsInFragment's relative targets.
         let targets = [nextToEnterPoint] + yields.map(\.point)
-        rewriter.execute(in: &context) { rewriter in
+        rewriter.execute(in: &context) { rewriter, context in
             let point = BytecodeRewriter.InsertionPoint(bytecodeOffset: Int32(nextToEnterPoint), position: .before)
             for insertion in rewriter.insertionsIncludingBranch(at: point) {
                 let switchOffset = rewriter.finalOffset(ofInsertion: insertion)
                 for (key, target) in targets.enumerated() {
                     context.setSimpleJumpTableOffset(
-                        switchTableIndex, UInt32(key), rewriter.adjustAbsoluteOffset(Int32(target)) - switchOffset)
+                        switchTableIndex,
+                        UInt32(key),
+                        rewriter.adjustAbsoluteOffset(Int32(target)) - switchOffset
+                    )
                 }
                 context.setSimpleJumpTableDefault(
-                    switchTableIndex, rewriter.adjustAbsoluteOffset(Int32(nextToEnterPoint)) - switchOffset)
+                    switchTableIndex,
+                    rewriter.adjustAbsoluteOffset(Int32(nextToEnterPoint)) - switchOffset
+                )
             }
         }
     }

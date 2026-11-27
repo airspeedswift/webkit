@@ -429,7 +429,7 @@ struct TryDataID: Equatable {
 
 struct TryData {
     // Holds a reference to the handler's label.
-    let target: Label
+    var target: Label
     let handlerType: JSC.HandlerType
 }
 
@@ -807,7 +807,7 @@ struct BytecodeGenerator: ~Copyable {
     var generatorResumeModeRegister: RegisterID { generatorArgument(.ResumeMode) }
     var generatorFrameRegister: RegisterID { generatorArgument(.Frame) }
 
-    private func generatorArgument(_ argument: JSC.JSGenGeneratorArgument) -> RegisterID {
+    func generatorArgument(_ argument: JSC.JSGenGeneratorArgument) -> RegisterID {
         let index = Int(argument.rawValue)
         return registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
     }
