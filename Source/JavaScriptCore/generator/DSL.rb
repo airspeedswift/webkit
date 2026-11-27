@@ -24,6 +24,7 @@
 require_relative 'Assertion'
 require_relative 'GeneratedFile'
 require_relative 'Section'
+require_relative 'Swift'
 require_relative 'Template'
 require_relative 'Type'
 require_relative 'Wasm'
@@ -192,6 +193,7 @@ module DSL
         write_bytecode_dumper(bytecode_list, options[:bytecode_dumper_filename])
         write_bytecodes_init(options[:init_asm_filename], bytecode_list)
         write_indices(bytecode_list, options[:bytecode_indices_filename])
+        write_swift_emitters(bytecode_list, options[:bytecode_emitters_swift_filename]) if options[:bytecode_emitters_swift_filename]
     end
 
     def self.write_bytecodes(bytecode_list, bytecodes_filename)
