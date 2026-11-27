@@ -258,34 +258,77 @@ final class WEBPImageDecoderState {
                 for y in 0..<copyRows {
                     let canvasY = frameRect.y + Int32(y)
                     let destinationRow = ImageBackingStorePixels.pixelIndex(x: frameRect.x, y: canvasY, size: frame.storeSize)
-                    for x in 0..<copyWidth {
-                        let source = y * stride + x * 4
-                        let r = rows[source]
-                        let g = rows[source + 1]
-                        let b = rows[source + 2]
-                        let a = rows[source + 3]
-                        let destination = destinationRow + x
-                        if blend && a < 255 {
-                            pixels[destination] = ImageBackingStorePixels.blendedPixelValue(
-                                pixels[destination],
-                                premultiplyAlpha: premultiplyAlpha,
-                                r: r,
-                                g: g,
-                                b: b,
-                                a: a
-                            )
-                        } else {
-                            pixels[destination] = ImageBackingStorePixels.pixelValue(
-                                premultiplyAlpha: premultiplyAlpha,
-                                r: r,
-                                g: g,
-                                b: b,
-                                a: a
-                            )
-                        }
-                    }
+                    let source = y * stride
+                    Self.postProcessRow(
+                        rows.extracting(source..<(source + 4 * copyWidth)),
+                        into: &pixels,
+                        at: destinationRow,
+                        width: copyWidth,
+                        blend: blend,
+                        premultiplyAlpha: premultiplyAlpha
+                    )
                 }
             }
+        }
+    }
+
+    /// One row of applyPostProcessing: `width` RGBA pixels of `row` written (or blended, with `blend`) into `pixels` from
+    /// index `start`. Four pixels at a time when each stores as its plain ARGB word, which is every pixel without
+    /// `blend` and `premultiplyAlpha`, and every pixel of opaque alpha; the other pixels take `pixelValue` and
+    /// `blendedPixelValue` one by one.
+    static func postProcessRow(
+        _ row: Span<UInt8>,
+        into pixels: inout MutableSpan<UInt32>,
+        at start: Int,
+        width: Int,
+        blend: Bool,
+        premultiplyAlpha: Bool
+    ) {
+        let alwaysPlain = !blend && !premultiplyAlpha
+        let bytes = row.bytes
+        var destinationBytes = pixels.mutableBytes
+        var x = 0
+        while x < width {
+            if x + 4 <= width {
+                // Words of R, G, B, A in memory order: A << 24 | B << 16 | G << 8 | R.
+                let raw = bytes.load(fromByteOffset: 4 * x, as: SIMD4<UInt32>.self)
+                let words = SIMD4<UInt32>(
+                    UInt32(littleEndian: raw[0]), UInt32(littleEndian: raw[1]),
+                    UInt32(littleEndian: raw[2]), UInt32(littleEndian: raw[3]))
+                if alwaysPlain || all((words &>> 24) .== 255) {
+                    let packed = (words & 0xFF00_FF00) | ((words & 0xFF) &<< 16) | ((words &>> 16) & 0xFF)
+                    destinationBytes.storeBytes(of: packed, toByteOffset: 4 * (start + x), as: SIMD4<UInt32>.self)
+                    x += 4
+                    continue
+                }
+            }
+            let source = 4 * x
+            let r = row[source]
+            let g = row[source + 1]
+            let b = row[source + 2]
+            let a = row[source + 3]
+            let destination = 4 * (start + x)
+            if blend && a < 255 {
+                let value = ImageBackingStorePixels.blendedPixelValue(
+                    destinationBytes.load(fromByteOffset: destination, as: UInt32.self),
+                    premultiplyAlpha: premultiplyAlpha,
+                    r: r,
+                    g: g,
+                    b: b,
+                    a: a
+                )
+                destinationBytes.storeBytes(of: value, toByteOffset: destination, as: UInt32.self)
+            } else {
+                let value = ImageBackingStorePixels.pixelValue(
+                    premultiplyAlpha: premultiplyAlpha,
+                    r: r,
+                    g: g,
+                    b: b,
+                    a: a
+                )
+                destinationBytes.storeBytes(of: value, toByteOffset: destination, as: UInt32.self)
+            }
+            x += 1
         }
     }
 }
