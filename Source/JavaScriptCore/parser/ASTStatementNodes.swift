@@ -273,11 +273,16 @@ extension ASTArena {
         make(StatementNode(location: location, kind: kind))
     }
 
-    /// Keeps a function stack, a scope's hoisted function declarations, as one run.
-    mutating func makeFunctionStack(_ functions: [FunctionMetadataHandle]) -> FunctionStackRange {
-        let range = FunctionStackRange(
-            start: UInt32(statementLists.functionStacks.count), count: UInt32(functions.count))
-        statementLists.functionStacks.append(contentsOf: functions)
+    /// Keeps a function stack, a scope's hoisted function declarations, as one run: `function(index)` for each
+    /// index below `count`, appended in place.
+    mutating func makeFunctionStack(
+        count: UInt32,
+        _ function: (UInt32) -> FunctionMetadataHandle
+    ) -> FunctionStackRange {
+        let range = FunctionStackRange(start: UInt32(statementLists.functionStacks.count), count: count)
+        for index in 0..<count {
+            statementLists.functionStacks.append(function(index))
+        }
         return range
     }
 

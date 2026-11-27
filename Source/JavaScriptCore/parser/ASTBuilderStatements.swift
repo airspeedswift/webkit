@@ -476,11 +476,9 @@ extension ASTBuilder {
         _ handle: JSC.JSParseFunctionStack
     ) -> FunctionStackRange {
         guard handle.index != 0 else { return FunctionStackRange() }
-        var functions: [FunctionMetadataHandle] = []
-        for index in 0..<facade.functionStackCount(handle) {
-            functions.append(FunctionMetadataHandle(index: facade.adoptFunctionStackEntry(handle, index)))
+        return arena.makeFunctionStack(count: facade.functionStackCount(handle)) {
+            FunctionMetadataHandle(index: facade.adoptFunctionStackEntry(handle, $0))
         }
-        return arena.makeFunctionStack(functions)
     }
 
     func hasArgumentsFeature() -> Bool {

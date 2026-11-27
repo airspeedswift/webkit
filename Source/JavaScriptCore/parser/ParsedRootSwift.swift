@@ -214,11 +214,9 @@ extension ASTBuilder {
         _ facade: inout JSC.JSParseFacade,
         count: UInt32
     ) -> FunctionStackRange {
-        var functions: [FunctionMetadataHandle] = []
-        for index in 0..<count {
-            functions.append(FunctionMetadataHandle(index: facade.adoptRootFunction(index)))
+        arena.makeFunctionStack(count: count) {
+            FunctionMetadataHandle(index: facade.adoptRootFunction($0))
         }
-        return arena.makeFunctionStack(functions)
     }
 }
 
