@@ -278,6 +278,9 @@ private:
     uint64_t m_handledRequestResultsCount { 0 };
 } SWIFT_PRIVATE_FILEID("WebCore/IDBTransaction.swift");
 
+// Swift cannot spell this template instantiation itself.
+using IDBVoidResult = ExceptionOr<void>;
+
 class TransactionActivator {
     WTF_MAKE_NONCOPYABLE(TransactionActivator);
 public:

@@ -151,6 +151,9 @@ private:
     SWIFT_UNSAFE HashMap<IDBIndexIdentifier, std::unique_ptr<IDBIndex>> m_deletedIndexes WTF_GUARDED_BY_LOCK(m_referencedIndexLock);
 } SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT SWIFT_PRIVATE_FILEID("WebCore/IDBObjectStore.swift");
 
+// Swift cannot spell this template instantiation itself.
+using IDBKeyRangeFunction = Function<ExceptionOr<RefPtr<IDBKeyRange>>()>;
+
 NODELETE WebCoreOpaqueRoot root(IDBObjectStore*);
 
 } // namespace WebCore
