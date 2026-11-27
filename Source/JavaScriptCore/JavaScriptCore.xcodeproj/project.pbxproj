@@ -1488,6 +1488,9 @@
 		7CC7F75D70712D629C9CCDD6 /* ParserTokenStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95A8965AFA733669BE0E520A /* ParserTokenStream.swift */; };
 		A8CCBECEFB774617BC281EAD /* ASTArena.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1992F62F3BB4FFBAB73D86B /* ASTArena.swift */; };
 		79E3FD36E5094952AA39AF45 /* ASTExpressionNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E843CB73F6564E85A91CBD42 /* ASTExpressionNodes.swift */; };
+		00647BA878574E9595517BC0 /* ASTStatementNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A8B23F61AF348489C3F6EA5 /* ASTStatementNodes.swift */; };
+		05E1983F63CF4B64BCEA242B /* ASTPatternNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C05C8457B794B0AB09161A6 /* ASTPatternNodes.swift */; };
+		598CF34ECE2C468DBE710726 /* ASTFunctionNodes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CD54E8AEAA4423C9E1A1DE0 /* ASTFunctionNodes.swift */; };
 		6F255A0936E2423AA117F72A /* TreeBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1913FDA7B5D1441EB6E375E5 /* TreeBuilder.swift */; };
 		E81219DA859D4B2596205C56 /* ParserScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E8FCA1A31D14ABDBF593DDD /* ParserScope.swift */; };
 		C4EA979CBD5441FCB27F186E /* ParserTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DBA39B9B0F5457E8A042ABB /* ParserTokens.swift */; };
@@ -5298,6 +5301,9 @@
 		95A8965AFA733669BE0E520A /* ParserTokenStream.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParserTokenStream.swift; sourceTree = "<group>"; };
 		B1992F62F3BB4FFBAB73D86B /* ASTArena.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTArena.swift; sourceTree = "<group>"; };
 		E843CB73F6564E85A91CBD42 /* ASTExpressionNodes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTExpressionNodes.swift; sourceTree = "<group>"; };
+		9A8B23F61AF348489C3F6EA5 /* ASTStatementNodes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTStatementNodes.swift; sourceTree = "<group>"; };
+		6C05C8457B794B0AB09161A6 /* ASTPatternNodes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTPatternNodes.swift; sourceTree = "<group>"; };
+		1CD54E8AEAA4423C9E1A1DE0 /* ASTFunctionNodes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ASTFunctionNodes.swift; sourceTree = "<group>"; };
 		1913FDA7B5D1441EB6E375E5 /* TreeBuilder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TreeBuilder.swift; sourceTree = "<group>"; };
 		7E8FCA1A31D14ABDBF593DDD /* ParserScope.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParserScope.swift; sourceTree = "<group>"; };
 		6DBA39B9B0F5457E8A042ABB /* ParserTokens.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParserTokens.swift; sourceTree = "<group>"; };
@@ -8958,6 +8964,9 @@
 				53542B222AA8D89D00205FB3 /* SourceTaintedness.h */,
 				0F062054A34A4509B5D2AE14 /* SyntaxChecker.swift */,
 				1913FDA7B5D1441EB6E375E5 /* TreeBuilder.swift */,
+				1CD54E8AEAA4423C9E1A1DE0 /* ASTFunctionNodes.swift */,
+				6C05C8457B794B0AB09161A6 /* ASTPatternNodes.swift */,
+				9A8B23F61AF348489C3F6EA5 /* ASTStatementNodes.swift */,
 				E843CB73F6564E85A91CBD42 /* ASTExpressionNodes.swift */,
 				B1992F62F3BB4FFBAB73D86B /* ASTArena.swift */,
 				0F8F2B9D17306C8B007DBDA5 /* UnlinkedSourceCode.cpp */,
@@ -14673,6 +14682,9 @@
 				EF8F24ED81494398BB410090 /* ParserStatements.swift in Sources */,
 				7CC7F75D70712D629C9CCDD6 /* ParserTokenStream.swift in Sources */,
 				6F255A0936E2423AA117F72A /* TreeBuilder.swift in Sources */,
+				598CF34ECE2C468DBE710726 /* ASTFunctionNodes.swift in Sources */,
+				05E1983F63CF4B64BCEA242B /* ASTPatternNodes.swift in Sources */,
+				00647BA878574E9595517BC0 /* ASTStatementNodes.swift in Sources */,
 				79E3FD36E5094952AA39AF45 /* ASTExpressionNodes.swift in Sources */,
 				A8CCBECEFB774617BC281EAD /* ASTArena.swift in Sources */,
 				E81219DA859D4B2596205C56 /* ParserScope.swift in Sources */,

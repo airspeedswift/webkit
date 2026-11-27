@@ -1935,6 +1935,9 @@ set(_jsc_swift_sources
     parser/ParserTypes.swift
     parser/SyntaxChecker.swift
     parser/TreeBuilder.swift
+    parser/ASTFunctionNodes.swift
+    parser/ASTPatternNodes.swift
+    parser/ASTStatementNodes.swift
     parser/ASTExpressionNodes.swift
     parser/ASTArena.swift
 

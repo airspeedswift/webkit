@@ -1,0 +1,442 @@
+//  Copyright (C) 1999-2000 Harri Porten (porten@kde.org)
+//  Copyright (C) 2001 Peter Kelly (pmk@post.com)
+//  Copyright (C) 2003-2025 Apple Inc. All rights reserved.
+//  Copyright (C) 2007 Cameron Zwarich (cwzwarich@uwaterloo.ca)
+//  Copyright (C) 2007 Maks Orlovich
+//  Copyright (C) 2007 Eric Seidel <eric@webkit.org>
+//
+//  This library is free software; you can redistribute it and/or
+//  modify it under the terms of the GNU Library General Public
+//  License as published by the Free Software Foundation; either
+//  version 2 of the License, or (at your option) any later version.
+//
+//  This library is distributed in the hope that it will be useful,
+//  but WITHOUT ANY WARRANTY; without even the implied warranty of
+//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+//  Library General Public License for more details.
+//
+//  You should have received a copy of the GNU Library General Public License
+//  along with this library; see the file COPYING.LIB.  If not, write to
+//  the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor,
+//  Boston, MA 02110-1301, USA.
+//
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+
+internal import JSCSwiftBoundary
+
+// The statement half of the parse's nodes: statements, the lists they hang from and the module declarations. A node
+// holds the indices of its children, so a statement list is walked through `next` and no node owns another.
+
+/// A `CaseClauseNode`, which also holds the `ClauseListNode` link that follows it.
+struct CaseClauseID: ASTNodeID {
+    let index: UInt32
+}
+
+/// The function declarations a scope hoists (`FunctionStack`): a run of `StatementListBuffers.functionStacks`. A scope
+/// is popped whole, so its stack is stored in one piece.
+struct FunctionStackRange: Hashable, Sendable {
+    var start: UInt32 = 0
+    var count: UInt32 = 0
+}
+
+/// A `SourceElements`: the statements of a block, a scope or a case clause, linked through `StatementNode.next`.
+struct SourceElements {
+    var head: StmtID?
+    var tail: StmtID?
+}
+
+/// A `StatementNode`.
+struct StatementNode {
+    var header: NodeHeader
+    var next: StmtID?
+    var kind: StatementKind
+
+    init(location: JSC.JSTokenLocation, kind: StatementKind) {
+        header = NodeHeader(location: location)
+        self.kind = kind
+    }
+}
+
+/// Every `StatementNode` subclass of Nodes.h, module declarations included.
+enum StatementKind {
+    case empty
+    case debugger
+    case expression(ExprID)
+    case declaration(ExprID)
+    case block(BlockStatement)
+    case ifElse(IfElseStatement)
+    case doWhile(DoWhileStatement)
+    case `while`(WhileStatement)
+    case `for`(ForStatement)
+    case forIn(EnumerationStatement)
+    case forOf(EnumerationStatement, isForAwait: Bool)
+    case `continue`(JumpStatement)
+    case `break`(JumpStatement)
+    case `return`(ReturnStatement)
+    case with(WithStatement)
+    case label(LabelStatement)
+    case `throw`(ThrowStatement)
+    case `try`(TryStatement)
+    case `switch`(SwitchStatement)
+    case functionDeclaration(FunctionMetadataHandle)
+    case classDeclaration(ExprID)
+    case defineField(DefineFieldStatement)
+    case importDeclaration(ImportDeclaration)
+    case exportAllDeclaration(ExportAllDeclaration)
+    case exportDefaultDeclaration(ExportDefaultDeclaration)
+    case exportLocalDeclaration(StmtID)
+    case exportNamedDeclaration(ExportNamedDeclaration)
+}
+
+struct BlockStatement {
+    var statements: SourceElementsID?
+    var lexicalVariables: VariableEnvironmentHandle
+    var functionStack: FunctionStackRange
+}
+
+struct IfElseStatement {
+    var condition: ExprID
+    var ifBlock: StmtID
+    var elseBlock: StmtID?
+}
+
+struct DoWhileStatement {
+    var statement: StmtID
+    var condition: ExprID
+}
+
+struct WhileStatement {
+    var condition: ExprID
+    var statement: StmtID
+}
+
+struct ForStatement {
+    var initializer: ExprID?
+    var condition: ExprID?
+    var increment: ExprID?
+    var statement: StmtID
+    var lexicalVariables: VariableEnvironmentHandle
+    var initializerContainsClosure: Bool
+}
+
+/// An `EnumerationNode`, the part of a for-in and a for-of statement that they share.
+struct EnumerationStatement {
+    var lexpr: ExprID
+    var expr: ExprID
+    var statement: StmtID
+    var lexicalVariables: VariableEnvironmentHandle
+    var exceptionData = ThrowableExpressionData()
+}
+
+/// A `ContinueNode` or a `BreakNode`.
+struct JumpStatement {
+    var identifier: JSC.JSParseIdentifier
+    var exceptionData = ThrowableExpressionData()
+}
+
+struct ReturnStatement {
+    var value: ExprID?
+    var exceptionData = ThrowableExpressionData()
+}
+
+struct WithStatement {
+    var expr: ExprID
+    var statement: StmtID
+    var divot: JSC.JSTextPosition
+    var expressionLength: UInt32
+}
+
+struct LabelStatement {
+    var name: JSC.JSParseIdentifier
+    var statement: StmtID
+    var exceptionData = ThrowableExpressionData()
+}
+
+struct ThrowStatement {
+    var expr: ExprID
+    var exceptionData = ThrowableExpressionData()
+}
+
+struct TryStatement {
+    var tryBlock: StmtID
+    var catchPattern: PatternID?
+    var catchBlock: StmtID?
+    var finallyBlock: StmtID?
+    var catchEnvironment: VariableEnvironmentHandle
+}
+
+/// A `SwitchNode` with its `CaseBlockNode`.
+struct SwitchStatement {
+    var expr: ExprID
+    var firstClauses: CaseClauseID?
+    var defaultClause: CaseClauseID?
+    var secondClauses: CaseClauseID?
+    var lexicalVariables: VariableEnvironmentHandle
+    var functionStack: FunctionStackRange
+}
+
+struct DefineFieldStatement {
+    enum FieldType {
+        case name
+        case privateName
+        case computedName
+    }
+
+    var identifier: JSC.JSParseIdentifier
+    var assign: ExprID?
+    var type: FieldType
+}
+
+/// A `CaseClauseNode` and, in `next`, its `ClauseListNode`.
+struct CaseClauseNode {
+    var expr: ExprID?
+    var statements: SourceElementsID?
+    var startOffset: Int32 = 0
+    var next: CaseClauseID?
+}
+
+/// A `ClauseList`: the clauses before or after the default one, in the order they were parsed.
+struct CaseClauseList {
+    var head: CaseClauseID?
+    var tail: CaseClauseID?
+}
+
+// MARK: Module declarations
+
+enum ImportType: UInt8 {
+    case normal
+    case deferred
+}
+
+/// A `ModuleNameNode`, `ImportSpecifierNode`, `ExportSpecifierNode` or one entry of an `ImportAttributesListNode`.
+struct ModuleItemNode {
+    enum Kind {
+        case moduleName(JSC.JSParseIdentifier)
+        case importSpecifier(importedName: JSC.JSParseIdentifier, localName: JSC.JSParseIdentifier)
+        case exportSpecifier(localName: JSC.JSParseIdentifier, exportedName: JSC.JSParseIdentifier)
+        case importAttribute(key: JSC.JSParseIdentifier, value: JSC.JSParseIdentifier)
+    }
+
+    var header: NodeHeader
+    var next: ModuleItemID?
+    var kind: Kind
+}
+
+/// An `ImportSpecifierListNode`, an `ImportAttributesListNode` or an `ExportSpecifierListNode`: items linked through
+/// `ModuleItemNode.next`. An absent list and an empty one read alike.
+struct ModuleItemList {
+    var head: ModuleItemID?
+    var tail: ModuleItemID?
+}
+
+struct ImportDeclaration {
+    var type: ImportType
+    var specifiers: ModuleItemList
+    var moduleName: ModuleItemID
+    var attributes: ModuleItemList
+}
+
+struct ExportAllDeclaration {
+    var moduleName: ModuleItemID
+    var attributes: ModuleItemList
+}
+
+struct ExportDefaultDeclaration {
+    var declaration: StmtID
+    var localName: JSC.JSParseIdentifier
+}
+
+struct ExportNamedDeclaration {
+    var specifiers: ModuleItemList
+    var moduleName: ModuleItemID?
+    var attributes: ModuleItemList
+}
+
+// MARK: Storage
+
+/// The statement half's lists that are not nodes of a family.
+struct StatementListBuffers {
+    var caseClauses = ASTNodeBuffer<CaseClauseID, CaseClauseNode>()
+    var functionStacks: [FunctionMetadataHandle] = []
+    var parameters = ASTNodeBuffer<ParameterID, ParameterNode>()
+    var parameterTable: [(PatternID, ExprID?)] = []
+    var arrayPatternElements = ASTNodeBuffer<ArrayPatternElementID, ArrayPatternElement>()
+    var objectPatternElements = ASTNodeBuffer<ObjectPatternElementID, ObjectPatternElement>()
+
+    init() {}
+}
+
+extension ASTArena {
+    // MARK: Statements
+
+    mutating func makeStatement(_ kind: StatementKind, at location: JSC.JSTokenLocation) -> StmtID {
+        make(StatementNode(location: location, kind: kind))
+    }
+
+    /// Keeps a function stack, a scope's hoisted function declarations, as one run.
+    mutating func makeFunctionStack(_ functions: [FunctionMetadataHandle]) -> FunctionStackRange {
+        let range = FunctionStackRange(
+            start: UInt32(statementLists.functionStacks.count), count: UInt32(functions.count))
+        statementLists.functionStacks.append(contentsOf: functions)
+        return range
+    }
+
+    func functionStack(_ range: FunctionStackRange) -> ArraySlice<FunctionMetadataHandle> {
+        statementLists.functionStacks[Int(range.start)..<Int(range.start + range.count)]
+    }
+
+    // MARK: Source elements
+
+    mutating func makeSourceElements() -> SourceElementsID {
+        make(SourceElements())
+    }
+
+    mutating func append(_ statement: StmtID, to elements: SourceElementsID) {
+        if case .empty = self[statement].kind {
+            return
+        }
+        guard let tail = self[elements].tail else {
+            modify(elements) {
+                $0.head = statement
+                $0.tail = statement
+            }
+            return
+        }
+        modify(tail) { $0.next = statement }
+        modify(elements) { $0.tail = statement }
+    }
+
+    func singleStatement(of elements: SourceElementsID?) -> StmtID? {
+        guard let elements else { return nil }
+        let list = self[elements]
+        return list.head == list.tail ? list.head : nil
+    }
+
+    func lastStatement(of elements: SourceElementsID?) -> StmtID? {
+        elements.flatMap { self[$0].tail }
+    }
+
+    func hasCompletionValue(_ elements: SourceElementsID?) -> Bool {
+        guard let elements else { return false }
+        var statement = self[elements].head
+        while let id = statement {
+            if hasCompletionValue(id) {
+                return true
+            }
+            statement = self[id].next
+        }
+        return false
+    }
+
+    func hasEarlyBreakOrContinue(_ elements: SourceElementsID?) -> Bool {
+        guard let elements else { return false }
+        var statement = self[elements].head
+        while let id = statement {
+            if hasEarlyBreakOrContinue(id) {
+                return true
+            }
+            if hasCompletionValue(id) {
+                return false
+            }
+            statement = self[id].next
+        }
+        return false
+    }
+
+    func singleStatement(of block: BlockStatement) -> StmtID? {
+        singleStatement(of: block.statements)
+    }
+
+    func lastStatement(of block: BlockStatement) -> StmtID? {
+        lastStatement(of: block.statements)
+    }
+
+    // MARK: Statement predicates
+
+    func hasCompletionValue(_ statement: StmtID) -> Bool {
+        var current = statement
+        while true {
+            switch self[current].kind {
+            case .label(let label):
+                current = label.statement
+            case .block(let block):
+                return hasCompletionValue(block.statements)
+            case .empty, .debugger, .declaration, .continue, .break, .functionDeclaration, .classDeclaration,
+                .importDeclaration, .exportAllDeclaration, .exportDefaultDeclaration, .exportLocalDeclaration,
+                .exportNamedDeclaration:
+                return false
+            case .expression, .ifElse, .doWhile, .while, .for, .forIn, .forOf, .return, .with, .throw, .try, .switch,
+                .defineField:
+                return true
+            }
+        }
+    }
+
+    func hasEarlyBreakOrContinue(_ statement: StmtID) -> Bool {
+        var current = statement
+        while true {
+            switch self[current].kind {
+            case .label(let label):
+                current = label.statement
+            case .block(let block):
+                return hasEarlyBreakOrContinue(block.statements)
+            case .continue, .break:
+                return true
+            default:
+                return false
+            }
+        }
+    }
+
+    // MARK: Case clauses
+
+    mutating func makeCaseClause(expr: ExprID?, statements: SourceElementsID?) -> CaseClauseID {
+        statementLists.caseClauses.append(CaseClauseNode(expr: expr, statements: statements))
+    }
+
+    mutating func setStartOffset(_ offset: Int32, of clause: CaseClauseID) {
+        statementLists.caseClauses.modify(clause) { $0.startOffset = offset }
+    }
+
+    mutating func append(_ clause: CaseClauseID, to list: inout CaseClauseList) {
+        if let tail = list.tail {
+            statementLists.caseClauses.modify(tail) { $0.next = clause }
+        } else {
+            list.head = clause
+        }
+        list.tail = clause
+    }
+
+    // MARK: Module items
+
+    mutating func append(_ item: ModuleItemID, to list: inout ModuleItemList) {
+        if let tail = list.tail {
+            modify(tail) { $0.next = item }
+        } else {
+            list.head = item
+        }
+        list.tail = item
+    }
+
+    /// `SourceElements::analyzeModule`: `analyze` is the declaration's own `analyzeModule`.
+    func analyzeModule(_ elements: SourceElementsID?, _ analyze: (StmtID, StatementNode) -> Bool) -> Bool {
+        guard let elements else { return true }
+        // In the module analyzer phase, only module declarations are included in the top-level SourceElements.
+        var statement = self[elements].head
+        while let id = statement {
+            let node = self[id]
+            switch node.kind {
+            case .importDeclaration, .exportAllDeclaration, .exportDefaultDeclaration, .exportLocalDeclaration,
+                .exportNamedDeclaration:
+                break
+            default:
+                assertionFailure("a module's top-level statements are module declarations")
+            }
+            if !analyze(id, node) {
+                return false
+            }
+            statement = node.next
+        }
+        return true
+    }
+}
