@@ -88,6 +88,7 @@ enum class JSGenInternalField : uint8_t {
     ProxyTarget, ProxyHandler,
     WrapForValidIteratorIteratedIterator, WrapForValidIteratorIteratedNextMethod,
     DisposableStackState, DisposableStackCapability, AsyncDisposableStackState, AsyncDisposableStackCapability,
+    AsyncFunctionGeneratorContext, ModuleRecordFrame,
 };
 
 // JSGenerator's argument registers and resume modes, and JSAsyncGenerator's suspend reasons, which the Swift generator emits as numbers; JSGenerator.h, a cell's
@@ -231,6 +232,13 @@ public:
     void markIsNestedLexicalScope(JSGenSymbolTable);
     bool tdzLinkChainContains(JSGenTDZLink, const Identifier&);
     void setScopeRegister(VirtualRegister);
+    bool environmentCaptures(uint32_t environment, const Identifier&);
+    bool trySetArgumentsLength(JSGenSymbolTable, unsigned length);
+    bool trySetArgumentOffset(JSGenSymbolTable, unsigned argument, ScopeOffset);
+    void setVariableDeclarations(uint32_t environment);
+    void setLexicalDeclarations(uint32_t environment);
+    void setModuleEnvironmentSymbolTableConstantRegisterOffset(int);
+    bool constructorCallErrorMessage(const Identifier& constructorName, bool isClassConstructor, Identifier& message);
     static unsigned llintBaselineCalleeSaveSpaceAsVirtualRegisters();
 
     // TDZ links and private name environments (G7); the link from the entry is the handle the context starts with.

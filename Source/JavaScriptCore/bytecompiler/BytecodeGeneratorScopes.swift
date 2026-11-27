@@ -1,4 +1,30 @@
-// @cxx-header Source/JavaScriptCore/bytecompiler/BytecodeGenerator.cpp
+// Copyright (C) 2008-2023, 2026 Apple Inc. All rights reserved.
+// Copyright (C) 2008 Cameron Zwarich <cwzwarich@uwaterloo.ca>
+// Copyright (C) 2012 Igalia, S.L.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+//
+// 1.  Redistributions of source code must retain the above copyright
+//     notice, this list of conditions and the following disclaimer.
+// 2.  Redistributions in binary form must reproduce the above copyright
+//     notice, this list of conditions and the following disclaimer in the
+//     documentation and/or other materials provided with the distribution.
+// 3.  Neither the name of Apple Inc. ("Apple") nor the names of
+//     its contributors may be used to endorse or promote products derived
+//     from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE AND ITS CONTRIBUTORS "AS IS" AND ANY
+// EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+// WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+// DISCLAIMED. IN NO EVENT SHALL APPLE OR ITS CONTRIBUTORS BE LIABLE FOR ANY
+// DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+// (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+// ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+// THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 internal import JSCSwiftBoundary
 
@@ -50,12 +76,35 @@ extension BytecodeGenerator {
         let propertyKey = key(of: property)
         if propertyKey == key(of: name(.ThisPrivateName, in: &context)) && thisResolutionType == .local {
             return Variable(
-                property, offset: JSC.VarOffset(thisRegister.virtualRegister), local: thisRegister,
-                attributes: JSC.PropertyAttribute.ReadOnly.rawValue, kind: .specialVariable, symbolTableConstantIndex: 0,
-                isLexicallyScoped: false)
+                property,
+                offset: JSC.VarOffset(thisRegister.virtualRegister),
+                local: thisRegister,
+                attributes: JSC.PropertyAttribute.ReadOnly.rawValue,
+                kind: .specialVariable,
+                symbolTableConstantIndex: 0,
+                isLexicallyScoped: false
+            )
         }
 
-        // @cxx-find We can optimize lookups if the lexical variable
+        // We can optimize lookups if the lexical variable is found before a "with" or "catch"
+        // scope because we're guaranteed static resolution. If we have to pass through
+        // a "with" or "catch" scope we loose this guarantee.
+        // We can't optimize cases like this:
+        // {
+        //     let x = ...;
+        //     with (o) {
+        //         doSomethingWith(x);
+        //     }
+        // }
+        // Because we can't gaurantee static resolution on x.
+        // But, in this case, we are guaranteed static resolution:
+        // {
+        //     let x = ...;
+        //     with (o) {
+        //         let x = ...;
+        //         doSomethingWith(x);
+        //     }
+        // }
         for stackEntry in lexicalScopeStack.reversed() {
             if stackEntry.isWithScope {
                 return Variable(property)
@@ -69,14 +118,18 @@ extension BytecodeGenerator {
             let scopeType = context.symbolTableScopeType(symbolTable)
             if scopeType == .FunctionNameScope {
                 if usesSloppyEval {
-                    // @cxx-find We don't know if an eval has introduced
+                    // We don't know if an eval has introduced a "var" named the same thing as the function name scope variable name.
+                    // We resort to dynamic lookup to answer this question.
                     return Variable(property)
                 }
                 resultIsCallee = true
             }
             var result = variableForLocalEntry(
-                property, symbolTableEntry, symbolTableConstantIndex: stackEntry.symbolTableConstantIndex,
-                isLexicallyScoped: scopeType == .LexicalScope)
+                property,
+                symbolTableEntry,
+                symbolTableConstantIndex: stackEntry.symbolTableConstantIndex,
+                isLexicallyScoped: scopeType == .LexicalScope
+            )
             if resultIsCallee {
                 result.setIsReadOnly()
             }
@@ -102,7 +155,8 @@ extension BytecodeGenerator {
                 return
             }
 
-            // @cxx-find Do some checks to ensure that the variable we're being asked
+            // Do some checks to ensure that the variable we're being asked to create is sufficiently
+            // compatible with the one we have already created.
             let offset = entry.varOffset()
 
             // We can't change our minds about whether it's captured.
@@ -150,7 +204,7 @@ extension BytecodeGenerator {
                 emitTDZCheck(target, in: &context)
             } else {
                 precondition(!variable.isLocal && scope != nil)
-                let result = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, .DoNotThrowIfNotFound, in: &context)
+                let result = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
                 registers.ref(result)
                 defer { registers.deref(result) }
                 emitTDZCheck(result, in: &context)
@@ -185,7 +239,12 @@ extension BytecodeGenerator {
             if let scope { registers.ref(scope) }
             defer { if let scope { registers.deref(scope) } }
             currentValue = emitGetFromScope(
-                newTemporary(in: &context), scope: scope, currentFunctionVariable, .DoNotThrowIfNotFound, in: &context)
+                newTemporary(in: &context),
+                scope: scope,
+                currentFunctionVariable,
+                JSC.DoNotThrowIfNotFound,
+                in: &context
+            )
         }
         registers.ref(currentValue)
         defer { registers.deref(currentValue) }
@@ -198,7 +257,11 @@ extension BytecodeGenerator {
             assert(context.symbolTableScopeType(varScope.symbolTable) == .VarScope)
             var entry = context.symbolTableGet(varScope.symbolTable, functionName)
             if functionNameKey == key(of: name(.Arguments, in: &context)) && entry.isNull() {
-                // @cxx-find "arguments" might be put in the parameter scope
+                // "arguments" might be put in the parameter scope when we have a non-simple
+                // parameter list since "arguments" is visible to expressions inside the
+                // parameter evaluation list.
+                // e.g:
+                // function foo(x = arguments) { { function arguments() { } } }
                 precondition(varScopeIndex > 0)
                 varScope = lexicalScopeStack[varScopeIndex - 1]
                 entry = context.symbolTableGet(varScope.symbolTable, functionName)
@@ -208,8 +271,16 @@ extension BytecodeGenerator {
             emitPutToScope(
                 varScope.scope,
                 variableForLocalEntry(
-                    functionName, entry, symbolTableConstantIndex: varScope.symbolTableConstantIndex, isLexicallyScoped: isLexicallyScoped),
-                value: currentValue, .DoNotThrowIfNotFound, .NotInitialization, in: &context)
+                    functionName,
+                    entry,
+                    symbolTableConstantIndex: varScope.symbolTableConstantIndex,
+                    isLexicallyScoped: isLexicallyScoped
+                ),
+                value: currentValue,
+                JSC.DoNotThrowIfNotFound,
+                .NotInitialization,
+                in: &context
+            )
         case JSC.GlobalCode, JSC.EvalCode:
             let scopeId = emitResolveScopeForHoistingFuncDeclInEval(newTemporary(in: &context), functionName, in: &context)
             registers.ref(scopeId)
@@ -218,7 +289,7 @@ extension BytecodeGenerator {
             defer { sink.labels.deref(isNotVarScopeLabel) }
             emitJumpIfTrue(emitIsUndefined(newTemporary(in: &context), scopeId, in: &context), isNotVarScopeLabel, in: &context)
             // Put to outer scope
-            emitPutToScopeDynamic(scopeId, functionName, value: currentValue, .DoNotThrowIfNotFound, .NotInitialization, in: &context)
+            emitPutToScopeDynamic(scopeId, functionName, value: currentValue, JSC.DoNotThrowIfNotFound, .NotInitialization, in: &context)
             emitLabel(isNotVarScopeLabel, in: &context)
         default:
             preconditionFailure("module code hoists no sloppy-mode function")
@@ -253,7 +324,8 @@ extension BytecodeGenerator {
                 }
             }
         }
-        // @cxx-find Note that if we don't find a local scope in the current function/program,
+        // Note that if we don't find a local scope in the current function/program,
+        // we must grab the outer-most scope of this bytecode generation.
         if let topLevelScopeRegister {
             move(scopeRegister, topLevelScopeRegister, in: &context)
         } else {
@@ -286,12 +358,17 @@ extension BytecodeGenerator {
         registers.ref(newScope)
 
         OpPushWithScope.emit(
-            into: &sink, context: &context, dst: newScope.virtualRegister, currentScope: requiredScopeRegister.virtualRegister,
-            newScope: objectScope.virtualRegister)
+            into: &sink,
+            context: &context,
+            dst: newScope.virtualRegister,
+            currentScope: requiredScopeRegister.virtualRegister,
+            newScope: objectScope.virtualRegister
+        )
         move(scopeRegister, newScope, in: &context)
 
         lexicalScopeStack.append(
-            LexicalScopeStackEntry(symbolTable: JSC.JSGenSymbolTable(), scope: newScope, isWithScope: true, symbolTableConstantIndex: 0))
+            LexicalScopeStackEntry(symbolTable: JSC.JSGenSymbolTable(), scope: newScope, isWithScope: true, symbolTableConstantIndex: 0)
+        )
         return newScope
     }
 
@@ -330,7 +407,14 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         let environment = node.lexicalVariables
         let constantSymbolTable = pushLexicalScopeInternal(
-            environment, tdzCheckOptimization, nestedScopeType, .underTDZ, scopeType, .block, in: &context)
+            environment,
+            tdzCheckOptimization,
+            nestedScopeType,
+            .underTDZ,
+            scopeType,
+            .block,
+            in: &context
+        )
 
         if shouldInitializeBlockScopedFunctions {
             initializeBlockScopedFunctions(environment, node.functionStack, constantSymbolTable, in: &context)
@@ -361,7 +445,12 @@ extension BytecodeGenerator {
 
         guard let loopSymbolTable else { preconditionFailure("a captured loop scope has a symbol table") }
 
-        // @cxx-find This function needs to do setup for a for loop's activation if any of
+        // This function needs to do setup for a for loop's activation if any of
+        // the for loop's lexically declared variables are captured (that is, variables
+        // declared in the loop header, not the loop body). This function needs to
+        // make a copy of the current activation and copy the values from the previous
+        // activation into the new activation because each iteration of a for loop
+        // gets a new activation.
 
         let stackEntry = lexicalScopeStack[lexicalScopeStack.count - 1]
         let symbolTable = stackEntry.symbolTable
@@ -383,17 +472,30 @@ extension BytecodeGenerator {
             let transitionValue = newBlockScopeVariable(in: &context)
             registers.ref(transitionValue)
             _ = emitGetFromScope(
-                transitionValue, scope: loopScope,
+                transitionValue,
+                scope: loopScope,
                 variableForLocalEntry(identifier, entry, symbolTableConstantIndex: loopSymbolTableIndex, isLexicallyScoped: true),
-                .DoNotThrowIfNotFound, in: &context)
+                JSC.DoNotThrowIfNotFound,
+                in: &context
+            )
             activationValuesToCopyOver.append((transitionValue, identifier))
         }
 
-        // @cxx-find We need this dynamic behavior of the executing code to ensure
+        // We need this dynamic behavior of the executing code to ensure
+        // each loop iteration has a new activation object. (It's pretty ugly).
+        // Also, this new activation needs to be assigned to the same register
+        // as the previous scope because the loop body is compiled under
+        // the assumption that the scope's register index is constant even
+        // though the value in that register will change on each loop iteration.
         _ = emitGetParentScope(requiredScopeRegister, loopScope, in: &context)
         OpCreateLexicalEnvironment.emit(
-            into: &sink, context: &context, dst: loopScope.virtualRegister, scope: requiredScopeRegister.virtualRegister,
-            symbolTable: loopSymbolTable.virtualRegister, initialValue: addConstantEmptyValue(in: &context).virtualRegister)
+            into: &sink,
+            context: &context,
+            dst: loopScope.virtualRegister,
+            scope: requiredScopeRegister.virtualRegister,
+            symbolTable: loopSymbolTable.virtualRegister,
+            initialValue: addConstantEmptyValue(in: &context).virtualRegister
+        )
         move(scopeRegister, loopScope, in: &context)
 
         for (transitionValue, identifier) in activationValuesToCopyOver {
@@ -402,7 +504,11 @@ extension BytecodeGenerator {
             emitPutToScope(
                 loopScope,
                 variableForLocalEntry(identifier, entry, symbolTableConstantIndex: loopSymbolTableIndex, isLexicallyScoped: true),
-                value: transitionValue, .DoNotThrowIfNotFound, .NotInitialization, in: &context)
+                value: transitionValue,
+                JSC.DoNotThrowIfNotFound,
+                .NotInitialization,
+                in: &context
+            )
             registers.deref(transitionValue)
         }
     }
@@ -466,12 +572,17 @@ extension BytecodeGenerator {
         registers.ref(scope)
         defer { registers.deref(scope) }
         if loadedPrivateNames.count == privateNameRegisters.count {
-            return emitGetFromScope(newTemporary(in: &context), scope: scope, variable, .DoNotThrowIfNotFound, in: &context)
+            return emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
         }
 
         loadedPrivateNames.append(identifierKey)
         return emitGetFromScope(
-            privateNameRegisters[loadedPrivateNames.count - 1], scope: scope, variable, .DoNotThrowIfNotFound, in: &context)
+            privateNameRegisters[loadedPrivateNames.count - 1],
+            scope: scope,
+            variable,
+            JSC.DoNotThrowIfNotFound,
+            in: &context
+        )
     }
 
     // The C++ returns the constant symbol table register through an out parameter; it is the result here.
@@ -511,8 +622,13 @@ extension BytecodeGenerator {
         }
 
         let hasCapturedVariables = instantiateLexicalVariables(
-            environment, scopeType, symbolTable, scopeRegisterType, in: &context,
-            lookUpVarKind: { _, bits in bits.contains(.isCaptured) ? .Scope : .Stack })
+            environment,
+            scopeType,
+            symbolTable,
+            scopeRegisterType,
+            in: &context,
+            lookUpVarKind: { _, bits in bits.contains(.isCaptured) ? .Scope : .Stack }
+        )
 
         var newScope: RegisterID?
         var constantSymbolTable: RegisterID?
@@ -544,8 +660,13 @@ extension BytecodeGenerator {
                 tdzRequirement == .underTDZ
                 ? addConstantEmptyValue(in: &context) : addConstantValue(GeneratorContext.encodedUndefined(), in: &context)
             OpCreateLexicalEnvironment.emit(
-                into: &sink, context: &context, dst: scope.virtualRegister, scope: requiredScopeRegister.virtualRegister,
-                symbolTable: JSC.VirtualRegister(symbolTableConstantIndex), initialValue: initialValue.virtualRegister)
+                into: &sink,
+                context: &context,
+                dst: scope.virtualRegister,
+                scope: requiredScopeRegister.virtualRegister,
+                symbolTable: JSC.VirtualRegister(symbolTableConstantIndex),
+                initialValue: initialValue.virtualRegister
+            )
 
             move(scopeRegister, scope, in: &context)
 
@@ -555,7 +676,12 @@ extension BytecodeGenerator {
         let isWithScope = false
         lexicalScopeStack.append(
             LexicalScopeStackEntry(
-                symbolTable: symbolTable, scope: newScope, isWithScope: isWithScope, symbolTableConstantIndex: symbolTableConstantIndex))
+                symbolTable: symbolTable,
+                scope: newScope,
+                isWithScope: isWithScope,
+                symbolTableConstantIndex: symbolTableConstantIndex
+            )
+        )
         pushTDZVariables(environment, tdzCheckOptimization, tdzRequirement, in: &context)
 
         if tdzRequirement == .underTDZ {
@@ -570,7 +696,29 @@ extension BytecodeGenerator {
         _ constantSymbolTable: RegisterID?,
         in context: inout GeneratorContext
     ) {
-        // @cxx-find We must transform block scoped function declarations in strict mode like so:
+        // We must transform block scoped function declarations in strict mode like so:
+        //
+        // function foo() {
+        //     if (c) {
+        //           function foo() { ... }
+        //           if (bar) { ... }
+        //           else { ... }
+        //           function baz() { ... }
+        //     }
+        // }
+        //
+        // to:
+        //
+        // function foo() {
+        //     if (c) {
+        //         let foo = function foo() { ... }
+        //         let baz = function baz() { ... }
+        //         if (bar) { ... }
+        //         else { ... }
+        //     }
+        // }
+        //
+        // But without the TDZ checks.
 
         if context.environmentSize(environment.index) == 0 {
             precondition(functionStack.isEmpty)
@@ -600,12 +748,17 @@ extension BytecodeGenerator {
             emitPutToScope(
                 scope,
                 variableForLocalEntry(name, entry, symbolTableConstantIndex: symbolTableIndex, isLexicallyScoped: isLexicallyScoped),
-                value: temp, .DoNotThrowIfNotFound, .Initialization, in: &context)
+                value: temp,
+                JSC.DoNotThrowIfNotFound,
+                .Initialization,
+                in: &context
+            )
         }
     }
 
     private mutating func popLexicalScopeInternal(_ environment: VariableEnvironmentHandle, in context: inout GeneratorContext) {
-        // @cxx-find NOTE: This function only makes sense for scopes that aren't ScopeRegisterType::Var
+        // NOTE: This function only makes sense for scopes that aren't ScopeRegisterType::Var (only function name scope right now is ScopeRegisterType::Var).
+        // This doesn't make sense for ScopeRegisterType::Var because we deref RegisterIDs here.
         if context.environmentSize(environment.index) == 0 {
             return
         }
@@ -665,19 +818,24 @@ extension BytecodeGenerator {
         let hasPrivateNames = context.environmentPrivateNamesSize(environment.index) != 0
         let privateClassBrandKey = key(of: name(.PrivateClassBrandPrivateName, in: &context))
         let privateBrandKey = key(of: name(.PrivateBrandPrivateName, in: &context))
-        // @cxx-find We need to ensure that @privateClassBrand and @privateBrand offsets are 0 and 1 respectively.
+        // We need to ensure that @privateClassBrand and @privateBrand offsets are 0 and 1 respectively.
+        // To ensure that, we first define them, and later, we filter them out from lexicalVariables.
         if scopeType == .classScope {
             if hasPrivateNames {
                 hasCapturedVariables = true
                 let privateClassBrandOffset = JSC.VarOffset(context.takeNextScopeOffset(symbolTable))
                 context.symbolTableAdd(
-                    symbolTable, name(.PrivateClassBrandPrivateName, in: &context),
-                    JSC.SymbolTableEntry(privateClassBrandOffset, JSC.PropertyAttribute.ReadOnly.rawValue))
+                    symbolTable,
+                    name(.PrivateClassBrandPrivateName, in: &context),
+                    JSC.SymbolTableEntry(privateClassBrandOffset, JSC.PropertyAttribute.ReadOnly.rawValue)
+                )
 
                 let privateBrandOffset = JSC.VarOffset(context.takeNextScopeOffset(symbolTable))
                 context.symbolTableAdd(
-                    symbolTable, name(.PrivateBrandPrivateName, in: &context),
-                    JSC.SymbolTableEntry(privateBrandOffset, JSC.PropertyAttribute.ReadOnly.rawValue))
+                    symbolTable,
+                    name(.PrivateBrandPrivateName, in: &context),
+                    JSC.SymbolTableEntry(privateBrandOffset, JSC.PropertyAttribute.ReadOnly.rawValue)
+                )
             }
         }
 
@@ -699,7 +857,10 @@ extension BytecodeGenerator {
 
             assert(context.symbolTableGet(symbolTable, identifier).isNull())
 
-            // @cxx-find Imported bindings which are not the namespace bindings are not allocated
+            // Imported bindings which are not the namespace bindings are not allocated
+            // in the module environment as usual variables' way.
+            // And since these types of the variables only seen in the module environment,
+            // other lexical environment need not to take care this.
             if bits.isImportedButNotNamespace {
                 continue
             }
@@ -741,7 +902,10 @@ extension BytecodeGenerator {
         // Prefill stack variables with the TDZ empty value.
         // Scope variables will be initialized to the TDZ empty value when JSLexicalEnvironment is allocated.
         for (identifier, bits) in environmentEntries(environment, in: &context) {
-            // @cxx-find Imported bindings which are not the namespace bindings are not allocated
+            // Imported bindings which are not the namespace bindings are not allocated
+            // in the module environment as usual variables' way.
+            // And since these types of the variables only seen in the module environment,
+            // other lexical environment need not to take care this.
             if bits.isImportedButNotNamespace {
                 continue
             }
@@ -773,7 +937,15 @@ extension BytecodeGenerator {
         isCaptured: Bool,
         in context: inout GeneratorContext
     ) {
-        // @cxx-find There is some nuance here:
+        // There is some nuance here:
+        // If we're in strict mode code, the function name scope variable acts exactly like a "const" variable.
+        // If we're not in strict mode code, we want to allow bogus assignments to the name scoped variable.
+        // This means any assignment to the variable won't throw, but it won't actually assign a new value to it.
+        // To accomplish this, we don't report that this scope is a lexical scope. This will prevent
+        // any throws when trying to assign to the variable (while still ensuring it keeps its original
+        // value). There is some ugliness and exploitation of a leaky abstraction here, but it's better than
+        // having a completely new op code and a class to handle name scopes which are so close in functionality
+        // to lexical environments.
         let nameScopeEnvironment = context.createEnvironment()
         var bits: VariableEnvironmentEntryBits = []
         if isCaptured {
@@ -784,16 +956,25 @@ extension BytecodeGenerator {
         context.environmentAdd(nameScopeEnvironment, property, bits.rawValue)
         let numVars = context.numVars()
         pushLexicalScopeInternal(
-            VariableEnvironmentHandle(index: nameScopeEnvironment), .optimize, .isNotNested, .notUnderTDZ, .functionNameScope, .var,
-            in: &context)
+            VariableEnvironmentHandle(index: nameScopeEnvironment),
+            .optimize,
+            .isNotNested,
+            .notUnderTDZ,
+            .functionNameScope,
+            .var,
+            in: &context
+        )
         // Should have only created one new "var" for the function name scope.
         assert(context.numVars() == numVars + 1)
         let shouldTreatAsLexicalVariable = ecmaMode.isStrict()
         let last = lexicalScopeStack[lexicalScopeStack.count - 1]
         let functionVar = variableForLocalEntry(
-            property, context.symbolTableGet(last.symbolTable, property), symbolTableConstantIndex: last.symbolTableConstantIndex,
-            isLexicallyScoped: shouldTreatAsLexicalVariable)
-        emitPutToScope(last.scope, functionVar, value: value, .ThrowIfNotFound, .NotInitialization, in: &context)
+            property,
+            context.symbolTableGet(last.symbolTable, property),
+            symbolTableConstantIndex: last.symbolTableConstantIndex,
+            isLexicallyScoped: shouldTreatAsLexicalVariable
+        )
+        emitPutToScope(last.scope, functionVar, value: value, JSC.ThrowIfNotFound, .NotInitialization, in: &context)
     }
 
     private func isNewTargetUsedInInnerArrowFunction() -> Bool {
@@ -822,8 +1003,14 @@ extension BytecodeGenerator {
         let local: RegisterID? = offset.isStack() ? register(for: offset.stackOffset()) : nil
 
         return Variable(
-            property, offset: offset, local: local, attributes: entry.getAttributes(), kind: .normalVariable,
-            symbolTableConstantIndex: symbolTableConstantIndex, isLexicallyScoped: isLexicallyScoped)
+            property,
+            offset: offset,
+            local: local,
+            attributes: entry.getAttributes(),
+            kind: .normalVariable,
+            symbolTableConstantIndex: symbolTableConstantIndex,
+            isLexicallyScoped: isLexicallyScoped
+        )
     }
 
     private mutating func allocateScope(in context: inout GeneratorContext) {
@@ -914,9 +1101,13 @@ extension BytecodeGenerator {
         if hasCapturedVariables {
             guard let lexicalEnvironmentRegister else { preconditionFailure("no lexical environment register") }
             OpCreateLexicalEnvironment.emit(
-                into: &sink, context: &context, dst: lexicalEnvironmentRegister.virtualRegister,
-                scope: requiredScopeRegister.virtualRegister, symbolTable: JSC.VirtualRegister(symbolTableConstantIndex),
-                initialValue: addConstantValue(GeneratorContext.encodedUndefined(), in: &context).virtualRegister)
+                into: &sink,
+                context: &context,
+                dst: lexicalEnvironmentRegister.virtualRegister,
+                scope: requiredScopeRegister.virtualRegister,
+                symbolTable: JSC.VirtualRegister(symbolTableConstantIndex),
+                initialValue: addConstantValue(GeneratorContext.encodedUndefined(), in: &context).virtualRegister
+            )
 
             move(scopeRegister, lexicalEnvironmentRegister, in: &context)
 
@@ -925,8 +1116,12 @@ extension BytecodeGenerator {
         let isWithScope = false
         lexicalScopeStack.append(
             LexicalScopeStackEntry(
-                symbolTable: functionSymbolTable, scope: lexicalEnvironmentRegister, isWithScope: isWithScope,
-                symbolTableConstantIndex: symbolTableConstantIndex))
+                symbolTable: functionSymbolTable,
+                scope: lexicalEnvironmentRegister,
+                isWithScope: isWithScope,
+                symbolTableConstantIndex: symbolTableConstantIndex
+            )
+        )
         varScopeLexicalScopeStackIndex = lexicalScopeStack.count - 1
     }
 
@@ -946,20 +1141,28 @@ extension BytecodeGenerator {
             if isThisUsedInInnerArrowFunction() {
                 let offset = context.takeNextScopeOffset(functionSymbolTable)
                 context.symbolTableAdd(
-                    functionSymbolTable, name(.ThisPrivateName, in: &context), JSC.SymbolTableEntry(JSC.VarOffset(offset), 0))
+                    functionSymbolTable,
+                    name(.ThisPrivateName, in: &context),
+                    JSC.SymbolTableEntry(JSC.VarOffset(offset), 0)
+                )
             }
 
             if codeType == JSC.FunctionCode && isNewTargetUsedInInnerArrowFunction() {
                 let offset = context.takeNextScopeOffset(functionSymbolTable)
                 context.symbolTableAdd(
-                    functionSymbolTable, name(.NewTargetLocalPrivateName, in: &context), JSC.SymbolTableEntry(JSC.VarOffset(offset), 0))
+                    functionSymbolTable,
+                    name(.NewTargetLocalPrivateName, in: &context),
+                    JSC.SymbolTableEntry(JSC.VarOffset(offset), 0)
+                )
             }
 
             if needsDerivedConstructorInArrowFunctionLexicalEnvironment() {
                 let offset = context.takeNextScopeOffset(functionSymbolTable)
                 context.symbolTableAdd(
-                    functionSymbolTable, name(.DerivedConstructorPrivateName, in: &context),
-                    JSC.SymbolTableEntry(JSC.VarOffset(offset), 0))
+                    functionSymbolTable,
+                    name(.DerivedConstructorPrivateName, in: &context),
+                    JSC.SymbolTableEntry(JSC.VarOffset(offset), 0)
+                )
             }
 
             return
@@ -983,7 +1186,14 @@ extension BytecodeGenerator {
         if context.environmentSize(environment) > 0 {
             let size = lexicalScopeStack.count
             pushLexicalScopeInternal(
-                VariableEnvironmentHandle(index: environment), .optimize, .isNotNested, .underTDZ, .letConstScope, .block, in: &context)
+                VariableEnvironmentHandle(index: environment),
+                .optimize,
+                .isNotNested,
+                .underTDZ,
+                .letConstScope,
+                .block,
+                in: &context
+            )
 
             assert(lexicalScopeStack.count == size + 1)
 
@@ -1019,5 +1229,1209 @@ extension BytecodeGenerator {
         }
 
         tdzStack.append(TDZStackEntry(map: map, link: JSC.JSGenTDZLink()))
+    }
+}
+
+// MARK: Constructors and parameters (BytecodeGenerator.cpp)
+
+extension BytecodeGenerator {
+    mutating func initializeProgram(in context: inout GeneratorContext) {
+        allocateCalleeSaveSpace(in: &context)
+
+        context.setNumParameters(1) // Allocate space for "this"
+
+        emitEnter(in: &context)
+
+        allocateScope(in: &context)
+
+        for function in arena.functionStack(scopeNode.functionStack) {
+            functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
+        }
+
+        if options.validateBytecode {
+            for (_, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) {
+                precondition(bits.contains(.isVar))
+            }
+        }
+        context.setVariableDeclarations(scopeNode.varDeclarations.index)
+        context.setLexicalDeclarations(scopeNode.lexicalVariables.index)
+        // Even though this program may have lexical variables that go under TDZ, when linking the get_from_scope/put_to_scope
+        // operations we emit we will have ResolveTypes that implictly do TDZ checks. Therefore, we don't need
+        // additional TDZ checks on top of those. This is why we can omit pushing programNode->lexicalVariables()
+        // to the TDZ stack.
+
+        if needsToUpdateArrowFunctionContext {
+            initializeArrowFunctionContextScopeIfNeeded(in: &context)
+            emitPutThisToArrowFunctionContextScope(in: &context)
+        }
+    }
+
+    mutating func initializeFunction(_ functionNode: ScopeNode.FunctionData, in context: inout GeneratorContext) {
+        allocateCalleeSaveSpace(in: &context)
+
+        let ecmaMode = self.ecmaMode
+        pushPrivateAccessNames(context.parentPrivateNames(), in: &context)
+
+        let functionSymbolTable = context.createSymbolTable(.VarScope)
+        context.setUsesSloppyEval(functionSymbolTable, usesSloppyEval)
+        var symbolTableConstantIndex: Int32 = 0
+
+        cachedParentTDZ = context.parentTDZLink()
+
+        let parameters = functionNode.parameters
+        // http://www.ecma-international.org/ecma-262/6.0/index.html#sec-functiondeclarationinstantiation
+        // This implements IsSimpleParameterList in the Ecma 2015 spec.
+        // If IsSimpleParameterList is false, we will create a strict-mode like arguments object.
+        // IsSimpleParameterList is false if the argument list contains any default parameter values,
+        // a rest parameter, or any destructuring patterns.
+        // If we do have default parameters, destructuring parameters, or a rest parameter, our parameters will be allocated in a different scope.
+        let isSimpleParameterList = parameters.isSimpleParameterList
+
+        let parseMode = codeBlock.parseMode
+
+        let containsArrowOrEvalButNotInArrowBlock =
+            ((scopeNode.usesArrowFunction && scopeNode.doAnyInnerArrowFunctionsUseAnyFeature) || usesEval)
+            && !codeBlock.isArrowFunction
+        let hasCapturedVariables = context.environmentHasCapturedVariables(scopeNode.varDeclarations.index)
+        var shouldCaptureSomeOfTheThings =
+            shouldEmitDebugHooks || scopeNode.needsActivation(hasCapturedVariables: hasCapturedVariables)
+            || containsArrowOrEvalButNotInArrowBlock
+
+        var shouldCaptureAllOfTheThings = shouldEmitDebugHooks || usesEval
+        needsArguments = {
+            if parseMode != .ClassFieldInitializerMode {
+                if !codeBlock.isArrowFunction {
+                    if scopeNode.usesArrowFunction && isArgumentsUsedInInnerArrowFunction() {
+                        return true
+                    }
+                    if scopeNode.usesArguments {
+                        return true
+                    }
+                    if shouldEmitDebugHooks {
+                        return true
+                    }
+                }
+                if usesEval {
+                    return true
+                }
+            }
+            return false
+        }()
+
+        let isInlinedAsyncFunction = JSC.isAsyncFunctionWrapperParseMode(parseMode) && scopeNode.isAsyncFunctionWithoutAwait
+        if JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) {
+            needsGeneratorification = true
+            // Generator and AsyncFunction never provides "arguments". "arguments" reference will be resolved in an upper generator function scope.
+            needsArguments = false
+        } else if JSC.isGeneratorOrAsyncFunctionWrapperParseMode(parseMode) {
+            // Generator does not provide "arguments". Instead, wrapping GeneratorFunction provides "arguments".
+            // This is because arguments of a generator should be evaluated before starting it.
+            // To workaround it, we evaluate these arguments as arguments of a wrapping generator function, and reference it from a generator.
+            //
+            //    function *gen(a, b = hello())
+            //    {
+            //        return {
+            //            @generatorNext: function (@generator, @generatorState, @generatorValue, @generatorResumeMode, @generatorFrame)
+            //            {
+            //                arguments;  // This `arguments` should reference to the gen's arguments.
+            //                ...
+            //            }
+            //        }
+            //    }
+            //
+            // For async functions without await, the body is inlined directly - no body function exists.
+            // So we don't need to capture parameters for the body function to access them.
+            if !isInlinedAsyncFunction {
+                if needsArguments {
+                    shouldCaptureSomeOfTheThings = true
+                }
+                if parameters.count != 0 {
+                    shouldCaptureSomeOfTheThings = true
+                    shouldCaptureAllOfTheThings = true
+                }
+            }
+        }
+
+        if shouldCaptureAllOfTheThings {
+            context.environmentMarkAllVariablesAsCaptured(scopeNode.varDeclarations.index)
+        }
+
+        let captureSome = shouldCaptureSomeOfTheThings
+        let needsArguments = self.needsArguments
+        let argumentsKey = key(of: name(.Arguments, in: &context))
+        // An async function with no await is inlined. Any other generator or async wrapper
+        // has a separate body that resolves this frame's arguments.
+        let separateBodyResolvesArguments = JSC.isGeneratorOrAsyncFunctionWrapperParseMode(parseMode) && !isInlinedAsyncFunction
+        let argumentsAlwaysCaptured =
+            separateBodyResolvesArguments || scopeNode.features & JSC.WithFeature != 0
+            || (scopeNode.usesArrowFunction && isArgumentsUsedInInnerArrowFunction())
+        let varDeclarations = scopeNode.varDeclarations.index
+        let captures: (JSC.Identifier, inout GeneratorContext) -> Bool = { identifier, context in
+            if !captureSome {
+                return false
+            }
+            if needsArguments && IdentifierKey(rawValue: GeneratorContext.identifierKey(identifier)) == argumentsKey {
+                return argumentsAlwaysCaptured || context.environmentCaptures(varDeclarations, identifier)
+            }
+            return context.environmentCaptures(varDeclarations, identifier)
+        }
+        func varKind(_ identifier: JSC.Identifier, _ context: inout GeneratorContext) -> JSC.VarKind {
+            captures(identifier, &context) ? .Scope : .Stack
+        }
+
+        initializeParameters(parameters, in: &context)
+        assert(!(isSimpleParameterList && restParameter != nil))
+
+        emitEnter(in: &context)
+
+        if JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) {
+            generatorRegister = generatorArgumentRegister
+        }
+
+        allocateScope(in: &context)
+
+        switch constructorKind {
+        case .None:
+            break
+        case .Naked:
+            if !isConstructor {
+                emitConstructorCallError(functionNode, isClassConstructor: false, in: &context)
+                return
+            }
+        case .Base, .Extends:
+            if !isConstructor {
+                emitConstructorCallError(functionNode, isClassConstructor: true, in: &context)
+                return
+            }
+        @unknown default:
+            preconditionFailure("unknown constructor kind")
+        }
+
+        let functionName = identifier(functionNode.identifier, in: &context)
+        if JSC.functionNameIsInScope(functionName, functionNode.functionMode) {
+            assert(parseMode != .GeneratorBodyMode)
+            assert(!JSC.isAsyncFunctionBodyParseMode(parseMode))
+            let isDynamicScope = JSC.functionNameScopeIsDynamic(usesEval, ecmaMode.isStrict())
+            let isFunctionNameCaptured = captures(functionName, &context)
+            let markAsCaptured = isDynamicScope || isFunctionNameCaptured
+            emitPushFunctionNameScope(functionName, calleeRegister, isCaptured: markAsCaptured, in: &context)
+        }
+
+        if shouldCaptureSomeOfTheThings {
+            lexicalEnvironmentRegister = addVar(in: &context)
+        }
+
+        if JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) || shouldCaptureSomeOfTheThings || shouldEmitTypeProfilerHooks {
+            symbolTableConstantIndex = addSymbolTableConstantValue(functionSymbolTable, in: &context).index
+        }
+
+        // We can allocate the "var" environment if we don't have default parameter expressions. If we have
+        // default parameter expressions, we have to hold off on allocating the "var" environment because
+        // the parent scope of the "var" environment is the parameter environment.
+        if isSimpleParameterList {
+            initializeVarLexicalEnvironment(
+                symbolTableConstantIndex,
+                functionSymbolTable,
+                hasCapturedVariables: shouldCaptureSomeOfTheThings,
+                in: &context
+            )
+        }
+
+        // Need to know what our functions are called. Parameters have some goofy behaviors when it
+        // comes to functions of the same name.
+        for function in arena.functionStack(scopeNode.functionStack) {
+            functions.insert(key(of: context.functionMetadataName(function.index)))
+        }
+
+        if needsArguments {
+            // Create the arguments object now. We may put the arguments object into the activation if
+            // it is captured. Either way, we create two arguments object variables: one is our
+            // private variable that is immutable, and another that is the user-visible variable. The
+            // immutable one is only used here, or during formal parameter resolutions if we opt for
+            // DirectArguments.
+            let arguments = addVar(in: &context)
+            argumentsRegister = arguments
+            registers.ref(arguments)
+        }
+
+        if needsArguments && !ecmaMode.isStrict() && isSimpleParameterList {
+            // If we captured any formal parameter by name, then we use ScopedArguments. Otherwise we
+            // use DirectArguments. With ScopedArguments, we lift all of our arguments into the
+            // activation.
+            var capturesAnyParameterByName = false
+            if hasCapturedVariables {
+                for index in 0..<Int(parameters.count) {
+                    let pattern = arena.parameter(at: index, of: parameters).pattern
+                    if captures(boundIdentifier(of: pattern, in: &context), &context) {
+                        capturesAnyParameterByName = true
+                        break
+                    }
+                }
+            }
+
+            if capturesAnyParameterByName {
+                guard let lexicalEnvironmentRegister, let argumentsRegister else {
+                    preconditionFailure("scoped arguments need the lexical environment and arguments registers")
+                }
+                let success = context.trySetArgumentsLength(functionSymbolTable, parameters.count)
+                if !success {
+                    outOfMemoryDuringConstruction = true
+                    return
+                }
+
+                // For each parameter, we have two possibilities:
+                // Either it's a binding node with no function overlap, in which case it gets a name
+                // in the symbol table - or it just gets space reserved in the symbol table. Either
+                // way we lift the value into the scope.
+                for index in 0..<parameters.count {
+                    let offset = context.takeNextScopeOffset(functionSymbolTable)
+                    let success = context.trySetArgumentOffset(functionSymbolTable, index, offset)
+                    if !success {
+                        outOfMemoryDuringConstruction = true
+                        return
+                    }
+
+                    var varOrAnonymous = UInt32.max
+
+                    let pattern = arena.parameter(at: Int(index), of: parameters).pattern
+                    if let name = visibleNameForParameter(pattern, in: &context) {
+                        context.symbolTableSet(functionSymbolTable, name, JSC.SymbolTableEntry(JSC.VarOffset(offset), 0))
+                        varOrAnonymous = addConstant(name, in: &context)
+                    }
+
+                    OpPutToScope.emit(
+                        into: &sink,
+                        context: &context,
+                        scope: lexicalEnvironmentRegister.virtualRegister,
+                        var: varOrAnonymous,
+                        value: JSC.virtualRegisterForArgumentIncludingThis(Int32(1 + index), 0),
+                        getPutInfo: JSC.GetPutInfo(
+                            JSC.ThrowIfNotFound,
+                            JSC.ResolvedClosureVar,
+                            .ScopedArgumentInitialization,
+                            ecmaMode
+                        ),
+                        symbolTableOrScopeDepth: .symbolTable(JSC.VirtualRegister(symbolTableConstantIndex)),
+                        offset: offset.offset()
+                    )
+                }
+
+                // This creates a scoped arguments object and copies the overflow arguments into the
+                // scope. It's the equivalent of calling ScopedArguments::createByCopying().
+                OpCreateScopedArguments.emit(
+                    into: &sink,
+                    context: &context,
+                    dst: argumentsRegister.virtualRegister,
+                    scope: lexicalEnvironmentRegister.virtualRegister
+                )
+            } else {
+                // We're going to put all parameters into the DirectArguments object. First ensure
+                // that the symbol table knows that this is happening.
+                for index in 0..<parameters.count {
+                    let pattern = arena.parameter(at: Int(index), of: parameters).pattern
+                    if let name = visibleNameForParameter(pattern, in: &context) {
+                        context.symbolTableSet(
+                            functionSymbolTable,
+                            name,
+                            JSC.SymbolTableEntry(JSC.VarOffset(JSC.DirectArgumentsOffset(index)), 0)
+                        )
+                    }
+                }
+
+                guard let argumentsRegister else { preconditionFailure("no arguments register") }
+                OpCreateDirectArguments.emit(into: &sink, context: &context, dst: argumentsRegister.virtualRegister)
+            }
+        } else if isSimpleParameterList {
+            // Create the formal parameters the normal way. Any of them could be captured, or not. If
+            // captured, lift them into the scope. We cannot do this if we have default parameter expressions
+            // because when default parameter expressions exist, they belong in their own lexical environment
+            // separate from the "var" lexical environment.
+            for index in 0..<parameters.count {
+                let pattern = arena.parameter(at: Int(index), of: parameters).pattern
+                guard let name = visibleNameForParameter(pattern, in: &context) else { continue }
+
+                if !captures(name, &context) {
+                    // This is the easy case - just tell the symbol table about the argument. It will
+                    // be accessed directly.
+                    context.symbolTableSet(
+                        functionSymbolTable,
+                        name,
+                        JSC.SymbolTableEntry(JSC.VarOffset(JSC.virtualRegisterForArgumentIncludingThis(Int32(1 + index), 0)), 0)
+                    )
+                    continue
+                }
+
+                let offset = context.takeNextScopeOffset(functionSymbolTable)
+                context.symbolTableSet(functionSymbolTable, name, JSC.SymbolTableEntry(JSC.VarOffset(offset), 0))
+
+                guard let lexicalEnvironmentRegister else { preconditionFailure("no lexical environment register") }
+                let constant = addConstant(name, in: &context)
+                OpPutToScope.emit(
+                    into: &sink,
+                    context: &context,
+                    scope: lexicalEnvironmentRegister.virtualRegister,
+                    var: constant,
+                    value: JSC.virtualRegisterForArgumentIncludingThis(Int32(1 + index), 0),
+                    getPutInfo: JSC.GetPutInfo(JSC.ThrowIfNotFound, JSC.ResolvedClosureVar, .NotInitialization, ecmaMode),
+                    symbolTableOrScopeDepth: .symbolTable(JSC.VirtualRegister(symbolTableConstantIndex)),
+                    offset: offset.offset()
+                )
+            }
+        }
+
+        if needsArguments && (ecmaMode.isStrict() || !isSimpleParameterList) {
+            // Allocate a cloned arguments object.
+            guard let argumentsRegister else { preconditionFailure("no arguments register") }
+            OpCreateClonedArguments.emit(into: &sink, context: &context, dst: argumentsRegister.virtualRegister)
+        }
+
+        // There are some variables that need to be preinitialized to something other than Undefined:
+        //
+        // - "arguments": unless it's used as a function or parameter, this should refer to the
+        //   arguments object.
+        //
+        // - functions: these always override everything else.
+        //
+        // The most logical way to do all of this is to initialize none of the variables until now,
+        // and then initialize them in BytecodeGenerator::generate() in such an order that the rules
+        // for how these things override each other end up holding. We would initialize "arguments" first,
+        // then all arguments, then the functions.
+        //
+        // But some arguments are already initialized by default, since if they aren't captured and we
+        // don't have "arguments" then we just point the symbol table at the stack slot of those
+        // arguments. We end up initializing the rest of the arguments that have an uncomplicated
+        // binding (i.e. don't involve destructuring) above when figuring out how to lay them out,
+        // because that's just the simplest thing. This means that when we initialize them, we have to
+        // watch out for the things that override arguments (namely, functions).
+
+        // This is our final act of weirdness. "arguments" is overridden by everything except the
+        // callee. We add it to the symbol table if it's not already there and it's not an argument.
+        var shouldCreateArgumentsVariableInParameterScope = false
+        if needsArguments {
+            // If "arguments" is overridden by a function or destructuring parameter name, then it's
+            // OK for us to call createVariable() because it won't change anything. It's also OK for
+            // us to them tell BytecodeGenerator::generate() to write to it because it will do so
+            // before it initializes functions and destructuring parameters. But if "arguments" is
+            // overridden by a "simple" function parameter, then we have to bail: createVariable()
+            // would assert and BytecodeGenerator::generate() would write the "arguments" after the
+            // argument value had already been properly initialized.
+
+            var haveParameterNamedArguments = false
+            for index in 0..<Int(parameters.count) {
+                let pattern = arena.parameter(at: index, of: parameters).pattern
+                if let name = visibleNameForParameter(pattern, in: &context), key(of: name) == argumentsKey {
+                    haveParameterNamedArguments = true
+                    break
+                }
+            }
+
+            let shouldCreateArgumentsVariable =
+                !haveParameterNamedArguments
+                && ![.ArrowFunctionMode, .AsyncArrowFunctionMode, .ClassFieldInitializerMode].contains(codeBlock.parseMode)
+            shouldCreateArgumentsVariableInParameterScope = shouldCreateArgumentsVariable && !isSimpleParameterList
+            // Do not create arguments variable in case of Arrow function. Value will be loaded from parent scope
+            if shouldCreateArgumentsVariable && !shouldCreateArgumentsVariableInParameterScope {
+                let arguments = name(.Arguments, in: &context)
+                createVariable(arguments, varKind(arguments, &context), functionSymbolTable, in: &context)
+
+                needToInitializeArguments = true
+            }
+        }
+
+        for function in arena.functionStack(scopeNode.functionStack) {
+            let ident = context.functionMetadataName(function.index)
+            createVariable(ident, varKind(ident, &context), functionSymbolTable, in: &context)
+            functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
+        }
+        for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) {
+            assert(!bits.contains(.isLet) && !bits.contains(.isConst))
+            if !bits.contains(.isVar) { // This is either a parameter or callee.
+                continue
+            }
+            if shouldCreateArgumentsVariableInParameterScope && key(of: identifier) == argumentsKey {
+                continue
+            }
+            if let names = generatorOrAsyncWrapperFunctionParameterNames,
+                names.contains(where: { key(of: $0) == key(of: identifier) })
+            {
+                continue
+            }
+            createVariable(identifier, varKind(identifier, &context), functionSymbolTable, .ignoreExisting, in: &context)
+        }
+
+        if scopeNode.needsNewTargetRegisterForThisScope || isNewTargetUsedInInnerArrowFunction() || usesEval {
+            newTargetRegister = addVar(in: &context)
+        }
+
+        func shouldEmitToThis() -> Bool {
+            if scopeNode.usesThis || usesEval || scopeNode.doAnyInnerArrowFunctionsUseThis
+                || scopeNode.doAnyInnerArrowFunctionsUseEval
+            {
+                return true
+            }
+            if (scopeNode.usesSuperProperty || scopeNode.doAnyInnerArrowFunctionsUseSuperProperty) && !ecmaMode.isStrict() {
+                // We must emit to_this when we're not in strict mode because we
+                // will convert |this| to an object, and that object may be passed
+                // to a strict function as |this|. This is observable because that
+                // strict function's to_this will just return the object.
+                //
+                // We don't need to emit this for strict-mode code because
+                // strict-mode code may call another strict function, which will
+                // to_this if it directly uses this; this is OK, because we defer
+                // to_this until |this| is used directly. Strict-mode code might
+                // also call a sloppy mode function, and that will to_this, which
+                // will defer the conversion, again, until necessary.
+                return true
+            }
+            return false
+        }
+
+        switch parseMode {
+        case .GeneratorWrapperFunctionMode, .GeneratorWrapperMethodMode, .AsyncGeneratorWrapperMethodMode,
+            .AsyncGeneratorWrapperFunctionMode:
+            generatorRegister = addVar(in: &context)
+
+            // FIXME: Emit to_this only when Generator uses it.
+            // https://bugs.webkit.org/show_bug.cgi?id=151586
+            emitToThis(in: &context)
+
+        case .AsyncArrowFunctionMode, .AsyncMethodMode, .AsyncFunctionMode:
+            assert(!isConstructor)
+            assert(constructorKind == .None)
+
+            let isAsyncFunctionWithoutAwait = scopeNode.isAsyncFunctionWithoutAwait
+            // Check if this async function body doesn't use await.
+            // If so, we can skip generator creation entirely.
+            if !isAsyncFunctionWithoutAwait {
+                generatorRegister = addVar(in: &context)
+                promiseRegister = addVar(in: &context)
+            }
+
+            var willEmitToThis = false
+            if parseMode != .AsyncArrowFunctionMode {
+                // FIXME: Emit to_this only when AsyncFunctionBody uses it.
+                // https://bugs.webkit.org/show_bug.cgi?id=151586
+                if isAsyncFunctionWithoutAwait {
+                    willEmitToThis = shouldEmitToThis()
+                } else {
+                    willEmitToThis = true
+                }
+            }
+            if willEmitToThis {
+                emitToThis(in: &context)
+            }
+
+            if !isAsyncFunctionWithoutAwait, let generatorRegister, let promiseRegister {
+                _ = emitNewPromise(promiseRegister, in: &context)
+                _ = emitNewAsyncFunctionGenerator(generatorRegister, in: &context)
+                _ = emitPutInternalField(
+                    generatorRegister,
+                    index: context.internalFieldIndex(.AsyncFunctionGeneratorContext),
+                    value: promiseRegister,
+                    in: &context
+                )
+            }
+
+        case .AsyncGeneratorBodyMode, .AsyncFunctionBodyMode, .AsyncArrowFunctionBodyMode, .GeneratorBodyMode:
+            // |this| is already filled correctly before here.
+            if let newTargetRegister {
+                emitLoad(newTargetRegister, GeneratorContext.encodedUndefined(), in: &context)
+            }
+
+        case .ArrowFunctionMode:
+            break
+
+        default:
+            if isConstructor {
+                if let newTargetRegister {
+                    move(newTargetRegister, thisRegister, in: &context)
+                }
+                switch constructorKind {
+                case .Naked:
+                    // Naked constructor not create |this| automatically.
+                    break
+                case .None, .Base:
+                    _ = emitCreateThis(thisRegister, in: &context)
+                    if privateBrandRequirement == .Needed {
+                        emitInstallPrivateBrand(thisRegister, in: &context)
+                    }
+
+                    let position = scopeNode.header.position
+                    _ = emitInstanceFieldInitializationIfNeeded(
+                        thisRegister,
+                        constructor: calleeRegister,
+                        divot: position,
+                        divotStart: position,
+                        divotEnd: position,
+                        in: &context
+                    )
+                case .Extends:
+                    _ = moveEmptyValue(thisRegister, in: &context)
+                @unknown default:
+                    preconditionFailure("unknown constructor kind")
+                }
+            } else {
+                switch constructorKind {
+                case .None:
+                    if shouldEmitToThis() {
+                        emitToThis(in: &context)
+                    }
+                default:
+                    preconditionFailure("a non-constructor has no constructor kind")
+                }
+            }
+        }
+
+        // We need load |super| & |this| for arrow function before initializeDefaultParameterValuesAndSetupFunctionScopeStack
+        // if we have default parameter expression. Because |super| & |this| values can be used there
+        let isArrowFunctionMode = parseMode == .ArrowFunctionMode || parseMode == .AsyncArrowFunctionMode
+        if (isArrowFunctionMode && !isSimpleParameterList) || parseMode == .AsyncArrowFunctionBodyMode {
+            if scopeNode.usesThis || scopeNode.usesSuperProperty {
+                emitLoadThisFromArrowFunctionLexicalEnvironment(in: &context)
+            }
+
+            if scopeNode.needsNewTargetRegisterForThisScope {
+                _ = emitLoadNewTargetFromArrowFunctionLexicalEnvironment(in: &context)
+            }
+        }
+
+        if needsToUpdateArrowFunctionContext && !codeBlock.isArrowFunction {
+            let canReuseLexicalEnvironment = isSimpleParameterList
+            initializeArrowFunctionContextScopeIfNeeded(
+                functionSymbolTable,
+                canReuseLexicalEnvironment: canReuseLexicalEnvironment,
+                in: &context
+            )
+            emitPutThisToArrowFunctionContextScope(in: &context)
+            emitPutNewTargetToArrowFunctionContextScope(in: &context)
+            emitPutDerivedConstructorToArrowFunctionContextScope(in: &context)
+        }
+
+        if JSC.isAsyncFunctionWrapperParseMode(parseMode) && !isSimpleParameterList {
+            let catchStartLabel = newLabel()
+            asyncFuncParametersTryCatchInfo = AsyncFuncParametersTryCatchInfo(
+                catchStartLabel: catchStartLabel,
+                thrownValue: newTemporary(in: &context)
+            )
+        }
+
+        let tableIndex = symbolTableConstantIndex
+        let createArgumentsInParameterScope = shouldCreateArgumentsVariableInParameterScope
+        asyncFuncParametersTryCatchWrap(in: &context) { generator, context in
+            // All "addVar()"s needs to happen before "initializeDefaultParameterValuesAndSetupFunctionScopeStack()" is called
+            // because a function's default parameter ExpressionNodes will use temporary registers.
+            generator.initializeDefaultParameterValuesAndSetupFunctionScopeStack(
+                parameters,
+                isSimpleParameterList: isSimpleParameterList,
+                functionSymbolTable,
+                symbolTableConstantIndex: tableIndex,
+                captures: captures,
+                shouldCreateArgumentsVariableInParameterScope: createArgumentsInParameterScope,
+                in: &context
+            )
+        }
+
+        // If we don't have  default parameter expression, then loading |this| inside an arrow function must be done
+        // after initializeDefaultParameterValuesAndSetupFunctionScopeStack() because that function sets up the
+        // SymbolTable stack and emitLoadThisFromArrowFunctionLexicalEnvironment() consults the SymbolTable stack
+        if isArrowFunctionMode && isSimpleParameterList {
+            if scopeNode.usesThis || scopeNode.usesSuperProperty {
+                emitLoadThisFromArrowFunctionLexicalEnvironment(in: &context)
+            }
+
+            if scopeNode.needsNewTargetRegisterForThisScope {
+                _ = emitLoadNewTargetFromArrowFunctionLexicalEnvironment(in: &context)
+            }
+        }
+
+        if let generatorRegister {
+            if JSC.isGeneratorWrapperParseMode(parseMode) {
+                _ = emitCreateGenerator(generatorRegister, newTarget: calleeRegister, in: &context)
+            } else if JSC.isAsyncGeneratorWrapperParseMode(parseMode) {
+                _ = emitCreateAsyncGenerator(generatorRegister, newTarget: calleeRegister, in: &context)
+            }
+        }
+
+        // Set up the lexical environment scope as the generator frame. We store the saved and resumed generator registers into this scope with the symbol keys.
+        // Since they are symbol keyed, these variables cannot be reached from the usual code.
+        if JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) {
+            generatorFrameSymbolTable = functionSymbolTable
+            context.setGeneratorFrameSymbolTable(functionSymbolTable)
+            generatorFrameSymbolTableIndex = symbolTableConstantIndex
+            if let lexicalEnvironmentRegister {
+                move(generatorFrameRegister, lexicalEnvironmentRegister, in: &context)
+            } else {
+                // It would be possible that generator does not need to suspend and resume any registers.
+                // In this case, we would like to avoid creating a lexical environment as much as possible.
+                // op_create_generator_frame_environment is a marker, which is similar to op_yield.
+                // Generatorification inserts lexical environment creation if necessary. Otherwise, we convert it to op_mov frame, `undefined`.
+                let initialValue = addConstantValue(GeneratorContext.encodedUndefined(), in: &context)
+                OpCreateGeneratorFrameEnvironment.emit(
+                    into: &sink,
+                    context: &context,
+                    dst: generatorFrameRegister.virtualRegister,
+                    scope: requiredScopeRegister.virtualRegister,
+                    symbolTable: JSC.VirtualRegister(symbolTableConstantIndex),
+                    initialValue: initialValue.virtualRegister
+                )
+            }
+            guard let generatorRegister else { preconditionFailure("no generator register") }
+            _ = emitPutInternalField(
+                generatorRegister,
+                index: context.internalFieldIndex(.GeneratorFrame),
+                value: generatorFrameRegister,
+                in: &context
+            )
+        }
+
+        let privateNameRegisterCount = min(Int(scopeNode.usedPrivateNameCount), Self.maxPrivateNameRegisters)
+        for _ in 0..<privateNameRegisterCount {
+            privateNameRegisters.append(newBlockScopeVariable(in: &context))
+        }
+
+        let shouldInitializeBlockScopedFunctions = false // We generate top-level function declarations in ::generate().
+        pushLexicalScope(
+            VariableEnvironmentNode(lexicalVariables: scopeNode.lexicalVariables),
+            .letConstScope,
+            .optimize,
+            .isNotNested,
+            shouldInitializeBlockScopedFunctions: shouldInitializeBlockScopedFunctions,
+            in: &context
+        )
+    }
+
+    // A class constructor called without `new` throws; the message names the constructor when it has a name.
+    private mutating func emitConstructorCallError(
+        _ functionNode: ScopeNode.FunctionData,
+        isClassConstructor: Bool,
+        in context: inout GeneratorContext
+    ) {
+        var message = JSC.Identifier()
+        if context.constructorCallErrorMessage(identifier(functionNode.identifier, in: &context), isClassConstructor, &message) {
+            emitThrowTypeError(message: message, in: &context)
+        } else if isClassConstructor {
+            emitThrowTypeError("Cannot call a class constructor without |new|", in: &context)
+        } else {
+            emitThrowTypeError("Cannot call a constructor without |new|", in: &context)
+        }
+    }
+
+    mutating func initializeEval(in context: inout GeneratorContext) {
+        allocateCalleeSaveSpace(in: &context)
+
+        context.setNumParameters(1)
+
+        pushPrivateAccessNames(context.parentPrivateNames(), in: &context)
+
+        cachedParentTDZ = context.parentTDZLink()
+
+        emitEnter(in: &context)
+        allocateScope(in: &context)
+        let topLevelScope = addVar(in: &context)
+        topLevelScopeRegister = topLevelScope
+        registers.ref(topLevelScope)
+        move(topLevelScope, requiredScopeRegister, in: &context)
+
+        for function in arena.functionStack(scopeNode.functionStack) {
+            let executable = makeFunction(function, in: &context)
+            _ = context.addFunctionDecl(executable)
+            functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
+        }
+
+        let varDeclarations = environmentEntries(scopeNode.varDeclarations, in: &context)
+        for (identifier, bits) in varDeclarations {
+            assert(bits.contains(.isVar))
+            if !bits.contains(.isSloppyModeHoistedFunction) && !bits.contains(.isFunction) {
+                context.identifierListAppend(identifier)
+            }
+        }
+        context.takeIdentifierListAsEvalVariables()
+        for (identifier, bits) in varDeclarations where bits.contains(.isVar) && bits.contains(.isSloppyModeHoistedFunction) {
+            context.identifierListAppend(identifier)
+        }
+        context.takeIdentifierListAsEvalHoistingCandidates()
+
+        if scopeNode.needsNewTargetRegisterForThisScope {
+            newTargetRegister = addVar(in: &context)
+        }
+
+        if codeBlock.isArrowFunctionContext && (scopeNode.usesThis || scopeNode.usesSuperProperty) {
+            emitLoadThisFromArrowFunctionLexicalEnvironment(in: &context)
+        }
+
+        if scopeNode.needsNewTargetRegisterForThisScope {
+            _ = emitLoadNewTargetFromArrowFunctionLexicalEnvironment(in: &context)
+        }
+
+        if needsToUpdateArrowFunctionContext && !codeBlock.isArrowFunctionContext && !isDerivedConstructorContext {
+            initializeArrowFunctionContextScopeIfNeeded(in: &context)
+            emitPutThisToArrowFunctionContextScope(in: &context)
+        }
+
+        let shouldInitializeBlockScopedFunctions = false // We generate top-level function declarations in ::generate().
+        pushLexicalScope(
+            VariableEnvironmentNode(lexicalVariables: scopeNode.lexicalVariables),
+            .letConstScope,
+            .optimize,
+            .isNotNested,
+            shouldInitializeBlockScopedFunctions: shouldInitializeBlockScopedFunctions,
+            in: &context
+        )
+    }
+
+    mutating func initializeModuleProgram(in context: inout GeneratorContext) {
+        allocateCalleeSaveSpace(in: &context)
+
+        context.setVariableDeclarations(scopeNode.varDeclarations.index)
+
+        let moduleEnvironmentSymbolTable = context.createSymbolTable(.LexicalScope)
+        context.setUsesSloppyEval(moduleEnvironmentSymbolTable, usesSloppyEval)
+
+        let shouldCaptureAllOfTheThings = shouldEmitDebugHooks || usesEval
+        if shouldCaptureAllOfTheThings {
+            context.environmentMarkAllVariablesAsCaptured(scopeNode.varDeclarations.index)
+        }
+
+        // Read once: instantiateLexicalVariables holds the context while it asks.
+        var capturedVariables = Set<IdentifierKey>()
+        for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) where bits.contains(.isCaptured) {
+            capturedVariables.insert(key(of: identifier))
+        }
+        let lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits) -> JSC.VarKind = { identifier, bits in
+            // Allocate the exported variables in the module environment.
+            if bits.contains(.isExported) {
+                return .Scope
+            }
+
+            // Allocate the namespace variables in the module environment to instantiate
+            // it from the outside of the module code.
+            if bits.contains(.isImportedNamespace) {
+                return .Scope
+            }
+
+            if bits.contains(.isCaptured) {
+                return .Scope
+            }
+            return capturedVariables.contains(IdentifierKey(rawValue: GeneratorContext.identifierKey(identifier))) ? .Scope : .Stack
+        }
+
+        if scopeNode.usesAwait {
+            needsGeneratorification = true
+            _ = initializeNextParameter(in: &context) // |this|
+            for _ in 0..<JSC.JSGenGeneratorArgument.Frame.rawValue {
+                _ = initializeNextParameter(in: &context)
+            }
+            generatorRegister = generatorArgumentRegister
+        }
+
+        emitEnter(in: &context)
+        allocateScope(in: &context)
+        let topLevelScope = addVar(in: &context)
+        topLevelScopeRegister = topLevelScope
+        registers.ref(topLevelScope)
+        move(topLevelScope, requiredScopeRegister, in: &context)
+
+        // Allocate space for "this" + async module arguments.
+        context.setNumParameters(UInt32(JSC.JSGenGeneratorArgument.Frame.rawValue) + 1)
+
+        // Now declare all variables.
+
+        createVariable(name(.StarNamespacePrivateName, in: &context), .Scope, moduleEnvironmentSymbolTable, .verifyExisting, in: &context)
+        if scopeNode.features & JSC.ImportMetaFeature != 0 {
+            createVariable(name(.MetaPrivateName, in: &context), .Scope, moduleEnvironmentSymbolTable, .verifyExisting, in: &context)
+        }
+
+        for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) {
+            assert(!bits.contains(.isLet) && !bits.contains(.isConst))
+            if !bits.contains(.isVar) { // This is either a parameter or callee.
+                continue
+            }
+            // Imported bindings are not allocated in the module environment as usual variables' way.
+            // These references remain the "Dynamic" in the unlinked code block. Later, when linking
+            // the code block, we resolve the reference to the "ModuleVar".
+            if bits.isImportedButNotNamespace {
+                continue
+            }
+            createVariable(
+                identifier,
+                lookUpVarKind(identifier, bits),
+                moduleEnvironmentSymbolTable,
+                .ignoreExisting,
+                in: &context
+            )
+        }
+
+        let lexicalVariables = scopeNode.lexicalVariables
+        _ = instantiateLexicalVariables(
+            lexicalVariables,
+            .letConstScope,
+            moduleEnvironmentSymbolTable,
+            .block,
+            in: &context,
+            lookUpVarKind: lookUpVarKind
+        )
+
+        // We keep the symbol table in the constant pool.
+        let constantSymbolTable: RegisterID
+        if shouldEmitTypeProfilerHooks || scopeNode.usesAwait {
+            constantSymbolTable = addSymbolTableConstantValue(moduleEnvironmentSymbolTable, in: &context)
+        } else {
+            constantSymbolTable = addSymbolTableConstantValue(context.cloneScopePart(moduleEnvironmentSymbolTable), in: &context)
+        }
+
+        if scopeNode.usesAwait {
+            generatorFrameSymbolTable = moduleEnvironmentSymbolTable
+            context.setGeneratorFrameSymbolTable(moduleEnvironmentSymbolTable)
+            generatorFrameSymbolTableIndex = constantSymbolTable.index
+            guard let generatorRegister else { preconditionFailure("no generator register") }
+            _ = emitPutInternalField(
+                generatorRegister,
+                index: context.internalFieldIndex(.ModuleRecordFrame),
+                value: generatorFrameRegister,
+                in: &context
+            )
+        }
+
+        pushTDZVariables(lexicalVariables, .optimize, .underTDZ, in: &context)
+        let isWithScope = false
+
+        lexicalScopeStack.append(
+            LexicalScopeStackEntry(
+                symbolTable: moduleEnvironmentSymbolTable,
+                scope: topLevelScope,
+                isWithScope: isWithScope,
+                symbolTableConstantIndex: constantSymbolTable.index
+            )
+        )
+        emitPrefillStackTDZVariables(lexicalVariables, moduleEnvironmentSymbolTable, in: &context)
+
+        // makeFunction assumes that there's correct TDZ stack entries.
+        // So it should be called after putting our lexical environment to the TDZ stack correctly.
+
+        for function in arena.functionStack(scopeNode.functionStack) {
+            let functionName = context.functionMetadataName(function.index)
+            guard let found = context.environmentFind(lexicalVariables.index, functionName) else {
+                preconditionFailure("a module's function is lexically declared")
+            }
+            let bits = VariableEnvironmentEntryBits(rawValue: found)
+            precondition(!bits.contains(.isImported))
+
+            let varKind = lookUpVarKind(functionName, bits)
+            if varKind == .Scope {
+                // http://www.ecma-international.org/ecma-262/6.0/#sec-moduledeclarationinstantiation
+                // Section 15.2.1.16.4, step 16-a-iv-1.
+                // All heap allocated function declarations should be instantiated when the module environment
+                // is created. They include the exported function declarations and not-exported-but-heap-allocated
+                // function declarations. This is required because exported function should be instantiated before
+                // executing the any module in the dependency graph. This enables the modules to link the imported
+                // bindings before executing the any module code.
+                //
+                // And since function declarations are instantiated before executing the module body code, the spec
+                // allows the functions inside the module to be executed before its module body is executed under
+                // the circular dependencies. The following is the example.
+                //
+                // Module A (executed first):
+                //    import { b } from "B";
+                //    // Here, the module "B" is not executed yet, but the function declaration is already instantiated.
+                //    // So we can call the function exported from "B".
+                //    b();
+                //
+                //    export function a() {
+                //    }
+                //
+                // Module B (executed second):
+                //    import { a } from "A";
+                //
+                //    export function b() {
+                //        c();
+                //    }
+                //
+                //    // c is not exported, but since it is referenced from the b, we should instantiate it before
+                //    // executing the "B" module code.
+                //    function c() {
+                //        a();
+                //    }
+                //
+                // Module Entrypoint (executed last):
+                //    import "B";
+                //    import "A";
+                let executable = makeFunction(function, in: &context)
+                _ = context.addFunctionDecl(executable)
+            } else {
+                // Stack allocated functions can be allocated when executing the module's body.
+                functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
+            }
+        }
+
+        // Remember the constant register offset to the top-most symbol table. This symbol table will be
+        // cloned in the code block linking. After that, to create the module environment, we retrieve
+        // the cloned symbol table from the linked code block by using this offset.
+        context.setModuleEnvironmentSymbolTableConstantRegisterOffset(constantSymbolTable.index)
+    }
+}
+
+extension BytecodeGenerator {
+    mutating func initializeDefaultParameterValuesAndSetupFunctionScopeStack(
+        _ parameters: ParameterRange,
+        isSimpleParameterList: Bool,
+        _ functionSymbolTable: JSC.JSGenSymbolTable,
+        symbolTableConstantIndex: Int32,
+        captures: (JSC.Identifier, inout GeneratorContext) -> Bool,
+        shouldCreateArgumentsVariableInParameterScope: Bool,
+        in context: inout GeneratorContext
+    ) {
+        var valuesToMoveIntoVars: [(identifier: JSC.Identifier, value: RegisterID)] = []
+        assert(!(isSimpleParameterList && shouldCreateArgumentsVariableInParameterScope))
+        if !isSimpleParameterList {
+            // Refer to the ES6 spec section 9.2.12: http://www.ecma-international.org/ecma-262/6.0/index.html#sec-functiondeclarationinstantiation
+            // This implements step 21.
+            let environment = context.createEnvironment()
+            var allParameterNames: [JSC.Identifier] = []
+            for index in 0..<Int(parameters.count) {
+                collectBoundIdentifiers(arena.parameter(at: index, of: parameters).pattern, into: &allParameterNames, in: &context)
+            }
+            if shouldCreateArgumentsVariableInParameterScope {
+                allParameterNames.append(name(.Arguments, in: &context))
+            }
+            var parameterSet = Set<IdentifierKey>()
+            for ident in allParameterNames {
+                parameterSet.insert(key(of: ident))
+                // When we have default parameter expressions, parameters act like "let" variables.
+                var bits: VariableEnvironmentEntryBits = .isLet
+                if captures(ident, &context) {
+                    bits.insert(.isCaptured)
+                }
+                context.environmentAdd(environment, ident, bits.rawValue)
+            }
+            // This implements step 25 of section 9.2.12.
+            pushLexicalScopeInternal(
+                VariableEnvironmentHandle(index: environment),
+                .optimize,
+                .isNotNested,
+                .underTDZ,
+                .letConstScope,
+                .block,
+                in: &context
+            )
+
+            if shouldCreateArgumentsVariableInParameterScope {
+                guard let argumentsRegister else { preconditionFailure("no arguments register") }
+                let argumentsVariable = variable(name(.Arguments, in: &context), in: &context)
+                initializeVariable(argumentsVariable, value: argumentsRegister, in: &context)
+                liftTDZCheckIfPossible(argumentsVariable)
+            }
+
+            let temp = newTemporary(in: &context)
+            registers.ref(temp)
+            for index in 0..<Int(parameters.count) {
+                let parameter = arena.parameter(at: index, of: parameters)
+                if arena[parameter.pattern].isRestParameter {
+                    continue
+                }
+                if index + 1 < registers.argumentCount {
+                    move(
+                        temp,
+                        registers.argument(index + 1, JSC.virtualRegisterForArgumentIncludingThis(Int32(index + 1), 0)),
+                        in: &context
+                    )
+                } else {
+                    _ = emitGetArgument(temp, index: Int32(index), in: &context)
+                }
+                if let defaultValue = parameter.defaultValue {
+                    let skipDefaultParameterBecauseNotUndefined = newLabel()
+                    emitJumpIfFalse(
+                        emitIsUndefined(newTemporary(in: &context), temp, in: &context),
+                        skipDefaultParameterBecauseNotUndefined,
+                        in: &context
+                    )
+                    _ = emitNode(temp, defaultValue, in: &context)
+                    emitLabel(skipDefaultParameterBecauseNotUndefined, in: &context)
+                }
+
+                bindValue(parameter.pattern, temp, in: &context)
+            }
+
+            if let restParameter {
+                emitRestParameter(restParameter, in: &context)
+            }
+
+            // Final act of weirdness for default parameters. If a "var" also
+            // has the same name as a parameter, it should start out as the
+            // value of that parameter. Note, though, that they will be distinct
+            // bindings.
+            // This is step 28 of section 9.2.12.
+            for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) {
+                if !bits.contains(.isVar) { // This is either a parameter or callee.
+                    continue
+                }
+
+                if parameterSet.contains(key(of: identifier)) {
+                    let variable = variable(identifier, in: &context)
+                    let scope = emitResolveScope(nil, variable, in: &context)
+                    let value = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
+                    registers.ref(value)
+                    valuesToMoveIntoVars.append((identifier, value))
+                }
+            }
+
+            // Functions with default parameter expressions must have a separate environment
+            // record for parameters and "var"s. The "var" environment record must have the
+            // parameter environment record as its parent.
+            // See step 28 of section 9.2.12.
+            let hasCapturedVariables = lexicalEnvironmentRegister != nil
+            initializeVarLexicalEnvironment(
+                symbolTableConstantIndex,
+                functionSymbolTable,
+                hasCapturedVariables: hasCapturedVariables,
+                in: &context
+            )
+            registers.deref(temp)
+        }
+
+        // This completes step 28 of section 9.2.12.
+        for (identifier, value) in valuesToMoveIntoVars {
+            assert(!isSimpleParameterList)
+            let variable = variable(identifier, in: &context)
+            let scope = emitResolveScope(nil, variable, in: &context)
+            emitPutToScope(scope, variable, value: value, JSC.DoNotThrowIfNotFound, .NotInitialization, in: &context)
+        }
+        for (_, value) in valuesToMoveIntoVars {
+            registers.deref(value)
+        }
+    }
+
+    // The parameter registers follow the code block's parameter count, which only these set until the constructor
+    // sets the module's.
+    mutating func initializeNextParameter(in context: inout GeneratorContext) -> RegisterID {
+        let virtualRegister = JSC.virtualRegisterForArgumentIncludingThis(Int32(registers.argumentCount), 0)
+        let parameter = registers.newArgument(virtualRegister)
+        context.setNumParameters(UInt32(registers.argumentCount))
+        return parameter
+    }
+
+    mutating func initializeParameters(_ parameters: ParameterRange, in context: inout GeneratorContext) {
+        // Make sure the code block knows about all of our parameters, and make sure that parameters
+        // needing destructuring are noted.
+        let this = initializeNextParameter(in: &context) // this
+        assert(this.virtualRegister.offset() == thisRegister.virtualRegister.offset())
+
+        var nonSimpleArguments = false
+        for index in 0..<Int(parameters.count) {
+            let parameter = arena.parameter(at: index, of: parameters)
+            if arena[parameter.pattern].isRestParameter {
+                precondition(restParameter == nil)
+                restParameter = parameter.pattern
+                nonSimpleArguments = true
+                continue
+            }
+            if parameter.defaultValue != nil {
+                nonSimpleArguments = true
+                continue
+            }
+            if !nonSimpleArguments {
+                _ = initializeNextParameter(in: &context)
+            }
+        }
+    }
+
+    // The name a simple parameter binds, unless a function declaration of the same name overrides it.
+    func visibleNameForParameter(_ pattern: PatternID, in context: inout GeneratorContext) -> JSC.Identifier? {
+        guard case .binding(let binding) = arena[pattern].kind else { return nil }
+        let ident = identifier(binding.boundProperty, in: &context)
+        if functions.contains(key(of: ident)) {
+            return nil
+        }
+        return ident
+    }
+
+    private func boundIdentifier(of pattern: PatternID, in context: inout GeneratorContext) -> JSC.Identifier {
+        guard case .binding(let binding) = arena[pattern].kind else { preconditionFailure("a simple parameter is a binding") }
+        return identifier(binding.boundProperty, in: &context)
+    }
+
+    private var generatorArgumentRegister: RegisterID {
+        let index = Int(JSC.JSGenGeneratorArgument.Generator.rawValue)
+        return registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
+    }
+
+    func getParameterNames(in context: inout GeneratorContext) -> [JSC.Identifier] {
+        guard case .function(let function) = scopeNode.kind else { preconditionFailure("not a function") }
+        var parameterNames: [JSC.Identifier] = []
+        for index in 0..<Int(function.parameters.count) {
+            collectBoundIdentifiers(arena.parameter(at: index, of: function.parameters).pattern, into: &parameterNames, in: &context)
+        }
+        return parameterNames
+    }
+
+    mutating func makeFunction(_ metadata: FunctionMetadataHandle, in context: inout GeneratorContext) -> JSC.JSGenFunctionExecutable {
+        let traits = context.functionMetadataTraits(metadata.index)
+        var newDerivedContextType = JSC.DerivedContextType.None
+        var newEvalContextType = JSC.EvalContextType.FunctionEvalContext
+
+        var needsClassFieldInitializer: JSC.NeedsClassFieldInitializer = traits.isConstructorAndNeedsClassFieldInitializer ? .Yes : .No
+        var privateBrandRequirement = traits.privateBrandRequirement
+        if [.ArrowFunctionMode, .AsyncArrowFunctionMode, .AsyncArrowFunctionBodyMode].contains(traits.parseMode) {
+            if constructorKind == .Extends || isDerivedConstructorContext {
+                newDerivedContextType = .DerivedConstructorContext
+                needsClassFieldInitializer = codeBlock.needsClassFieldInitializer
+                privateBrandRequirement = codeBlock.privateBrandRequirement
+            } else if codeBlock.isClassContext || isDerivedClassContext {
+                newDerivedContextType = .DerivedMethodContext
+            }
+            newEvalContextType = codeBlock.evalContextType
+        }
+
+        let variablesUnderTDZ = getVariablesUnderTDZ(in: &context)
+        let parentPrivateNameEnvironment = getAvailablePrivateAccessNames(in: &context)
+
+        // FIXME: These flags, ParserModes and propagation to XXXCodeBlocks should be reorganized.
+        // https://bugs.webkit.org/show_bug.cgi?id=151547
+        let parseMode = traits.parseMode
+        var constructAbility = JSC.constructAbilityForParseMode(parseMode)
+        if parseMode == .MethodMode && traits.constructorKind != .None {
+            constructAbility = .CanConstruct
+        }
+
+        var hasParameterNames = false
+        if JSC.isGeneratorOrAsyncFunctionWrapperParseMode(codeBlock.parseMode) && JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) {
+            for name in getParameterNames(in: &context) {
+                context.identifierListAppend(name)
+            }
+            hasParameterNames = true
+        }
+
+        return context.createFunctionExecutable(
+            metadata.index,
+            isBuiltinFunction ? JSC.UnlinkedBuiltinFunction : JSC.UnlinkedNormalFunction,
+            constructAbility,
+            scriptMode,
+            variablesUnderTDZ,
+            hasParameterNames,
+            parentPrivateNameEnvironment ?? JSC.JSGenPrivateNames(),
+            newDerivedContextType,
+            newEvalContextType,
+            needsClassFieldInitializer,
+            privateBrandRequirement,
+            false
+        )
+    }
+
+    mutating func tryResolveVariable(_ expression: ExprID, in context: inout GeneratorContext) -> Variable? {
+        switch arena[expression].kind {
+        case .resolve(let resolve):
+            return variable(identifier(resolve.identifier, in: &context), in: &context)
+        case .assignResolve(let assign):
+            return variable(identifier(assign.identifier, in: &context), in: &context)
+        case .this:
+            // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
+            return variable(name(.ThisPrivateName, in: &context), .local, in: &context)
+        case .comma(var node):
+            while let next = node.next, case .comma(let nextNode) = arena[next].kind {
+                node = nextNode
+            }
+            return tryResolveVariable(node.expr, in: &context)
+        default:
+            return nil
+        }
     }
 }

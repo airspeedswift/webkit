@@ -387,6 +387,8 @@ struct CodeBlockTraits {
     let evalContextType: JSC.EvalContextType
     let isBuiltinFunction: Bool
     let isBuiltinDefaultClassConstructor: Bool
+    let isArrowFunctionContext: Bool
+    let derivedContextType: JSC.DerivedContextType
 }
 
 // MARK: BytecodeGenerator
@@ -457,7 +459,7 @@ struct BytecodeGenerator: ~Copyable {
     }
 
     struct PreservedTDZStack {
-        fileprivate(set) var preservedTDZStack: [TDZStackEntry] = []
+        var preservedTDZStack: [TDZStackEntry] = []
     }
 
     struct LexicalScopeStackEntry {
@@ -598,7 +600,7 @@ struct BytecodeGenerator: ~Copyable {
     private(set) var allowTailCallOptimization = false
     var allowCallIgnoreResultOptimization = false
     var needsToUpdateArrowFunctionContext = false
-    private(set) var needsArguments = false
+    var needsArguments = false
     private(set) var ecmaMode: JSC.ECMAMode
     private(set) var derivedContextType = JSC.DerivedContextType.None
 
@@ -606,7 +608,6 @@ struct BytecodeGenerator: ~Copyable {
 
     var lastDebugHook = (position: JSC.JSTextPosition(), type: JSC.DidExecuteProgram)
 
-    // The four constructors, one per root kind, are BytecodeGeneratorScopes.swift's.
     init(
         arena: consuming ASTArena,
         scopeNode: ScopeNode,
@@ -626,10 +627,48 @@ struct BytecodeGenerator: ~Copyable {
         ignoredResultRegister = RegisterID(.ignoredResult, JSC.VirtualRegister())
         thisRegister = RegisterID(.this, JSC.virtualRegisterForArgumentIncludingThis(0, 0))
         calleeRegister = RegisterID(.callee, JSC.VirtualRegister(JSC.CallFrameSlot.callee))
-        isBuiltinFunction = codeBlock.isBuiltinFunction
+        isBuiltinFunction = codeType == JSC.FunctionCode && codeBlock.isBuiltinFunction
         isBuiltinDefaultClassConstructor = codeBlock.isBuiltinDefaultClassConstructor
         ecmaMode = scopeNode.isStrictMode ? .strict() : .sloppy()
-        fatalError("D1")
+        derivedContextType = codeBlock.derivedContextType
+        usesSloppyEval = scopeNode.usesEval && !scopeNode.isStrictMode
+        needsToUpdateArrowFunctionContext = scopeNode.usesArrowFunction || scopeNode.usesEval
+        switch scopeNode.kind {
+        case .program:
+            usesSloppyEval = false
+            derivedContextType = .None
+        case .function:
+            defaultAllowCallIgnoreResultOptimization = true
+            // FIXME: We should be able to have tail call elimination with the profiler
+            // enabled. This is currently not possible because the profiler expects
+            // op_will_call / op_did_call pairs before and after a call, which are not
+            // compatible with tail calls (we have no way of emitting op_did_call).
+            // https://bugs.webkit.org/show_bug.cgi?id=148819
+            //
+            // Note that we intentionally enable tail call for naked constructors since it does not have special code for "return".
+            //
+            // Generator, async function, and async generator bodies hold no tail positions at all
+            // (IsInTailPosition steps 4 to 7): their "return" is not a plain return. An async generator
+            // awaits the returned value, and a tail call would jump over that await.
+            allowTailCallOptimization =
+                options.useTailCalls && !codeBlock.isConstructor && codeBlock.constructorKind == .None
+                && scopeNode.isStrictMode && !JSC.isGeneratorOrAsyncFunctionBodyParseMode(codeBlock.parseMode)
+        case .eval:
+            break
+        case .moduleProgram:
+            defaultAllowCallIgnoreResultOptimization = true
+            usesSloppyEval = false
+            ecmaMode = .strict()
+            derivedContextType = .None
+        }
+        allowCallIgnoreResultOptimization = defaultAllowCallIgnoreResultOptimization
+
+        switch scopeNode.kind {
+        case .program: initializeProgram(in: &context)
+        case .function(let function): initializeFunction(function, in: &context)
+        case .eval: initializeEval(in: &context)
+        case .moduleProgram: initializeModuleProgram(in: &context)
+        }
     }
 
     consuming func takeArena() -> ASTArena {
@@ -1309,6 +1348,18 @@ extension BytecodeGenerator {
         fatalError("E2")
     }
 
+    mutating func bindValue(_ pattern: PatternID, _ value: RegisterID, in context: inout GeneratorContext) {
+        fatalError("E3")
+    }
+
+    mutating func emitRestParameter(_ pattern: PatternID, in context: inout GeneratorContext) {
+        fatalError("E3")
+    }
+
+    func collectBoundIdentifiers(_ pattern: PatternID, into identifiers: inout [JSC.Identifier], in context: inout GeneratorContext) {
+        fatalError("E3")
+    }
+
     mutating func emitBytecodeInConditionContext(
         _ node: ExprID,
         trueTarget: Label,
@@ -1334,30 +1385,8 @@ extension BytecodeGenerator {
 // MARK: Scopes, variables and TDZ (BytecodeGeneratorScopes.swift)
 
 extension BytecodeGenerator {
-    mutating func tryResolveVariable(_ node: ExprID, in context: inout GeneratorContext) -> Variable? { fatalError("D1") }
-    mutating func pushClassLexicalScope(_ node: VariableEnvironmentNode, in context: inout GeneratorContext) { fatalError("D1") }
     var labelScopeDepth: Int { labelScopes.count + Int(localScopeDepth) }
     var localScopeDepth: UInt32 { localScopeDepthValue }
-
-    // Initializes the stack form the parameter; does nothing for the symbol table.
-    private mutating func initializeNextParameter(in context: inout GeneratorContext) -> RegisterID { fatalError("D1") }
-    private func visibleNameForParameter(_ pattern: PatternID) -> IdentifierKey? { fatalError("D1") }
-    private mutating func makeFunction(
-        _ metadata: FunctionMetadataHandle,
-        in context: inout GeneratorContext
-    ) -> JSC.JSGenFunctionExecutable { fatalError("D1") }
-    private func getParameterNames() -> [JSC.Identifier] { fatalError("D1") }
-    private mutating func initializeParameters(_ parameters: ParameterRange, in context: inout GeneratorContext) { fatalError("D1") }
-    private mutating func initializeDefaultParameterValuesAndSetupFunctionScopeStack(
-        _ parameters: ParameterRange,
-        isSimpleParameterList: Bool,
-        _ functionNode: ScopeNode,
-        _ functionSymbolTable: JSC.JSGenSymbolTable,
-        symbolTableConstantIndex: Int32,
-        captures: (IdentifierKey) -> Bool,
-        shouldCreateArgumentsVariableInParameterScope: Bool,
-        in context: inout GeneratorContext
-    ) { fatalError("D1") }
 }
 
 // MARK: Values, operators, property access and calls (BytecodeGeneratorEmit.swift)
@@ -2394,7 +2423,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID { fatalError("D3") }
     // The template setTargetForJumpInstruction<JumpOp> is GeneratorInstructionSink's jump patching.
-    private mutating func asyncFuncParametersTryCatchWrap(in context: inout GeneratorContext, _ emitBytecode: Body) { fatalError("D3") }
+    mutating func asyncFuncParametersTryCatchWrap(in context: inout GeneratorContext, _ emitBytecode: Body) { fatalError("D3") }
 }
 
 // MARK: Generation and finalization (BytecodeGeneratorEntry.swift)

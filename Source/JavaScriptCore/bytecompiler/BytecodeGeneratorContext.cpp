@@ -26,6 +26,7 @@
 #include "config.h"
 #include "BytecodeGeneratorContext.h"
 
+#include "AbstractModuleRecord.h"
 #include "BuiltinNames.h"
 #include "BytecodeGraph.h"
 #include "BytecodeLivenessAnalysisInlines.h"
@@ -33,6 +34,7 @@
 #include "ExpressionInfoInlines.h"
 #include "IndexingTypeInlines.h"
 #include "JSArrayIterator.h"
+#include "JSAsyncFunctionGenerator.h"
 #include "JSAsyncGenerator.h"
 #include "JSAsyncDisposableStack.h"
 #include "JSBigInt.h"
@@ -50,6 +52,8 @@
 #include "StrongInlines.h"
 #include "UnlinkedEvalCodeBlock.h"
 #include "UnlinkedFunctionExecutable.h"
+#include "UnlinkedModuleProgramCodeBlock.h"
+#include "UnlinkedProgramCodeBlock.h"
 #include "YarrFlags.h"
 
 namespace JSC {
@@ -60,6 +64,7 @@ static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Value) == static_cast
 static_assert(static_cast<int32_t>(JSGenGeneratorArgument::State) == static_cast<int32_t>(JSGenerator::Argument::State));
 static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Generator) == static_cast<int32_t>(JSGenerator::Argument::Generator));
 static_assert(!static_cast<int32_t>(JSGenGeneratorArgument::ThisValue) && !static_cast<int32_t>(JSGenerator::Argument::ThisValue));
+static_assert(static_cast<int32_t>(JSGenGeneratorArgument::Frame) == static_cast<int32_t>(JSGenerator::Argument::NumberOfArguments));
 static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ThrowMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ThrowMode));
 static_assert(static_cast<int32_t>(JSGenGeneratorResumeMode::ReturnMode) == static_cast<int32_t>(JSGenerator::ResumeMode::ReturnMode));
 static_assert(!static_cast<int32_t>(JSGenGeneratorResumeMode::NormalMode) && !static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode));
@@ -310,6 +315,53 @@ void BytecodeGeneratorContext::environmentAdd(uint32_t environment, const Identi
 
 unsigned BytecodeGeneratorContext::environmentSize(uint32_t environment) { return state().m_root.environment(environment).size(); }
 void BytecodeGeneratorContext::environmentMarkAllVariablesAsCaptured(uint32_t environment) { state().m_root.environment(environment).markAllVariablesAsCaptured(); }
+bool BytecodeGeneratorContext::environmentCaptures(uint32_t environment, const Identifier& identifier) { return state().m_root.environment(environment).captures(identifier.impl()); }
+bool BytecodeGeneratorContext::trySetArgumentsLength(JSGenSymbolTable table, unsigned length) { auto& s = state(); return s.symbolTable(table).trySetArgumentsLength(s.vm(), length); }
+bool BytecodeGeneratorContext::trySetArgumentOffset(JSGenSymbolTable table, unsigned argument, ScopeOffset offset) { auto& s = state(); return s.symbolTable(table).trySetArgumentOffset(s.vm(), argument, offset); }
+
+void BytecodeGeneratorContext::setVariableDeclarations(uint32_t environment)
+{
+    auto& s = state();
+    auto* codeBlock = s.codeBlock().codeBlock();
+    if (codeBlock->codeType() == ModuleCode) {
+        static_cast<UnlinkedModuleProgramCodeBlock*>(codeBlock)->setVariableDeclarations(s.m_root.environment(environment));
+        return;
+    }
+    RELEASE_ASSERT(codeBlock->codeType() == GlobalCode);
+    static_cast<UnlinkedProgramCodeBlock*>(codeBlock)->setVariableDeclarations(s.m_root.environment(environment));
+}
+
+void BytecodeGeneratorContext::setLexicalDeclarations(uint32_t environment)
+{
+    auto& s = state();
+    auto* codeBlock = s.codeBlock().codeBlock();
+    RELEASE_ASSERT(codeBlock->codeType() == GlobalCode);
+    static_cast<UnlinkedProgramCodeBlock*>(codeBlock)->setLexicalDeclarations(s.m_root.environment(environment));
+}
+
+void BytecodeGeneratorContext::setModuleEnvironmentSymbolTableConstantRegisterOffset(int offset)
+{
+    auto* codeBlock = state().codeBlock().codeBlock();
+    RELEASE_ASSERT(codeBlock->codeType() == ModuleCode);
+    static_cast<UnlinkedModuleProgramCodeBlock*>(codeBlock)->setModuleEnvironmentSymbolTableConstantRegisterOffset(offset);
+}
+
+// The constructors' "Cannot call a (class) constructor <name> without |new|"; false when the name is empty or the
+// string cannot be made, and the generator throws the message without the name.
+bool BytecodeGeneratorContext::constructorCallErrorMessage(const Identifier& constructorName, bool isClassConstructor, Identifier& message)
+{
+    String name = constructorName.string();
+    if (!name || name.isEmpty())
+        return false;
+    auto messageString = isClassConstructor
+        ? tryMakeString("Cannot call a class constructor "_s, name, " without |new|"_s)
+        : tryMakeString("Cannot call a constructor "_s, name, " without |new|"_s);
+    if (!messageString)
+        return false;
+    message = Identifier::fromString(state().vm(), messageString);
+    return true;
+}
+
 bool BytecodeGeneratorContext::environmentHasCapturedVariables(uint32_t environment) { return state().m_root.environment(environment).hasCapturedVariables(); }
 
 std::optional<uint16_t> BytecodeGeneratorContext::environmentFind(uint32_t environment, const Identifier& identifier)
@@ -635,6 +687,8 @@ unsigned BytecodeGeneratorContext::internalFieldIndex(JSGenInternalField field)
     case JSGenInternalField::DisposableStackCapability: return static_cast<unsigned>(JSDisposableStack::Field::Capability);
     case JSGenInternalField::AsyncDisposableStackState: return static_cast<unsigned>(JSAsyncDisposableStack::Field::State);
     case JSGenInternalField::AsyncDisposableStackCapability: return static_cast<unsigned>(JSAsyncDisposableStack::Field::Capability);
+    case JSGenInternalField::AsyncFunctionGeneratorContext: return static_cast<unsigned>(JSAsyncFunctionGenerator::Field::Context);
+    case JSGenInternalField::ModuleRecordFrame: return static_cast<unsigned>(AbstractModuleRecord::Field::Frame);
     }
     RELEASE_ASSERT_NOT_REACHED();
 }
