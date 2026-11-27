@@ -372,8 +372,8 @@ public:
     // The rewrite passes (GA2-GA4) and ForInContext::finalize's def scan (G10).
     bool rangeDefinesLocal(unsigned start, unsigned end, VirtualRegister);
 
-    // Codegen's helpers (H1-H10). A literal RegExp is a constant, or its error message.
-    std::optional<unsigned> addRegExpConstant(const Identifier& pattern, const Identifier& flags, Identifier& errorMessage);
+    // Codegen's helpers (H1-H10). A literal RegExp is its cell, from the VM's RegExp cache, or its error message.
+    std::optional<EncodedJSValue> makeRegExp(const Identifier& pattern, const Identifier& flags, Identifier& errorMessage);
     void constantArrayAppend(EncodedJSValue);
     unsigned takeConstantArrayAsConstant(IndexingType, bool allDenseStrings);
     Identifier privateNameIdentifier(const Identifier& publicName);

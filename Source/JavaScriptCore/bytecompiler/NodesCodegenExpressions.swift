@@ -342,8 +342,8 @@ extension BytecodeGenerator {
         let pattern = identifier(regExp.pattern, in: &context)
         let flags = identifier(regExp.flags, in: &context)
         var message = JSC.Identifier()
-        if let constant = Optional(fromCxx: context.addRegExpConstant(pattern, flags, &message)) {
-            return emitNewRegExp(finalDestination(dst, in: &context), regExpConstant: constant, in: &context)
+        if let regExp = Optional(fromCxx: context.makeRegExp(pattern, flags, &message)) {
+            return emitNewRegExp(finalDestination(dst, in: &context), regExp, in: &context)
         }
 
         emitThrowStaticError(.SyntaxError, message: message, in: &context)

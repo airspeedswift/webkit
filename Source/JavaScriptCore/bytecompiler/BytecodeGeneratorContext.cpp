@@ -938,7 +938,7 @@ void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext& context, unsigned o
 }
 
 // H1: RegExpNode::emitBytecode's literal.
-std::optional<unsigned> BytecodeGeneratorContext::addRegExpConstant(const Identifier& pattern, const Identifier& flagsString, Identifier& errorMessage)
+std::optional<EncodedJSValue> BytecodeGeneratorContext::makeRegExp(const Identifier& pattern, const Identifier& flagsString, Identifier& errorMessage)
 {
     auto& s = state();
     auto flags = Yarr::parseFlags(flagsString.string());
@@ -946,7 +946,7 @@ std::optional<unsigned> BytecodeGeneratorContext::addRegExpConstant(const Identi
     RegExp* regExp = RegExp::create(s.vm(), pattern.string(), flags.value());
     if (regExp->isValid()) {
         regExp->setIsComingFromLiteral();
-        return s.codeBlock().addConstant(regExp);
+        return JSValue::encode(regExp);
     }
     errorMessage = s.m_root.arena().identifierArena().makeIdentifier(s.vm(), regExp->errorMessage().span8());
     return std::nullopt;

@@ -780,12 +780,11 @@ extension BytecodeGenerator {
         return dst
     }
 
-    // `regExpConstant` is the constant the context made of the literal (addRegExpConstant): the cell is new, so the
-    // C++'s addConstantValue always adds it.
-    mutating func emitNewRegExp(_ dst: RegisterID, regExpConstant: UInt32, in context: inout GeneratorContext) -> RegisterID {
-        let index = addConstantIndex(in: &context)
-        assert(index == regExpConstant)
-        OpNewRegExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, regexp: constantRegister(index).virtualRegister)
+    // `regExp` is the literal's cell (makeRegExp). The VM's RegExp cache gives two literals with the same pattern and
+    // flags the same cell, so addConstantValue gives them one constant, as the C++'s does.
+    mutating func emitNewRegExp(_ dst: RegisterID, _ regExp: JSC.EncodedJSValue, in context: inout GeneratorContext) -> RegisterID {
+        let constant = addConstantValue(regExp, in: &context)
+        OpNewRegExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, regexp: constant.virtualRegister)
         return dst
     }
 }
