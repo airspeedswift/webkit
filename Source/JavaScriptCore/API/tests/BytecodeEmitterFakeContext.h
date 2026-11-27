@@ -30,7 +30,14 @@
 #include <limits>
 #include <span>
 #include <wtf/StdLibExtras.h>
-#include <wtf/text/WTFString.h>
+
+// As BytecodeGeneratorContext.h spells it: the macro of WTFString.h is not visible to the importer's module build of this header.
+#if defined(__swift__) && __has_include(<ptrcheck.h>)
+#include <ptrcheck.h>
+#define WTF_SWIFT_COUNTED_BY(count) __counted_by(count)
+#else
+#define WTF_SWIFT_COUNTED_BY(count)
+#endif
 
 namespace JSC {
 
