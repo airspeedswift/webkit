@@ -1507,6 +1507,9 @@ extension ASTBuilder {
     func endOffset(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Int32 {
         endOffset(node.statement)
     }
+    mutating func setStartOffsetWithNode(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32) {
+        setStartOffset(&facade, node, offset)
+    }
     mutating func setStartOffset(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32) {
         if case .clause(let clause) = node {
             setStartOffset(clause, offset)
@@ -1715,9 +1718,9 @@ extension ASTBuilder {
         _ boundProperty: JSC.JSParseIdentifier,
         _ start: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition,
-        _ context: AssignmentContext
+        _ context: JSC.AssignmentContext
     ) -> Node {
-        .pattern(createBindingLocation(location, boundProperty, start, end, context))
+        .pattern(createBindingLocation(location, boundProperty, start, end, AssignmentContext(context)))
     }
     mutating func createAssignmentElement(
         _ facade: inout JSC.JSParseFacade,
@@ -1781,7 +1784,7 @@ extension ASTBuilder {
     mutating func createImportDeclaration(
         _ facade: inout JSC.JSParseFacade,
         _ location: JSC.JSTokenLocation,
-        _ type: ImportType,
+        _ type: JSC.ImportDeclarationNode.ImportType,
         _ importSpecifierList: Node,
         _ moduleName: Node,
         _ importAttributesList: Node
@@ -1789,7 +1792,7 @@ extension ASTBuilder {
         .statement(
             createImportDeclaration(
                 location,
-                type,
+                ImportType(type),
                 importSpecifierList.moduleItemList,
                 moduleName.moduleItem,
                 importAttributesList.moduleItemList
@@ -1834,5 +1837,16 @@ extension ASTBuilder {
                 importAttributesList.moduleItemList
             )
         )
+    }
+}
+
+extension ImportType {
+    init(_ type: JSC.ImportDeclarationNode.ImportType) {
+        self =
+            switch type {
+            case .Normal: .normal
+            case .Deferred: .deferred
+            @unknown default: preconditionFailure("no such import type")
+            }
     }
 }
