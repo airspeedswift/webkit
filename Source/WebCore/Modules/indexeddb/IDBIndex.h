@@ -28,6 +28,7 @@
 #include "IDBCursor.h"
 #include "IDBGetAllOptions.h"
 #include "IDBIndexInfo.h"
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/UniqueRef.h>
 
@@ -83,8 +84,8 @@ public:
     bool isDeleted() const { return m_deleted; }
 
     // ActiveDOMObject.
-    NODELETE void ref() const final;
-    void deref() const final;
+    NODELETE SWIFT_UNSAFE void ref() const final;
+    SWIFT_UNSAFE void deref() const final;
 
     NODELETE WebCoreOpaqueRoot opaqueRoot();
 
