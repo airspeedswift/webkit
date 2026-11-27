@@ -124,11 +124,25 @@ extension JPEGDecompressor {
                     let evenColumns = evenColumnsEven | (evenColumnsOdd &<< 8)
                     let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
                     let low = SIMD8<UInt16>(
-                        evenColumns[0], oddColumns[0], evenColumns[1], oddColumns[1], evenColumns[2], oddColumns[2],
-                        evenColumns[3], oddColumns[3])
+                        evenColumns[0],
+                        oddColumns[0],
+                        evenColumns[1],
+                        oddColumns[1],
+                        evenColumns[2],
+                        oddColumns[2],
+                        evenColumns[3],
+                        oddColumns[3]
+                    )
                     let high = SIMD8<UInt16>(
-                        evenColumns[4], oddColumns[4], evenColumns[5], oddColumns[5], evenColumns[6], oddColumns[6],
-                        evenColumns[7], oddColumns[7])
+                        evenColumns[4],
+                        oddColumns[4],
+                        evenColumns[5],
+                        oddColumns[5],
+                        evenColumns[6],
+                        oddColumns[6],
+                        evenColumns[7],
+                        oddColumns[7]
+                    )
                     out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD8<UInt16>.self)
                     out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
                     vectorEnd &+= 16
@@ -214,14 +228,16 @@ extension JPEGDecompressor {
                     // (hereOdd), + 2i + 2 (afterOdd).
                     let beforeEven = Self.evenColumnSums(
                         nearBytes.load(fromByteOffset: vectorEnd &- 1, as: SIMD8<UInt16>.self),
-                        farBytes.load(fromByteOffset: vectorEnd &- 1, as: SIMD8<UInt16>.self))
+                        farBytes.load(fromByteOffset: vectorEnd &- 1, as: SIMD8<UInt16>.self)
+                    )
                     let nearHere = nearBytes.load(fromByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
                     let farHere = farBytes.load(fromByteOffset: vectorEnd, as: SIMD8<UInt16>.self)
                     let hereEven = Self.evenColumnSums(nearHere, farHere)
                     let hereOdd = Self.oddColumnSums(nearHere, farHere)
                     let afterOdd = Self.oddColumnSums(
                         nearBytes.load(fromByteOffset: vectorEnd &+ 1, as: SIMD8<UInt16>.self),
-                        farBytes.load(fromByteOffset: vectorEnd &+ 1, as: SIMD8<UInt16>.self))
+                        farBytes.load(fromByteOffset: vectorEnd &+ 1, as: SIMD8<UInt16>.self)
+                    )
                     // Each column's two outputs as the two bytes of a lane: the even columns', then the odd ones'.
                     let evenColumnsEven = (hereEven &* 3 &+ beforeEven &+ 8) &>> 4
                     let evenColumnsOdd = (hereEven &* 3 &+ hereOdd &+ 7) &>> 4
@@ -230,11 +246,25 @@ extension JPEGDecompressor {
                     let evenColumns = evenColumnsEven | (evenColumnsOdd &<< 8)
                     let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
                     let low = SIMD8<UInt16>(
-                        evenColumns[0], oddColumns[0], evenColumns[1], oddColumns[1], evenColumns[2], oddColumns[2],
-                        evenColumns[3], oddColumns[3])
+                        evenColumns[0],
+                        oddColumns[0],
+                        evenColumns[1],
+                        oddColumns[1],
+                        evenColumns[2],
+                        oddColumns[2],
+                        evenColumns[3],
+                        oddColumns[3]
+                    )
                     let high = SIMD8<UInt16>(
-                        evenColumns[4], oddColumns[4], evenColumns[5], oddColumns[5], evenColumns[6], oddColumns[6],
-                        evenColumns[7], oddColumns[7])
+                        evenColumns[4],
+                        oddColumns[4],
+                        evenColumns[5],
+                        oddColumns[5],
+                        evenColumns[6],
+                        oddColumns[6],
+                        evenColumns[7],
+                        oddColumns[7]
+                    )
                     out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD8<UInt16>.self)
                     out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
                     vectorEnd &+= 16

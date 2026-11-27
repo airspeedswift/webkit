@@ -58,7 +58,7 @@ extension JPEGDecompressor {
             if c != 0 {
                 // Found a valid marker.
                 unreadMarker = c
-                discardedBytes = 0  // JWRN_EXTRANEOUS_DATA when it was not 0.
+                discardedBytes = 0 // JWRN_EXTRANEOUS_DATA when it was not 0.
                 position = cursor
                 return
             }
@@ -148,7 +148,7 @@ extension JPEGDecompressor {
         }
         var cursor = position
         let length = try input2Bytes(encoded, &cursor)
-        let n = try inputByte(encoded, &cursor)  // Number of components
+        let n = try inputByte(encoded, &cursor) // Number of components
         if length != n * 2 + 6 || n < 1 || n > Self.maxCompsInScan {
             throw .error(.badLength)
         }
@@ -214,9 +214,9 @@ extension JPEGDecompressor {
             if index < 0 || index >= 32 {
                 throw .error(.dacIndex)
             }
-            if index >= 16 {  // define AC table
+            if index >= 16 { // define AC table
                 arithACK[index - 16] = value
-            } else {  // define DC table
+            } else { // define DC table
                 arithDCL[index] = value & 0x0F
                 arithDCU[index] = value >> 4
                 if arithDCL[index] > arithDCU[index] {
@@ -253,13 +253,13 @@ extension JPEGDecompressor {
             }
             length -= count
 
-            if index & 0x10 != 0 {  // AC table definition
+            if index & 0x10 != 0 { // AC table definition
                 index -= 0x10
                 if index < 0 || index >= 4 {
                     throw .error(.dhtIndex)
                 }
                 acHuffmanTables[index] = table
-            } else {  // DC table definition
+            } else { // DC table definition
                 if index < 0 || index >= 4 {
                     throw .error(.dhtIndex)
                 }
@@ -405,37 +405,37 @@ extension JPEGDecompressor {
                 }
             }
             switch unreadMarker {
-            case 0xD8:  // SOI
+            case 0xD8: // SOI
                 try getSOI()
-            case 0xC0, 0xC1:  // SOF0 baseline, SOF1 extended sequential, Huffman
+            case 0xC0, 0xC1: // SOF0 baseline, SOF1 extended sequential, Huffman
                 try getSOF(encoded, progressive: false, lossless: false, arithmetic: false)
-            case 0xC2:  // SOF2 progressive, Huffman
+            case 0xC2: // SOF2 progressive, Huffman
                 try getSOF(encoded, progressive: true, lossless: false, arithmetic: false)
-            case 0xC3:  // SOF3 lossless, Huffman
+            case 0xC3: // SOF3 lossless, Huffman
                 try getSOF(encoded, progressive: false, lossless: true, arithmetic: false)
-            case 0xC9:  // SOF9 extended sequential, arithmetic
+            case 0xC9: // SOF9 extended sequential, arithmetic
                 try getSOF(encoded, progressive: false, lossless: false, arithmetic: true)
-            case 0xCA:  // SOF10 progressive, arithmetic
+            case 0xCA: // SOF10 progressive, arithmetic
                 try getSOF(encoded, progressive: true, lossless: false, arithmetic: true)
-            case 0xCB:  // SOF11 lossless, arithmetic
+            case 0xCB: // SOF11 lossless, arithmetic
                 try getSOF(encoded, progressive: false, lossless: true, arithmetic: true)
             // Currently unsupported SOFn types
             case 0xC5, 0xC6, 0xC7, 0xC8, 0xCD, 0xCE, 0xCF:
                 throw .error(.sofUnsupported)
-            case 0xDA:  // SOS
+            case 0xDA: // SOS
                 try getSOS(encoded)
                 unreadMarker = 0
                 return .reachedSOS
-            case 0xD9:  // EOI
+            case 0xD9: // EOI
                 unreadMarker = 0
                 return .reachedEOI
-            case 0xCC:  // DAC
+            case 0xCC: // DAC
                 try getDAC(encoded)
-            case 0xC4:  // DHT
+            case 0xC4: // DHT
                 try getDHT(encoded)
-            case 0xDB:  // DQT
+            case 0xDB: // DQT
                 try getDQT(encoded)
-            case 0xDD:  // DRI
+            case 0xDD: // DRI
                 try getDRI(encoded)
             case 0xE0, 0xEE:
                 try getInterestingAPPn(encoded, unreadMarker)
@@ -447,14 +447,14 @@ extension JPEGDecompressor {
                 } else {
                     try skipVariable(encoded)
                 }
-            case 0xE3...0xED, 0xEF, 0xFE:  // Other APPn and COM
+            case 0xE3...0xED, 0xEF, 0xFE: // Other APPn and COM
                 try skipVariable(encoded)
             // these are all parameterless
-            case 0xD0...0xD7, 0x01:  // RST0-7, TEM
+            case 0xD0...0xD7, 0x01: // RST0-7, TEM
                 break
-            case 0xDC:  // Ignore DNL ... perhaps the wrong thing
+            case 0xDC: // Ignore DNL ... perhaps the wrong thing
                 try skipVariable(encoded)
-            default:  // must be DHP, EXP, JPGn, or RESn
+            default: // must be DHP, EXP, JPGn, or RESn
                 throw .error(.unknownMarker)
             }
             // Successfully processed marker, so reset state variable
@@ -486,15 +486,15 @@ extension JPEGDecompressor {
         while true {
             let action: Int
             if marker < 0xC0 {
-                action = 2  // invalid marker
+                action = 2 // invalid marker
             } else if marker < 0xD0 || marker > 0xD7 {
-                action = 3  // valid non-restart marker
+                action = 3 // valid non-restart marker
             } else if marker == 0xD0 + ((desired + 1) & 7) || marker == 0xD0 + ((desired + 2) & 7) {
-                action = 3  // one of the next two expected restarts
+                action = 3 // one of the next two expected restarts
             } else if marker == 0xD0 + ((desired - 1) & 7) || marker == 0xD0 + ((desired - 2) & 7) {
-                action = 2  // a prior restart, so advance
+                action = 2 // a prior restart, so advance
             } else {
-                action = 1  // desired restart or too far away
+                action = 1 // desired restart or too far away
             }
             switch action {
             case 1:

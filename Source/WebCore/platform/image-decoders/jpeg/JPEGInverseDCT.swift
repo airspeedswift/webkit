@@ -22,18 +22,18 @@ extension JPEGDecompressor {
     // its results to int16 with signed saturation (packssdw), and the output is packed to int8 with saturation
     // (packsswb) before CENTERJSAMPLE is added.
 
-    static let fix0_298 = 2446  // FIX(0.298631336)
-    static let fix0_390 = 3196  // FIX(0.390180644)
-    static let fix0_541 = 4433  // FIX(0.541196100)
-    static let fix0_765 = 6270  // FIX(0.765366865)
-    static let fix0_899 = 7373  // FIX(0.899976223)
-    static let fix1_175 = 9633  // FIX(1.175875602)
-    static let fix1_501 = 12299  // FIX(1.501321110)
-    static let fix1_847 = 15137  // FIX(1.847759065)
-    static let fix1_961 = 16069  // FIX(1.961570560)
-    static let fix2_053 = 16819  // FIX(2.053119869)
-    static let fix2_562 = 20995  // FIX(2.562915447)
-    static let fix3_072 = 25172  // FIX(3.072711026)
+    static let fix0_298 = 2446 // FIX(0.298631336)
+    static let fix0_390 = 3196 // FIX(0.390180644)
+    static let fix0_541 = 4433 // FIX(0.541196100)
+    static let fix0_765 = 6270 // FIX(0.765366865)
+    static let fix0_899 = 7373 // FIX(0.899976223)
+    static let fix1_175 = 9633 // FIX(1.175875602)
+    static let fix1_501 = 12299 // FIX(1.501321110)
+    static let fix1_847 = 15137 // FIX(1.847759065)
+    static let fix1_961 = 16069 // FIX(1.961570560)
+    static let fix2_053 = 16819 // FIX(2.053119869)
+    static let fix2_562 = 20995 // FIX(2.562915447)
+    static let fix3_072 = 25172 // FIX(3.072711026)
 
     // Every helper below is built from lane reads, lane-wise integer arithmetic and `bitCast` only, so each inlines
     // into `inverseDCT` whatever the caller's size: the generic SIMD conversions and clamps
@@ -93,8 +93,15 @@ extension JPEGDecompressor {
         let l = (low &+ bias) &>> SIMD4(repeating: shift)
         let h = (high &+ bias) &>> SIMD4(repeating: shift)
         return SIMD8(
-            saturatingInt16(l[0]), saturatingInt16(l[1]), saturatingInt16(l[2]), saturatingInt16(l[3]),
-            saturatingInt16(h[0]), saturatingInt16(h[1]), saturatingInt16(h[2]), saturatingInt16(h[3]))
+            saturatingInt16(l[0]),
+            saturatingInt16(l[1]),
+            saturatingInt16(l[2]),
+            saturatingInt16(l[3]),
+            saturatingInt16(h[0]),
+            saturatingInt16(h[1]),
+            saturatingInt16(h[2]),
+            saturatingInt16(h[3])
+        )
     }
 
     /// Half of one 8-point pass: lanes 0-3 (`high` false) or 4-7 of the eight int16 inputs, giving the eight 32-bit
@@ -238,25 +245,50 @@ extension JPEGDecompressor {
         let workspace: InlineArray<8, SIMD8<Int16>>
         if acZero {
             // -- AC terms all zero
-            let dc = input[0] &<< 2  // psllw PASS1_BITS
+            let dc = input[0] &<< 2 // psllw PASS1_BITS
             workspace = InlineArray(repeating: dc)
         } else {
             workspace = idct8(
-                input[0], input[1], input[2], input[3], input[4], input[5], input[6], input[7], shift: 11)
+                input[0],
+                input[1],
+                input[2],
+                input[3],
+                input[4],
+                input[5],
+                input[6],
+                input[7],
+                shift: 11
+            )
         }
 
         // ---- Pass 2: process rows from work array (lane = row), store into output array.
         let columns = transpose(workspace)
         let out = transpose(
             idct8(
-                columns[0], columns[1], columns[2], columns[3], columns[4], columns[5], columns[6], columns[7],
-                shift: 18))
+                columns[0],
+                columns[1],
+                columns[2],
+                columns[3],
+                columns[4],
+                columns[5],
+                columns[6],
+                columns[7],
+                shift: 18
+            )
+        )
         var bytes = plane.mutableBytes
         for r in 0..<8 {
             let v = out[r]
             let samples = SIMD8(
-                sample(v[0]), sample(v[1]), sample(v[2]), sample(v[3]),
-                sample(v[4]), sample(v[5]), sample(v[6]), sample(v[7]))
+                sample(v[0]),
+                sample(v[1]),
+                sample(v[2]),
+                sample(v[3]),
+                sample(v[4]),
+                sample(v[5]),
+                sample(v[6]),
+                sample(v[7])
+            )
             bytes.storeBytes(of: samples, toByteOffset: destination + r * width, as: SIMD8<UInt8>.self)
         }
     }

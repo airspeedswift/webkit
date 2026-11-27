@@ -108,9 +108,9 @@ extension JPEGDecompressor {
                             // Section H.2.2: decode the sample difference
                             var s = try Self.huffDecode(encoded, &state, derived[tables[scanIndex]])
                             if s != 0 {
-                                if s == 16 {  // special case: always output 32768
+                                if s == 16 { // special case: always output 32768
                                     s = 32768
-                                } else {  // normal case: fetch subsequent bits
+                                } else { // normal case: fetch subsequent bits
                                     try Self.checkBitBuffer(encoded, &state, s)
                                     let r = Self.getBits(&state, s)
                                     s = Self.huffExtend(r, s)

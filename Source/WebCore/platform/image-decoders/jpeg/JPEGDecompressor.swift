@@ -79,7 +79,7 @@ struct JPEGComponent {
 /// d_derived_tbl, in one array so that a table is one reference: the lookahead entries (`nb << 8 | symbol`), then
 /// maxcode[0...17], valoffset[0...17] and huffval[0...255].
 struct JPEGDerivedHuffmanTable {
-    static let lookahead = 8  // HUFF_LOOKAHEAD
+    static let lookahead = 8 // HUFF_LOOKAHEAD
     static let maxCodeStart = 1 << lookahead
     static let valueOffsetStart = maxCodeStart + 18
     static let valuesStart = valueOffsetStart + 18
@@ -139,12 +139,12 @@ let jpegNaturalOrder: InlineArray<80, Int> = [
 /// Each call takes the bytes received so far (the whole SharedBuffer) and
 /// reads on from where the last call stopped; nothing is copied.
 final class JPEGDecompressor {
-    static let maxDimension = 65500  // JPEG_MAX_DIMENSION
-    static let maxComponents = 10  // MAX_COMPONENTS
-    static let maxCompsInScan = 4  // MAX_COMPS_IN_SCAN
-    static let maxSampFactor = 4  // MAX_SAMP_FACTOR
-    static let maxBlocksInMCU = 10  // D_MAX_BLOCKS_IN_MCU
-    static let minGetBits = 57  // MIN_GET_BITS for a 64-bit bit_buf_type
+    static let maxDimension = 65500 // JPEG_MAX_DIMENSION
+    static let maxComponents = 10 // MAX_COMPONENTS
+    static let maxCompsInScan = 4 // MAX_COMPS_IN_SCAN
+    static let maxSampFactor = 4 // MAX_SAMP_FACTOR
+    static let maxBlocksInMCU = 10 // D_MAX_BLOCKS_IN_MCU
+    static let minGetBits = 57 // MIN_GET_BITS for a 64-bit bit_buf_type
 
     // MARK: The source
 
@@ -187,7 +187,7 @@ final class JPEGDecompressor {
 
     // MARK: Scan
 
-    var scanComponents: [Int] = []  // cur_comp_info, as indices into `components`
+    var scanComponents: [Int] = [] // cur_comp_info, as indices into `components`
     var ss = 0
     var se = 0
     var ah = 0

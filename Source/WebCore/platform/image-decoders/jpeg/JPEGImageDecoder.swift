@@ -52,16 +52,16 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 /// Reached only from ImageDecoderCore, with its lock held.
 final class JPEGImageDecoderState {
     private enum Phase {
-        case header  // Reading JFIF headers
+        case header // Reading JFIF headers
         case startDecompress
-        case decompressProgressive  // Output progressive pixels
-        case decompressSequential  // Output sequential pixels
+        case decompressProgressive // Output progressive pixels
+        case decompressSequential // Output sequential pixels
         case done
     }
 
-    private static let exifMarker: UInt8 = 0xE1  // JPEG_APP0 + 1
+    private static let exifMarker: UInt8 = 0xE1 // JPEG_APP0 + 1
     #if USE_LCMS
-    private static let iccMarker: UInt8 = 0xE2  // JPEG_APP0 + 2
+    private static let iccMarker: UInt8 = 0xE2 // JPEG_APP0 + 2
     private static let iccHeaderSize = 14
     #endif
 
@@ -125,13 +125,13 @@ final class JPEGImageDecoderState {
         let data = marker.data
         guard marker.marker == exifMarker,
             data.count >= exifHeaderSize,
-            data[0] == 0x45,  // 'E'
-            data[1] == 0x78,  // 'x'
-            data[2] == 0x69,  // 'i'
-            data[3] == 0x66,  // 'f'
+            data[0] == 0x45, // 'E'
+            data[1] == 0x78, // 'x'
+            data[2] == 0x69, // 'i'
+            data[3] == 0x66, // 'f'
             data[4] == 0,
             // data[5] is a fill byte
-            (data[6] == 0x49 && data[7] == 0x49) || (data[6] == 0x4D && data[7] == 0x4D)  // "II" or "MM"
+            (data[6] == 0x49 && data[7] == 0x49) || (data[6] == 0x4D && data[7] == 0x4D) // "II" or "MM"
         else {
             return nil
         }
@@ -154,7 +154,7 @@ final class JPEGImageDecoderState {
             guard let (isBigEndian, ifdOffset) = checkExifHeader(marker) else {
                 continue
             }
-            let offsetToTiffData = 6  // Account for 'Exif\0<fill byte>' header.
+            let offsetToTiffData = 6 // Account for 'Exif\0<fill byte>' header.
             let data = marker.data
             if data.count < offsetToTiffData || ifdOffset >= data.count - offsetToTiffData {
                 continue
@@ -170,7 +170,7 @@ final class JPEGImageDecoderState {
                 continue
             }
             let tagCount = readUInt16(data, offset, isBigEndian: isBigEndian)
-            offset += 2  // Skip over the uint16 that was just read.
+            offset += 2 // Skip over the uint16 that was just read.
 
             // Every ifd entry is 2 bytes of tag, 2 bytes of contents datatype,
             // 4 bytes of number-of-elements, and 4 bytes of either offset to the
@@ -197,7 +197,7 @@ final class JPEGImageDecoderState {
     #if USE_LCMS
     private static func isICCMarker(_ marker: JPEGSavedMarker) -> Bool {
         marker.marker == iccMarker && marker.data.count >= iccHeaderSize
-            && marker.data.starts(with: [0x49, 0x43, 0x43, 0x5F, 0x50, 0x52, 0x4F, 0x46, 0x49, 0x4C, 0x45, 0])  // "ICC_PROFILE\0"
+            && marker.data.starts(with: [0x49, 0x43, 0x43, 0x5F, 0x50, 0x52, 0x4F, 0x46, 0x49, 0x4C, 0x45, 0]) // "ICC_PROFILE\0"
     }
 
     private static func readICCProfile(_ markers: [JPEGSavedMarker]) -> [UInt8]? {
@@ -245,7 +245,9 @@ final class JPEGImageDecoderState {
     /// outputScanlines: whether every row was output; `false` when the decompressor suspends first, or the
     /// frame buffer cannot be made, which fails the image.
     private func outputScanlines(
-        _ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor, _ data: Span<UInt8>
+        _ frames: inout ImageDecoderFrameCache,
+        _ decompressor: JPEGDecompressor,
+        _ data: Span<UInt8>
     ) throws(JPEGStop) -> Bool {
         if frames.frameCount() == 0 {
             return false
@@ -335,7 +337,10 @@ final class JPEGImageDecoderState {
 
     /// JPEGImageReader::decode, with the I/O suspension as `false` and an error as a failed decoder.
     private func readerDecode(
-        _ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor, _ data: Span<UInt8>, onlySize: Bool
+        _ frames: inout ImageDecoderFrameCache,
+        _ decompressor: JPEGDecompressor,
+        _ data: Span<UInt8>,
+        onlySize: Bool
     ) -> Bool {
         decodingSizeOnly = onlySize
 
@@ -344,7 +349,7 @@ final class JPEGImageDecoderState {
         } catch {
             switch error {
             case .suspend:
-                return false  // I/O suspension.
+                return false // I/O suspension.
             case .error:
                 return setFailed(&frames)
             }
@@ -352,7 +357,9 @@ final class JPEGImageDecoderState {
     }
 
     private func decodeStep(
-        _ frames: inout ImageDecoderFrameCache, _ decompressor: JPEGDecompressor, _ data: Span<UInt8>
+        _ frames: inout ImageDecoderFrameCache,
+        _ decompressor: JPEGDecompressor,
+        _ data: Span<UInt8>
     ) throws(JPEGStop) -> Bool {
         if phase == .header {
             // Read file parameters with jpeg_read_header().
@@ -408,7 +415,7 @@ final class JPEGImageDecoderState {
 
         if phase == .decompressSequential {
             if !(try outputScanlines(&frames, decompressor, data)) {
-                return false  // I/O suspension.
+                return false // I/O suspension.
             }
 
             // If we've completed image output...
@@ -447,7 +454,7 @@ final class JPEGImageDecoderState {
                         // the same scan.
                         skipsStartOutput = true
                     }
-                    return false  // I/O suspension.
+                    return false // I/O suspension.
                 }
 
                 if decompressor.outputScanline == decompressor.imageHeight {
@@ -474,7 +481,10 @@ final class JPEGImageDecoderState {
     /// calculating the image size. If decoding fails but there is no more
     /// data coming, sets the "decode failure" flag.
     private func decode(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, onlySize: Bool, allDataReceived: Bool
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        onlySize: Bool,
+        allDataReceived: Bool
     ) {
         if frames.failed() {
             return

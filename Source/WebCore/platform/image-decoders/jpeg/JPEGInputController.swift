@@ -207,7 +207,7 @@ extension JPEGDecompressor {
             jpegColorSpace = .grayscale
         case 3:
             if sawJFIFMarker {
-                jpegColorSpace = .yCbCr  // JFIF implies YCbCr
+                jpegColorSpace = .yCbCr // JFIF implies YCbCr
             } else if sawAdobeMarker {
                 // Another transform is a warning (JWRN_ADOBE_XFORM), and YCbCr is assumed.
                 jpegColorSpace = adobeTransform == 0 ? .rgb : .yCbCr
@@ -216,9 +216,9 @@ extension JPEGDecompressor {
                 let cid1 = components[1].componentID
                 let cid2 = components[2].componentID
                 if cid0 == 1 && cid1 == 2 && cid2 == 3 {
-                    jpegColorSpace = lossless ? .rgb : .yCbCr  // assume RGB w/out marker, or JFIF
+                    jpegColorSpace = lossless ? .rgb : .yCbCr // assume RGB w/out marker, or JFIF
                 } else if cid0 == 82 && cid1 == 71 && cid2 == 66 {
-                    jpegColorSpace = .rgb  // ASCII 'R', 'G', 'B'
+                    jpegColorSpace = .rgb // ASCII 'R', 'G', 'B'
                 } else {
                     jpegColorSpace = lossless ? .rgb : .yCbCr
                 }
@@ -327,7 +327,8 @@ extension JPEGDecompressor {
                 stride: planeWidths[index],
                 width: component.downsampledWidth,
                 height: component.downsampledHeight,
-                method: upsampleMethods[index])
+                method: upsampleMethods[index]
+            )
         }
         outputGeometry = JPEGOutputGeometry(count: components.count, components: outputComponents)
         planes = [UInt8](repeating: 0, count: planeOffsets[components.count])

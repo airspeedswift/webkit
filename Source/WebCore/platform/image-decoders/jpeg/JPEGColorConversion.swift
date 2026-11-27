@@ -69,7 +69,10 @@ extension JPEGDecompressor {
 
     /// The upsampled rows of row `y`'s components, but the full-size ones, into `allRows`, `outputWidth` samples each.
     static func upsampleRow(
-        _ y: Int, _ geometry: JPEGOutputGeometry, _ allPlanes: Span<UInt8>, _ allRows: inout MutableSpan<UInt8>,
+        _ y: Int,
+        _ geometry: JPEGOutputGeometry,
+        _ allPlanes: Span<UInt8>,
+        _ allRows: inout MutableSpan<UInt8>,
         _ outputWidth: Int
     ) {
         for index in 0..<geometry.count {
@@ -120,7 +123,15 @@ extension JPEGDecompressor {
             for y in first..<end {
                 Self.upsampleRow(y, geometry, allPlanes, &allRows, width)
                 Self.colorConvertRow(
-                    colorSpace, geometry, allRows.span, allPlanes, y, width, into: &pixels, at: y * width)
+                    colorSpace,
+                    geometry,
+                    allRows.span,
+                    allPlanes,
+                    y,
+                    width,
+                    into: &pixels,
+                    at: y * width
+                )
             }
         }
         swap(&rows, &componentRows)
@@ -131,14 +142,21 @@ extension JPEGDecompressor {
     /// The colour converter for out_color_space JCS_EXT_BGRA: the row `readScanline` made, as B G R 0xFF pixels
     /// (the 32-bit word B | G << 8 | R << 16 | 0xFF << 24) into `pixels` from `start`.
     static func colorConvertRow(
-        _ colorSpace: JPEGColorSpace, _ geometry: JPEGOutputGeometry, _ allRows: Span<UInt8>,
-        _ allPlanes: Span<UInt8>, _ y: Int, _ width: Int, into pixels: inout MutableSpan<UInt32>, at start: Int
+        _ colorSpace: JPEGColorSpace,
+        _ geometry: JPEGOutputGeometry,
+        _ allRows: Span<UInt8>,
+        _ allPlanes: Span<UInt8>,
+        _ y: Int,
+        _ width: Int,
+        into pixels: inout MutableSpan<UInt32>,
+        at start: Int
     ) {
         switch colorSpace {
         case .grayscale:
             // gray_rgb_convert
             let s0 = Self.fullSizeStart(geometry, 0, y)
-            let gray = geometry.components[0].method.isFullSize
+            let gray =
+                geometry.components[0].method.isFullSize
                 ? allPlanes.extracting(s0..<(s0 + width)) : allRows.extracting(0..<width)
             for x in 0..<width {
                 let value = UInt32(gray[x])
@@ -149,11 +167,14 @@ extension JPEGDecompressor {
             let s0 = Self.fullSizeStart(geometry, 0, y)
             let s1 = Self.fullSizeStart(geometry, 1, y)
             let s2 = Self.fullSizeStart(geometry, 2, y)
-            let red = geometry.components[0].method.isFullSize
+            let red =
+                geometry.components[0].method.isFullSize
                 ? allPlanes.extracting(s0..<(s0 + width)) : allRows.extracting(0..<width)
-            let green = geometry.components[1].method.isFullSize
+            let green =
+                geometry.components[1].method.isFullSize
                 ? allPlanes.extracting(s1..<(s1 + width)) : allRows.extracting(width..<(2 * width))
-            let blue = geometry.components[2].method.isFullSize
+            let blue =
+                geometry.components[2].method.isFullSize
                 ? allPlanes.extracting(s2..<(s2 + width)) : allRows.extracting((2 * width)..<(3 * width))
             for x in 0..<width {
                 pixels[start + x] = UInt32(blue[x]) | UInt32(green[x]) << 8 | UInt32(red[x]) << 16 | 0xFF00_0000
@@ -163,11 +184,14 @@ extension JPEGDecompressor {
             let s0 = Self.fullSizeStart(geometry, 0, y)
             let s1 = Self.fullSizeStart(geometry, 1, y)
             let s2 = Self.fullSizeStart(geometry, 2, y)
-            let luma = geometry.components[0].method.isFullSize
+            let luma =
+                geometry.components[0].method.isFullSize
                 ? allPlanes.extracting(s0..<(s0 + width)) : allRows.extracting(0..<width)
-            let blueDifference = geometry.components[1].method.isFullSize
+            let blueDifference =
+                geometry.components[1].method.isFullSize
                 ? allPlanes.extracting(s1..<(s1 + width)) : allRows.extracting(width..<(2 * width))
-            let redDifference = geometry.components[2].method.isFullSize
+            let redDifference =
+                geometry.components[2].method.isFullSize
                 ? allPlanes.extracting(s2..<(s2 + width)) : allRows.extracting((2 * width)..<(3 * width))
             JPEGYCbCr.convertRow(luma, blueDifference, redDifference, width: width, into: &pixels, at: start)
         case .cmyk, .ycck, .unknown:
@@ -200,7 +224,8 @@ extension JPEGDecompressor {
             // null_convert
             for c in 0..<4 {
                 let s = Self.fullSizeStart(geometry, c, y)
-                let samples = geometry.components[c].method.isFullSize
+                let samples =
+                    geometry.components[c].method.isFullSize
                     ? allPlanes.extracting(s..<(s + width)) : allRows.extracting((c * width)..<((c + 1) * width))
                 for x in 0..<width {
                     bytes[x * 4 + c] = samples[x]
@@ -212,13 +237,17 @@ extension JPEGDecompressor {
             let s1 = Self.fullSizeStart(geometry, 1, y)
             let s2 = Self.fullSizeStart(geometry, 2, y)
             let s3 = Self.fullSizeStart(geometry, 3, y)
-            let luma = geometry.components[0].method.isFullSize
+            let luma =
+                geometry.components[0].method.isFullSize
                 ? allPlanes.extracting(s0..<(s0 + width)) : allRows.extracting(0..<width)
-            let blueDifference = geometry.components[1].method.isFullSize
+            let blueDifference =
+                geometry.components[1].method.isFullSize
                 ? allPlanes.extracting(s1..<(s1 + width)) : allRows.extracting(width..<(2 * width))
-            let redDifference = geometry.components[2].method.isFullSize
+            let redDifference =
+                geometry.components[2].method.isFullSize
                 ? allPlanes.extracting(s2..<(s2 + width)) : allRows.extracting((2 * width)..<(3 * width))
-            let black = geometry.components[3].method.isFullSize
+            let black =
+                geometry.components[3].method.isFullSize
                 ? allPlanes.extracting(s3..<(s3 + width)) : allRows.extracting((3 * width)..<(4 * width))
             for x in 0..<width {
                 let y = Int32(luma[x])
@@ -311,7 +340,7 @@ enum JPEGYCbCr {
         var x = 0
         do {
             var bytes = pixels.mutableBytes
-            let opaque = SIMD8<Int16>(repeating: -256)  // 0xFF00: the alpha byte of every pixel, in the high lane
+            let opaque = SIMD8<Int16>(repeating: -256) // 0xFF00: the alpha byte of every pixel, in the high lane
             while width &- x >= 8 {
                 // Samples are 0...255, so centring them in Int16 cannot wrap. The terms are the products of the
                 // ycc_rgb_convert tables with multipliers that fit Int16 (FIX(1.402) = 65536 + 26345, FIX(1.772) =
@@ -341,11 +370,25 @@ enum JPEGYCbCr {
                 let blueGreen = (Self.saturated(blue) & 0xFF) | (Self.saturated(green) &<< 8)
                 let redOpaque = Self.saturated(red) | opaque
                 let low = SIMD8<Int16>(
-                    blueGreen[0], redOpaque[0], blueGreen[1], redOpaque[1], blueGreen[2], redOpaque[2], blueGreen[3],
-                    redOpaque[3])
+                    blueGreen[0],
+                    redOpaque[0],
+                    blueGreen[1],
+                    redOpaque[1],
+                    blueGreen[2],
+                    redOpaque[2],
+                    blueGreen[3],
+                    redOpaque[3]
+                )
                 let high = SIMD8<Int16>(
-                    blueGreen[4], redOpaque[4], blueGreen[5], redOpaque[5], blueGreen[6], redOpaque[6], blueGreen[7],
-                    redOpaque[7])
+                    blueGreen[4],
+                    redOpaque[4],
+                    blueGreen[5],
+                    redOpaque[5],
+                    blueGreen[6],
+                    redOpaque[6],
+                    blueGreen[7],
+                    redOpaque[7]
+                )
                 // start is a pixel index of the row (the store checks the range), so start + x is far from
                 // Int.max / 4 and neither operation can overflow.
                 bytes.storeBytes(of: low, toByteOffset: (start &+ x) &* 4, as: SIMD8<Int16>.self)

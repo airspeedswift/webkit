@@ -52,7 +52,7 @@ extension JPEGDecompressor {
         // Initialize arithmetic decoding variables
         arithC = 0
         arithA = 0
-        arithCT = -16  // force reading 2 initial bytes to fill C
+        arithCT = -16 // force reading 2 initial bytes to fill C
         insufficientData = false
         // Initialize restart counter
         restartsToGo = restartInterval
@@ -77,12 +77,12 @@ extension JPEGDecompressor {
                 var data = 0
                 if unreadMarker == 0 {
                     data = try arithmeticByte(encoded)
-                    if data == 0xFF {  // zero stuff or marker code
+                    if data == 0xFF { // zero stuff or marker code
                         repeat {
                             data = try arithmeticByte(encoded)
-                        } while data == 0xFF  // swallow extra 0xFF bytes
+                        } while data == 0xFF // swallow extra 0xFF bytes
                         if data == 0 {
-                            data = 0xFF  // discard stuffed zero byte
+                            data = 0xFF // discard stuffed zero byte
                         } else {
                             // Different from the Huffman decoder, hitting a marker while processing
                             // the compressed data segment is legal in arithmetic coding. The convention is to
@@ -92,9 +92,9 @@ extension JPEGDecompressor {
                         }
                     }
                 }
-                arithC = (arithC &<< 8) | data  // insert data into C register
+                arithC = (arithC &<< 8) | data // insert data into C register
                 arithCT += 8
-                if arithCT < 0 {  // need more initial bytes
+                if arithCT < 0 { // need more initial bytes
                     arithCT += 1
                     if arithCT == 0 {
                         // Got 2 initial bytes -> re-init A and exit loop
@@ -109,9 +109,9 @@ extension JPEGDecompressor {
         // estimation state machine
         var sv = Int(arithStats[bin])
         var qe = JPEGArithmeticTable.values[sv & 0x7F]
-        let nextLPS = qe & 0xFF  // Next_Index_LPS + Switch_MPS
+        let nextLPS = qe & 0xFF // Next_Index_LPS + Switch_MPS
         qe >>= 8
-        let nextMPS = qe & 0xFF  // Next_Index_MPS
+        let nextMPS = qe & 0xFF // Next_Index_MPS
         qe >>= 8
 
         // Decode & estimation procedures per sections D.2.4 & D.2.5
@@ -123,19 +123,19 @@ extension JPEGDecompressor {
             // Conditional LPS (less probable symbol) exchange
             if arithA < qe {
                 arithA = qe
-                arithStats[bin] = UInt8(truncatingIfNeeded: (sv & 0x80) ^ nextMPS)  // Estimate_after_MPS
+                arithStats[bin] = UInt8(truncatingIfNeeded: (sv & 0x80) ^ nextMPS) // Estimate_after_MPS
             } else {
                 arithA = qe
-                arithStats[bin] = UInt8(truncatingIfNeeded: (sv & 0x80) ^ nextLPS)  // Estimate_after_LPS
-                sv ^= 0x80  // Exchange LPS/MPS
+                arithStats[bin] = UInt8(truncatingIfNeeded: (sv & 0x80) ^ nextLPS) // Estimate_after_LPS
+                sv ^= 0x80 // Exchange LPS/MPS
             }
         } else if arithA < 0x8000 {
             // Conditional MPS (more probable symbol) exchange
             if arithA < qe {
-                arithStats[bin] = UInt8(truncatingIfNeeded: (sv & 0x80) ^ nextLPS)  // Estimate_after_LPS
-                sv ^= 0x80  // Exchange LPS/MPS
+                arithStats[bin] = UInt8(truncatingIfNeeded: (sv & 0x80) ^ nextLPS) // Estimate_after_LPS
+                sv ^= 0x80 // Exchange LPS/MPS
             } else {
-                arithStats[bin] = UInt8(truncatingIfNeeded: (sv & 0x80) ^ nextMPS)  // Estimate_after_MPS
+                arithStats[bin] = UInt8(truncatingIfNeeded: (sv & 0x80) ^ nextMPS) // Estimate_after_MPS
             }
         }
         return sv >> 7
@@ -194,11 +194,11 @@ extension JPEGDecompressor {
         // Figure F.23: Decoding the magnitude category of v
         var m = try arithmeticDecode(encoded, bin)
         if m != 0 {
-            bin = base + 20  // Table F.4: X1 = 20
+            bin = base + 20 // Table F.4: X1 = 20
             while try arithmeticDecode(encoded, bin) != 0 {
                 m <<= 1
                 if m == 0x8000 {
-                    arithCT = -1  // magnitude overflow
+                    arithCT = -1 // magnitude overflow
                     return false
                 }
                 bin += 1
@@ -206,11 +206,11 @@ extension JPEGDecompressor {
         }
         // Section F.1.4.4.1.2: Establish dc_context conditioning category
         if m < ((1 << arithDCL[table]) >> 1) {
-            arithDCContext[scanIndex] = 0  // zero diff category
+            arithDCContext[scanIndex] = 0 // zero diff category
         } else if m > ((1 << arithDCU[table]) >> 1) {
-            arithDCContext[scanIndex] = 12 + (sign * 4)  // large diff category
+            arithDCContext[scanIndex] = 12 + (sign * 4) // large diff category
         } else {
-            arithDCContext[scanIndex] = 4 + (sign * 4)  // small diff category
+            arithDCContext[scanIndex] = 4 + (sign * 4) // small diff category
         }
         var v = m
         // Figure F.24: Decoding the magnitude bit pattern of v
@@ -232,21 +232,27 @@ extension JPEGDecompressor {
 
     /// Figure F.20 for the coefficients `first...last` of the block at `offset`, each stored shifted left by
     /// `shift`; `false` after an overflow (JWRN_ARITH_BAD_CODE).
-    func decodeArithmeticAC(_ encoded: Span<UInt8>, 
-        _ blocks: inout [Int16], _ offset: Int, _ table: Int, first: Int, last: Int, shift: Int
+    func decodeArithmeticAC(
+        _ encoded: Span<UInt8>,
+        _ blocks: inout [Int16],
+        _ offset: Int,
+        _ table: Int,
+        first: Int,
+        last: Int,
+        shift: Int
     ) throws(JPEGStop) -> Bool {
         let base = 1024 + table * 256
         var k = first
         while k <= last {
             var bin = base + 3 * (k - 1)
             if try arithmeticDecode(encoded, bin) != 0 {
-                break  // EOB flag
+                break // EOB flag
             }
             while try arithmeticDecode(encoded, bin + 1) == 0 {
                 bin += 3
                 k += 1
                 if k > last {
-                    arithCT = -1  // spectral overflow
+                    arithCT = -1 // spectral overflow
                     return false
                 }
             }
@@ -262,7 +268,7 @@ extension JPEGDecompressor {
                     while try arithmeticDecode(encoded, bin) != 0 {
                         m <<= 1
                         if m == 0x8000 {
-                            arithCT = -1  // magnitude overflow
+                            arithCT = -1 // magnitude overflow
                             return false
                         }
                         bin += 1
@@ -294,8 +300,10 @@ extension JPEGDecompressor {
     /// `blocks` (zeroed by the caller; refinement scans add to what is there). A source that runs out of bytes is an
     /// error: the decoder cannot suspend.
     func decodeArithmeticMCU(
-        _ encoded: Span<UInt8>, _ blocks: inout [Int16], _ blockOffsets: InlineArray<10, Int>) throws(JPEGStop
-    ) {
+        _ encoded: Span<UInt8>,
+        _ blocks: inout [Int16],
+        _ blockOffsets: InlineArray<10, Int>
+    ) throws(JPEGStop) {
         // Process restart marker if needed
         if restartInterval != 0 {
             if restartsToGo == 0 {
@@ -306,7 +314,7 @@ extension JPEGDecompressor {
         switch scanDecoder {
         case .sequential:
             if arithCT == -1 {
-                return  // if error do nothing
+                return // if error do nothing
             }
             for blkn in 0..<blocksInMCU {
                 let scanIndex = mcuMembership[blkn]
@@ -316,8 +324,15 @@ extension JPEGDecompressor {
                 }
                 blocks[blockOffsets[blkn]] = Int16(truncatingIfNeeded: arithLastDCValue[scanIndex])
                 guard
-                    try decodeArithmeticAC(encoded, 
-                        &blocks, blockOffsets[blkn], component.acTableNumber, first: 1, last: 63, shift: 0)
+                    try decodeArithmeticAC(
+                        encoded,
+                        &blocks,
+                        blockOffsets[blkn],
+                        component.acTableNumber,
+                        first: 1,
+                        last: 63,
+                        shift: 0
+                    )
                 else {
                     return
                 }
@@ -341,8 +356,15 @@ extension JPEGDecompressor {
             }
             // There is always only one block per MCU
             let component = components[scanComponents[0]]
-            _ = try decodeArithmeticAC(encoded, 
-                &blocks, blockOffsets[0], component.acTableNumber, first: ss, last: se, shift: al)
+            _ = try decodeArithmeticAC(
+                encoded,
+                &blocks,
+                blockOffsets[0],
+                component.acTableNumber,
+                first: ss,
+                last: se,
+                shift: al
+            )
         case .dcRefine:
             // Use fixed probability estimation. Encoded data is simply the next bit of the
             // two's-complement DC value.
@@ -364,8 +386,8 @@ extension JPEGDecompressor {
     func decodeArithmeticACRefine(_ encoded: Span<UInt8>, _ blocks: inout [Int16], _ offset: Int) throws(JPEGStop) {
         let component = components[scanComponents[0]]
         let base = 1024 + component.acTableNumber * 256
-        let p1 = Int16(truncatingIfNeeded: 1 << al)  // 1 in the bit position being coded
-        let m1 = Int16(truncatingIfNeeded: -1 << al)  // -1 in the bit position being coded
+        let p1 = Int16(truncatingIfNeeded: 1 << al) // 1 in the bit position being coded
+        let m1 = Int16(truncatingIfNeeded: -1 << al) // -1 in the bit position being coded
 
         // Establish EOBx (previous stage end-of-block) index
         var kex = se
@@ -381,12 +403,12 @@ extension JPEGDecompressor {
             var bin = base + 3 * (k - 1)
             if k > kex {
                 if try arithmeticDecode(encoded, bin) != 0 {
-                    break  // EOB flag
+                    break // EOB flag
                 }
             }
             while true {
                 let position = offset + jpegNaturalOrder[k]
-                if blocks[position] != 0 {  // previously nonzero coef
+                if blocks[position] != 0 { // previously nonzero coef
                     if try arithmeticDecode(encoded, bin + 2) != 0 {
                         if blocks[position] < 0 {
                             blocks[position] = blocks[position] &+ m1
@@ -396,7 +418,7 @@ extension JPEGDecompressor {
                     }
                     break
                 }
-                if try arithmeticDecode(encoded, bin + 1) != 0 {  // newly nonzero coef
+                if try arithmeticDecode(encoded, bin + 1) != 0 { // newly nonzero coef
                     if try arithmeticDecode(encoded, Self.arithFixedBin) != 0 {
                         blocks[position] = m1
                     } else {
@@ -407,7 +429,7 @@ extension JPEGDecompressor {
                 bin += 3
                 k += 1
                 if k > se {
-                    arithCT = -1  // spectral overflow
+                    arithCT = -1 // spectral overflow
                     return
                 }
             }

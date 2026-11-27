@@ -260,8 +260,8 @@ extension JPEGDecompressor {
         var run = entropy.eobRun
         let ss = scan.ss
         let se = scan.se
-        let p1 = 1 << scan.al  // 1 in the bit position being coded
-        let m1 = -1 << scan.al  // -1 in the bit position being coded
+        let p1 = 1 << scan.al // 1 in the bit position being coded
+        let m1 = -1 << scan.al // -1 in the bit position being coded
         // The coefficients are read and written in place: the block is `block[offset ..< offset + 64]`, and every
         // index into it is under 64 (masked), so the span's check is the only one.
         // If we are forced to suspend, we must undo the assignments to any newly nonzero coefficients

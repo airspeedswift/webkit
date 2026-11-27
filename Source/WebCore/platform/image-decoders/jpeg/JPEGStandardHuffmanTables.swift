@@ -10,7 +10,6 @@
 //
 // The standard Huffman tables (jstdhuff.c).
 
-
 /// jstdhuff.c: the standard Huffman tables (cf. JPEG standard section K.3).
 enum JPEGStandardHuffmanTables {
     static let bitsDcLuminance: [UInt8] = [

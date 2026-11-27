@@ -62,9 +62,15 @@ extension JPEGDecompressor {
             scan = built
         } else {
             scan = JPEGOnePassScan(
-                geometry: scanGeometry(), membership: mcuMembership, tableNumbers: scanTables,
-                dcTables: dcDerived, acTables: acDerived, multipliers: multipliers, planeOffsets: planeOffsets,
-                planeWidths: planeWidths)
+                geometry: scanGeometry(),
+                membership: mcuMembership,
+                tableNumbers: scanTables,
+                dcTables: dcDerived,
+                acTables: acDerived,
+                multipliers: multipliers,
+                planeOffsets: planeOffsets,
+                planeWidths: planeWidths
+            )
             onePassScan = scan
         }
         let geometryCount = scan.geometry.count
@@ -128,19 +134,29 @@ extension JPEGDecompressor {
                         }
                         if !insufficient {
                             var decoded = false
-                            if unread == 0 && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU
-                            {
+                            if unread == 0 && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU {
                                 decoded = Self.decodeMCUFast(
-                                    encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU, membership: scan.membership,
-                                    tableNumbers: scan.tableNumbers, dcTables: scan.dcTables, acTables: scan.acTables,
-                                    state: &entropy)
+                                    encoded,
+                                    &coefficients,
+                                    mcuBufferOffsets,
+                                    count: blocksInMCU,
+                                    membership: scan.membership,
+                                    tableNumbers: scan.tableNumbers,
+                                    dcTables: scan.dcTables,
+                                    acTables: scan.acTables,
+                                    state: &entropy
+                                )
                             }
                             if !decoded {
                                 // An MCU that meets a marker, or that may need more input than the source holds, is
                                 // decoded slowly; a suspension leaves `entropy` as it was at the start of the MCU.
                                 var state = Self.BitState(
-                                    cursor: entropy.reader.cursor, buffer: entropy.reader.buffer,
-                                    bits: entropy.reader.bits, unreadMarker: unread, insufficientData: insufficient)
+                                    cursor: entropy.reader.cursor,
+                                    buffer: entropy.reader.buffer,
+                                    bits: entropy.reader.bits,
+                                    unreadMarker: unread,
+                                    insufficientData: insufficient
+                                )
                                 var dc = entropy.dc
                                 do {
                                     defer {
@@ -148,9 +164,17 @@ extension JPEGDecompressor {
                                         insufficient = state.insufficientData
                                     }
                                     try Self.decodeMCUSlow(
-                                        encoded, &coefficients, mcuBufferOffsets, count: blocksInMCU,
-                                        membership: scan.membership, tableNumbers: scan.tableNumbers,
-                                        dcTables: scan.dcTables, acTables: scan.acTables, state: &state, dc: &dc)
+                                        encoded,
+                                        &coefficients,
+                                        mcuBufferOffsets,
+                                        count: blocksInMCU,
+                                        membership: scan.membership,
+                                        tableNumbers: scan.tableNumbers,
+                                        dcTables: scan.dcTables,
+                                        acTables: scan.acTables,
+                                        state: &state,
+                                        dc: &dc
+                                    )
                                 } catch .suspend {
                                     // Suspension forced; update state counters and exit
                                     mcuVerticalOffset = yOffset
@@ -158,7 +182,10 @@ extension JPEGDecompressor {
                                     throw .suspend
                                 }
                                 entropy.reader = JPEGFastBitReader(
-                                    cursor: state.cursor, buffer: state.buffer, bits: state.bits)
+                                    cursor: state.cursor,
+                                    buffer: state.buffer,
+                                    bits: state.bits
+                                )
                                 entropy.dc = dc
                             }
                         }
@@ -317,7 +344,9 @@ extension JPEGDecompressor {
     /// the array's uniqueness. The state goes back to the class when the loop leaves, completed or suspended; a restart
     /// marker, which needs the class, writes it back and reads it again.
     func consumeProgressiveRow(
-        _ encoded: Span<UInt8>, _ image: inout [Int16], _ geometry: JPEGScanGeometry
+        _ encoded: Span<UInt8>,
+        _ image: inout [Int16],
+        _ geometry: JPEGScanGeometry
     ) throws(JPEGStop) {
         let scan = makeProgressiveScan()
         var entropy = loadProgressiveEntropy()
@@ -436,9 +465,14 @@ final class JPEGOnePassScan {
     let planeWidths: [Int]
 
     init(
-        geometry: JPEGScanGeometry, membership: InlineArray<10, Int>,
-        tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>), dcTables: [JPEGDerivedHuffmanTable],
-        acTables: [JPEGDerivedHuffmanTable], multipliers: [Int16], planeOffsets: [Int], planeWidths: [Int]
+        geometry: JPEGScanGeometry,
+        membership: InlineArray<10, Int>,
+        tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>),
+        dcTables: [JPEGDerivedHuffmanTable],
+        acTables: [JPEGDerivedHuffmanTable],
+        multipliers: [Int16],
+        planeOffsets: [Int],
+        planeWidths: [Int]
     ) {
         self.geometry = geometry
         self.membership = membership
