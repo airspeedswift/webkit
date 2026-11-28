@@ -302,7 +302,7 @@ extension BytecodeGenerator {
             )
         }
 
-        liftTDZCheckIfPossible(variable)
+        liftTDZCheckIfPossible(variable, in: &context)
 
         // It's safe to return null here because this node will always be a child node of DeclarationStatement which ignores our return value.
         return nil

@@ -2580,7 +2580,7 @@ extension BytecodeGenerator {
             }
 
             if assignmentContext != .assignmentExpression {
-                liftTDZCheckIfPossible(variable)
+                liftTDZCheckIfPossible(variable, in: &context)
             }
             return result
         }
@@ -2627,7 +2627,7 @@ extension BytecodeGenerator {
         }
 
         if assignmentContext != .assignmentExpression {
-            liftTDZCheckIfPossible(variable)
+            liftTDZCheckIfPossible(variable, in: &context)
         }
         return returnResult
     }

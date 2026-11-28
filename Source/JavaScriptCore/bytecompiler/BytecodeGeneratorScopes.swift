@@ -213,7 +213,7 @@ extension BytecodeGenerator {
         }
     }
 
-    mutating func liftTDZCheckIfPossible(_ variable: Variable) {
+    mutating func liftTDZCheckIfPossible(_ variable: Variable, in context: inout GeneratorContext) {
         let identifierKey = key(of: variable.ident, in: &context)
         for index in tdzStack.indices.reversed() {
             guard let position = tdzStack[index].map.position(of: identifierKey) else { continue }
@@ -686,7 +686,7 @@ extension BytecodeGenerator {
                 symbolTableConstantIndex: symbolTableConstantIndex
             )
         )
-        pushTDZVariables(entries, tdzCheckOptimization, tdzRequirement)
+        pushTDZVariables(entries, tdzCheckOptimization, tdzRequirement, in: &context)
 
         if tdzRequirement == .underTDZ {
             emitPrefillStackTDZVariables(entries, symbolTable, in: &context)
@@ -1222,7 +1222,8 @@ extension BytecodeGenerator {
     private mutating func pushTDZVariables(
         _ entries: [(identifier: JSC.Identifier, bits: VariableEnvironmentEntryBits)],
         _ tdzCheckOptimization: TDZCheckOptimization,
-        _ tdzRequirement: TDZRequirement
+        _ tdzRequirement: TDZRequirement,
+        in context: inout GeneratorContext
     ) {
         if entries.isEmpty {
             return
@@ -2120,7 +2121,7 @@ extension BytecodeGenerator {
             )
         }
 
-        pushTDZVariables(environmentEntries(lexicalVariables, in: &context), .optimize, .underTDZ)
+        pushTDZVariables(environmentEntries(lexicalVariables, in: &context), .optimize, .underTDZ, in: &context)
         let isWithScope = false
 
         lexicalScopeStack.append(
@@ -2246,7 +2247,7 @@ extension BytecodeGenerator {
                 guard let argumentsRegister else { preconditionFailure("no arguments register") }
                 let argumentsVariable = variable(name(.Arguments, in: &context), in: &context)
                 initializeVariable(argumentsVariable, value: argumentsRegister, in: &context)
-                liftTDZCheckIfPossible(argumentsVariable)
+                liftTDZCheckIfPossible(argumentsVariable, in: &context)
             }
 
             let temp = newTemporary(in: &context)

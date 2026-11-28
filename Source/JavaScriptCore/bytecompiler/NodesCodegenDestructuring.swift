@@ -211,7 +211,7 @@ extension BytecodeGenerator {
                 in: &context
             )
             if binding.bindingContext == .declarationStatement || binding.bindingContext == .constDeclarationStatement {
-                liftTDZCheckIfPossible(variable)
+                liftTDZCheckIfPossible(variable, in: &context)
             }
         case .assignmentElement(let element):
             assert(writableDirectBindingIfPossible(pattern, in: &context) != nil)
@@ -728,7 +728,7 @@ extension BytecodeGenerator {
                 )
             }
             if bindingContext != .assignmentExpression {
-                liftTDZCheckIfPossible(variable)
+                liftTDZCheckIfPossible(variable, in: &context)
             }
             return
         }
@@ -764,7 +764,7 @@ extension BytecodeGenerator {
             )
         }
         if bindingContext != .assignmentExpression {
-            liftTDZCheckIfPossible(variable)
+            liftTDZCheckIfPossible(variable, in: &context)
         }
     }
 

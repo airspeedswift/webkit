@@ -109,10 +109,6 @@ extension BytecodeGenerator {
         return index
     }
 
-    func hasConstant(_ identifier: JSC.Identifier) -> Bool {
-        identifierMap[key(of: identifier, in: &context)] != nil
-    }
-
     mutating func addConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 {
         let key = key(of: identifier, in: &context)
         if let lastIdentifierConstant, lastIdentifierConstant.key == key {
