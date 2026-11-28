@@ -139,9 +139,13 @@ inline OptionalUInt64 fileHandleWrite(FileSystem::FileHandle& handle, std::span<
     return handle.write(data);
 }
 
-inline OptionalUInt64 fileHandleWrite(FileSystem::FileHandle& handle, const WebCore::SharedBuffer& data)
+// Opens the file and writes all of data in C++: the Windows Swift compiler crashes verifying the C thunk of a Swift function that takes a borrowing SharedBuffer and calls a FragmentedSharedBuffer member (size()) on it.
+inline bool fileOpenAndWriteAll(const String& path, const WebCore::SharedBuffer& data)
 {
-    return handle.write(data.span());
+    auto handle = FileSystem::openFile(path, FileSystem::FileOpenMode::ReadWrite);
+    if (!handle.isValid())
+        return false;
+    return handle.write(data.span()) == data.size();
 }
 
 } // namespace WebKit

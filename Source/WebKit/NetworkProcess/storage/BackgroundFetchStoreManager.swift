@@ -120,16 +120,8 @@ extension WebKit.BackgroundFetchStoreManager {
     @implementation
     static func writeResponseBodyChunk(
         _ filePath: WTF.String,
-        _ borrowedData: borrowing WebCore.SharedBuffer
+        _ data: borrowing WebCore.SharedBuffer
     ) -> WebCore.BackgroundFetchStore.StoreResult {
-        let data = copy borrowedData
-        var handle = WTF.FileSystemImpl.openFile(filePath, .ReadWrite)
-        guard handle.isValid() else {
-            return .InternalError
-        }
-        guard let written = WebKit.fileHandleWrite(&handle, data).value else {
-            return .InternalError
-        }
-        return UInt64(written) == UInt64(data.size()) ? .OK : .InternalError
+        return WebKit.fileOpenAndWriteAll(filePath, data) ? .OK : .InternalError
     }
 }
