@@ -505,6 +505,19 @@ protected:
     String m_webContentRestrictionsConfigurationFile;
 #endif
     Markable<WTF::UUID> m_dataStoreIdentifier;
-};
+} SWIFT_SHARED_REFERENCE(incrementCheckedPtrCountOnNetworkSession, decrementCheckedPtrCountOnNetworkSession) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit
+
+// Swift holds a NetworkSession as a CheckedPtr does. Every NetworkSession is made on the heap by its subclass's create().
+// FIXME: (rdar://173210238) Use `SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount)` when possible.
+
+SWIFT_UNSAFE inline void incrementCheckedPtrCountOnNetworkSession(WebKit::NetworkSession* obj)
+{
+    obj->incrementCheckedPtrCount();
+}
+
+SWIFT_UNSAFE inline void decrementCheckedPtrCountOnNetworkSession(WebKit::NetworkSession* obj)
+{
+    obj->decrementCheckedPtrCount();
+}
