@@ -880,6 +880,8 @@ struct BytecodeGenerator: ~Copyable {
     var callArgumentsBuffers: [[RegisterID]] = []
 
     var nextConstantOffset: Int32 = 0
+    // The code block's numCalleeLocals, as newRegister last stored it.
+    var numCalleeLocals: Int
 
     // Constant pool
     var identifierMap = GeneratorMap<IdentifierKey, UInt32>()
@@ -926,6 +928,7 @@ struct BytecodeGenerator: ~Copyable {
         self.codeGenerationMode = codeGenerationMode
         self.generatorOrAsyncWrapperFunctionParameterNames = generatorOrAsyncWrapperFunctionParameterNames
         options = context.options()
+        numCalleeLocals = Int(context.numCalleeLocals())
         ignoredResultRegister = RegisterID(.ignoredResult, JSC.VirtualRegister())
         thisRegister = RegisterID(.this, JSC.virtualRegisterForArgumentIncludingThis(0, 0))
         calleeRegister = RegisterID(.callee, JSC.VirtualRegister(JSC.CallFrameSlot.callee))
@@ -1035,13 +1038,19 @@ struct BytecodeGenerator: ~Copyable {
     // Functions for handling of dst register
     var ignoredResult: RegisterID { ignoredResultRegister }
 
+    // The code block's callee locals grow to the local count rounded up to the stack alignment. The generator keeps
+    // the value it last stored (only it stores it), so the code block is written, and the store read back, only when
+    // the value changes, not for every register.
     mutating func newRegister(isTemporary: Bool = false, in context: inout GeneratorContext) -> RegisterID {
         let result = registers.newLocal(isTemporary: isTemporary)
-        var numCalleeLocals = max(Int(context.numCalleeLocals()), registers.localCount)
         let alignment = Int(JSC.stackAlignmentRegisters())
-        numCalleeLocals = (numCalleeLocals + alignment - 1) / alignment * alignment
-        context.setNumCalleeLocals(UInt32(numCalleeLocals))
-        precondition(numCalleeLocals == Int(context.numCalleeLocals()))
+        let needed = (max(numCalleeLocals, registers.localCount) + alignment - 1) / alignment * alignment
+        if needed != numCalleeLocals {
+            numCalleeLocals = needed
+            context.setNumCalleeLocals(UInt32(needed))
+            // The code block keeps the count in a bit field: it must hold it.
+            precondition(needed == Int(context.numCalleeLocals()))
+        }
         return result
     }
 

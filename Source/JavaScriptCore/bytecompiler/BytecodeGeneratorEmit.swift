@@ -64,18 +64,20 @@ extension CallArguments {
         // generator has seen a call as wide.
         var slots = generator.callArgumentsBuffers.popLast() ?? []
         slots.reserveCapacity(argvSize)
+        // The slots are listed in allocation order and reversed once at the end; every one is retained before the
+        // alignment register below is allocated, since that allocation reclaims temporaries nothing retains.
         generator.newTemporaries(argvSize - 1, in: &context) { slots.append($0) }
-        slots.reverse()
         for slot in slots {
             generator.registers.retainUse(slot)
         }
 
         // We initialize 0 based on offset. And adjust m_argv based on that.
-        if (-slots[0].index + callFrameHeaderSizeInRegisters) % Int32(JSC.stackAlignmentRegisters()) != 0 {
+        if (-slots[slots.count - 1].index + callFrameHeaderSizeInRegisters) % Int32(JSC.stackAlignmentRegisters()) != 0 {
             let first = generator.newTemporary(in: &context)
             generator.registers.retainUse(first)
-            slots.insert(first, at: 0)
+            slots.append(first)
         }
+        slots.reverse()
         precondition(argumentCountIncludingThis <= slots.count)
         argumentCount = argumentCountIncludingThis
         allocatedRegisters = slots
