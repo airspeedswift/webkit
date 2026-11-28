@@ -2312,6 +2312,7 @@ extension BytecodeGenerator {
 
     // MARK: Classes
 
+    @inline(never)
     mutating func emitClassExpressionBytecode(
         _ node: ExprID,
         _ dst: RegisterID?,

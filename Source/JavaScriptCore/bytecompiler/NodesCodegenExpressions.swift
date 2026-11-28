@@ -30,73 +30,73 @@ extension BytecodeGenerator {
         switch arena[node].kind {
         case .null, .boolean, .string, .bigInt:
             return emitConstantBytecode(node, dst, in: &context)
-        case .number(let number):
-            return emitNumberBytecode(number, dst, in: &context)
-        case .templateString(let templateString):
-            return emitTemplateStringBytecode(templateString, dst, in: &context)
-        case .templateLiteral(let templateLiteral):
-            return emitTemplateLiteralBytecode(templateLiteral, dst, in: &context)
-        case .taggedTemplate(let taggedTemplate):
-            return emitTaggedTemplateBytecode(node, taggedTemplate, dst, in: &context)
-        case .regExp(let regExp):
-            return emitRegExpBytecode(regExp, dst, in: &context)
+        case .number:
+            return emitNumberCase(node, dst, in: &context)
+        case .templateString:
+            return emitTemplateStringCase(node, dst, in: &context)
+        case .templateLiteral:
+            return emitTemplateLiteralCase(node, dst, in: &context)
+        case .taggedTemplate:
+            return emitTaggedTemplateCase(node, dst, in: &context)
+        case .regExp:
+            return emitRegExpCase(node, dst, in: &context)
         case .this:
             return emitThisBytecode(node, dst, in: &context)
         case .super:
             return emitSuperBytecode(dst, in: &context)
-        case .import(let importNode):
-            return emitImportBytecode(importNode, dst, in: &context)
+        case .import:
+            return emitImportCase(node, dst, in: &context)
         case .newTarget:
             return emitNewTargetBytecode(dst, in: &context)
-        case .importMeta(let expression):
-            return emitImportMetaBytecode(expression, dst, in: &context)
-        case .resolve(let resolve):
-            return emitResolveBytecode(node, resolve, dst, in: &context)
+        case .importMeta:
+            return emitImportMetaCase(node, dst, in: &context)
+        case .resolve:
+            return emitResolveCase(node, dst, in: &context)
         case .privateIdentifier:
             // PrivateIdentifierNode::emitBytecode: a private name is only read as part of its member access or `in`.
             preconditionFailure("a private identifier is not evaluated on its own")
-        case .array(let array):
-            return emitArrayBytecode(array, dst, in: &context)
+        case .array:
+            return emitArrayCase(node, dst, in: &context)
         case .propertyList:
             return emitPropertyListBytecode(node, dst, in: &context)
-        case .objectLiteral(let list):
-            return emitObjectLiteralBytecode(node, list: list, dst, in: &context)
-        case .bracketAccessor(let bracket):
-            return emitBracketAccessorBytecode(bracket, dst, in: &context)
-        case .dotAccessor(let dot):
-            return emitDotAccessorBytecode(node, dot, dst, in: &context)
+        case .objectLiteral:
+            return emitObjectLiteralCase(node, dst, in: &context)
+        case .bracketAccessor:
+            return emitBracketAccessorCase(node, dst, in: &context)
+        case .dotAccessor:
+            return emitDotAccessorCase(node, dst, in: &context)
         case .spread:
             preconditionFailure("a spread is emitted by the node that holds it")
-        case .objectSpread(let spread):
-            return emitObjectSpreadBytecode(spread, dst, in: &context)
-        case .argumentList(let argument):
-            return emitNode(dst, argument.expr, in: &context)
-        case .new(let newExpression):
-            return emitNewBytecode(newExpression, dst, in: &context)
-        case .evalFunctionCall(let call):
-            return emitEvalFunctionCallBytecode(call, dst, in: &context)
-        case .functionCallValue(let call):
-            return emitFunctionCallValueBytecode(call, dst, in: &context)
-        case .staticBlockFunctionCall(let call):
-            return emitStaticBlockFunctionCallBytecode(call, dst, in: &context)
-        case .functionCallResolve(let call):
-            return emitFunctionCallResolveBytecode(call, dst, in: &context)
-        case .functionCallBracket(let call):
-            return emitFunctionCallBracketBytecode(call, dst, in: &context)
-        case .functionCallDot(let call):
-            return emitFunctionCallDotBytecode(node, call, dst, in: &context)
-        case .callFunctionCallDot(let call, let distanceToInnermostCallOrApply):
-            return emitCallFunctionCallDotBytecode(call, distanceToInnermostCallOrApply, dst, in: &context)
-        case .applyFunctionCallDot(let call, let distanceToInnermostCallOrApply):
-            return emitApplyFunctionCallDotBytecode(call, distanceToInnermostCallOrApply, dst, in: &context)
-        case .hasOwnPropertyFunctionCallDot(let call):
-            return emitHasOwnPropertyFunctionCallDotBytecode(call, dst, in: &context)
-        case .reflectConstructFunctionCallDot(let call):
-            return emitReflectConstructFunctionCallDotBytecode(call, dst, in: &context)
-        case .optionalChain(let optionalChain):
-            return emitOptionalChainBytecode(optionalChain, dst, in: &context)
-        case .bytecodeIntrinsic(let intrinsic):
-            return emitBytecode(intrinsic, dst, in: &context)
+        case .objectSpread:
+            return emitObjectSpreadCase(node, dst, in: &context)
+        case .argumentList:
+            return emitArgumentListCase(node, dst, in: &context)
+        case .new:
+            return emitNewCase(node, dst, in: &context)
+        case .evalFunctionCall:
+            return emitEvalFunctionCallCase(node, dst, in: &context)
+        case .functionCallValue:
+            return emitFunctionCallValueCase(node, dst, in: &context)
+        case .staticBlockFunctionCall:
+            return emitStaticBlockFunctionCallCase(node, dst, in: &context)
+        case .functionCallResolve:
+            return emitFunctionCallResolveCase(node, dst, in: &context)
+        case .functionCallBracket:
+            return emitFunctionCallBracketCase(node, dst, in: &context)
+        case .functionCallDot:
+            return emitFunctionCallDotCase(node, dst, in: &context)
+        case .callFunctionCallDot:
+            return emitCallFunctionCallDotCase(node, dst, in: &context)
+        case .applyFunctionCallDot:
+            return emitApplyFunctionCallDotCase(node, dst, in: &context)
+        case .hasOwnPropertyFunctionCallDot:
+            return emitHasOwnPropertyFunctionCallDotCase(node, dst, in: &context)
+        case .reflectConstructFunctionCallDot:
+            return emitReflectConstructFunctionCallDotCase(node, dst, in: &context)
+        case .optionalChain:
+            return emitOptionalChainCase(node, dst, in: &context)
+        case .bytecodeIntrinsic:
+            return emitBytecodeIntrinsicCase(node, dst, in: &context)
         case .deleteResolve:
             return emitDeleteResolveBytecode(node, dst, in: &context)
         case .deleteBracket:
@@ -151,21 +151,272 @@ extension BytecodeGenerator {
             return emitAssignErrorBytecode(node, dst, in: &context)
         case .comma:
             return emitCommaBytecode(node, dst, in: &context)
-        case .emptyVar(let name):
-            return emitEmptyVarExpressionBytecode(node, name, in: &context)
-        case .emptyLet(let name):
-            return emitEmptyLetExpressionBytecode(node, name, in: &context)
+        case .emptyVar:
+            return emitEmptyVarCase(node, dst, in: &context)
+        case .emptyLet:
+            return emitEmptyLetCase(node, dst, in: &context)
         case .funcExpr, .arrowFuncExpr, .methodDefinition:
             return emitFunctionExpressionBytecode(node, dst, in: &context)
-        case .yield(let yield):
-            return emitYieldExpressionBytecode(yield, dst, in: &context)
-        case .await(let awaitNode):
-            return emitAwaitExpressionBytecode(node, awaitNode, dst, in: &context)
+        case .yield:
+            return emitYieldCase(node, dst, in: &context)
+        case .await:
+            return emitAwaitCase(node, dst, in: &context)
         case .classExpr:
             return emitClassExpressionBytecode(node, dst, in: &context)
         case .destructuringAssignment:
             return emitDestructuringAssignmentBytecode(node, dst, in: &context)
         }
+    }
+
+    // The cases whose node holds a payload read it here, so the dispatcher reads only the kind and branches: matched
+    // with its bindings in one switch, every case's payload is loaded before the branch, in a frame the inlined bodies
+    // need.
+    @inline(never)
+    private mutating func emitNumberCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .number(let number) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitNumberBytecode(number, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitTemplateStringCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .templateString(let templateString) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitTemplateStringBytecode(templateString, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitTemplateLiteralCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .templateLiteral(let templateLiteral) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitTemplateLiteralBytecode(templateLiteral, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitTaggedTemplateCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .taggedTemplate(let taggedTemplate) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitTaggedTemplateBytecode(node, taggedTemplate, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitRegExpCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .regExp(let regExp) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitRegExpBytecode(regExp, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitImportCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .import(let importNode) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitImportBytecode(importNode, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitImportMetaCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .importMeta(let expression) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitImportMetaBytecode(expression, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitResolveCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .resolve(let resolve) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitResolveBytecode(node, resolve, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitArrayCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .array(let array) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitArrayBytecode(array, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitObjectLiteralCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .objectLiteral(let list) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitObjectLiteralBytecode(node, list: list, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitBracketAccessorCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .bracketAccessor(let bracket) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitBracketAccessorBytecode(bracket, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitDotAccessorCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .dotAccessor(let dot) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitDotAccessorBytecode(node, dot, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitObjectSpreadCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .objectSpread(let spread) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitObjectSpreadBytecode(spread, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitArgumentListCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .argumentList(let argument) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitNode(dst, argument.expr, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitNewCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .new(let newExpression) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitNewBytecode(newExpression, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitEvalFunctionCallCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .evalFunctionCall(let call) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitEvalFunctionCallBytecode(call, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitFunctionCallValueCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .functionCallValue(let call) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitFunctionCallValueBytecode(call, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitStaticBlockFunctionCallCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .staticBlockFunctionCall(let call) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitStaticBlockFunctionCallBytecode(call, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitFunctionCallResolveCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .functionCallResolve(let call) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitFunctionCallResolveBytecode(call, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitFunctionCallBracketCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .functionCallBracket(let call) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitFunctionCallBracketBytecode(call, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .functionCallDot(let call) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitFunctionCallDotBytecode(node, call, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitCallFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .callFunctionCallDot(let call, let distanceToInnermostCallOrApply) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitCallFunctionCallDotBytecode(call, distanceToInnermostCallOrApply, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitApplyFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .applyFunctionCallDot(let call, let distanceToInnermostCallOrApply) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitApplyFunctionCallDotBytecode(call, distanceToInnermostCallOrApply, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitHasOwnPropertyFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .hasOwnPropertyFunctionCallDot(let call) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitHasOwnPropertyFunctionCallDotBytecode(call, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitReflectConstructFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .reflectConstructFunctionCallDot(let call) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitReflectConstructFunctionCallDotBytecode(call, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitOptionalChainCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .optionalChain(let optionalChain) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitOptionalChainBytecode(optionalChain, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitBytecodeIntrinsicCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .bytecodeIntrinsic(let intrinsic) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitBytecode(intrinsic, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitEmptyVarCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .emptyVar(let name) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitEmptyVarExpressionBytecode(node, name, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitEmptyLetCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .emptyLet(let name) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitEmptyLetExpressionBytecode(node, name, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitYieldCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .yield(let yield) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitYieldExpressionBytecode(yield, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitAwaitCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+        guard case .await(let awaitNode) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        return emitAwaitExpressionBytecode(node, awaitNode, dst, in: &context)
     }
 
     // ExpressionNode::emitBytecodeInConditionContext, the form every node without its own uses.
@@ -305,6 +556,7 @@ extension BytecodeGenerator {
         // All other cases are unconditional fall-throughs, like "if (true)".
     }
 
+    @inline(never)
     fileprivate mutating func emitConstantBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
         if dst == ignoredResult {
             return nil
@@ -950,6 +1202,7 @@ extension BytecodeGenerator {
         return emitGetPrototypeOf(newTemporary(in: &context), value: callee, in: &context)
     }
 
+    @inline(never)
     fileprivate mutating func emitSuperBytecode(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
         let result = emitSuperBaseForCallee(in: &context)
         return move(finalDestination(dst, in: &context), result, in: &context)
@@ -2934,6 +3187,7 @@ extension BytecodeGenerator {
     }
 
     // PropertyListNode::emitBytecode(generator, dst): an object literal's properties.
+    @inline(never)
     mutating func emitPropertyListBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
         var instanceElementDefinitions: [ClassElementDefinition] = []
         var staticElementDefinitions: [ClassElementDefinition] = []
