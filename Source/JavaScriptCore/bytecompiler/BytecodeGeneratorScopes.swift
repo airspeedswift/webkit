@@ -464,7 +464,6 @@ extension BytecodeGenerator {
             || scopeNode.doAnyInnerArrowFunctionsUseSuperCall || scopeNode.doAnyInnerArrowFunctionsUseEval || usesEval
     }
 
-    // The C++ returns the constant symbol table register through an out parameter; it is the result here.
     @discardableResult
     mutating func pushLexicalScope(
         _ node: VariableEnvironmentNode,
@@ -526,7 +525,7 @@ extension BytecodeGenerator {
         guard let loopScope = stackEntry.scope else { preconditionFailure("a captured loop scope has a register") }
         let loopSymbolTableIndex = loopSymbolTable.virtualRegister.offset()
 
-        // The symbol table's entries in its own (WTF hash) order, as the C++ iterates it.
+        // The symbol table's entries in its own (WTF hash) order, which the bytecode follows.
         var names: [JSC.Identifier] = []
         let count = context.symbolTableSnapshot(symbolTable)
         for index in 0..<count {
@@ -654,7 +653,6 @@ extension BytecodeGenerator {
         )
     }
 
-    // The C++ returns the constant symbol table register through an out parameter; it is the result here.
     @discardableResult
     mutating func pushLexicalScopeInternal(
         _ environment: VariableEnvironmentHandle,
@@ -1897,8 +1895,7 @@ extension BytecodeGenerator {
 
         if JSC.isAsyncFunctionWrapperParseMode(parseMode) && !isSimpleParameterList {
             let catchStartLabel = newLabel()
-            // The C++'s info holds a RefPtr to the register for the generator's lifetime, so no later temporary
-            // reuses it.
+            // Held for the generator's lifetime, so no later temporary reuses it.
             let thrownValue = newTemporary(in: &context)
             scratch.registers.retainUse(thrownValue)
             asyncFuncParametersTryCatchInfo = AsyncFuncParametersTryCatchInfo(
@@ -1978,7 +1975,7 @@ extension BytecodeGenerator {
 
         let privateNameRegisterCount = min(Int(scopeNode.usedPrivateNameCount), Self.maxPrivateNameRegisters)
         for _ in 0..<privateNameRegisterCount {
-            // Held for the whole code block, as C++'s Vector<RefPtr<RegisterID>> holds them: unreferenced, the
+            // Held for the whole code block: unreferenced, the
             // register is reclaimed and a temporary (a field's value) overwrites the loaded private name.
             let privateNameRegister = newBlockScopeVariable(in: &context)
             scratch.registers.retainUse(privateNameRegister)

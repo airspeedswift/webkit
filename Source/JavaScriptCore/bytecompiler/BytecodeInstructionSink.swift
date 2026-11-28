@@ -50,8 +50,8 @@ enum OpcodeSize: Int {
 }
 
 extension Span where Element == UInt8 {
-    // Whether the bytes are exactly one instruction of a bytecode opcode, as the C++ reads one back (Instruction.h's
-    // opcodeID() and size()): what a sink checks before it stores an instruction, since appendInstruction takes bytes.
+    // Whether the bytes are exactly one instruction of a bytecode opcode, read as Instruction.h's opcodeID() and
+    // size() read one: what a sink checks before it stores an instruction, since appendInstruction takes bytes.
     // On the emitters' constant encodings it folds away; the span's reads check that a prefix is not the last byte.
     @inline(always)
     var isOneInstruction: Bool {

@@ -30,8 +30,8 @@ internal import JSCSwiftBoundary
 
 // MARK: The generate entries
 
-// The four generate entries the C++ calls (BytecodeGeneratorContext.cpp's generate*Bytecode): the C++ keeps the state
-// on its stack under DeferGC and maps the outcome to a ParserError; this side moves the parse's arena into a generator
+// The four generate entries BytecodeGeneratorContext.cpp's generate*Bytecode call, with the state on their stack under
+// DeferGC; they map the outcome to a ParserError. This side moves the parse's arena into a generator
 // for the length of the call and hands it back.
 
 @_expose(Cxx)
@@ -54,8 +54,7 @@ func generateFunctionBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ r
     generateBytecode(in: &context, root)
 }
 
-// The C++ template generate<Node, UnlinkedCodeBlock>'s body between its timers: the generator constructed over the root,
-// then generate(). The root kind is the scope node's, so the four entries share it; the init dispatches on it.
+// The generator constructed over the root, then generate(). The root kind is the scope node's, so the four entries share it; the init dispatches on it.
 private func generateBytecode(in context: inout GeneratorContext, _ handle: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
     let traits = context.codeBlockTraits()
     var codeGenerationMode = CodeGenerationMode()
@@ -108,9 +107,9 @@ private func generateBytecode(in context: inout GeneratorContext, _ handle: JSC.
 // MARK: Generation
 
 extension BytecodeGenerator {
-    // BytecodeGenerator::generate: the root's bytecode, the catch handlers and the async parameters' rejection, the
-    // exception handlers, generatorification, then the code block finalized. The instruction count the C++ returned
-    // through `size` is the context's (finalizeCodeBlock records it), which the entry's compile-time log reads.
+    // The root's bytecode, the catch handlers and the async parameters' rejection, the
+    // exception handlers, generatorification, then the code block finalized. The instruction count
+    // is the context's (finalizeCodeBlock records it), which the entry's compile-time log reads.
     mutating func generate(in context: inout GeneratorContext) -> JSC.JSGenOutcome {
         if outOfMemoryDuringConstruction {
             return .OutOfMemory

@@ -83,7 +83,7 @@ extension CallArguments {
         allocatedRegisters = slots
     }
 
-    // The C++'s destructor: releases every allocated register. Mutating rather than consuming so a `defer` can call
+    // Releases every allocated register. Mutating rather than consuming so a `defer` can call
     // it (a defer may not consume a noncopyable value it captures).
     mutating func release(in generator: inout BytecodeGenerator) {
         for register in allocatedRegisters {
@@ -741,7 +741,7 @@ extension BytecodeGenerator {
     }
 
     // `constantArray` is the constant the context made of the values appended to it (takeConstantArrayAsConstant):
-    // the cell is new, so the C++'s addConstantValue always adds it.
+    // the cell is new, so addConstantValue always adds it.
     mutating func emitNewArrayBuffer(
         _ dst: RegisterID,
         constantArray: UInt32,
@@ -784,7 +784,7 @@ extension BytecodeGenerator {
     }
 
     // `regExp` is the literal's cell (makeRegExp). The VM's RegExp cache gives two literals with the same pattern and
-    // flags the same cell, so addConstantValue gives them one constant, as the C++'s does.
+    // flags the same cell, so addConstantValue gives them one constant.
     mutating func emitNewRegExp(_ dst: RegisterID, _ regExp: JSC.JSGenValue, in context: inout GeneratorContext) -> RegisterID {
         let constant = addConstantValue(regExp, in: &context)
         OpNewRegExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, regexp: constant.virtualRegister)
@@ -1391,11 +1391,11 @@ extension BytecodeGenerator {
 // MARK: Type checks, coercions and small emitters
 
 extension BytecodeGenerator {
-    // A RegisterID* the C++ dereferences (an operand's VirtualRegister); null there is a null dereference.
+    // An operand's register, which must exist.
     @inline(always)
     private func requireRegister(_ register: RegisterID?) -> RegisterID {
         guard let register else {
-            preconditionFailure("a null register where the C++ dereferences one")
+            preconditionFailure("an operand has a register")
         }
         return register
     }
@@ -1591,7 +1591,7 @@ extension BytecodeGenerator {
         let start = UInt32(bitPattern: startDivot.offset)
         // End Ranges already go one past the inclusive range, so subtract 1.
         let end = UInt32(bitPattern: endDivot.offset) &- 1
-        // The C++'s unsigned arithmetic: an instruction was just emitted, so the size is at least 1.
+        // Unsigned arithmetic: an instruction was just emitted, so the size is at least 1.
         let instructionOffset = context.position() &- 1
         context.addTypeProfilerExpressionInfo(instructionOffset, start, end)
     }
@@ -1929,7 +1929,7 @@ extension BytecodeGenerator {
         case .Scope, .Invalid:
             let getPutInfo: JSC.GetPutInfo
             let symbolTableOrScopeDepth: JSC.SymbolTableOrScopeDepth
-            // The C++ passes `!!offset ? offset.offset() : 0`; the offset is valid exactly when the variable is in a scope.
+            // The scope offset, or 0 when the variable is not in a scope.
             var offset: UInt32 = 0
             if variable.offset.isScope() {
                 offset = variable.offset.scopeOffset().offset()
@@ -2025,9 +2025,9 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     mutating func emitLoadArrowFunctionLexicalEnvironment(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID? {
-        // The C++ asserts isArrowFunction() || isArrowFunctionContext() || ConstructorKind::Extends || EvalCode ||
-        // ClassFieldInitializerMode here; CodeBlockTraits does not carry isArrowFunctionContext yet (HANDOFF), so the
-        // assertion waits for it rather than firing in an arrow function context.
+        // FIXME: Assert that this is an arrow function, an arrow function context, a derived constructor, eval code or
+        // a class field initializer once CodeBlockTraits carries isArrowFunctionContext; without it the assertion
+        // would fire in an arrow function context.
 
         let variable = variable(identifier, .scoped, in: &context)
         return emitResolveScope(nil, variable, in: &context)
@@ -2130,7 +2130,7 @@ extension BytecodeGenerator {
 // MARK: Calls and constructs
 
 extension BytecodeGenerator {
-    // The C++'s VarArgsOp<CallOp>::type.
+    // The varargs opcode of a call opcode.
     private static func varargsOpcode(for opcodeID: OpcodeID) -> OpcodeID {
         switch opcodeID {
         case OpCall.opcodeID, OpCallIgnoreResult.opcodeID, OpCallDirectEval.opcodeID: OpCallVarargs.opcodeID
@@ -2158,7 +2158,7 @@ extension BytecodeGenerator {
     private mutating func emitSpreadElements(_ elements: ElementID?, argv: inout [RegisterID], in context: inout GeneratorContext) -> UInt32
     {
         // The bits are the context's only once the elements are emitted: an element's own spread call or array
-        // (`[...a, ...f(...b)]`) takes a bit vector of its own in between, as C++'s local BitVector keeps apart.
+        // (`[...a, ...f(...b)]`) takes a bit vector of its own in between, so this one is kept apart until then.
         var spreadBits: [Bool] = []
         var node = elements
         while let current = node {
@@ -3359,8 +3359,8 @@ extension BytecodeGenerator {
 
         var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         emitLoad(arguments.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
-        // The C++ passes jsEmptyString(m_vm), a JSString*, which overload resolution sends to emitLoad(RegisterID*, bool):
-        // the description argument is the constant true, not the empty string.
+        // FIXME: The private brand's description argument is the constant true, not the empty string (the empty-string
+        // cell resolved to emitLoad's boolean overload); the bytecode keeps it until that is fixed in both generators.
         emitLoad(arguments.argumentRegister(0), true, in: &context)
         let newSymbol = emitCall(
             finalDestination(nil, createPrivateSymbol, in: &context),

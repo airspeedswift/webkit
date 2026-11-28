@@ -1487,7 +1487,6 @@ extension BytecodeGenerator {
         return dst
     }
 
-    // The C++ skips a missing local register; every Swift caller has one.
     mutating func pushForInScope(
         local: RegisterID,
         propertyName: RegisterID,
@@ -1983,7 +1982,7 @@ extension BytecodeGenerator {
         emitThrow(generatorValueRegister, in: &context)
 
         emitLabel(normalLabel, in: &context)
-        // nil for an ignored result (an `await` statement), as C++'s move() returns nullptr there.
+        // nil for an ignored result (an `await` statement), where move() returns nil.
         let result = move(dst, generatorValueRegister, in: &context)
         emitDebugHook(JSC.DidAwait, position, data: generatorRegister, in: &context)
         return result

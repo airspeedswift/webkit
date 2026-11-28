@@ -63,7 +63,7 @@ struct IdentifierKey: Hashable, GeneratorMapKey {
     var hashBits: UInt64 { UInt64(rawValue) }
 }
 
-// A key of a GeneratorMap: its bits are hashed with one multiply, as the C++'s IntHash and PtrHash do.
+// A key of a GeneratorMap: its bits are hashed with one multiply, as WTF's IntHash and PtrHash do.
 protocol GeneratorMapKey: Equatable {
     var hashBits: UInt64 { get }
 }
@@ -226,7 +226,7 @@ struct CodeGenerationMode: OptionSet {
 let callFrameHeaderSizeInRegisters = JSC.CallFrameSlot.argumentCountIncludingThis.rawValue + 1
 
 // The registers of a call frame being built: `this` first, then the arguments, in a fresh descending range. It holds
-// a reference to each until `release(in:)`, where the C++'s destructor releases them.
+// a reference to each until `release(in:)`, which releases them.
 // The messages of the static errors the generator throws; each becomes an identifier once per generator.
 enum StaticErrorMessage: Int, CaseIterable {
     case undefinedPrivateGetter
@@ -299,7 +299,7 @@ struct CallArguments: ~Copyable {
 // MARK: Class element definitions
 
 // UnlinkedFunctionExecutable::ClassElementDefinition, which does not import (the executable is a cell); the context's
-// class-field-initializer member takes these and builds the C++ ones.
+// class-field-initializer member takes these and builds the executable's.
 struct ClassElementDefinition {
     enum Kind: UInt8 {
         case fieldWithLiteralPropertyKey = 0
@@ -424,7 +424,7 @@ struct FinallyJump {
     let targetLabel: Label
 }
 
-// A finally context's place in `BytecodeGenerator.finallyContexts`; the C++ links contexts by pointer.
+// A finally context's place in `BytecodeGenerator.finallyContexts`, which links each context to its outer one.
 struct FinallyContextID: Equatable {
     let index: Int
 }
@@ -638,7 +638,7 @@ struct ForInContext {
 
 // MARK: Try ranges and using scopes
 
-// A try's place in `BytecodeGenerator.tryData`; the C++ points into a SegmentedVector.
+// A try's place in `BytecodeGenerator.tryData`.
 struct TryDataID: Equatable {
     let index: Int
 }
@@ -699,8 +699,7 @@ struct CodeBlockTraits {
 // MARK: BytecodeGenerator
 
 // The generator's growable tables whose elements are plain values (no reference count, no C++ object), in one
-// value. The C++ generator allocates its SegmentedVectors and maps per function too, but in a few blocks; a Swift
-// generator would allocate a buffer per table it touches (about twenty for a small function) and free each at its
+// value. A generator that owned its tables would allocate a buffer per table it touches (about twenty for a small function) and free each at its
 // end. The parse's root table keeps the last generator's scratch, emptied, for the next one: taking and giving it
 // back is one move each (ParsedRootSwift.takeGeneratorScratch and recycleGeneratorScratch), and nothing in it is
 // read before it is written, so a reused scratch generates what a new one does.
@@ -808,7 +807,7 @@ struct BytecodeGenerator: ~Copyable {
         case topLevelFunctionVariable
     }
 
-    // The C++ keys the map by the uniqued string; the identifier is kept for the TDZ link the map becomes.
+    // The map is keyed by the uniqued string; the identifier is kept for the TDZ link the map becomes.
     struct TDZMapEntry {
         let identifier: JSC.Identifier
         var level: TDZNecessityLevel
@@ -1508,7 +1507,7 @@ struct BytecodeGenerator: ~Copyable {
         return leftHandSideNeedsCopy(rightHasAssignments: rightHasAssignments, rightIsPure: rightIsPure)
     }
 
-    // The returned register holds a reference the caller releases, as the C++'s RefPtr does.
+    // The returned register holds a reference the caller releases.
     mutating func emitNodeForLeftHandSide(
         _ node: ExprID,
         rightHasAssignments: Bool,
@@ -1527,7 +1526,7 @@ struct BytecodeGenerator: ~Copyable {
         return result
     }
 
-    // The returned register holds a reference the caller releases, as the C++'s RefPtr does.
+    // The returned register holds a reference the caller releases.
     mutating func emitNodeForLeftHandSideForProperty(
         _ node: ExprID,
         rightHasAssignments: Bool,
@@ -1714,7 +1713,7 @@ struct BytecodeGenerator: ~Copyable {
 // MARK: Scopes, variables and TDZ (BytecodeGeneratorScopes.swift)
 
 extension BytecodeGenerator {
-    // C++'s labelScopeDepth(): one per control flow scope, local or finally (it asserts this equals the stack's size).
+    // One per control flow scope, local or finally; it equals the label scope stack's size.
     var labelScopeDepth: Int { Int(localScopeDepth) + Int(finallyDepth) }
     var localScopeDepth: UInt32 { localScopeDepthValue }
 }
