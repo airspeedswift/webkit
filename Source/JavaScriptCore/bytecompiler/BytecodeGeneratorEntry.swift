@@ -170,7 +170,7 @@ extension BytecodeGenerator {
             }
         }
 
-        precondition(context.numCalleeLocals() < UInt32(GeneratorContext.firstConstantRegisterIndex()))
+        precondition(context.numCalleeLocals() < UInt32(FirstConstantRegisterIndex))
         let size = instructionCount(in: &context)
         if !context.finalizeCodeBlock() {
             return .OutOfMemory

@@ -101,12 +101,12 @@ extension BytecodeGenerator {
     // The register of constant pool entry `index`.
     @inline(always)
     private func constantRegister(_ index: UInt32) -> RegisterID {
-        scratch.registers.constant(Int(index), JSC.VirtualRegister(GeneratorContext.firstConstantRegisterIndex() + Int32(index)))
+        scratch.registers.constant(Int(index), JSC.VirtualRegister(FirstConstantRegisterIndex + Int32(index)))
     }
 
     mutating func addConstantIndex(in context: inout GeneratorContext) -> UInt32 {
         let index = UInt32(nextConstantOffset)
-        _ = scratch.registers.newConstant(JSC.VirtualRegister(GeneratorContext.firstConstantRegisterIndex() + nextConstantOffset))
+        _ = scratch.registers.newConstant(JSC.VirtualRegister(FirstConstantRegisterIndex + nextConstantOffset))
         nextConstantOffset += 1
         return index
     }

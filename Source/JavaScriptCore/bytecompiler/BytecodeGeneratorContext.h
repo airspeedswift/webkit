@@ -240,8 +240,7 @@ public:
     static int32_t encodedAsInt32(JSGenValue);
     // ASSERT_ENABLED, which FunctionCallResolveNode's @assert elision tests.
     static bool assertEnabled() { return ASSERT_ENABLED; }
-    // Namespace-scope and static constexpr constants do not import into Swift.
-    static int32_t firstConstantRegisterIndex() { return FirstConstantRegisterIndex; }
+    // FIXME: (rdar://186743273) Swift drops a static constexpr data member with no note; read these members directly when it imports them.
     static unsigned privateBrandOffset() { return PrivateNameEntry::privateBrandOffset; }
     static unsigned privateClassBrandOffset() { return PrivateNameEntry::privateClassBrandOffset; }
     unsigned addConstant(JSGenValue, SourceCodeRepresentation);
