@@ -125,28 +125,14 @@ extension JPEGDecompressor {
                     let oddColumnsOdd = (hereOdd &* 3 &+ afterOdd &+ 2) &>> 2
                     let evenColumns = evenColumnsEven | (evenColumnsOdd &<< 8)
                     let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
-                    let low = SIMD8<UInt16>(
-                        evenColumns[0],
-                        oddColumns[0],
-                        evenColumns[1],
-                        oddColumns[1],
-                        evenColumns[2],
-                        oddColumns[2],
-                        evenColumns[3],
-                        oddColumns[3]
-                    )
-                    let high = SIMD8<UInt16>(
-                        evenColumns[4],
-                        oddColumns[4],
-                        evenColumns[5],
-                        oddColumns[5],
-                        evenColumns[6],
-                        oddColumns[6],
-                        evenColumns[7],
-                        oddColumns[7]
-                    )
-                    out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD8<UInt16>.self)
-                    out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
+                    // The interleave of the even and the odd columns' lanes, as 32-bit lanes (column 2i's pair in the
+                    // low half, column 2i + 1's in the high half): a widen, a shift and an or for each eight outputs.
+                    let low = SIMD4<UInt32>(truncatingIfNeeded: evenColumns.lowHalf)
+                        | (SIMD4<UInt32>(truncatingIfNeeded: oddColumns.lowHalf) &<< 16)
+                    let high = SIMD4<UInt32>(truncatingIfNeeded: evenColumns.highHalf)
+                        | (SIMD4<UInt32>(truncatingIfNeeded: oddColumns.highHalf) &<< 16)
+                    out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD4<UInt32>.self)
+                    out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD4<UInt32>.self)
                     vectorEnd &+= 16
                 }
             }
@@ -247,28 +233,14 @@ extension JPEGDecompressor {
                     let oddColumnsOdd = (hereOdd &* 3 &+ afterOdd &+ 7) &>> 4
                     let evenColumns = evenColumnsEven | (evenColumnsOdd &<< 8)
                     let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
-                    let low = SIMD8<UInt16>(
-                        evenColumns[0],
-                        oddColumns[0],
-                        evenColumns[1],
-                        oddColumns[1],
-                        evenColumns[2],
-                        oddColumns[2],
-                        evenColumns[3],
-                        oddColumns[3]
-                    )
-                    let high = SIMD8<UInt16>(
-                        evenColumns[4],
-                        oddColumns[4],
-                        evenColumns[5],
-                        oddColumns[5],
-                        evenColumns[6],
-                        oddColumns[6],
-                        evenColumns[7],
-                        oddColumns[7]
-                    )
-                    out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD8<UInt16>.self)
-                    out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD8<UInt16>.self)
+                    // The interleave of the even and the odd columns' lanes, as 32-bit lanes (column 2i's pair in the
+                    // low half, column 2i + 1's in the high half): a widen, a shift and an or for each eight outputs.
+                    let low = SIMD4<UInt32>(truncatingIfNeeded: evenColumns.lowHalf)
+                        | (SIMD4<UInt32>(truncatingIfNeeded: oddColumns.lowHalf) &<< 16)
+                    let high = SIMD4<UInt32>(truncatingIfNeeded: evenColumns.highHalf)
+                        | (SIMD4<UInt32>(truncatingIfNeeded: oddColumns.highHalf) &<< 16)
+                    out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD4<UInt32>.self)
+                    out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD4<UInt32>.self)
                     vectorEnd &+= 16
                 }
             }
