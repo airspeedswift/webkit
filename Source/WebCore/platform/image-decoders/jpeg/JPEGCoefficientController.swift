@@ -335,17 +335,17 @@ extension JPEGDecompressor {
         for scanIndex in 0..<geometryCount {
             let component = geometryComponents[scanIndex]
             let index = component.index
-            let quantOffset = index * 64
+            let quantOffset = index &* 64
             let planeWidth = widths[index]
             let planeStart = offsets[index]
             let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
-            let startColumn = mcuColumn * component.mcuWidth * 8
-            var outputRow = (inputIMCURow * component.vSampFactor + yOffset) * 8
+            let startColumn = mcuColumn &* component.mcuWidth &* 8
+            var outputRow = (inputIMCURow &* component.vSampFactor &+ yOffset) &* 8
             for yIndex in 0..<component.mcuHeight {
-                if inputIMCURow < lastIMCURow || yOffset + yIndex < component.lastRowHeight {
-                    var destination = planeStart + outputRow * planeWidth + startColumn
+                if inputIMCURow < lastIMCURow || yOffset &+ yIndex < component.lastRowHeight {
+                    var destination = planeStart &+ outputRow &* planeWidth &+ startColumn
                     for xIndex in 0..<usefulWidth {
-                        let offset = (blkn + xIndex) * 64
+                        let offset = (blkn &+ xIndex) &* 64
                         Self.inverseDCT(
                             mcuBlocks,
                             multiplierTables,
@@ -355,11 +355,11 @@ extension JPEGDecompressor {
                             blockOffset: offset,
                             quantOffset: quantOffset
                         )
-                        destination += 8
+                        destination &+= 8
                     }
                 }
-                blkn += component.mcuWidth
-                outputRow += 8
+                blkn &+= component.mcuWidth
+                outputRow &+= 8
             }
         }
     }
