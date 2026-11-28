@@ -215,6 +215,55 @@ extension JPEGDecompressor {
                     // Completed an MCU row, but perhaps not an iMCU row
                     mcuCounter = 0
                 }
+            } else if !arithmeticCode && !progressiveMode {
+                // A sequential Huffman scan with restarts: the scan's tables and the MCU's blocks are read once for the
+                // iMCU row, as the fast path does; the restart bookkeeping stays in the class.
+                let membership = scan.membership
+                let tableNumbers = scan.tableNumbers
+                let dcTables = scan.dcTables
+                let acTables = scan.acTables
+                let blockOffsets = mcuBufferOffsets
+                var coefficients = buffer.mutableSpan
+                for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+                    for mcuColumn in mcuCounter...lastMCUColumn {
+                        // Entropy decoder expects the MCU's blocks zeroed: one memset.
+                        for i in 0..<min(usedCoefficients, coefficients.count) {
+                            coefficients[i] = 0
+                        }
+                        do {
+                            try decodeRestartMCU(
+                                encoded,
+                                &coefficients,
+                                blockOffsets,
+                                membership: membership,
+                                tableNumbers: tableNumbers,
+                                dcTables: dcTables,
+                                acTables: acTables
+                            )
+                        } catch .suspend {
+                            // Suspension forced; update state counters and exit
+                            mcuVerticalOffset = yOffset
+                            mcuCounter = mcuColumn
+                            throw .suspend
+                        }
+                        Self.transformMCU(
+                            coefficients.span,
+                            multiplierTables,
+                            into: &planeSpan,
+                            geometryComponents,
+                            count: geometryCount,
+                            offsets,
+                            widths,
+                            mcuColumn: mcuColumn,
+                            lastMCUColumn: lastMCUColumn,
+                            yOffset: yOffset,
+                            inputIMCURow: inputIMCURow,
+                            lastIMCURow: lastIMCURow
+                        )
+                    }
+                    // Completed an MCU row, but perhaps not an iMCU row
+                    mcuCounter = 0
+                }
             } else {
                 for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
                     for mcuColumn in mcuCounter...lastMCUColumn {

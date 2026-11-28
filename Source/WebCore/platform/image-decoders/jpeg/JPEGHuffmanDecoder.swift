@@ -836,6 +836,57 @@ extension JPEGDecompressor {
             restartsToGo -= 1
         }
     }
+
+    /// decodeMCU for a sequential Huffman scan with restarts, the one case that never takes the fast path
+    /// (`restartInterval != 0`): the same steps in the same order, over the iMCU row's coefficient span and the
+    /// scan's tables, which the caller reads once per row, so an MCU copies or retains none of them and checks no
+    /// buffer's uniqueness.
+    func decodeRestartMCU(
+        _ encoded: Span<UInt8>,
+        _ coefficients: inout MutableSpan<Int16>,
+        _ blockOffsets: InlineArray<10, Int>,
+        membership: InlineArray<10, Int>,
+        tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>),
+        dcTables: [JPEGDerivedHuffmanTable],
+        acTables: [JPEGDerivedHuffmanTable]
+    ) throws(JPEGStop) {
+        // Process restart marker if needed; may have to suspend
+        if restartsToGo == 0 {
+            try processRestart(encoded)
+        }
+        // If we've run out of data, just leave the MCU set to zeroes.
+        if !insufficientData {
+            var state = makeBitState()
+            defer {
+                storeBitFlags(state)
+            }
+            var dc = InlineArray<4, Int32>(repeating: 0)
+            for i in 0..<4 {
+                dc[i] = lastDCValue[i]
+            }
+            try Self.decodeMCUSlow(
+                encoded,
+                &coefficients,
+                blockOffsets,
+                count: blocksInMCU,
+                membership: membership,
+                tableNumbers: tableNumbers,
+                dcTables: dcTables,
+                acTables: acTables,
+                state: &state,
+                dc: &dc
+            )
+            // Completed MCU, so update state
+            position = state.cursor
+            getBuffer = state.buffer
+            bitsLeft = state.bits
+            for i in 0..<4 {
+                lastDCValue[i] = dc[i]
+            }
+        }
+        // Account for restart interval
+        restartsToGo -= 1
+    }
 }
 
 /// The state decode_mcu_fast carries from one MCU to the next: the bit buffer and the DC predictions.
