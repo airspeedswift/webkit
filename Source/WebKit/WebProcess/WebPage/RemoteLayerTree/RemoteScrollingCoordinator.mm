@@ -107,17 +107,17 @@ bool RemoteScrollingCoordinator::isScrollSnapInProgress(std::optional<ScrollingN
     return m_nodesWithActiveScrollSnap.contains(*nodeID);
 }
 
-RemoteScrollingCoordinatorTransaction RemoteScrollingCoordinator::buildTransaction(FrameIdentifier rootFrameID)
+UniqueRef<RemoteScrollingCoordinatorTransaction> RemoteScrollingCoordinator::buildTransaction(FrameIdentifier rootFrameID)
 {
     willCommitTree(rootFrameID);
 
-    return {
+    return makeUniqueRef<RemoteScrollingCoordinatorTransaction>(
         protect(ensureScrollingStateTreeForRootFrameID(rootFrameID))->commit(LayerRepresentation::PlatformLayerIDRepresentation),
         std::exchange(m_clearScrollLatchingInNextTransaction, false),
-        { },
+        std::nullopt,
         m_rootFramesNeedingFullCommit.remove(rootFrameID),
         RemoteScrollingCoordinatorTransaction::FromDeserialization::No
-    };
+    );
 }
 
 void RemoteScrollingCoordinator::willSendScrollPositionRequest(ScrollingNodeID nodeID, RequestedScrollData& request)

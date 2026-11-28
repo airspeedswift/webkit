@@ -28,7 +28,9 @@
 #if ENABLE(UI_SIDE_COMPOSITING)
 
 #include <WebCore/FrameIdentifier.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/Markable.h>
+#include <wtf/TZoneMalloc.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -37,11 +39,14 @@ class ScrollingStateTree;
 
 namespace WebKit {
 
-class RemoteScrollingCoordinatorTransaction {
+class __attribute__((swift_attr("~Sendable"))) RemoteScrollingCoordinatorTransaction final : public CanMakeCheckedPtr<RemoteScrollingCoordinatorTransaction> {
+    WTF_MAKE_TZONE_ALLOCATED(RemoteScrollingCoordinatorTransaction);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteScrollingCoordinatorTransaction);
 public:
     enum class FromDeserialization : bool { No, Yes };
-    RemoteScrollingCoordinatorTransaction();
-    RemoteScrollingCoordinatorTransaction(std::unique_ptr<WebCore::ScrollingStateTree>&&, bool, std::optional<WebCore::FrameIdentifier> = std::nullopt, bool isFullCommit = false, FromDeserialization = FromDeserialization::Yes);
+    // Always held by UniqueRef (RootFrameData, the decoder): the zeroing delete only protects heap objects.
+    SWIFT_UNAVAILABLE_IN_SWIFT RemoteScrollingCoordinatorTransaction();
+    SWIFT_UNAVAILABLE_IN_SWIFT RemoteScrollingCoordinatorTransaction(std::unique_ptr<WebCore::ScrollingStateTree>&&, bool, std::optional<WebCore::FrameIdentifier> = std::nullopt, bool isFullCommit = false, FromDeserialization = FromDeserialization::Yes);
     RemoteScrollingCoordinatorTransaction(RemoteScrollingCoordinatorTransaction&&);
     RemoteScrollingCoordinatorTransaction& operator=(RemoteScrollingCoordinatorTransaction&&);
     ~RemoteScrollingCoordinatorTransaction();
@@ -70,7 +75,7 @@ private:
 
     // Frame Identifier for the root frame of this transaction
     Markable<WebCore::FrameIdentifier> m_rootFrameID;
-};
+} SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit
 

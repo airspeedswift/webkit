@@ -421,11 +421,11 @@ void RemoteLayerTreeDrawingArea::updateRendering()
 
         m_waitingForBackingStoreSwap = true;
 
-        RemoteScrollingCoordinatorTransaction scrollingTransaction;
+        auto scrollingTransaction = makeUniqueRef<RemoteScrollingCoordinatorTransaction>();
 #if ENABLE(ASYNC_SCROLLING)
         if (webPage->scrollingCoordinator())
             scrollingTransaction = downcast<RemoteScrollingCoordinator>(*protect(webPage->scrollingCoordinator())).buildTransaction(rootLayer.frameID);
-        scrollingTransaction.setFrameIdentifier(rootLayer.frameID);
+        scrollingTransaction->setFrameIdentifier(rootLayer.frameID);
 #endif
 
         return { WTF::move(layerTransaction), WTF::move(scrollingTransaction) };

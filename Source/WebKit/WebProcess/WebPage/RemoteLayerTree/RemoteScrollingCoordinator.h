@@ -30,6 +30,7 @@
 #include "MessageReceiver.h"
 #include <WebCore/AsyncScrollingCoordinator.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/UniqueRef.h>
 
 namespace IPC {
 class Decoder;
@@ -54,7 +55,7 @@ public:
     SWIFT_UNSAFE void ref() const final { WebCore::AsyncScrollingCoordinator::ref(); }
     SWIFT_UNSAFE void deref() const final { WebCore::AsyncScrollingCoordinator::deref(); }
 
-    RemoteScrollingCoordinatorTransaction buildTransaction(WebCore::FrameIdentifier);
+    UniqueRef<RemoteScrollingCoordinatorTransaction> buildTransaction(WebCore::FrameIdentifier);
 
     void scrollingStateInUIProcessChanged(const RemoteScrollingUIState&);
 

@@ -304,7 +304,7 @@ using WebKit::PageData::TransactionCallbackID = IPC::AsyncReplyID;
 #endif
 };
 
-using WebKit::RemoteLayerTreeCommitBundle::RootFrameData = std::pair<UniqueRef<WebKit::RemoteLayerTreeTransaction>, WebKit::RemoteScrollingCoordinatorTransaction>;
+using WebKit::RemoteLayerTreeCommitBundle::RootFrameData = std::pair<UniqueRef<WebKit::RemoteLayerTreeTransaction>, UniqueRef<WebKit::RemoteScrollingCoordinatorTransaction>>;
 
 struct WebKit::RemoteLayerTreeCommitBundle {
     Vector<WebKit::RemoteLayerTreeCommitBundle::RootFrameData> transactions;

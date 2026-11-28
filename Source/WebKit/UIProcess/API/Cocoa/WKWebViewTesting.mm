@@ -1941,7 +1941,7 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
             bool clearLatch = get(frame->scrolling.fields, "clearLatch"_s, "0"_s) == "1"_s;
             bool full = get(frame->scrolling.fields, "full"_s, "0"_s) == "1"_s;
             auto scrollRoot = ScrollingTransactionTesting::frameID(get(frame->scrolling.fields, "scrollroot"_s, "none"_s));
-            RemoteScrollingCoordinatorTransaction scrollingTransaction { ScrollingTransactionTesting::buildTree(context.ids, frame->scrolling).moveToUniquePtr(), clearLatch, scrollRoot, full, RemoteScrollingCoordinatorTransaction::FromDeserialization::No };
+            auto scrollingTransaction = makeUniqueRef<RemoteScrollingCoordinatorTransaction>(ScrollingTransactionTesting::buildTree(context.ids, frame->scrolling).moveToUniquePtr(), clearLatch, scrollRoot, full, RemoteScrollingCoordinatorTransaction::FromDeserialization::No);
             bundle.transactions.append({ WTF::move(frame->transaction), WTF::move(scrollingTransaction) });
         }
         bundle.mainFrameData = WTF::move(mainFrame);
@@ -2057,22 +2057,22 @@ static void dumpCALayer(TextStream& ts, CALayer *layer, bool traverse, _WKCALaye
         if (commit && field(transactionSpec.fields, "awaitFull"_s, "0"_s) == "1"_s && root)
             coordinator->requestFullScrollingTreeCommitForFrame(*root);
 
-        WebKit::RemoteScrollingCoordinatorTransaction transaction { buildTree(context, transactionSpec).moveToUniquePtr(), clearLatch, root, full, WebKit::RemoteScrollingCoordinatorTransaction::FromDeserialization::No };
+        auto transaction = makeUniqueRef<WebKit::RemoteScrollingCoordinatorTransaction>(buildTree(context, transactionSpec).moveToUniquePtr(), clearLatch, root, full, WebKit::RemoteScrollingCoordinatorTransaction::FromDeserialization::No);
 
         IPC::Encoder encoder(IPC::MessageName::RemoteLayerTreeDrawingAreaProxy_CommitLayerTree, 0);
-        encoder << transaction;
+        encoder << transaction.get();
         auto decoder = IPC::Decoder::create(encoder.span(), encoder.releaseAttachments());
-        auto decoded = decoder ? decoder->decode<WebKit::RemoteScrollingCoordinatorTransaction>() : std::nullopt;
+        auto decoded = decoder ? decoder->decode<UniqueRef<WebKit::RemoteScrollingCoordinatorTransaction>>() : std::nullopt;
 
         answer.append("tx "_s, index++, " decode="_s, decoded ? "ok"_s : "rejected"_s, '\n');
         if (!decoded)
             continue;
-        describe(answer, *decoded);
+        describe(answer, decoded->get());
 
         if (commit) {
             IPC::Connection& connection = process->connection();
             IPC::Connection::MessageDispatchScope scope(connection);
-            coordinator->commitScrollingTreeState(connection, *decoded, hosted ? std::optional { LayerHostingContextIdentifier { 1 } } : std::nullopt);
+            coordinator->commitScrollingTreeState(connection, decoded->get(), hosted ? std::optional { LayerHostingContextIdentifier { 1 } } : std::nullopt);
             answer.append("invalidMessage="_s, scope.didReceiveInvalidMessage() ? 1 : 0, '\n', coordinator->scrollingTreeAsText(), '\n');
         }
     }
