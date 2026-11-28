@@ -35,7 +35,7 @@ extension BytecodeGenerator {
         emitLoad(dst, JSC.BytecodeGeneratorContext.encodedUndefined(), in: &context)
     }
 
-    /// The C++ dereferences these pointers unchecked; a missing one stops here instead.
+    /// A value the node always has; a missing one traps.
     fileprivate func required<Value>(_ value: Value?) -> Value {
         guard let value else {
             preconditionFailure("dereferencing a null register, label or try range")
@@ -57,7 +57,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> IdentifierKey? {
         // An unlabeled break or continue carries the parse's null identifier, a well-known handle that is not the
-        // null handle: test the identifier itself, as C++ tests Identifier::isNull().
+        // null handle: test the identifier itself.
         guard !identifier.isNull else { return nil }
         let name = self.identifier(identifier, in: &context)
         return name.isNull() ? nil : key(of: name, in: &context)
@@ -1228,8 +1228,8 @@ extension BytecodeGenerator {
             return .None
         }
 
-        // The C++ subtracts as int32_t, which overflows for case values more than INT32_MAX apart (undefined); this
-        // wraps, as the compiled C++ does, and divides as size_t.
+        // The range is an Int32 difference that wraps for case values more than INT32_MAX apart, and is divided
+        // as an unsigned size.
         let range = maxNum &- minNum
         let isDenseEnough =
             range <= 1000
@@ -2376,7 +2376,7 @@ extension BytecodeGenerator {
         )
         let newConstructor: RegisterID
         if let constructorExpression = node.constructorExpression {
-            // A written constructor is a method definition; C++'s isFuncExprNode() takes both kinds.
+            // A written constructor is a method definition; both function expression kinds are taken.
             let funcExpr: BaseFuncExprNode
             switch arena[constructorExpression].kind {
             case .funcExpr(let function), .methodDefinition(let function):

@@ -580,10 +580,10 @@ extension BytecodeGenerator {
     }
 }
 
-// MARK: Registers held as the C++'s RefPtr locals
+// MARK: Registers held for the extent of a node's code
 
 extension BytecodeGenerator {
-    // A RefPtr<RegisterID> taking its reference: pair with `release` where the C++'s goes out of scope.
+    // Takes a reference on a register so it is not reused; pair with `release` where the register's use ends.
     @discardableResult
     fileprivate mutating func retain(_ register: RegisterID?) -> RegisterID? {
         if let register {
@@ -598,10 +598,10 @@ extension BytecodeGenerator {
         }
     }
 
-    // A RegisterID* the C++ dereferences; null there is a null dereference.
+    // A register the code needs; a missing one is a generator bug and traps.
     fileprivate func requiredRegister(_ register: RegisterID?) -> RegisterID {
         guard let register else {
-            preconditionFailure("a null register where the C++ dereferences one")
+            preconditionFailure("a required register is missing")
         }
         return register
     }
@@ -1140,8 +1140,8 @@ extension BytecodeGenerator {
     }
 
     // Calls the link-time constant `function` with `source` as this: @cloneObject's call, into tempDestination(dst).
-    // The C++ evaluates tempDestination(dst) as an argument of emitCall, after the callee, the source and the
-    // arguments have their registers, so the destination is taken here, at the same point.
+    // The destination is taken after the callee, the source and the arguments have their registers, so a new
+    // temporary destination gets the register after theirs.
     fileprivate mutating func emitCloneObject(
         _ node: ExprID,
         _ dst: RegisterID?,
@@ -1390,7 +1390,7 @@ extension BytecodeGenerator {
 
     fileprivate func requiredExpression(_ expression: ExprID?) -> ExprID {
         guard let expression else {
-            preconditionFailure("a null node where the C++ dereferences one")
+            preconditionFailure("a required node is missing")
         }
         return expression
     }
@@ -1567,7 +1567,7 @@ extension BytecodeGenerator {
     }
 
     // The private brand check of BaseDotNode's private accessors and methods. Returns the scope holding the name and
-    // the brand, each with a reference the caller releases at the end of its branch, where the C++'s RefPtrs end:
+    // the brand, each with a reference the caller releases at the end of its branch:
     // a temporary taken after the check must not reuse the brand's register.
     fileprivate mutating func emitPrivateBrandCheck(
         _ variable: Variable,
@@ -2953,9 +2953,9 @@ extension BytecodeGenerator {
                     guard case .array(let array) = arena[argumentListNode(second).expr].kind else {
                         preconditionFailure("apply's second argument is a simple array here")
                     }
-                    // The C++ replaces the call's arguments with ArrayNode::toArgumentList's list of the array's
-                    // elements. That list is not built: the elements are evaluated into the call frame's argument
-                    // registers here, before the call, which is where emitCall would evaluate the list.
+                    // The call's arguments are the array's elements. No argument list is built: the elements are
+                    // evaluated into the call frame's argument registers here, before the call, which is where
+                    // emitCall would evaluate the list.
                     // The per-element recursion check of an argument list walk is not repeated: the elements go straight
                     // to the call frame.
                     var elementCount: UInt32 = 0
@@ -3240,10 +3240,10 @@ extension BytecodeGenerator {
         return list
     }
 
-    // `*node.name()`: the C++ dereferences the name of a property that has one.
+    // The name of a property that always has one.
     fileprivate func requiredName(_ property: PropertyNode) -> JSC.JSParseIdentifier {
         guard let name = property.name else {
-            preconditionFailure("a null property name where the C++ dereferences one")
+            preconditionFailure("a named property has no name")
         }
         return name
     }
@@ -3327,7 +3327,7 @@ extension BytecodeGenerator {
             staticElementDefinitions: &staticElementDefinitions,
             in: &context
         )
-        // The C++ passes no element vectors here, and asserts them where it appends.
+        // No element definitions are collected here.
         assert(instanceElementDefinitions.isEmpty && staticElementDefinitions.isEmpty)
         return result
     }
@@ -3643,9 +3643,9 @@ extension BytecodeGenerator {
         prototype: RegisterID?,
         in context: inout GeneratorContext
     ) {
-        // The C++ iterates a HashMap<UniquedStringImpl*, GetterSetterPair, IdentifierRepHash>, so the accessors are
-        // declared in its table's order, which the private names' symbol hashes decide. The context builds the same
-        // table from the names in list order and returns its order; the pairs are looked up by name.
+        // The accessors are declared in the order of a hash table keyed by the private names, which their symbol
+        // hashes decide. The context builds that table from the names in list order and returns its order; the
+        // pairs are looked up by name.
         var pairs: [GetterSetterPair] = []
         var pairIndex: [IdentifierKey: Int] = [:]
         var p: ExprID? = list
@@ -3738,7 +3738,7 @@ extension BytecodeGenerator {
         emitDirectPutById(getterSetterObj, property: setterOrGetterIdent, value: value, in: &context)
     }
 
-    // PropertyListNode::emitPutConstantProperty; `list` is the list emitting it, whose position the C++'s m_position is.
+    // Puts a constant property; `list` is the list emitting it, whose position is the expression position.
     fileprivate mutating func emitPutConstantProperty(
         _ list: ExprID,
         _ newObj: RegisterID,

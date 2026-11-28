@@ -31,7 +31,7 @@ internal import JSCSwiftBoundary
 extension BytecodeGenerator {
     fileprivate func requireOperand(_ register: RegisterID?) -> RegisterID {
         guard let register else {
-            preconditionFailure("the C++ dereferences a null RegisterID here")
+            preconditionFailure("a destructuring target needs a register here")
         }
         return register
     }
@@ -55,7 +55,7 @@ extension BytecodeGenerator {
         scratch.registers.retainUse(initializer)
         defer { scratch.registers.releaseUse(initializer) }
         guard let initializerNode = assignment.initializer else {
-            preconditionFailure("the C++ dereferences a null initializer here")
+            preconditionFailure("an assignment pattern always has an initializer")
         }
         emitNode(initializer, initializerNode, in: &context)
         bindValue(assignment.bindings, initializer, in: &context)
@@ -275,7 +275,7 @@ extension BytecodeGenerator {
             args.release(in: &self)
         }
 
-        // The elements are walked in the arena's list, as the C++ walks its vector.
+        // The elements are walked in source order through the arena's list.
         guard let first = array.first else {
             emitIteratorClose(iterator, nextOrIndex: nextOrIndex, iterable: iterable, data, in: &context)
             return
@@ -482,7 +482,7 @@ extension BytecodeGenerator {
             return
         }
 
-        // The properties are walked in the arena's list, as the C++ walks its vector.
+        // The properties are walked in source order through the arena's list.
         var firstPropertyName: JSC.Identifier? = nil
         if let first = object.first {
             let firstTarget = arena.statementLists.objectPatternElements[first]

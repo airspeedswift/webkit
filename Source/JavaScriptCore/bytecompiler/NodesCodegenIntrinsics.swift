@@ -197,7 +197,7 @@ extension BytecodeGenerator {
         return argument
     }
 
-    // A missing argument is a null dereference in the C++; it traps here.
+    // An intrinsic's required argument; a missing one traps.
     private func requireIntrinsicArgument(_ listNode: ExprID?) -> ExprID {
         guard let listNode else {
             preconditionFailure("an intrinsic called with too few arguments")
@@ -221,7 +221,7 @@ extension BytecodeGenerator {
         node.args?.listNode == nil
     }
 
-    // The C++ casts an argument it only asserts is a string; another kind traps here.
+    // An argument that must be a string literal; another kind traps.
     private func intrinsicStringArgument(_ listNode: ExprID, in context: inout GeneratorContext) -> JSC.Identifier {
         guard case .string(let value) = arena[intrinsicArgument(listNode).expr].kind else {
             preconditionFailure("an intrinsic argument that must be a string literal")
@@ -229,10 +229,10 @@ extension BytecodeGenerator {
         return identifier(value, in: &context)
     }
 
-    // A RegisterID* the C++ dereferences (an operand's VirtualRegister); null there is a null dereference.
+    // A register an operand needs; a missing one traps.
     private func requireIntrinsicOperand(_ register: RegisterID?) -> RegisterID {
         guard let register else {
-            preconditionFailure("a null register where the C++ dereferences one")
+            preconditionFailure("a required register is missing")
         }
         return register
     }
@@ -566,7 +566,7 @@ extension BytecodeGenerator {
         guard case .number(let number) = arena[intrinsicArgument(argument).expr].kind else {
             preconditionFailure("an argument index that is not a number literal")
         }
-        // An index out of the Int32 range is undefined behaviour in the C++; it traps here.
+        // An index out of the Int32 range traps.
         let index = Int32(number.value)
         assert(number.value == Double(index))
         assert(index >= 0)

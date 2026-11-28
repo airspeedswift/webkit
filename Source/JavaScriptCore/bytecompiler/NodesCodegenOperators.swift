@@ -26,8 +26,8 @@
 internal import JSCSwiftBoundary
 
 // NodesCodegen.cpp's operators: assignments, prefix and postfix, unary and binary operators, the logical, coalesce,
-// conditional and comma nodes, and the condition-context dispatch. Each `RefPtr<RegisterID>` local of the C++ is a
-// reference taken where it is declared and dropped by a `defer`, so registers are freed where the C++ frees them.
+// conditional and comma nodes, and the condition-context dispatch. A register held across a node's code is a
+// reference taken where it is declared and dropped by a `defer`, so it is freed when its scope ends.
 
 // MARK: Register and label holders
 
@@ -75,7 +75,7 @@ extension BytecodeGenerator {
 
     fileprivate func requireRegister(_ register: RegisterID?) -> RegisterID {
         guard let register else {
-            preconditionFailure("the C++ dereferences a null RegisterID here")
+            preconditionFailure("a required register is missing")
         }
         return register
     }
@@ -385,8 +385,7 @@ extension BytecodeGenerator {
     }
 
     // The private getter and setter call of PostfixNode::emitDot and PrefixNode::emitDot.
-    // dst nil: a new temporary taken at the call, after the accessor's own registers, where the C++ evaluates its
-    // `generator.newTemporary()` argument of emitCall.
+    // dst nil: a new temporary taken at the call, after the accessor's own registers.
     private mutating func emitPrivateAccessorCall(
         _ accessorName: JSC.JSGenCommonIdentifier,
         _ dst: RegisterID?,
@@ -1453,7 +1452,7 @@ extension BytecodeGenerator {
         return node
     }
 
-    // What canFoldToBranch and tryFoldToBranch read of a constant's JSValue; nil is the C++'s empty JSValue.
+    // What canFoldToBranch and tryFoldToBranch read of a constant's JSValue; nil is the empty JSValue.
     private struct FoldedConstant {
         var isBoolean: Bool
         var int32: Int32?
@@ -2076,7 +2075,7 @@ extension BytecodeGenerator {
         emitJump(afterElse, in: &context)
 
         emitLabel(beforeElse, in: &context)
-        // R11: Node::endOffset() is an int; the C++ adds 1 in int, -1 (unset) giving 0.
+        // R11: endOffset is an int; adding 1 in int makes -1 (unset) give 0.
         emitProfileControlFlow(arena[conditional.expr1].endOffset &+ 1, in: &context)
         emitNodeInTailPosition(newDst, conditional.expr2, in: &context)
 
