@@ -51,6 +51,8 @@ struct PNGRowTarget {
     let channels: Int
     let frameIndex: Int
     let frameLimit: Int
+    /// Whether an ICC transform applies to the image's rows (set in the header, so fixed for the target).
+    let hasICC: Bool
 }
 
 /// PNGImageDecoder's members other than the frame cache.
@@ -352,11 +354,17 @@ final class PNGImageDecoderState {
         guard let header = reader.header else {
             return nil
         }
+        #if USE_LCMS
+        let hasICC = iccTransform != nil
+        #else
+        let hasICC = false
+        #endif
         return PNGRowTarget(
             header: header,
             channels: hasAlpha ? 4 : 3,
             frameIndex: currentFrame,
-            frameLimit: frameCount
+            frameLimit: frameCount,
+            hasICC: hasICC
         )
     }
 
@@ -557,7 +565,7 @@ final class PNGImageDecoderState {
         let premultiplyAlpha = frames.premultiplyAlpha
         let frameIndex = target.frameIndex
         #if USE_LCMS
-        let hasICC = iccTransform != nil
+        let hasICC = target.hasICC
         #endif
         let nonTrivialAlphaMask: UInt8
         if header.interlaced {
