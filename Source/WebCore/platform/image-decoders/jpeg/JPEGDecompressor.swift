@@ -359,7 +359,7 @@ struct JPEGOutputComponent {
 
 /// The components `readScanline` upsamples: one, three or four, as `masterSelection` accepts only the colour spaces
 /// of those counts.
-final class JPEGOutputGeometry {
+struct JPEGOutputGeometry {
     let count: Int
     let components: InlineArray<4, JPEGOutputComponent>
 

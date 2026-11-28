@@ -25,22 +25,29 @@ extension JPEGDecompressor {
         // Ss != 0, Se != 63, Ah != 0 or Al != 0 is a warning (JWRN_NOT_SEQUENTIAL).
         // A table that several components use is derived once (the same bytes give the same derived table, and an
         // invalid one fails at its first component either way).
+        // Built in locals and stored once: no access to a class property per component.
         var derivedDC = 0
         var derivedAC = 0
+        var dcTables = dcDerived
+        var acTables = acDerived
+        var lastDC = lastDCValue
         for (scanIndex, index) in scanComponents.enumerated() {
             let component = components[index]
             let dcNumber = component.dcTableNumber
             let acNumber = component.acTableNumber
             if dcNumber < 0 || dcNumber >= 4 || derivedDC & (1 << dcNumber) == 0 {
-                dcDerived[dcNumber & 3] = try makeDerivedTable(isDC: true, dcNumber)
+                dcTables[dcNumber & 3] = try makeDerivedTable(isDC: true, dcNumber)
                 derivedDC |= (1 << (dcNumber & 3))
             }
             if acNumber < 0 || acNumber >= 4 || derivedAC & (1 << acNumber) == 0 {
-                acDerived[acNumber & 3] = try makeDerivedTable(isDC: false, acNumber)
+                acTables[acNumber & 3] = try makeDerivedTable(isDC: false, acNumber)
                 derivedAC |= (1 << (acNumber & 3))
             }
-            lastDCValue[scanIndex] = 0
+            lastDC[scanIndex] = 0
         }
+        dcDerived = dcTables
+        acDerived = acTables
+        lastDCValue = lastDC
         // Initialize bitread state variables
         bitsLeft = 0
         getBuffer = 0

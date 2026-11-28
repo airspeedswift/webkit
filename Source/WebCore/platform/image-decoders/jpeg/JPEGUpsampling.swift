@@ -18,34 +18,37 @@ extension JPEGDecompressor {
         // jdmainct.c doesn't support context rows when min_DCT_scaled_size = 1, so don't ask for
         // fancy upsampling in lossless files.
         let doFancy = !lossless
-        needContextRows = false
-        upsampleMethods = []
-        upsampleMethods.reserveCapacity(components.count)
+        // Built in locals and stored once.
+        var needContext = false
+        var methods: [JPEGUpsample] = []
+        methods.reserveCapacity(components.count)
+        let hOut = maxHSampFactor
+        let vOut = maxVSampFactor
         for component in components {
             let hIn = component.hSampFactor
             let vIn = component.vSampFactor
-            let hOut = maxHSampFactor
-            let vOut = maxVSampFactor
             if hIn == hOut && vIn == vOut {
-                upsampleMethods.append(.fullSize)
+                methods.append(.fullSize)
             } else if hIn * 2 == hOut && vIn == vOut {
-                upsampleMethods.append(doFancy && component.downsampledWidth > 2 ? .h2v1Fancy : .integral(h: 2, v: 1))
+                methods.append(doFancy && component.downsampledWidth > 2 ? .h2v1Fancy : .integral(h: 2, v: 1))
             } else if hIn == hOut && vIn * 2 == vOut && doFancy {
-                upsampleMethods.append(.h1v2Fancy)
-                needContextRows = true
+                methods.append(.h1v2Fancy)
+                needContext = true
             } else if hIn * 2 == hOut && vIn * 2 == vOut {
                 if doFancy && component.downsampledWidth > 2 {
-                    upsampleMethods.append(.h2v2Fancy)
-                    needContextRows = true
+                    methods.append(.h2v2Fancy)
+                    needContext = true
                 } else {
-                    upsampleMethods.append(.integral(h: 2, v: 2))
+                    methods.append(.integral(h: 2, v: 2))
                 }
             } else if hOut % hIn == 0 && vOut % vIn == 0 {
-                upsampleMethods.append(.integral(h: hOut / hIn, v: vOut / vIn))
+                methods.append(.integral(h: hOut / hIn, v: vOut / vIn))
             } else {
                 throw .error(.fractSampleNotImplemented)
             }
         }
+        needContextRows = needContext
+        upsampleMethods = methods
     }
 
     /// The output rows the main controller has given the upsampler once `decodedIMCURows` iMCU rows of this

@@ -234,6 +234,8 @@ extension JPEGDecompressor {
     func getDHT(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var cursor = position
         var length = try input2Bytes(encoded, &cursor) - 2
+        // The tables are written where they live, through one span for the marker.
+        var bytes = huffmanTableBytes.mutableSpan
         while length > 16 {
             var index = try inputByte(encoded, &cursor)
             // The table is written where it lives. A parse that fails or suspends part way leaves the slot half
@@ -246,7 +248,6 @@ extension JPEGDecompressor {
             let slot = (isAC ? 4 : 0) + (index & 3)
             let base = slot * Self.huffmanTableSize
             var count = 0
-            var bytes = huffmanTableBytes.mutableSpan
             for i in 1...16 {
                 let value = try inputByte(encoded, &cursor)
                 bytes[base + i] = UInt8(truncatingIfNeeded: value)

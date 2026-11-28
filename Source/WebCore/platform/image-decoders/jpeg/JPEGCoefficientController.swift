@@ -647,7 +647,7 @@ extension JPEGDecompressor {
 
 /// What decompress_onepass reads of the class for a scan, built on its first call and valid until the scan, the planes,
 /// the Huffman tables or the multipliers are set up again.
-final class JPEGOnePassScan {
+struct JPEGOnePassScan {
     let geometry: JPEGScanGeometry
     let membership: InlineArray<10, Int>
     let tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>)
