@@ -328,14 +328,6 @@ struct BMPImageReader {
             ? ((coordY + numRows) >= Int(parentSize(&sink).height)) : ((coordY - numRows) < 0)
     }
 
-    // Returns the value of the desired component (0, 1, 2, 3 == R, G, B, A),
-    // which is <= 255: the shifts processBitmasks() sets keep at most 8 bits of each mask.
-    // The shifts are in 0...31, where the masking shifts equal the C++ shifts.
-    private func getComponent(_ pixel: UInt32, _ component: Int) -> UInt32 {
-        return ((pixel & bitMasks[component]) &>> bitShiftsRight[component])
-            &<< bitShiftsLeft[component]
-    }
-
     // Whether the masks are the ones processBitmasks() synthesizes for 24-bit
     // pixels: R, G and B in the low three bytes, and no alpha.
     private func hasDefaultMasksWithoutAlpha() -> Bool {
