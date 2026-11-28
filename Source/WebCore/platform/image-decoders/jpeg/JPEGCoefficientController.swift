@@ -90,6 +90,9 @@ extension JPEGDecompressor {
         var outputPlanes = planes
         planes = []
         let usedCoefficients = blocksInMCU * 64
+        // Where the iMCU row's samples go in the planes: its slot in the ring of iMCU rows the planes keep, or its own
+        // place when they hold the whole image.
+        let planeSlot = ringIMCURows == 0 ? inputIMCURow : inputIMCURow % ringIMCURows
         // decode_mcu_fast's inputs, read once: the sequential Huffman decoder without restarts, the one case in which
         // an MCU can take the fast path.
         let fastCapable = !arithmeticCode && !progressiveMode && restartInterval == 0
@@ -208,6 +211,7 @@ extension JPEGDecompressor {
                             lastMCUColumn: lastMCUColumn,
                             yOffset: yOffset,
                             inputIMCURow: inputIMCURow,
+                            planeSlot: planeSlot,
                             lastIMCURow: lastIMCURow
                         )
                     }
@@ -257,6 +261,7 @@ extension JPEGDecompressor {
                             lastMCUColumn: lastMCUColumn,
                             yOffset: yOffset,
                             inputIMCURow: inputIMCURow,
+                            planeSlot: planeSlot,
                             lastIMCURow: lastIMCURow
                         )
                     }
@@ -294,6 +299,7 @@ extension JPEGDecompressor {
                             lastMCUColumn: lastMCUColumn,
                             yOffset: yOffset,
                             inputIMCURow: inputIMCURow,
+                            planeSlot: planeSlot,
                             lastIMCURow: lastIMCURow
                         )
                     }
@@ -328,6 +334,7 @@ extension JPEGDecompressor {
         lastMCUColumn: Int,
         yOffset: Int,
         inputIMCURow: Int,
+        planeSlot: Int,
         lastIMCURow: Int
     ) {
         var blkn = 0
@@ -339,7 +346,7 @@ extension JPEGDecompressor {
             let planeStart = offsets[index]
             let usefulWidth = mcuColumn < lastMCUColumn ? component.mcuWidth : component.lastColumnWidth
             let startColumn = mcuColumn &* component.mcuWidth &* 8
-            var outputRow = (inputIMCURow &* component.vSampFactor &+ yOffset) &* 8
+            var outputRow = (planeSlot &* component.vSampFactor &+ yOffset) &* 8
             for yIndex in 0..<component.mcuHeight {
                 if inputIMCURow < lastIMCURow || yOffset &+ yIndex < component.lastRowHeight {
                     var destination = planeStart &+ outputRow &* planeWidth &+ startColumn

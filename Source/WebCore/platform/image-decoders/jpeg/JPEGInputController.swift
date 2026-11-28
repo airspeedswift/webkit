@@ -322,14 +322,19 @@ extension JPEGDecompressor {
         planeWidths = components.map { $0.widthInBlocks * dataUnit }
         planeOffsets = [0]
         planeOffsets.reserveCapacity(components.count + 1)
+        // A single-scan file's output passes read only the iMCU rows around the one being decoded: the row above the
+        // upsampler's context (with context rows, the last row group of an iMCU row waits for the next), so the planes
+        // are a ring of two iMCU rows, or of one without context rows. The multi-scan decode keeps the whole image.
+        let ringIMCU = lossless || bufferedImage ? totalIMCURows : min(totalIMCURows, needContextRows ? 2 : 1)
+        ringIMCURows = !lossless && ringIMCU < totalIMCURows ? ringIMCU : 0
         var outputComponents = InlineArray<4, JPEGOutputComponent>(repeating: JPEGOutputComponent())
         for (index, component) in components.enumerated() {
             // Each plane is its width by the rows of all its iMCU rows; in a lossless file it is one iMCU row, the
             // sample buffer of jddiffct.c (the whole image is kept only by `wholeSamples`, for a multi-scan or
             // buffered-image file, as the C++'s whole_image arrays are).
             let start = planeOffsets[index]
-            let ringRows = lossless ? component.vSampFactor : 0
-            let end = start + planeWidths[index] * (lossless ? 1 : totalIMCURows) * component.vSampFactor * dataUnit
+            let ringRows = lossless ? component.vSampFactor : ringIMCURows * component.vSampFactor * dataUnit
+            let end = start + planeWidths[index] * (lossless ? 1 : ringIMCU) * component.vSampFactor * dataUnit
             planeOffsets.append(end)
             outputComponents[index] = JPEGOutputComponent(
                 planeStart: start,

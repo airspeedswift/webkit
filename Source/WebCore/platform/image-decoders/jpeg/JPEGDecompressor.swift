@@ -328,6 +328,9 @@ final class JPEGDecompressor {
     var planes: [UInt8] = []
     var planeOffsets: [Int] = []
     var planeWidths: [Int] = []
+    /// How many iMCU rows the planes hold, as a ring (row `r` of an iMCU row is in slot `r % ringIMCURows`); 0 when
+    /// they hold the whole image or are lossless's one row.
+    var ringIMCURows = 0
     /// What `readScanline` reads of each component, built once with the planes.
     var outputGeometry = JPEGOutputGeometry(count: 0, components: InlineArray(repeating: JPEGOutputComponent()))
     /// The output pass: the iMCU rows put into the planes, and the rows given out.
