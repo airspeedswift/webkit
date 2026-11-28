@@ -79,6 +79,8 @@ private struct ParsedRootSlots: ~Copyable {
     var freeIndices: [UInt32] = []
     /// Released parses' arenas, emptied, that the next parses take instead of allocating their buffers.
     var spareArenas = UniqueArray<ASTArena>()
+    /// The last generator's tables, emptied, that the next generator takes instead of allocating them.
+    var spareGeneratorScratch: GeneratorScratch?
 
     /// Room for the roots a process usually holds at once, so that the first parses do not grow the table one by one.
     init() {
@@ -186,10 +188,45 @@ extension ParsedRootSwift {
         }
     }
 
-    /// Frees the kept arenas (`jscReleaseSpareParseArenas`, ParserEntry.swift).
+    /// Frees the kept arenas and generator scratch (`jscReleaseSpareParseArenas`, ParserEntry.swift).
     static func releaseSpareArenas() {
         var spares = liveRoots.withLock { exchange(&$0.spareArenas, with: UniqueArray()) }
         spares.removeAll()
+        let scratch = liveRoots.withLock { $0.spareGeneratorScratch.take() }
+        _ = consume scratch // Freed here, after the table's lock is given up.
+    }
+
+    // MARK: Spare generator scratch
+
+    // A generator's tables of plain values (GeneratorScratch) are allocated per table it touches; the table keeps one
+    // generator's, emptied, for the next generator, as it keeps arenas for the next parses. Generators that run at
+    // once (on other threads, for other VMs) take it in turn; one that finds the slot empty allocates its own.
+
+    /// The largest scratch the table keeps: a generator of a larger function frees its own.
+    static let maximumSpareGeneratorScratchBytes = 1 << 18
+
+    /// The kept scratch, or a new one when the table holds none.
+    static func takeGeneratorScratch() -> GeneratorScratch {
+        let spare = liveRoots.withLock { $0.spareGeneratorScratch.take() }
+        guard let scratch = spare else {
+            return GeneratorScratch()
+        }
+        return scratch
+    }
+
+    /// Keeps a generator's scratch, emptied, for the next generator, or frees it, after the table's lock is given
+    /// up, when the table holds one or the scratch is larger than it keeps.
+    static func recycleGeneratorScratch(_ scratch: consuming GeneratorScratch) {
+        guard scratch.retainedBytes <= maximumSpareGeneratorScratchBytes else {
+            return
+        }
+        scratch.removeAll()
+        var slot = Optional(scratch)
+        liveRoots.withLock { table in
+            if table.spareGeneratorScratch == nil {
+                swap(&table.spareGeneratorScratch, &slot)
+            }
+        }
     }
 }
 

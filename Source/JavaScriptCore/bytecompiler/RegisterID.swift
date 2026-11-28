@@ -107,6 +107,16 @@ struct RegisterPool: ~Copyable {
         locals.reserveCapacity(localCapacity)
         constants.reserveCapacity(constantCapacity)
     }
+
+    // Empties the pool for the next generator, keeping its storage (GeneratorScratch).
+    mutating func removeAll() {
+        locals.removeAll()
+        arguments.removeAll()
+        constants.removeAll()
+        fixed = InlineArray(repeating: Entry())
+    }
+
+    var retainedBytes: Int { (locals.capacity + arguments.capacity + constants.capacity) * MemoryLayout<Entry>.stride }
     var argumentCount: Int { arguments.count }
     var constantCount: Int { constants.count }
 

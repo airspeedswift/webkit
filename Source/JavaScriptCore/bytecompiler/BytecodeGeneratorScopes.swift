@@ -243,7 +243,7 @@ extension BytecodeGenerator {
             varOffset = JSC.VarOffset(context.takeNextScopeOffset(symbolTable))
         } else {
             assert(varKind == .Stack)
-            varOffset = JSC.VarOffset(JSC.virtualRegisterForLocal(Int32(registers.localCount)))
+            varOffset = JSC.VarOffset(JSC.virtualRegisterForLocal(Int32(scratch.registers.localCount)))
         }
         context.symbolTableAdd(symbolTable, property, JSC.SymbolTableEntry(varOffset, 0))
 
@@ -279,8 +279,8 @@ extension BytecodeGenerator {
             } else {
                 precondition(!variable.isLocal && scope != nil)
                 let result = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
-                registers.retainUse(result)
-                defer { registers.releaseUse(result) }
+                scratch.registers.retainUse(result)
+                defer { scratch.registers.releaseUse(result) }
                 emitTDZCheck(result, in: &context)
             }
         }
@@ -312,8 +312,8 @@ extension BytecodeGenerator {
             currentValue = local
         } else {
             let scope = emitResolveScope(nil, currentFunctionVariable, in: &context)
-            if let scope { registers.retainUse(scope) }
-            defer { if let scope { registers.releaseUse(scope) } }
+            if let scope { scratch.registers.retainUse(scope) }
+            defer { if let scope { scratch.registers.releaseUse(scope) } }
             currentValue = emitGetFromScope(
                 newTemporary(in: &context),
                 scope: scope,
@@ -322,8 +322,8 @@ extension BytecodeGenerator {
                 in: &context
             )
         }
-        registers.retainUse(currentValue)
-        defer { registers.releaseUse(currentValue) }
+        scratch.registers.retainUse(currentValue)
+        defer { scratch.registers.releaseUse(currentValue) }
 
         switch codeType {
         case JSC.FunctionCode:
@@ -359,8 +359,8 @@ extension BytecodeGenerator {
             )
         case JSC.GlobalCode, JSC.EvalCode:
             let scopeId = emitResolveScopeForHoistingFuncDeclInEval(newTemporary(in: &context), functionName, in: &context)
-            registers.retainUse(scopeId)
-            defer { registers.releaseUse(scopeId) }
+            scratch.registers.retainUse(scopeId)
+            defer { scratch.registers.releaseUse(scopeId) }
             let isNotVarScopeLabel = newLabel()
             defer { sink.labels.releaseUse(isNotVarScopeLabel) }
             emitJumpIfTrue(emitIsUndefined(newTemporary(in: &context), scopeId, in: &context), isNotVarScopeLabel, in: &context)
@@ -412,12 +412,12 @@ extension BytecodeGenerator {
     func labelScopeDepthToLexicalScopeIndex(_ targetLabelScopeDepth: Int32) -> Int32 {
         assert(Int32(labelScopeDepth) - targetLabelScopeDepth >= 0)
         let scopeDelta = Int(Int32(labelScopeDepth) - targetLabelScopeDepth)
-        assert(scopeDelta <= controlFlowScopeStack.count)
+        assert(scopeDelta <= scratch.controlFlowScopeStack.count)
         if scopeDelta == 0 {
             return Self.currentLexicalScopeIndex
         }
 
-        return controlFlowScopeStack[Int(targetLabelScopeDepth)].lexicalScopeIndex
+        return scratch.controlFlowScopeStack[Int(targetLabelScopeDepth)].lexicalScopeIndex
     }
 
     mutating func emitPushCatchScope(_ environment: VariableEnvironmentHandle, _ scopeType: ScopeType, in context: inout GeneratorContext) {
@@ -431,7 +431,7 @@ extension BytecodeGenerator {
     mutating func emitPushWithScope(_ objectScope: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         pushLocalControlFlowScope()
         let newScope = newBlockScopeVariable(in: &context)
-        registers.retainUse(newScope)
+        scratch.registers.retainUse(newScope)
 
         OpPushWithScope.emit(
             into: &sink,
@@ -453,7 +453,7 @@ extension BytecodeGenerator {
         popLocalControlFlowScope()
         let stackEntry = lexicalScopeStack.removeLast()
         guard let scope = stackEntry.scope else { preconditionFailure("a with scope has a register") }
-        registers.releaseUse(scope)
+        scratch.registers.releaseUse(scope)
         precondition(stackEntry.isWithScope)
     }
 
@@ -546,7 +546,7 @@ extension BytecodeGenerator {
                 continue
             }
             let transitionValue = newBlockScopeVariable(in: &context)
-            registers.retainUse(transitionValue)
+            scratch.registers.retainUse(transitionValue)
             _ = emitGetFromScope(
                 transitionValue,
                 scope: loopScope,
@@ -585,20 +585,20 @@ extension BytecodeGenerator {
                 .NotInitialization,
                 in: &context
             )
-            registers.releaseUse(transitionValue)
+            scratch.registers.releaseUse(transitionValue)
         }
     }
 
     mutating func pushLocalControlFlowScope() {
-        controlFlowScopeStack.append(.label(lexicalScopeIndex: currentLexicalScopeIndex))
+        scratch.controlFlowScopeStack.append(.label(lexicalScopeIndex: currentLexicalScopeIndex))
         localScopeDepthValue += 1
         localScopeCount += 1
     }
 
     mutating func popLocalControlFlowScope() {
-        assert(!controlFlowScopeStack.isEmpty)
-        assert(!controlFlowScopeStack[controlFlowScopeStack.count - 1].isFinallyScope)
-        controlFlowScopeStack.removeLast()
+        assert(!scratch.controlFlowScopeStack.isEmpty)
+        assert(!scratch.controlFlowScopeStack[scratch.controlFlowScopeStack.count - 1].isFinallyScope)
+        scratch.controlFlowScopeStack.removeLast()
         localScopeDepthValue -= 1
     }
 
@@ -637,23 +637,23 @@ extension BytecodeGenerator {
 
     mutating func emitLoadPrivateName(_ variable: Variable, in context: inout GeneratorContext) -> RegisterID {
         let identifierKey = key(of: variable.ident, in: &context)
-        if let index = loadedPrivateNames.firstIndex(of: identifierKey) {
-            return privateNameRegisters[index]
+        if let index = scratch.loadedPrivateNames.firstIndex(of: identifierKey) {
+            return scratch.privateNameRegisters[index]
         }
 
         guard let scope = emitResolveScope(nil, variable, in: &context) else {
             // Private names are always captured.
             preconditionFailure("a private name resolves to a scope")
         }
-        registers.retainUse(scope)
-        defer { registers.releaseUse(scope) }
-        if loadedPrivateNames.count == privateNameRegisters.count {
+        scratch.registers.retainUse(scope)
+        defer { scratch.registers.releaseUse(scope) }
+        if scratch.loadedPrivateNames.count == scratch.privateNameRegisters.count {
             return emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
         }
 
-        loadedPrivateNames.append(identifierKey)
+        scratch.loadedPrivateNames.append(identifierKey)
         return emitGetFromScope(
-            privateNameRegisters[loadedPrivateNames.count - 1],
+            scratch.privateNameRegisters[scratch.loadedPrivateNames.count - 1],
             scope: scope,
             variable,
             JSC.DoNotThrowIfNotFound,
@@ -722,7 +722,7 @@ extension BytecodeGenerator {
             let scope: RegisterID
             if scopeRegisterType == .block {
                 scope = newBlockScopeVariable(in: &context)
-                registers.retainUse(scope)
+                scratch.registers.retainUse(scope)
             } else {
                 scope = addVar(in: &context)
             }
@@ -812,8 +812,8 @@ extension BytecodeGenerator {
         let symbolTable = stackEntry.symbolTable
         let scope = stackEntry.scope
         let temp = newTemporary(in: &context)
-        registers.retainUse(temp)
-        defer { registers.releaseUse(temp) }
+        scratch.registers.retainUse(temp)
+        defer { scratch.registers.releaseUse(temp) }
         let symbolTableIndex = constantSymbolTable?.virtualRegister.offset() ?? 0
         for function in arena.functionStack(functionStack) {
             let name = context.functionMetadataName(function.index)
@@ -861,14 +861,14 @@ extension BytecodeGenerator {
             assert(!symbolTableEntry.isNull())
             let offset = symbolTableEntry.varOffset()
             assert(offset.isStack())
-            registers.releaseUse(register(for: offset.stackOffset()))
+            scratch.registers.releaseUse(register(for: offset.stackOffset()))
         }
 
         if hasCapturedVariables {
             guard let scope = stackEntry.scope else { preconditionFailure("a captured scope has a register") }
             _ = emitGetParentScope(requiredScopeRegister, scope, in: &context)
             popLocalControlFlowScope()
-            registers.releaseUse(scope)
+            scratch.registers.releaseUse(scope)
         }
 
         tdzStack.removeLast()
@@ -962,7 +962,7 @@ extension BytecodeGenerator {
                 let local: RegisterID
                 if scopeRegisterType == .block {
                     local = newBlockScopeVariable(in: &context)
-                    registers.retainUse(local)
+                    scratch.registers.retainUse(local)
                 } else {
                     local = addVar(in: &context)
                 }
@@ -1103,7 +1103,7 @@ extension BytecodeGenerator {
     private mutating func allocateScope(in context: inout GeneratorContext) {
         let scope = addVar(in: &context)
         scopeRegister = scope
-        registers.retainUse(scope)
+        scratch.registers.retainUse(scope)
         context.setScopeRegister(scope.virtualRegister)
     }
 
@@ -1124,7 +1124,7 @@ extension BytecodeGenerator {
         let index = Int(nextConstantOffset)
         _ = addConstantIndex(in: &context)
         _ = context.addSymbolTableConstant(table)
-        return registers.constant(index, JSC.VirtualRegister(FirstConstantRegisterIndex + Int32(index)))
+        return scratch.registers.constant(index, JSC.VirtualRegister(FirstConstantRegisterIndex + Int32(index)))
     }
 
     private var requiredScopeRegister: RegisterID {
@@ -1534,7 +1534,7 @@ extension BytecodeGenerator {
         // Need to know what our functions are called. Parameters have some goofy behaviors when it
         // comes to functions of the same name.
         for function in arena.functionStack(scopeNode.functionStack) {
-            functions.insert(key(of: context.functionMetadataName(function.index), in: &context))
+            scratch.functions.insert(key(of: context.functionMetadataName(function.index), in: &context))
         }
 
         if needsArguments {
@@ -1545,7 +1545,7 @@ extension BytecodeGenerator {
             // DirectArguments.
             let arguments = addVar(in: &context)
             argumentsRegister = arguments
-            registers.retainUse(arguments)
+            scratch.registers.retainUse(arguments)
         }
 
         if needsArguments && !ecmaMode.isStrict() && isSimpleParameterList {
@@ -1907,7 +1907,7 @@ extension BytecodeGenerator {
             // The C++'s info holds a RefPtr to the register for the generator's lifetime, so no later temporary
             // reuses it.
             let thrownValue = newTemporary(in: &context)
-            registers.retainUse(thrownValue)
+            scratch.registers.retainUse(thrownValue)
             asyncFuncParametersTryCatchInfo = AsyncFuncParametersTryCatchInfo(
                 catchStartLabel: catchStartLabel,
                 thrownValue: thrownValue
@@ -1988,8 +1988,8 @@ extension BytecodeGenerator {
             // Held for the whole code block, as C++'s Vector<RefPtr<RegisterID>> holds them: unreferenced, the
             // register is reclaimed and a temporary (a field's value) overwrites the loaded private name.
             let privateNameRegister = newBlockScopeVariable(in: &context)
-            registers.retainUse(privateNameRegister)
-            privateNameRegisters.append(privateNameRegister)
+            scratch.registers.retainUse(privateNameRegister)
+            scratch.privateNameRegisters.append(privateNameRegister)
         }
 
         let shouldInitializeBlockScopedFunctions = false // We generate top-level function declarations in ::generate().
@@ -2032,7 +2032,7 @@ extension BytecodeGenerator {
         allocateScope(in: &context)
         let topLevelScope = addVar(in: &context)
         topLevelScopeRegister = topLevelScope
-        registers.retainUse(topLevelScope)
+        scratch.registers.retainUse(topLevelScope)
         move(topLevelScope, requiredScopeRegister, in: &context)
 
         for function in arena.functionStack(scopeNode.functionStack) {
@@ -2139,7 +2139,7 @@ extension BytecodeGenerator {
         allocateScope(in: &context)
         let topLevelScope = addVar(in: &context)
         topLevelScopeRegister = topLevelScope
-        registers.retainUse(topLevelScope)
+        scratch.registers.retainUse(topLevelScope)
         move(topLevelScope, requiredScopeRegister, in: &context)
 
         // Allocate space for "this" + async module arguments.
@@ -2335,16 +2335,16 @@ extension BytecodeGenerator {
             }
 
             let temp = newTemporary(in: &context)
-            registers.retainUse(temp)
+            scratch.registers.retainUse(temp)
             for index in 0..<Int(parameters.count) {
                 let parameter = arena.parameter(at: index, of: parameters)
                 if arena[parameter.pattern].isRestParameter {
                     continue
                 }
-                if index + 1 < registers.argumentCount {
+                if index + 1 < scratch.registers.argumentCount {
                     move(
                         temp,
-                        registers.argument(index + 1, JSC.virtualRegisterForArgumentIncludingThis(Int32(index + 1), 0)),
+                        scratch.registers.argument(index + 1, JSC.virtualRegisterForArgumentIncludingThis(Int32(index + 1), 0)),
                         in: &context
                     )
                 } else {
@@ -2382,7 +2382,7 @@ extension BytecodeGenerator {
                     let variable = variable(identifier, in: &context)
                     let scope = emitResolveScope(nil, variable, in: &context)
                     let value = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
-                    registers.retainUse(value)
+                    scratch.registers.retainUse(value)
                     valuesToMoveIntoVars.append((identifier, value))
                 }
             }
@@ -2398,7 +2398,7 @@ extension BytecodeGenerator {
                 hasCapturedVariables: hasCapturedVariables,
                 in: &context
             )
-            registers.releaseUse(temp)
+            scratch.registers.releaseUse(temp)
         }
 
         // This completes step 28 of section 9.2.12.
@@ -2409,16 +2409,16 @@ extension BytecodeGenerator {
             emitPutToScope(scope, variable, value: value, JSC.DoNotThrowIfNotFound, .NotInitialization, in: &context)
         }
         for (_, value) in valuesToMoveIntoVars {
-            registers.releaseUse(value)
+            scratch.registers.releaseUse(value)
         }
     }
 
     // The parameter registers follow the code block's parameter count, which only these set until the constructor
     // sets the module's.
     mutating func initializeNextParameter(in context: inout GeneratorContext) -> RegisterID {
-        let virtualRegister = JSC.virtualRegisterForArgumentIncludingThis(Int32(registers.argumentCount), 0)
-        let parameter = registers.newArgument(virtualRegister)
-        context.setNumParameters(UInt32(registers.argumentCount))
+        let virtualRegister = JSC.virtualRegisterForArgumentIncludingThis(Int32(scratch.registers.argumentCount), 0)
+        let parameter = scratch.registers.newArgument(virtualRegister)
+        context.setNumParameters(UInt32(scratch.registers.argumentCount))
         return parameter
     }
 
@@ -2451,7 +2451,7 @@ extension BytecodeGenerator {
     func visibleNameForParameter(_ pattern: PatternID, in context: inout GeneratorContext) -> JSC.Identifier? {
         guard case .binding(let binding) = arena[pattern].kind else { return nil }
         let ident = identifier(binding.boundProperty, in: &context)
-        if functions.contains(key(of: ident, in: &context)) {
+        if scratch.functions.contains(key(of: ident, in: &context)) {
             return nil
         }
         return ident
@@ -2464,7 +2464,7 @@ extension BytecodeGenerator {
 
     private var generatorArgumentRegister: RegisterID {
         let index = Int(JSC.JSGenGeneratorArgument.Generator.rawValue)
-        return registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
+        return scratch.registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
     }
 
     func getParameterNames(in context: inout GeneratorContext) -> [JSC.Identifier] {

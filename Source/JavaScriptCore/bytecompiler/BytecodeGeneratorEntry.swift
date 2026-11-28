@@ -155,7 +155,7 @@ extension BytecodeGenerator {
             emitAsyncFuncParametersCatch(info, in: &context)
         }
 
-        staticPropertyAnalyzer.kill(sink: &sink, context: &context)
+        scratch.staticPropertyAnalyzer.kill(sink: &sink, context: &context)
 
         addExceptionHandlers(in: &context)
 
@@ -194,7 +194,7 @@ extension BytecodeGenerator {
         var topLevelScope: RegisterID?
         defer {
             if let topLevelScope {
-                registers.releaseUse(topLevelScope)
+                scratch.registers.releaseUse(topLevelScope)
             }
         }
         for function in functionsToInitialize {
@@ -206,15 +206,15 @@ extension BytecodeGenerator {
                     _ = emitNewFunction(local, metadata, in: &context)
                 } else {
                     let temp = newTemporary(in: &context)
-                    registers.retainUse(temp)
-                    defer { registers.releaseUse(temp) }
+                    scratch.registers.retainUse(temp)
+                    defer { scratch.registers.releaseUse(temp) }
                     _ = emitNewFunction(temp, metadata, in: &context)
                     _ = initializeVariable(variable, value: temp, in: &context)
                 }
             case .topLevelFunctionVariable:
                 let temp = newTemporary(in: &context)
-                registers.retainUse(temp)
-                defer { registers.releaseUse(temp) }
+                scratch.registers.retainUse(temp)
+                defer { scratch.registers.releaseUse(temp) }
                 _ = emitNewFunction(temp, metadata, in: &context)
                 let identifier = context.functionMetadataName(metadata.index)
                 if topLevelScope == nil {
@@ -241,11 +241,11 @@ extension BytecodeGenerator {
                     guard let topLevelObjectScope = resolvedScope else {
                         preconditionFailure("a top level function resolves to the global scope")
                     }
-                    registers.retainUse(topLevelObjectScope)
-                    defer { registers.releaseUse(topLevelObjectScope) }
+                    scratch.registers.retainUse(topLevelObjectScope)
+                    defer { scratch.registers.releaseUse(topLevelObjectScope) }
 
                     let scope = newBlockScopeVariable(in: &context)
-                    registers.retainUse(scope)
+                    scratch.registers.retainUse(scope)
                     topLevelScope = scope
                     move(scope, topLevelObjectScope, in: &context)
                 }
@@ -318,8 +318,8 @@ extension BytecodeGenerator {
                 .rejectPromiseWithFirstResolvingFunctionCallCheck,
                 in: &context
             )
-            registers.retainUse(rejectPromise)
-            defer { registers.releaseUse(rejectPromise) }
+            scratch.registers.retainUse(rejectPromise)
+            defer { scratch.registers.releaseUse(rejectPromise) }
             var args = CallArguments(&self, nil, additionalArguments: 2, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), promiseRegister, in: &context)
@@ -340,14 +340,14 @@ extension BytecodeGenerator {
         } else {
             // If we are not creating a promise yet, we can just do `return @newRejectedPromise(thrownValue)`.
             let newRejectedPromise = moveLinkTimeConstant(nil, .newRejectedPromise, in: &context)
-            registers.retainUse(newRejectedPromise)
-            defer { registers.releaseUse(newRejectedPromise) }
+            scratch.registers.retainUse(newRejectedPromise)
+            defer { scratch.registers.releaseUse(newRejectedPromise) }
             var args = CallArguments(&self, nil, additionalArguments: 1, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), thrownValue, in: &context)
             let result = newTemporary(in: &context)
-            registers.retainUse(result)
-            defer { registers.releaseUse(result) }
+            scratch.registers.retainUse(result)
+            defer { scratch.registers.releaseUse(result) }
             _ = emitCall(
                 result,
                 newRejectedPromise,
@@ -366,7 +366,7 @@ extension BytecodeGenerator {
 
     // The try ranges as the code block's exception handlers (m_tryRanges), skipping the empty ones.
     private mutating func addExceptionHandlers(in context: inout GeneratorContext) {
-        for range in tryRanges {
+        for range in scratch.tryRanges {
             let start = sink.labels.location(of: range.start)
             let end = sink.labels.location(of: range.end)
 

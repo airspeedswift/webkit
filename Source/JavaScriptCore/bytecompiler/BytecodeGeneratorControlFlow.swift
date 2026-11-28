@@ -55,9 +55,9 @@ extension BytecodeGenerator {
     // The FinallyContext constructor: the context is the generator's until releaseFinallyContext(_:).
     mutating func newFinallyContext(finallyLabel: Label, in context: inout GeneratorContext) -> FinallyContextID {
         let completionTypeRegister = newTemporary(in: &context)
-        registers.retainUse(completionTypeRegister)
+        scratch.registers.retainUse(completionTypeRegister)
         let completionValueRegister = newTemporary(in: &context)
-        registers.retainUse(completionValueRegister)
+        scratch.registers.retainUse(completionValueRegister)
         let finallyContext = FinallyContext(
             outerContext: currentFinallyContext,
             finallyLabel: finallyLabel,
@@ -74,44 +74,44 @@ extension BytecodeGenerator {
     mutating func releaseFinallyContext(_ finallyContext: FinallyContextID) {
         precondition(finallyContext.index == finallyContexts.count - 1)
         let released = finallyContexts.removeLast()
-        registers.releaseUse(released.completionValueRegister)
-        registers.releaseUse(released.completionTypeRegister)
+        scratch.registers.releaseUse(released.completionValueRegister)
+        scratch.registers.releaseUse(released.completionTypeRegister)
         for jump in released.jumps {
             sink.labels.releaseUse(jump.targetLabel)
         }
     }
 
     mutating func pushFinallyControlFlowScope(_ finallyContext: FinallyContextID) {
-        controlFlowScopeStack.append(.finally(lexicalScopeIndex: currentLexicalScopeIndex, finallyContext))
+        scratch.controlFlowScopeStack.append(.finally(lexicalScopeIndex: currentLexicalScopeIndex, finallyContext))
 
         finallyDepth += 1
         currentFinallyContext = finallyContext
     }
 
     mutating func popFinallyControlFlowScope() {
-        assert(controlFlowScopeStack.last?.isFinallyScope == true)
+        assert(scratch.controlFlowScopeStack.last?.isFinallyScope == true)
         assert(finallyDepth > 0)
         guard let current = currentFinallyContext else { preconditionFailure("no finally context") }
         currentFinallyContext = finallyContexts[current.index].outerContext
         finallyDepth -= 1
-        controlFlowScopeStack.removeLast()
+        scratch.controlFlowScopeStack.removeLast()
     }
 
     mutating func emitJumpViaFinallyIfNeeded(targetLabelScopeDepth: Int32, _ jumpTarget: Label, in context: inout GeneratorContext) -> Bool
     {
         assert(Int32(labelScopeDepth) - targetLabelScopeDepth >= 0)
         var numberOfScopesToCheckForFinally = labelScopeDepth - Int(targetLabelScopeDepth)
-        assert(numberOfScopesToCheckForFinally <= controlFlowScopeStack.count)
+        assert(numberOfScopesToCheckForFinally <= scratch.controlFlowScopeStack.count)
         if numberOfScopesToCheckForFinally == 0 {
             return false
         }
 
         var innermostFinallyContext: FinallyContextID?
         var outermostFinallyContext: FinallyContextID?
-        var scopeIndex = controlFlowScopeStack.count - 1
+        var scopeIndex = scratch.controlFlowScopeStack.count - 1
         while numberOfScopesToCheckForFinally > 0 {
             numberOfScopesToCheckForFinally -= 1
-            let scope = controlFlowScopeStack[scopeIndex]
+            let scope = scratch.controlFlowScopeStack[scopeIndex]
             scopeIndex -= 1
             if case .finally(_, let finallyContext) = scope {
                 if innermostFinallyContext == nil {
@@ -140,7 +140,7 @@ extension BytecodeGenerator {
 
     mutating func emitReturnViaFinallyIfNeeded(_ returnRegister: RegisterID, in context: inout GeneratorContext) -> Bool {
         var innermostFinallyContext: FinallyContextID?
-        for scope in controlFlowScopeStack.reversed() {
+        for scope in scratch.controlFlowScopeStack.reversed() {
             if case .finally(_, let finallyContext) = scope {
                 if innermostFinallyContext == nil {
                     innermostFinallyContext = finallyContext
@@ -370,7 +370,7 @@ extension BytecodeGenerator {
 
         // The range takes over the context's reference to its start.
         sink.labels.retainUse(end)
-        tryRanges.append(TryRange(start: tryContext.start, end: end, tryData: tryContext.tryData))
+        scratch.tryRanges.append(TryRange(start: tryContext.start, end: end, tryData: tryContext.tryData))
     }
 
     mutating func emitOutOfLineCatchHandler(
@@ -448,8 +448,8 @@ extension BytecodeGenerator {
 
     mutating func emitThrowStaticError(_ errorType: JSC.ErrorTypeWithExtension, _ raw: RegisterID, in context: inout GeneratorContext) {
         let message = newTemporary(in: &context)
-        registers.retainUse(message)
-        defer { registers.releaseUse(message) }
+        scratch.registers.retainUse(message)
+        defer { scratch.registers.releaseUse(message) }
         emitToString(message, raw, in: &context)
         OpThrowStaticError.emit(into: &sink, context: &context, message: message.virtualRegister, errorType: errorType)
     }
@@ -553,8 +553,8 @@ extension BytecodeGenerator {
                 emitLabel(catchInFinallyLabel, in: &context)
 
                 let exceptionRegister = newTemporary(in: &context)
-                registers.retainUse(exceptionRegister)
-                defer { registers.releaseUse(exceptionRegister) }
+                scratch.registers.retainUse(exceptionRegister)
+                defer { scratch.registers.releaseUse(exceptionRegister) }
                 emitOutOfLineCatchHandler(
                     thrownValueRegister: exceptionRegister,
                     completionTypeRegister: nil,
@@ -595,8 +595,8 @@ extension BytecodeGenerator {
             isAsync ? .getAsyncDisposeMethod : .getDisposeMethod,
             in: &context
         )
-        registers.retainUse(getDisposeMethodFunc)
-        defer { registers.releaseUse(getDisposeMethodFunc) }
+        scratch.registers.retainUse(getDisposeMethodFunc)
+        defer { scratch.registers.releaseUse(getDisposeMethodFunc) }
         var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         defer { arguments.release(in: &self) }
         emitLoad(arguments.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
@@ -632,15 +632,15 @@ extension BytecodeGenerator {
         let scopeIndex = usingScopeStack.count - 1
         for _ in 0..<usingCount {
             let valueCopy = newTemporary(in: &context)
-            registers.retainUse(valueCopy)
+            scratch.registers.retainUse(valueCopy)
             let method = newTemporary(in: &context)
-            registers.retainUse(method)
+            scratch.registers.retainUse(method)
             var reached: RegisterID?
             emitLoad(valueCopy, GeneratorContext.encodedUndefined(), in: &context)
             emitLoad(method, GeneratorContext.encodedUndefined(), in: &context)
             if hasAwaitUsing {
                 let register = newTemporary(in: &context)
-                registers.retainUse(register)
+                scratch.registers.retainUse(register)
                 reached = register
                 emitLoad(register, false, in: &context)
             }
@@ -648,8 +648,8 @@ extension BytecodeGenerator {
         }
 
         let thrownValue = newTemporary(in: &context)
-        registers.retainUse(thrownValue)
-        defer { registers.releaseUse(thrownValue) }
+        scratch.registers.retainUse(thrownValue)
+        defer { scratch.registers.releaseUse(thrownValue) }
         emitLoad(thrownValue, GeneratorContext.encodedUndefined(), in: &context)
 
         let finallyLabel = newLabel()
@@ -680,14 +680,14 @@ extension BytecodeGenerator {
         )
 
         let pendingError = newTemporary(in: &context)
-        registers.retainUse(pendingError)
-        defer { registers.releaseUse(pendingError) }
+        scratch.registers.retainUse(pendingError)
+        defer { scratch.registers.releaseUse(pendingError) }
         let hasError = newTemporary(in: &context)
-        registers.retainUse(hasError)
-        defer { registers.releaseUse(hasError) }
+        scratch.registers.retainUse(hasError)
+        defer { scratch.registers.releaseUse(hasError) }
         let disposeThrew = newTemporary(in: &context)
-        registers.retainUse(disposeThrew)
-        defer { registers.releaseUse(disposeThrew) }
+        scratch.registers.retainUse(disposeThrew)
+        defer { scratch.registers.releaseUse(disposeThrew) }
         emitLoad(pendingError, GeneratorContext.encodedUndefined(), in: &context)
         emitLoad(hasError, false, in: &context)
         emitLoad(disposeThrew, false, in: &context)
@@ -709,30 +709,30 @@ extension BytecodeGenerator {
         var awaitState: (needsAwait: RegisterID, hasAwaited: RegisterID)?
         if hasAwaitUsing {
             let needsAwait = newTemporary(in: &context)
-            registers.retainUse(needsAwait)
+            scratch.registers.retainUse(needsAwait)
             let hasAwaited = newTemporary(in: &context)
-            registers.retainUse(hasAwaited)
+            scratch.registers.retainUse(hasAwaited)
             awaitState = (needsAwait, hasAwaited)
             emitLoad(needsAwait, false, in: &context)
             emitLoad(hasAwaited, false, in: &context)
         }
         defer {
             if let awaitState {
-                registers.releaseUse(awaitState.hasAwaited)
-                registers.releaseUse(awaitState.needsAwait)
+                scratch.registers.releaseUse(awaitState.hasAwaited)
+                scratch.registers.releaseUse(awaitState.needsAwait)
             }
         }
 
         // Shared temporaries for the catch handler (one pair is enough across all slots).
         let caughtException = newTemporary(in: &context)
-        registers.retainUse(caughtException)
-        defer { registers.releaseUse(caughtException) }
+        scratch.registers.retainUse(caughtException)
+        defer { scratch.registers.releaseUse(caughtException) }
         let caughtValue = newTemporary(in: &context)
-        registers.retainUse(caughtValue)
-        defer { registers.releaseUse(caughtValue) }
+        scratch.registers.retainUse(caughtValue)
+        defer { scratch.registers.releaseUse(caughtValue) }
         let suppressedErrorConstructor = newTemporary(in: &context)
-        registers.retainUse(suppressedErrorConstructor)
-        defer { registers.releaseUse(suppressedErrorConstructor) }
+        scratch.registers.retainUse(suppressedErrorConstructor)
+        defer { scratch.registers.releaseUse(suppressedErrorConstructor) }
 
         func emitSuppressedErrorCatch(_ trySlotData: TryDataID, _ catchLabel: Label) {
             emitLabel(catchLabel, in: &context)
@@ -777,8 +777,8 @@ extension BytecodeGenerator {
 
         func emitAwaitUndefined() {
             let undefined = newTemporary(in: &context)
-            registers.retainUse(undefined)
-            defer { registers.releaseUse(undefined) }
+            scratch.registers.retainUse(undefined)
+            defer { scratch.registers.releaseUse(undefined) }
             emitLoad(undefined, GeneratorContext.encodedUndefined(), in: &context)
             _ = emitAwait(undefined, undefined, divot, in: &context)
         }
@@ -825,8 +825,8 @@ extension BytecodeGenerator {
                 let trySlotData = pushTry(start: trySlotStart, handlerLabel: catchLabel, .SynthesizedCatch)
 
                 let result = newTemporary(in: &context)
-                registers.retainUse(result)
-                defer { registers.releaseUse(result) }
+                scratch.registers.retainUse(result)
+                defer { scratch.registers.releaseUse(result) }
                 var disposeArguments = CallArguments(&self, nil, in: &context)
                 defer { disposeArguments.release(in: &self) }
                 move(disposeArguments.thisRegister, slot.value, in: &context)
@@ -931,10 +931,10 @@ extension BytecodeGenerator {
         popFinallyControlFlowScope()
         for slot in usingScopeStack.removeLast().slots {
             if let reached = slot.reached {
-                registers.releaseUse(reached)
+                scratch.registers.releaseUse(reached)
             }
-            registers.releaseUse(slot.method)
-            registers.releaseUse(slot.value)
+            scratch.registers.releaseUse(slot.method)
+            scratch.registers.releaseUse(slot.value)
         }
     }
 
@@ -977,7 +977,7 @@ extension BytecodeGenerator {
     // Whether `condition` is the result of the last instruction, a temporary nothing else holds, so that the last
     // instruction can be rewound and fused into a jump.
     private mutating func canFuseLastInstruction(writing dst: Int32, into condition: RegisterID) -> Bool {
-        condition.index == dst && registers.isTemporary(condition) && registers.refCount(of: condition) == 0
+        condition.index == dst && scratch.registers.isTemporary(condition) && scratch.registers.refCount(of: condition) == 0
     }
 
     private mutating func lastCompareOperands(
@@ -1292,16 +1292,16 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     mutating func pushOptionalChainTarget() {
-        optionalChainTargetStack.append(newLabel())
+        scratch.optionalChainTargetStack.append(newLabel())
     }
 
     mutating func pushOptionalChainTarget(_ target: Label) {
         sink.labels.retainUse(target)
-        optionalChainTargetStack.append(target)
+        scratch.optionalChainTargetStack.append(target)
     }
 
     mutating func popOptionalChainTarget(in context: inout GeneratorContext) {
-        guard let target = optionalChainTargetStack.popLast() else { preconditionFailure("no optional chain target") }
+        guard let target = scratch.optionalChainTargetStack.popLast() else { preconditionFailure("no optional chain target") }
         defer { sink.labels.releaseUse(target) }
         emitLabel(target, in: &context)
     }
@@ -1320,12 +1320,12 @@ extension BytecodeGenerator {
     }
 
     mutating func discardOptionalChainTarget() {
-        guard let target = optionalChainTargetStack.popLast() else { preconditionFailure("no optional chain target") }
+        guard let target = scratch.optionalChainTargetStack.popLast() else { preconditionFailure("no optional chain target") }
         sink.labels.releaseUse(target)
     }
 
     mutating func emitOptionalCheck(_ src: RegisterID, in context: inout GeneratorContext) {
-        guard let target = optionalChainTargetStack.last else { preconditionFailure("no optional chain target") }
+        guard let target = scratch.optionalChainTargetStack.last else { preconditionFailure("no optional chain target") }
         emitJumpIfTrue(emitIsUndefinedOrNull(newTemporary(in: &context), src, in: &context), target, in: &context)
     }
 }
@@ -1499,7 +1499,7 @@ extension BytecodeGenerator {
     ) {
         let bodyBytecodeStartOffset = UInt32(instructionCount(in: &context))
         for register in [local, propertyName, propertyOffset, enumerator, mode] {
-            registers.retainUse(register)
+            scratch.registers.retainUse(register)
         }
         forInContextStack.append(
             ForInContext(
@@ -1522,7 +1522,7 @@ extension BytecodeGenerator {
         for register in [
             forInContext.mode, forInContext.enumerator, forInContext.propertyOffset, forInContext.propertyName, forInContext.local,
         ] {
-            registers.releaseUse(register)
+            scratch.registers.releaseUse(register)
         }
     }
 
@@ -1539,14 +1539,14 @@ extension BytecodeGenerator {
         (0..<callFrameHeaderSizeInRegisters)
             .map { _ in
                 let register = newTemporary(in: &context)
-                registers.retainUse(register)
+                scratch.registers.retainUse(register)
                 return register
             }
     }
 
     private mutating func releaseCallFrame(_ callFrame: [RegisterID]) {
         for register in callFrame {
-            registers.releaseUse(register)
+            scratch.registers.releaseUse(register)
         }
     }
 
@@ -1597,7 +1597,7 @@ extension BytecodeGenerator {
         }
 
         emitExpressionInfo(divot: node.divot, divotStart: node.divotStart, divotEnd: node.divotEnd, in: &context)
-        assert(registers.isTemporary(iterable) && registers.isTemporary(nextOrIndex))
+        assert(scratch.registers.isTemporary(iterable) && scratch.registers.isTemporary(nextOrIndex))
         OpIteratorNext.emit(
             into: &sink,
             context: &context,
@@ -1648,8 +1648,8 @@ extension BytecodeGenerator {
             property: context.commonIdentifier(.IteratorSymbol),
             in: &context
         )
-        registers.retainUse(iterator)
-        defer { registers.releaseUse(iterator) }
+        scratch.registers.retainUse(iterator)
+        defer { scratch.registers.releaseUse(iterator) }
         _ = emitCallIterator(iterator, argument: argument, node, in: &context)
         return iterator
     }
@@ -1728,13 +1728,13 @@ extension BytecodeGenerator {
             property: context.commonIdentifier(.ReturnKeyword),
             in: &context
         )
-        registers.retainUse(returnMethod)
-        defer { registers.releaseUse(returnMethod) }
+        scratch.registers.retainUse(returnMethod)
+        defer { scratch.registers.releaseUse(returnMethod) }
         emitJumpIfTrue(emitIsUndefinedOrNull(newTemporary(in: &context), returnMethod, in: &context), done, in: &context)
 
         let value = newTemporary(in: &context)
-        registers.retainUse(value)
-        defer { registers.releaseUse(value) }
+        scratch.registers.retainUse(value)
+        defer { scratch.registers.releaseUse(value) }
         var returnArguments = CallArguments(&self, nil, in: &context)
         defer { returnArguments.release(in: &self) }
         move(returnArguments.thisRegister, iterator, in: &context)
@@ -1825,8 +1825,8 @@ extension BytecodeGenerator {
             property: context.commonIdentifier(.AsyncIteratorSymbol),
             in: &context
         )
-        registers.retainUse(symbolAsyncIterator)
-        defer { registers.releaseUse(symbolAsyncIterator) }
+        scratch.registers.retainUse(symbolAsyncIterator)
+        defer { scratch.registers.releaseUse(symbolAsyncIterator) }
         var arguments = CallArguments(&self, nil, in: &context)
         defer { arguments.release(in: &self) }
         move(arguments.thisRegister, subject, in: &context)
@@ -1898,7 +1898,7 @@ extension BytecodeGenerator {
             let tryContext = tryContextStack[index]
             // The range takes over the context's reference to its start.
             sink.labels.retainUse(savePoint)
-            tryRanges.append(TryRange(start: tryContext.start, end: savePoint, tryData: tryContext.tryData))
+            scratch.tryRanges.append(TryRange(start: tryContext.start, end: savePoint, tryData: tryContext.tryData))
             // Try range will be restared at the merge point.
             sink.labels.retainUse(mergePoint)
             tryContextStack[index] = TryContext(start: mergePoint, tryData: tryContext.tryData)
@@ -1952,12 +1952,12 @@ extension BytecodeGenerator {
 
         // Return.
         let returnRegister = generatorValueRegister
-        registers.retainUse(returnRegister)
+        scratch.registers.retainUse(returnRegister)
         let hasFinally = emitReturnViaFinallyIfNeeded(returnRegister, in: &context)
         if !hasFinally {
             emitReturn(returnRegister, in: &context)
         }
-        registers.releaseUse(returnRegister)
+        scratch.registers.releaseUse(returnRegister)
 
         // Throw.
         emitLabel(throwLabel, in: &context)
@@ -2006,16 +2006,16 @@ extension BytecodeGenerator {
             assert(JSC.isAsyncFunctionParseMode(parseMode) || JSC.isModuleParseMode(parseMode))
 
             let subject = newTemporary(in: &context)
-            registers.retainUse(subject)
-            defer { registers.releaseUse(subject) }
+            scratch.registers.retainUse(subject)
+            defer { scratch.registers.releaseUse(subject) }
             emitNode(subject, subjectNode, in: &context)
 
             let iterator = newTemporary(in: &context)
-            registers.retainUse(iterator)
-            defer { registers.releaseUse(iterator) }
+            scratch.registers.retainUse(iterator)
+            defer { scratch.registers.releaseUse(iterator) }
             let nextMethod = newTemporary(in: &context)
-            registers.retainUse(nextMethod)
-            defer { registers.releaseUse(nextMethod) }
+            scratch.registers.retainUse(nextMethod)
+            defer { scratch.registers.releaseUse(nextMethod) }
 
             emitGetGenericAsyncIterator(iterator, next: nextMethod, subject: subject, node, in: &context)
 
@@ -2030,11 +2030,13 @@ extension BytecodeGenerator {
 
             do {
                 let scope = newLabelScope(.loop)
-                defer { labelScopes.releaseUse(scope) }
-                guard let continueTarget = labelScopes[scope].continueTarget else { preconditionFailure("a loop has a continue target") }
+                defer { scratch.labelScopes.releaseUse(scope) }
+                guard let continueTarget = scratch.labelScopes[scope].continueTarget else {
+                    preconditionFailure("a loop has a continue target")
+                }
                 let value = newTemporary(in: &context)
-                registers.retainUse(value)
-                defer { registers.releaseUse(value) }
+                scratch.registers.retainUse(value)
+                defer { scratch.registers.releaseUse(value) }
                 emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
 
                 emitJump(continueTarget, in: &context)
@@ -2083,9 +2085,9 @@ extension BytecodeGenerator {
                     emitJump(loopStart, in: &context)
                 }
 
-                let breakLabelIsBound = labelScopes.breakTargetMayBeBound(scope, labels: sink.labels)
+                let breakLabelIsBound = scratch.labelScopes.breakTargetMayBeBound(scope, labels: sink.labels)
                 if breakLabelIsBound {
-                    emitLabel(labelScopes[scope].breakTarget, in: &context)
+                    emitLabel(scratch.labelScopes[scope].breakTarget, in: &context)
                 }
                 popFinallyControlFlowScope()
                 if breakLabelIsBound {
@@ -2098,16 +2100,16 @@ extension BytecodeGenerator {
         }
 
         let iterable = newTemporary(in: &context)
-        registers.retainUse(iterable)
-        defer { registers.releaseUse(iterable) }
+        scratch.registers.retainUse(iterable)
+        defer { scratch.registers.releaseUse(iterable) }
         emitNode(iterable, subjectNode, in: &context)
 
         let nextOrIndex = newTemporary(in: &context)
-        registers.retainUse(nextOrIndex)
-        defer { registers.releaseUse(nextOrIndex) }
+        scratch.registers.retainUse(nextOrIndex)
+        defer { scratch.registers.releaseUse(nextOrIndex) }
         let iterator = newTemporary(in: &context)
-        registers.retainUse(iterator)
-        defer { registers.releaseUse(iterator) }
+        scratch.registers.retainUse(iterator)
+        defer { scratch.registers.releaseUse(iterator) }
         do {
             emitExpressionInfo(divot: node.divot, divotStart: node.divotStart, divotEnd: node.divotEnd, in: &context)
             let iteratorSymbol = emitGetById(
@@ -2116,8 +2118,8 @@ extension BytecodeGenerator {
                 property: context.commonIdentifier(.IteratorSymbol),
                 in: &context
             )
-            registers.retainUse(iteratorSymbol)
-            defer { registers.releaseUse(iteratorSymbol) }
+            scratch.registers.retainUse(iteratorSymbol)
+            defer { scratch.registers.releaseUse(iteratorSymbol) }
             var arguments = CallArguments(&self, nil, in: &context)
             defer { arguments.release(in: &self) }
             move(arguments.thisRegister, iterable, in: &context)
@@ -2136,11 +2138,13 @@ extension BytecodeGenerator {
 
         do {
             let scope = newLabelScope(.loop)
-            defer { labelScopes.releaseUse(scope) }
-            guard let continueTarget = labelScopes[scope].continueTarget else { preconditionFailure("a loop has a continue target") }
+            defer { scratch.labelScopes.releaseUse(scope) }
+            guard let continueTarget = scratch.labelScopes[scope].continueTarget else {
+                preconditionFailure("a loop has a continue target")
+            }
             let value = newTemporary(in: &context)
-            registers.retainUse(value)
-            defer { registers.releaseUse(value) }
+            scratch.registers.retainUse(value)
+            defer { scratch.registers.releaseUse(value) }
             emitLoad(value, GeneratorContext.encodedUndefined(), in: &context)
 
             let loopStart = newLabel()
@@ -2160,8 +2164,8 @@ extension BytecodeGenerator {
 
             do {
                 let done = newTemporary(in: &context)
-                registers.retainUse(done)
-                defer { registers.releaseUse(done) }
+                scratch.registers.retainUse(done)
+                defer { scratch.registers.releaseUse(done) }
                 var nextArguments = CallArguments(&self, nil, in: &context)
                 defer { nextArguments.release(in: &self) }
                 move(nextArguments.thisRegister, iterator, in: &context)
@@ -2190,9 +2194,9 @@ extension BytecodeGenerator {
                 in: &context
             )
 
-            let breakLabelIsBound = labelScopes.breakTargetMayBeBound(scope, labels: sink.labels)
+            let breakLabelIsBound = scratch.labelScopes.breakTargetMayBeBound(scope, labels: sink.labels)
             if breakLabelIsBound {
-                emitLabel(labelScopes[scope].breakTarget, in: &context)
+                emitLabel(scratch.labelScopes[scope].breakTarget, in: &context)
             }
             popFinallyControlFlowScope()
             if breakLabelIsBound {
@@ -2218,31 +2222,31 @@ extension BytecodeGenerator {
         let emitAwaitInClose: EmitAwait = isAsync ? .yes : .no
 
         let value = newTemporary(in: &context)
-        registers.retainUse(value)
-        defer { registers.releaseUse(value) }
+        scratch.registers.retainUse(value)
+        defer { scratch.registers.releaseUse(value) }
         do {
             let iterator: RegisterID
             let nextMethod: RegisterID
             if isAsync {
                 iterator = newTemporary(in: &context)
-                registers.retainUse(iterator)
+                scratch.registers.retainUse(iterator)
                 nextMethod = newTemporary(in: &context)
-                registers.retainUse(nextMethod)
+                scratch.registers.retainUse(nextMethod)
                 emitGetGenericAsyncIterator(iterator, next: nextMethod, subject: argument, node, in: &context)
             } else {
                 iterator = emitGetGenericIterator(argument, node, in: &context)
-                registers.retainUse(iterator)
+                scratch.registers.retainUse(iterator)
                 nextMethod = emitGetById(
                     newTemporary(in: &context),
                     base: iterator,
                     property: context.commonIdentifier(.Next),
                     in: &context
                 )
-                registers.retainUse(nextMethod)
+                scratch.registers.retainUse(nextMethod)
             }
             defer {
-                registers.releaseUse(nextMethod)
-                registers.releaseUse(iterator)
+                scratch.registers.releaseUse(nextMethod)
+                scratch.registers.releaseUse(iterator)
             }
 
             let loopDone = newLabel()
@@ -2287,8 +2291,8 @@ extension BytecodeGenerator {
                             property: context.commonIdentifier(.ThrowKeyword),
                             in: &context
                         )
-                        registers.retainUse(throwMethod)
-                        defer { registers.releaseUse(throwMethod) }
+                        scratch.registers.retainUse(throwMethod)
+                        defer { scratch.registers.releaseUse(throwMethod) }
                         emitJumpIfFalse(
                             emitIsUndefinedOrNull(newTemporary(in: &context), throwMethod, in: &context),
                             throwMethodFound,
@@ -2333,8 +2337,8 @@ extension BytecodeGenerator {
                             property: context.commonIdentifier(.ReturnKeyword),
                             in: &context
                         )
-                        registers.retainUse(returnMethod)
-                        defer { registers.releaseUse(returnMethod) }
+                        scratch.registers.retainUse(returnMethod)
+                        defer { scratch.registers.releaseUse(returnMethod) }
                         emitJumpIfFalse(
                             emitIsUndefinedOrNull(newTemporary(in: &context), returnMethod, in: &context),
                             returnMethodFound,

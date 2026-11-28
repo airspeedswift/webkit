@@ -88,6 +88,17 @@ struct StaticPropertyAnalyzer {
     private var analysisForRegister: [Int32] = []
     private var mappedCount = 0
 
+    // Empties the analyzer for the next generator, keeping its tables' storage (GeneratorScratch).
+    mutating func removeAll() {
+        analyses.removeAll(keepingCapacity: true)
+        analysisForRegister.removeAll(keepingCapacity: true)
+        mappedCount = 0
+    }
+
+    var retainedBytes: Int {
+        analyses.capacity * MemoryLayout<Analysis>.stride + analysisForRegister.capacity * MemoryLayout<Int32>.stride
+    }
+
     // Locals (negative offsets) and arguments interleaved, so both stay dense. Constants have no analysis: their
     // slots are past the table, and only a register that is written gets one.
     @inline(always)

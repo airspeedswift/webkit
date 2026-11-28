@@ -140,6 +140,17 @@ struct LabelPool: ~Copyable {
         jumps.reserveCapacity(jumpCapacity)
     }
 
+    // Empties the pool for the next generator, keeping its storage (GeneratorScratch).
+    mutating func removeAll() {
+        entries.removeAll()
+        count = 0
+        jumps.removeAll(keepingCapacity: true)
+    }
+
+    var retainedBytes: Int {
+        entries.capacity * MemoryLayout<Entry>.stride + jumps.capacity * MemoryLayout<Jump>.stride
+    }
+
     private func checked(_ label: Label) -> Int {
         let slot = Int(label.slot)
         precondition(slot < count)
@@ -283,6 +294,13 @@ struct LabelScopeStack<Name: Equatable>: ~Copyable {
 
     var count: Int { entries.count }
 
+    // Empties the stack for the next generator, keeping its storage (GeneratorScratch).
+    mutating func removeAll() {
+        entries.removeAll()
+    }
+
+    var retainedBytes: Int { entries.capacity * MemoryLayout<Entry>.stride }
+
     subscript(scope: LabelScope) -> Entry {
         entries[Int(scope.slot)]
     }
@@ -401,3 +419,7 @@ struct LabelScopeStack<Name: Equatable>: ~Copyable {
         return nil
     }
 }
+
+// A generator's stack is kept for the next generator, which may run on another thread (GeneratorScratch).
+extension LabelScopeStack: Sendable where Name: Sendable {}
+extension LabelScopeStack.Entry: Sendable where Name: Sendable {}

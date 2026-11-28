@@ -212,14 +212,14 @@ extension BytecodeGenerator {
     @discardableResult
     fileprivate mutating func retain(_ register: RegisterID?) -> RegisterID? {
         if let register {
-            registers.retainUse(register)
+            scratch.registers.retainUse(register)
         }
         return register
     }
 
     fileprivate mutating func release(_ register: RegisterID?) {
         if let register {
-            registers.releaseUse(register)
+            scratch.registers.releaseUse(register)
         }
     }
 
@@ -386,12 +386,12 @@ extension BytecodeGenerator {
         var temporaryRegisters: [RegisterID] = []
         defer {
             for register in temporaryRegisters {
-                registers.releaseUse(register)
+                scratch.registers.releaseUse(register)
             }
         }
         func appendTemporary(_ generator: inout BytecodeGenerator, in context: inout GeneratorContext) -> RegisterID {
             let register = generator.newTemporary(in: &context)
-            generator.registers.retainUse(register)
+            generator.scratch.registers.retainUse(register)
             temporaryRegisters.append(register)
             return register
         }
@@ -668,8 +668,8 @@ extension BytecodeGenerator {
         }
 
         let arrayRegister = newArray(&self, tempDestination(dst, in: &context), array.elements, length, in: &context)
-        registers.retainUse(arrayRegister)
-        defer { registers.releaseUse(arrayRegister) }
+        scratch.registers.retainUse(arrayRegister)
+        defer { scratch.registers.releaseUse(arrayRegister) }
         var n = firstPutElement
         while let element = n {
             if arena[arena[element].value].isSpreadExpression {
@@ -698,8 +698,8 @@ extension BytecodeGenerator {
         }
 
         let index = requiredRegister(emitLoad(newTemporary(in: &context), GeneratorContext.encodedNumber(length), in: &context))
-        registers.retainUse(index)
-        defer { registers.releaseUse(index) }
+        scratch.registers.retainUse(index)
+        defer { scratch.registers.releaseUse(index) }
         let int32Operands = JSC.OperandTypes(JSC.ResultType.numberTypeIsInt32(), JSC.ResultType.numberTypeIsInt32())
         while let element = n {
             let elision = arena[element].elision
@@ -880,8 +880,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let src = newTemporary(in: &context)
-        registers.retainUse(src)
-        defer { registers.releaseUse(src) }
+        scratch.registers.retainUse(src)
+        defer { scratch.registers.releaseUse(src) }
         emitNode(src, spread.expression, in: &context)
         let copyDataProperties = retain(moveLinkTimeConstant(nil, .copyDataProperties, in: &context))
         defer { release(copyDataProperties) }
@@ -935,8 +935,8 @@ extension BytecodeGenerator {
 
     fileprivate mutating func emitSuperBaseForCallee(in context: inout GeneratorContext) -> RegisterID {
         let homeObject = emitHomeObjectForCallee(in: &context)
-        registers.retainUse(homeObject)
-        defer { registers.releaseUse(homeObject) }
+        scratch.registers.retainUse(homeObject)
+        defer { scratch.registers.releaseUse(homeObject) }
         return emitGetPrototypeOf(newTemporary(in: &context), value: homeObject, in: &context)
     }
 
@@ -961,8 +961,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let importModule = requiredRegister(moveLinkTimeConstant(nil, .importModule, in: &context))
-        registers.retainUse(importModule)
-        defer { registers.releaseUse(importModule) }
+        scratch.registers.retainUse(importModule)
+        defer { scratch.registers.releaseUse(importModule) }
         let argumentCount: UInt32 = importNode.deferred ? 3 : (importNode.option != nil ? 2 : 1)
         var arguments = CallArguments(&self, nil, additionalArguments: argumentCount, in: &context)
         emitLoadUndefined(arguments.thisRegister, in: &context)
@@ -1047,11 +1047,11 @@ extension BytecodeGenerator {
             emitGetFromScope(finalDest, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
         } else {
             let uncheckedResult = newTemporary(in: &context)
-            registers.retainUse(uncheckedResult)
+            scratch.registers.retainUse(uncheckedResult)
             emitGetFromScope(uncheckedResult, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
             emitTDZCheck(uncheckedResult, in: &context)
             move(finalDest, uncheckedResult, in: &context)
-            registers.releaseUse(uncheckedResult)
+            scratch.registers.releaseUse(uncheckedResult)
         }
         emitProfileType(finalDest, variable, startDivot: position, endDivot: position + identifierLength(name), in: &context)
         return finalDest
@@ -1074,14 +1074,14 @@ extension BytecodeGenerator {
         let exceptionData = bracket.exceptionData
         if arena[bracket.base].isSuperNode {
             let finalDest = finalDestination(dst, in: &context)
-            registers.retainUse(finalDest)
-            defer { registers.releaseUse(finalDest) }
+            scratch.registers.retainUse(finalDest)
+            defer { scratch.registers.releaseUse(finalDest) }
             let thisValue = ensureThis(in: &context)
-            registers.retainUse(thisValue)
-            defer { registers.releaseUse(thisValue) }
+            scratch.registers.retainUse(thisValue)
+            defer { scratch.registers.releaseUse(thisValue) }
             let superBase = emitSuperBaseForCallee(in: &context)
-            registers.retainUse(superBase)
-            defer { registers.releaseUse(superBase) }
+            scratch.registers.retainUse(superBase)
+            defer { scratch.registers.releaseUse(superBase) }
             if let name = nonIndexStringElement(bracket.subscript, in: &context) {
                 emitExpressionInfo(
                     divot: exceptionData.divot,
@@ -1112,8 +1112,8 @@ extension BytecodeGenerator {
         }
 
         let finalDest = finalDestination(dst, in: &context)
-        registers.retainUse(finalDest)
-        defer { registers.releaseUse(finalDest) }
+        scratch.registers.retainUse(finalDest)
+        defer { scratch.registers.releaseUse(finalDest) }
         let subscriptName = nonIndexStringElement(bracket.subscript, in: &context)
         let base: RegisterID?
         if subscriptName != nil {
@@ -1162,8 +1162,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let finalDest = finalDestination(dst, in: &context)
-        registers.retainUse(finalDest)
-        defer { registers.releaseUse(finalDest) }
+        scratch.registers.retainUse(finalDest)
+        defer { scratch.registers.releaseUse(finalDest) }
         if shouldGetArgumentsDotLengthFast(node, in: &context) {
             return emitArgumentCount(finalDest, in: &context)
         }
@@ -1195,9 +1195,9 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> (scope: RegisterID, brand: RegisterID) {
         let scope = requiredRegister(emitResolveScope(nil, variable, in: &context))
-        registers.retainUse(scope)
+        scratch.registers.retainUse(scope)
         let privateBrandSymbol = emitGetPrivateBrand(newTemporary(in: &context), scope: scope, isStatic: isStatic, in: &context)
-        registers.retainUse(privateBrandSymbol)
+        scratch.registers.retainUse(privateBrandSymbol)
         emitCheckPrivateBrand(base, brand: privateBrandSymbol, isStatic: isStatic, in: &context)
         return (scope, privateBrandSymbol)
     }
@@ -1225,8 +1225,8 @@ extension BytecodeGenerator {
                     in: &context
                 )
                 defer {
-                    registers.releaseUse(scope)
-                    registers.releaseUse(privateBrandSymbol)
+                    scratch.registers.releaseUse(scope)
+                    scratch.registers.releaseUse(privateBrandSymbol)
                 }
                 return emitGetFromScope(dst, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
             }
@@ -1240,8 +1240,8 @@ extension BytecodeGenerator {
                     in: &context
                 )
                 defer {
-                    registers.releaseUse(scope)
-                    registers.releaseUse(privateBrandSymbol)
+                    scratch.registers.releaseUse(scope)
+                    scratch.registers.releaseUse(privateBrandSymbol)
                 }
                 let getterSetterObj = emitGetFromScope(
                     newTemporary(in: &context),
@@ -1250,16 +1250,16 @@ extension BytecodeGenerator {
                     JSC.ThrowIfNotFound,
                     in: &context
                 )
-                registers.retainUse(getterSetterObj)
-                defer { registers.releaseUse(getterSetterObj) }
+                scratch.registers.retainUse(getterSetterObj)
+                defer { scratch.registers.releaseUse(getterSetterObj) }
                 let getterFunction = emitDirectGetById(
                     newTemporary(in: &context),
                     base: getterSetterObj,
                     property: context.commonIdentifier(.GetPrivateName),
                     in: &context
                 )
-                registers.retainUse(getterFunction)
-                defer { registers.releaseUse(getterFunction) }
+                scratch.registers.retainUse(getterFunction)
+                defer { scratch.registers.releaseUse(getterFunction) }
                 var arguments = CallArguments(&self, nil, in: &context)
                 move(arguments.thisRegister, base, in: &context)
                 let result = emitCall(
@@ -1287,8 +1287,8 @@ extension BytecodeGenerator {
                     in: &context
                 )
                 defer {
-                    registers.releaseUse(scope)
-                    registers.releaseUse(privateBrandSymbol)
+                    scratch.registers.releaseUse(scope)
+                    scratch.registers.releaseUse(privateBrandSymbol)
                 }
                 emitThrowTypeError(.undefinedPrivateGetter, in: &context)
                 return dst
@@ -1298,8 +1298,8 @@ extension BytecodeGenerator {
             let variable = variable(identifierName, in: &context)
             assert(variable.local == nil, "Private Field names must be stored in captured variables")
             let privateName = emitLoadPrivateName(variable, in: &context)
-            registers.retainUse(privateName)
-            defer { registers.releaseUse(privateName) }
+            scratch.registers.retainUse(privateName)
+            defer { scratch.registers.releaseUse(privateName) }
             return emitGetPrivateName(dst, base: base, property: privateName, in: &context)
         }
 
@@ -1349,8 +1349,8 @@ extension BytecodeGenerator {
                     in: &context
                 )
                 defer {
-                    registers.releaseUse(scope)
-                    registers.releaseUse(privateBrandSymbol)
+                    scratch.registers.releaseUse(scope)
+                    scratch.registers.releaseUse(privateBrandSymbol)
                 }
                 let getterSetterObj = emitGetFromScope(
                     newTemporary(in: &context),
@@ -1359,16 +1359,16 @@ extension BytecodeGenerator {
                     JSC.ThrowIfNotFound,
                     in: &context
                 )
-                registers.retainUse(getterSetterObj)
-                defer { registers.releaseUse(getterSetterObj) }
+                scratch.registers.retainUse(getterSetterObj)
+                defer { scratch.registers.releaseUse(getterSetterObj) }
                 let setterFunction = emitDirectGetById(
                     newTemporary(in: &context),
                     base: getterSetterObj,
                     property: context.commonIdentifier(.SetPrivateName),
                     in: &context
                 )
-                registers.retainUse(setterFunction)
-                defer { registers.releaseUse(setterFunction) }
+                scratch.registers.retainUse(setterFunction)
+                defer { scratch.registers.releaseUse(setterFunction) }
                 var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
                 move(arguments.thisRegister, base, in: &context)
                 move(arguments.argumentRegister(0), value, in: &context)
@@ -1396,8 +1396,8 @@ extension BytecodeGenerator {
                     in: &context
                 )
                 defer {
-                    registers.releaseUse(scope)
-                    registers.releaseUse(privateBrandSymbol)
+                    scratch.registers.releaseUse(scope)
+                    scratch.registers.releaseUse(privateBrandSymbol)
                 }
                 emitThrowTypeError(.undefinedPrivateSetter, in: &context)
                 return value
@@ -1407,8 +1407,8 @@ extension BytecodeGenerator {
             let variable = variable(identifierName, in: &context)
             assert(variable.local == nil, "Private Field names must be stored in captured variables")
             let privateName = emitLoadPrivateName(variable, in: &context)
-            registers.retainUse(privateName)
-            defer { registers.releaseUse(privateName) }
+            scratch.registers.retainUse(privateName)
+            defer { scratch.registers.releaseUse(privateName) }
             return emitPrivateFieldPut(base, property: privateName, value: value, in: &context)
         }
 
@@ -1460,8 +1460,8 @@ extension BytecodeGenerator {
         function = emitted
         defer { release(function) }
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         var callArguments = CallArguments(&self, newExpression.args, in: &context)
         let exceptionData = newExpression.exceptionData
         let result = emitConstruct(
@@ -1520,8 +1520,8 @@ extension BytecodeGenerator {
         } else {
             function = newTemporary(in: &context)
         }
-        registers.retainUse(function)
-        defer { registers.releaseUse(function) }
+        scratch.registers.retainUse(function)
+        defer { scratch.registers.releaseUse(function) }
         var callArguments = CallArguments(&self, call.args, in: &context)
         let exceptionData = call.exceptionData
         if local != nil {
@@ -1539,8 +1539,8 @@ extension BytecodeGenerator {
         }
 
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         if let spread = firstArgumentSpread(call.args) {
             let notEvalFunction = newLabel()
             defer { sink.labels.releaseUse(notEvalFunction) }
@@ -1645,11 +1645,11 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         var function = emitGetSuperFunctionForConstruct(in: &context)
-        registers.retainUse(function)
-        defer { registers.releaseUse(function) }
+        scratch.registers.retainUse(function)
+        defer { scratch.registers.releaseUse(function) }
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         let isDefaultDerivedConstructorCall = isBuiltinDefaultClassConstructor && constructorKind == .Extends
         var callArguments = CallArguments(&self, call.args, in: &context)
         assert(isConstructor || derivedContextType == .DerivedConstructorContext)
@@ -1694,8 +1694,8 @@ extension BytecodeGenerator {
         if needsClassFieldInitializer == .Yes {
             assert(isConstructor || isDerivedConstructorContext)
             let derivedConstructor = emitLoadDerivedConstructor(in: &context)
-            registers.retainUse(derivedConstructor)
-            registers.releaseUse(function)
+            scratch.registers.retainUse(derivedConstructor)
+            scratch.registers.releaseUse(function)
             function = derivedConstructor
             _ = emitInstanceFieldInitializationIfNeeded(
                 thisRegister,
@@ -1723,11 +1723,11 @@ extension BytecodeGenerator {
         if case .optionalChain(let optionalChain) = arena[call.expr].kind, arena[optionalChain.expr].isLocation {
             assert(!call.isOptionalCall)
             let function = tempDestination(dst, in: &context)
-            registers.retainUse(function)
-            defer { registers.releaseUse(function) }
+            scratch.registers.retainUse(function)
+            defer { scratch.registers.releaseUse(function) }
             let returnValue = finalDestination(dst, function, in: &context)
-            registers.retainUse(returnValue)
-            defer { registers.releaseUse(returnValue) }
+            scratch.registers.retainUse(returnValue)
+            defer { scratch.registers.releaseUse(returnValue) }
             var callArguments = CallArguments(&self, call.args, in: &context)
             emitOptionalChainCallee(optionalChain, function: function, thisRegister: callArguments.thisRegister, in: &context)
             let result = emitCallInTailPosition(
@@ -1755,8 +1755,8 @@ extension BytecodeGenerator {
         function = emitted
         defer { release(function) }
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         if call.isOptionalCall {
             emitOptionalCheck(requiredRegister(function), in: &context)
         }
@@ -1787,15 +1787,15 @@ extension BytecodeGenerator {
         // There are two possible optimizations in this implementation.
         // https://bugs.webkit.org/show_bug.cgi?id=245925
         let homeObject = emitHomeObjectForCallee(in: &context)
-        registers.retainUse(homeObject)
-        defer { registers.releaseUse(homeObject) }
+        scratch.registers.retainUse(homeObject)
+        defer { scratch.registers.releaseUse(homeObject) }
         let function = requiredRegister(emitNode(call.expr, in: &context))
-        registers.retainUse(function)
-        defer { registers.releaseUse(function) }
+        scratch.registers.retainUse(function)
+        defer { scratch.registers.releaseUse(function) }
         emitPutById(function, property: context.commonIdentifier(.HomeObjectPrivateName), value: homeObject, in: &context)
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         var callArguments = CallArguments(&self, nil, in: &context)
         move(callArguments.thisRegister, thisRegister, in: &context)
         let exceptionData = call.exceptionData
@@ -1810,8 +1810,8 @@ extension BytecodeGenerator {
             .yes,
             in: &context
         )
-        registers.retainUse(result)
-        defer { registers.releaseUse(result) }
+        scratch.registers.retainUse(result)
+        defer { scratch.registers.releaseUse(result) }
         emitProfileType(returnValue, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
         callArguments.release(in: &self)
         return result
@@ -1847,8 +1847,8 @@ extension BytecodeGenerator {
         } else {
             function = tempDestination(dst, in: &context)
         }
-        registers.retainUse(function)
-        defer { registers.releaseUse(function) }
+        scratch.registers.retainUse(function)
+        defer { scratch.registers.releaseUse(function) }
 
         var callArguments = CallArguments(&self, call.args, in: &context)
         if local != nil {
@@ -1868,8 +1868,8 @@ extension BytecodeGenerator {
         }
 
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         if call.isOptionalCall {
             emitOptionalCheck(function, in: &context)
         }
@@ -1896,11 +1896,11 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let function = tempDestination(dst, in: &context)
-        registers.retainUse(function)
-        defer { registers.releaseUse(function) }
+        scratch.registers.retainUse(function)
+        defer { scratch.registers.releaseUse(function) }
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         let baseIsSuper = arena[call.base].isSuperNode
         let subscriptName = nonIndexStringElement(call.subscript, in: &context)
 
@@ -2007,11 +2007,11 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let function = tempDestination(dst, in: &context)
-        registers.retainUse(function)
-        defer { registers.releaseUse(function) }
+        scratch.registers.retainUse(function)
+        defer { scratch.registers.releaseUse(function) }
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         var callArguments = CallArguments(&self, call.args, in: &context)
         let baseIsSuper = arena[call.base].isSuperNode
         let shouldGetArgumentsDotLengthFast = shouldGetArgumentsDotLengthFast(node, in: &context)
@@ -2036,9 +2036,9 @@ extension BytecodeGenerator {
             emitArgumentCount(function, in: &context)
         } else {
             let base = baseIsSuper ? emitSuperBaseForCallee(in: &context) : callArguments.thisRegister
-            registers.retainUse(base)
+            scratch.registers.retainUse(base)
             emitGetPropertyValue(call, at: arena[node].position, function, base: base, in: &context)
-            registers.releaseUse(base)
+            scratch.registers.releaseUse(base)
         }
         if call.isOptionalCall {
             emitOptionalCheck(function, in: &context)
@@ -2068,11 +2068,11 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let returnValue = finalDestination(dst, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         let base = requiredRegister(emitNode(call.base, in: &context))
-        registers.retainUse(base)
-        defer { registers.releaseUse(base) }
+        scratch.registers.retainUse(base)
+        defer { scratch.registers.releaseUse(base) }
 
         if arena[call.base].isOptionalChainBase {
             emitOptionalCheck(base, in: &context)
@@ -2092,7 +2092,7 @@ extension BytecodeGenerator {
             let made: RegisterID
             if generator.arena[call.base].isSuperNode {
                 let thisValue = generator.ensureThis(in: &context)
-                generator.registers.retainUse(thisValue)
+                generator.scratch.registers.retainUse(thisValue)
                 made = generator.emitGetById(
                     generator.tempDestination(dst, in: &context),
                     base: base,
@@ -2100,8 +2100,8 @@ extension BytecodeGenerator {
                     property: callPublicName,
                     in: &context
                 )
-                generator.registers.retainUse(made)
-                generator.registers.releaseUse(thisValue)
+                generator.scratch.registers.retainUse(made)
+                generator.scratch.registers.releaseUse(thisValue)
             } else {
                 made = generator.emitGetById(
                     generator.tempDestination(dst, in: &context),
@@ -2109,7 +2109,7 @@ extension BytecodeGenerator {
                     property: callPublicName,
                     in: &context
                 )
-                generator.registers.retainUse(made)
+                generator.scratch.registers.retainUse(made)
             }
             generator.release(function)
             function = made
@@ -2158,8 +2158,8 @@ extension BytecodeGenerator {
             }
             if let spread = firstArgumentSpread(call.args) {
                 let argumentsRegister = requiredRegister(emitNode(spread.expression, in: &context))
-                registers.retainUse(argumentsRegister)
-                defer { registers.releaseUse(argumentsRegister) }
+                scratch.registers.retainUse(argumentsRegister)
+                defer { scratch.registers.releaseUse(argumentsRegister) }
                 emitExpressionInfo(
                     divot: spread.exceptionData.divot,
                     divotStart: spread.exceptionData.divotStart,
@@ -2168,8 +2168,8 @@ extension BytecodeGenerator {
                 )
                 let zero = requiredRegister(emitLoad(nil, GeneratorContext.encodedNumber(Int32(0)), in: &context))
                 let thisRegister = emitGetByVal(newTemporary(in: &context), base: argumentsRegister, property: zero, in: &context)
-                registers.retainUse(thisRegister)
-                defer { registers.releaseUse(thisRegister) }
+                scratch.registers.retainUse(thisRegister)
+                defer { scratch.registers.releaseUse(thisRegister) }
                 emitCallVarargsInTailPosition(
                     returnValue,
                     base,
@@ -2187,8 +2187,8 @@ extension BytecodeGenerator {
                 // The call's arguments without the first, which becomes `this`.
                 let remainingArguments = ArgumentsNode(listNode: firstArgument.next, hasAssignments: call.args.hasAssignments)
                 let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
-                registers.retainUse(realFunction)
-                defer { registers.releaseUse(realFunction) }
+                scratch.registers.retainUse(realFunction)
+                defer { scratch.registers.releaseUse(realFunction) }
                 var callArguments = CallArguments(&self, remainingArguments, in: &context)
                 emitNode(callArguments.thisRegister, firstArgument.expr, in: &context)
                 emitCallInTailPosition(
@@ -2205,8 +2205,8 @@ extension BytecodeGenerator {
                 callArguments.release(in: &self)
             } else {
                 let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
-                registers.retainUse(realFunction)
-                defer { registers.releaseUse(realFunction) }
+                scratch.registers.retainUse(realFunction)
+                defer { scratch.registers.releaseUse(realFunction) }
                 var callArguments = CallArguments(&self, call.args, in: &context)
                 emitLoadUndefined(callArguments.thisRegister, in: &context)
                 emitCallInTailPosition(
@@ -2269,11 +2269,11 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let returnValue = finalDestination(dst, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         let base = requiredRegister(emitNode(call.base, in: &context))
-        registers.retainUse(base)
-        defer { registers.releaseUse(base) }
+        scratch.registers.retainUse(base)
+        defer { scratch.registers.releaseUse(base) }
 
         if arena[call.base].isOptionalChainBase {
             emitOptionalCheck(base, in: &context)
@@ -2293,8 +2293,8 @@ extension BytecodeGenerator {
             property: context.commonIdentifier(.HasOwnProperty),
             in: &context
         )
-        registers.retainUse(function)
-        defer { registers.releaseUse(function) }
+        scratch.registers.retainUse(function)
+        defer { scratch.registers.releaseUse(function) }
         if call.isOptionalCall {
             emitOptionalCheck(function, in: &context)
         }
@@ -2413,11 +2413,11 @@ extension BytecodeGenerator {
         let mayBeCall = areTrivialApplyArguments(call.args)
 
         let returnValue = finalDestination(dst, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
         let base = requiredRegister(emitNode(call.base, in: &context))
-        registers.retainUse(base)
-        defer { registers.releaseUse(base) }
+        scratch.registers.retainUse(base)
+        defer { scratch.registers.releaseUse(base) }
 
         if arena[call.base].isOptionalChainBase {
             emitOptionalCheck(base, in: &context)
@@ -2431,7 +2431,7 @@ extension BytecodeGenerator {
             let made: RegisterID
             if generator.arena[call.base].isSuperNode {
                 let thisValue = generator.ensureThis(in: &context)
-                generator.registers.retainUse(thisValue)
+                generator.scratch.registers.retainUse(thisValue)
                 made = generator.emitGetById(
                     generator.tempDestination(dst, in: &context),
                     base: base,
@@ -2439,8 +2439,8 @@ extension BytecodeGenerator {
                     property: applyPublicName,
                     in: &context
                 )
-                generator.registers.retainUse(made)
-                generator.registers.releaseUse(thisValue)
+                generator.scratch.registers.retainUse(made)
+                generator.scratch.registers.releaseUse(thisValue)
             } else {
                 made = generator.emitGetById(
                     generator.tempDestination(dst, in: &context),
@@ -2448,7 +2448,7 @@ extension BytecodeGenerator {
                     property: applyPublicName,
                     in: &context
                 )
-                generator.registers.retainUse(made)
+                generator.scratch.registers.retainUse(made)
             }
             generator.release(function)
             function = made
@@ -2498,19 +2498,19 @@ extension BytecodeGenerator {
                 let first = argumentListNode(list)
                 if case .spread(let spread) = arena[first.expr].kind {
                     let realFunction = requiredRegister(move(newTemporary(in: &context), base, in: &context))
-                    registers.retainUse(realFunction)
-                    defer { registers.releaseUse(realFunction) }
+                    scratch.registers.retainUse(realFunction)
+                    defer { scratch.registers.releaseUse(realFunction) }
                     let index = requiredRegister(
                         emitLoad(newTemporary(in: &context), GeneratorContext.encodedNumber(Int32(0)), in: &context)
                     )
-                    registers.retainUse(index)
-                    defer { registers.releaseUse(index) }
+                    scratch.registers.retainUse(index)
+                    defer { scratch.registers.releaseUse(index) }
                     let thisRegister = requiredRegister(emitLoadUndefined(newTemporary(in: &context), in: &context))
-                    registers.retainUse(thisRegister)
-                    defer { registers.releaseUse(thisRegister) }
+                    scratch.registers.retainUse(thisRegister)
+                    defer { scratch.registers.releaseUse(thisRegister) }
                     let argumentsRegister = requiredRegister(emitLoadUndefined(newTemporary(in: &context), in: &context))
-                    registers.retainUse(argumentsRegister)
-                    defer { registers.releaseUse(argumentsRegister) }
+                    scratch.registers.retainUse(argumentsRegister)
+                    defer { scratch.registers.releaseUse(argumentsRegister) }
 
                     emitEnumeration(exceptionData.base, subject: spread.expression, in: &context) { generator, context, value in
                         let haveThis = generator.newLabel()
@@ -2582,8 +2582,8 @@ extension BytecodeGenerator {
                         element = arena[current].next
                     }
                     let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
-                    registers.retainUse(realFunction)
-                    defer { registers.releaseUse(realFunction) }
+                    scratch.registers.retainUse(realFunction)
+                    defer { scratch.registers.releaseUse(realFunction) }
                     var callArguments = CallArguments(&self, nil, additionalArguments: elementCount, in: &context)
                     emitNode(callArguments.thisRegister, first.expr, in: &context)
                     var argumentIndex = 0
@@ -2609,8 +2609,8 @@ extension BytecodeGenerator {
                     // The call's arguments without the first, which becomes `this`: none.
                     let remainingArguments = ArgumentsNode(listNode: first.next, hasAssignments: call.args.hasAssignments)
                     let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
-                    registers.retainUse(realFunction)
-                    defer { registers.releaseUse(realFunction) }
+                    scratch.registers.retainUse(realFunction)
+                    defer { scratch.registers.releaseUse(realFunction) }
                     var callArguments = CallArguments(&self, remainingArguments, in: &context)
                     emitNode(callArguments.thisRegister, first.expr, in: &context)
                     emitCallInTailPosition(
@@ -2628,8 +2628,8 @@ extension BytecodeGenerator {
                 }
             } else {
                 let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
-                registers.retainUse(realFunction)
-                defer { registers.releaseUse(realFunction) }
+                scratch.registers.retainUse(realFunction)
+                defer { scratch.registers.releaseUse(realFunction) }
                 var callArguments = CallArguments(&self, call.args, in: &context)
                 emitLoadUndefined(callArguments.thisRegister, in: &context)
                 emitCallInTailPosition(
@@ -2650,8 +2650,8 @@ extension BytecodeGenerator {
                 preconditionFailure("apply's non-trivial arguments have a second argument")
             }
             let realFunction = requiredRegister(move(tempDestination(dst, in: &context), base, in: &context))
-            registers.retainUse(realFunction)
-            defer { registers.releaseUse(realFunction) }
+            scratch.registers.retainUse(realFunction)
+            defer { scratch.registers.releaseUse(realFunction) }
             let thisRegister = retain(emitNode(argumentListNode(list).expr, in: &context))
             defer { release(thisRegister) }
             let argumentsRegister = retain(emitNode(argumentListNode(arguments).expr, in: &context))
@@ -2714,11 +2714,11 @@ extension BytecodeGenerator {
         let newTargetNode = argumentListNode(argumentsList).next
 
         let function = tempDestination(dst, in: &context)
-        registers.retainUse(function)
-        defer { registers.releaseUse(function) }
+        scratch.registers.retainUse(function)
+        defer { scratch.registers.releaseUse(function) }
         let returnValue = finalDestination(dst, function, in: &context)
-        registers.retainUse(returnValue)
-        defer { registers.releaseUse(returnValue) }
+        scratch.registers.retainUse(returnValue)
+        defer { scratch.registers.releaseUse(returnValue) }
 
         var argumentCount: UInt32 = 0
         var argument: ExprID? = list
@@ -2921,11 +2921,11 @@ extension BytecodeGenerator {
                     .no,
                     in: &context
                 )
-                registers.retainUse(symbol)
+                scratch.registers.retainUse(symbol)
 
                 let variable = variable(name, in: &context)
                 emitPutToScope(scope, variable, value: symbol, JSC.DoNotThrowIfNotFound, .ConstInitialization, in: &context)
-                registers.releaseUse(symbol)
+                scratch.registers.releaseUse(symbol)
                 arguments.release(in: &self)
             }
         }
@@ -3133,8 +3133,8 @@ extension BytecodeGenerator {
 
                 let assign = requiredExpression(node.assign)
                 let value = requiredRegister(emitNode(assign, in: &context))
-                registers.retainUse(value)
-                defer { registers.releaseUse(value) }
+                scratch.registers.retainUse(value)
+                defer { scratch.registers.releaseUse(value) }
                 if needsHomeObject(assign, in: &context) {
                     emitPutHomeObject(value, dst, in: &context)
                 }
@@ -3154,7 +3154,7 @@ extension BytecodeGenerator {
                         defer { release(propertyName) }
                         if shouldSetFunctionName(assign, in: &context) {
                             let propertyKey = emitToPropertyKey(newTemporary(in: &context), requiredRegister(propertyName), in: &context)
-                            registers.retainUse(propertyKey)
+                            scratch.registers.retainUse(propertyKey)
                             release(propertyName)
                             propertyName = propertyKey
                             emitSetFunctionName(value, propertyKey, in: &context)
@@ -3296,8 +3296,8 @@ extension BytecodeGenerator {
             // FIXME: Use GetterSetter to store private accessors
             // https://bugs.webkit.org/show_bug.cgi?id=221915
             let getterSetterObj = emitNewObject(newTemporary(in: &context), in: &context)
-            registers.retainUse(getterSetterObj)
-            defer { registers.releaseUse(getterSetterObj) }
+            scratch.registers.retainUse(getterSetterObj)
+            defer { scratch.registers.releaseUse(getterSetterObj) }
             let pair = pairs[index]
 
             emitPutPrivateAccessor(
@@ -3342,8 +3342,8 @@ extension BytecodeGenerator {
         let base = node.isInstanceClassProperty ? prototype : dstOrConstructor
 
         let value = requiredRegister(emitNode(requiredExpression(node.assign), in: &context))
-        registers.retainUse(value)
-        defer { registers.releaseUse(value) }
+        scratch.registers.retainUse(value)
+        defer { scratch.registers.releaseUse(value) }
         if node.needsSuperBinding {
             emitPutHomeObject(value, requiredRegister(base), in: &context)
         }
@@ -3369,8 +3369,8 @@ extension BytecodeGenerator {
         let assign = requiredExpression(node.assign)
         if isUnderscoreProtoSetter(node, in: &context) {
             let prototype = requiredRegister(emitNode(assign, in: &context))
-            registers.retainUse(prototype)
-            defer { registers.releaseUse(prototype) }
+            scratch.registers.retainUse(prototype)
+            defer { scratch.registers.releaseUse(prototype) }
             _ = emitDirectSetPrototypeOf(
                 .ignore,
                 base: newObj,
@@ -3398,8 +3398,8 @@ extension BytecodeGenerator {
         }
 
         let value = requiredRegister(emitNode(assign, in: &context))
-        registers.retainUse(value)
-        defer { registers.releaseUse(value) }
+        scratch.registers.retainUse(value)
+        defer { scratch.registers.releaseUse(value) }
         if needsHomeObject(assign, in: &context) {
             emitPutHomeObject(value, newObj, in: &context)
         }
@@ -3470,11 +3470,11 @@ extension BytecodeGenerator {
         assert(variable.local == nil)
 
         let propertyExpr = requiredRegister(emitNode(requiredExpression(node.expressionName), in: &context))
-        registers.retainUse(propertyExpr)
-        defer { registers.releaseUse(propertyExpr) }
+        scratch.registers.retainUse(propertyExpr)
+        defer { scratch.registers.releaseUse(propertyExpr) }
         let propertyName = emitToPropertyKey(newTemporary(in: &context), propertyExpr, in: &context)
-        registers.retainUse(propertyName)
-        defer { registers.releaseUse(propertyName) }
+        scratch.registers.retainUse(propertyName)
+        defer { scratch.registers.releaseUse(propertyName) }
 
         if node.isStaticClassField {
             let validPropertyNameLabel = newLabel()
@@ -3482,8 +3482,8 @@ extension BytecodeGenerator {
             let prototypeString = requiredRegister(
                 emitLoad(nil, addStringConstant(context.commonIdentifier(.Prototype), in: &context), in: &context)
             )
-            registers.retainUse(prototypeString)
-            defer { registers.releaseUse(prototypeString) }
+            scratch.registers.retainUse(prototypeString)
+            defer { scratch.registers.releaseUse(prototypeString) }
             let isPrototype = emitBinaryOp(
                 OpStricteq.opcodeID,
                 dst: newTemporary(in: &context),
@@ -3512,8 +3512,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let finalDest = finalDestination(dst, in: &context)
-        registers.retainUse(finalDest)
-        defer { registers.releaseUse(finalDest) }
+        scratch.registers.retainUse(finalDest)
+        defer { scratch.registers.releaseUse(finalDest) }
         if optionalChain.isOutermost {
             pushOptionalChainTarget()
         }
