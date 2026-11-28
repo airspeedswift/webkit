@@ -52,11 +52,13 @@ using RefPtrPixelBuffer = RefPtr<PixelBuffer>;
 // Swift can't read it.
 class FilterImageAllocator : public RefCounted<FilterImageAllocator> {
 public:
+    // Declared for Swift too, which otherwise defines an implicit destructor of its own that the linker finds twice.
+    WEBCORE_EXPORT ~FilterImageAllocator();
+
 #if !defined(__swift__)
     static Ref<FilterImageAllocator> create(ImageBufferAllocator& allocator) { return adoptRef(*new FilterImageAllocator(allocator)); }
     // An allocator that owns its ImageBufferAllocator, for results that Swift keeps (FilterResultsImpl), which nothing revokes.
     WEBCORE_EXPORT static Ref<FilterImageAllocator> create(std::unique_ptr<ImageBufferAllocator>&&);
-    WEBCORE_EXPORT ~FilterImageAllocator();
 
     ImageBufferAllocator* allocator() const { return m_allocator; }
     void revoke() { m_allocator = nullptr; }

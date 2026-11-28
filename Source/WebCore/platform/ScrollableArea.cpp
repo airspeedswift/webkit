@@ -103,6 +103,12 @@ void scrollableAreaCompleteObjectMoveConstructor(ScrollableArea*, ScrollableArea
 {
     RELEASE_ASSERT_NOT_REACHED();
 }
+#else
+// The Microsoft ABI mangles a member's access into its name. Swift sees the destructor and the move constructor as
+// public (ScrollableArea.h), and its value witnesses for ScrollableArea reference those names, which C++, where both
+// are protected, does not define: make them other names of the same functions.
+#pragma comment(linker, "/alternatename:??1ScrollableArea@WebCore@@UEAA@XZ=??1ScrollableArea@WebCore@@MEAA@XZ")
+#pragma comment(linker, "/alternatename:??0ScrollableArea@WebCore@@QEAA@$$QEAV01@@Z=??0ScrollableArea@WebCore@@IEAA@$$QEAV01@@Z")
 #endif
 
 ScrollAnimator& ScrollableArea::scrollAnimator() const
