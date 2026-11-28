@@ -131,23 +131,26 @@ extension ParsedRootSwift {
     /// Takes the root a handle names out of the table for one read; `checkIn` puts it back.
     ///
     /// The root stays live until the handle is released, and is read by one reader at a time.
+    /// The root is moved out of its slot once, straight into the result (each move of a root copies its arena's
+    /// buffer headers).
     static func checkOut(_ handle: JSC.ParsedRootHandle) -> ParsedRootSwift {
-        let slot = liveRoots.withLock { table in
+        liveRoots.withLock { table in
             let generation = table.generations[Int(handle.index)]
             precondition(generation == handle.generation, "a parsed root is read after it is released")
-            return table.roots[Int(handle.index)].take()
+            guard let root = table.roots[Int(handle.index)].take() else {
+                preconditionFailure("a parsed root is read after it is released, or by two readers at once")
+            }
+            return root
         }
-        guard let root = slot else {
-            preconditionFailure("a parsed root is read after it is released, or by two readers at once")
-        }
-        return root
     }
 
     /// Puts back the root `checkOut` took.
     static func checkIn(_ root: consuming ParsedRootSwift, _ handle: JSC.ParsedRootHandle) {
         var slot = Optional(root)
-        liveRoots.withLock { swap(&$0.roots[Int(handle.index)], &slot) }
-        precondition(slot == nil, "a parsed root is put back twice")
+        liveRoots.withLock { table in
+            precondition(table.roots[Int(handle.index)] == nil, "a parsed root is put back twice")
+            table.roots[Int(handle.index)] = slot.take()
+        }
     }
 
     /// Lends the root a handle names to `body`, out of the table for the length of the call.
@@ -303,7 +306,7 @@ extension ParsedRootSwift {
         var slot = Optional(scratch)
         liveRoots.withLock { table in
             if table.spareGeneratorScratch == nil {
-                swap(&table.spareGeneratorScratch, &slot)
+                table.spareGeneratorScratch = slot.take()
             }
         }
     }
