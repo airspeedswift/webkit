@@ -31,7 +31,7 @@ extension Parser {
     /// The length of the source text `"use strict"` with its quotes.
     private static var lengthOfUseStrictLiteral: UInt32 { 12 }
 
-    mutating func parseSourceElements<B: TreeBuilder>(
+    mutating func parseSourceElements<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ mode: SourceElementsMode,
         _ facade: inout JSC.JSParseFacade
@@ -105,7 +105,10 @@ extension Parser {
         return sourceElements
     }
 
-    mutating func parseModuleSourceElements<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.SourceElements {
+    mutating func parseModuleSourceElements<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.SourceElements {
         let sourceElements = context.createSourceElements(&facade)
         var syntaxChecker = SyntaxChecker()
 
@@ -170,7 +173,7 @@ extension Parser {
         return sourceElements
     }
 
-    mutating func parseGeneratorFunctionSourceElements<B: TreeBuilder>(
+    mutating func parseGeneratorFunctionSourceElements<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ name: JSC.JSParseIdentifier,
         _ mode: SourceElementsMode,
@@ -241,7 +244,7 @@ extension Parser {
         return sourceElements
     }
 
-    mutating func parseAsyncFunctionSourceElements<B: TreeBuilder>(
+    mutating func parseAsyncFunctionSourceElements<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ calleeName: JSC.JSParseIdentifier,
         _ isArrowFunctionBodyExpression: Bool,
@@ -355,7 +358,7 @@ extension Parser {
         return sourceElements
     }
 
-    mutating func parseAsyncGeneratorFunctionSourceElements<B: TreeBuilder>(
+    mutating func parseAsyncGeneratorFunctionSourceElements<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ calleeName: JSC.JSParseIdentifier,
         _ isArrowFunctionBodyExpression: Bool,
@@ -429,7 +432,7 @@ extension Parser {
         return sourceElements
     }
 
-    mutating func parseSingleFunction<B: TreeBuilder>(
+    mutating func parseSingleFunction<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ functionConstructorParametersEndPosition: Int?,
         _ facade: inout JSC.JSParseFacade
@@ -477,7 +480,7 @@ extension Parser {
 
     // MARK: Statements
 
-    mutating func parseStatementListItem<B: TreeBuilder>(
+    mutating func parseStatementListItem<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ directive: inout JSC.JSParseIdentifier,
         _ directiveLiteralLength: inout UInt32,
@@ -638,7 +641,7 @@ extension Parser {
     ///
     /// The context is used when the debugger wants the tree. Returns false when the body did not parse.
     @inline(always)
-    mutating func parseBodySourceElements<B: TreeBuilder, S: TreeBuilder>(
+    mutating func parseBodySourceElements<B: TreeBuilder & ~Copyable, S: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ syntaxChecker: inout S,
         _ isArrowFunctionBodyExpression: Bool,
@@ -657,7 +660,7 @@ extension Parser {
         return !parseSourceElements(&syntaxChecker, mode, &facade).isNull
     }
 
-    mutating func parseArrowFunctionSingleExpressionBodySourceElements<B: TreeBuilder>(
+    mutating func parseArrowFunctionSingleExpressionBodySourceElements<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade
     ) -> B.SourceElements {
@@ -687,7 +690,7 @@ extension Parser {
         return sourceElements
     }
 
-    mutating func parseBreakStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseBreakStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.breakKeyword))
         let location = tokenLocation
         let start = tokenStartPosition
@@ -719,7 +722,7 @@ extension Parser {
         return context.createBreakStatement(&facade, location, ident, start, end)
     }
 
-    mutating func parseContinueStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseContinueStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.continueKeyword))
         let location = tokenLocation
         let start = tokenStartPosition
@@ -756,7 +759,7 @@ extension Parser {
         return context.createContinueStatement(&facade, location, ident, start, end)
     }
 
-    mutating func parseReturnStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseReturnStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.returnKeyword))
         parserState.returnStatementCount &+= 1
         let location = tokenLocation
@@ -790,7 +793,7 @@ extension Parser {
         return context.createReturnStatement(&facade, location, expr, start, end)
     }
 
-    mutating func parseThrowStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseThrowStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.throwKeyword))
         let location = tokenLocation
         let start = tokenStartPosition
@@ -814,7 +817,7 @@ extension Parser {
         return context.createThrowStatement(&facade, location, expr, start, end)
     }
 
-    mutating func parseWithStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseWithStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.withKeyword))
         let location = tokenLocation
         if strictMode {
@@ -860,7 +863,7 @@ extension Parser {
         return result
     }
 
-    mutating func parseSwitchStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseSwitchStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.switchKeyword))
         let location = tokenLocation
         next([], &facade)
@@ -929,7 +932,7 @@ extension Parser {
         )
     }
 
-    mutating func parseSwitchClauses<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.ClauseList {
+    mutating func parseSwitchClauses<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.ClauseList {
         if !match(.caseKeyword) {
             return .null
         }
@@ -972,7 +975,7 @@ extension Parser {
         return clauseList
     }
 
-    mutating func parseSwitchDefaultClause<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Clause {
+    mutating func parseSwitchDefaultClause<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Clause {
         if !match(.defaultKeyword) {
             return .null
         }
@@ -990,7 +993,7 @@ extension Parser {
         return result
     }
 
-    mutating func parseTryStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseTryStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.tryKeyword))
         let location = tokenLocation
         let tryBlock: B.Statement
@@ -1138,7 +1141,7 @@ extension Parser {
         return context.createTryStatement(&facade, location, tryBlock, catchPattern, catchBlock, finallyBlock, catchEnvironment)
     }
 
-    mutating func parseDebuggerStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseDebuggerStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.debuggerKeyword))
         let location = tokenLocation
         next([], &facade)
@@ -1148,7 +1151,7 @@ extension Parser {
         return context.createDebugger(&facade, location)
     }
 
-    mutating func parseBlockStatement<B: TreeBuilder>(
+    mutating func parseBlockStatement<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ type: BlockType = .normal,
         _ facade: inout JSC.JSParseFacade
@@ -1229,7 +1232,7 @@ extension Parser {
 
     /// A statement whose directive and its length are not wanted.
     @inline(always)
-    mutating func parseStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         var directive = JSC.JSParseIdentifier()
         var directiveLiteralLength: UInt32 = 0
         return parseStatement(&context, &directive, &directiveLiteralLength, &facade)
@@ -1237,14 +1240,14 @@ extension Parser {
 
     /// The body of a loop: a statement parsed between startLoop and endLoop.
     @inline(always)
-    mutating func parseLoopBody<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseLoopBody<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         startLoop()
         let statement = parseStatement(&context, &facade)
         endLoop()
         return statement
     }
 
-    mutating func parseStatement<B: TreeBuilder>(
+    mutating func parseStatement<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ directive: inout JSC.JSParseIdentifier,
         _ directiveLiteralLength: inout UInt32,
@@ -1343,7 +1346,7 @@ extension Parser {
 
     /// Out of line, as its callers' frames are on every recursion and its own is small.
     @inline(never)
-    mutating func parseExpressionOrLabelStatement<B: TreeBuilder>(
+    mutating func parseExpressionOrLabelStatement<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         allowFunctionDeclarationAsStatement: Bool,
         _ facade: inout JSC.JSParseFacade
@@ -1359,7 +1362,7 @@ extension Parser {
     /// The labelled-statement half of parseExpressionOrLabelStatement, out of line so its locals are not in every
     /// expression statement's frame.
     @inline(never)
-    mutating func parseLabelledStatement<B: TreeBuilder>(
+    mutating func parseLabelledStatement<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         allowFunctionDeclarationAsStatement: Bool,
         _ facade: inout JSC.JSParseFacade
@@ -1440,7 +1443,8 @@ extension Parser {
         return statement
     }
 
-    mutating func parseExpressionStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseExpressionStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement
+    {
         switch token.type {
         // https://tc39.es/ecma262/#sec-expression-statement
         // Despite the spec's requirement to fail from FUNCTION token here, Annex B.3.1 permits a labelled
@@ -1480,7 +1484,7 @@ extension Parser {
         return context.createExprStatement(&facade, location, expression, start)
     }
 
-    mutating func parseIfStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseIfStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.ifKeyword))
         let ifLocation = tokenLocation
         next([], &facade)
@@ -1574,7 +1578,7 @@ extension Parser {
     }
 
     /// The statement after an 'else' that is not followed by 'if'.
-    private mutating func parseElseBlock<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    private mutating func parseElseBlock<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         immediateParentAllowsFunctionDeclarationInStatement = true
         let block = parseStatement(&context, &facade)
         if block.isNull {
