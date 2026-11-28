@@ -277,6 +277,7 @@ extension ASTBuilder {
         }
     }
 
+    @inline(always)
     private mutating func make(_ location: JSC.JSTokenLocation, _ kind: ExpressionNode.Kind) -> Node {
         .expression(arena.make(ExpressionNode(location, kind)))
     }

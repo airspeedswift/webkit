@@ -273,6 +273,7 @@ struct StatementListBuffers: ~Copyable {
 extension ASTArena {
     // MARK: Statements
 
+    @inline(always)
     mutating func makeStatement(_ kind: StatementKind, at location: JSC.JSTokenLocation) -> StmtID {
         make(StatementNode(location: location, kind: kind))
     }

@@ -191,15 +191,23 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
 
     var count: Int { nodes.count }
 
+    /// Inlined into the creator that makes the node, so the node is written into its slot rather than built on the
+    /// stack and copied by a call; only growing is a call.
+    @inline(always)
     mutating func append(_ node: Node) -> ID {
         let id = ID.atIndex(UInt32(nodes.count))
         if nodes.freeCapacity == 0 {
-            // A buffer the estimate did not hold doubles, so a large parse copies its nodes a few times, not once
-            // per half again.
-            nodes.reserveCapacity(max(initialCapacity, 2 * nodes.capacity))
+            grow()
         }
         nodes.append(node)
         return id
+    }
+
+    /// A buffer the estimate did not hold doubles, so a large parse copies its nodes a few times, not once per half
+    /// again.
+    @inline(never)
+    private mutating func grow() {
+        nodes.reserveCapacity(max(initialCapacity, 2 * nodes.capacity))
     }
 
     subscript(id: ID) -> Node {
@@ -252,6 +260,7 @@ struct ASTArena: ~Copyable {
 
     // MARK: Expressions
 
+    @inline(always)
     mutating func make(_ node: ExpressionNode) -> ExprID { expressions.append(node) }
     subscript(id: ExprID) -> ExpressionNode {
         @inline(always)
@@ -264,6 +273,7 @@ struct ASTArena: ~Copyable {
 
     // MARK: Statements
 
+    @inline(always)
     mutating func make(_ node: StatementNode) -> StmtID { statements.append(node) }
     subscript(id: StmtID) -> StatementNode {
         @inline(always)
@@ -276,6 +286,7 @@ struct ASTArena: ~Copyable {
 
     // MARK: Patterns
 
+    @inline(always)
     mutating func make(_ node: DestructuringPatternNode) -> PatternID { patterns.append(node) }
     subscript(id: PatternID) -> DestructuringPatternNode {
         @inline(always)
@@ -291,6 +302,7 @@ struct ASTArena: ~Copyable {
 
     // MARK: Source elements
 
+    @inline(always)
     mutating func make(_ node: SourceElements) -> SourceElementsID { sourceElements.append(node) }
     subscript(id: SourceElementsID) -> SourceElements {
         @inline(always)
@@ -306,6 +318,7 @@ struct ASTArena: ~Copyable {
 
     // MARK: Properties and class elements
 
+    @inline(always)
     mutating func make(_ node: PropertyNode) -> ClassElementID { classElements.append(node) }
     subscript(id: ClassElementID) -> PropertyNode {
         @inline(always)
@@ -318,6 +331,7 @@ struct ASTArena: ~Copyable {
 
     // MARK: Module items
 
+    @inline(always)
     mutating func make(_ node: ModuleItemNode) -> ModuleItemID { moduleItems.append(node) }
     subscript(id: ModuleItemID) -> ModuleItemNode {
         @inline(always)
@@ -330,6 +344,7 @@ struct ASTArena: ~Copyable {
 
     // MARK: Array elements
 
+    @inline(always)
     mutating func make(_ node: ElementNode) -> ElementID { elements.append(node) }
     subscript(id: ElementID) -> ElementNode {
         @inline(always)
@@ -342,6 +357,7 @@ struct ASTArena: ~Copyable {
 
     // MARK: Template lists
 
+    @inline(always)
     mutating func make(_ node: ExpressionListNode) -> ExpressionListID { expressionLists.append(node) }
     subscript(id: ExpressionListID) -> ExpressionListNode {
         @inline(always)
