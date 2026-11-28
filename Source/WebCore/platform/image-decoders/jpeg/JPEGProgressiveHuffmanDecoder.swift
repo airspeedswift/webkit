@@ -107,7 +107,7 @@ extension JPEGDecompressor {
             defer {
                 entropy.adoptFlags(state)
             }
-            let p1 = Int16(truncatingIfNeeded: 1 << scan.al)
+            let p1 = Int16(truncatingIfNeeded: 1 &<< scan.al)
             for blkn in 0..<scan.blocksInMCU {
                 // Encoded data is simply the next bit of the two's-complement DC value
                 try Self.checkBitBuffer(encoded, &state, 1)
@@ -186,7 +186,7 @@ extension JPEGDecompressor {
             }
             dc[scanIndex] = Int32(sum)
             // Scale and output the coefficient
-            blocks[blockOffsets[blkn]] = Int16(truncatingIfNeeded: sum << scan.al)
+            blocks[blockOffsets[blkn]] = Int16(truncatingIfNeeded: sum &<< scan.al)
         }
         // Completed MCU, so update state
         entropy.adoptPosition(state)
@@ -218,18 +218,18 @@ extension JPEGDecompressor {
                 var r = s >> 4
                 s &= 15
                 if s != 0 {
-                    k += r
+                    k &+= r
                     try Self.checkBitBuffer(encoded, &state, s)
                     r = Self.getBits(&state, s)
                     s = Self.huffExtendWindow(r, s)
                     // Scale and output coefficient in natural (dezigzagged) order
-                    blocks[offset + jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s << al)
+                    blocks[offset &+ jpegNaturalOrder[k]] = Int16(truncatingIfNeeded: s &<< al)
                 } else if r == 15 {
                     // ZRL: skip 15 zeroes in band
-                    k += 15
+                    k &+= 15
                 } else {
                     // EOBr, run length is 2^r + appended bits
-                    run = 1 << r
+                    run = 1 &<< r
                     if r != 0 {
                         try Self.checkBitBuffer(encoded, &state, r)
                         r = Self.getBits(&state, r)
@@ -239,7 +239,7 @@ extension JPEGDecompressor {
                     run -= 1
                     break
                 }
-                k += 1
+                k &+= 1
             }
             entropy.adoptPosition(state)
         }
@@ -279,8 +279,8 @@ extension JPEGDecompressor {
         var run = entropy.eobRun
         let ss = scan.ss
         let se = scan.se
-        let p1 = 1 << scan.al // 1 in the bit position being coded
-        let m1 = -1 << scan.al // -1 in the bit position being coded
+        let p1 = 1 &<< scan.al // 1 in the bit position being coded
+        let m1 = -1 &<< scan.al // -1 in the bit position being coded
         // The coefficients are read and written in place: the block is `block[offset ..< offset + 64]`, and every
         // index into it is under 64 (masked), so the span's check is the only one.
         // If we are forced to suspend, we must undo the assignments to any newly nonzero coefficients
@@ -310,7 +310,7 @@ extension JPEGDecompressor {
                         s = Self.getBits(&state, 1) != 0 ? p1 : m1
                     } else if r != 15 {
                         // EOBr, run length is 2^r + appended bits
-                        run = 1 << r
+                        run = 1 &<< r
                         if r != 0 {
                             try Self.checkBitBuffer(encoded, &state, r)
                             r = Self.getBits(&state, r)
@@ -323,13 +323,13 @@ extension JPEGDecompressor {
                     // bits to the nonzeroes. `remaining` holds the nonzero positions from k on.
                     while true {
                         let next = min(remaining.trailingZeroBitCount, se + 1)
-                        let zeros = next - k
+                        let zeros = next &- k
                         if r < zeros {
                             // reached target zero coefficient
-                            k += r
+                            k &+= r
                             break
                         }
-                        r -= zeros
+                        r &-= zeros
                         k = next
                         if k > se {
                             break
@@ -340,24 +340,24 @@ extension JPEGDecompressor {
                         // Append a correction bit to the already-nonzero coefficient.
                         try Self.checkBitBuffer(encoded, &state, 1)
                         if Self.getBits(&state, 1) != 0 {
-                            let value = Int(block[offset + index])
+                            let value = Int(block[offset &+ index])
                             // do nothing if already set it
                             if value & p1 == 0 {
-                                let updated = value >= 0 ? value + p1 : value + m1
-                                block[offset + index] = Int16(truncatingIfNeeded: updated)
+                                let updated = value >= 0 ? value &+ p1 : value &+ m1
+                                block[offset &+ index] = Int16(truncatingIfNeeded: updated)
                             }
                         }
-                        k += 1
+                        k &+= 1
                     }
                     if s != 0 {
                         // Output newly nonzero coefficient, remembering its position in case we have
                         // to suspend
                         let index = jpegNaturalOrder[k] & 63
-                        block[offset + index] = Int16(truncatingIfNeeded: s)
+                        block[offset &+ index] = Int16(truncatingIfNeeded: s)
                         newNonzero[newNonzeroCount] = UInt8(truncatingIfNeeded: index)
-                        newNonzeroCount += 1
+                        newNonzeroCount &+= 1
                     }
-                    k += 1
+                    k &+= 1
                 }
             }
             if run > 0 {
@@ -368,10 +368,10 @@ extension JPEGDecompressor {
                     remaining &= remaining &- 1
                     try Self.checkBitBuffer(encoded, &state, 1)
                     if Self.getBits(&state, 1) != 0 {
-                        let value = Int(block[offset + index])
+                        let value = Int(block[offset &+ index])
                         // do nothing if already set it
                         if value & p1 == 0 {
-                            block[offset + index] = Int16(truncatingIfNeeded: value >= 0 ? value + p1 : value + m1)
+                            block[offset &+ index] = Int16(truncatingIfNeeded: value >= 0 ? value &+ p1 : value &+ m1)
                         }
                     }
                 }

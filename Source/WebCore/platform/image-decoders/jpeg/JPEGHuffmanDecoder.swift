@@ -312,8 +312,10 @@ extension JPEGDecompressor {
 
     @inline(always)
     static func getBits(_ state: inout BitState, _ nbits: Int) -> Int {
-        state.bits -= nbits
-        return Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits)) & ((1 << nbits) - 1)
+        // Every caller has checked the buffer for `nbits` (at most 16): 0 <= nbits <= bits <= 64, so the shift amount
+        // is in 0...64, and at 64 only with nbits == 0, where the mask is 0 and the result is 0 as the smart shift's.
+        state.bits &-= nbits
+        return Int(truncatingIfNeeded: state.buffer &>> UInt64(truncatingIfNeeded: state.bits)) & ((1 &<< nbits) &- 1)
     }
 
     /// HUFF_DECODE: the lookahead table when the buffer holds `lookahead` bits and the code is that short;
@@ -328,12 +330,15 @@ extension JPEGDecompressor {
         guard state.bits >= lookahead else {
             return try Self.huffDecodeAfterFill(encoded, &state, table)
         }
-        let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
+        // bits is lookahead...64 here (a refill leaves 57...64), so the shift amount is 0...56.
+        let look =
+            Int(truncatingIfNeeded: state.buffer &>> UInt64(truncatingIfNeeded: state.bits &- lookahead))
+            & ((1 &<< lookahead) &- 1)
         let entry = table.lookup(look)
         let nb = entry >> lookahead
         if nb <= lookahead {
-            state.bits -= nb
-            return entry & ((1 << lookahead) - 1)
+            state.bits &-= nb
+            return entry & ((1 &<< lookahead) &- 1)
         }
         return try Self.huffDecodeSlow(encoded, &state, table, nb)
     }
@@ -351,12 +356,15 @@ extension JPEGDecompressor {
         if state.bits < lookahead {
             return try Self.huffDecodeSlow(encoded, &state, table, 1)
         }
-        let look = Int(truncatingIfNeeded: state.buffer >> UInt64(state.bits - lookahead)) & ((1 << lookahead) - 1)
+        // bits is lookahead...64 here (a refill leaves 57...64), so the shift amount is 0...56.
+        let look =
+            Int(truncatingIfNeeded: state.buffer &>> UInt64(truncatingIfNeeded: state.bits &- lookahead))
+            & ((1 &<< lookahead) &- 1)
         let entry = table.lookup(look)
         let nb = entry >> lookahead
         if nb <= lookahead {
-            state.bits -= nb
-            return entry & ((1 << lookahead) - 1)
+            state.bits &-= nb
+            return entry & ((1 &<< lookahead) &- 1)
         }
         return try Self.huffDecodeSlow(encoded, &state, table, nb)
     }
