@@ -76,19 +76,19 @@ extension JPEGDecompressor {
         _ outputWidth: Int
     ) {
         for index in 0..<geometry.count {
-            // Full-size components are not copied: `colorConvert` reads them from the planes. The fields are read in
-            // place: a copy of the component copies the geometry's whole array.
-            if geometry.components[index].method.isFullSize {
+            let component = geometry.components[index]
+            // Full-size components are not copied: `colorConvert` reads them from the planes.
+            if component.method.isFullSize {
                 continue
             }
             Self.upsampledRow(
                 y,
-                of: allPlanes.extracting(geometry.components[index].planeStart..<geometry.components[index].planeEnd),
-                height: geometry.components[index].height,
-                width: geometry.components[index].width,
-                stride: geometry.components[index].stride,
-                ringRows: geometry.components[index].ringRows,
-                method: geometry.components[index].method,
+                of: allPlanes.extracting(component.planeStart..<component.planeEnd),
+                height: component.height,
+                width: component.width,
+                stride: component.stride,
+                ringRows: component.ringRows,
+                method: component.method,
                 outputWidth: outputWidth,
                 into: &allRows,
                 at: index * outputWidth
@@ -204,11 +204,9 @@ extension JPEGDecompressor {
     /// row above the first and the rows past the component's height are the first and the last
     /// (make_funny_pointers, set_bottom_pointers).
     static func fullSizeStart(_ geometry: JPEGOutputGeometry, _ index: Int, _ y: Int) -> Int {
-        let height = geometry.components[index].height
-        let ringRows = geometry.components[index].ringRows
-        let row = y < 0 ? 0 : (y >= height ? height - 1 : y)
-        return geometry.components[index].planeStart + (ringRows == 0 ? row : row % ringRows)
-            * geometry.components[index].stride
+        let component = geometry.components[index]
+        let row = y < 0 ? 0 : (y >= component.height ? component.height - 1 : y)
+        return component.planeStart + (component.ringRows == 0 ? row : row % component.ringRows) * component.stride
     }
 
     /// The colour converter for out_color_space JCS_CMYK: the row `readScanline` made, as C M Y K into `output`.
