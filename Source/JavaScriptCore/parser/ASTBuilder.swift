@@ -111,8 +111,9 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     static var dontBuildKeywords: LexerFlags { [] }
     static var dontBuildStrings: LexerFlags { [] }
 
-    /// The builder's buffers that no node points into: the operator stacks and the lists the parser appends to. A
-    /// parse's end empties them, and the table keeps one set beside its spare arenas for the next parse
+    /// The builder's buffers that no node points into: the operator stacks and the lists the parser appends to.
+    ///
+    /// A parse's end empties them, and the table keeps one set beside its spare arenas for the next parse
     /// (`ParsedRootSwift.reserveParse`), so a run of small parses allocates none of them.
     struct Scratch: ~Copyable {
         // The operator stacks are as deep as an expression nests, so a small fixed capacity holds most parses
@@ -274,8 +275,9 @@ extension ASTBuilder {
         facade.identifierKey(identifier) == facade.wellKnownKey(name)
     }
 
-    /// The name a function or a class expression takes from where it is assigned (`setEcmaName`). Inlined, so the
-    /// assignment of anything else tests the node's kind and makes no call.
+    /// The name a function or a class expression takes from where it is assigned (`setEcmaName`).
+    ///
+    /// Inlined, so the assignment of anything else tests the node's kind and makes no call.
     @inline(always)
     mutating func inferName(_ facade: inout JSC.JSParseFacade, _ name: JSC.JSParseIdentifier, for expression: ExprID) {
         switch arena[expression].kind {

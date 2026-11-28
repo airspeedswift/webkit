@@ -101,6 +101,7 @@ private let liveRoots = Mutex(ParsedRootSlots())
 
 extension ParsedRootSwift {
     /// A parse adds its root: the handle goes to the C++ ParsedRoot, whose destructor makes the one release.
+    ///
     /// The builder's scratch goes to the table's spares under the same lock.
     fileprivate static func install(
         _ root: consuming ParsedRootSwift,
@@ -158,8 +159,9 @@ extension ParsedRootSwift {
         return result
     }
 
-    /// The one release of the root a handle names (`jscReleaseParsedRoot`, ParserEntry.swift). The arena is freed
-    /// after the table's lock is given up.
+    /// The one release of the root a handle names (`jscReleaseParsedRoot`, ParserEntry.swift).
+    ///
+    /// The arena is freed after the table's lock is given up.
     static func release(_ handle: JSC.ParsedRootHandle) {
         precondition(handle.index != 0)
         let root = liveRoots.withLock { table in
