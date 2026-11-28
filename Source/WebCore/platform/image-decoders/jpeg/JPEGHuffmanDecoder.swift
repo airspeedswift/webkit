@@ -28,8 +28,9 @@ extension JPEGDecompressor {
         var derivedDC = 0
         var derivedAC = 0
         for (scanIndex, index) in scanComponents.enumerated() {
-            let dcNumber = components[index].dcTableNumber
-            let acNumber = components[index].acTableNumber
+            let component = components[index]
+            let dcNumber = component.dcTableNumber
+            let acNumber = component.acTableNumber
             if dcNumber < 0 || dcNumber >= 4 || derivedDC & (1 << dcNumber) == 0 {
                 dcDerived[dcNumber & 3] = try makeDerivedTable(isDC: true, dcNumber)
                 derivedDC |= (1 << (dcNumber & 3))
