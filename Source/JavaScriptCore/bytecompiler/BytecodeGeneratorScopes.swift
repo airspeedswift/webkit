@@ -156,7 +156,25 @@ extension BytecodeGenerator {
         _ thisResolutionType: ThisResolutionType = .local,
         in context: inout GeneratorContext
     ) -> Variable {
-        let propertyKey = key(of: property, in: &context)
+        variable(property, key: key(of: property, in: &context), thisResolutionType, in: &context)
+    }
+
+    // A parse identifier's variable, its key read from the generator's cache rather than asked of the context.
+    mutating func variable(
+        _ name: JSC.JSParseIdentifier,
+        _ thisResolutionType: ThisResolutionType = .local,
+        in context: inout GeneratorContext
+    ) -> Variable {
+        let propertyKey = key(of: name, in: &context)
+        return variable(identifier(name, in: &context), key: propertyKey, thisResolutionType, in: &context)
+    }
+
+    private mutating func variable(
+        _ property: JSC.Identifier,
+        key propertyKey: IdentifierKey,
+        _ thisResolutionType: ThisResolutionType,
+        in context: inout GeneratorContext
+    ) -> Variable {
         if propertyKey == key(.thisPrivateName, in: &context) && thisResolutionType == .local {
             return Variable(
                 property,
@@ -2580,9 +2598,9 @@ extension BytecodeGenerator {
     mutating func tryResolveVariable(_ expression: ExprID, in context: inout GeneratorContext) -> Variable? {
         switch arena[expression].kind {
         case .resolve(let resolve):
-            return variable(identifier(resolve.identifier, in: &context), in: &context)
+            return variable(resolve.identifier, in: &context)
         case .assignResolve(let assign):
-            return variable(identifier(assign.identifier, in: &context), in: &context)
+            return variable(assign.identifier, in: &context)
         case .this:
             // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
             return variable(name(.ThisPrivateName, in: &context), .local, in: &context)

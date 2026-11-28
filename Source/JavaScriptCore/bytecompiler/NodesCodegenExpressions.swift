@@ -565,14 +565,14 @@ extension BytecodeGenerator {
         case .null, .boolean, .number, .string, .bigInt:
             return true
         case .resolve(let resolve):
-            return variable(identifier(resolve.identifier, in: &context), in: &context).offset.isStack()
+            return variable(resolve.identifier, in: &context).offset.isStack()
         default:
             return false
         }
     }
 
     mutating func getFromScopeCanThrow(_ resolve: ResolveNode, in context: inout GeneratorContext) -> Bool {
-        let variable = variable(identifier(resolve.identifier, in: &context), in: &context)
+        let variable = variable(resolve.identifier, in: &context)
         if variable.offset.isStack() || variable.offset.isScope() {
             return !needsTDZCheck(variable, in: &context)
         }
@@ -840,10 +840,9 @@ extension BytecodeGenerator {
             assign(&tag, newTemporary(in: &context), &self)
             assign(&tag, emitNode(tag, taggedTemplate.tag, in: &context), &self)
         } else if case .resolve(let resolve) = tagNode.kind {
-            let name = identifier(resolve.identifier, in: &context)
-            expectedFunction = expectedFunctionForIdentifier(name, in: &context)
+            expectedFunction = expectedFunctionForIdentifier(resolve.identifier, in: &context)
 
-            let variable = variable(name, in: &context)
+            let variable = variable(resolve.identifier, in: &context)
             if let local = variable.local {
                 emitTDZCheckIfNecessary(variable, local, nil, in: &context)
                 assign(&tag, move(newTemporary(in: &context), local, in: &context), &self)
@@ -852,7 +851,7 @@ extension BytecodeGenerator {
                 assign(&base, newTemporary(in: &context), &self)
 
                 let exceptionData = taggedTemplate.exceptionData
-                let newDivot = exceptionData.divotStart + identifierLength(name)
+                let newDivot = exceptionData.divotStart + identifierLength(variable.ident)
                 emitExpressionInfo(divot: newDivot, divotStart: exceptionData.divotStart, divotEnd: newDivot, in: &context)
                 move(base, requiredRegister(emitResolveScope(base, variable, in: &context)), in: &context)
                 emitGetFromScope(requiredRegister(tag), scope: base, variable, JSC.ThrowIfNotFound, in: &context)
@@ -1406,7 +1405,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let name = identifier(resolve.identifier, in: &context)
-        let variable = variable(name, in: &context)
+        let variable = variable(resolve.identifier, in: &context)
         let divot = resolve.start + identifierLength(name)
         let position = arena[node].position
         if let local = variable.local {
@@ -1828,7 +1827,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         let expectedFunction: ExpectedFunction
         if case .resolve(let resolve) = arena[newExpression.expr].kind {
-            expectedFunction = expectedFunctionForIdentifier(identifier(resolve.identifier, in: &context), in: &context)
+            expectedFunction = expectedFunctionForIdentifier(resolve.identifier, in: &context)
         } else {
             expectedFunction = .noExpectedFunction
         }
@@ -2203,20 +2202,19 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        let name = identifier(call.identifier, in: &context)
         if !GeneratorContext.assertEnabled() {
             if key(of: call.identifier, in: &context) == key(.assertPrivateName, in: &context) {
                 return move(dst, requiredRegister(emitLoadUndefined(nil, in: &context)), in: &context)
             }
         }
 
-        var expectedFunction = expectedFunctionForIdentifier(name, in: &context)
-        let variable = variable(name, in: &context)
+        var expectedFunction = expectedFunctionForIdentifier(call.identifier, in: &context)
+        let variable = variable(call.identifier, in: &context)
         let local = retain(variable.local)
         defer { release(local) }
         let function: RegisterID
         let exceptionData = call.exceptionData
-        let newDivot = exceptionData.divotStart + identifierLength(name)
+        let newDivot = exceptionData.divotStart + identifierLength(variable.ident)
         if let local {
             emitExpressionInfo(divot: newDivot, divotStart: exceptionData.divotStart, divotEnd: newDivot, in: &context)
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
@@ -2688,7 +2686,7 @@ extension BytecodeGenerator {
             preconditionFailure("hasOwnProperty's argument is a resolve node")
         }
         var forInContext: Int?
-        let argumentVariable = variable(identifier(argumentResolve.identifier, in: &context), in: &context)
+        let argumentVariable = variable(argumentResolve.identifier, in: &context)
         if argumentVariable.isLocal {
             let property = requiredRegister(argumentVariable.local)
             forInContext = findForInContext(property)
@@ -2697,7 +2695,7 @@ extension BytecodeGenerator {
         let canUseFastHasOwnProperty: Bool
         if let forInContext, let baseVariable = forInContextStack[forInContext].baseVariable {
             if case .resolve(let baseResolve) = arena[call.base].kind {
-                canUseFastHasOwnProperty = variable(identifier(baseResolve.identifier, in: &context), in: &context)
+                canUseFastHasOwnProperty = variable(baseResolve.identifier, in: &context)
                     .isEqual(to: baseVariable)
             } else if arena[call.base].isThisNode {
                 // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.

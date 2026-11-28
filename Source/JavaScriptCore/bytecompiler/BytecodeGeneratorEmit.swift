@@ -1555,7 +1555,11 @@ extension BytecodeGenerator {
         emitPutInternalField(generator, index: context.internalFieldIndex(.AsyncGeneratorThis), value: thisRegister, in: &context)
     }
 
-    mutating func expectedFunctionForIdentifier(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> ExpectedFunction {
+    // The parse identifier's key is the cached one, so a call or `new` of a name asks the context for no key.
+    mutating func expectedFunctionForIdentifier(
+        _ identifier: JSC.JSParseIdentifier,
+        in context: inout GeneratorContext
+    ) -> ExpectedFunction {
         if shouldEmitDebugHooks {
             return .noExpectedFunction
         }
