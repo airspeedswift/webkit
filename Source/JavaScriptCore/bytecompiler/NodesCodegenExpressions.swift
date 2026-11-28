@@ -172,7 +172,11 @@ extension BytecodeGenerator {
     // with its bindings in one switch, every case's payload is loaded before the branch, in a frame the inlined bodies
     // need.
     @inline(never)
-    private mutating func emitNumberCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitNumberCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .number(let number) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -180,7 +184,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitTemplateStringCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitTemplateStringCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .templateString(let templateString) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -188,7 +196,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitTemplateLiteralCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitTemplateLiteralCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .templateLiteral(let templateLiteral) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -196,7 +208,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitTaggedTemplateCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitTaggedTemplateCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .taggedTemplate(let taggedTemplate) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -204,7 +220,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitRegExpCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitRegExpCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .regExp(let regExp) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -212,7 +232,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitImportCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitImportCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .import(let importNode) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -220,7 +244,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitImportMetaCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitImportMetaCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .importMeta(let expression) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -228,7 +256,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitResolveCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitResolveCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .resolve(let resolve) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -236,7 +268,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitArrayCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitArrayCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .array(let array) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -244,7 +280,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitObjectLiteralCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitObjectLiteralCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .objectLiteral(let list) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -252,7 +292,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitBracketAccessorCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitBracketAccessorCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .bracketAccessor(let bracket) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -260,7 +304,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitDotAccessorCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitDotAccessorCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .dotAccessor(let dot) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -268,7 +316,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitObjectSpreadCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitObjectSpreadCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .objectSpread(let spread) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -276,7 +328,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitArgumentListCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitArgumentListCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .argumentList(let argument) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -284,7 +340,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitNewCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitNewCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .new(let newExpression) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -292,7 +352,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitEvalFunctionCallCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitEvalFunctionCallCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .evalFunctionCall(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -300,7 +364,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitFunctionCallValueCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitFunctionCallValueCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .functionCallValue(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -308,7 +376,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitStaticBlockFunctionCallCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitStaticBlockFunctionCallCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .staticBlockFunctionCall(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -316,7 +388,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitFunctionCallResolveCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitFunctionCallResolveCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .functionCallResolve(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -324,7 +400,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitFunctionCallBracketCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitFunctionCallBracketCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .functionCallBracket(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -332,7 +412,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitFunctionCallDotCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .functionCallDot(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -340,7 +424,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitCallFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitCallFunctionCallDotCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .callFunctionCallDot(let call, let distanceToInnermostCallOrApply) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -348,7 +436,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitApplyFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitApplyFunctionCallDotCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .applyFunctionCallDot(let call, let distanceToInnermostCallOrApply) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -356,7 +448,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitHasOwnPropertyFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitHasOwnPropertyFunctionCallDotCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .hasOwnPropertyFunctionCallDot(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -364,7 +460,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitReflectConstructFunctionCallDotCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitReflectConstructFunctionCallDotCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .reflectConstructFunctionCallDot(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -372,7 +472,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitOptionalChainCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitOptionalChainCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .optionalChain(let optionalChain) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -380,7 +484,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitBytecodeIntrinsicCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitBytecodeIntrinsicCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .bytecodeIntrinsic(let intrinsic) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -388,7 +496,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitEmptyVarCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitEmptyVarCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .emptyVar(let name) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -396,7 +508,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitEmptyLetCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitEmptyLetCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .emptyLet(let name) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -404,7 +520,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitYieldCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitYieldCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .yield(let yield) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -412,7 +532,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    private mutating func emitAwaitCase(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    private mutating func emitAwaitCase(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         guard case .await(let awaitNode) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
@@ -557,7 +681,11 @@ extension BytecodeGenerator {
     }
 
     @inline(never)
-    fileprivate mutating func emitConstantBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
+    fileprivate mutating func emitConstantBytecode(
+        _ node: ExprID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
         if dst == ignoredResult {
             return nil
         }
