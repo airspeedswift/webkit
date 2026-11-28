@@ -83,8 +83,9 @@ extension JPEGDecompressor {
             onePassScan = scan
         }
         let geometryCount = scan.geometry.count
-        var buffer = mcuBuffer
-        mcuBuffer = []
+        // The MCU's blocks: every MCU zeroes the ones it uses before it decodes, and one that suspends is decoded
+        // again whole, so nothing in them outlives the call.
+        var buffer = InlineArray<640, Int16>(repeating: 0)
         // The planes are taken out of the class for the iMCU row; nothing the IDCT or the entropy decoders call reads
         // `planes`.
         var outputPlanes = planes
@@ -106,7 +107,6 @@ extension JPEGDecompressor {
                 insufficientData = insufficient
                 unreadMarker = unread
             }
-            mcuBuffer = buffer
             planes = outputPlanes
         }
         // Loop to process as much as one whole iMCU row. The planes go to the IDCT as one span for the row.
@@ -269,18 +269,20 @@ extension JPEGDecompressor {
                     mcuCounter = 0
                 }
             } else {
+                // The arithmetic decoder takes the blocks as an array.
+                var arithmeticBuffer = [Int16](repeating: 0, count: 10 * 64)
                 for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
                     for mcuColumn in mcuCounter...lastMCUColumn {
                         // Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared in one memset, as
                         // jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does. blocksInMCU is at most
                         // maxBlocksInMCU, so the bound is the MCU's; the min lets the loop lower to one memset with no
                         // per-element check.
-                        var blocks = buffer.mutableSpan
+                        var blocks = arithmeticBuffer.mutableSpan
                         for i in 0..<min(usedCoefficients, blocks.count) {
                             blocks[i] = 0
                         }
                         do {
-                            try decodeMCU(encoded, &buffer, mcuBufferOffsets)
+                            try decodeMCU(encoded, &arithmeticBuffer, mcuBufferOffsets)
                         } catch .suspend {
                             // Suspension forced; update state counters and exit
                             mcuVerticalOffset = yOffset
@@ -288,7 +290,7 @@ extension JPEGDecompressor {
                             throw .suspend
                         }
                         Self.transformMCU(
-                            buffer.span,
+                            arithmeticBuffer.span,
                             multiplierTables,
                             into: &planeSpan,
                             geometryComponents,

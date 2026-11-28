@@ -183,7 +183,7 @@ final class JPEGDecompressor {
     /// `slot * huffmanTableSize`, its 17 code length counts and then its 256 symbols. Bit `slot` of `huffmanDefined` is
     /// set once a DHT marker has defined it, and bit `slot` of `huffmanStandard` when std_huff_tables chose the
     /// standard table for it (which is then not copied in).
-    var huffmanTableBytes = [UInt8](repeating: 0, count: 8 * 273)
+    var huffmanTableBytes = InlineArray<2184, UInt8>(repeating: 0)
     var huffmanDefined = 0
     var huffmanStandard = 0
     static let huffmanTableSize = 17 + 256
@@ -300,7 +300,6 @@ final class JPEGDecompressor {
     var mcuCounter = 0
     var mcuVerticalOffset = 0
     var mcuRowsPerIMCURow = 0
-    var mcuBuffer = [Int16](repeating: 0, count: 10 * 64)
     /// The whole-image coefficients in buffered-image mode, one array for every component: component `i`'s
     /// blocks start at `wholeImageBase[i]`, block rows and columns padded to the sampling factors.
     var wholeImage: [Int16] = []
@@ -313,7 +312,7 @@ final class JPEGDecompressor {
     var smoothing = false
     var coefBitsLatch: [Int] = []
 
-    /// The offsets of the MCU's blocks in `mcuBuffer`.
+    /// The offsets of the MCU's blocks in the MCU's coefficients.
     let mcuBufferOffsets: InlineArray<10, Int> = [0, 64, 128, 192, 256, 320, 384, 448, 512, 576]
 
     // MARK: IDCT and sample planes
