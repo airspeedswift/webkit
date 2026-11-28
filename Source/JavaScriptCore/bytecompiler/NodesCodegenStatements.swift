@@ -107,60 +107,337 @@ extension BytecodeGenerator {
     // MARK: Statement dispatch
 
     mutating func emitBytecode(_ node: StmtID, _ dst: RegisterID?, in context: inout GeneratorContext) {
-        let statement = arena[node]
-        switch statement.kind {
+        switch arena[node].kind {
         case .empty:
             break
         case .debugger:
-            emitDebugHook(JSC.DidReachDebuggerStatement, statement.header.position, in: &context)
-        case .expression(let expression):
-            _ = emitNodeInTailPositionFromExprStatementNode(dst, expression, in: &context)
-        case .declaration(let expression):
-            emitNode(expression, in: &context)
-        case .block(let block):
-            emitBlockBytecode(block, dst, in: &context)
-        case .ifElse(let ifElse):
-            emitIfElseBytecode(ifElse, dst, in: &context)
-        case .doWhile(let doWhile):
-            emitDoWhileBytecode(doWhile, dst, in: &context)
-        case .while(let whileStatement):
-            emitWhileBytecode(whileStatement, dst, in: &context)
-        case .for(let forStatement):
-            emitForBytecode(forStatement, dst, in: &context)
-        case .forIn(let enumeration):
-            emitForInBytecode(enumeration, dst, in: &context)
-        case .forOf(let enumeration, _):
-            emitForOfBytecode(node, enumeration, dst, in: &context)
-        case .continue(let jump):
-            emitContinueBytecode(jump, endOffset: statement.header.endOffset, in: &context)
-        case .break(let jump):
-            emitBreakBytecode(jump, endOffset: statement.header.endOffset, in: &context)
-        case .return(let returnStatement):
-            emitReturnBytecode(returnStatement, statement.header, dst, in: &context)
-        case .with(let with):
-            emitWithBytecode(with, dst, in: &context)
-        case .label(let label):
-            emitLabelBytecode(label, dst, in: &context)
-        case .throw(let throwStatement):
-            emitThrowBytecode(throwStatement, endOffset: statement.header.endOffset, in: &context)
-        case .try(let tryStatement):
-            emitTryBytecode(tryStatement, dst, in: &context)
-        case .switch(let switchStatement):
-            emitSwitchBytecode(switchStatement, dst, endOffset: statement.header.endOffset, in: &context)
-        case .functionDeclaration(let metadata):
-            hoistSloppyModeFunctionIfNecessary(metadata, in: &context)
-        case .classDeclaration(let classExpression):
-            emitNode(classExpression, in: &context)
-        case .defineField(let field):
-            emitDefineFieldBytecode(field, statement.header.position, in: &context)
+            emitDebuggerStatementCase(node, in: &context)
+        case .expression:
+            emitExpressionStatementCase(node, dst, in: &context)
+        case .declaration:
+            emitDeclarationStatementCase(node, dst, in: &context)
+        case .block:
+            emitBlockStatementCase(node, dst, in: &context)
+        case .ifElse:
+            emitIfElseStatementCase(node, dst, in: &context)
+        case .doWhile:
+            emitDoWhileStatementCase(node, dst, in: &context)
+        case .while:
+            emitWhileStatementCase(node, dst, in: &context)
+        case .for:
+            emitForStatementCase(node, dst, in: &context)
+        case .forIn:
+            emitForInStatementCase(node, dst, in: &context)
+        case .forOf:
+            emitForOfStatementCase(node, dst, in: &context)
+        case .continue:
+            emitContinueStatementCase(node, dst, in: &context)
+        case .break:
+            emitBreakStatementCase(node, dst, in: &context)
+        case .return:
+            emitReturnStatementCase(node, dst, in: &context)
+        case .with:
+            emitWithStatementCase(node, dst, in: &context)
+        case .label:
+            emitLabelStatementCase(node, dst, in: &context)
+        case .throw:
+            emitThrowStatementCase(node, dst, in: &context)
+        case .try:
+            emitTryStatementCase(node, dst, in: &context)
+        case .switch:
+            emitSwitchStatementCase(node, dst, in: &context)
+        case .functionDeclaration:
+            emitFunctionDeclarationStatementCase(node, dst, in: &context)
+        case .classDeclaration:
+            emitClassDeclarationStatementCase(node, dst, in: &context)
+        case .defineField:
+            emitDefineFieldStatementCase(node, dst, in: &context)
         case .importDeclaration, .exportAllDeclaration, .exportNamedDeclaration:
             // Do nothing at runtime.
             break
-        case .exportDefaultDeclaration(let export):
-            emitNode(dst, export.declaration, in: &context)
-        case .exportLocalDeclaration(let declaration):
-            emitNode(dst, declaration, in: &context)
+        case .exportDefaultDeclaration:
+            emitExportDefaultDeclarationStatementCase(node, dst, in: &context)
+        case .exportLocalDeclaration:
+            emitExportLocalDeclarationStatementCase(node, dst, in: &context)
         }
+    }
+
+    // The statements whose node holds a payload or whose code reads the header read them here, so the dispatcher
+    // reads only the kind and branches: matched with its bindings in one switch, every case's payload is loaded
+    // before the branch, in a frame the inlined bodies need.
+    @inline(never)
+    private mutating func emitDebuggerStatementCase(_ node: StmtID, in context: inout GeneratorContext) {
+        emitDebugHook(JSC.DidReachDebuggerStatement, arena[node].header.position, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitExpressionStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .expression(let expression) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        _ = emitNodeInTailPositionFromExprStatementNode(dst, expression, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitDeclarationStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .declaration(let expression) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitNode(expression, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitBlockStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .block(let block) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitBlockBytecode(block, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitIfElseStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .ifElse(let ifElse) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitIfElseBytecode(ifElse, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitDoWhileStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .doWhile(let doWhile) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitDoWhileBytecode(doWhile, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitWhileStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .while(let whileStatement) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitWhileBytecode(whileStatement, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitForStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .for(let forStatement) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitForBytecode(forStatement, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitForInStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .forIn(let enumeration) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitForInBytecode(enumeration, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitForOfStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .forOf(let enumeration, _) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitForOfBytecode(node, enumeration, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitContinueStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        let statement = arena[node]
+        guard case .continue(let jump) = statement.kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitContinueBytecode(jump, endOffset: statement.header.endOffset, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitBreakStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        let statement = arena[node]
+        guard case .break(let jump) = statement.kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitBreakBytecode(jump, endOffset: statement.header.endOffset, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitReturnStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        let statement = arena[node]
+        guard case .return(let returnStatement) = statement.kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitReturnBytecode(returnStatement, statement.header, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitWithStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .with(let with) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitWithBytecode(with, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitLabelStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .label(let label) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitLabelBytecode(label, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitThrowStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        let statement = arena[node]
+        guard case .throw(let throwStatement) = statement.kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitThrowBytecode(throwStatement, endOffset: statement.header.endOffset, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitTryStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .try(let tryStatement) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitTryBytecode(tryStatement, dst, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitSwitchStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        let statement = arena[node]
+        guard case .switch(let switchStatement) = statement.kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitSwitchBytecode(switchStatement, dst, endOffset: statement.header.endOffset, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitFunctionDeclarationStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .functionDeclaration(let metadata) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        hoistSloppyModeFunctionIfNecessary(metadata, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitClassDeclarationStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .classDeclaration(let classExpression) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitNode(classExpression, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitDefineFieldStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        let statement = arena[node]
+        guard case .defineField(let field) = statement.kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitDefineFieldBytecode(field, statement.header.position, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitExportDefaultDeclarationStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .exportDefaultDeclaration(let export) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitNode(dst, export.declaration, in: &context)
+    }
+
+    @inline(never)
+    private mutating func emitExportLocalDeclarationStatementCase(
+        _ node: StmtID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) {
+        guard case .exportLocalDeclaration(let declaration) = arena[node].kind else {
+            preconditionFailure("the dispatcher matched another kind")
+        }
+        emitNode(dst, declaration, in: &context)
     }
 
     // MARK: SourceElements and blocks
