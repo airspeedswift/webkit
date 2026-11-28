@@ -1333,6 +1333,18 @@ extension ASTArena {
     }
 
     /// `BaseDotNode::isArgumentsLengthAccess`: `arguments.length`.
+    /// False where `isArgumentsLengthAccess` is false whatever the keys: the node reads no property by name.
+    @inline(always)
+    func mayBeArgumentsLengthAccess(_ id: ExprID) -> Bool {
+        switch self[id].kind {
+        case .dotAccessor, .functionCallDot, .callFunctionCallDot, .applyFunctionCallDot,
+            .hasOwnPropertyFunctionCallDot, .reflectConstructFunctionCallDot, .assignDot, .readModifyDot, .shortCircuitReadModifyDot:
+            true
+        default:
+            false
+        }
+    }
+
     func isArgumentsLengthAccess(
         _ id: ExprID,
         argumentsKey: UInt,

@@ -274,8 +274,24 @@ extension ASTBuilder {
         facade.identifierKey(identifier) == facade.wellKnownKey(name)
     }
 
-    /// The name a function or a class expression takes from where it is assigned (`setEcmaName`).
+    /// The name a function or a class expression takes from where it is assigned (`setEcmaName`). Inlined, so the
+    /// assignment of anything else tests the node's kind and makes no call.
+    @inline(always)
     mutating func inferName(_ facade: inout JSC.JSParseFacade, _ name: JSC.JSParseIdentifier, for expression: ExprID) {
+        switch arena[expression].kind {
+        case .funcExpr, .arrowFuncExpr, .methodDefinition, .classExpr:
+            setInferredName(&facade, name, for: expression)
+        default:
+            break
+        }
+    }
+
+    @inline(never)
+    private mutating func setInferredName(
+        _ facade: inout JSC.JSParseFacade,
+        _ name: JSC.JSParseIdentifier,
+        for expression: ExprID
+    ) {
         switch arena[expression].kind {
         case .funcExpr(let function), .arrowFuncExpr(let function), .methodDefinition(let function):
             facade.setFunctionMetadataEcmaName(function.metadata.index, name)
@@ -297,12 +313,19 @@ extension ASTBuilder {
         inferName(&facade, name, for: defaultValue)
     }
 
+    /// Inlined, so a target with no dot access (`isArgumentsLengthAccess` is false for it) makes no call.
+    @inline(always)
     mutating func checkArgumentsLengthModification(_ facade: inout JSC.JSParseFacade, _ expression: ExprID?) {
         // Since we exclude pattern `arguments.length` to enable ArgumentsFeature,
         // we need re-enable ArgumentsFeature for `arguments.length` modification.
-        guard let expression else {
+        guard let expression, arena.mayBeArgumentsLengthAccess(expression) else {
             return
         }
+        checkArgumentsLengthAccess(&facade, expression)
+    }
+
+    @inline(never)
+    private mutating func checkArgumentsLengthAccess(_ facade: inout JSC.JSParseFacade, _ expression: ExprID) {
         let argumentsKey = facade.wellKnownKey(.arguments)
         let lengthKey = facade.wellKnownKey(.length)
         if arena.isArgumentsLengthAccess(
@@ -332,10 +355,12 @@ extension ASTBuilder {
 // MARK: Number folding
 
 extension ASTBuilder {
+    @inline(always)
     private mutating func makeIntegerLikeNumber(_ location: JSC.JSTokenLocation, _ value: Double) -> Node {
         .expression(arena.makeNumber(location, value, isInteger: true))
     }
 
+    @inline(always)
     private mutating func makeDoubleLikeNumber(_ location: JSC.JSTokenLocation, _ value: Double) -> Node {
         .expression(arena.makeNumber(location, value, isInteger: false))
     }
@@ -1305,7 +1330,9 @@ extension ASTBuilder {
         operandStackDepth += 1
         let token = scratch.binaryOperatorStack[scratch.binaryOperatorStack.count - 1].token
         let node = makeBinaryNode(&facade, location, token, lhs, rhs)
-        scratch.binaryOperandStack.append(BinaryOperand(expression: expression(node), info: BinaryOpInfo(lhs.info, rhs.info)))
+        scratch.binaryOperandStack.append(
+            BinaryOperand(expression: expression(node), info: BinaryOpInfo(lhs.info, rhs.info))
+        )
     }
 
     mutating func operatorStackAppend(
@@ -1345,7 +1372,9 @@ extension ASTBuilder {
         scratch.unaryTokenStack.removeLast()
     }
 
-    mutating func unaryTokenStackDepth(_ facade: inout JSC.JSParseFacade) -> Int32 { Int32(scratch.unaryTokenStack.count) }
+    mutating func unaryTokenStackDepth(_ facade: inout JSC.JSParseFacade) -> Int32 {
+        Int32(scratch.unaryTokenStack.count)
+    }
 
     mutating func setUnaryTokenStackDepth(_ facade: inout JSC.JSParseFacade, _ oldDepth: Int32) {
         scratch.unaryTokenStack.removeLast(scratch.unaryTokenStack.count - Int(oldDepth))

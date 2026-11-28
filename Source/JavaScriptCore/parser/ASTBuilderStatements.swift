@@ -419,6 +419,7 @@ extension ASTBuilder {
     }
 
     /// `Node::setEndOffset`, `setStartOffset` and `breakpointLocation` on a statement.
+    @inline(always)
     mutating func setEndOffset(_ statement: StmtID, _ offset: Int32) {
         arena.modify(statement) { $0.header.endOffset = offset }
     }
@@ -431,6 +432,7 @@ extension ASTBuilder {
         arena.modify(statement) { $0.header.startOffset = offset }
     }
 
+    @inline(always)
     mutating func breakpointLocation(_ statement: StmtID) -> JSC.JSTextPosition {
         arena.modify(statement) { $0.header.setNeedsDebugHook() }
         return arena[statement].header.position
@@ -1505,6 +1507,7 @@ extension ASTBuilder {
         shouldSkipPauseLocation(statement.statementOrNil)
     }
     /// `Node::setNeedsDebugHook` and `position` on a statement or an expression (`ASTBuilder::breakpointLocation`).
+    @inline(always)
     mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> JSC.JSTextPosition {
         if case .expression(let expression) = node {
             arena.modify(expression) { $0.setNeedsDebugHook() }
@@ -1514,6 +1517,7 @@ extension ASTBuilder {
     }
     /// `Node::setEndOffset` on what the grammar passes: a statement, an expression or a function body (the
     /// FunctionMetadataNode, which the parsed root's storage holds).
+    @inline(always)
     mutating func setEndOffset(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32) {
         switch node {
         case .expression(let expression):
