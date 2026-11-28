@@ -951,7 +951,6 @@ struct BytecodeGenerator: ~Copyable {
     // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
     var lastIdentifierConstant: (key: IdentifierKey, index: UInt32)?
     var bigIntMap: [BigIntKey: JSC.JSGenValue] = [:]
-    var templateDescriptorMap: [UInt64: JSC.JSGenTemplateObject] = [:]
     // By StaticErrorMessage; empty until the first static error.
     var staticErrorMessageIdentifiers: [JSC.Identifier?] = []
 
