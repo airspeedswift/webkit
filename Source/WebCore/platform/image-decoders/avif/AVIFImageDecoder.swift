@@ -134,6 +134,10 @@ final class AVIFImageDecoderState {
     /// The reader is dropped whenever the decoder fails, as
     /// AVIFImageDecoder::setFailed drops it.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
+        if input.isEmpty {
+            // The first copy of the data: one allocation of its size, not an append that grows an empty array.
+            input.reserveCapacity(data.count)
+        }
         input.takeImageDecoderEncodedData(data)
         var reader: Reader
         if let existingReader = self.reader.take() {
@@ -178,11 +182,13 @@ final class AVIFImageDecoderState {
             frames.setFrameCount(imageCount)
         }
 
-        for frameIndex in findFirstRequiredFrameToDecode(frames, index)...index {
-            if frames.isFrameComplete(frameIndex) {
-                continue
+        // first <= index: a plain counted loop, not a ClosedRange (whose index type is not specialised here).
+        var frameIndex = findFirstRequiredFrameToDecode(frames, index)
+        while frameIndex <= index {
+            if !frames.isFrameComplete(frameIndex) {
+                decode(&frames, input, frameIndex, allDataReceived: frames.isAllDataReceived())
             }
-            decode(&frames, input, frameIndex, allDataReceived: frames.isAllDataReceived())
+            frameIndex += 1
         }
 
         return true
