@@ -42,7 +42,7 @@ extension BytecodeGenerator {
         return register
     }
 
-    private mutating func constantRegister(_ value: JSC.EncodedJSValue, in context: inout GeneratorContext) -> RegisterID {
+    private mutating func constantRegister(_ value: JSC.JSGenValue, in context: inout GeneratorContext) -> RegisterID {
         guard let register = emitLoad(nil, value, in: &context) else { preconditionFailure("a constant has a register") }
         return register
     }

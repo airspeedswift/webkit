@@ -141,16 +141,16 @@ extension BytecodeGenerator {
     }
 
     mutating func addConstantValue(
-        _ value: JSC.EncodedJSValue,
+        _ value: JSC.JSGenValue,
         _ representation: JSC.SourceCodeRepresentation = .Other,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        if value == GeneratorContext.encodedEmpty() {
+        if value.isEmpty() {
             return addConstantEmptyValue(in: &context)
         }
 
         let value = representation == .Double ? GeneratorContext.encodedAsDoubleIfInt32(value) : value
-        let key = ConstantKey(encodedValue: UInt64(bitPattern: value), representation: representation)
+        let key = ConstantKey(encodedValue: UInt64(bitPattern: value.bits()), representation: representation)
         if let index = scratch.jsValueMap[key] {
             return constantRegister(index)
         }
@@ -187,7 +187,7 @@ extension BytecodeGenerator {
         return move(dst, emptyValue, in: &context) ?? emptyValue
     }
 
-    mutating func addStringConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> JSC.EncodedJSValue {
+    mutating func addStringConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> JSC.JSGenValue {
         let key = key(of: identifier, in: &context)
         if let string = scratch.stringMap[key] {
             return string
@@ -203,7 +203,7 @@ extension BytecodeGenerator {
         radix: UInt8,
         sign: Bool,
         in context: inout GeneratorContext
-    ) -> JSC.EncodedJSValue {
+    ) -> JSC.JSGenValue {
         let key = BigIntKey(identifier: key(of: identifier, in: &context), radix: radix, sign: sign)
         if let bigInt = bigIntMap[key] {
             return bigInt
@@ -233,7 +233,7 @@ extension BytecodeGenerator {
     @discardableResult
     mutating func emitLoad(_ dst: RegisterID?, _ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID? {
         let key = key(of: identifier, in: &context)
-        let string: JSC.EncodedJSValue
+        let string: JSC.JSGenValue
         if let existing = scratch.stringMap[key] {
             string = existing
         } else {
@@ -246,7 +246,7 @@ extension BytecodeGenerator {
     @discardableResult
     mutating func emitLoad(
         _ dst: RegisterID?,
-        _ value: JSC.EncodedJSValue,
+        _ value: JSC.JSGenValue,
         _ representation: JSC.SourceCodeRepresentation = .Other,
         in context: inout GeneratorContext
     ) -> RegisterID? {
@@ -790,7 +790,7 @@ extension BytecodeGenerator {
 
     // `regExp` is the literal's cell (makeRegExp). The VM's RegExp cache gives two literals with the same pattern and
     // flags the same cell, so addConstantValue gives them one constant, as the C++'s does.
-    mutating func emitNewRegExp(_ dst: RegisterID, _ regExp: JSC.EncodedJSValue, in context: inout GeneratorContext) -> RegisterID {
+    mutating func emitNewRegExp(_ dst: RegisterID, _ regExp: JSC.JSGenValue, in context: inout GeneratorContext) -> RegisterID {
         let constant = addConstantValue(regExp, in: &context)
         OpNewRegExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, regexp: constant.virtualRegister)
         return dst

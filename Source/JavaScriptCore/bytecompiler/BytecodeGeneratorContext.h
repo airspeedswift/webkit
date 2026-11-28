@@ -57,6 +57,32 @@ ParserError generateEvalBytecode(VM&, ParsedRoot<EvalNode>&, const SourceCode&, 
 ParserError generateModuleProgramBytecode(VM&, ParsedRoot<ModuleProgramNode>&, const SourceCode&, UnlinkedModuleProgramCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment*);
 ParserError generateFunctionBytecode(VM&, ParsedRoot<FunctionNode>&, const SourceCode&, UnlinkedFunctionCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment*);
 
+class BytecodeGeneratorContext;
+
+// A JavaScript value the generator loads as a constant or folds. Only the context's members make one, so Swift cannot
+// write a cell-shaped bit pattern that a member would then dereference or store where the GC scans. Swift reads the
+// bits (a map key) and copies a value it was given.
+class JSGenValue {
+public:
+    EncodedJSValue bits() const { return m_bits; }
+    bool isEmpty() const { return !m_bits; }
+
+private:
+    friend class BytecodeGeneratorContext;
+    explicit JSGenValue(EncodedJSValue bits)
+        : m_bits(bits)
+    {
+    }
+    explicit JSGenValue(JSValue value)
+        : m_bits(JSValue::encode(value))
+    {
+    }
+    JSValue value() const { return JSValue::decode(m_bits); }
+
+    EncodedJSValue m_bits;
+};
+static_assert(std::is_trivially_copyable_v<JSGenValue> && sizeof(JSGenValue) == sizeof(EncodedJSValue));
+
 // Handles into the context's tables. Index 0 of each is null.
 #define JSC_BYTECODE_GENERATOR_HANDLE(name) struct name { uint32_t index { 0 }; };
 JSC_BYTECODE_GENERATOR_HANDLE(JSGenSymbolTable)
@@ -200,29 +226,29 @@ public:
     unsigned addBinaryArithProfile();
     unsigned addIdentifier(const Identifier&);
     void setNumParameters(unsigned);
-    // The values the generator loads as constants, encoded: JSValue does not import as a safe type.
-    static EncodedJSValue encodedNumber(int32_t);
-    static EncodedJSValue encodedNumber(uint32_t);
-    static EncodedJSValue encodedNumber(double);
-    static EncodedJSValue encodedNull();
-    static EncodedJSValue encodedUndefined();
-    static EncodedJSValue encodedEmpty();
-    static EncodedJSValue encodedBoolean(bool);
-    static EncodedJSValue encodedAsDoubleIfInt32(EncodedJSValue);
-    static bool encodedIsBoolean(EncodedJSValue);
-    static bool encodedIsInt32(EncodedJSValue);
-    static int32_t encodedAsInt32(EncodedJSValue);
+    // The values the generator loads as constants (JSGenValue: JSValue does not import as a safe type).
+    static JSGenValue encodedNumber(int32_t);
+    static JSGenValue encodedNumber(uint32_t);
+    static JSGenValue encodedNumber(double);
+    static JSGenValue encodedNull();
+    static JSGenValue encodedUndefined();
+    static JSGenValue encodedEmpty();
+    static JSGenValue encodedBoolean(bool);
+    static JSGenValue encodedAsDoubleIfInt32(JSGenValue);
+    static bool encodedIsBoolean(JSGenValue);
+    static bool encodedIsInt32(JSGenValue);
+    static int32_t encodedAsInt32(JSGenValue);
     // ASSERT_ENABLED, which FunctionCallResolveNode's @assert elision tests.
     static bool assertEnabled() { return ASSERT_ENABLED; }
     // Namespace-scope and static constexpr constants do not import into Swift.
     static int32_t firstConstantRegisterIndex() { return FirstConstantRegisterIndex; }
     static unsigned privateBrandOffset() { return PrivateNameEntry::privateBrandOffset; }
     static unsigned privateClassBrandOffset() { return PrivateNameEntry::privateClassBrandOffset; }
-    unsigned addConstant(EncodedJSValue, SourceCodeRepresentation);
+    unsigned addConstant(JSGenValue, SourceCodeRepresentation);
     unsigned addLinkTimeConstant(LinkTimeConstant);
-    EncodedJSValue makeString(const Identifier&);
-    EncodedJSValue makeOwnedString(const Identifier&);
-    EncodedJSValue makeBigInt(const Identifier&, uint8_t radix, bool sign);
+    JSGenValue makeString(const Identifier&);
+    JSGenValue makeOwnedString(const Identifier&);
+    JSGenValue makeBigInt(const Identifier&, uint8_t radix, bool sign);
     unsigned addSymbolTableConstant(JSGenSymbolTable);
     void addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset);
     void addTypeProfilerExpressionInfo(unsigned instructionOffset, unsigned startDivot, unsigned endDivot);
@@ -234,14 +260,14 @@ public:
     void bitVectorListAppend(bool);
     unsigned takeBitVectorListAsBitVector();
     // A constant's value, read back by the peephole and the folds; and the cell reads on a value (H3).
-    EncodedJSValue constantValue(VirtualRegister);
-    TriState pureToBoolean(EncodedJSValue);
+    JSGenValue constantValue(VirtualRegister);
+    TriState pureToBoolean(JSGenValue);
     JSGenConstantString constantStringKind(VirtualRegister);
     Identifier commonIdentifier(JSGenCommonIdentifier);
     Identifier readonlyPropertyWriteErrorMessage();
     std::optional<Identifier> destructuringErrorMessage(const Identifier& propertyName);
-    bool isAtomString(EncodedJSValue);
-    IndexingType leastUpperBoundOfIndexingTypeAndValue(IndexingType, EncodedJSValue);
+    bool isAtomString(JSGenValue);
+    IndexingType leastUpperBoundOfIndexingTypeAndValue(IndexingType, JSGenValue);
     // Lists built one entry at a time, then taken whole: identifier sets, eval variables, hoisting candidates (G4).
     void identifierListAppend(const Identifier&);
     unsigned takeIdentifierListAsSetConstant();
@@ -370,12 +396,12 @@ public:
     bool rangeDefinesLocal(unsigned start, unsigned end, VirtualRegister);
 
     // Codegen's helpers (H1-H10). A literal RegExp is its cell, from the VM's RegExp cache, or its error message.
-    std::optional<EncodedJSValue> makeRegExp(const Identifier& pattern, const Identifier& flags, Identifier& errorMessage);
-    void constantArrayAppend(EncodedJSValue);
+    std::optional<JSGenValue> makeRegExp(const Identifier& pattern, const Identifier& flags, Identifier& errorMessage);
+    void constantArrayAppend(JSGenValue);
     unsigned takeConstantArrayAsConstant(IndexingType, bool allDenseStrings);
     Identifier privateNameIdentifier(const Identifier& publicName);
     std::optional<BytecodeIntrinsicEntry> lookUpIntrinsic(const Identifier&);
-    EncodedJSValue intrinsicConstantValue(BytecodeIntrinsicID);
+    JSGenValue intrinsicConstantValue(BytecodeIntrinsicID);
     unsigned internalFieldIndex(JSGenInternalField);
     bool isSafeToRecurse();
     JSGenOptions options();

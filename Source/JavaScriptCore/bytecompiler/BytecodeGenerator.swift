@@ -716,7 +716,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var functions = GeneratorMap<IdentifierKey, Void>()
     var identifierMap = GeneratorMap<IdentifierKey, UInt32>()
     var jsValueMap = GeneratorMap<BytecodeGenerator.ConstantKey, UInt32>()
-    var stringMap = GeneratorMap<IdentifierKey, JSC.EncodedJSValue>()
+    var stringMap = GeneratorMap<IdentifierKey, JSC.JSGenValue>()
     var controlFlowScopeStack: [ControlFlowScope] = []
     var optionalChainTargetStack: [Label] = []
     // Empty register buffers released CallArguments return, for the next CallArguments to reuse (one per nesting level).
@@ -950,7 +950,7 @@ struct BytecodeGenerator: ~Copyable {
     var keys = IdentifierKeyCache()
     // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
     var lastIdentifierConstant: (key: IdentifierKey, index: UInt32)?
-    var bigIntMap: [BigIntKey: JSC.EncodedJSValue] = [:]
+    var bigIntMap: [BigIntKey: JSC.JSGenValue] = [:]
     var templateDescriptorMap: [UInt64: JSC.JSGenTemplateObject] = [:]
     // By StaticErrorMessage; empty until the first static error.
     var staticErrorMessageIdentifiers: [JSC.Identifier?] = []

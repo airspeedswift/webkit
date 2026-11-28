@@ -252,7 +252,7 @@ extension JSC.JSTextPosition {
 
 extension BytecodeGenerator {
     // ConstantNode::jsValue: an empty value when a string or BigInt is too large to allocate.
-    mutating func constantValue(_ node: ExprID, in context: inout GeneratorContext) -> JSC.EncodedJSValue {
+    mutating func constantValue(_ node: ExprID, in context: inout GeneratorContext) -> JSC.JSGenValue {
         switch arena[node].kind {
         case .null:
             return GeneratorContext.encodedNull()
@@ -278,7 +278,7 @@ extension BytecodeGenerator {
     ) {
         var value = WTF.TriState.Indeterminate
         let constant = constantValue(node, in: &context)
-        if constant != GeneratorContext.encodedEmpty() {
+        if !constant.isEmpty() {
             value = context.pureToBoolean(constant)
         }
 
@@ -310,7 +310,7 @@ extension BytecodeGenerator {
             return nil
         }
         let constant = constantValue(node, in: &context)
-        if constant == GeneratorContext.encodedEmpty() {
+        if constant.isEmpty() {
             // This can happen if we try to parse a string or BigInt so enormous that we OOM.
             return emitThrowExpressionTooDeepException(in: &context)
         }
@@ -589,7 +589,7 @@ extension BytecodeGenerator {
         var allDenseStrings = true
         var length: UInt32 = 0
 
-        var constants: [JSC.EncodedJSValue] = []
+        var constants: [JSC.JSGenValue] = []
 
         var recommendedIndexingType = JSC.ArrayWithUndecided
         var firstPutElement = array.elements
@@ -600,7 +600,7 @@ extension BytecodeGenerator {
             let value = arena[element].value
             if arena[value].isConstant {
                 let constant = constantValue(value, in: &context)
-                if constant == GeneratorContext.encodedEmpty() {
+                if constant.isEmpty() {
                     hadVariableExpression = true
                 } else {
                     recommendedIndexingType = context.leastUpperBoundOfIndexingTypeAndValue(recommendedIndexingType, constant)

@@ -1462,7 +1462,7 @@ extension BytecodeGenerator {
 
     private mutating func foldedConstant(_ node: ExprID, in context: inout GeneratorContext) -> FoldedConstant? {
         let value = constantValue(node, in: &context)
-        if value == GeneratorContext.encodedEmpty() {
+        if value.isEmpty() {
             return nil
         }
         return FoldedConstant(
