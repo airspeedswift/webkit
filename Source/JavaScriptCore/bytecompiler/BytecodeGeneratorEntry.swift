@@ -57,7 +57,6 @@ func generateFunctionBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ r
 // The C++ template generate<Node, UnlinkedCodeBlock>'s body between its timers: the generator constructed over the root,
 // then generate(). The root kind is the scope node's, so the four entries share it; the init dispatches on it.
 private func generateBytecode(in context: inout GeneratorContext, _ handle: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
-    let root = ParsedRootSwift.root(for: handle)
     let traits = context.codeBlockTraits()
     var codeGenerationMode = CodeGenerationMode()
     if traits.usesTypeProfiler {
@@ -89,20 +88,21 @@ private func generateBytecode(in context: inout GeneratorContext, _ handle: JSC.
         isArrowFunctionContext: traits.isArrowFunctionContext,
         derivedContextType: traits.derivedContextType
     )
-    return root.withArena { arena in
-        var generator = BytecodeGenerator(
-            arena: exchange(&arena, with: ASTArena()),
-            scopeNode: root.scope,
-            codeBlock: codeBlock,
-            codeType: traits.codeType,
-            codeGenerationMode: codeGenerationMode,
-            generatorOrAsyncWrapperFunctionParameterNames: parameterNames,
-            in: &context
-        )
-        let outcome = generator.generate(in: &context)
-        arena = generator.takeArena()
-        return outcome
-    }
+    // The root is out of the table for the call; the generator owns its arena until it hands it back.
+    let root = ParsedRootSwift.checkOut(handle)
+    let scope = root.scope
+    var generator = BytecodeGenerator(
+        arena: root.arena,
+        scopeNode: scope,
+        codeBlock: codeBlock,
+        codeType: traits.codeType,
+        codeGenerationMode: codeGenerationMode,
+        generatorOrAsyncWrapperFunctionParameterNames: parameterNames,
+        in: &context
+    )
+    let outcome = generator.generate(in: &context)
+    ParsedRootSwift.checkIn(ParsedRootSwift(arena: generator.takeArena(), scope: scope), handle)
+    return outcome
 }
 
 // MARK: Generation

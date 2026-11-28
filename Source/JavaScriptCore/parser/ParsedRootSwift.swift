@@ -27,22 +27,14 @@ import Synchronization
 // ParsedRoot holds the handle and the values its readers read (ParsedRoot.h), made here when the parse ends, so that
 // no read crosses into Swift; the bytecode generator reaches the arena through the handle.
 
-/// A parse's tree.
+/// A parse's tree: its arena and its root's scope node.
 ///
-/// The arena is behind a lock that the generator holds for the length of one generate entry (it
-/// writes three nodes), so that no two readers share it; the scope node never changes.
-final class ParsedRootSwift: Sendable {
-    private let guardedArena: Mutex<ASTArena>
+/// It lives in the table of roots, at its handle's index, and a reader (the generate entry, the module analyzer)
+/// takes it out for the length of its read and puts it back, so the table's lock is held only to take and put back,
+/// never while a reader runs, and no two readers share the arena.
+struct ParsedRootSwift: ~Copyable, Sendable {
+    var arena: ASTArena
     let scope: ScopeNode
-
-    fileprivate init(arena: consuming sending ASTArena, scope: ScopeNode) {
-        guardedArena = Mutex(arena)
-        self.scope = scope
-    }
-
-    func withArena<Result>(_ body: (inout ASTArena) -> sending Result) -> sending Result {
-        guardedArena.withLock { body(&$0) }
-    }
 
     /// The function metadata of a program that is one expression statement whose expression is a function
     /// expression: the reads `ProgramNode::singleStatement()` serves BuiltinExecutables with.
@@ -80,18 +72,27 @@ final class ParsedRootSwift: Sendable {
 
 // MARK: The table of roots
 
-/// The live roots, by `ParsedRootHandle` index (0 is no root).
+/// The live roots, by `ParsedRootHandle` index (0 is no root). A slot is empty at index 0, at a free index and while
+/// its root is out with a reader.
 private struct ParsedRootSlots: ~Copyable {
-    var roots: [ParsedRootSwift?] = [nil]
+    var roots = UniqueArray<ParsedRootSwift?>()
     var freeIndices: [UInt32] = []
+
+    /// Room for the roots a process usually holds at once, so that the first parses do not grow the table one by one.
+    init() {
+        roots.reserveCapacity(64)
+        freeIndices.reserveCapacity(64)
+        roots.append(nil)
+    }
 }
 
 private let liveRoots = Mutex(ParsedRootSlots())
 
 extension ParsedRootSwift {
     /// A parse adds its root: the handle goes to the C++ ParsedRoot, whose destructor makes the one release.
-    fileprivate static func install(_ root: ParsedRootSwift) -> JSC.ParsedRootHandle {
-        liveRoots.withLock { table in
+    fileprivate static func install(_ root: consuming ParsedRootSwift) -> JSC.ParsedRootHandle {
+        var slot = Optional(root)
+        return liveRoots.withLock { table in
             var handle = JSC.ParsedRootHandle()
             if let index = table.freeIndices.popLast() {
                 handle.index = index
@@ -99,30 +100,49 @@ extension ParsedRootSwift {
                 handle.index = UInt32(table.roots.count)
                 table.roots.append(nil)
             }
-            table.roots[Int(handle.index)] = root
+            swap(&table.roots[Int(handle.index)], &slot)
             return handle
         }
     }
 
-    /// The root a handle names, which stays live until the handle is released.
-    static func root(for handle: JSC.ParsedRootHandle) -> ParsedRootSwift {
-        let root = liveRoots.withLock { $0.roots[Int(handle.index)] }
-        guard let root else {
-            preconditionFailure("a parsed root is read after it is released")
+    /// Takes the root a handle names out of the table for one read; `checkIn` puts it back. The root stays live until
+    /// the handle is released, and is read by one reader at a time.
+    static func checkOut(_ handle: JSC.ParsedRootHandle) -> ParsedRootSwift {
+        let slot = liveRoots.withLock { $0.roots[Int(handle.index)].take() }
+        guard let root = slot else {
+            preconditionFailure("a parsed root is read after it is released, or by two readers at once")
         }
         return root
     }
 
-    /// The one release of the root at a handle's index (`jscReleaseParsedRoot`, ParserEntry.swift).
+    /// Puts back the root `checkOut` took.
+    static func checkIn(_ root: consuming ParsedRootSwift, _ handle: JSC.ParsedRootHandle) {
+        var slot = Optional(root)
+        liveRoots.withLock { swap(&$0.roots[Int(handle.index)], &slot) }
+        precondition(slot == nil, "a parsed root is put back twice")
+    }
+
+    /// Lends the root a handle names to `body`, out of the table for the length of the call.
+    static func withRoot<Result>(
+        _ handle: JSC.ParsedRootHandle,
+        _ body: (inout ParsedRootSwift) -> Result
+    ) -> Result {
+        var root = checkOut(handle)
+        let result = body(&root)
+        checkIn(root, handle)
+        return result
+    }
+
+    /// The one release of the root at a handle's index (`jscReleaseParsedRoot`, ParserEntry.swift). The arena is
+    /// freed after the table's lock is given up.
     static func release(index: UInt32) {
         precondition(index != 0)
         let root = liveRoots.withLock { table in
-            let root = table.roots[Int(index)]
-            table.roots[Int(index)] = nil
+            let root = table.roots[Int(index)].take()
             table.freeIndices.append(index)
             return root
         }
-        precondition(root != nil, "a parsed root is released once")
+        precondition(root != nil, "a parsed root is released once, and not while it is read")
     }
 }
 
@@ -205,8 +225,7 @@ extension ASTBuilder {
         if let function = ParsedRootSwift.singleFunctionDeclaration(arena, scope) {
             result.singleFunctionDeclaration = .init(function.index)
         }
-        let root = ParsedRootSwift(arena: arena, scope: scope)
-        result.rootHandle = ParsedRootSwift.install(root)
+        result.rootHandle = ParsedRootSwift.install(ParsedRootSwift(arena: arena, scope: scope))
     }
 
     /// The root scope's function declarations, as the facade's table has them: the parsed root's storage takes the
@@ -223,93 +242,81 @@ extension ASTBuilder {
 
 // MARK: The module root
 
-/// A module declaration, as ModuleAnalyzer reads it (NodesAnalyzeModule.cpp): its names and attributes, in order.
-enum ModuleDeclaration {
-    case importDeclaration(
-        type: ImportType,
-        moduleName: JSC.JSParseIdentifier,
-        specifiers: [(importedName: JSC.JSParseIdentifier, localName: JSC.JSParseIdentifier)],
-        attributes: [(key: JSC.JSParseIdentifier, value: JSC.JSParseIdentifier)]
-    )
-    case exportAllDeclaration(
-        moduleName: JSC.JSParseIdentifier,
-        attributes: [(key: JSC.JSParseIdentifier, value: JSC.JSParseIdentifier)]
-    )
-    case exportDefaultDeclaration(localName: JSC.JSParseIdentifier)
-    case exportLocalDeclaration
-    case exportNamedDeclaration(
-        specifiers: [(localName: JSC.JSParseIdentifier, exportedName: JSC.JSParseIdentifier)],
-        moduleName: JSC.JSParseIdentifier?,
-        attributes: [(key: JSC.JSParseIdentifier, value: JSC.JSParseIdentifier)]
-    )
-}
-
 extension ParsedRootSwift {
-    /// `ModuleProgramNode::analyzeModule`: calls `body` for each of the module's declarations, in order, until it
-    /// returns false.
+    /// `ModuleProgramNode::analyzeModule` and the walk of `ModuleAnalyzer::analyze` (NodesAnalyzeModule.cpp,
+    /// ModuleAnalyzer.cpp): reports each of the module's declarations to the sink, in order, straight from the
+    /// arena's lists, then the root's environments.
     ///
-    /// The module's variable environments and `ModuleScopeData` are C++ state the analyzer reads
-    /// through `scope.varDeclarations`, `scope.lexicalVariables` and `moduleScopeData`.
-    func forEachModuleDeclaration(_ body: (ModuleDeclaration) -> Bool) -> Bool {
-        let declarations = withArena { arena in
-            var declarations: [ModuleDeclaration] = []
-            _ = arena.analyzeModule(scope) { _, statement in
-                declarations.append(Self.moduleDeclaration(statement.kind, arena))
-                return true
-            }
-            return declarations
+    /// False when a declaration's import attributes fail, with the sink holding the error. The module's variable
+    /// environments and `ModuleScopeData` are C++ state the sink reads through the indices it is given.
+    func analyzeModule(_ sink: inout JSC.JSModuleAnalysisSink) -> Bool {
+        guard case .moduleProgram(let module) = scope.kind else {
+            preconditionFailure("the module analyzer reads a module's parsed root")
         }
-        return declarations.allSatisfy(body)
+        let analyzed = arena.analyzeModule(scope) { _, statement in
+            Self.analyze(statement.kind, arena, &sink)
+        }
+        guard analyzed else {
+            return false
+        }
+        sink.setRootEnvironments(scope.varDeclarations.index, scope.lexicalVariables.index, module.moduleScopeData.index)
+        return true
     }
 
-    /// The root's variable environments, which the module analyzer reads after the walk.
-    var rootEnvironments: (varDeclarations: VariableEnvironmentHandle, lexicalVariables: VariableEnvironmentHandle) {
-        (scope.varDeclarations, scope.lexicalVariables)
-    }
-
-    var moduleScopeData: ModuleScopeDataHandle? {
-        guard case .moduleProgram(let module) = scope.kind else { return nil }
-        return module.moduleScopeData
-    }
-
-    private static func moduleDeclaration(_ kind: StatementKind, _ arena: borrowing ASTArena) -> ModuleDeclaration {
+    // @cxx-comment: NodesAnalyzeModule.cpp, ImportDeclarationNode::analyzeModule and its siblings.
+    private static func analyze(
+        _ kind: StatementKind,
+        _ arena: borrowing ASTArena,
+        _ sink: inout JSC.JSModuleAnalysisSink
+    ) -> Bool {
         switch kind {
         case .importDeclaration(let declaration):
-            return .importDeclaration(
-                type: declaration.type,
-                moduleName: moduleName(declaration.moduleName, arena),
-                specifiers: importSpecifiers(declaration.specifiers, arena),
-                attributes: attributes(declaration.attributes, arena)
-            )
+            appendAttributes(declaration.attributes, arena, &sink)
+            guard sink.importDeclaration(moduleName(declaration.moduleName, arena), declaration.type == .deferred) else {
+                return false
+            }
+            forEachItem(declaration.specifiers, arena) { kind in
+                guard case .importSpecifier(let imported, let local) = kind else {
+                    preconditionFailure("not an import specifier")
+                }
+                sink.importSpecifier(imported, local)
+            }
         case .exportAllDeclaration(let declaration):
-            return .exportAllDeclaration(
-                moduleName: moduleName(declaration.moduleName, arena),
-                attributes: attributes(declaration.attributes, arena)
-            )
-        case .exportDefaultDeclaration(let declaration):
-            return .exportDefaultDeclaration(localName: declaration.localName)
-        case .exportLocalDeclaration:
-            return .exportLocalDeclaration
+            appendAttributes(declaration.attributes, arena, &sink)
+            return sink.exportAllDeclaration(moduleName(declaration.moduleName, arena))
+        case .exportDefaultDeclaration, .exportLocalDeclaration:
+            break
         case .exportNamedDeclaration(let declaration):
-            return .exportNamedDeclaration(
-                specifiers: exportSpecifiers(declaration.specifiers, arena),
-                moduleName: declaration.moduleName.map { moduleName($0, arena) },
-                attributes: attributes(declaration.attributes, arena)
-            )
+            guard let moduleName = declaration.moduleName.map({ moduleName($0, arena) }) else {
+                return true
+            }
+            appendAttributes(declaration.attributes, arena, &sink)
+            guard sink.exportNamedDeclaration(moduleName) else {
+                return false
+            }
+            forEachItem(declaration.specifiers, arena) { kind in
+                guard case .exportSpecifier(let local, let exported) = kind else {
+                    preconditionFailure("not an export specifier")
+                }
+                sink.exportSpecifier(local, exported)
+            }
         default:
             preconditionFailure("a module's top-level statements are module declarations")
         }
+        return true
     }
 
-    private static func items(_ list: ModuleItemList, _ arena: borrowing ASTArena) -> [ModuleItemNode.Kind] {
-        var kinds: [ModuleItemNode.Kind] = []
+    private static func forEachItem(
+        _ list: ModuleItemList,
+        _ arena: borrowing ASTArena,
+        _ body: (ModuleItemNode.Kind) -> Void
+    ) {
         var next = list.head
         while let id = next {
             let item = arena[id]
-            kinds.append(item.kind)
+            body(item.kind)
             next = item.next
         }
-        return kinds
     }
 
     private static func moduleName(_ id: ModuleItemID, _ arena: borrowing ASTArena) -> JSC.JSParseIdentifier {
@@ -319,42 +326,16 @@ extension ParsedRootSwift {
         return name
     }
 
-    private static func importSpecifiers(
+    private static func appendAttributes(
         _ list: ModuleItemList,
-        _ arena: borrowing ASTArena
-    ) -> [(importedName: JSC.JSParseIdentifier, localName: JSC.JSParseIdentifier)] {
-        items(list, arena)
-            .map { kind in
-                guard case .importSpecifier(let imported, let local) = kind else {
-                    preconditionFailure("not an import specifier")
-                }
-                return (imported, local)
+        _ arena: borrowing ASTArena,
+        _ sink: inout JSC.JSModuleAnalysisSink
+    ) {
+        forEachItem(list, arena) { kind in
+            guard case .importAttribute(let key, let value) = kind else {
+                preconditionFailure("not an import attribute")
             }
-    }
-
-    private static func exportSpecifiers(
-        _ list: ModuleItemList,
-        _ arena: borrowing ASTArena
-    ) -> [(localName: JSC.JSParseIdentifier, exportedName: JSC.JSParseIdentifier)] {
-        items(list, arena)
-            .map { kind in
-                guard case .exportSpecifier(let local, let exported) = kind else {
-                    preconditionFailure("not an export specifier")
-                }
-                return (local, exported)
-            }
-    }
-
-    private static func attributes(
-        _ list: ModuleItemList,
-        _ arena: borrowing ASTArena
-    ) -> [(key: JSC.JSParseIdentifier, value: JSC.JSParseIdentifier)] {
-        items(list, arena)
-            .map { kind in
-                guard case .importAttribute(let key, let value) = kind else {
-                    preconditionFailure("not an import attribute")
-                }
-                return (key, value)
-            }
+            sink.appendAttribute(key, value)
+        }
     }
 }
