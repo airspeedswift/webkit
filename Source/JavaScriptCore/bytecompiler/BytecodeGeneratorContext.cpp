@@ -234,11 +234,13 @@ void BytecodeGeneratorContext::addExceptionHandler(const UnlinkedHandlerInfo& ha
 unsigned BytecodeGeneratorContext::addFunctionDecl(JSGenFunctionExecutable function)
 {
     auto& s = state();
+    RELEASE_ASSERT(function.index); // Entry 0 is null, and Swift can make JSGenFunctionExecutable().
     return s.codeBlock().addFunctionDecl(s.m_functions[function.index]);
 }
 unsigned BytecodeGeneratorContext::addFunctionExpr(JSGenFunctionExecutable function)
 {
     auto& s = state();
+    RELEASE_ASSERT(function.index); // Entry 0 is null, and Swift can make JSGenFunctionExecutable().
     return s.codeBlock().addFunctionExpr(s.m_functions[function.index]);
 }
 

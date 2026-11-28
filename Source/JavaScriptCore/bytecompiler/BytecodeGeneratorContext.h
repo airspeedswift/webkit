@@ -460,7 +460,12 @@ private:
     friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
     friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
 
-    SymbolTable& symbolTable(JSGenSymbolTable handle) { return *m_symbolTables[handle.index]; }
+    // Entry 0 is null, and Swift can make the handle of index 0 (JSGenSymbolTable()).
+    SymbolTable& symbolTable(JSGenSymbolTable handle)
+    {
+        RELEASE_ASSERT(handle.index);
+        return *m_symbolTables[handle.index];
+    }
     TDZEnvironmentLink* tdzLink(JSGenTDZLink handle) { return m_tdzLinks[handle.index].get(); }
     PrivateNameEnvironment* privateNames(JSGenPrivateNames handle) { return m_privateNames[handle.index].get(); }
 
