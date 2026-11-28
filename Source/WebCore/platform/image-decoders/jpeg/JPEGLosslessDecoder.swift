@@ -61,18 +61,14 @@ extension JPEGDecompressor {
             for index in scanComponents {
                 let component = components[index]
                 let stride = diffRowStride[index]
-                var rowSamples = diff[index]
-                diff[index] = []
-                do {
-                    var span = rowSamples.mutableSpan
-                    for yIndex in 0..<component.mcuHeight {
-                        let start = (row + yIndex) * stride + column * component.mcuWidth
-                        for position in start..<(start + count * component.mcuWidth) {
-                            span[position] = 0
-                        }
+                let base = diffRowBase[index]
+                var span = diff.mutableSpan
+                for yIndex in 0..<component.mcuHeight {
+                    let start = base + (row + yIndex) * stride + column * component.mcuWidth
+                    for position in start..<(start + count * component.mcuWidth) {
+                        span[position] = 0
                     }
                 }
-                diff[index] = rowSamples
             }
             for index in 0..<undifferenceMode.count {
                 undifferenceMode[index] = 0
@@ -83,6 +79,7 @@ extension JPEGDecompressor {
         var widths = InlineArray<4, Int>(repeating: 0)
         var heights = InlineArray<4, Int>(repeating: 0)
         var strides = InlineArray<4, Int>(repeating: 0)
+        var bases = InlineArray<4, Int>(repeating: 0)
         var tables = InlineArray<4, Int>(repeating: 0)
         for scanIndex in scan.indices {
             let index = scan[scanIndex]
@@ -90,20 +87,23 @@ extension JPEGDecompressor {
             widths[scanIndex] = component.mcuWidth
             heights[scanIndex] = component.mcuHeight
             strides[scanIndex] = diffRowStride[index]
+            bases[scanIndex] = diffRowBase[index]
             tables[scanIndex] = component.dcTableNumber & 3
         }
         let derived = dcDerived
         var state = makeBitState()
         var completed = count
+        // One span over every component's rows for the whole call: a sample is one bounds-checked store.
+        var rows = diff.mutableSpan
         mcus: for mcuNumber in 0..<count {
             let mcuColumn = column + mcuNumber
             do {
                 for scanIndex in scan.indices {
-                    let index = scan[scanIndex]
                     let mcuWidth = widths[scanIndex]
                     let stride = strides[scanIndex]
+                    let base = bases[scanIndex]
                     for yIndex in 0..<heights[scanIndex] {
-                        var output = (row + yIndex) * stride + mcuColumn * mcuWidth
+                        var output = base + (row + yIndex) * stride + mcuColumn * mcuWidth
                         for _ in 0..<mcuWidth {
                             // Section H.2.2: decode the sample difference
                             var s = try Self.huffDecode(encoded, &state, derived[tables[scanIndex]])
@@ -117,7 +117,7 @@ extension JPEGDecompressor {
                                 }
                             }
                             // Output the sample difference
-                            diff[index][output] = s
+                            rows[output] = s
                             output += 1
                         }
                     }
@@ -140,18 +140,19 @@ extension JPEGDecompressor {
     func undifference(_ index: Int, row: Int, previous: Int) {
         let width = components[index].widthInBlocks
         let stride = diffRowStride[index]
-        let diffStart = row * stride
-        let previousStart = previous * stride
-        let start = row * stride
+        let base = diffRowBase[index]
+        let diffStart = base + row * stride
+        let previousStart = base + previous * stride
+        let start = base + row * stride
         let mode = undifferenceMode[index]
         let precisionOffset = 1 << (dataPrecision - al - 1)
-        let diff = diffRows[index]
+        let diff = diffRows
         let diffSpan = diff.span
         // The undifferenced rows are moved out of the property for the row, and written through a span.
-        var undiff = undiffRows[index]
-        undiffRows[index] = []
+        var undiff = undiffRows
+        undiffRows = []
         defer {
-            undiffRows[index] = undiff
+            undiffRows = undiff
         }
         var out = undiff.mutableSpan
         if mode == 0 {
@@ -251,14 +252,15 @@ extension JPEGDecompressor {
             let planeWidth = planeWidths[index]
             let planeOffset = planeOffsets[index]
             let stride = diffRowStride[index]
+            let diffBase = diffRowBase[index]
             let widthInBlocks = component.widthInBlocks
             for row in 0..<rows {
                 undifference(index, row: row, previous: previous)
                 // The planes of a single-scan file hold the iMCU row alone (the sample buffer of jddiffct.c).
                 let destination = (inputIMCURow * component.vSampFactor + row) * planeWidth
                 let planeRow = row * planeWidth
-                let source = row * stride
-                let undiff = undiffRows[index]
+                let source = diffBase + row * stride
+                let undiff = undiffRows
                 let undiffSpan = undiff.span
                 // simple_upscale and noscale: the samples are the differences shifted by the point
                 // transform, with no scaling to 8 bits.

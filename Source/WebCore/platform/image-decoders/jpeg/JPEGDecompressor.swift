@@ -271,9 +271,12 @@ final class JPEGDecompressor {
     var restartRowsToGo = 0
     /// Per component, the iMCU row of differences and of undifferenced samples: `vSampFactor` rows of the width
     /// rounded up to the sampling factor.
-    var diffRows: [[Int]] = []
-    var undiffRows: [[Int]] = []
+    /// The rows of every component in one array each, component `i`'s `vSampFactor * diffRowStride[i]` entries
+    /// starting at `diffRowBase[i]`, so that a sample is written through one span with no per-component array.
+    var diffRows: [Int] = []
+    var undiffRows: [Int] = []
     var diffRowStride: [Int] = []
+    var diffRowBase: [Int] = []
     /// Per component, predict_undifference: 0 is the first-row function, 1 to 7 the predictor.
     var undifferenceMode = InlineArray<10, Int>(repeating: 0)
     /// The multi-scan file's whole-image samples, per component.

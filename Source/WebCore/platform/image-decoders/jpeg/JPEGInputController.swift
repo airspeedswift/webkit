@@ -276,9 +276,14 @@ extension JPEGDecompressor {
                 throw .error(.arithNotImplemented)
             }
             diffRowStride = components.map { Self.divRoundUp($0.widthInBlocks, $0.hSampFactor) * $0.hSampFactor }
-            diffRows = components.indices.map {
-                [Int](repeating: 0, count: components[$0].vSampFactor * diffRowStride[$0])
+            diffRowBase = []
+            diffRowBase.reserveCapacity(components.count)
+            var diffRowTotal = 0
+            for index in components.indices {
+                diffRowBase.append(diffRowTotal)
+                diffRowTotal += components[index].vSampFactor * diffRowStride[index]
             }
+            diffRows = [Int](repeating: 0, count: diffRowTotal)
             undiffRows = diffRows
             if bufferedImage {
                 wholeSamples = components.map {
