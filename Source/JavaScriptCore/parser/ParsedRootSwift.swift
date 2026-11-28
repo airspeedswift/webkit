@@ -72,9 +72,10 @@ struct ParsedRootSwift: ~Copyable, Sendable {
 
 // MARK: The table of roots
 
-/// The live roots, by `ParsedRootHandle` index (0 is no root). A slot is empty at index 0, at a free index and while
-/// its root is out with a reader. A slot's generation counts its releases, so that a handle names one parse's root
-/// only; a slot whose generation would wrap is retired, not reused.
+/// The live roots, by `ParsedRootHandle` index (0 is no root).
+///
+/// A slot is empty at index 0, at a free index and while its root is out with a reader. A slot's generation counts its
+/// releases, so that a handle names one parse's root only; a slot whose generation would wrap is retired, not reused.
 private struct ParsedRootSlots: ~Copyable {
     var roots = UniqueArray<ParsedRootSwift?>()
     var generations: [UInt32] = []
@@ -127,8 +128,9 @@ extension ParsedRootSwift {
         }
     }
 
-    /// Takes the root a handle names out of the table for one read; `checkIn` puts it back. The root stays live until
-    /// the handle is released, and is read by one reader at a time.
+    /// Takes the root a handle names out of the table for one read; `checkIn` puts it back.
+    ///
+    /// The root stays live until the handle is released, and is read by one reader at a time.
     static func checkOut(_ handle: JSC.ParsedRootHandle) -> ParsedRootSwift {
         let slot = liveRoots.withLock { table in
             let generation = table.generations[Int(handle.index)]

@@ -2019,7 +2019,6 @@ extension BytecodeGenerator {
         let scope = emitResolveScope(nil, variable, in: &context)
         return emitPutToScope(scope, variable, value: value, JSC.ThrowIfNotFound, .NotInitialization, in: &context)
     }
-
 }
 
 // MARK: Arrow function lexical environment

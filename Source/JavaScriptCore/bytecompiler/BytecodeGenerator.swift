@@ -1709,7 +1709,6 @@ struct BytecodeGenerator: ~Copyable {
         defer { ecmaMode = savedMode }
         return try body(&self)
     }
-
 }
 
 // JSTextPosition's `explicit operator bool` and its defaulted `==` do not import; the position is its offset.
