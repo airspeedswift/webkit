@@ -279,6 +279,9 @@ final class JPEGDecompressor {
     var diffRowBase: [Int] = []
     /// Per component, predict_undifference: 0 is the first-row function, 1 to 7 the predictor.
     var undifferenceMode = InlineArray<10, Int>(repeating: 0)
+    /// Whether every decodeLosslessMCUs call of the current iMCU row began with the data already exhausted, so that
+    /// every difference of the row is 0 and every sample of it is the first-row value.
+    var iMCURowMissing = true
     /// The multi-scan file's whole-image samples, per component.
     var wholeSamples: [[UInt8]] = []
     /// Per component, the iMCU rows of `wholeSamples` that a scan has begun (the first_undef_row of its virtual

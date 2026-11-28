@@ -158,11 +158,12 @@ extension JPEGDecompressor {
         if mode == 0 {
             // The first sample in the row is undifferenced using the special predictor constant
             // x=2^(P-Pt-1). The rest of the samples are undifferenced using the 1-D horizontal predictor (1).
-            var ra = (diffSpan[diffStart] + precisionOffset) & 0xFFFF
+            // A difference is at most 32768 in magnitude and a sample at most 0xFFFF, so the sums cannot overflow.
+            var ra = (diffSpan[diffStart] &+ precisionOffset) & 0xFFFF
             out[start] = ra
             for x in 1..<max(width, 1) {
-                ra = (diffSpan[diffStart + x] + ra) & 0xFFFF
-                out[start + x] = ra
+                ra = (diffSpan[diffStart &+ x] &+ ra) & 0xFFFF
+                out[start &+ x] = ra
             }
             // Now that we have undifferenced the first row, we want to use the undifferencer that
             // corresponds to the predictor specified in the scan header.
@@ -217,6 +218,9 @@ extension JPEGDecompressor {
             }
             // Try to fetch an MCU row (or remaining portion of suspended MCU row).
             let column = mcuCounter
+            if !insufficientData {
+                iMCURowMissing = false
+            }
             let count = decodeLosslessMCUs(encoded, row: yOffset, from: column, count: mcusPerRow - column)
             if count != mcusPerRow - column {
                 // Suspension forced; update state counters and exit
@@ -254,8 +258,12 @@ extension JPEGDecompressor {
             let stride = diffRowStride[index]
             let diffBase = diffRowBase[index]
             let widthInBlocks = component.widthInBlocks
+            // Every sample of a row whose data is all missing is the first-row value, 2^(P-Pt-1), shifted.
+            let missingSample = UInt8(truncatingIfNeeded: (1 << (dataPrecision - al - 1)) << al)
             for row in 0..<rows {
-                undifference(index, row: row, previous: previous)
+                if !iMCURowMissing {
+                    undifference(index, row: row, previous: previous)
+                }
                 // The planes of a single-scan file hold the iMCU row alone (the sample buffer of jddiffct.c).
                 let destination = (inputIMCURow * component.vSampFactor + row) * planeWidth
                 let planeRow = row * planeWidth
@@ -264,20 +272,35 @@ extension JPEGDecompressor {
                 let undiffSpan = undiff.span
                 // simple_upscale and noscale: the samples are the differences shifted by the point
                 // transform, with no scaling to 8 bits.
+                // The shift is al, which startPassLossless checked is below the data precision, and the indices
+                // are small and non-negative, so the masking shift and the wrapping adds compute the same values.
                 if bufferedImage {
                     var whole = storedWhole[index]
                     storedWhole[index] = []
                     do {
                         var span = whole.mutableSpan
-                        for x in 0..<widthInBlocks {
-                            span[destination + x] = UInt8(truncatingIfNeeded: undiffSpan[source + x] << shift)
+                        if iMCURowMissing {
+                            for x in 0..<widthInBlocks {
+                                span[destination &+ x] = missingSample
+                            }
+                        } else {
+                            for x in 0..<widthInBlocks {
+                                span[destination &+ x] = UInt8(truncatingIfNeeded: undiffSpan[source &+ x] &<< shift)
+                            }
                         }
                     }
                     storedWhole[index] = whole
                 } else {
                     var span = storedPlanes.mutableSpan
-                    for x in 0..<widthInBlocks {
-                        span[planeOffset + planeRow + x] = UInt8(truncatingIfNeeded: undiffSpan[source + x] << shift)
+                    let start = planeOffset &+ planeRow
+                    if iMCURowMissing {
+                        for x in 0..<widthInBlocks {
+                            span[start &+ x] = missingSample
+                        }
+                    } else {
+                        for x in 0..<widthInBlocks {
+                            span[start &+ x] = UInt8(truncatingIfNeeded: undiffSpan[source &+ x] &<< shift)
+                        }
                     }
                 }
                 previous = row

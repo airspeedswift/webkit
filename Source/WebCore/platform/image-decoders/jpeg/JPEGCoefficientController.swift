@@ -26,6 +26,7 @@ extension JPEGDecompressor {
         }
         mcuCounter = 0
         mcuVerticalOffset = 0
+        iMCURowMissing = true
     }
 
     /// The per-scan values of the scan's components that the MCU loops read.
