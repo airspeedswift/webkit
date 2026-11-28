@@ -1472,13 +1472,13 @@ struct BytecodeGenerator: ~Copyable {
         divotEnd: JSC.JSTextPosition,
         in context: inout GeneratorContext
     ) {
-        assert(divot.isValid && divotStart.isValid && divotEnd.isValid)
+        assert(Bool(fromCxx: divot) && Bool(fromCxx: divotStart) && Bool(fromCxx: divotEnd))
         assert(divot.offset >= divotStart.offset)
         assert(divotEnd.offset >= divot.offset)
 
         // Don't emit expression info if the data could cause us to crash later.
         // In this case we'll just use the wrong info for an error message, not crash.
-        guard divot.isValid, divotStart.isValid, divotEnd.isValid else {
+        guard Bool(fromCxx: divot), Bool(fromCxx: divotStart), Bool(fromCxx: divotEnd) else {
             return
         }
 
@@ -1709,11 +1709,6 @@ struct BytecodeGenerator: ~Copyable {
         defer { ecmaMode = savedMode }
         return try body(&self)
     }
-}
-
-// JSTextPosition's `explicit operator bool` and its defaulted `==` do not import; the position is its offset.
-extension JSC.JSTextPosition {
-    fileprivate var isValid: Bool { offset != JSC.JSTextPosition().offset }
 }
 
 // MARK: Scopes, variables and TDZ (BytecodeGeneratorScopes.swift)
