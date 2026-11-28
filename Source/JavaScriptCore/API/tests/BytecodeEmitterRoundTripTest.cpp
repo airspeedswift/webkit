@@ -24,8 +24,8 @@
  */
 
 #include "config.h"
-#include "BytecodeEmitterFakeGenerator.h" // NOLINT(build/include_order): a Test file has no primary header, yet its own header exists.
-#include "BytecodeEmitterRoundTripTest.h" // NOLINT(build/include_order)
+#include "BytecodeEmitterFakeGenerator.h"
+#include "BytecodeEmitterRoundTrip.h"
 #include "JSCEmitterRoundTripSwift-Swift.h"
 #include <stdio.h>
 #include <string>

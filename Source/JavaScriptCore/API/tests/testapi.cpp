@@ -26,7 +26,7 @@
 #include "config.h"
 
 #include "APICast.h"
-#include "BytecodeEmitterRoundTripTest.h"
+#include "BytecodeEmitterRoundTrip.h"
 #include "Completion.h"
 #include "JSGlobalObjectInlines.h"
 #include "JSMarkingConstraintPrivate.h"
