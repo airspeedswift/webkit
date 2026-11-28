@@ -127,6 +127,6 @@ protected:
     WebCore::Timer m_volatilityTimer;
 
     bool m_inLayerFlush { false };
-} SWIFT_SHARED_REFERENCE(.ref, .deref);
+} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit
