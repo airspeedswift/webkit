@@ -1352,6 +1352,15 @@ extension ASTArena {
         lengthKey: UInt,
         identifierKey: (JSC.JSParseIdentifier) -> UInt
     ) -> Bool {
+        guard let names = argumentsLengthAccessNames(id) else {
+            return false
+        }
+        return identifierKey(names.base) == argumentsKey && identifierKey(names.property) == lengthKey
+    }
+
+    /// The names `isArgumentsLengthAccess` compares: the identifier the base resolves and the property's, or nil
+    /// where the node is not a dot access on a resolved name.
+    func argumentsLengthAccessNames(_ id: ExprID) -> (base: JSC.JSParseIdentifier, property: JSC.JSParseIdentifier)? {
         let base: ExprID
         let identifier: JSC.JSParseIdentifier
         switch self[id].kind {
@@ -1361,9 +1370,11 @@ extension ASTArena {
             (base, identifier) = (node.base, node.identifier)
         case .assignDot(let node): (base, identifier) = (node.base, node.identifier)
         case .readModifyDot(let node), .shortCircuitReadModifyDot(let node): (base, identifier) = (node.base, node.identifier)
-        default: return false
+        default: return nil
         }
-        return self[base].isArguments(argumentsKey: argumentsKey, identifierKey: identifierKey)
-            && identifierKey(identifier) == lengthKey
+        guard case .resolve(let resolve) = self[base].kind else {
+            return nil
+        }
+        return (resolve.identifier, identifier)
     }
 }

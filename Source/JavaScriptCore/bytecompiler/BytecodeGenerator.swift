@@ -1547,25 +1547,19 @@ struct BytecodeGenerator: ~Copyable {
     }
 
     mutating func shouldGetArgumentsDotLengthFast(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
-        // The tests that read only the generator's own state come first, so the common case (a program body, or a
-        // function that needs its arguments object) fetches no identifier.
-        guard isFunctionNode,
+        // The node's shape and the generator's own state come first, so the common case (any dot access but
+        // `name.length`, a program body, or a function that needs its arguments object) asks for no key.
+        guard let names = arena.argumentsLengthAccessNames(node),
+            isFunctionNode,
             !needsArguments,
             !hasShadowsArgumentsCodeFeature,
             !JSC.isArrowFunctionParseMode(parseMode),
             !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode)
         else { return false }
-        let argumentsKey = key(.arguments, in: &context).rawValue
-        let lengthKey = key(.length, in: &context).rawValue
-        // The cache is moved out for the walk, which reads the arena while the closure fills the cache.
-        var keys = exchange(&self.keys, with: IdentifierKeyCache())
-        defer { self.keys = keys }
-        return arena.isArgumentsLengthAccess(
-            node,
-            argumentsKey: argumentsKey,
-            lengthKey: lengthKey,
-            identifierKey: { keys.key(of: $0, in: &context).rawValue }
-        )
+        // A key is numbered at its first ask, so the order is fixed: the two names, then the base, then the property.
+        let argumentsKey = key(.arguments, in: &context)
+        let lengthKey = key(.length, in: &context)
+        return key(of: names.base, in: &context) == argumentsKey && key(of: names.property, in: &context) == lengthKey
     }
 
     // MARK: Equality, unary and binary ops
