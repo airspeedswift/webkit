@@ -325,6 +325,8 @@ struct Variable {
     }
 
     let ident: JSC.Identifier
+    // The identifier's key, so the code that compares or looks up a variable's name does not ask the context again.
+    let key: IdentifierKey
     let offset: JSC.VarOffset
     let local: RegisterID?
     private var attributes: UInt32
@@ -332,8 +334,9 @@ struct Variable {
     private let tableConstantIndex: Int32
     private let isLexicallyScoped: Bool
 
-    init(_ ident: JSC.Identifier) {
+    init(_ ident: JSC.Identifier, key: IdentifierKey) {
         self.ident = ident
+        self.key = key
         offset = JSC.VarOffset()
         local = nil
         attributes = 0
@@ -346,6 +349,7 @@ struct Variable {
 
     init(
         _ ident: JSC.Identifier,
+        key: IdentifierKey,
         offset: JSC.VarOffset,
         local: RegisterID?,
         attributes: UInt32,
@@ -354,6 +358,7 @@ struct Variable {
         isLexicallyScoped: Bool
     ) {
         self.ident = ident
+        self.key = key
         self.offset = offset
         self.local = local
         self.attributes = attributes
@@ -382,8 +387,8 @@ struct Variable {
     // Variable's defaulted operator==, member by member: the identifiers by their uniqued strings (`key`), the offsets
     // by kind and raw offset (an invalid offset's is always UINT_MAX, and rawOffset asserts a valid one), the locals by
     // register.
-    func isEqual(to other: Variable, key: (JSC.Identifier) -> IdentifierKey) -> Bool {
-        key(ident) == key(other.ident) && offset.kind() == other.offset.kind()
+    func isEqual(to other: Variable) -> Bool {
+        key == other.key && offset.kind() == other.offset.kind()
             && (offset.kind() == JSC.VarKind.Invalid || offset.rawOffset() == other.offset.rawOffset())
             && local == other.local && attributes == other.attributes && kind == other.kind
             && tableConstantIndex == other.tableConstantIndex && isLexicallyScoped == other.isLexicallyScoped
@@ -715,6 +720,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var identifierMap = GeneratorMap<IdentifierKey, UInt32>()
     var jsValueMap = GeneratorMap<BytecodeGenerator.ConstantKey, UInt32>()
     var stringMap = GeneratorMap<IdentifierKey, JSC.JSGenValue>()
+    var identifierKeys = IdentifierKeyCache()
     var controlFlowScopeStack: [ControlFlowScope] = []
     var optionalChainTargetStack: [Label] = []
     // Empty register buffers released CallArguments return, for the next CallArguments to reuse (one per nesting level).
@@ -737,6 +743,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
         identifierMap.removeAll()
         jsValueMap.removeAll()
         stringMap.removeAll()
+        identifierKeys.removeAll()
         controlFlowScopeStack.removeAll(keepingCapacity: true)
         optionalChainTargetStack.removeAll(keepingCapacity: true)
         tryRanges.removeAll(keepingCapacity: true)
@@ -753,6 +760,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var retainedBytes: Int {
         labels.retainedBytes + registers.retainedBytes + labelScopes.retainedBytes + staticPropertyAnalyzer.retainedBytes
             + functions.retainedBytes + identifierMap.retainedBytes + jsValueMap.retainedBytes + stringMap.retainedBytes
+            + identifierKeys.retainedBytes
     }
 }
 
@@ -943,8 +951,7 @@ struct BytecodeGenerator: ~Copyable {
     // The code block's numCalleeLocals, as newRegister last stored it.
     var numCalleeLocals: Int
 
-    // Constant pool (the maps are the scratch's)
-    var keys = IdentifierKeyCache()
+    // Constant pool (the maps and the identifier keys are the scratch's)
     // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
     var lastIdentifierConstant: (key: IdentifierKey, index: UInt32)?
     var bigIntMap: [BigIntKey: JSC.JSGenValue] = [:]

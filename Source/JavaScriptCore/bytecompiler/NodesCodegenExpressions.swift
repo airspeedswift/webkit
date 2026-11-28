@@ -2698,11 +2698,11 @@ extension BytecodeGenerator {
         if let forInContext, let baseVariable = forInContextStack[forInContext].baseVariable {
             if case .resolve(let baseResolve) = arena[call.base].kind {
                 canUseFastHasOwnProperty = variable(identifier(baseResolve.identifier, in: &context), in: &context)
-                    .isEqual(to: baseVariable, key: { key(of: $0, in: &context) })
+                    .isEqual(to: baseVariable)
             } else if arena[call.base].isThisNode {
                 // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
                 canUseFastHasOwnProperty = variable(context.commonIdentifier(.ThisPrivateName), .local, in: &context)
-                    .isEqual(to: baseVariable, key: { key(of: $0, in: &context) })
+                    .isEqual(to: baseVariable)
             } else {
                 canUseFastHasOwnProperty = false
             }
@@ -3253,7 +3253,7 @@ extension BytecodeGenerator {
         let underscoreProtoKey = key(.underscoreProto, in: &context).rawValue
         return property.isUnderscoreProtoSetter(
             underscoreProtoKey: underscoreProtoKey,
-            identifierKey: { name in keys.key(of: name, in: &context).rawValue }
+            identifierKey: { name in scratch.identifierKeys.key(of: name, in: &context).rawValue }
         )
     }
 

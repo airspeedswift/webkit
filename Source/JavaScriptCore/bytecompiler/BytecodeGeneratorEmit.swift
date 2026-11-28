@@ -112,7 +112,11 @@ extension BytecodeGenerator {
     }
 
     mutating func addConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 {
-        let key = key(of: identifier, in: &context)
+        addConstant(identifier, key: key(of: identifier, in: &context), in: &context)
+    }
+
+    // The same, for an identifier whose key the caller has (a variable's).
+    mutating func addConstant(_ identifier: JSC.Identifier, key: IdentifierKey, in context: inout GeneratorContext) -> UInt32 {
         if let lastIdentifierConstant, lastIdentifierConstant.key == key {
             return lastIdentifierConstant.index
         }
@@ -1650,7 +1654,7 @@ extension BytecodeGenerator {
             symbolTableOrScopeDepth = .scopeDepth(localScopeDepth)
         }
 
-        let identifier = addConstant(variable.ident, in: &context)
+        let identifier = addConstant(variable.ident, key: variable.key, in: &context)
         let type = resolveType(in: &context)
         OpProfileType.emit(
             into: &sink,
@@ -1830,7 +1834,7 @@ extension BytecodeGenerator {
             let dst = tempDestination(dst, in: &context)
             let killed = kill(dst, in: &context)
             let scope = requireRegister(scopeRegister)
-            let variableIndex = addConstant(variable.ident, in: &context)
+            let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
             let type = resolveType(in: &context)
             OpResolveScope.emit(
                 into: &sink,
@@ -1877,7 +1881,7 @@ extension BytecodeGenerator {
         case .Scope, .Invalid:
             let killed = kill(dst, in: &context)
             let scope = requireRegister(scope)
-            let variableIndex = addConstant(variable.ident, in: &context)
+            let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
             let isScope = variable.offset.isScope()
             let type = isScope ? JSC.ResolvedClosureVar : resolveType(in: &context)
             let getPutInfo = JSC.GetPutInfo(resolveMode, type, JSC.InitializationMode.NotInitialization, ecmaMode)
@@ -1942,7 +1946,7 @@ extension BytecodeGenerator {
                 symbolTableOrScopeDepth = .scopeDepth(localScopeDepth)
             }
             let scope = requireRegister(scope)
-            let variableIndex = addConstant(variable.ident, in: &context)
+            let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
             OpPutToScope.emit(
                 into: &sink,
                 context: &context,
@@ -3288,8 +3292,8 @@ extension BytecodeGenerator {
             }
             let nameKey = key(.name, in: &context).rawValue
             // The cache is moved out for the walk, which reads the arena while the closure fills the cache.
-            var keys = exchange(&self.keys, with: IdentifierKeyCache())
-            defer { self.keys = keys }
+            var keys = exchange(&scratch.identifierKeys, with: IdentifierKeyCache())
+            defer { scratch.identifierKeys = keys }
             if arena.hasStaticProperty(
                 classExprNode,
                 nameKey,

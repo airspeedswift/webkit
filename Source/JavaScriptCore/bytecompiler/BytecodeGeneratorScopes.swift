@@ -74,14 +74,23 @@ enum WellKnownKey: Int {
 // The identifier keys the generator has already asked the context for, so a later use is a read here rather than a
 // crossing and a hash lookup there. It holds numbers only, never a string or its address: a key is the context's
 // number for one string, and the context's map keeps that string referenced (so no other string can take its address
-// and be given its number) for as long as the context lives. The generator, and so this cache, lives inside the
-// context (the generate entry builds the context, then the generator, and drops the generator before it returns), so
-// no number here outlives the map that gave it. A parse identifier's handle names one entry of the parsed root's
+// and be given its number) for as long as the context lives. The generator lives inside the context (the generate
+// entry builds the context, then the generator, and drops the generator before it returns), and the cache is in the
+// generator's scratch, which is emptied when the generator gives it back (GeneratorScratch), so no number here
+// outlives the map that gave it. A parse identifier's handle names one entry of the parsed root's
 // identifier table, which the root keeps unchanged for the context's lifetime, so a handle's key does not change.
 // 0 means not asked yet: no well-known name is null, and a null parse identifier (key 0) is asked again each time.
 struct IdentifierKeyCache {
     private var wellKnown = InlineArray<12, UInt32>(repeating: 0)
     private var parse: [UInt32] = []
+
+    // Every key forgotten, for the next generator's context, which numbers the strings anew; the storage stays.
+    mutating func removeAll() {
+        wellKnown = InlineArray(repeating: 0)
+        parse.removeAll(keepingCapacity: true)
+    }
+
+    var retainedBytes: Int { parse.capacity * MemoryLayout<UInt32>.stride }
 
     mutating func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
         var key = wellKnown[name.rawValue]
@@ -122,12 +131,12 @@ extension BytecodeGenerator {
 
     // The key of a well-known name, asked of the context once per generator.
     mutating func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
-        keys.key(name, in: &context)
+        scratch.identifierKeys.key(name, in: &context)
     }
 
     // The key of a parse identifier, asked of the context once per identifier handle.
     mutating func key(of name: JSC.JSParseIdentifier, in context: inout GeneratorContext) -> IdentifierKey {
-        keys.key(of: name, in: &context)
+        scratch.identifierKeys.key(of: name, in: &context)
     }
 
     // The well-known names the scope code compares against (propertyNames() and its builtinNames()).
@@ -144,6 +153,7 @@ extension BytecodeGenerator {
         if propertyKey == key(.thisPrivateName, in: &context) && thisResolutionType == .local {
             return Variable(
                 property,
+                key: propertyKey,
                 offset: JSC.VarOffset(thisRegister.virtualRegister),
                 local: thisRegister,
                 attributes: JSC.PropertyAttribute.ReadOnly.rawValue,
@@ -174,7 +184,7 @@ extension BytecodeGenerator {
         // }
         for stackEntry in lexicalScopeStack.reversed() {
             if stackEntry.isWithScope {
-                return Variable(property)
+                return Variable(property, key: propertyKey)
             }
             let symbolTable = stackEntry.symbolTable
             let symbolTableEntry = context.symbolTableGet(symbolTable, property)
@@ -187,12 +197,13 @@ extension BytecodeGenerator {
                 if usesSloppyEval {
                     // We don't know if an eval has introduced a "var" named the same thing as the function name scope variable name.
                     // We resort to dynamic lookup to answer this question.
-                    return Variable(property)
+                    return Variable(property, key: propertyKey)
                 }
                 resultIsCallee = true
             }
             var result = variableForLocalEntry(
                 property,
+                key: propertyKey,
                 symbolTableEntry,
                 symbolTableConstantIndex: stackEntry.symbolTableConstantIndex,
                 isLexicallyScoped: scopeType == .LexicalScope
@@ -203,7 +214,7 @@ extension BytecodeGenerator {
             return result
         }
 
-        return Variable(property)
+        return Variable(property, key: propertyKey)
     }
 
     // Creates the variable, or asserts that the already-created variable is sufficiently compatible.
@@ -251,7 +262,7 @@ extension BytecodeGenerator {
     }
 
     mutating func needsTDZCheck(_ variable: Variable, in context: inout GeneratorContext) -> Bool {
-        let identifierKey = key(of: variable.ident, in: &context)
+        let identifierKey = variable.key
         for index in tdzStack.indices.reversed() {
             guard let level = tdzStack[index].map.level(of: identifierKey) else { continue }
             return level != .notNeeded
@@ -280,7 +291,7 @@ extension BytecodeGenerator {
     }
 
     mutating func liftTDZCheckIfPossible(_ variable: Variable, in context: inout GeneratorContext) {
-        let identifierKey = key(of: variable.ident, in: &context)
+        let identifierKey = variable.key
         for index in tdzStack.indices.reversed() {
             guard let position = tdzStack[index].map.position(of: identifierKey) else { continue }
             if tdzStack[index].map.entries[position].value.level == .optimize {
@@ -341,6 +352,7 @@ extension BytecodeGenerator {
                 varScope.scope,
                 variableForLocalEntry(
                     functionName,
+                    key: key(of: functionName, in: &context),
                     entry,
                     symbolTableConstantIndex: varScope.symbolTableConstantIndex,
                     isLexicallyScoped: isLexicallyScoped
@@ -542,7 +554,13 @@ extension BytecodeGenerator {
             _ = emitGetFromScope(
                 transitionValue,
                 scope: loopScope,
-                variableForLocalEntry(identifier, entry, symbolTableConstantIndex: loopSymbolTableIndex, isLexicallyScoped: true),
+                variableForLocalEntry(
+                    identifier,
+                    key: key(of: identifier, in: &context),
+                    entry,
+                    symbolTableConstantIndex: loopSymbolTableIndex,
+                    isLexicallyScoped: true
+                ),
                 JSC.DoNotThrowIfNotFound,
                 in: &context
             )
@@ -571,7 +589,13 @@ extension BytecodeGenerator {
             precondition(!entry.isNull())
             emitPutToScope(
                 loopScope,
-                variableForLocalEntry(identifier, entry, symbolTableConstantIndex: loopSymbolTableIndex, isLexicallyScoped: true),
+                variableForLocalEntry(
+                    identifier,
+                    key: key(of: identifier, in: &context),
+                    entry,
+                    symbolTableConstantIndex: loopSymbolTableIndex,
+                    isLexicallyScoped: true
+                ),
                 value: transitionValue,
                 JSC.DoNotThrowIfNotFound,
                 .NotInitialization,
@@ -628,7 +652,7 @@ extension BytecodeGenerator {
     }
 
     mutating func emitLoadPrivateName(_ variable: Variable, in context: inout GeneratorContext) -> RegisterID {
-        let identifierKey = key(of: variable.ident, in: &context)
+        let identifierKey = variable.key
         if let index = scratch.loadedPrivateNames.firstIndex(of: identifierKey) {
             return scratch.privateNameRegisters[index]
         }
@@ -820,7 +844,13 @@ extension BytecodeGenerator {
             let isLexicallyScoped = true
             emitPutToScope(
                 scope,
-                variableForLocalEntry(name, entry, symbolTableConstantIndex: symbolTableIndex, isLexicallyScoped: isLexicallyScoped),
+                variableForLocalEntry(
+                    name,
+                    key: key(of: name, in: &context),
+                    entry,
+                    symbolTableConstantIndex: symbolTableIndex,
+                    isLexicallyScoped: isLexicallyScoped
+                ),
                 value: temp,
                 JSC.DoNotThrowIfNotFound,
                 .Initialization,
@@ -1048,6 +1078,7 @@ extension BytecodeGenerator {
         let last = lexicalScopeStack[lexicalScopeStack.count - 1]
         let functionVar = variableForLocalEntry(
             property,
+            key: key(of: property, in: &context),
             context.symbolTableGet(last.symbolTable, property),
             symbolTableConstantIndex: last.symbolTableConstantIndex,
             isLexicallyScoped: shouldTreatAsLexicalVariable
@@ -1072,6 +1103,7 @@ extension BytecodeGenerator {
 
     private func variableForLocalEntry(
         _ property: JSC.Identifier,
+        key: IdentifierKey,
         _ entry: JSC.SymbolTableEntry.Fast,
         symbolTableConstantIndex: Int32,
         isLexicallyScoped: Bool
@@ -1082,6 +1114,7 @@ extension BytecodeGenerator {
 
         return Variable(
             property,
+            key: key,
             offset: offset,
             local: local,
             attributes: entry.getAttributes(),
