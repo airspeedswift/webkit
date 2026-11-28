@@ -74,16 +74,27 @@ extension JPEGDecompressor {
         return smoothingUseful
     }
 
+    /// `dividend / divisor` for a dividend >= 0 and a divisor in 1...2^24 (a quantizer, at most 2^16 - 1, times 256):
+    /// in 32 bits when the dividend fits, which gives the same quotient and is the cheaper divide; the numerator is
+    /// up to 2^44, so a larger dividend takes the 64-bit one.
+    @inline(always)
+    static func divide(_ dividend: Int, by divisor: Int) -> Int {
+        if dividend < 1 << 30 {
+            return Int(Int32(truncatingIfNeeded: dividend) / Int32(truncatingIfNeeded: divisor))
+        }
+        return dividend / divisor
+    }
+
     /// The estimate of a coefficient from `numerator` (already times Q00) and its quantizer.
     static func smoothingPrediction(_ quantizer: Int, _ numerator: Int, _ al: Int) -> Int {
         if numerator >= 0 {
-            var prediction = ((quantizer << 7) + numerator) / (quantizer << 8)
+            var prediction = Self.divide((quantizer << 7) + numerator, by: quantizer << 8)
             if al > 0 && prediction >= 1 << al {
                 prediction = (1 << al) - 1
             }
             return prediction
         }
-        var prediction = ((quantizer << 7) - numerator) / (quantizer << 8)
+        var prediction = Self.divide((quantizer << 7) - numerator, by: quantizer << 8)
         if al > 0 && prediction >= 1 << al {
             prediction = (1 << al) - 1
         }
