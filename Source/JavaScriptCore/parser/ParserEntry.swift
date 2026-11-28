@@ -311,12 +311,12 @@ extension Parser {
 
 /// The one release of a parsed root, called by the destructor of `ParsedRoot`.
 ///
-/// The C++ `releaseParsedRoot` calls this with the handle's index, so that the generated header, which every
+/// The C++ `releaseParsedRoot` calls this with the handle's index and generation, so that the generated header, which every
 /// Swift-calling C++ file includes, names no parser type. The arena is freed with its buffers, without a walk of the
 /// tree.
 @_expose(Cxx)
-func jscReleaseParsedRoot(_ index: UInt32) {
-    ParsedRootSwift.release(index: index)
+func jscReleaseParsedRoot(_ index: UInt32, _ generation: UInt32) {
+    ParsedRootSwift.release(JSC.ParsedRootHandle(index: index, generation: generation))
 }
 
 /// Frees the arenas kept for later parses; `VM::shrinkFootprintWhenIdle` calls it, through the C++
@@ -331,8 +331,8 @@ func jscReleaseSpareParseArenas() {
 ///
 /// False when a declaration's import attributes fail, with the sink holding the error.
 @_expose(Cxx)
-func jscAnalyzeModule(_ index: UInt32, _ sink: inout JSC.JSModuleAnalysisSink) -> Bool {
-    ParsedRootSwift.withRoot(JSC.ParsedRootHandle(index: index)) { root in
+func jscAnalyzeModule(_ index: UInt32, _ generation: UInt32, _ sink: inout JSC.JSModuleAnalysisSink) -> Bool {
+    ParsedRootSwift.withRoot(JSC.ParsedRootHandle(index: index, generation: generation)) { root in
         root.analyzeModule(&sink)
     }
 }

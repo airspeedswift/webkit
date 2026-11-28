@@ -247,7 +247,7 @@ std::expected<JSModuleRecord*, std::tuple<ErrorType, String>> ModuleAnalyzer::an
     // * Export entries that have FromClause (e.g. export { a } from "mod")
     // * Export entries that have star (e.g. export * from "mod")
     // * Aliased export names (e.g. export { a as b })
-    if (!JSCSwift::jscAnalyzeModule(root.handle().index, *this))
+    if (!JSCSwift::jscAnalyzeModule(root.handle().index, root.handle().generation, *this))
         return makeUnexpected(WTF::move(m_errorMessage));
 
     // Based on the collected information, categorize export entries into 3 types.

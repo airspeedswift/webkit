@@ -683,7 +683,7 @@ template ParsedRoot<FunctionNode> parseWithSwift<FunctionNode>(VM&, const Source
 
 void releaseParsedRoot(ParsedRootHandle handle)
 {
-    JSCSwift::jscReleaseParsedRoot(handle.index);
+    JSCSwift::jscReleaseParsedRoot(handle.index, handle.generation);
 }
 
 void releaseSpareParseArenas()

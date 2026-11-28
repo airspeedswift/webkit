@@ -145,8 +145,11 @@ struct JSParseExtent {
 enum class JSParseOutcome : uint8_t { Succeeded, SyntaxError, StackOverflow };
 
 // The Swift parser's tree for one parse: an index into the Swift table of arenas (ParsedRootSwift.swift). 0 is no tree.
+// A released index is reused; the generation tells this parse's tree from a later one's in the same slot, so a handle
+// kept past its release traps instead of naming another parse's tree.
 struct ParsedRootHandle {
     uint32_t index { 0 };
+    uint32_t generation { 0 };
 };
 
 // What the readers read of a root, filled in from the parse's result, so that no read crosses into Swift.

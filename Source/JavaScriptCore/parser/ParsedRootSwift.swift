@@ -73,9 +73,11 @@ struct ParsedRootSwift: ~Copyable, Sendable {
 // MARK: The table of roots
 
 /// The live roots, by `ParsedRootHandle` index (0 is no root). A slot is empty at index 0, at a free index and while
-/// its root is out with a reader.
+/// its root is out with a reader. A slot's generation counts its releases, so that a handle names one parse's root
+/// only; a slot whose generation would wrap is retired, not reused.
 private struct ParsedRootSlots: ~Copyable {
     var roots = UniqueArray<ParsedRootSwift?>()
+    var generations: [UInt32] = []
     var freeIndices: [UInt32] = []
     /// Released parses' arenas, emptied, that the next parses take instead of allocating their buffers.
     var spareArenas = UniqueArray<ASTArena>()
@@ -88,7 +90,9 @@ private struct ParsedRootSlots: ~Copyable {
     init() {
         roots.reserveCapacity(64)
         freeIndices.reserveCapacity(64)
+        generations.reserveCapacity(64)
         roots.append(nil)
+        generations.append(0)
         spareArenas.reserveCapacity(ParsedRootSwift.maximumSpareArenaCount)
     }
 }
@@ -114,7 +118,9 @@ extension ParsedRootSwift {
             } else {
                 handle.index = UInt32(table.roots.count)
                 table.roots.append(nil)
+                table.generations.append(1)
             }
+            handle.generation = table.generations[Int(handle.index)]
             swap(&table.roots[Int(handle.index)], &slot)
             return handle
         }
@@ -123,7 +129,11 @@ extension ParsedRootSwift {
     /// Takes the root a handle names out of the table for one read; `checkIn` puts it back. The root stays live until
     /// the handle is released, and is read by one reader at a time.
     static func checkOut(_ handle: JSC.ParsedRootHandle) -> ParsedRootSwift {
-        let slot = liveRoots.withLock { $0.roots[Int(handle.index)].take() }
+        let slot = liveRoots.withLock { table in
+            let generation = table.generations[Int(handle.index)]
+            precondition(generation == handle.generation, "a parsed root is read after it is released")
+            return table.roots[Int(handle.index)].take()
+        }
         guard let root = slot else {
             preconditionFailure("a parsed root is read after it is released, or by two readers at once")
         }
@@ -148,13 +158,20 @@ extension ParsedRootSwift {
         return result
     }
 
-    /// The one release of the root at a handle's index (`jscReleaseParsedRoot`, ParserEntry.swift). The arena is
-    /// freed after the table's lock is given up.
-    static func release(index: UInt32) {
-        precondition(index != 0)
+    /// The one release of the root a handle names (`jscReleaseParsedRoot`, ParserEntry.swift). The arena is freed
+    /// after the table's lock is given up.
+    static func release(_ handle: JSC.ParsedRootHandle) {
+        precondition(handle.index != 0)
         let root = liveRoots.withLock { table in
-            let root = table.roots[Int(index)].take()
-            table.freeIndices.append(index)
+            let index = Int(handle.index)
+            precondition(table.generations[index] == handle.generation, "a parsed root is released once")
+            let root = table.roots[index].take()
+            if root != nil {
+                table.generations[index] &+= 1
+                if table.generations[index] != 0 {
+                    table.freeIndices.append(handle.index)
+                }
+            }
             return root
         }
         guard let root else {
