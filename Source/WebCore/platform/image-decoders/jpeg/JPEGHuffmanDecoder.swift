@@ -57,13 +57,13 @@ extension JPEGDecompressor {
         if huffmanDefined & (1 << slot) != 0 {
             // The table is read where it is stored, never copied.
             let base = slot * Self.huffmanTableSize
-            let bytes = huffmanTableBytes.span
-            return try Self.derivedTable(
-                bits: bytes.extracting(base..<(base + 17)),
-                values: bytes.extracting((base + 17)..<(base + 17 + 256)),
-                isDC: isDC,
-                lossless: lossless
-            )
+            // A reference to the array (no copy of the bytes): spans of a local outlive the access of the property.
+            let stored = huffmanTableBytes
+            let bytes = stored.span
+            let bits = bytes.extracting(base..<(base + 17))
+            let values = bytes.extracting((base + 17)..<(base + 17 + 256))
+            let derived = try Self.derivedTable(bits: bits, values: values, isDC: isDC, lossless: lossless)
+            return derived
         }
         if huffmanStandard & (1 << slot) != 0 {
             // std_huff_tables' table: the standard derived table, built once.

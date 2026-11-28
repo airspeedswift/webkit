@@ -376,8 +376,10 @@ extension JPEGDecompressor {
             guard quantLatched & (1 << index) != 0 else {
                 continue
             }
+            let table = latchedQuantTables[index]
+            var out = multipliers.mutableSpan
             for k in 0..<64 {
-                multipliers[index * 64 + k] = Int16(truncatingIfNeeded: latchedQuantTables[index][k])
+                out[index * 64 + k] = Int16(truncatingIfNeeded: table[k])
             }
         }
         if lossless {

@@ -179,11 +179,11 @@ final class JPEGDecompressor {
     /// as of its first scan): component `i`'s at `latchedQuantTables[i]` once bit `i` of `quantLatched` is set.
     var latchedQuantTables = InlineArray<10, InlineArray<64, UInt16>>(repeating: InlineArray(repeating: 0))
     var quantLatched = 0
-    /// The DHT tables as read, in one array so that a table is never copied as a value: table `slot` (0...3 the DC
+    /// The DHT tables as read, in one array (an InlineArray's span is a copy of it when read from a class) so that a table is never copied as a value: table `slot` (0...3 the DC
     /// tables, 4...7 the AC tables) is at `slot * huffmanTableSize`, its 17 code length counts and then its 256
     /// symbols. Bit `slot` of `huffmanDefined` is set once a DHT marker has defined it, and bit `slot` of
     /// `huffmanStandard` when std_huff_tables chose the standard table for it (which is then not copied in).
-    var huffmanTableBytes = InlineArray<2184, UInt8>(repeating: 0)
+    var huffmanTableBytes = [UInt8](repeating: 0, count: 8 * 273)
     var huffmanDefined = 0
     var huffmanStandard = 0
     static let huffmanTableSize = 17 + 256
