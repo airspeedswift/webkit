@@ -151,8 +151,8 @@ static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefin
 // The builtin private names Parser.parseClass declares.
 enum class JSParseClassBuiltinName : uint8_t { StaticInitializerBlock, PrivateBrand, PrivateClassBrand };
 
-// MathCommon.h's operationMathPow, which the Swift tree builder's constant fold of ** calls: a JIT operation's
-// declaration does not import.
+// MathCommon.h's operationMathPow, which the Swift tree builder's constant fold of ** calls.
+// FIXME: Call operationMathPow directly when Swift imports an extern "C" function declared inside a C++ namespace.
 inline double JSParseMathPow(double x, double y) { return operationMathPow(x, y); }
 
 // What adoptRootScope moves into the parsed root's storage: the root scope's two environments, as storage indices, and
