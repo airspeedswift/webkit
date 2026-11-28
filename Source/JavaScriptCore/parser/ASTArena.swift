@@ -240,15 +240,16 @@ struct ASTArena: ~Copyable {
     var statementLists = StatementListBuffers()
 
     /// An arena for a parse of `sourceLength` characters, each family reserving room for the nodes such a source
-    /// usually makes (one expression per five characters, one statement per 24, ...) when its first node is made, and
-    /// at least a few, so a parse whose source is like most rarely grows a family.
+    /// usually makes (one expression per three characters, one statement per 24, ...) when its first node is made,
+    /// and at least a few, so a parse whose source is like most rarely grows a family: one per five held too few for
+    /// dense code (template-heavy source grew its expressions twice, copying them each time).
     ///
     /// The room is address space: a large allocation's pages are touched only as nodes are written into them.
     init(sourceLength: Int = 0) {
         func capacity(charactersPerNode: Int, minimum: Int) -> Int {
             max(sourceLength / charactersPerNode, minimum)
         }
-        expressions = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 5, minimum: 16))
+        expressions = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 3, minimum: 16))
         statements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 24, minimum: 8))
         patterns = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
         sourceElements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 40, minimum: 4))
