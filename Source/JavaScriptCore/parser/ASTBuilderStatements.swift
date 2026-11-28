@@ -724,8 +724,8 @@ extension ASTBuilder {
 
 extension ASTBuilder {
     mutating func createFormalParameterList() -> Int {
-        parameterLists.append(FunctionParameters())
-        return parameterLists.count - 1
+        scratch.parameterLists.append(FunctionParameters())
+        return scratch.parameterLists.count - 1
     }
 
     mutating func appendParameter(
@@ -734,7 +734,7 @@ extension ASTBuilder {
         _ pattern: PatternID,
         _ defaultValue: ExprID?
     ) {
-        arena.append(pattern, defaultValue: defaultValue, to: &parameterLists[list])
+        arena.append(pattern, defaultValue: defaultValue, to: &scratch.parameterLists[list])
         tryInferNameInPattern(&facade, pattern, defaultValue)
     }
 
@@ -746,7 +746,7 @@ extension ASTBuilder {
     /// C++ is a list the body's scope node holds).
     mutating func finishParameters(_ list: Int?) -> ParameterRange? {
         guard let list else { return nil }
-        return arena.finish(parameterLists[list])
+        return arena.finish(scratch.parameterLists[list])
     }
 }
 
@@ -1033,12 +1033,12 @@ extension ASTBuilder {
 
     /// An import specifier list, an import attributes list or an export specifier list, which the parser extends.
     mutating func createModuleItemList() -> Int {
-        moduleItemLists.append(ModuleItemList())
-        return moduleItemLists.count - 1
+        scratch.moduleItemLists.append(ModuleItemList())
+        return scratch.moduleItemLists.count - 1
     }
 
     mutating func appendModuleItem(_ list: Int, _ item: ModuleItemID) {
-        arena.append(item, to: &moduleItemLists[list])
+        arena.append(item, to: &scratch.moduleItemLists[list])
     }
 
     mutating func appendImportAttribute(
@@ -1052,7 +1052,7 @@ extension ASTBuilder {
                 kind: .importAttribute(key: key, value: value)
             )
         )
-        arena.append(item, to: &moduleItemLists[list])
+        arena.append(item, to: &scratch.moduleItemLists[list])
     }
 
     mutating func createImportDeclaration(
@@ -1064,9 +1064,9 @@ extension ASTBuilder {
     ) -> StmtID {
         let declaration = ImportDeclaration(
             type: type,
-            specifiers: moduleItemLists[importSpecifierList],
+            specifiers: scratch.moduleItemLists[importSpecifierList],
             moduleName: moduleName,
-            attributes: importAttributesList.map { moduleItemLists[$0] } ?? ModuleItemList()
+            attributes: importAttributesList.map { scratch.moduleItemLists[$0] } ?? ModuleItemList()
         )
         return arena.makeStatement(.importDeclaration(declaration), at: location)
     }
@@ -1078,7 +1078,7 @@ extension ASTBuilder {
     ) -> StmtID {
         let declaration = ExportAllDeclaration(
             moduleName: moduleName,
-            attributes: importAttributesList.map { moduleItemLists[$0] } ?? ModuleItemList()
+            attributes: importAttributesList.map { scratch.moduleItemLists[$0] } ?? ModuleItemList()
         )
         return arena.makeStatement(.exportAllDeclaration(declaration), at: location)
     }
@@ -1105,9 +1105,9 @@ extension ASTBuilder {
         _ importAttributesList: Int?
     ) -> StmtID {
         let declaration = ExportNamedDeclaration(
-            specifiers: moduleItemLists[exportSpecifierList],
+            specifiers: scratch.moduleItemLists[exportSpecifierList],
             moduleName: moduleName,
-            attributes: importAttributesList.map { moduleItemLists[$0] } ?? ModuleItemList()
+            attributes: importAttributesList.map { scratch.moduleItemLists[$0] } ?? ModuleItemList()
         )
         return arena.makeStatement(.exportNamedDeclaration(declaration), at: location)
     }

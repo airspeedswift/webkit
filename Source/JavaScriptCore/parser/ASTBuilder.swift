@@ -88,7 +88,7 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
         var info: BinaryOpInfo
     }
 
-    private struct AssignmentInfo {
+    fileprivate struct AssignmentInfo {
         var node: ExprID
         var start: JSC.JSTextPosition
         var divot: JSC.JSTextPosition
@@ -96,12 +96,12 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
         var `operator`: Operator
     }
 
-    private struct BinaryOperator {
+    fileprivate struct BinaryOperator {
         var token: Int32
         var precedence: Int32
     }
 
-    private struct UnaryToken {
+    fileprivate struct UnaryToken {
         var type: Int32
         var start: JSC.JSTextPosition
     }
@@ -111,32 +111,65 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     static var dontBuildKeywords: LexerFlags { [] }
     static var dontBuildStrings: LexerFlags { [] }
 
-    var arena: ASTArena
+    /// The builder's buffers that no node points into: the operator stacks and the lists the parser appends to. A
+    /// parse's end empties them, and the table keeps one set beside its spare arenas for the next parse
+    /// (`ParsedRootSwift.reserveParse`), so a run of small parses allocates none of them.
+    struct Scratch: ~Copyable {
+        // The operator stacks are as deep as an expression nests, so a small fixed capacity holds most parses
+        // without growing.
+        fileprivate var binaryOperandStack = UniqueArray<BinaryOperand>(capacity: 16)
+        fileprivate var assignmentInfoStack = UniqueArray<AssignmentInfo>(capacity: 16)
+        fileprivate var binaryOperatorStack = UniqueArray<BinaryOperator>(capacity: 16)
+        fileprivate var unaryTokenStack = UniqueArray<UnaryToken>(capacity: 16)
+        // The lists the parser appends to after making them; a node holds the index of its list.
+        var parameterLists: [FunctionParameters] = []
+        var clauseLists: [CaseClauseList] = []
+        var moduleItemLists: [ModuleItemList] = []
 
-    /// The arena, moved out when the parse ends and the parsed root takes it.
-    consuming func takeArena() -> ASTArena { arena }
-    private(set) var codeFeatures: JSC.CodeFeatures = 0
-    private(set) var evalCount: Int32 = 0
-    private var binaryOperandStack = UniqueArray<BinaryOperand>(capacity: 16)
-    private var assignmentInfoStack = UniqueArray<AssignmentInfo>(capacity: 16)
-    private var binaryOperatorStack = UniqueArray<BinaryOperator>(capacity: 16)
-    private var unaryTokenStack = UniqueArray<UnaryToken>(capacity: 16)
-    // The lists the parser appends to after making them; a node holds the index of its list.
-    var parameterLists: [FunctionParameters] = []
-    var clauseLists: [CaseClauseList] = []
-    var moduleItemLists: [ModuleItemList] = []
+        init() {}
 
-    /// A builder for a parse of `sourceLength` characters.
-    ///
-    /// The operator stacks are as deep as an expression nests, so a small fixed capacity holds most parses without
-    /// growing.
-    init(sourceLength: Int) {
-        arena = ParsedRootSwift.reserveArena(sourceLength: sourceLength)
+        /// The bytes the buffers hold room for, which a kept set keeps.
+        var reservedBytes: Int {
+            binaryOperandStack.capacity * MemoryLayout<BinaryOperand>.stride
+                + assignmentInfoStack.capacity * MemoryLayout<AssignmentInfo>.stride
+                + binaryOperatorStack.capacity * MemoryLayout<BinaryOperator>.stride
+                + unaryTokenStack.capacity * MemoryLayout<UnaryToken>.stride
+                + parameterLists.capacity * MemoryLayout<FunctionParameters>.stride
+                + clauseLists.capacity * MemoryLayout<CaseClauseList>.stride
+                + moduleItemLists.capacity * MemoryLayout<ModuleItemList>.stride
+        }
+
+        /// Empties the buffers for another parse, keeping their room: nothing in them holds a reference.
+        mutating func removeAll() {
+            binaryOperandStack.removeAll()
+            assignmentInfoStack.removeAll()
+            binaryOperatorStack.removeAll()
+            unaryTokenStack.removeAll()
+            parameterLists.removeAll(keepingCapacity: true)
+            clauseLists.removeAll(keepingCapacity: true)
+            moduleItemLists.removeAll(keepingCapacity: true)
+        }
     }
 
-    /// The end of a failed parse: the arena goes back to the table's spares.
-    consuming func recycleArena() {
-        ParsedRootSwift.recycle(arena)
+    var arena: ASTArena
+    var scratch: Scratch
+
+    /// The arena and the scratch, moved out when the parse ends: the parsed root takes the arena and the table's spares
+    /// the scratch.
+    consuming func takeBuffers() -> ParseBuffers { ParseBuffers(arena: arena, scratch: scratch) }
+    private(set) var codeFeatures: JSC.CodeFeatures = 0
+    private(set) var evalCount: Int32 = 0
+
+    /// A builder for a parse of `sourceLength` characters, with a released parse's buffers when the table keeps some.
+    init(sourceLength: Int) {
+        let buffers = ParsedRootSwift.reserveParse(sourceLength: sourceLength)
+        arena = buffers.arena
+        scratch = buffers.scratch
+    }
+
+    /// The end of a failed parse: the arena and the scratch go back to the table's spares.
+    consuming func recycleBuffers() {
+        ParsedRootSwift.recycle(arena, scratch)
     }
 }
 
@@ -1225,7 +1258,7 @@ extension ASTBuilder {
         _ hasAssignments: Bool
     ) {
         operandStackDepth += 1
-        binaryOperandStack.append(
+        scratch.binaryOperandStack.append(
             BinaryOperand(
                 expression: expression(current),
                 info: BinaryOpInfo(start: exprStart, divot: lhs, end: rhs, hasAssignment: hasAssignments)
@@ -1236,14 +1269,14 @@ extension ASTBuilder {
     // Logic to handle datastructures used during parsing of binary expressions
     mutating func operatorStackPop(_ facade: inout JSC.JSParseFacade, _ operatorStackDepth: inout Int32) {
         operatorStackDepth -= 1
-        binaryOperatorStack.removeLast()
+        scratch.binaryOperatorStack.removeLast()
     }
 
     mutating func operatorStackShouldReduce(_ facade: inout JSC.JSParseFacade, _ precedence: Int32) -> Bool {
         // If the current precedence of the operator stack is the same to the one of the given operator,
         // it depends on the associative whether we reduce the stack.
         // If the operator is right associative, we should not reduce the stack right now.
-        let last = binaryOperatorStack[binaryOperatorStack.count - 1]
+        let last = scratch.binaryOperatorStack[scratch.binaryOperatorStack.count - 1]
         if precedence == last.precedence {
             return UInt32(bitPattern: last.token) & JSC.RightAssociativeBinaryOpTokenFlag.rawValue == 0
         }
@@ -1251,14 +1284,14 @@ extension ASTBuilder {
     }
 
     mutating func getFromOperandStack(_ facade: inout JSC.JSParseFacade, _ i: Int32) -> BinaryOperand {
-        binaryOperandStack[binaryOperandStack.count + Int(i)]
+        scratch.binaryOperandStack[scratch.binaryOperandStack.count + Int(i)]
     }
 
     mutating func shrinkOperandStackBy(_ facade: inout JSC.JSParseFacade, _ operandStackDepth: inout Int32, _ amount: Int32) {
         operandStackDepth -= amount
         assert(operandStackDepth >= 0)
-        precondition(amount >= 0 && Int(amount) <= binaryOperandStack.count)
-        binaryOperandStack.removeLast(Int(amount))
+        precondition(amount >= 0 && Int(amount) <= scratch.binaryOperandStack.count)
+        scratch.binaryOperandStack.removeLast(Int(amount))
     }
 
     mutating func appendBinaryOperation(
@@ -1270,9 +1303,9 @@ extension ASTBuilder {
         _ rhs: BinaryOperand
     ) {
         operandStackDepth += 1
-        let token = binaryOperatorStack[binaryOperatorStack.count - 1].token
+        let token = scratch.binaryOperatorStack[scratch.binaryOperatorStack.count - 1].token
         let node = makeBinaryNode(&facade, location, token, lhs, rhs)
-        binaryOperandStack.append(BinaryOperand(expression: expression(node), info: BinaryOpInfo(lhs.info, rhs.info)))
+        scratch.binaryOperandStack.append(BinaryOperand(expression: expression(node), info: BinaryOpInfo(lhs.info, rhs.info)))
     }
 
     mutating func operatorStackAppend(
@@ -1282,11 +1315,11 @@ extension ASTBuilder {
         _ precedence: Int32
     ) {
         operatorStackDepth += 1
-        binaryOperatorStack.append(BinaryOperator(token: op, precedence: precedence))
+        scratch.binaryOperatorStack.append(BinaryOperator(token: op, precedence: precedence))
     }
 
     mutating func popOperandStack(_ facade: inout JSC.JSParseFacade, _ depth: inout Int32) -> Node {
-        .expression(binaryOperandStack.removeLast().expression)
+        .expression(scratch.binaryOperandStack.removeLast().expression)
     }
 
     mutating func appendUnaryToken(
@@ -1296,26 +1329,26 @@ extension ASTBuilder {
         _ start: JSC.JSTextPosition
     ) {
         tokenStackDepth += 1
-        unaryTokenStack.append(UnaryToken(type: type, start: start))
+        scratch.unaryTokenStack.append(UnaryToken(type: type, start: start))
     }
 
     mutating func unaryTokenStackLastType(_ facade: inout JSC.JSParseFacade, _ depth: inout Int32) -> Int32 {
-        unaryTokenStack[unaryTokenStack.count - 1].type
+        scratch.unaryTokenStack[scratch.unaryTokenStack.count - 1].type
     }
 
     mutating func unaryTokenStackLastStart(_ facade: inout JSC.JSParseFacade, _ depth: inout Int32) -> JSC.JSTextPosition {
-        unaryTokenStack[unaryTokenStack.count - 1].start
+        scratch.unaryTokenStack[scratch.unaryTokenStack.count - 1].start
     }
 
     mutating func unaryTokenStackRemoveLast(_ facade: inout JSC.JSParseFacade, _ tokenStackDepth: inout Int32) {
         tokenStackDepth -= 1
-        unaryTokenStack.removeLast()
+        scratch.unaryTokenStack.removeLast()
     }
 
-    mutating func unaryTokenStackDepth(_ facade: inout JSC.JSParseFacade) -> Int32 { Int32(unaryTokenStack.count) }
+    mutating func unaryTokenStackDepth(_ facade: inout JSC.JSParseFacade) -> Int32 { Int32(scratch.unaryTokenStack.count) }
 
     mutating func setUnaryTokenStackDepth(_ facade: inout JSC.JSParseFacade, _ oldDepth: Int32) {
-        unaryTokenStack.removeLast(unaryTokenStack.count - Int(oldDepth))
+        scratch.unaryTokenStack.removeLast(scratch.unaryTokenStack.count - Int(oldDepth))
     }
 
     mutating func createCommaExpr(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ node: Node) -> Node {
@@ -1350,7 +1383,7 @@ extension ASTBuilder {
         _ op: JSC.Operator
     ) {
         assignmentStackDepth += 1
-        assignmentInfoStack.append(
+        scratch.assignmentInfoStack.append(
             AssignmentInfo(node: expression(node), start: start, divot: divot, initAssignments: assignmentCount, operator: Operator(op))
         )
     }
@@ -1364,7 +1397,7 @@ extension ASTBuilder {
         _ currentAssignmentCount: Int32,
         _ lastTokenEnd: JSC.JSTextPosition
     ) -> Node {
-        let info = assignmentInfoStack[assignmentInfoStack.count - 1]
+        let info = scratch.assignmentInfoStack[scratch.assignmentInfoStack.count - 1]
         checkArgumentsLengthModification(&facade, info.node)
         let result = makeAssignNode(
             &facade,
@@ -1378,7 +1411,7 @@ extension ASTBuilder {
             divot: JSC.JSTextPosition(info.divot.offset + 1),
             end: lastTokenEnd
         )
-        assignmentInfoStack.removeLast()
+        scratch.assignmentInfoStack.removeLast()
         assignmentStackDepth -= 1
         return .expression(result)
     }

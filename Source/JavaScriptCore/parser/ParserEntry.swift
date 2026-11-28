@@ -94,7 +94,7 @@ private func parseSource<Unit: LexerCharacter>(
         )
         context.makeParsedRoot(&facade, description, into: &result)
     } else {
-        context.recycleArena()
+        context.recycleBuffers()
     }
     return result
 }
