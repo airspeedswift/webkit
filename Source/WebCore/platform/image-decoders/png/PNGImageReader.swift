@@ -226,7 +226,8 @@ final class PNGImageReader {
 
     // The transforms, set by `startRows`.
     var outputChannels = 3
-    var plan = PNGTransformPlan()
+    /// Set by `startRows`; nil before it (the empty plan is then used).
+    var plan: PNGTransformPlan?
     var gammaTable: [UInt8]?
     var gamma16Table: [UInt8]?
     var gammaShift = 0

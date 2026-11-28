@@ -66,7 +66,7 @@ extension PNGImageReader {
         // The row and previous-row spans are likewise taken once for the call. The rows swap roles after each row, so
         // `swapped` records which array is the row, and whether the arrays have to swap back.
         var swapped = false
-        let result = inflateImageData(header, &stream, &rows, &transformedStore, &swapped, plan, input, handle)
+        let result = inflateImageData(header, &stream, &rows, &transformedStore, &swapped, plan ?? PNGTransformPlan(), input, handle)
         swap(&transformedStore, &rows.transformed)
         if swapped {
             swap(&rows.row, &rows.previous)
