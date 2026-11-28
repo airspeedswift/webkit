@@ -163,6 +163,20 @@ std::optional<JSC::JSValue> jsValueForArguments(JSC::JSGlobalObject* globalObjec
         return jsValueForDecodedMessage<MessageName::TestWithLegacyReceiver_InterpretKeyEventReply>(globalObject, decoder);
 #endif
 #endif
+    case MessageName::TestWithMainThreadSwiftState_SendString:
+        return jsValueForDecodedMessage<MessageName::TestWithMainThreadSwiftState_SendString>(globalObject, decoder);
+    case MessageName::TestWithMainThreadSwiftState_SendStringSync:
+        return jsValueForDecodedMessage<MessageName::TestWithMainThreadSwiftState_SendStringSync>(globalObject, decoder);
+    case MessageName::TestWithMainThreadSwiftState_SendStringAsync:
+        return jsValueForDecodedMessage<MessageName::TestWithMainThreadSwiftState_SendStringAsync>(globalObject, decoder);
+    case MessageName::TestWithMainThreadSwiftState_SendDirect:
+        return jsValueForDecodedMessage<MessageName::TestWithMainThreadSwiftState_SendDirect>(globalObject, decoder);
+    case MessageName::TestWithMainThreadSwiftState_SendToReceiver:
+        return jsValueForDecodedMessage<MessageName::TestWithMainThreadSwiftState_SendToReceiver>(globalObject, decoder);
+    case MessageName::TestWithMainThreadSwiftState_SendCxxString:
+        return jsValueForDecodedMessage<MessageName::TestWithMainThreadSwiftState_SendCxxString>(globalObject, decoder);
+    case MessageName::TestWithMainThreadSwiftState_SendStringAsyncReply:
+        return jsValueForDecodedMessage<MessageName::TestWithMainThreadSwiftState_SendStringAsyncReply>(globalObject, decoder);
     case MessageName::TestWithMultiLineExtendedAttributes_AlwaysEnabled:
         return jsValueForDecodedMessage<MessageName::TestWithMultiLineExtendedAttributes_AlwaysEnabled>(globalObject, decoder);
     case MessageName::TestWithMultipleDispatchedFrom_AlwaysEnabled:
@@ -754,6 +768,10 @@ std::optional<JSC::JSValue> jsValueForReplyArguments(JSC::JSGlobalObject* global
         return jsValueForDecodedMessageReply<MessageName::TestWithLegacyReceiver_InterpretKeyEvent>(globalObject, decoder);
 #endif
 #endif
+    case MessageName::TestWithMainThreadSwiftState_SendStringSync:
+        return jsValueForDecodedMessageReply<MessageName::TestWithMainThreadSwiftState_SendStringSync>(globalObject, decoder);
+    case MessageName::TestWithMainThreadSwiftState_SendStringAsync:
+        return jsValueForDecodedMessageReply<MessageName::TestWithMainThreadSwiftState_SendStringAsync>(globalObject, decoder);
 #if (ENABLE(WEBKIT2) && (NESTED_MASTER_CONDITION || MASTER_OR && MASTER_AND))
     case MessageName::TestWithoutAttributes_CreatePlugin:
         return jsValueForDecodedMessageReply<MessageName::TestWithoutAttributes_CreatePlugin>(globalObject, decoder);
@@ -1393,6 +1411,34 @@ std::optional<Vector<ArgumentDescription>> messageArgumentDescriptions(MessageNa
         };
 #endif
 #endif
+    case MessageName::TestWithMainThreadSwiftState_SendString:
+        return Vector<ArgumentDescription> {
+            { "url"_s, "String"_s },
+        };
+    case MessageName::TestWithMainThreadSwiftState_SendStringSync:
+        return Vector<ArgumentDescription> {
+            { "url"_s, "String"_s },
+        };
+    case MessageName::TestWithMainThreadSwiftState_SendStringAsync:
+        return Vector<ArgumentDescription> {
+            { "url"_s, "String"_s },
+        };
+    case MessageName::TestWithMainThreadSwiftState_SendDirect:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithMainThreadSwiftState_SendToReceiver:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithMainThreadSwiftState_SendCxxString:
+        return Vector<ArgumentDescription> {
+            { "url"_s, "String"_s },
+        };
+    case MessageName::TestWithMainThreadSwiftState_SendStringAsyncReply:
+        return Vector<ArgumentDescription> {
+            { "reply"_s, "String"_s },
+        };
     case MessageName::TestWithMultiLineExtendedAttributes_AlwaysEnabled:
         return Vector<ArgumentDescription> {
             { "url"_s, "String"_s },
@@ -2511,6 +2557,15 @@ std::optional<Vector<ArgumentDescription>> messageReplyArgumentDescriptions(Mess
         };
 #endif
 #endif
+    case MessageName::TestWithMainThreadSwiftState_SendStringSync:
+        return Vector<ArgumentDescription> {
+            { "reply"_s, "String"_s },
+            { "length"_s, "uint64_t"_s },
+        };
+    case MessageName::TestWithMainThreadSwiftState_SendStringAsync:
+        return Vector<ArgumentDescription> {
+            { "reply"_s, "String"_s },
+        };
 #if (ENABLE(WEBKIT2) && (NESTED_MASTER_CONDITION || MASTER_OR && MASTER_AND))
     case MessageName::TestWithoutAttributes_CreatePlugin:
         return Vector<ArgumentDescription> {

@@ -3719,6 +3719,8 @@ def generate_swift_message_handler(receiver):
         runs_on_work_queue = swift_receiver_runs_on_work_queue(receiver)
         gives_completion_handler = message.has_attribute(SWIFT_COMPLETION_HANDLER_ATTRIBUTE)
         sync_handler = message.has_attribute(SWIFT_SYNC_HANDLER_ATTRIBUTE) or runs_on_work_queue
+        # The state dispatch holds its state, so it has no weak target to check.
+        target_is_strong = implementation or dispatches_to_swift_state
         # FIXME(rdar://189495426): store arguments in an Invocation class to work around Windows tail
         # call problem.
         invocation_class = '%sInvocation' % message.name
@@ -3887,7 +3889,7 @@ def generate_swift_message_handler(receiver):
                 result.append('        var %sOwned = Optional(%s)\n' % (name, name))
                 arguments[arguments.index('%s: %s' % (name, name))] = '%s: %sOwned.take()!' % (name, name)
             result.append('        MainActor.assumeIsolated {\n')
-            if not implementation:
+            if not target_is_strong:
                 result.append('            guard let target else {\n')
                 result.append('                return\n')
                 result.append('            }\n')
@@ -3906,13 +3908,16 @@ def generate_swift_message_handler(receiver):
                 result.append('    #endif\n')
             continue
 
+        if dispatches_to_swift_state:
+            # The Task's closure escapes, so it captures the state rather than the dispatch that holds it.
+            result.append('        let target = self.target\n')
         result.append('        MainActor.assumeIsolated {\n')
-        if not implementation:
+        if not target_is_strong:
             result.append('            guard let target else {\n')
             result.append('                return\n')
             result.append('            }\n')
         # Without the guard, the Task would be the closure's result, and so the unused result of assumeIsolated.
-        result.append('            %sTask.immediateOnMainActor {\n' % ('_ = ' if implementation else ''))
+        result.append('            %sTask.immediateOnMainActor {\n' % ('_ = ' if target_is_strong else ''))
         result.append('                await %s(\n' % invocation_class)
         result.append(',\n'.join(['                    %s: %s' % (name, stored_values[name]) for name in stored_names]))
         result.append('\n                )\n')
@@ -3969,8 +3974,11 @@ def generate_swift_message_handler(receiver):
             result.append('\n')
         result.append('// The dispatch of the receiver\'s messages that go to its Swift state, the target, which the receiver\'s generated C++\n')
         result.append('// keeps until the receiver goes, and calls with each of them on the queue it dispatches them on.\n')
+        state_dispatch_is_sendable = not swift_receiver_runs_on_work_queue(receiver)
+        if state_dispatch_is_sendable:
+            result.append('// The state goes to the main actor, where its handlers run, so it is Sendable, as a @MainActor class is.\n')
         result.append('@_expose(Cxx)\n')
-        result.append('final class %s {\n' % dispatch_class)
+        result.append('final class %s%s {\n' % (dispatch_class, ': Sendable' if state_dispatch_is_sendable else ''))
         result.append('    private let target: %s\n' % receiver.swift_state)
         result.append('\n')
         result.append('    private init(target: %s) {\n' % receiver.swift_state)
@@ -3978,8 +3986,15 @@ def generate_swift_message_handler(receiver):
         result.append('    }\n')
         result.append('\n')
         result.append('    @used\n')
-        result.append('    static func create(_ receiver: %s) -> %s {\n' % (class_name, dispatch_class))
-        result.append('        %s(target: receiver.state)\n' % dispatch_class)
+        if state_dispatch_is_sendable:
+            # C++ makes it on the main thread, where the receiver's state is isolated to the main actor.
+            result.append('    static func create(_ receiver: sending %s) -> %s {\n' % (class_name, dispatch_class))
+            result.append('        MainActor.assumeIsolated {\n')
+            result.append('            %s(target: receiver.state)\n' % dispatch_class)
+            result.append('        }\n')
+        else:
+            result.append('    static func create(_ receiver: %s) -> %s {\n' % (class_name, dispatch_class))
+            result.append('        %s(target: receiver.state)\n' % dispatch_class)
         result.append('    }\n')
         result += state_result
         result.append('}\n')

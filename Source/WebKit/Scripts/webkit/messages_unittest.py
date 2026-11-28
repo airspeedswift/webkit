@@ -52,6 +52,7 @@ _test_receiver_names = [
     'TestWithIfMessage',
     'TestWithImageData',
     'TestWithLegacyReceiver',
+    'TestWithMainThreadSwiftState',
     'TestWithMultiLineExtendedAttributes',
     'TestWithMultipleDispatchedFrom',
     'TestWithoutAttributes',
@@ -614,9 +615,20 @@ messages -> TestReceiver %s {
         self.assertNotIn('extension SwiftDispatch', swift)
         self.assertIn('    func dispatchStateMessage(\n        decoder: inout IPC.SwiftDecoder\n    ) -> Bool {\n', swift)
 
-        with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'SwiftState=', which is for stream and WorkQueue receivers with 'SwiftImplementation'"):
-            parse('    StateMessage(uint32_t value)', receiver_attributes='')
-        with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'SwiftState=', which is for stream and WorkQueue receivers with 'SwiftImplementation'"):
+        # A main-thread receiver dispatches to its state on the main actor.
+        receiver = parse('    StateMessage(uint32_t value)\n    DirectMessage(uint32_t value) SwiftSyncHandler', receiver_attributes='')
+        swift = messages.generate_swift_message_handler(receiver)
+        self.assertIn('@_expose(Cxx)\nfinal class TestReceiverStateDispatch: Sendable {\n    private let target: TestState\n', swift)
+        self.assertIn('    static func create(_ receiver: sending WebKit.TestReceiver) -> TestReceiverStateDispatch {\n        MainActor.assumeIsolated {\n', swift)
+        state_dispatch = re.search(r'func dispatchStateMessage\((.|\n)*?\n    \}\n', swift).group(0)
+        self.assertIn('        connection: sending IPC.Connection,\n', state_dispatch)
+        self.assertIn('            _ = Task.immediateOnMainActor {\n', state_dispatch)
+        self.assertNotIn('guard let target', state_dispatch)
+        direct_dispatch = re.search(r'func dispatchDirectMessage\((.|\n)*?\n    \}\n', swift).group(0)
+        self.assertIn('        MainActor.assumeIsolated {\n            do throws(InvalidMessage) {\n', direct_dispatch)
+        self.assertNotIn('guard let target', direct_dispatch)
+
+        with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'SwiftState=', which is for receivers with 'SwiftImplementation'"):
             parse('    StateMessage(uint32_t value)', attributes=('SwiftReceiver', 'SwiftTypes', 'SwiftState=TestState'))
         with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Message has 'WantsReceiver', which is for messages that take Swift types to receivers with 'SwiftState='"):
             parse('    Message(uint32_t value) WantsReceiver', attributes=('SwiftImplementation', 'SwiftTypes'))

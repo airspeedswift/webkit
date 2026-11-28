@@ -50,11 +50,12 @@ SWIFT_TYPES_ATTRIBUTE = 'SwiftTypes'
 # dispatch function for each, with @cxx @implementation, that calls the receiver's handler, a Swift method of the C++
 # class. Its other messages are C++ messages to C++ handlers, which may call members of the class that Swift implements.
 SWIFT_IMPLEMENTATION_ATTRIBUTE = 'SwiftImplementation'
-# On a stream or WorkQueue receiver with 'SwiftImplementation': 'SwiftState=State' names the Swift class of the state that
-# its Swift extension's `state` gives, which lasts as long as the receiver. The handlers of its messages that take Swift
-# types are methods of that class, which generated Swift calls from a Swift object that the receiver's generated C++
-# makes for the first of them and keeps, without the receiver, unless the message is 'WantsReceiver'. Its messages must
-# all be dispatched on one serial queue, as a stream receiver's are.
+# On a receiver with 'SwiftImplementation': 'SwiftState=State' names the Swift class of the state that its Swift
+# extension's `state` gives, which lasts as long as the receiver. The handlers of its messages that take Swift types are
+# methods of that class, which generated Swift calls from a Swift object that the receiver's generated C++ makes for the
+# first of them and keeps, without the receiver, unless the message is 'WantsReceiver'. Its messages must all be
+# dispatched on one thread or queue, as a stream receiver's are. On the main thread the state is dispatched to on the
+# main actor, so it must be Sendable.
 SWIFT_STATE_ATTRIBUTE = 'SwiftState'
 # On a Swift receiver: 'SwiftTarget=Target' names the Swift class its generated forwarder dispatches to, when that isn't the
 # receiver's name because a C++ class of that name stays for C++ callers and owns the Swift receiver. A main-thread
@@ -243,8 +244,8 @@ class MessageReceiver(object):
         return self.is_swift_receiver() and not self.swift_receiver_state_lender and (self.has_attribute(STREAM_ATTRIBUTE) or self.has_attribute(WORK_QUEUE_ATTRIBUTE))
 
     def _enforce_swift_implementation_constraints(self):
-        if self.swift_state and not (self.is_swift_implementation() and (self.has_attribute(STREAM_ATTRIBUTE) or self.has_attribute(WORK_QUEUE_ATTRIBUTE))):
-            raise Exception("ERROR: Receiver %s has '%s=', which is for stream and WorkQueue receivers with '%s'" % (self.name, SWIFT_STATE_ATTRIBUTE, SWIFT_IMPLEMENTATION_ATTRIBUTE))
+        if self.swift_state and not self.is_swift_implementation():
+            raise Exception("ERROR: Receiver %s has '%s=', which is for receivers with '%s'" % (self.name, SWIFT_STATE_ATTRIBUTE, SWIFT_IMPLEMENTATION_ATTRIBUTE))
         for message in self.messages:
             if message.has_attribute(WANTS_RECEIVER_ATTRIBUTE) and not (self.swift_state and self.takes_swift_types(message)):
                 raise Exception("ERROR: Message %s.%s has '%s', which is for messages that take Swift types to receivers with '%s='" % (self.name, message.name, WANTS_RECEIVER_ATTRIBUTE, SWIFT_STATE_ATTRIBUTE))

@@ -52,46 +52,47 @@ enum class ReceiverName : uint8_t {
     , TestWithIfMessage = 8
     , TestWithImageData = 9
     , TestWithLegacyReceiver = 10
-    , TestWithMultiLineExtendedAttributes = 11
-    , TestWithMultipleDispatchedFrom = 12
-    , TestWithSemaphore = 13
-    , TestWithSpanOfConst = 14
-    , TestWithStream = 15
-    , TestWithStreamBatched = 16
-    , TestWithStreamBuffer = 17
-    , TestWithStreamServerConnectionHandle = 18
-    , TestWithStreamSwift = 19
-    , TestWithStreamSwiftEnabledBy = 20
-    , TestWithStreamSwiftImplementation = 21
-    , TestWithStreamSwiftLentState = 22
-    , TestWithStreamSwiftRecordable = 23
-    , TestWithStreamSwiftReplyValues = 24
-    , TestWithStreamSwiftState = 25
-    , TestWithStreamSwiftTypes = 26
-    , TestWithSuperclass = 27
-    , TestWithSuperclassAndWantsAsyncDispatch = 28
-    , TestWithSuperclassAndWantsDispatch = 29
-    , TestWithSwift = 30
-    , TestWithSwiftConditionally = 31
-    , TestWithSwiftConditionallyAndEnabledBy = 32
-    , TestWithSwiftImplementation = 33
-    , TestWithSwiftImplementationAndSuperclass = 34
-    , TestWithSwiftImplementationAndWantsDispatch = 35
-    , TestWithSwiftTarget = 36
-    , TestWithSwiftTypes = 37
-    , TestWithSwiftTypesOptIn = 38
-    , TestWithSwiftUntrusted = 39
-    , TestWithSwiftWorkQueue = 40
-    , TestWithValidator = 41
-    , TestWithWantsAsyncDispatch = 42
-    , TestWithWantsDispatch = 43
-    , TestWithWantsDispatchNoSyncMessages = 44
-    , TestWithWorkQueueSwiftImplementation = 45
-    , TestWithWorkQueueSwiftState = 46
-    , TestWithoutAttributes = 47
-    , TestWithoutUsingIPCConnection = 48
-    , IPC = 49
-    , Invalid = 50
+    , TestWithMainThreadSwiftState = 11
+    , TestWithMultiLineExtendedAttributes = 12
+    , TestWithMultipleDispatchedFrom = 13
+    , TestWithSemaphore = 14
+    , TestWithSpanOfConst = 15
+    , TestWithStream = 16
+    , TestWithStreamBatched = 17
+    , TestWithStreamBuffer = 18
+    , TestWithStreamServerConnectionHandle = 19
+    , TestWithStreamSwift = 20
+    , TestWithStreamSwiftEnabledBy = 21
+    , TestWithStreamSwiftImplementation = 22
+    , TestWithStreamSwiftLentState = 23
+    , TestWithStreamSwiftRecordable = 24
+    , TestWithStreamSwiftReplyValues = 25
+    , TestWithStreamSwiftState = 26
+    , TestWithStreamSwiftTypes = 27
+    , TestWithSuperclass = 28
+    , TestWithSuperclassAndWantsAsyncDispatch = 29
+    , TestWithSuperclassAndWantsDispatch = 30
+    , TestWithSwift = 31
+    , TestWithSwiftConditionally = 32
+    , TestWithSwiftConditionallyAndEnabledBy = 33
+    , TestWithSwiftImplementation = 34
+    , TestWithSwiftImplementationAndSuperclass = 35
+    , TestWithSwiftImplementationAndWantsDispatch = 36
+    , TestWithSwiftTarget = 37
+    , TestWithSwiftTypes = 38
+    , TestWithSwiftTypesOptIn = 39
+    , TestWithSwiftUntrusted = 40
+    , TestWithSwiftWorkQueue = 41
+    , TestWithValidator = 42
+    , TestWithWantsAsyncDispatch = 43
+    , TestWithWantsDispatch = 44
+    , TestWithWantsDispatchNoSyncMessages = 45
+    , TestWithWorkQueueSwiftImplementation = 46
+    , TestWithWorkQueueSwiftState = 47
+    , TestWithoutAttributes = 48
+    , TestWithoutUsingIPCConnection = 49
+    , IPC = 50
+    , Invalid = 51
 };
 
 enum class MessageName : uint16_t {
@@ -153,6 +154,11 @@ enum class MessageName : uint16_t {
 #if (ENABLE(TOUCH_EVENTS) && (NESTED_MESSAGE_CONDITION || SOME_OTHER_MESSAGE_CONDITION))
     TestWithLegacyReceiver_TouchEvent,
 #endif
+    TestWithMainThreadSwiftState_SendCxxString,
+    TestWithMainThreadSwiftState_SendDirect,
+    TestWithMainThreadSwiftState_SendString,
+    TestWithMainThreadSwiftState_SendStringAsyncReply,
+    TestWithMainThreadSwiftState_SendToReceiver,
     TestWithMultiLineExtendedAttributes_AlwaysEnabled,
     TestWithMultipleDispatchedFrom_AlwaysEnabled,
     TestWithSemaphore_ReceiveSemaphoreReply,
@@ -363,6 +369,7 @@ enum class MessageName : uint16_t {
 #endif
     TestWithLegacyReceiver_OpaqueTypeSecurityAssertion,
     TestWithLegacyReceiver_RunJavaScriptAlert,
+    TestWithMainThreadSwiftState_SendStringAsync,
     TestWithSemaphore_ReceiveSemaphore,
     TestWithStreamSwiftImplementation_SendCxxDecoded,
     TestWithStreamSwiftImplementation_SendCxxStringAsync,
@@ -431,6 +438,7 @@ enum class MessageName : uint16_t {
     LastAsynchronous = FirstSynchronous - 1,
     TestWithLegacyReceiver_GetPluginProcessConnection,
     TestWithLegacyReceiver_TestMultipleAttributes,
+    TestWithMainThreadSwiftState_SendStringSync,
     TestWithStreamSwiftImplementation_SendCxxEncodedSync,
     TestWithStreamSwiftImplementation_SendEmptySync,
     TestWithStreamSwiftImplementation_SendLaterSync,

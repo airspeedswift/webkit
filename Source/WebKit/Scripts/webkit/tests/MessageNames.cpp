@@ -86,6 +86,11 @@ const MessageDescriptionsArray messageDescriptions {
 #if (ENABLE(TOUCH_EVENTS) && (NESTED_MESSAGE_CONDITION || SOME_OTHER_MESSAGE_CONDITION))
     MessageDescription { "TestWithLegacyReceiver_TouchEvent"_s, ReceiverName::TestWithLegacyReceiver, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
 #endif
+    MessageDescription { "TestWithMainThreadSwiftState_SendCxxString"_s, ReceiverName::TestWithMainThreadSwiftState, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    MessageDescription { "TestWithMainThreadSwiftState_SendDirect"_s, ReceiverName::TestWithMainThreadSwiftState, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    MessageDescription { "TestWithMainThreadSwiftState_SendString"_s, ReceiverName::TestWithMainThreadSwiftState, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    MessageDescription { "TestWithMainThreadSwiftState_SendStringAsyncReply"_s, ReceiverName::TestWithMainThreadSwiftState, false, false, true, ProcessName::Unknown, ProcessName::Unknown },
+    MessageDescription { "TestWithMainThreadSwiftState_SendToReceiver"_s, ReceiverName::TestWithMainThreadSwiftState, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithMultiLineExtendedAttributes_AlwaysEnabled"_s, ReceiverName::TestWithMultiLineExtendedAttributes, false, false, false, ProcessName::GPU, ProcessName::WebContent },
     MessageDescription { "TestWithMultipleDispatchedFrom_AlwaysEnabled"_s, ReceiverName::TestWithMultipleDispatchedFrom, false, false, false, ProcessName::Unknown, ProcessName::UI },
     MessageDescription { "TestWithSemaphore_ReceiveSemaphoreReply"_s, ReceiverName::TestWithSemaphore, false, false, true, ProcessName::Unknown, ProcessName::Unknown },
@@ -294,6 +299,7 @@ const MessageDescriptionsArray messageDescriptions {
 #endif
     MessageDescription { "TestWithLegacyReceiver_OpaqueTypeSecurityAssertion"_s, ReceiverName::TestWithLegacyReceiver, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithLegacyReceiver_RunJavaScriptAlert"_s, ReceiverName::TestWithLegacyReceiver, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    MessageDescription { "TestWithMainThreadSwiftState_SendStringAsync"_s, ReceiverName::TestWithMainThreadSwiftState, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithSemaphore_ReceiveSemaphore"_s, ReceiverName::TestWithSemaphore, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithStreamSwiftImplementation_SendCxxDecoded"_s, ReceiverName::TestWithStreamSwiftImplementation, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithStreamSwiftImplementation_SendCxxStringAsync"_s, ReceiverName::TestWithStreamSwiftImplementation, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
@@ -360,6 +366,7 @@ const MessageDescriptionsArray messageDescriptions {
     MessageDescription { "TestWithoutAttributes_RunJavaScriptAlert"_s, ReceiverName::TestWithoutAttributes, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithLegacyReceiver_GetPluginProcessConnection"_s, ReceiverName::TestWithLegacyReceiver, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithLegacyReceiver_TestMultipleAttributes"_s, ReceiverName::TestWithLegacyReceiver, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    MessageDescription { "TestWithMainThreadSwiftState_SendStringSync"_s, ReceiverName::TestWithMainThreadSwiftState, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithStreamSwiftImplementation_SendCxxEncodedSync"_s, ReceiverName::TestWithStreamSwiftImplementation, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithStreamSwiftImplementation_SendEmptySync"_s, ReceiverName::TestWithStreamSwiftImplementation, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     MessageDescription { "TestWithStreamSwiftImplementation_SendLaterSync"_s, ReceiverName::TestWithStreamSwiftImplementation, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
