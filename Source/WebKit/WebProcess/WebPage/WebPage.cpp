@@ -7763,6 +7763,8 @@ void WebPage::paintRemoteFrameContents(FrameIdentifier frameID, const IntRect& r
 
 #if ENABLE(GPU_PROCESS)
 
+WebPage::RemoteSnapshotState::~RemoteSnapshotState() = default;
+
 bool WebPage::recordRemoteSnapshot(RemoteSnapshotIdentifier snapshotIdentifier, FrameIdentifier frameIdentifier, RemoteSnapshotRole role, RenderingMode renderingMode, const FloatRect& initialClip, const FloatSize& scale, const FloatSize& rootSize, Ref<MainRunLoopSuccessCallbackAggregator>&& callback, NOESCAPE const Function<void(GraphicsContext&)>& paint)
 {
     // paintRemoteFrameContents() recognises the active recording by its context.
@@ -7778,7 +7780,7 @@ bool WebPage::recordRemoteSnapshot(RemoteSnapshotIdentifier snapshotIdentifier, 
     if (role == RemoteSnapshotRole::Root)
         remoteRenderingBackend->createSnapshot(snapshotIdentifier, frameIdentifier, rootSize);
 
-    m_remoteSnapshotState = { snapshotIdentifier, remoteRenderingBackend->createSnapshotRecorder(initialClip, scale, snapshotIdentifier, renderingMode), WTF::move(callback), { } };
+    m_remoteSnapshotState.emplace(snapshotIdentifier, remoteRenderingBackend->createSnapshotRecorder(initialClip, scale, snapshotIdentifier, renderingMode), WTF::move(callback));
     paint(m_remoteSnapshotState->recorder);
 
     // Not waited for: the GPU process knows the snapshot is complete once every placeholder has been

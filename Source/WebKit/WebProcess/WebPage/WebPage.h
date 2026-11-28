@@ -3498,6 +3498,9 @@ private:
         // Frames hosted elsewhere that were painted into the recording, the parts painted, relative to each
         // frame's visible content, and the largest scale they were painted at.
         HashMap<WebCore::FrameIdentifier, PaintedFrame> paintedFrames;
+
+        // Out of line, so a module that imports this header need not see the complete RemoteSnapshotRecorderProxy.
+        ~RemoteSnapshotState();
     };
     std::optional<RemoteSnapshotState> m_remoteSnapshotState;
 #endif
