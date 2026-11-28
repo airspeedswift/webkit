@@ -1,0 +1,387 @@
+// Copyright (C) 1999-2000 Harri Porten (porten@kde.org)
+// Copyright (C) 2001 Peter Kelly (pmk@post.com)
+// Copyright (C) 2003-2025 Apple Inc. All rights reserved.
+// Copyright (C) 2007 Cameron Zwarich (cwzwarich@uwaterloo.ca)
+// Copyright (C) 2007 Maks Orlovich
+// Copyright (C) 2007 Eric Seidel <eric@webkit.org>
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+//
+// This library is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Library General Public
+// License as published by the Free Software Foundation; either
+// version 2 of the License, or (at your option) any later version.
+//
+// This library is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Library General Public License for more details.
+//
+// You should have received a copy of the GNU Library General Public License
+// along with this library; see the file COPYING.LIB.  If not, write to
+// the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor,
+// Boston, MA 02110-1301, USA.
+
+internal import JSCSwiftBoundary
+
+// The nodes of one parse. Every node is a value in its family's buffer and refers to other nodes by index, so a node
+// cannot outlive the parse or be read as another family's node, and the tree is freed buffer by buffer, without a
+// walk, however deep it is. A child that may be absent is an optional index.
+
+/// A node index: the position of the node in its family's buffer.
+protocol ASTNodeID: Hashable, Sendable {
+    // A factory, not an init requirement, which an imported C++ type could meet with its zero-filling init().
+    static func atIndex(_ index: UInt32) -> Self
+    var index: UInt32 { get }
+}
+
+/// The index of a node of type `Node`: one type per family, so an index cannot be read from another family's buffer.
+struct ASTNodeIndex<Node>: ASTNodeID {
+    let index: UInt32
+    static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
+}
+
+/// An `ExpressionNode`.
+typealias ExprID = ASTNodeIndex<ExpressionNode>
+
+/// A `StatementNode`.
+typealias StmtID = ASTNodeIndex<StatementNode>
+
+/// A `DestructuringPatternNode`.
+typealias PatternID = ASTNodeIndex<DestructuringPatternNode>
+
+/// A `SourceElements` list.
+typealias SourceElementsID = ASTNodeIndex<SourceElements>
+
+/// A `PropertyNode`: a property of an object literal or an element of a class.
+typealias ClassElementID = ASTNodeIndex<PropertyNode>
+
+/// A `ModuleNameNode`, `ImportSpecifierNode` or `ExportSpecifierNode`.
+typealias ModuleItemID = ASTNodeIndex<ModuleItemNode>
+
+/// An `ElementNode`: one element of an array literal and the elisions before it.
+typealias ElementID = ASTNodeIndex<ElementNode>
+
+/// A cell of a `TemplateStringListNode` or a `TemplateExpressionListNode`.
+typealias ExpressionListID = ASTNodeIndex<ExpressionListNode>
+
+/// A `FunctionMetadataNode`, which stays in C++: its index in the parsed root's function metadata table
+/// (`ParsedRootStorage::functionMetadata`).
+struct FunctionMetadataHandle: Hashable, Sendable {
+    let index: UInt32
+}
+
+/// A `VariableEnvironment` a node holds: its index in the parsed root's environment table
+/// (`ParsedRootStorage::environment`).
+struct VariableEnvironmentHandle: Hashable, Sendable {
+    let index: UInt32
+}
+
+/// What every node holds: where it starts and ends in the source.
+protocol ASTNode {
+    var position: JSC.JSTextPosition { get set }
+    var endOffset: Int32 { get set }
+    var needsDebugHook: Bool { get set }
+}
+
+extension ASTNode {
+    var startOffset: Int32 {
+        get { position.offset }
+        set { position.offset = newValue }
+    }
+
+    mutating func setNeedsDebugHook() { needsDebugHook = true }
+}
+
+extension JSC.JSTextPosition {
+    init(_ location: JSC.JSTokenLocation) {
+        self.init(Int32(bitPattern: location.startOffset))
+    }
+}
+
+/// What a statement, a module item and a scope node hold: where it starts and ends in the source.
+struct NodeHeader: ASTNode {
+    var position: JSC.JSTextPosition
+    var endOffset: Int32 = -1
+    var needsDebugHook = false
+
+    init(location: JSC.JSTokenLocation) {
+        position = JSC.JSTextPosition(location)
+    }
+}
+
+/// Where a node that can throw reports the exception: the divot and the range around it.
+struct ThrowableExpressionData {
+    private(set) var divot = JSC.JSTextPosition()
+    private(set) var divotStart = JSC.JSTextPosition()
+    private(set) var divotEnd = JSC.JSTextPosition()
+
+    init() {}
+
+    init(divot: JSC.JSTextPosition, divotStart: JSC.JSTextPosition, divotEnd: JSC.JSTextPosition) {
+        self.divot = divot
+        self.divotStart = divotStart
+        self.divotEnd = divotEnd
+        checkConsistency()
+    }
+
+    mutating func setExceptionSourceCode(
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition
+    ) {
+        self.divot = divot
+        self.divotStart = divotStart
+        self.divotEnd = divotEnd
+        checkConsistency()
+    }
+
+    func checkConsistency() {
+        assert(divot.offset >= divotStart.offset)
+        assert(divotEnd.offset >= divot.offset)
+    }
+}
+
+/// A node with a lexical scope: its lexically declared variables and the functions declared in it.
+struct VariableEnvironmentNode {
+    var lexicalVariables: VariableEnvironmentHandle
+    var functionStack = FunctionStackRange()
+}
+
+enum AssignmentContext: UInt8 {
+    case declarationStatement
+    case constDeclarationStatement
+    case usingDeclarationStatement
+    case awaitUsingDeclarationStatement
+    case assignmentExpression
+}
+
+/// The nodes of one family, in the order they were made.
+///
+/// A node holds no reference (`BitwiseCopyable`), so reading or making one copies its bytes, growing the buffer is a
+/// move of its bytes, and freeing the buffer visits no node: a node kind that held an array or a class would make every
+/// read of every family a call to the type's copy and destroy witnesses. The buffer has one owner (`UniqueArray`), so
+/// an append is a capacity test and a store, with no shared-storage check and no object header to allocate.
+struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
+    private var nodes = UniqueArray<Node>()
+    /// What the first node reserves, so a family the parse makes many of does not grow by doubling from one node; a
+    /// family the parse never makes allocates nothing.
+    private var initialCapacity: Int
+
+    init(initialCapacity: Int = 0) {
+        self.initialCapacity = initialCapacity
+    }
+
+    var count: Int { nodes.count }
+
+    /// The bytes the buffer holds room for, which a reused arena keeps.
+    var reservedBytes: Int { nodes.capacity * MemoryLayout<Node>.stride }
+
+    /// Empties the buffer for another parse, keeping its room: the nodes hold no reference, so nothing is visited.
+    mutating func removeAll(initialCapacity: Int = 0) {
+        nodes.removeAll()
+        self.initialCapacity = initialCapacity
+    }
+
+    /// Inlined into the creator that makes the node, so the node is written into its slot rather than built on the
+    /// stack and copied by a call; only growing is a call.
+    @inline(always)
+    mutating func append(_ node: Node) -> ID {
+        let id = ID.atIndex(UInt32(nodes.count))
+        if nodes.freeCapacity == 0 {
+            grow()
+        }
+        nodes.append(node)
+        return id
+    }
+
+    /// A buffer the estimate did not hold doubles, so a large parse copies its nodes a few times, not once per half
+    /// again.
+    @inline(never)
+    private mutating func grow() {
+        nodes.reserveCapacity(max(initialCapacity, 2 * nodes.capacity))
+    }
+
+    subscript(id: ID) -> Node {
+        @inline(always)
+        get { nodes[Int(id.index)] }
+    }
+
+    @inline(always)
+    mutating func modify<Result>(_ id: ID, _ body: (inout Node) throws -> Result) rethrows -> Result {
+        try body(&nodes[Int(id.index)])
+    }
+}
+
+extension ASTNodeBuffer: Sendable where Node: Sendable {}
+
+/// Every node of one parse.
+///
+/// The parse makes it, the bytecode generator reads it, and it is freed when the parsed root
+/// is released.
+struct ASTArena: ~Copyable {
+    private(set) var expressions: ASTNodeBuffer<ExprID, ExpressionNode>
+    private(set) var statements: ASTNodeBuffer<StmtID, StatementNode>
+    private(set) var patterns: ASTNodeBuffer<PatternID, DestructuringPatternNode>
+    private(set) var sourceElements: ASTNodeBuffer<SourceElementsID, SourceElements>
+    private(set) var classElements: ASTNodeBuffer<ClassElementID, PropertyNode>
+    private(set) var moduleItems: ASTNodeBuffer<ModuleItemID, ModuleItemNode>
+    private(set) var elements: ASTNodeBuffer<ElementID, ElementNode>
+    private(set) var expressionLists: ASTNodeBuffer<ExpressionListID, ExpressionListNode>
+    /// The lists statement nodes hold that are not nodes themselves: case clauses, parameters, specifier lists.
+    var statementLists = StatementListBuffers()
+
+    /// An arena for a parse of `sourceLength` characters, each family reserving room for the nodes such a source
+    /// usually makes (one expression per three characters, one statement per 24, ...) when its first node is made,
+    /// and at least a few, so a parse whose source is like most rarely grows a family: one per five held too few for
+    /// dense code (template-heavy source grew its expressions twice, copying them each time).
+    ///
+    /// The room is address space: a large allocation's pages are touched only as nodes are written into them.
+    init(sourceLength: Int = 0) {
+        expressions = ASTNodeBuffer()
+        statements = ASTNodeBuffer()
+        patterns = ASTNodeBuffer()
+        sourceElements = ASTNodeBuffer()
+        classElements = ASTNodeBuffer()
+        moduleItems = ASTNodeBuffer()
+        elements = ASTNodeBuffer()
+        expressionLists = ASTNodeBuffer()
+        removeAll(sourceLength: sourceLength)
+    }
+
+    /// Empties a released parse's arena for a parse of `sourceLength` characters, keeping the room its buffers hold
+    /// (`ParsedRootSwift.reserveArena`): a family whose room the estimate exceeds grows to the estimate at its next node.
+    mutating func removeAll(sourceLength: Int) {
+        func capacity(charactersPerNode: Int, minimum: Int) -> Int {
+            max(sourceLength / charactersPerNode, minimum)
+        }
+        expressions.removeAll(initialCapacity: capacity(charactersPerNode: 3, minimum: 16))
+        statements.removeAll(initialCapacity: capacity(charactersPerNode: 24, minimum: 8))
+        patterns.removeAll(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
+        sourceElements.removeAll(initialCapacity: capacity(charactersPerNode: 40, minimum: 4))
+        classElements.removeAll(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
+        moduleItems.removeAll(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
+        elements.removeAll(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
+        expressionLists.removeAll(initialCapacity: capacity(charactersPerNode: 32, minimum: 4))
+        statementLists.removeAll()
+    }
+
+    /// The bytes the arena's buffers hold room for.
+    var reservedBytes: Int {
+        expressions.reservedBytes + statements.reservedBytes + patterns.reservedBytes + sourceElements.reservedBytes
+            + classElements.reservedBytes + moduleItems.reservedBytes + elements.reservedBytes
+            + expressionLists.reservedBytes + statementLists.reservedBytes
+    }
+
+    // MARK: Expressions
+
+    @inline(always)
+    mutating func make(_ node: ExpressionNode) -> ExprID { expressions.append(node) }
+    subscript(id: ExprID) -> ExpressionNode {
+        @inline(always)
+        get { expressions[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ExprID, _ body: (inout ExpressionNode) throws -> Result) rethrows -> Result {
+        try expressions.modify(id, body)
+    }
+
+    // MARK: Statements
+
+    @inline(always)
+    mutating func make(_ node: StatementNode) -> StmtID { statements.append(node) }
+    subscript(id: StmtID) -> StatementNode {
+        @inline(always)
+        get { statements[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: StmtID, _ body: (inout StatementNode) throws -> Result) rethrows -> Result {
+        try statements.modify(id, body)
+    }
+
+    // MARK: Patterns
+
+    @inline(always)
+    mutating func make(_ node: DestructuringPatternNode) -> PatternID { patterns.append(node) }
+    subscript(id: PatternID) -> DestructuringPatternNode {
+        @inline(always)
+        get { patterns[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(
+        _ id: PatternID,
+        _ body: (inout DestructuringPatternNode) throws -> Result
+    ) rethrows -> Result {
+        try patterns.modify(id, body)
+    }
+
+    // MARK: Source elements
+
+    @inline(always)
+    mutating func make(_ node: SourceElements) -> SourceElementsID { sourceElements.append(node) }
+    subscript(id: SourceElementsID) -> SourceElements {
+        @inline(always)
+        get { sourceElements[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(
+        _ id: SourceElementsID,
+        _ body: (inout SourceElements) throws -> Result
+    ) rethrows -> Result {
+        try sourceElements.modify(id, body)
+    }
+
+    // MARK: Properties and class elements
+
+    @inline(always)
+    mutating func make(_ node: PropertyNode) -> ClassElementID { classElements.append(node) }
+    subscript(id: ClassElementID) -> PropertyNode {
+        @inline(always)
+        get { classElements[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ClassElementID, _ body: (inout PropertyNode) throws -> Result) rethrows -> Result {
+        try classElements.modify(id, body)
+    }
+
+    // MARK: Module items
+
+    @inline(always)
+    mutating func make(_ node: ModuleItemNode) -> ModuleItemID { moduleItems.append(node) }
+    subscript(id: ModuleItemID) -> ModuleItemNode {
+        @inline(always)
+        get { moduleItems[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ModuleItemID, _ body: (inout ModuleItemNode) throws -> Result) rethrows -> Result {
+        try moduleItems.modify(id, body)
+    }
+
+    // MARK: Array elements
+
+    @inline(always)
+    mutating func make(_ node: ElementNode) -> ElementID { elements.append(node) }
+    subscript(id: ElementID) -> ElementNode {
+        @inline(always)
+        get { elements[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ElementID, _ body: (inout ElementNode) throws -> Result) rethrows -> Result {
+        try elements.modify(id, body)
+    }
+
+    // MARK: Template lists
+
+    @inline(always)
+    mutating func make(_ node: ExpressionListNode) -> ExpressionListID { expressionLists.append(node) }
+    subscript(id: ExpressionListID) -> ExpressionListNode {
+        @inline(always)
+        get { expressionLists[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(
+        _ id: ExpressionListID,
+        _ body: (inout ExpressionListNode) throws -> Result
+    ) rethrows -> Result {
+        try expressionLists.modify(id, body)
+    }
+}

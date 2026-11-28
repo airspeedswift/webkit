@@ -111,6 +111,7 @@
 #include "NarrowingNumberPredictionFuzzerAgent.h"
 #include "NativeExecutable.h"
 #include "NumberObject.h"
+#include "ParsedRoot.h"
 #include "PinballCompletion.h"
 #include "PredictionFileCreatingFuzzerAgent.h"
 #include "ProfilerDatabase.h"
@@ -1033,6 +1034,7 @@ void VM::shrinkFootprintWhenIdle()
         // FIXME: Consider stopping various automatic threads here.
         // https://bugs.webkit.org/show_bug.cgi?id=185447
         Yarr::releaseSpareStorage();
+        releaseSpareParseArenas();
         WTF::releaseFastMallocFreeMemory();
     });
 }
