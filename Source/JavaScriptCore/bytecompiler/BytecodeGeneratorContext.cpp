@@ -894,18 +894,24 @@ void BytecodeGeneratorContext::computeGeneratorLiveness(unsigned yieldCount)
         s.m_yieldLiveness.append(propagation.getLivenessInfoAtInstruction(&s.codeBlock(), s.writer(), graph, BytecodeIndex(s.writer().at(point).next().offset())));
 }
 
-unsigned BytecodeGeneratorContext::liveLocalCount(unsigned yield) { return state().m_yieldLiveness[yield].bitCount(); }
+// The count lists the yield's live locals once; each liveLocalAt of that yield then reads the list, rather than walking
+// the bit vector up to its index (quadratic in the live locals of a yield).
+unsigned BytecodeGeneratorContext::liveLocalCount(unsigned yield)
+{
+    auto& s = state();
+    s.m_liveLocals.shrink(0);
+    s.m_yieldLiveness[yield].forEachSetBit([&](size_t local) {
+        s.m_liveLocals.append(local);
+    });
+    s.m_liveLocalsYield = yield;
+    return s.m_liveLocals.size();
+}
 
 unsigned BytecodeGeneratorContext::liveLocalAt(unsigned yield, unsigned index)
 {
-    unsigned found = 0;
-    std::optional<unsigned> result;
-    state().m_yieldLiveness[yield].forEachSetBit([&](size_t local) {
-        if (found++ == index)
-            result = local;
-    });
-    RELEASE_ASSERT(result);
-    return *result;
+    auto& s = state();
+    RELEASE_ASSERT(s.m_liveLocalsYield == yield);
+    return s.m_liveLocals[index];
 }
 
 unsigned BytecodeGeneratorContext::instructionLength(unsigned offset)

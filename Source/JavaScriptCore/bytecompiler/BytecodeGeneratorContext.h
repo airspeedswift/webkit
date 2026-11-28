@@ -466,6 +466,9 @@ private:
     Vector<std::unique_ptr<JSInstructionStreamWriter>> m_writers; // Index 0 is no writer (the constructor's).
     Vector<unsigned> m_yieldPoints;
     Vector<FastBitVector> m_yieldLiveness;
+    // The live locals of yield m_liveLocalsYield, listed by liveLocalCount for liveLocalAt.
+    Vector<unsigned> m_liveLocals;
+    std::optional<unsigned> m_liveLocalsYield;
 };
 
 ALWAYS_INLINE BytecodeGeneratorContextState& BytecodeGeneratorContext::state() { return static_cast<BytecodeGeneratorContextState&>(*this); }
