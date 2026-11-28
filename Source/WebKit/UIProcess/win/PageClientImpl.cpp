@@ -56,11 +56,17 @@ PageClientImpl::PageClientImpl(WebView& view)
 // PageClient's pure virtual functions
 Ref<DrawingAreaProxy> PageClientImpl::createDrawingAreaProxy(WebProcessProxy& webProcessProxy)
 {
+#if USE(GRAPHICS_LAYER_WC) && !ENABLE(GPU_PROCESS)
+    // Without the GPU process the web process creates DrawingAreaWC, which takes its size only from UpdateGeometryWC,
+    // and WebView::paint reads the drawing area as a DrawingAreaProxyWC: pair them always.
+    return DrawingAreaProxyWC::create(*m_view.page(), webProcessProxy);
+#else
 #if USE(GRAPHICS_LAYER_WC)
     if (m_view.page()->preferences().useGPUProcessForWebGLEnabled())
         return DrawingAreaProxyWC::create(*m_view.page(), webProcessProxy);
 #endif
     return DrawingAreaProxyCoordinatedGraphics::create(*m_view.page(), webProcessProxy);
+#endif
 }
 
 void PageClientImpl::setViewNeedsDisplay(const WebCore::Region& region)
