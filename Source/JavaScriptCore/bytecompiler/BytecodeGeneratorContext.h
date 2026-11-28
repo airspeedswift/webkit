@@ -448,7 +448,8 @@ private:
     const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames;
     Vector<Identifier, 0, UnsafeVectorOverflow> m_identifierList;
     Vector<Identifier> m_snapshotNames;
-    HashMap<RefPtr<StringImpl>, uint32_t> m_identifierKeys;
+    // Keyed by address: a private name and an identifier can have the same characters.
+    HashMap<RefPtr<StringImpl>, uint32_t, PtrHash<RefPtr<StringImpl>>> m_identifierKeys;
     Vector<uint16_t> m_snapshotBits;
     TemplateObjectDescriptor::StringVector m_templateRawStrings;
     TemplateObjectDescriptor::OptionalStringVector m_templateCookedStrings;
