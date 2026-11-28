@@ -147,9 +147,18 @@ unsigned BytecodeGeneratorContext::numCalleeLocals() { return state().codeBlock(
 void BytecodeGeneratorContext::setNumCalleeLocals(unsigned count) { state().codeBlock().setNumCalleeLocals(count); }
 unsigned BytecodeGeneratorContext::numVars() { return state().codeBlock().numVars(); }
 void BytecodeGeneratorContext::setNumVars(unsigned count) { state().codeBlock().setNumVars(count); }
-unsigned BytecodeGeneratorContext::addValueProfile() { return state().codeBlock().metadata().addValueProfile(); }
-unsigned BytecodeGeneratorContext::addUnaryArithProfile() { return state().codeBlock().addUnaryArithProfile(); }
-unsigned BytecodeGeneratorContext::addBinaryArithProfile() { return state().codeBlock().addBinaryArithProfile(); }
+unsigned BytecodeGeneratorContext::addValueProfile()
+{
+    return state().codeBlock().metadata().addValueProfile();
+}
+unsigned BytecodeGeneratorContext::addUnaryArithProfile()
+{
+    return state().codeBlock().addUnaryArithProfile();
+}
+unsigned BytecodeGeneratorContext::addBinaryArithProfile()
+{
+    return state().codeBlock().addBinaryArithProfile();
+}
 
 unsigned BytecodeGeneratorContext::addIdentifier(const Identifier& identifier)
 {
@@ -184,8 +193,14 @@ int32_t BytecodeGeneratorContext::encodedAsInt32(EncodedJSValue encoded)
     return value.asInt32();
 }
 
-unsigned BytecodeGeneratorContext::addConstant(EncodedJSValue value, SourceCodeRepresentation representation) { return state().codeBlock().addConstant(JSValue::decode(value), representation); }
-unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant) { return state().codeBlock().addConstant(constant); }
+unsigned BytecodeGeneratorContext::addConstant(EncodedJSValue value, SourceCodeRepresentation representation)
+{
+    return state().codeBlock().addConstant(JSValue::decode(value), representation);
+}
+unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant)
+{
+    return state().codeBlock().addConstant(constant);
+}
 EncodedJSValue BytecodeGeneratorContext::makeString(const Identifier& identifier) { return JSValue::encode(jsString(state().vm(), identifier.string())); }
 EncodedJSValue BytecodeGeneratorContext::makeOwnedString(const Identifier& identifier) { return JSValue::encode(jsOwnedString(state().vm(), identifier.string())); }
 
@@ -200,13 +215,25 @@ EncodedJSValue BytecodeGeneratorContext::makeBigInt(const Identifier& identifier
     return JSValue::encode(bigInt);
 }
 
-unsigned BytecodeGeneratorContext::addSymbolTableConstant(JSGenSymbolTable table) { auto& s = state(); return s.codeBlock().addConstant(&s.symbolTable(table)); }
+unsigned BytecodeGeneratorContext::addSymbolTableConstant(JSGenSymbolTable table)
+{
+    auto& s = state();
+    return s.codeBlock().addConstant(&s.symbolTable(table));
+}
 void BytecodeGeneratorContext::addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset) { state().codeBlock().addExpressionInfo(instructionOffset, divot, startOffset, endOffset); }
 void BytecodeGeneratorContext::addTypeProfilerExpressionInfo(unsigned instructionOffset, unsigned startDivot, unsigned endDivot) { state().codeBlock().addTypeProfilerExpressionInfo(instructionOffset, startDivot, endDivot); }
 void BytecodeGeneratorContext::addOpProfileControlFlowBytecodeOffset(unsigned offset) { state().codeBlock().addOpProfileControlFlowBytecodeOffset(offset); }
 void BytecodeGeneratorContext::addExceptionHandler(const UnlinkedHandlerInfo& handler) { state().codeBlock().addExceptionHandler(handler); }
-unsigned BytecodeGeneratorContext::addFunctionDecl(JSGenFunctionExecutable function) { auto& s = state(); return s.codeBlock().addFunctionDecl(s.m_functions[function.index]); }
-unsigned BytecodeGeneratorContext::addFunctionExpr(JSGenFunctionExecutable function) { auto& s = state(); return s.codeBlock().addFunctionExpr(s.m_functions[function.index]); }
+unsigned BytecodeGeneratorContext::addFunctionDecl(JSGenFunctionExecutable function)
+{
+    auto& s = state();
+    return s.codeBlock().addFunctionDecl(s.m_functions[function.index]);
+}
+unsigned BytecodeGeneratorContext::addFunctionExpr(JSGenFunctionExecutable function)
+{
+    auto& s = state();
+    return s.codeBlock().addFunctionExpr(s.m_functions[function.index]);
+}
 
 EncodedJSValue BytecodeGeneratorContext::constantValue(VirtualRegister reg)
 {
@@ -374,8 +401,18 @@ void BytecodeGeneratorContext::takeIdentifierListAsEvalHoistingCandidates()
     static_cast<UnlinkedEvalCodeBlock*>(codeBlock)->adoptFunctionHoistingCandidates(std::exchange(state().m_identifierList, { }));
 }
 
-unsigned BytecodeGeneratorContext::addSwitchJumpTable() { auto& codeBlock = state().codeBlock(); codeBlock.addUnlinkedSwitchJumpTable(); return codeBlock.numberOfUnlinkedSwitchJumpTables() - 1; }
-unsigned BytecodeGeneratorContext::addStringSwitchJumpTable() { auto& codeBlock = state().codeBlock(); codeBlock.addUnlinkedStringSwitchJumpTable(); return codeBlock.numberOfUnlinkedStringSwitchJumpTables() - 1; }
+unsigned BytecodeGeneratorContext::addSwitchJumpTable()
+{
+    auto& codeBlock = state().codeBlock();
+    codeBlock.addUnlinkedSwitchJumpTable();
+    return codeBlock.numberOfUnlinkedSwitchJumpTables() - 1;
+}
+unsigned BytecodeGeneratorContext::addStringSwitchJumpTable()
+{
+    auto& codeBlock = state().codeBlock();
+    codeBlock.addUnlinkedStringSwitchJumpTable();
+    return codeBlock.numberOfUnlinkedStringSwitchJumpTables() - 1;
+}
 
 void BytecodeGeneratorContext::initSimpleJumpTable(unsigned table, int32_t min, unsigned count, bool isList)
 {
@@ -474,7 +511,11 @@ unsigned BytecodeGeneratorContext::takeIdentifierListAsPrivateAccessorOrder()
 }
 
 Identifier BytecodeGeneratorContext::snapshotName(unsigned index) { return state().m_snapshotNames[index]; }
-void BytecodeGeneratorContext::setGeneratorFrameSymbolTable(JSGenSymbolTable table) { auto& s = state(); s.m_generatorFrameSymbolTable.set(s.vm(), &s.symbolTable(table)); }
+void BytecodeGeneratorContext::setGeneratorFrameSymbolTable(JSGenSymbolTable table)
+{
+    auto& s = state();
+    s.m_generatorFrameSymbolTable.set(s.vm(), &s.symbolTable(table));
+}
 
 unsigned BytecodeGeneratorContext::environmentSnapshot(uint32_t environment)
 {
@@ -489,6 +530,17 @@ unsigned BytecodeGeneratorContext::environmentSnapshot(uint32_t environment)
 }
 
 uint16_t BytecodeGeneratorContext::snapshotBits(unsigned index) { return state().m_snapshotBits[index]; }
+
+uint32_t BytecodeGeneratorContext::identifierKey(const Identifier& identifier)
+{
+    if (!identifier.impl())
+        return 0;
+    auto& keys = state().m_identifierKeys;
+    // The map holds the string, so its address is not reused for another while the key is in use.
+    return keys.ensure(identifier.impl(), [&] {
+        return keys.size() + 1;
+    }).iterator->value;
+}
 
 Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier)
 {
@@ -538,8 +590,16 @@ unsigned BytecodeGeneratorContext::environmentSize(uint32_t environment) { retur
 void BytecodeGeneratorContext::environmentMarkAllVariablesAsCaptured(uint32_t environment) { state().m_root.environment(environment).markAllVariablesAsCaptured(); }
 bool BytecodeGeneratorContext::environmentIsEverythingCaptured(uint32_t environment) { return state().m_root.environment(environment).isEverythingCaptured(); }
 bool BytecodeGeneratorContext::environmentCaptures(uint32_t environment, const Identifier& identifier) { return state().m_root.environment(environment).captures(identifier.impl()); }
-bool BytecodeGeneratorContext::trySetArgumentsLength(JSGenSymbolTable table, unsigned length) { auto& s = state(); return s.symbolTable(table).trySetArgumentsLength(s.vm(), length); }
-bool BytecodeGeneratorContext::trySetArgumentOffset(JSGenSymbolTable table, unsigned argument, ScopeOffset offset) { auto& s = state(); return s.symbolTable(table).trySetArgumentOffset(s.vm(), argument, offset); }
+bool BytecodeGeneratorContext::trySetArgumentsLength(JSGenSymbolTable table, unsigned length)
+{
+    auto& s = state();
+    return s.symbolTable(table).trySetArgumentsLength(s.vm(), length);
+}
+bool BytecodeGeneratorContext::trySetArgumentOffset(JSGenSymbolTable table, unsigned argument, ScopeOffset offset)
+{
+    auto& s = state();
+    return s.symbolTable(table).trySetArgumentOffset(s.vm(), argument, offset);
+}
 
 void BytecodeGeneratorContext::setVariableDeclarations(uint32_t environment)
 {
@@ -746,7 +806,7 @@ JSGenFunctionExecutable BytecodeGeneratorContext::createDefaultConstructor(Const
     return { static_cast<uint32_t>(s.m_functions.size() - 1) };
 }
 
-static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::FieldWithLiteralPropertyKey) == 0);
+static_assert(!static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::FieldWithLiteralPropertyKey));
 static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::FieldWithComputedPropertyKey) == 1);
 static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::FieldWithPrivatePropertyKey) == 2);
 static_assert(static_cast<uint8_t>(UnlinkedFunctionExecutable::ClassElementDefinition::Kind::StaticInitializationBlock) == 3);
@@ -972,13 +1032,16 @@ unsigned BytecodeGeneratorContext::takeConstantArrayAsConstant(IndexingType reco
         for (auto& slot : constants) {
             JSString* string = asString(slot);
             StringImpl* stringImpl = const_cast<StringImpl*>(string->getValueImpl());
-            slot = vm.atomStringToJSStringMap.ensureValue(stringImpl, [&] { return string; });
+            slot = vm.atomStringToJSStringMap.ensureValue(stringImpl, [&] {
+                return string;
+            });
         }
     }
     if (hasInt32(array->indexingType())) {
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-        memcpy(std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), std::bit_cast<const EncodedJSValue*>(constants.span().data()), length * sizeof(EncodedJSValue));
+        auto destination = std::span<EncodedJSValue> { std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), length };
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+        memcpySpan(destination, constants.span());
     } else if (hasContiguous(array->indexingType())) {
         gcSafeMemcpy(std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), std::bit_cast<const EncodedJSValue*>(constants.span().data()), length * sizeof(EncodedJSValue));
         vm.writeBarrier(array);
@@ -1008,7 +1071,7 @@ EncodedJSValue BytecodeGeneratorContext::intrinsicConstantValue(BytecodeIntrinsi
 #define JSC_BYTECODE_INTRINSIC_CONSTANT_VALUE(constant) \
     case BytecodeIntrinsicID::constant##Intrinsic: \
         return JSValue::encode(registry.constant##Value(vm));
-    JSC_COMMON_BYTECODE_INTRINSIC_CONSTANTS_EACH_NAME(JSC_BYTECODE_INTRINSIC_CONSTANT_VALUE)
+        JSC_COMMON_BYTECODE_INTRINSIC_CONSTANTS_EACH_NAME(JSC_BYTECODE_INTRINSIC_CONSTANT_VALUE)
 #undef JSC_BYTECODE_INTRINSIC_CONSTANT_VALUE
     default:
         break;

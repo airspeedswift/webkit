@@ -26,8 +26,8 @@
 #pragma once
 
 #include "ModuleScopeData.h"
-#include "ParserModes.h"
 #include "ParserArena.h"
+#include "ParserModes.h"
 #include "ParserSwiftTypes.h"
 #include "VariableEnvironment.h"
 #include <wtf/Noncopyable.h>

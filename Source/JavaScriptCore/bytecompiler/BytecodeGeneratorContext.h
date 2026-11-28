@@ -31,12 +31,12 @@
 #include "InstructionStream.h"
 #include "ParsedRoot.h"
 #include "ParserSwiftTypes.h"
-#include "SymbolTable.h"
-#include "UnlinkedCodeBlockGenerator.h"
-#include "UnlinkedMetadataTableInlines.h"
-#include "VariableEnvironment.h"
 #include "Strong.h"
+#include "SymbolTable.h"
 #include "TemplateObjectDescriptor.h"
+#include "UnlinkedCodeBlockGenerator.h"
+#include "UnlinkedMetadataTable.h"
+#include "VariableEnvironment.h"
 #include <wtf/FastBitVector.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TriState.h>
@@ -281,10 +281,11 @@ public:
     uint16_t snapshotBits(unsigned index);
 
     // The scope code (D1): the parse's identifiers and the names, the parse's environments by index, the function
-    // metadata, and what the scope code asks of a symbol table and the code block. An identifier key is the uniqued
-    // string's address, for comparing and hashing only (IdentifierRepHash); it is never turned back into a string.
+    // metadata, and what the scope code asks of a symbol table and the code block. An identifier key is a small
+    // number this context hands out for each uniqued string, 1 for the first it sees (0 for a null identifier), for
+    // comparing and hashing only; it is never turned back into a string.
     Identifier parseIdentifier(JSParseIdentifier);
-    static uintptr_t identifierKey(const Identifier& identifier) { return reinterpret_cast<uintptr_t>(identifier.impl()); }
+    uint32_t identifierKey(const Identifier&);
     Identifier wellKnownName(JSGenName);
     uint32_t createEnvironment();
     void environmentAdd(uint32_t environment, const Identifier&, uint16_t bits);
@@ -447,6 +448,7 @@ private:
     const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames;
     Vector<Identifier, 0, UnsafeVectorOverflow> m_identifierList;
     Vector<Identifier> m_snapshotNames;
+    HashMap<RefPtr<StringImpl>, uint32_t> m_identifierKeys;
     Vector<uint16_t> m_snapshotBits;
     TemplateObjectDescriptor::StringVector m_templateRawStrings;
     TemplateObjectDescriptor::OptionalStringVector m_templateCookedStrings;

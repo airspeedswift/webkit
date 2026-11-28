@@ -26,9 +26,9 @@
 #include "config.h"
 #include "Rounding.h"
 
+#include "BytecodeGeneratorContext.h"
 #include "TemporalSwiftBoundary.h"
 
-#include "BytecodeGeneratorContext.h"
 #include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift, JSBigInt's too.
 #include "ParserSwiftTypes.h"
 #include "YarrInterpreterSwiftTypes.h"

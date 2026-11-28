@@ -26,10 +26,10 @@
 #include "config.h"
 #include "CalendarFields.h"
 
+#include "BytecodeGeneratorContext.h"
 #include "TemporalSwiftBoundary.h"
 #include <string_view>
 
-#include "BytecodeGeneratorContext.h"
 #include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift, JSBigInt's too.
 #include "ParserSwiftTypes.h"
 #include "YarrInterpreterSwiftTypes.h"

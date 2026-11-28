@@ -305,6 +305,8 @@ set(OFFLINE_ASM
 )
 
 set(GENERATOR
+    API/tests/BytecodeEmitterBenchMix.txt
+
     generator/Argument.rb
     generator/Assertion.rb
     generator/Checkpoints.rb
@@ -315,10 +317,9 @@ set(GENERATOR
     generator/Opcode.rb
     generator/OpcodeGroup.rb
     generator/Options.rb
-    generator/Section.rb
     generator/RoundTrip.rb
+    generator/Section.rb
     generator/Swift.rb
-    API/tests/BytecodeEmitterBenchMix.txt
     generator/Template.rb
     generator/Type.rb
     generator/Wasm.rb
@@ -1903,6 +1904,32 @@ set(_jsc_swift_shared_flags
 # directories its C++ finds the others in, the -D set every Swift target's importer gets, and wtf/Platform.h's and
 # cmakeconfig.h's values.
 set(_jsc_swift_sources
+    bytecode/BytecodeGeneratorification.swift
+    bytecode/BytecodeRewriter.swift
+
+    bytecompiler/BytecodeGenerator.swift
+    bytecompiler/BytecodeGeneratorControlFlow.swift
+    bytecompiler/BytecodeGeneratorEmit.swift
+    bytecompiler/BytecodeGeneratorEntry.swift
+    bytecompiler/BytecodeGeneratorScopes.swift
+    bytecompiler/BytecodeInstructionSink.swift
+    bytecompiler/GeneratorInstructionSink.swift
+    bytecompiler/Label.swift
+    bytecompiler/NodesCodegenDestructuring.swift
+    bytecompiler/NodesCodegenExpressions.swift
+    bytecompiler/NodesCodegenIntrinsics.swift
+    bytecompiler/NodesCodegenOperators.swift
+    bytecompiler/NodesCodegenStatements.swift
+    bytecompiler/RegisterID.swift
+    bytecompiler/StaticPropertyAnalyzer.swift
+
+    parser/ASTArena.swift
+    parser/ASTBuilder.swift
+    parser/ASTBuilderStatements.swift
+    parser/ASTExpressionNodes.swift
+    parser/ASTFunctionNodes.swift
+    parser/ASTPatternNodes.swift
+    parser/ASTStatementNodes.swift
     parser/Lexer.swift
     parser/LexerCharacter.swift
     parser/LexerCharacterTypes.swift
@@ -1911,6 +1938,7 @@ set(_jsc_swift_sources
     parser/LexerScanning.swift
     parser/LexerStrings.swift
     parser/LexerVectorScans.swift
+    parser/ParsedRootSwift.swift
     parser/Parser.swift
     parser/ParserClasses.swift
     parser/ParserDeclarations.swift
@@ -1932,41 +1960,17 @@ set(_jsc_swift_sources
     parser/ParserTypes.swift
     parser/SyntaxChecker.swift
     parser/TreeBuilder.swift
-    bytecompiler/NodesCodegenStatements.swift
-    bytecompiler/NodesCodegenOperators.swift
-    bytecompiler/NodesCodegenIntrinsics.swift
-    bytecompiler/NodesCodegenExpressions.swift
-    bytecompiler/NodesCodegenDestructuring.swift
-    bytecompiler/BytecodeGeneratorScopes.swift
-    bytecompiler/BytecodeGeneratorEntry.swift
-    bytecompiler/BytecodeGeneratorEmit.swift
-    bytecompiler/BytecodeGeneratorControlFlow.swift
-    bytecode/BytecodeRewriter.swift
-    bytecode/BytecodeGeneratorification.swift
-    parser/ParsedRootSwift.swift
-    parser/ASTBuilderStatements.swift
-    parser/ASTBuilder.swift
-    bytecompiler/BytecodeGenerator.swift
-    bytecompiler/StaticPropertyAnalyzer.swift
-    bytecompiler/RegisterID.swift
-    bytecompiler/Label.swift
-    bytecompiler/GeneratorInstructionSink.swift
-    bytecompiler/BytecodeInstructionSink.swift
-    parser/ASTFunctionNodes.swift
-    parser/ASTPatternNodes.swift
-    parser/ASTStatementNodes.swift
-    parser/ASTExpressionNodes.swift
-    parser/ASTArena.swift
 
+    runtime/ISO8601.swift
+    runtime/ISO8601Parser.swift
     runtime/JSBigIntDigits.swift
     runtime/JSBigIntDigitsAddSub.swift
     runtime/JSBigIntDigitsDivide.swift
     runtime/JSBigIntDigitsFFT.swift
     runtime/JSBigIntDigitsMultiply.swift
     runtime/JSBigIntDigitsPrimitives.swift
-    runtime/ISO8601.swift
-    runtime/ISO8601Parser.swift
     runtime/TemporalSupport.swift
+
     runtime/temporal/core/CalendarFields.swift
     runtime/temporal/core/DurationArithmetic.swift
     runtime/temporal/core/ISOArithmetic.swift
@@ -2014,11 +2018,11 @@ endforeach ()
 # directory. Installed, they would join JavaScriptCore_Private.Cxx's umbrella, and every Swift importer would emit the
 # node classes' vtables.
 set(_jsc_swift_boundary_parser_headers
-    bytecompiler/BytecodeGeneratorContext.h
-    bytecompiler/Label.h
-
     bytecode/UnlinkedCodeBlockGenerator.h
     bytecode/UnlinkedMetadataTableInlines.h
+
+    bytecompiler/BytecodeGeneratorContext.h
+    bytecompiler/Label.h
 
     parser/Nodes.h
     parser/ParsedRoot.h

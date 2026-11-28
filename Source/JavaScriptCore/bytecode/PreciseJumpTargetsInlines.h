@@ -25,9 +25,9 @@
 
 #pragma once
 
-#include "Label.h"
 #include "BytecodeStructs.h"
 #include "InterpreterInlines.h"
+#include "Label.h"
 #include "Opcode.h"
 #include "PreciseJumpTargets.h"
 #include "UnlinkedCodeBlockGenerator.h"

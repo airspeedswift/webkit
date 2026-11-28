@@ -26,6 +26,7 @@
 #include "Parser.h"
 
 #include "BuiltinNames.h"
+#include "BytecodeGeneratorContext.h"
 #include "DecimalNumberScanner.h"
 #include "JSBigIntSwiftDigits.h"
 #include "JSCInlines.h"
@@ -44,7 +45,6 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/unicode/CharacterNames.h>
 
-#include "BytecodeGeneratorContext.h"
 #include "JSCSwift-Swift.h" // NOLINT(build/include_order)
 
 namespace JSC {

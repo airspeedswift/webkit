@@ -172,13 +172,13 @@ namespace JSC {
         JSC_MAKE_PARSER_ARENA_DELETABLE_ALLOCATED(FunctionMetadataNode);
     public:
         FunctionMetadataNode(
-            ParserArena&, const JSTokenLocation& start, const JSTokenLocation& end, 
+            ParserArena&, const JSTokenLocation& start, const JSTokenLocation& end,
             unsigned functionStart,
             int functionNameStart, int parametersStart, ImplementationVisibility, LexicallyScopedFeatures,
             ConstructorKind, SuperBinding, unsigned parameterCount,
             SourceParseMode, bool isArrowFunctionBodyExpression);
         FunctionMetadataNode(
-            const JSTokenLocation& start, const JSTokenLocation& end, 
+            const JSTokenLocation& start, const JSTokenLocation& end,
             unsigned functionStart,
             int functionNameStart, int parametersStart, ImplementationVisibility, LexicallyScopedFeatures,
             ConstructorKind, SuperBinding, unsigned parameterCount,

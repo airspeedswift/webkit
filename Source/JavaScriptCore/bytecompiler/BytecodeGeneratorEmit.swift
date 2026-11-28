@@ -110,11 +110,11 @@ extension BytecodeGenerator {
     }
 
     func hasConstant(_ identifier: JSC.Identifier) -> Bool {
-        identifierMap[key(of: identifier)] != nil
+        identifierMap[key(of: identifier, in: &context)] != nil
     }
 
     mutating func addConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 {
-        let key = key(of: identifier)
+        let key = key(of: identifier, in: &context)
         if let lastIdentifierConstant, lastIdentifierConstant.key == key {
             return lastIdentifierConstant.index
         }
@@ -190,7 +190,7 @@ extension BytecodeGenerator {
     }
 
     mutating func addStringConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> JSC.EncodedJSValue {
-        let key = key(of: identifier)
+        let key = key(of: identifier, in: &context)
         if let string = stringMap[key] {
             return string
         }
@@ -206,7 +206,7 @@ extension BytecodeGenerator {
         sign: Bool,
         in context: inout GeneratorContext
     ) -> JSC.EncodedJSValue {
-        let key = BigIntKey(identifier: key(of: identifier), radix: radix, sign: sign)
+        let key = BigIntKey(identifier: key(of: identifier, in: &context), radix: radix, sign: sign)
         if let bigInt = bigIntMap[key] {
             return bigInt
         }
@@ -234,7 +234,7 @@ extension BytecodeGenerator {
 
     @discardableResult
     mutating func emitLoad(_ dst: RegisterID?, _ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID? {
-        let key = key(of: identifier)
+        let key = key(of: identifier, in: &context)
         let string: JSC.EncodedJSValue
         if let existing = stringMap[key] {
             string = existing
@@ -869,7 +869,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID {
         assertNotIndex(property, in: &context)
-        if key(of: property) == key(of: context.commonIdentifier(.Length)) {
+        if key(of: property, in: &context) == key(of: context.commonIdentifier(.Length), in: &context) {
             return emitGetLength(dst, base: base, in: &context)
         }
         let killed = kill(dst, in: &context)
@@ -1568,14 +1568,14 @@ extension BytecodeGenerator {
         if shouldEmitDebugHooks {
             return .noExpectedFunction
         }
-        let identifierKey = key(of: identifier)
-        if identifierKey == key(of: context.commonIdentifier(.Object))
-            || identifierKey == key(of: context.commonIdentifier(.ObjectPrivateName))
+        let identifierKey = key(of: identifier, in: &context)
+        if identifierKey == key(of: context.commonIdentifier(.Object), in: &context)
+            || identifierKey == key(of: context.commonIdentifier(.ObjectPrivateName), in: &context)
         {
             return .expectObjectConstructor
         }
-        if identifierKey == key(of: context.commonIdentifier(.Array))
-            || identifierKey == key(of: context.commonIdentifier(.ArrayPrivateName))
+        if identifierKey == key(of: context.commonIdentifier(.Array), in: &context)
+            || identifierKey == key(of: context.commonIdentifier(.ArrayPrivateName), in: &context)
         {
             return .expectArrayConstructor
         }
@@ -3347,8 +3347,8 @@ extension BytecodeGenerator {
             if !classExprNode.ecmaName.isNull {
                 return false
             }
-            let nameKey = key(of: context.commonIdentifier(.Name)).rawValue
-            if arena.hasStaticProperty(classExprNode, nameKey, identifierKey: { key(of: identifier($0, in: &context)).rawValue }) {
+            let nameKey = key(of: context.commonIdentifier(.Name), in: &context).rawValue
+            if arena.hasStaticProperty(classExprNode, nameKey, identifierKey: { key(of: identifier($0, in: &context), in: &context).rawValue }) {
                 return false
             }
         default:

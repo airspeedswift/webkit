@@ -60,7 +60,7 @@ extension BytecodeGenerator {
         // null handle: test the identifier itself, as C++ tests Identifier::isNull().
         guard !identifier.isNull else { return nil }
         let name = self.identifier(identifier, in: &context)
-        return name.isNull() ? nil : key(of: name)
+        return name.isNull() ? nil : key(of: name, in: &context)
     }
 
     fileprivate func breakLabel(_ scope: LabelScope) -> Label {

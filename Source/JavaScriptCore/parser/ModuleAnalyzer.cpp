@@ -26,19 +26,20 @@
 #include "config.h"
 #include "ModuleAnalyzer.h"
 
+#include "BytecodeGeneratorContext.h"
 #include "IdentifierInlines.h"
+#include "JSBigIntSwiftDigits.h"
 #include "JSCJSValueInlines.h"
 #include "JSGlobalObject.h"
 #include "JSModuleRecord.h"
 #include "ModuleScopeData.h"
 #include "Options.h"
 #include "StrongInlines.h"
+#include "TemporalSwiftBoundary.h"
+#include "YarrInterpreterSwiftTypes.h"
 #include <wtf/text/MakeString.h>
 
-#include "BytecodeGeneratorContext.h"
-#include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift: JSBigInt's, the parser's,
-#include "TemporalSwiftBoundary.h" // Temporal's and the Yarr interpreter's too.
-#include "YarrInterpreterSwiftTypes.h"
+// JSCSwift-Swift.h declares the whole module's Swift: JSBigInt's, the parser's, Temporal's and the Yarr interpreter's too.
 #include "JSCSwift-Swift.h" // NOLINT(build/include_order)
 
 namespace JSC {

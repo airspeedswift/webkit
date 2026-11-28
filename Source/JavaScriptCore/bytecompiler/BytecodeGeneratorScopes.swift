@@ -54,8 +54,8 @@ extension BytecodeGenerator {
         context.parseIdentifier(name)
     }
 
-    func key(of identifier: JSC.Identifier) -> IdentifierKey {
-        IdentifierKey(rawValue: GeneratorContext.identifierKey(identifier))
+    func key(of identifier: JSC.Identifier, in context: inout GeneratorContext) -> IdentifierKey {
+        IdentifierKey(rawValue: UInt(context.identifierKey(identifier)))
     }
 
     // The well-known names the scope code compares against (propertyNames() and its builtinNames()).
@@ -74,8 +74,8 @@ extension BytecodeGenerator {
         _ thisResolutionType: ThisResolutionType = .local,
         in context: inout GeneratorContext
     ) -> Variable {
-        let propertyKey = key(of: property)
-        if propertyKey == key(of: name(.ThisPrivateName, in: &context)) && thisResolutionType == .local {
+        let propertyKey = key(of: property, in: &context)
+        if propertyKey == key(of: name(.ThisPrivateName, in: &context), in: &context) && thisResolutionType == .local {
             return Variable(
                 property,
                 offset: JSC.VarOffset(thisRegister.virtualRegister),
@@ -148,7 +148,7 @@ extension BytecodeGenerator {
         _ existingVariableMode: ExistingVariableMode = .verifyExisting,
         in context: inout GeneratorContext
     ) {
-        assert(key(of: property) != key(of: name(.ThisPrivateName, in: &context)))
+        assert(key(of: property, in: &context) != key(of: name(.ThisPrivateName, in: &context), in: &context))
         let entry = context.symbolTableGet(symbolTable, property)
 
         if !entry.isNull() {
@@ -185,7 +185,7 @@ extension BytecodeGenerator {
     }
 
     mutating func needsTDZCheck(_ variable: Variable, in context: inout GeneratorContext) -> Bool {
-        let identifierKey = key(of: variable.ident)
+        let identifierKey = key(of: variable.ident, in: &context)
         for index in tdzStack.indices.reversed() {
             guard let level = tdzStack[index].map.level(of: identifierKey) else { continue }
             return level != .notNeeded
@@ -214,7 +214,7 @@ extension BytecodeGenerator {
     }
 
     mutating func liftTDZCheckIfPossible(_ variable: Variable) {
-        let identifierKey = key(of: variable.ident)
+        let identifierKey = key(of: variable.ident, in: &context)
         for index in tdzStack.indices.reversed() {
             guard let position = tdzStack[index].map.position(of: identifierKey) else { continue }
             if tdzStack[index].map.entries[position].value.level == .optimize {
@@ -227,8 +227,8 @@ extension BytecodeGenerator {
     mutating func hoistSloppyModeFunctionIfNecessary(_ metadata: FunctionMetadataHandle, in context: inout GeneratorContext) {
         guard context.functionMetadataTraits(metadata.index).isSloppyModeHoistedFunction else { return }
         let functionName = context.functionMetadataName(metadata.index)
-        let functionNameKey = key(of: functionName)
-        if let names = generatorOrAsyncWrapperFunctionParameterNames, names.contains(where: { key(of: $0) == functionNameKey }) {
+        let functionNameKey = key(of: functionName, in: &context)
+        if let names = generatorOrAsyncWrapperFunctionParameterNames, names.contains(where: { key(of: $0, in: &context) == functionNameKey }) {
             return
         }
         let currentFunctionVariable = variable(functionName, in: &context)
@@ -257,7 +257,7 @@ extension BytecodeGenerator {
             var varScope = lexicalScopeStack[varScopeIndex]
             assert(context.symbolTableScopeType(varScope.symbolTable) == .VarScope)
             var entry = context.symbolTableGet(varScope.symbolTable, functionName)
-            if functionNameKey == key(of: name(.Arguments, in: &context)) && entry.isNull() {
+            if functionNameKey == key(of: name(.Arguments, in: &context), in: &context) && entry.isNull() {
                 // "arguments" might be put in the parameter scope when we have a non-simple
                 // parameter list since "arguments" is visible to expressions inside the
                 // parameter evaluation list.
@@ -561,7 +561,7 @@ extension BytecodeGenerator {
     }
 
     mutating func emitLoadPrivateName(_ variable: Variable, in context: inout GeneratorContext) -> RegisterID {
-        let identifierKey = key(of: variable.ident)
+        let identifierKey = key(of: variable.ident, in: &context)
         if let index = loadedPrivateNames.firstIndex(of: identifierKey) {
             return privateNameRegisters[index]
         }
@@ -826,8 +826,8 @@ extension BytecodeGenerator {
         // Only a class scope reads these.
         let isClassScope = scopeType == .classScope
         let hasPrivateNames = isClassScope && context.environmentPrivateNamesSize(environment.index) != 0
-        let privateClassBrandKey = isClassScope ? key(of: name(.PrivateClassBrandPrivateName, in: &context)) : IdentifierKey(rawValue: 0)
-        let privateBrandKey = isClassScope ? key(of: name(.PrivateBrandPrivateName, in: &context)) : IdentifierKey(rawValue: 0)
+        let privateClassBrandKey = isClassScope ? key(of: name(.PrivateClassBrandPrivateName, in: &context), in: &context) : IdentifierKey(rawValue: 0)
+        let privateBrandKey = isClassScope ? key(of: name(.PrivateBrandPrivateName, in: &context), in: &context) : IdentifierKey(rawValue: 0)
         // We need to ensure that @privateClassBrand and @privateBrand offsets are 0 and 1 respectively.
         // To ensure that, we first define them, and later, we filter them out from lexicalVariables.
         if scopeType == .classScope {
@@ -853,7 +853,7 @@ extension BytecodeGenerator {
             assert(bits.contains(.isLet) || bits.contains(.isConst) || bits.contains(.isFunction))
             assert(!bits.contains(.isVar))
 
-            let identifierKey = key(of: identifier)
+            let identifierKey = key(of: identifier, in: &context)
             if scopeType == .classScope {
                 if hasPrivateNames {
                     if identifierKey == privateClassBrandKey || identifierKey == privateBrandKey {
@@ -1091,7 +1091,7 @@ extension BytecodeGenerator {
             for index in 0..<count {
                 identifiers.append(context.snapshotName(index))
             }
-            for identifier in identifiers where excludedNames.insert(key(of: identifier)).inserted {
+            for identifier in identifiers where excludedNames.insert(key(of: identifier, in: &context)).inserted {
                 guard let entry = Optional(fromCxx: context.privateNamesFind(names, identifier)) else {
                     preconditionFailure("a snapshot name is present")
                 }
@@ -1238,7 +1238,7 @@ extension BytecodeGenerator {
         var map = TDZMap()
         map.reserveCapacity(entries.count)
         for (identifier, bits) in entries {
-            map[key(of: identifier)] = TDZMapEntry(identifier: identifier, level: bits.contains(.isFunction) ? .notNeeded : level)
+            map[key(of: identifier, in: &context)] = TDZMapEntry(identifier: identifier, level: bits.contains(.isFunction) ? .notNeeded : level)
         }
 
         tdzStack.append(TDZStackEntry(map: map, link: JSC.JSGenTDZLink()))
@@ -1371,7 +1371,7 @@ extension BytecodeGenerator {
 
         let captureSome = shouldCaptureSomeOfTheThings
         let needsArguments = self.needsArguments
-        let argumentsKey = key(of: name(.Arguments, in: &context))
+        let argumentsKey = key(of: name(.Arguments, in: &context), in: &context)
         // An async function with no await is inlined. Any other generator or async wrapper
         // has a separate body that resolves this frame's arguments.
         let separateBodyResolvesArguments = JSC.isGeneratorOrAsyncFunctionWrapperParseMode(parseMode) && !isInlinedAsyncFunction
@@ -1383,7 +1383,7 @@ extension BytecodeGenerator {
             if !captureSome {
                 return false
             }
-            if needsArguments && IdentifierKey(rawValue: GeneratorContext.identifierKey(identifier)) == argumentsKey {
+            if needsArguments && IdentifierKey(rawValue: UInt(context.identifierKey(identifier))) == argumentsKey {
                 return argumentsAlwaysCaptured || context.environmentCaptures(varDeclarations, identifier)
             }
             return context.environmentCaptures(varDeclarations, identifier)
@@ -1453,7 +1453,7 @@ extension BytecodeGenerator {
         // Need to know what our functions are called. Parameters have some goofy behaviors when it
         // comes to functions of the same name.
         for function in arena.functionStack(scopeNode.functionStack) {
-            functions.insert(key(of: context.functionMetadataName(function.index)))
+            functions.insert(key(of: context.functionMetadataName(function.index), in: &context))
         }
 
         if needsArguments {
@@ -1633,7 +1633,7 @@ extension BytecodeGenerator {
             var haveParameterNamedArguments = false
             for index in 0..<Int(parameters.count) {
                 let pattern = arena.parameter(at: index, of: parameters).pattern
-                if let name = visibleNameForParameter(pattern, in: &context), key(of: name) == argumentsKey {
+                if let name = visibleNameForParameter(pattern, in: &context), key(of: name, in: &context) == argumentsKey {
                     haveParameterNamedArguments = true
                     break
                 }
@@ -1662,11 +1662,11 @@ extension BytecodeGenerator {
             if !bits.contains(.isVar) { // This is either a parameter or callee.
                 continue
             }
-            if shouldCreateArgumentsVariableInParameterScope && key(of: identifier) == argumentsKey {
+            if shouldCreateArgumentsVariableInParameterScope && key(of: identifier, in: &context) == argumentsKey {
                 continue
             }
             if let names = generatorOrAsyncWrapperFunctionParameterNames,
-                names.contains(where: { key(of: $0) == key(of: identifier) })
+                names.contains(where: { key(of: $0, in: &context) == key(of: identifier, in: &context) })
             {
                 continue
             }
@@ -2019,7 +2019,7 @@ extension BytecodeGenerator {
         let everythingCaptured = context.environmentIsEverythingCaptured(scopeNode.varDeclarations.index)
         var capturedVariables = Set<IdentifierKey>()
         for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) where bits.contains(.isCaptured) {
-            capturedVariables.insert(key(of: identifier))
+            capturedVariables.insert(key(of: identifier, in: &context))
         }
         let lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits) -> JSC.VarKind = { identifier, bits in
             // Allocate the exported variables in the module environment.
@@ -2039,7 +2039,7 @@ extension BytecodeGenerator {
             if everythingCaptured {
                 return .Scope
             }
-            return capturedVariables.contains(IdentifierKey(rawValue: GeneratorContext.identifierKey(identifier))) ? .Scope : .Stack
+            return capturedVariables.contains(IdentifierKey(rawValue: UInt(context.identifierKey(identifier)))) ? .Scope : .Stack
         }
 
         if scopeNode.usesAwait {
@@ -2223,7 +2223,7 @@ extension BytecodeGenerator {
             }
             var parameterSet = Set<IdentifierKey>()
             for ident in allParameterNames {
-                parameterSet.insert(key(of: ident))
+                parameterSet.insert(key(of: ident, in: &context))
                 // When we have default parameter expressions, parameters act like "let" variables.
                 var bits: VariableEnvironmentEntryBits = .isLet
                 if captures(ident, &context) {
@@ -2293,7 +2293,7 @@ extension BytecodeGenerator {
                     continue
                 }
 
-                if parameterSet.contains(key(of: identifier)) {
+                if parameterSet.contains(key(of: identifier, in: &context)) {
                     let variable = variable(identifier, in: &context)
                     let scope = emitResolveScope(nil, variable, in: &context)
                     let value = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
@@ -2366,7 +2366,7 @@ extension BytecodeGenerator {
     func visibleNameForParameter(_ pattern: PatternID, in context: inout GeneratorContext) -> JSC.Identifier? {
         guard case .binding(let binding) = arena[pattern].kind else { return nil }
         let ident = identifier(binding.boundProperty, in: &context)
-        if functions.contains(key(of: ident)) {
+        if functions.contains(key(of: ident, in: &context)) {
             return nil
         }
         return ident

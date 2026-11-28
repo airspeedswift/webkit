@@ -27,6 +27,7 @@
 #include "config.h"
 #include "ISO8601.h"
 
+#include "BytecodeGeneratorContext.h"
 #include "Error.h"
 #include "FractionToDouble.h"
 #include "IntlObject.h"
@@ -39,7 +40,6 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/WallTime.h>
 
-#include "BytecodeGeneratorContext.h"
 #include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift, JSBigInt's too.
 #include "ParserSwiftTypes.h"
 #include "YarrInterpreterSwiftTypes.h"

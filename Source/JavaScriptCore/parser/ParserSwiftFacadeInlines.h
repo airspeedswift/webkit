@@ -64,9 +64,9 @@
 #include "BytecodeGeneratorContext.h" // The Swift bytecode generator's context, which no installed header reaches.
 #include "DebuggerParseData.h"
 #include "IdentifierInlines.h" // IdentifierArena::makeLatin1Identifier calls Identifier::createLatin1.
-#include "Nodes.h" // createRootFunctionMetadata makes a FunctionMetadataNode.
 #include "LexerUnicodeProperties.h"
 #include "ModuleScopeData.h"
+#include "Nodes.h" // createRootFunctionMetadata makes a FunctionMetadataNode.
 #include "Options.h"
 #include "ParserArena.h"
 #include "ParserError.h"

@@ -1824,7 +1824,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         let name = identifier(call.identifier, in: &context)
         if !GeneratorContext.assertEnabled() {
-            if key(of: name) == key(of: context.commonIdentifier(.AssertPrivateName)) {
+            if key(of: name, in: &context) == key(of: context.commonIdentifier(.AssertPrivateName), in: &context) {
                 return move(dst, requiredRegister(emitLoadUndefined(nil, in: &context)), in: &context)
             }
         }
@@ -2317,11 +2317,11 @@ extension BytecodeGenerator {
         if let forInContext, let baseVariable = forInContextStack[forInContext].baseVariable {
             if case .resolve(let baseResolve) = arena[call.base].kind {
                 canUseFastHasOwnProperty = variable(identifier(baseResolve.identifier, in: &context), in: &context)
-                    .isEqual(to: baseVariable, key: { key(of: $0) })
+                    .isEqual(to: baseVariable, key: { key(of: $0, in: &context) })
             } else if arena[call.base].isThisNode {
                 // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
                 canUseFastHasOwnProperty = variable(context.commonIdentifier(.ThisPrivateName), .local, in: &context)
-                    .isEqual(to: baseVariable, key: { key(of: $0) })
+                    .isEqual(to: baseVariable, key: { key(of: $0, in: &context) })
             } else {
                 canUseFastHasOwnProperty = false
             }
@@ -2867,10 +2867,10 @@ extension BytecodeGenerator {
 
     // PropertyNode::isUnderscoreProtoSetter(vm, node).
     fileprivate mutating func isUnderscoreProtoSetter(_ property: PropertyNode, in context: inout GeneratorContext) -> Bool {
-        let underscoreProtoKey = key(of: context.commonIdentifier(.UnderscoreProto)).rawValue
+        let underscoreProtoKey = key(of: context.commonIdentifier(.UnderscoreProto), in: &context).rawValue
         return property.isUnderscoreProtoSetter(
             underscoreProtoKey: underscoreProtoKey,
-            identifierKey: { name in key(of: identifier(name, in: &context)).rawValue }
+            identifierKey: { name in key(of: identifier(name, in: &context), in: &context).rawValue }
         )
     }
 
@@ -3062,7 +3062,7 @@ extension BytecodeGenerator {
                     break
                 }
 
-                let name = key(of: identifier(requiredName(node), in: &context))
+                let name = key(of: identifier(requiredName(node), in: &context), in: &context)
                 let existing = node.isStaticClassProperty ? staticMap[name] : instanceMap[name]
                 if node.type.contains(.constant) {
                     if existing != nil {
@@ -3190,7 +3190,7 @@ extension BytecodeGenerator {
 
                 // This is a get/set property pair.
                 let name = identifier(requiredName(node), in: &context)
-                guard let pair = node.isStaticClassProperty ? staticMap[key(of: name)] : instanceMap[key(of: name)] else {
+                guard let pair = node.isStaticClassProperty ? staticMap[key(of: name, in: &context)] : instanceMap[key(of: name, in: &context)] else {
                     preconditionFailure("every accessor is in its map")
                 }
 
@@ -3275,15 +3275,15 @@ extension BytecodeGenerator {
             context.identifierListAppend(name)
             // If the map already contains an element with node->name(),
             // we need to store this node in the second part.
-            if let index = pairIndex[key(of: name)] {
+            if let index = pairIndex[key(of: name, in: &context)] {
                 pairs[index].second = item.node
             } else {
-                pairIndex[key(of: name)] = pairs.count
+                pairIndex[key(of: name, in: &context)] = pairs.count
                 pairs.append(GetterSetterPair(first: item.node, second: nil))
             }
         }
         let count = context.takeIdentifierListAsPrivateAccessorOrder()
-        let order = (0..<count).map { key(of: context.snapshotName($0)) }
+        let order = (0..<count).map { key(of: context.snapshotName($0), in: &context) }
 
         // Then we declare private accessors
         for name in order {

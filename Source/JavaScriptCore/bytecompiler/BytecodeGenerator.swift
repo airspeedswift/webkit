@@ -1495,13 +1495,13 @@ struct BytecodeGenerator: ~Copyable {
             !JSC.isArrowFunctionParseMode(parseMode),
             !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode)
         else { return false }
-        let argumentsKey = key(of: context.commonIdentifier(.Arguments)).rawValue
-        let lengthKey = key(of: context.commonIdentifier(.Length)).rawValue
+        let argumentsKey = key(of: context.commonIdentifier(.Arguments), in: &context).rawValue
+        let lengthKey = key(of: context.commonIdentifier(.Length), in: &context).rawValue
         return arena.isArgumentsLengthAccess(
             node,
             argumentsKey: argumentsKey,
             lengthKey: lengthKey,
-            identifierKey: { key(of: identifier($0, in: &context)).rawValue }
+            identifierKey: { key(of: identifier($0, in: &context), in: &context).rawValue }
         )
     }
 

@@ -29,8 +29,8 @@
 #include "BytecodeEmitterFakeGenerator.h"
 #include "JSCEmitterRoundTripSwift-Swift.h"
 #include <stdio.h>
-#include <string.h>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -175,7 +175,7 @@ struct EmitterMixEntry {
     void (*sequence)(FakeEmitterGenerator&, unsigned);
 };
 
-#include "BytecodeEmitterRoundTripCases.h"
+#include "BytecodeEmitterRoundTripCases.h" // NOLINT(build/include_order)
 
 uint64_t sampleRaw(OperandKind kind, unsigned index)
 {
@@ -194,35 +194,38 @@ struct Report {
 
 constexpr unsigned maxPrintedFailures = 40;
 
+void appendHexByte(std::string& result, uint8_t byte)
+{
+    constexpr std::string_view digits = "0123456789abcdef";
+    result += digits[byte >> 4];
+    result += digits[byte & 0xf];
+    result += ' ';
+}
+
 std::string hexOf(std::span<const uint8_t> bytes)
 {
     std::string result;
-    for (uint8_t byte : bytes) {
-        char text[4];
-        snprintf(text, sizeof(text), "%02x ", byte);
-        result += text;
-    }
+    for (uint8_t byte : bytes)
+        appendHexByte(result, byte);
     return result;
 }
 
 std::string hexOfSwift(const SwiftEmitters& swift)
 {
     std::string result;
-    for (unsigned i = 0; i < swift.byteCount(); ++i) {
-        char text[4];
-        snprintf(text, sizeof(text), "%02x ", swift.byte(i));
-        result += text;
-    }
+    for (unsigned i = 0; i < swift.byteCount(); ++i)
+        appendHexByte(result, swift.byte(i));
     return result;
 }
 
-#define FAIL(report, ...)                                         \
-    do {                                                          \
-        if (++(report).failures <= maxPrintedFailures) {          \
-            fprintf(stderr, "FAIL: ");                            \
-            fprintf(stderr, __VA_ARGS__);                         \
-            fprintf(stderr, "\n");                                \
-        }                                                         \
+// The arguments are const char* (the case names, the hex dumps), which SAFE_FPRINTF rejects.
+#define FAIL(report, ...) \
+    do { \
+        if (++(report).failures <= maxPrintedFailures) { \
+            fprintf(stderr, "FAIL: "); /* NOLINT(safercpp/printf) */ \
+            fprintf(stderr, __VA_ARGS__); /* NOLINT(safercpp/printf) */ \
+            fprintf(stderr, "\n"); /* NOLINT(safercpp/printf) */ \
+        } \
     } while (0)
 
 bool sameBytes(FakeEmitterGenerator& gen, const SwiftEmitters& swift)
@@ -294,7 +297,7 @@ void compareEmission(Report& report, const EmitterCase& c, const uint64_t* opera
             hexOfSwift(swift).c_str(), swift.lastOpcode(), swift.usesCheckpoints(), swift.nextMetadataID(), swift.unresolvedJumpCount());
         return;
     }
-    if (size >= 0 && sizeOfInstruction(gen.bytes().data()) != (size == 0 ? OpcodeSize::Narrow : size == 1 ? OpcodeSize::Wide16 : OpcodeSize::Wide32))
+    if (size >= 0 && sizeOfInstruction(gen.bytes().data()) != (!size ? OpcodeSize::Narrow : size == 1 ? OpcodeSize::Wide16 : OpcodeSize::Wide32))
         FAIL(report, "%s variant %u: emitted at size %s, but not in it: [%s]", c.name, variant, sizeNames[size + 1], hexOf(gen.bytes()).c_str());
     if (c.usesCheckpoints != gen.usesCheckpoints())
         FAIL(report, "%s: checkpoints flag %d, the opcode has checkpoints: %d", c.name, gen.usesCheckpoints(), c.usesCheckpoints);
@@ -428,7 +431,7 @@ void testSequence(Report& report, SwiftEmitters& swift)
     JSCEmitterRoundTripSwift::emitBenchMixSwift(swiftMix, 0);
     auto a = cxxMix.bytes();
     auto b = swiftMix.bytes();
-    if (a.size() != b.size() || memcmp(a.data(), b.data(), a.size()))
+    if (!equalSpans(a, b))
         FAIL(report, "the benchmark's mix differs: C++ %zu bytes, Swift %zu bytes", a.size(), b.size());
 }
 
@@ -444,17 +447,18 @@ extern "C" int testBytecodeEmitterRoundTrip()
     testEmitters(report, swift);
     testSetters(report, swift);
     testSequence(report, swift);
-    fprintf(stderr, "testBytecodeEmitterRoundTrip: %zu opcodes, %u emissions compared and decoded (%u sizes rejected by both), %u setter cases, a sequence of %u instructions: %u failure(s)\n",
+    SAFE_FPRINTF(stderr, "testBytecodeEmitterRoundTrip: %zu opcodes, %u emissions compared and decoded (%u sizes rejected by both), %u setter cases, a sequence of %u instructions: %u failure(s)\n",
         std::size(s_emitterCases), report.emissions, report.rejectedSizes, report.setterCases, report.sequenceInstructions, report.failures);
     return report.failures;
 }
 
 extern "C" int testBytecodeEmitterBench(const char* mode, unsigned rounds)
 {
-    bool useSwift = !strcmp(mode, "swift");
-    bool useSwiftProd = !strcmp(mode, "swiftprod");
-    bool useSwiftOwned = !strcmp(mode, "swiftowned");
-    if (!useSwift && !useSwiftProd && !useSwiftOwned && strcmp(mode, "cxx"))
+    std::string_view modeName { mode };
+    bool useSwift = modeName == "swift";
+    bool useSwiftProd = modeName == "swiftprod";
+    bool useSwiftOwned = modeName == "swiftowned";
+    if (!useSwift && !useSwiftProd && !useSwiftOwned && modeName != "cxx")
         return 1;
     unsigned perRound = 0;
     for (const auto& entry : s_emitterMix)
@@ -474,7 +478,7 @@ extern "C" int testBytecodeEmitterBench(const char* mode, unsigned rounds)
         }
         bytes += gen.position();
     }
-    fprintf(stderr, "testBytecodeEmitterBench %s: %u rounds of %u instructions (%u in all), %zu bytes\n", mode, rounds, perRound, rounds * perRound, bytes);
+    fprintf(stderr, "testBytecodeEmitterBench %s: %u rounds of %u instructions (%u in all), %zu bytes\n", mode, rounds, perRound, rounds * perRound, bytes); // NOLINT(safercpp/printf): SAFE_FPRINTF rejects the const char* mode.
     return 0;
 }
 
