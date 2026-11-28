@@ -686,4 +686,9 @@ void releaseParsedRoot(ParsedRootHandle handle)
     JSCSwift::jscReleaseParsedRoot(handle.index);
 }
 
+void releaseSpareParseArenas()
+{
+    JSCSwift::jscReleaseSpareParseArenas();
+}
+
 } // namespace JSC

@@ -47,6 +47,10 @@ class ProgramNode;
 // the Swift release entry. A handle is released once: ParsedRoot's destructor is the only caller.
 void releaseParsedRoot(ParsedRootHandle);
 
+// Frees the arenas released parses left for later parses (at most two, ParsedRootSwift.swift);
+// VM::shrinkFootprintWhenIdle calls it.
+void releaseSpareParseArenas();
+
 // The C++ state a parse leaves behind that the Swift tree refers to by index: the ParserArena, which owns the
 // FunctionMetadataNodes and the identifiers, the function metadata table, and the variable environments the generator
 // iterates (BytecodeGeneratorContext's environment snapshot). Indices are checked on every read.

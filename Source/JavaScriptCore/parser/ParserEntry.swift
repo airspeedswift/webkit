@@ -314,15 +314,16 @@ extension Parser {
 /// The C++ `releaseParsedRoot` calls this with the handle's index, so that the generated header, which every
 /// Swift-calling C++ file includes, names no parser type. The arena is freed with its buffers, without a walk of the
 /// tree.
-/// Frees the arenas kept for later parses; `VM::shrinkFootprintWhenIdle` calls it.
-@_expose(Cxx)
-func jscReleaseSpareParseArenas() {
-    ParsedRootSwift.releaseSpareArenas()
-}
-
 @_expose(Cxx)
 func jscReleaseParsedRoot(_ index: UInt32) {
     ParsedRootSwift.release(index: index)
+}
+
+/// Frees the arenas kept for later parses; `VM::shrinkFootprintWhenIdle` calls it, through the C++
+/// `releaseSpareParseArenas` (ParserSwiftFacade.cpp).
+@_expose(Cxx)
+func jscReleaseSpareParseArenas() {
+    ParsedRootSwift.releaseSpareArenas()
 }
 
 /// The walk of `ModuleAnalyzer::analyze` over a module's declarations (ModuleAnalyzer.cpp): reports each declaration's
