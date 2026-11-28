@@ -631,7 +631,7 @@ extension BytecodeGenerator {
             symbolTable,
             scopeRegisterType,
             in: &context,
-            lookUpVarKind: { _, bits in bits.contains(.isCaptured) ? .Scope : .Stack }
+            lookUpVarKind: { _, bits, _ in bits.contains(.isCaptured) ? .Scope : .Stack }
         )
 
         var newScope: RegisterID?
@@ -820,7 +820,7 @@ extension BytecodeGenerator {
         _ symbolTable: JSC.JSGenSymbolTable,
         _ scopeRegisterType: ScopeRegisterType,
         in context: inout GeneratorContext,
-        lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits) -> JSC.VarKind
+        lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> JSC.VarKind
     ) -> Bool {
         var hasCapturedVariables = false
         // Only a class scope reads these.
@@ -875,7 +875,7 @@ extension BytecodeGenerator {
                 continue
             }
 
-            let varKind = lookUpVarKind(identifier, bits)
+            let varKind = lookUpVarKind(identifier, bits, &context)
             let varOffset: JSC.VarOffset
             if varKind == .Scope {
                 varOffset = JSC.VarOffset(context.takeNextScopeOffset(symbolTable))
@@ -2022,7 +2022,7 @@ extension BytecodeGenerator {
         for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) where bits.contains(.isCaptured) {
             capturedVariables.insert(key(of: identifier, in: &context))
         }
-        let lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits) -> JSC.VarKind = { identifier, bits in
+        let lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> JSC.VarKind = { identifier, bits, context in
             // Allocate the exported variables in the module environment.
             if bits.contains(.isExported) {
                 return .Scope
@@ -2080,9 +2080,10 @@ extension BytecodeGenerator {
             if bits.isImportedButNotNamespace {
                 continue
             }
+            let varKind = lookUpVarKind(identifier, bits, &context)
             createVariable(
                 identifier,
-                lookUpVarKind(identifier, bits),
+                varKind,
                 moduleEnvironmentSymbolTable,
                 .ignoreExisting,
                 in: &context
@@ -2145,7 +2146,7 @@ extension BytecodeGenerator {
             let bits = VariableEnvironmentEntryBits(rawValue: found)
             precondition(!bits.contains(.isImported))
 
-            let varKind = lookUpVarKind(functionName, bits)
+            let varKind = lookUpVarKind(functionName, bits, &context)
             if varKind == .Scope {
                 // http://www.ecma-international.org/ecma-262/6.0/#sec-moduledeclarationinstantiation
                 // Section 15.2.1.16.4, step 16-a-iv-1.
