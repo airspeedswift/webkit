@@ -230,6 +230,14 @@ private:
 
 enum class PaintOrderList : uint8_t { Positive, Negative, NormalFlow };
 
+// Swift on Windows reads a bit-field through a getter that takes the object by value, and the Microsoft ABI makes that getter
+// destroy its argument, so each read ran ~RenderLayer on a live layer. There the flags are whole members.
+#if OS(WINDOWS)
+#define RENDER_LAYER_BIT_FIELD(width)
+#else
+#define RENDER_LAYER_BIT_FIELD(width) : width
+#endif
+
 // A layer's one strong reference is its owner's, in RenderLayerOwners (RenderLayerOwners.swift). The count is private, so no
 // C++ pointer can hold a layer (CheckedPtr, protect(), Ref), and the destructor is private, so only the release of that
 // reference ends a layer.
@@ -1674,86 +1682,86 @@ private:
 
     std::optional<float> m_savedAlphaForTransparency;
 
-    const bool m_isRenderViewLayer : 1;
-    const bool m_forcedStackingContext : 1;
+    const bool m_isRenderViewLayer RENDER_LAYER_BIT_FIELD(1);
+    const bool m_forcedStackingContext RENDER_LAYER_BIT_FIELD(1);
 
-    bool m_isNormalFlowOnly : 1;
-    bool m_isCSSStackingContext : 1;
-    bool m_canBeBackdropRoot : 1;
-    bool m_hasBackdropFilterDescendantsWithoutRoot : 1;
-    bool m_isOpportunisticStackingContext : 1;
+    bool m_isNormalFlowOnly RENDER_LAYER_BIT_FIELD(1);
+    bool m_isCSSStackingContext RENDER_LAYER_BIT_FIELD(1);
+    bool m_canBeBackdropRoot RENDER_LAYER_BIT_FIELD(1);
+    bool m_hasBackdropFilterDescendantsWithoutRoot RENDER_LAYER_BIT_FIELD(1);
+    bool m_isOpportunisticStackingContext RENDER_LAYER_BIT_FIELD(1);
 
-    bool m_zOrderListsDirty : 1;
-    bool m_normalFlowListDirty: 1;
-    bool m_hadNegativeZOrderList : 1;
+    bool m_zOrderListsDirty RENDER_LAYER_BIT_FIELD(1);
+    bool m_normalFlowListDirty RENDER_LAYER_BIT_FIELD(1);
+    bool m_hadNegativeZOrderList RENDER_LAYER_BIT_FIELD(1);
 
     // Keeps track of whether the layer is currently resizing, so events can cause resizing to start and stop.
-    bool m_inResizeMode : 1;
+    bool m_inResizeMode RENDER_LAYER_BIT_FIELD(1);
 
-    bool m_isSelfPaintingLayer : 1;
+    bool m_isSelfPaintingLayer RENDER_LAYER_BIT_FIELD(1);
 
     // If have no self-painting descendants, we don't have to walk our children during painting. This can lead to
     // significant savings, especially if the tree has lots of non-self-painting layers grouped together (e.g. table cells).
-    bool m_hasSelfPaintingLayerDescendant : 1;
-    bool m_hasSelfPaintingLayerDescendantDirty : 1;
+    bool m_hasSelfPaintingLayerDescendant RENDER_LAYER_BIT_FIELD(1);
+    bool m_hasSelfPaintingLayerDescendantDirty RENDER_LAYER_BIT_FIELD(1);
 
-    bool m_hasViewportConstrainedDescendant : 1;
-    bool m_hasViewportConstrainedDescendantStatusDirty : 1;
+    bool m_hasViewportConstrainedDescendant RENDER_LAYER_BIT_FIELD(1);
+    bool m_hasViewportConstrainedDescendantStatusDirty RENDER_LAYER_BIT_FIELD(1);
 
-    bool m_usedTransparency : 1; // Tracks whether we need to close a transparent layer, i.e., whether
+    bool m_usedTransparency RENDER_LAYER_BIT_FIELD(1); // Tracks whether we need to close a transparent layer, i.e., whether
                                  // we ended up painting this layer or any descendants (and therefore need to
                                  // blend).
-    bool m_paintingInsideReflection : 1;  // A state bit tracking if we are painting inside a replica.
-    RepaintStatus m_repaintStatus : 2 { RepaintStatus::NeedsNormalRepaint };
+    bool m_paintingInsideReflection RENDER_LAYER_BIT_FIELD(1);  // A state bit tracking if we are painting inside a replica.
+    RepaintStatus m_repaintStatus RENDER_LAYER_BIT_FIELD(2) { RepaintStatus::NeedsNormalRepaint };
 
-    bool m_visibleContentStatusDirty : 1;
-    bool m_hasVisibleContent : 1;
-    bool m_visibleDescendantStatusDirty : 1;
-    bool m_hasVisibleDescendant : 1;
-    bool m_isFixedIntersectingViewport : 1;
-    bool m_behavesAsFixed : 1;
+    bool m_visibleContentStatusDirty RENDER_LAYER_BIT_FIELD(1);
+    bool m_hasVisibleContent RENDER_LAYER_BIT_FIELD(1);
+    bool m_visibleDescendantStatusDirty RENDER_LAYER_BIT_FIELD(1);
+    bool m_hasVisibleDescendant RENDER_LAYER_BIT_FIELD(1);
+    bool m_isFixedIntersectingViewport RENDER_LAYER_BIT_FIELD(1);
+    bool m_behavesAsFixed RENDER_LAYER_BIT_FIELD(1);
 
-    bool m_3DTransformedDescendantStatusDirty : 1;
-    bool m_has3DTransformedDescendant : 1;  // Set on a stacking context layer that has 3D descendants anywhere
+    bool m_3DTransformedDescendantStatusDirty RENDER_LAYER_BIT_FIELD(1);
+    bool m_has3DTransformedDescendant RENDER_LAYER_BIT_FIELD(1);  // Set on a stacking context layer that has 3D descendants anywhere
                                             // in a preserves3D hierarchy. Hint to do 3D-aware hit testing.
-    bool m_hasCompositingDescendant : 1; // In the z-order tree.
-    bool m_hasCompositedNonContainedDescendants : 1; // Set when a layer has a composited descendant in z-order which is not a descendant in containing block order (e.g. opacity layer with an abspos descendant).
+    bool m_hasCompositingDescendant RENDER_LAYER_BIT_FIELD(1); // In the z-order tree.
+    bool m_hasCompositedNonContainedDescendants RENDER_LAYER_BIT_FIELD(1); // Set when a layer has a composited descendant in z-order which is not a descendant in containing block order (e.g. opacity layer with an abspos descendant).
 
-    bool m_hasCompositedScrollingAncestor : 1; // In the layer-order tree.
+    bool m_hasCompositedScrollingAncestor RENDER_LAYER_BIT_FIELD(1); // In the layer-order tree.
 
-    bool m_hasFixedContainingBlockAncestor : 1;
-    bool m_hasTransformedAncestor : 1;
-    bool m_has3DTransformedAncestor : 1;
+    bool m_hasFixedContainingBlockAncestor RENDER_LAYER_BIT_FIELD(1);
+    bool m_hasTransformedAncestor RENDER_LAYER_BIT_FIELD(1);
+    bool m_has3DTransformedAncestor RENDER_LAYER_BIT_FIELD(1);
 
-    bool m_hasStickyAncestor : 1 { false };
-    bool m_hasFixedAncestor : 1 { false };
-    bool m_hasPaginatedAncestor : 1 { false };
+    bool m_hasStickyAncestor RENDER_LAYER_BIT_FIELD(1) { false };
+    bool m_hasFixedAncestor RENDER_LAYER_BIT_FIELD(1) { false };
+    bool m_hasPaginatedAncestor RENDER_LAYER_BIT_FIELD(1) { false };
 
-    bool m_insideSVGForeignObject : 1;
-    bool m_insideDrawableCanvas : 1 { false };
-    bool m_isHiddenByOverflowTruncation : 1 { false };
+    bool m_insideSVGForeignObject RENDER_LAYER_BIT_FIELD(1);
+    bool m_insideDrawableCanvas RENDER_LAYER_BIT_FIELD(1) { false };
+    bool m_isHiddenByOverflowTruncation RENDER_LAYER_BIT_FIELD(1) { false };
 
-    bool m_hasDescendantNeedingEventRegionUpdate : 1 { false };
+    bool m_hasDescendantNeedingEventRegionUpdate RENDER_LAYER_BIT_FIELD(1) { false };
 
-    unsigned m_indirectCompositingReason : 4; // IndirectCompositingReason
-    unsigned m_viewportConstrainedNotCompositedReason : 2; // ViewportConstrainedNotCompositedReason
+    unsigned m_indirectCompositingReason RENDER_LAYER_BIT_FIELD(4); // IndirectCompositingReason
+    unsigned m_viewportConstrainedNotCompositedReason RENDER_LAYER_BIT_FIELD(2); // ViewportConstrainedNotCompositedReason
 
-    bool m_layerListMutationAllowed : 1;
+    bool m_layerListMutationAllowed RENDER_LAYER_BIT_FIELD(1);
 
-    unsigned m_blendMode : 5; // BlendMode
-    bool m_hasNotIsolatedCompositedBlendingDescendants : 1;
-    bool m_hasNotIsolatedBlendingDescendants : 1;
-    bool m_hasNotIsolatedBlendingDescendantsStatusDirty : 1;
-    bool m_establishesBlendingIsolationGroup : 1 { false };
-    bool m_repaintRectsValid : 1 { false };
+    unsigned m_blendMode RENDER_LAYER_BIT_FIELD(5); // BlendMode
+    bool m_hasNotIsolatedCompositedBlendingDescendants RENDER_LAYER_BIT_FIELD(1);
+    bool m_hasNotIsolatedBlendingDescendants RENDER_LAYER_BIT_FIELD(1);
+    bool m_hasNotIsolatedBlendingDescendantsStatusDirty RENDER_LAYER_BIT_FIELD(1);
+    bool m_establishesBlendingIsolationGroup RENDER_LAYER_BIT_FIELD(1) { false };
+    bool m_repaintRectsValid RENDER_LAYER_BIT_FIELD(1) { false };
 
-    bool m_intrinsicallyComposited : 1 { false };
-    bool m_alwaysIncludedInZOrderLists : 1 { false };
-    bool m_hasAlwaysIncludedInZOrderListsDescendants : 1 { false };
-    bool m_hasAlwaysIncludedInZOrderListsDescendantsStatusDirty : 1 { true };
+    bool m_intrinsicallyComposited RENDER_LAYER_BIT_FIELD(1) { false };
+    bool m_alwaysIncludedInZOrderLists RENDER_LAYER_BIT_FIELD(1) { false };
+    bool m_hasAlwaysIncludedInZOrderListsDescendants RENDER_LAYER_BIT_FIELD(1) { false };
+    bool m_hasAlwaysIncludedInZOrderListsDescendantsStatusDirty RENDER_LAYER_BIT_FIELD(1) { true };
 
-    bool m_wasOmittedFromZOrderTree : 1 { false };
-    bool m_suppressAncestorClippingInsideFilter : 1 { false };
+    bool m_wasOmittedFromZOrderTree RENDER_LAYER_BIT_FIELD(1) { false };
+    bool m_suppressAncestorClippingInsideFilter RENDER_LAYER_BIT_FIELD(1) { false };
     // 0 before RenderLayerOwners claims the layer, 1 while it owns it, 2 once its drop has begun. Written only by
     // RenderLayerFactory.
     unsigned m_swiftOwnerState : 2 { 0 };
@@ -1847,6 +1855,8 @@ private:
     // if any other Swift reference is still held then, the drop traps, so C++ never frees a layer that Swift holds.
     // A function that returns a layer leaves it with its owner, and Swift retains it.
 } SWIFT_SHARED_REFERENCE(.retainForSwift, .releaseForSwift) SWIFT_PRIVATE_FILEID("WebCore/RenderLayerTree.swift") SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+
+#undef RENDER_LAYER_BIT_FIELD
 
 // A list of layers that Swift reads or builds: a backing's sharing layers, the compositor's layers with unresolved relations.
 class RenderLayerWeakList {
