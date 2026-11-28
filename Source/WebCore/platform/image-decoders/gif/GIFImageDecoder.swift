@@ -526,16 +526,17 @@ extension GIFImageDecoderState: GIFReaderClient {
         // xBegin == xOffset and xEnd <= xOffset + width == xOffset + row.count, so the
         // pixels written are the row's first xEnd - xBegin.
         let source = row.extracting(0..<(xEnd - xBegin))
-        let sawAlpha = frames.withPixels(frameIndex) { pixels in
-            let sawAlpha = Self.writeRow(
-                &colorTable, source, to: &pixels, at: start,
-                writeTransparentPixels: writeTransparentPixels, transparentPixel: transparentPixel)
+        // The span of withPixels, held in place: prepareRowFrame established the backing store.
+        precondition(frames.frames[frameIndex].store != nil, "the frame has no backing store")
+        // swift-format-ignore: NeverForceUnwrap
+        var pixels: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&frames.frames[frameIndex].store!.owner)
+        let sawAlpha = Self.writeRow(
+            &colorTable, source, to: &pixels, at: start,
+            writeTransparentPixels: writeTransparentPixels, transparentPixel: transparentPixel)
 
-            // Tell the frame to copy the row data if need be.
-            if repeatCount > 1 {
-                ImageBackingStorePixels.repeatFirstRow(&pixels, size: storeSize, rect)
-            }
-            return sawAlpha
+        // Tell the frame to copy the row data if need be.
+        if repeatCount > 1 {
+            ImageBackingStorePixels.repeatFirstRow(&pixels, size: storeSize, rect)
         }
         if sawAlpha {
             currentBufferSawAlpha = true
