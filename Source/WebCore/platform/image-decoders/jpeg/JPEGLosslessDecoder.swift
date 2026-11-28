@@ -197,6 +197,13 @@ extension JPEGDecompressor {
     /// file) or the whole-image samples.
     func decompressLossless(_ encoded: Span<UInt8>) throws(JPEGStop) -> InputResult {
         let lastIMCURow = totalIMCURows - 1
+        // consume_data aligns the whole-image arrays of the scan's components for this iMCU row (a writable access,
+        // which defines the rows) before any of the row is decoded.
+        if bufferedImage {
+            for index in scanComponents {
+                wholeDefinedIMCURows[index] = max(wholeDefinedIMCURows[index], inputIMCURow + 1)
+            }
+        }
         // Loop to process as much as one whole iMCU row
         for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
             // Process restart marker if needed; may have to suspend
@@ -306,6 +313,10 @@ extension JPEGDecompressor {
         // OK, output from the virtual arrays.
         for index in components.indices {
             let component = components[index]
+            // access_virt_sarray: a read of rows no scan has begun is an error, as the arrays are not pre-zeroed.
+            if wholeDefinedIMCURows[index] <= outputIMCURow {
+                throw .error(.badVirtualAccess)
+            }
             var rows = component.vSampFactor
             if outputIMCURow >= lastIMCURow {
                 // NB: can't use last_row_height here; it is input-side-dependent!

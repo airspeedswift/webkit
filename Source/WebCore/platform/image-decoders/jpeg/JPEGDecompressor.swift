@@ -46,6 +46,9 @@ enum JPEGError {
     case arithNotImplemented
     /// JERR_BAD_RESTART.
     case badRestart
+    /// JERR_BAD_VIRTUAL_ACCESS: output_data read rows of a component's whole-image samples that no scan has begun
+    /// (access_virt_sarray fails on a read of undefined rows of an array allocated without pre-zeroing).
+    case badVirtualAccess
 }
 
 /// J_COLOR_SPACE, the values the decoder can meet.
@@ -265,6 +268,9 @@ final class JPEGDecompressor {
     var undifferenceMode = InlineArray<10, Int>(repeating: 0)
     /// The multi-scan file's whole-image samples, per component.
     var wholeSamples: [[UInt8]] = []
+    /// Per component, the iMCU rows of `wholeSamples` that a scan has begun (the first_undef_row of its virtual
+    /// array, in iMCU rows).
+    var wholeDefinedIMCURows: [Int] = []
 
     enum ScanDecoder {
         case sequential, dcFirst, acFirst, dcRefine, acRefine

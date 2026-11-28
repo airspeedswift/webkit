@@ -283,6 +283,7 @@ extension JPEGDecompressor {
                 wholeSamples = components.map {
                     [UInt8](repeating: 0, count: $0.widthInBlocks * totalIMCURows * $0.vSampFactor)
                 }
+                wholeDefinedIMCURows = [Int](repeating: 0, count: components.count)
             }
         } else if arithmeticCode {
             // jinit_arith_decoder: the progression status starts at -1.
