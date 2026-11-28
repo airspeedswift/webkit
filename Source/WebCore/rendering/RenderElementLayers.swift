@@ -61,7 +61,7 @@ extension WebCore.RenderElement {
     public func setMayHaveLayerInSubtreeIncludingAncestors() {
         m_mayHaveLayerInSubtree = 1
         var renderer = parentRendererOfRenderObject(self)
-        while let current = renderer, current.m_mayHaveLayerInSubtree == 0 {
+        while let current = renderer, !current.mayHaveLayerInSubtree() {
             current.m_mayHaveLayerInSubtree = 1
             renderer = parentRendererOfRenderObject(current)
         }
@@ -259,7 +259,7 @@ extension WebCore.RenderElement {
         m_mayHaveNonScalingStrokeInSubtree = 1
 
         var ancestor = parentRendererOfRenderObject(self)
-        while let current = ancestor, !current.isRenderSVGRoot(), current.m_mayHaveNonScalingStrokeInSubtree == 0 {
+        while let current = ancestor, !current.isRenderSVGRoot(), !current.mayHaveNonScalingStrokeInSubtree() {
             current.m_mayHaveNonScalingStrokeInSubtree = 1
             ancestor = parentRendererOfRenderObject(current)
         }
