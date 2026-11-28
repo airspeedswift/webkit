@@ -45,6 +45,14 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 
 // MARK: - The decoder's state
 
+/// What a row's work reads of the decoder and the reader.
+struct PNGRowTarget {
+    let header: PNGImageHeader
+    let channels: Int
+    let frameIndex: Int
+    let frameLimit: Int
+}
+
 /// PNGImageDecoder's members other than the frame cache.
 ///
 /// Reached only from ImageDecoderCore (or ICOImageDecoderState, for an ICO's
@@ -191,13 +199,25 @@ final class PNGImageDecoderState {
             return false
         }
         decodingSizeOnly = onlySize
+        // What a row reads of the decoder and the reader, read once after each header or chunk event (only those can
+        // change it) rather than once per row, each read of a class property being a dynamic exclusivity check.
+        var target: PNGRowTarget?
         let result = reader.process(data) { event, row in
             switch event {
             case .header:
+                target = nil
                 return headerAvailable(&frames, reader)
             case .row(let index):
-                return rowAvailable(&frames, reader, index, row)
+                if target == nil {
+                    target = rowTarget(reader)
+                }
+                guard let rowTarget = target else {
+                    // No header: the row has nothing to be written into (frame preparation still runs first).
+                    return rowAvailableWithoutHeader(&frames)
+                }
+                return rowAvailable(&frames, reader, rowTarget, index, row)
             case .chunk(let type, let chunk):
+                target = nil
                 return readChunks(&frames, reader, type, chunk)
             }
         }
@@ -310,18 +330,39 @@ final class PNGImageDecoderState {
     /// currentFrameBuffer: whether the current frame has a buffer to paint
     /// into, or nil when the buffer cannot be made, which fails the image.
     func prepareFrameBuffer(_ frames: inout ImageDecoderFrameCache) -> Bool? {
-        if frames.frameCount() == 0 || currentFrame >= frameCount {
+        prepareFrameBuffer(&frames, frameIndex: currentFrame, frameLimit: frameCount)
+    }
+
+    func prepareFrameBuffer(_ frames: inout ImageDecoderFrameCache, frameIndex: Int, frameLimit: Int) -> Bool? {
+        if frames.frameCount() == 0 || frameIndex >= frameLimit {
             return false
         }
-        precondition(currentFrame < frames.frameCount())
-        if frames.frameStatus(currentFrame) == .invalid {
-            if !frames.initialize(currentFrame, frames.size) {
+        precondition(frameIndex < frames.frameCount())
+        if frames.frameStatus(frameIndex) == .invalid {
+            if !frames.initialize(frameIndex, frames.size) {
                 return nil
             }
-            frames.setDecodingStatus(currentFrame, .partial)
-            frames.setHasAlpha(currentFrame, false)
+            frames.setDecodingStatus(frameIndex, .partial)
+            frames.setHasAlpha(frameIndex, false)
         }
         return true
+    }
+
+    /// What `rowAvailable` reads of the decoder and the reader, fixed between two header or chunk events.
+    func rowTarget(_ reader: PNGImageReader) -> PNGRowTarget? {
+        guard let header = reader.header else {
+            return nil
+        }
+        return PNGRowTarget(
+            header: header, channels: hasAlpha ? 4 : 3, frameIndex: currentFrame, frameLimit: frameCount)
+    }
+
+    /// `rowAvailable` of a reader without a header.
+    func rowAvailableWithoutHeader(_ frames: inout ImageDecoderFrameCache) -> PNGImageReaderReply {
+        guard prepareFrameBuffer(&frames) != nil else {
+            return .fail
+        }
+        return .proceed
     }
 
     /// The columns `x` of `0..<width` with `x % increment >= start`, copied from `row` to `buffer` at `rowStart`:
@@ -468,18 +509,22 @@ final class PNGImageDecoderState {
     func rowAvailable(
         _ frames: inout ImageDecoderFrameCache,
         _ reader: PNGImageReader,
+        _ target: PNGRowTarget,
         _ rowIndex: Int,
         _ row: Span<UInt8>
     ) -> PNGImageReaderReply {
-        guard let hasBuffer = prepareFrameBuffer(&frames) else {
+        guard
+            let hasBuffer = prepareFrameBuffer(&frames, frameIndex: target.frameIndex, frameLimit: target.frameLimit)
+        else {
             return .fail
         }
-        guard hasBuffer, let header = reader.header else {
+        guard hasBuffer else {
             return .proceed
         }
+        let header = target.header
 
         let width = header.width
-        let channels = hasAlpha ? 4 : 3
+        let channels = target.channels
         if header.interlaced && interlaceBuffer.isEmpty {
             interlaceBuffer = [UInt8](repeating: 0, count: channels * width * header.height)
         }
@@ -519,7 +564,7 @@ final class PNGImageDecoderState {
         // Write the decoded row pixels to the frame buffer.
         let premultiplyAlpha = frames.premultiplyAlpha
         let interlaced = header.interlaced
-        let frameIndex = currentFrame
+        let frameIndex = target.frameIndex
         let nonTrivialAlphaMask: UInt8 = frames.withPixels(frameIndex) { pixels in
             let destinationStart = rowIndex * width
             var nonTrivialAlphaMask: UInt8 = 0

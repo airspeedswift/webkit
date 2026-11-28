@@ -40,6 +40,13 @@
 
 internal import WebCoreImageCodecLibraries
 
+/// What one pass of the image data loop did.
+enum PNGInflateStep {
+    case finished(Bool)
+    case rowDone
+    case partial
+}
+
 extension PNGImageReader {
     /// png_process_IDAT_data.
     func inflateImageData(
@@ -57,8 +64,14 @@ extension PNGImageReader {
         // taken once for the call, not once per row (each `mutableSpan` checks that the array is uniquely referenced).
         var transformedStore: [UInt8] = []
         swap(&transformedStore, &rows.transformed)
-        let result = inflateImageData(header, &stream, &rows, &transformedStore, plan, input, handle)
+        // The row and previous-row spans are likewise taken once for the call. The rows swap roles after each row, so
+        // `swapped` records which array is the row, and whether the arrays have to swap back.
+        var swapped = false
+        let result = inflateImageData(header, &stream, &rows, &transformedStore, &swapped, plan, input, handle)
         swap(&transformedStore, &rows.transformed)
+        if swapped {
+            swap(&rows.row, &rows.previous)
+        }
         swap(&rows, &buffers)
         inflater = consume stream
         return result
@@ -69,15 +82,46 @@ extension PNGImageReader {
         _ stream: inout Inflater,
         _ rows: inout PNGRowBuffers,
         _ transformedStore: inout [UInt8],
+        _ swapped: inout Bool,
         _ plan: PNGTransformPlan,
         _ input: Span<UInt8>,
         _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> Bool {
         var transformed = transformedStore.mutableSpan
+        var buffer = rows.row.mutableSpan
+        var previous = rows.previous.mutableSpan
         var used = 0
         while used < input.count && !streamEnded {
+            let step =
+                swapped
+                ? inflateStep(header, &stream, &previous, &buffer, &transformed, plan, input, &used, handle)
+                : inflateStep(header, &stream, &buffer, &previous, &transformed, plan, input, &used, handle)
+            switch step {
+            case .finished(let result):
+                return result
+            case .rowDone:
+                swapped.toggle()
+            case .partial:
+                break
+            }
+        }
+        return true
+    }
+
+    /// One pass of `inflateImageData`'s loop: inflates into the row `buffer` and, when that completes it, processes it.
+    func inflateStep(
+        _ header: PNGImageHeader,
+        _ stream: inout Inflater,
+        _ buffer: inout MutableSpan<UInt8>,
+        _ previous: inout MutableSpan<UInt8>,
+        _ transformed: inout MutableSpan<UInt8>,
+        _ plan: PNGTransformPlan,
+        _ input: Span<UInt8>,
+        _ used: inout Int,
+        _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
+    ) -> PNGInflateStep {
+        do {
             let rowLength = header.rowBytes(width: passWidth) + 1
-            var buffer = rows.row.mutableSpan
             var target = buffer._mutatingExtracting(rowFill..<rowLength)
             let result = stream.inflate(from: input.extracting(used..<input.count), into: &target, flush: .sync)
             used += result.bytesRead
@@ -85,115 +129,118 @@ extension PNGImageReader {
                 streamEnded = true
                 // After the last row this is "Truncated compressed data"; before it a data error is benign and
                 // any other error fails the image.
-                return rowsAreDone || result.status == .dataError
+                return .finished(rowsAreDone || result.status == .dataError)
             }
             if result.bytesWritten > 0 || rowFill > 0 {
                 if rowsAreDone {
                     // "Extra compressed data".
                     streamEnded = true
-                    return true
+                    return .finished(true)
                 }
             }
             rowFill += result.bytesWritten
+            var rowDone = false
             if rowFill == rowLength {
                 rowFill = 0
-                if !processRow(header, &rows, &transformed, plan, handle) {
-                    return false
+                if !processRow(header, &buffer, &previous, &transformed, plan, handle) {
+                    return .finished(false)
                 }
+                rowDone = true
             }
             if result.status == .streamEnd {
                 streamEnded = true
             }
+            return rowDone ? .rowDone : .partial
         }
-        return true
     }
 
     /// png_push_process_row.
     func processRow(
         _ header: PNGImageHeader,
-        _ rows: inout PNGRowBuffers,
+        _ current: inout MutableSpan<UInt8>,
+        _ previous: inout MutableSpan<UInt8>,
         _ transformed: inout MutableSpan<UInt8>,
         _ plan: PNGTransformPlan,
         _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply
     ) -> Bool {
-        guard unfilterAndTransformRow(header, &rows, &transformed, plan) else {
+        guard unfilterAndTransformRow(header, &current, previous.span, &transformed, plan) else {
             return false
         }
         transformedRowPass = pass
 
         guard header.interlaced else {
-            return push(handle, &rows, transformed, row: true)
+            return push(handle, &current, transformed, row: true)
         }
         // The push patterns of png_push_process_row, kept exactly: which image row each pass's row is reported for.
         switch pass {
         case 0:
             for _ in 0..<8 where pass == 0 {
-                guard push(handle, &rows, transformed, row: true) else { return false }
+                guard push(handle, &current, transformed, row: true) else { return false }
             }
             if pass == 2 {
                 for _ in 0..<4 where pass == 2 {
-                    guard push(handle, &rows, transformed, row: false) else { return false }
+                    guard push(handle, &current, transformed, row: false) else { return false }
                 }
             }
             if pass == 4 && header.height <= 4 {
                 for _ in 0..<2 where pass == 4 {
-                    guard push(handle, &rows, transformed, row: false) else { return false }
+                    guard push(handle, &current, transformed, row: false) else { return false }
                 }
             }
             if pass == 6 && header.height <= 4 {
-                guard push(handle, &rows, transformed, row: false) else { return false }
+                guard push(handle, &current, transformed, row: false) else { return false }
             }
         case 1:
             for _ in 0..<8 where pass == 1 {
-                guard push(handle, &rows, transformed, row: true) else { return false }
+                guard push(handle, &current, transformed, row: true) else { return false }
             }
             if pass == 2 {
                 for _ in 0..<4 where pass == 2 {
-                    guard push(handle, &rows, transformed, row: false) else { return false }
+                    guard push(handle, &current, transformed, row: false) else { return false }
                 }
             }
         case 2:
             for _ in 0..<4 where pass == 2 {
-                guard push(handle, &rows, transformed, row: true) else { return false }
+                guard push(handle, &current, transformed, row: true) else { return false }
             }
             for _ in 0..<4 where pass == 2 {
-                guard push(handle, &rows, transformed, row: false) else { return false }
+                guard push(handle, &current, transformed, row: false) else { return false }
             }
             if pass == 4 {
                 for _ in 0..<2 where pass == 4 {
-                    guard push(handle, &rows, transformed, row: false) else { return false }
+                    guard push(handle, &current, transformed, row: false) else { return false }
                 }
             }
         case 3:
             for _ in 0..<4 where pass == 3 {
-                guard push(handle, &rows, transformed, row: true) else { return false }
+                guard push(handle, &current, transformed, row: true) else { return false }
             }
             if pass == 4 {
                 for _ in 0..<2 where pass == 4 {
-                    guard push(handle, &rows, transformed, row: false) else { return false }
+                    guard push(handle, &current, transformed, row: false) else { return false }
                 }
             }
         case 4:
             for _ in 0..<2 where pass == 4 {
-                guard push(handle, &rows, transformed, row: true) else { return false }
+                guard push(handle, &current, transformed, row: true) else { return false }
             }
             for _ in 0..<2 where pass == 4 {
-                guard push(handle, &rows, transformed, row: false) else { return false }
+                guard push(handle, &current, transformed, row: false) else { return false }
             }
             if pass == 6 {
-                guard push(handle, &rows, transformed, row: false) else { return false }
+                guard push(handle, &current, transformed, row: false) else { return false }
             }
         case 5:
             for _ in 0..<2 where pass == 5 {
-                guard push(handle, &rows, transformed, row: true) else { return false }
+                guard push(handle, &current, transformed, row: true) else { return false }
             }
             if pass == 6 {
-                guard push(handle, &rows, transformed, row: false) else { return false }
+                guard push(handle, &current, transformed, row: false) else { return false }
             }
         default:
-            guard push(handle, &rows, transformed, row: true) else { return false }
+            guard push(handle, &current, transformed, row: true) else { return false }
             if pass == 6 {
-                guard push(handle, &rows, transformed, row: false) else { return false }
+                guard push(handle, &current, transformed, row: false) else { return false }
             }
         }
         return true
@@ -202,33 +249,32 @@ extension PNGImageReader {
     /// png_push_process_row's png_read_filter_row and png_do_read_transformations: whether the row's filter is valid.
     func unfilterAndTransformRow(
         _ header: PNGImageHeader,
-        _ rows: inout PNGRowBuffers,
+        _ current: inout MutableSpan<UInt8>,
+        _ previous: borrowing Span<UInt8>,
         _ transformed: inout MutableSpan<UInt8>,
         _ plan: PNGTransformPlan
     ) -> Bool {
         let rowBytes = header.rowBytes(width: passWidth)
-        let filter = rows.row[0]
+        let filter = current[0]
         if filter > 0 {
             guard filter < 5 else {
                 return false
             }
-            var current = rows.row.mutableSpan
-            Self.unfilter(filter, &current, rows.previous.span, rowBytes, header.filterDistance)
+            Self.unfilter(filter, &current, previous, rowBytes, header.filterDistance)
         }
         transformedRowIsUnfilteredRow = transformIsIdentity(header)
         if !transformedRowIsUnfilteredRow {
-            transform(header, rows.row.span, &transformed, plan)
+            transform(header, current.span, &transformed, plan)
         }
-        // This row is the next one's previous row, and the next row is inflated over the whole of the old previous
-        // row before it is read.
-        swap(&rows.row, &rows.previous)
+        // This row is the next one's previous row (the caller swaps the spans), and the next row is inflated over the
+        // whole of the old previous row before it is read.
         return true
     }
 
     /// png_push_have_row and png_read_push_finish_row.
     func push(
         _ handle: (PNGImageReaderEvent, Span<UInt8>) -> PNGImageReaderReply,
-        _ rows: inout PNGRowBuffers,
+        _ finished: inout MutableSpan<UInt8>,
         _ transformed: borrowing MutableSpan<UInt8>,
         row: Bool
     ) -> Bool {
@@ -240,7 +286,7 @@ extension PNGImageReader {
             // transform's output.
             let reply =
                 transformedRowIsUnfilteredRow
-                ? handle(.row(index: rowNumber), rows.previous.span.extracting(1..<(1 + transformed.count)))
+                ? handle(.row(index: rowNumber), finished.span.extracting(1..<(1 + transformed.count)))
                 : handle(.row(index: rowNumber), transformed.span)
             switch reply {
             case .proceed, .pause:
@@ -254,8 +300,7 @@ extension PNGImageReader {
             return true
         }
         rowNumber = 0
-        var previous = rows.previous.mutableSpan
-        previous.update(repeating: 0)
+        finished.update(repeating: 0)
         // With interlace handling every pass has a row for each image row, so the loop libpng has here ends after
         // its first pass.
         pass += 1
