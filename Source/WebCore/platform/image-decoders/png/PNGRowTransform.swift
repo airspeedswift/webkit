@@ -56,12 +56,11 @@ extension PNGImageReader {
         guard let header, var stream = inflater.take() else {
             return false
         }
-        // The row arrays and the plan are read from the reader once per call: a stored array of a class pays a dynamic
-        // exclusivity check on every access, and each row would pay several. Nothing the handler calls reads them.
+        // The row arrays and the plan are read from the reader once per call; nothing the handler calls reads them.
         var rows = PNGRowBuffers()
         swap(&rows, &buffers)
-        // The transformed row is only written by the transform and read by the handler, never swapped: its span is
-        // taken once for the call, not once per row (each `mutableSpan` checks that the array is uniquely referenced).
+        // The transformed row is only written by the transform and read by the handler, never swapped; its span is
+        // taken once for the call.
         var transformedStore: [UInt8] = []
         swap(&transformedStore, &rows.transformed)
         // The row and previous-row spans are likewise taken once for the call. The rows swap roles after each row, so
@@ -282,8 +281,8 @@ extension PNGImageReader {
             return false
         }
         if row {
-            // The transformed row: the unfiltered row after its filter byte, which is the previous row by now, or the
-            // transform's output.
+            // The transformed row: the unfiltered row after its filter byte, or the transform's
+            // output.
             let reply =
                 transformedRowIsUnfilteredRow
                 ? handle(.row(index: rowNumber), finished.span.extracting(1..<(1 + transformed.count)))

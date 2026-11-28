@@ -86,7 +86,7 @@ extension PNGImageReader {
         }
 
         if header.colorType == PNGImageHeader.colorTypePalette {
-            // Locals: the members would each pay an exclusivity check per entry.
+            // Read once, as locals.
             let colors = palette
             let alphas = transparencyAlpha
             let alphaCount = transparencyCount

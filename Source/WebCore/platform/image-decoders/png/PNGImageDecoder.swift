@@ -199,8 +199,7 @@ final class PNGImageDecoderState {
             return false
         }
         decodingSizeOnly = onlySize
-        // What a row reads of the decoder and the reader, read once after each header or chunk event (only those can
-        // change it) rather than once per row, each read of a class property being a dynamic exclusivity check.
+        // What a row reads of the decoder and the reader; only a header or a chunk event changes it.
         var target: PNGRowTarget?
         let result = reader.process(data) { event, row in
             switch event {
@@ -354,7 +353,11 @@ final class PNGImageDecoderState {
             return nil
         }
         return PNGRowTarget(
-            header: header, channels: hasAlpha ? 4 : 3, frameIndex: currentFrame, frameLimit: frameCount)
+            header: header,
+            channels: hasAlpha ? 4 : 3,
+            frameIndex: currentFrame,
+            frameLimit: frameCount
+        )
     }
 
     /// `rowAvailable` of a reader without a header.
@@ -489,8 +492,22 @@ final class PNGImageDecoderState {
             while 3 * x + 16 <= 3 * width {
                 let v = source.load(fromByteOffset: 3 * x, as: SIMD16<UInt8>.self)
                 let shuffled = SIMD16<UInt8>(
-                    v[2], v[1], v[0], 255, v[5], v[4], v[3], 255,
-                    v[8], v[7], v[6], 255, v[11], v[10], v[9], 255
+                    v[2],
+                    v[1],
+                    v[0],
+                    255,
+                    v[5],
+                    v[4],
+                    v[3],
+                    255,
+                    v[8],
+                    v[7],
+                    v[6],
+                    255,
+                    v[11],
+                    v[10],
+                    v[9],
+                    255
                 )
                 destination.storeBytes(of: shuffled, toByteOffset: 4 * (destinationStart + x), as: SIMD16<UInt8>.self)
                 x += 4

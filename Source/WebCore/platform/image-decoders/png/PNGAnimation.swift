@@ -371,8 +371,7 @@ extension PNGImageDecoderState {
         let channels = hasAlpha ? 4 : 3
         let stride = channels * Int(size.width)
         let rowBytes = channels * min(frameWidth, Int(size.width))
-        // On a local's span: a stored array of a class written in a loop pays a dynamic exclusivity check and a
-        // uniqueness test on every byte.
+        // Written through a local's span.
         var buffer: [UInt8] = []
         swap(&buffer, &interlaceBuffer)
         do {
