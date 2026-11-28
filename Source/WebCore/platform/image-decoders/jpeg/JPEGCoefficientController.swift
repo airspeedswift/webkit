@@ -54,6 +54,25 @@ extension JPEGDecompressor {
     /// decompress_onepass: decompress and return some data in the single-pass case. Puts one iMCU row of
     /// samples into the planes.
     func decompressOnePass(_ encoded: Span<UInt8>) throws(JPEGStop) {
+        var none: [UInt32] = []
+        var pixels = none.mutableSpan
+        try decompressOnePassRows(encoded, into: &pixels, converting: false)
+    }
+
+    /// decompress_onepass over the iMCU rows the pipeline needs. Without `converting` it puts one iMCU row of samples
+    /// into the planes and returns. With it, each iMCU row is followed by the upsampling and colour conversion of the
+    /// rows it made ready (into `pixels`, from `outputScanline` on), and the loop goes on to the next iMCU row until
+    /// every row of the image is converted; a suspension or an error leaves `outputScanline` after the rows converted.
+    /// The class state is read once for the call, not once per iMCU row.
+    func decompressOnePassRows(
+        _ encoded: Span<UInt8>,
+        into pixels: inout MutableSpan<UInt32>,
+        converting convert: Bool
+    ) throws(JPEGStop) {
+        // The 8-bit API takes precision 8.
+        if convert && dataPrecision != 8 {
+            throw .error(.badPrecision)
+        }
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
         // The scan's values, built once for the scan and held by reference; the call reads them through immutable
@@ -91,9 +110,20 @@ extension JPEGDecompressor {
         var outputPlanes = planes
         planes = []
         let usedCoefficients = blocksInMCU * 64
-        // Where the iMCU row's samples go in the planes: its slot in the ring of iMCU rows the planes keep, or its own
-        // place when they hold the whole image.
-        let planeSlot = ringIMCURows == 0 ? inputIMCURow : inputIMCURow % ringIMCURows
+        let ringRows = ringIMCURows
+        // The colour converter's inputs, read once for the call; its rows' buffer and the planes are moved out of the
+        // class, and nothing the conversion calls reads them.
+        let outputWidth = imageWidth
+        let colorSpace = jpegColorSpace
+        let imageRows = imageHeight
+        let geometry = outputGeometry
+        var rows: [UInt8] = []
+        if convert {
+            swap(&rows, &componentRows)
+            if rows.count != geometry.count * outputWidth {
+                rows = [UInt8](repeating: 0, count: geometry.count * outputWidth)
+            }
+        }
         // decode_mcu_fast's inputs, read once: the sequential Huffman decoder without restarts, the one case in which
         // an MCU can take the fast path.
         let fastCapable = !arithmeticCode && !progressiveMode && restartInterval == 0
@@ -108,72 +138,54 @@ extension JPEGDecompressor {
                 unreadMarker = unread
             }
             planes = outputPlanes
+            if convert {
+                swap(&rows, &componentRows)
+            }
         }
-        // Loop to process as much as one whole iMCU row. The planes go to the IDCT as one span for the row.
-        do {
-            var planeSpan = outputPlanes.mutableSpan
-            // Indexed in the loops below, as spans: no MCU copies an array out of the scan's values. They end with
-            // this block, before the scan goes back to the class.
-            // A span cannot borrow from the class, so each is over a local reference to the scan's immutable value.
-            let geometryValues = scan.geometry.components
-            let multiplierValues = scan.multipliers
-            let offsetValues = scan.planeOffsets
-            let widthValues = scan.planeWidths
-            let geometryComponents = geometryValues.span
-            let multiplierTables = multiplierValues.span
-            let offsets = offsetValues.span
-            let widths = widthValues.span
-            if fastCapable {
-                // The scan's values and the MCU's blocks are read once for the iMCU row. A suspension is the same one
-                // libjpeg-turbo makes: the MCU's counters are set and `entropy` is as it was at the MCU's start.
-                let membership = scan.membership
-                let tableNumbers = scan.tableNumbers
-                let dcTables = scan.dcTables
-                let acTables = scan.acTables
-                let blockOffsets = mcuBufferOffsets
-                var coefficients = buffer.mutableSpan
-                for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
-                    for mcuColumn in mcuCounter...lastMCUColumn {
-                        // Entropy decoder expects the MCU's blocks zeroed: one memset, as
-                        // jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does.
-                        for i in 0..<min(usedCoefficients, coefficients.count) {
-                            coefficients[i] = 0
-                        }
-                        // The sequential Huffman decoder without restarts keeps the entropy state in `entropy` across
-                        // the MCUs of the call, the fast decoder and decode_mcu_slow alike: the class holds it again
-                        // when the call leaves. The flags a fill sets are in `insufficient` and `unread` likewise.
-                        if !insufficient {
-                            var decoded = false
-                            if unread == 0 && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU {
-                                decoded = Self.decodeMCUFast(
-                                    encoded,
-                                    &coefficients,
-                                    blockOffsets,
-                                    count: blocksInMCU,
-                                    membership: membership,
-                                    tableNumbers: tableNumbers,
-                                    dcTables: dcTables,
-                                    acTables: acTables,
-                                    state: &entropy
-                                )
+        // Indexed in the loops below, as spans: no MCU copies an array out of the scan's values. They end with
+        // this call, before the scan goes back to the class.
+        // A span cannot borrow from the class, so each is over a local reference to the scan's immutable value.
+        let geometryValues = scan.geometry.components
+        let multiplierValues = scan.multipliers
+        let offsetValues = scan.planeOffsets
+        let widthValues = scan.planeWidths
+        let geometryComponents = geometryValues.span
+        let multiplierTables = multiplierValues.span
+        let offsets = offsetValues.span
+        let widths = widthValues.span
+        // The scan's values and the MCU's blocks are read once for the call. A suspension is the same one libjpeg-turbo
+        // makes: the MCU's counters are set and `entropy` is as it was at the MCU's start.
+        let membership = scan.membership
+        let tableNumbers = scan.tableNumbers
+        let dcTables = scan.dcTables
+        let acTables = scan.acTables
+        let blockOffsets = mcuBufferOffsets
+        var coefficients = buffer.mutableSpan
+        // Loop to process as much as one whole iMCU row (and, when converting, every row until the image is done).
+        while true {
+            // Where the iMCU row's samples go in the planes: its slot in the ring of iMCU rows the planes keep, or its
+            // own place when they hold the whole image.
+            let planeSlot = ringRows == 0 ? inputIMCURow : inputIMCURow % ringRows
+            // The planes go to the IDCT as one span for the row.
+            do {
+                var planeSpan = outputPlanes.mutableSpan
+                if fastCapable {
+                    // The scan's values and the MCU's blocks are read once for the iMCU row. A suspension is the same one
+                    // libjpeg-turbo makes: the MCU's counters are set and `entropy` is as it was at the MCU's start.
+                    for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+                        for mcuColumn in mcuCounter...lastMCUColumn {
+                            // Entropy decoder expects the MCU's blocks zeroed: one memset, as
+                            // jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does.
+                            for i in 0..<min(usedCoefficients, coefficients.count) {
+                                coefficients[i] = 0
                             }
-                            if !decoded {
-                                // An MCU that meets a marker, or that may need more input than the source holds, is
-                                // decoded slowly; a suspension leaves `entropy` as it was at the start of the MCU.
-                                var state = Self.BitState(
-                                    cursor: entropy.reader.cursor,
-                                    buffer: entropy.reader.buffer,
-                                    bits: entropy.reader.bits,
-                                    unreadMarker: unread,
-                                    insufficientData: insufficient
-                                )
-                                var dc = entropy.dc
-                                do {
-                                    defer {
-                                        unread = state.unreadMarker
-                                        insufficient = state.insufficientData
-                                    }
-                                    try Self.decodeMCUSlow(
+                            // The sequential Huffman decoder without restarts keeps the entropy state in `entropy` across
+                            // the MCUs of the call, the fast decoder and decode_mcu_slow alike: the class holds it again
+                            // when the call leaves. The flags a fill sets are in `insufficient` and `unread` likewise.
+                            if !insufficient {
+                                var decoded = false
+                                if unread == 0 && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU {
+                                    decoded = Self.decodeMCUFast(
                                         encoded,
                                         &coefficients,
                                         blockOffsets,
@@ -182,143 +194,194 @@ extension JPEGDecompressor {
                                         tableNumbers: tableNumbers,
                                         dcTables: dcTables,
                                         acTables: acTables,
-                                        state: &state,
-                                        dc: &dc
+                                        state: &entropy
                                     )
-                                } catch .suspend {
-                                    // Suspension forced; update state counters and exit
-                                    mcuVerticalOffset = yOffset
-                                    mcuCounter = mcuColumn
-                                    throw .suspend
                                 }
-                                entropy.reader = JPEGFastBitReader(
-                                    cursor: state.cursor,
-                                    buffer: state.buffer,
-                                    bits: state.bits
-                                )
-                                entropy.dc = dc
+                                if !decoded {
+                                    // An MCU that meets a marker, or that may need more input than the source holds, is
+                                    // decoded slowly; a suspension leaves `entropy` as it was at the start of the MCU.
+                                    var state = Self.BitState(
+                                        cursor: entropy.reader.cursor,
+                                        buffer: entropy.reader.buffer,
+                                        bits: entropy.reader.bits,
+                                        unreadMarker: unread,
+                                        insufficientData: insufficient
+                                    )
+                                    var dc = entropy.dc
+                                    do {
+                                        defer {
+                                            unread = state.unreadMarker
+                                            insufficient = state.insufficientData
+                                        }
+                                        try Self.decodeMCUSlow(
+                                            encoded,
+                                            &coefficients,
+                                            blockOffsets,
+                                            count: blocksInMCU,
+                                            membership: membership,
+                                            tableNumbers: tableNumbers,
+                                            dcTables: dcTables,
+                                            acTables: acTables,
+                                            state: &state,
+                                            dc: &dc
+                                        )
+                                    } catch .suspend {
+                                        // Suspension forced; update state counters and exit
+                                        mcuVerticalOffset = yOffset
+                                        mcuCounter = mcuColumn
+                                        throw .suspend
+                                    }
+                                    entropy.reader = JPEGFastBitReader(
+                                        cursor: state.cursor,
+                                        buffer: state.buffer,
+                                        bits: state.bits
+                                    )
+                                    entropy.dc = dc
+                                }
                             }
-                        }
-                        Self.transformMCU(
-                            coefficients.span,
-                            multiplierTables,
-                            into: &planeSpan,
-                            geometryComponents,
-                            count: geometryCount,
-                            offsets,
-                            widths,
-                            mcuColumn: mcuColumn,
-                            lastMCUColumn: lastMCUColumn,
-                            yOffset: yOffset,
-                            inputIMCURow: inputIMCURow,
-                            planeSlot: planeSlot,
-                            lastIMCURow: lastIMCURow
-                        )
-                    }
-                    // Completed an MCU row, but perhaps not an iMCU row
-                    mcuCounter = 0
-                }
-            } else if !arithmeticCode && !progressiveMode {
-                // A sequential Huffman scan with restarts: the scan's tables and the MCU's blocks are read once for the
-                // iMCU row, as the fast path does; the restart bookkeeping stays in the class.
-                let membership = scan.membership
-                let tableNumbers = scan.tableNumbers
-                let dcTables = scan.dcTables
-                let acTables = scan.acTables
-                let blockOffsets = mcuBufferOffsets
-                var coefficients = buffer.mutableSpan
-                for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
-                    for mcuColumn in mcuCounter...lastMCUColumn {
-                        // Entropy decoder expects the MCU's blocks zeroed: one memset.
-                        for i in 0..<min(usedCoefficients, coefficients.count) {
-                            coefficients[i] = 0
-                        }
-                        do {
-                            try decodeRestartMCU(
-                                encoded,
-                                &coefficients,
-                                blockOffsets,
-                                membership: membership,
-                                tableNumbers: tableNumbers,
-                                dcTables: dcTables,
-                                acTables: acTables
+                            Self.transformMCU(
+                                coefficients.span,
+                                multiplierTables,
+                                into: &planeSpan,
+                                geometryComponents,
+                                count: geometryCount,
+                                offsets,
+                                widths,
+                                mcuColumn: mcuColumn,
+                                lastMCUColumn: lastMCUColumn,
+                                yOffset: yOffset,
+                                inputIMCURow: inputIMCURow,
+                                planeSlot: planeSlot,
+                                lastIMCURow: lastIMCURow
                             )
-                        } catch .suspend {
-                            // Suspension forced; update state counters and exit
-                            mcuVerticalOffset = yOffset
-                            mcuCounter = mcuColumn
-                            throw .suspend
                         }
-                        Self.transformMCU(
-                            coefficients.span,
-                            multiplierTables,
-                            into: &planeSpan,
-                            geometryComponents,
-                            count: geometryCount,
-                            offsets,
-                            widths,
-                            mcuColumn: mcuColumn,
-                            lastMCUColumn: lastMCUColumn,
-                            yOffset: yOffset,
-                            inputIMCURow: inputIMCURow,
-                            planeSlot: planeSlot,
-                            lastIMCURow: lastIMCURow
-                        )
+                        // Completed an MCU row, but perhaps not an iMCU row
+                        mcuCounter = 0
                     }
-                    // Completed an MCU row, but perhaps not an iMCU row
-                    mcuCounter = 0
-                }
-            } else {
-                // The arithmetic decoder takes the blocks as an array.
-                var arithmeticBuffer = [Int16](repeating: 0, count: 10 * 64)
-                for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
-                    for mcuColumn in mcuCounter...lastMCUColumn {
-                        // Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared in one memset, as
-                        // jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does. blocksInMCU is at most
-                        // maxBlocksInMCU, so the bound is the MCU's; the min lets the loop lower to one memset with no
-                        // per-element check.
-                        var blocks = arithmeticBuffer.mutableSpan
-                        for i in 0..<min(usedCoefficients, blocks.count) {
-                            blocks[i] = 0
+                } else if !arithmeticCode && !progressiveMode {
+                    // A sequential Huffman scan with restarts: the scan's tables and the MCU's blocks are read once for the
+                    // iMCU row, as the fast path does; the restart bookkeeping stays in the class.
+                    for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+                        for mcuColumn in mcuCounter...lastMCUColumn {
+                            // Entropy decoder expects the MCU's blocks zeroed: one memset.
+                            for i in 0..<min(usedCoefficients, coefficients.count) {
+                                coefficients[i] = 0
+                            }
+                            do {
+                                try decodeRestartMCU(
+                                    encoded,
+                                    &coefficients,
+                                    blockOffsets,
+                                    membership: membership,
+                                    tableNumbers: tableNumbers,
+                                    dcTables: dcTables,
+                                    acTables: acTables
+                                )
+                            } catch .suspend {
+                                // Suspension forced; update state counters and exit
+                                mcuVerticalOffset = yOffset
+                                mcuCounter = mcuColumn
+                                throw .suspend
+                            }
+                            Self.transformMCU(
+                                coefficients.span,
+                                multiplierTables,
+                                into: &planeSpan,
+                                geometryComponents,
+                                count: geometryCount,
+                                offsets,
+                                widths,
+                                mcuColumn: mcuColumn,
+                                lastMCUColumn: lastMCUColumn,
+                                yOffset: yOffset,
+                                inputIMCURow: inputIMCURow,
+                                planeSlot: planeSlot,
+                                lastIMCURow: lastIMCURow
+                            )
                         }
-                        do {
-                            try decodeMCU(encoded, &arithmeticBuffer, mcuBufferOffsets)
-                        } catch .suspend {
-                            // Suspension forced; update state counters and exit
-                            mcuVerticalOffset = yOffset
-                            mcuCounter = mcuColumn
-                            throw .suspend
-                        }
-                        Self.transformMCU(
-                            arithmeticBuffer.span,
-                            multiplierTables,
-                            into: &planeSpan,
-                            geometryComponents,
-                            count: geometryCount,
-                            offsets,
-                            widths,
-                            mcuColumn: mcuColumn,
-                            lastMCUColumn: lastMCUColumn,
-                            yOffset: yOffset,
-                            inputIMCURow: inputIMCURow,
-                            planeSlot: planeSlot,
-                            lastIMCURow: lastIMCURow
-                        )
+                        // Completed an MCU row, but perhaps not an iMCU row
+                        mcuCounter = 0
                     }
-                    // Completed an MCU row, but perhaps not an iMCU row
-                    mcuCounter = 0
+                } else {
+                    // The arithmetic decoder takes the blocks as an array.
+                    var arithmeticBuffer = [Int16](repeating: 0, count: 10 * 64)
+                    for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
+                        for mcuColumn in mcuCounter...lastMCUColumn {
+                            // Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared in one memset, as
+                            // jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does. blocksInMCU is at most
+                            // maxBlocksInMCU, so the bound is the MCU's; the min lets the loop lower to one memset with no
+                            // per-element check.
+                            var blocks = arithmeticBuffer.mutableSpan
+                            for i in 0..<min(usedCoefficients, blocks.count) {
+                                blocks[i] = 0
+                            }
+                            do {
+                                try decodeMCU(encoded, &arithmeticBuffer, mcuBufferOffsets)
+                            } catch .suspend {
+                                // Suspension forced; update state counters and exit
+                                mcuVerticalOffset = yOffset
+                                mcuCounter = mcuColumn
+                                throw .suspend
+                            }
+                            Self.transformMCU(
+                                arithmeticBuffer.span,
+                                multiplierTables,
+                                into: &planeSpan,
+                                geometryComponents,
+                                count: geometryCount,
+                                offsets,
+                                widths,
+                                mcuColumn: mcuColumn,
+                                lastMCUColumn: lastMCUColumn,
+                                yOffset: yOffset,
+                                inputIMCURow: inputIMCURow,
+                                planeSlot: planeSlot,
+                                lastIMCURow: lastIMCURow
+                            )
+                        }
+                        // Completed an MCU row, but perhaps not an iMCU row
+                        mcuCounter = 0
+                    }
                 }
             }
+            // Completed the iMCU row, advance counters for next one
+            outputIMCURow += 1
+            inputIMCURow += 1
+            if inputIMCURow < totalIMCURows {
+                startIMCURow()
+            } else {
+                // Completed the scan
+                inScan = false
+            }
+            if !convert {
+                return
+            }
+            decodedIMCURows += 1
+            // The rows ready are upsampled and converted before the next iMCU row can overwrite the ring.
+            let first = outputScanline
+            let end = max(min(rowsReady, imageRows), first)
+            do {
+                let allPlanes = outputPlanes.span
+                var allRows = rows.mutableSpan
+                for y in first..<end {
+                    Self.upsampleRow(y, geometry, allPlanes, &allRows, outputWidth)
+                    Self.colorConvertRow(
+                        colorSpace,
+                        geometry,
+                        allRows.span,
+                        allPlanes,
+                        y,
+                        outputWidth,
+                        into: &pixels,
+                        at: y * outputWidth
+                    )
+                }
+            }
+            outputScanline = end
+            if end >= imageRows || inputIMCURow >= totalIMCURows {
+                return
+            }
         }
-        // Completed the iMCU row, advance counters for next one
-        outputIMCURow += 1
-        inputIMCURow += 1
-        if inputIMCURow < totalIMCURows {
-            startIMCURow()
-            return
-        }
-        // Completed the scan
-        inScan = false
     }
 
     /// The IDCT of one MCU's blocks into the planes: determine where data should go in output_buf and do the IDCT

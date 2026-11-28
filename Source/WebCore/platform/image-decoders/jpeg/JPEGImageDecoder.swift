@@ -268,7 +268,33 @@ final class JPEGImageDecoderState {
         let isCMYK = decompressor.outputCMYK
         let height = decompressor.imageHeight
         var scanline = decompressor.outputScanline
+        // The sequential files go through one call, which decodes each iMCU row and converts the rows it made ready
+        // until the image is done or the data ends; the others (lossless, buffered) prepare and convert per batch.
+        let rowLoop = !decompressor.lossless && !decompressor.bufferedImage
         while !isCMYK && scanline < height {
+            if rowLoop {
+                let first = scanline
+                var stop: JPEGStop?
+                frames.withPixels(0) { pixels in
+                    do throws(JPEGStop) {
+                        try decompressor.decompressOnePassRows(data, into: &pixels, converting: true)
+                    } catch {
+                        stop = error
+                    }
+                    scanline = decompressor.outputScanline
+                    #if USE_LCMS
+                    var batch = pixels._mutatingExtracting((first * width)..<(scanline * width))
+                    iccTransform?.transform(&batch)
+                    #endif
+                }
+                if let stop {
+                    if case .error = stop {
+                        throw stop
+                    }
+                    return false
+                }
+                continue
+            }
             // Every row the pipeline has ready is upsampled and converted in one call, which reads the
             // decompressor's state once for the batch rather than once per row.
             if !(try decompressor.prepareScanline(data)) {
