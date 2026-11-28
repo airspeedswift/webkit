@@ -923,7 +923,10 @@ unsigned BytecodeGeneratorContext::instructionLength(unsigned offset)
 {
     auto& writer = state().writer();
     RELEASE_ASSERT(offset < writer.size());
-    return writer.at(offset)->size();
+    auto instruction = writer.at(offset);
+    // Swift can append raw bytes (bytecodeGeneratorAppend), and size() indexes the length table with the opcode.
+    RELEASE_ASSERT(instruction->opcodeID() < NUMBER_OF_BYTECODE_IDS);
+    return instruction->size();
 }
 
 unsigned BytecodeGeneratorContext::symbolTableScopeSize(JSGenSymbolTable handle) { return state().symbolTable(handle).scopeSize(); }
