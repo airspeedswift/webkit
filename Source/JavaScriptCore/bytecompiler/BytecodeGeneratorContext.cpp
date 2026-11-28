@@ -541,18 +541,24 @@ uint16_t BytecodeGeneratorContext::snapshotBits(unsigned index) { return state()
 
 // The map holds a reference to each string it numbered, so while the context lives no other string can take a numbered
 // one's address, and a number names one string. The Swift keeps the numbers (never the address) no longer than the
-// generator, which lives inside the context. The lookup comes first, on the raw pointer, so a string already numbered
-// (the common case) costs no reference count change; only a new one is referenced, by the add.
+// generator, which lives inside the context. One probe, on the raw pointer, finds or adds the string, so a string
+// already numbered costs no reference count change; only a new one is referenced, when its entry is made.
+struct BytecodeGeneratorContextIdentifierKeyTranslator {
+    static unsigned hash(StringImpl* impl) { return PtrHash<StringImpl*>::hash(impl); }
+    static bool equal(const RefPtr<StringImpl>& entry, StringImpl* impl) { return entry.get() == impl; }
+    static void translate(RefPtr<StringImpl>* location, StringImpl* impl, unsigned) { std::construct_at(location, impl); }
+};
+
 uint32_t BytecodeGeneratorContext::identifierKey(StringImpl* impl)
 {
     if (!impl)
         return 0;
     auto& keys = state().m_identifierKeys;
-    if (auto iterator = keys.find(impl); iterator != keys.end())
-        return iterator->value;
-    uint32_t key = keys.size() + 1;
-    keys.add(impl, key);
-    return key;
+    uint32_t nextKey = keys.size() + 1;
+    auto result = keys.ensure<BytecodeGeneratorContextIdentifierKeyTranslator>(impl, [&] {
+        return nextKey;
+    });
+    return result.iterator->value;
 }
 
 uint32_t BytecodeGeneratorContext::identifierKey(const Identifier& identifier)
