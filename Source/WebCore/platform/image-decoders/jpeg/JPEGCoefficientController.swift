@@ -62,6 +62,14 @@ extension JPEGDecompressor {
         if let built = onePassScan {
             scan = built
         } else {
+            // The planes' starts and widths are copied into fixed-size values (one entry per component, at most
+            // maxComponents), so the scan holds no array for them and a call takes no reference to them.
+            var starts = InlineArray<10, Int>(repeating: 0)
+            var widths = InlineArray<10, Int>(repeating: 0)
+            for index in components.indices {
+                starts[index] = planeOffsets[index]
+                widths[index] = planeWidths[index]
+            }
             scan = JPEGOnePassScan(
                 geometry: scanGeometry(),
                 membership: mcuMembership,
@@ -69,8 +77,8 @@ extension JPEGDecompressor {
                 dcTables: dcDerived,
                 acTables: acDerived,
                 multipliers: multipliers,
-                planeOffsets: planeOffsets,
-                planeWidths: planeWidths
+                planeOffsets: starts,
+                planeWidths: widths
             )
             onePassScan = scan
         }
@@ -528,8 +536,8 @@ final class JPEGOnePassScan {
     let dcTables: [JPEGDerivedHuffmanTable]
     let acTables: [JPEGDerivedHuffmanTable]
     let multipliers: [Int16]
-    let planeOffsets: [Int]
-    let planeWidths: [Int]
+    let planeOffsets: InlineArray<10, Int>
+    let planeWidths: InlineArray<10, Int>
 
     init(
         geometry: JPEGScanGeometry,
@@ -538,8 +546,8 @@ final class JPEGOnePassScan {
         dcTables: [JPEGDerivedHuffmanTable],
         acTables: [JPEGDerivedHuffmanTable],
         multipliers: [Int16],
-        planeOffsets: [Int],
-        planeWidths: [Int]
+        planeOffsets: InlineArray<10, Int>,
+        planeWidths: InlineArray<10, Int>
     ) {
         self.geometry = geometry
         self.membership = membership
