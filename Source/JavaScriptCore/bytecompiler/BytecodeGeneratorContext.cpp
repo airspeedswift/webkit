@@ -1201,11 +1201,10 @@ std::optional<Identifier> BytecodeGeneratorContext::derivedConstructorReturnType
     return Identifier::fromString(state().vm(), message);
 }
 
-// The generate entries (BytecodeGenerator::generate<Node, UnlinkedCodeBlock> before): the state on the stack under DeferGC,
-// the Swift generator over it, and its outcome as the ParserError the C++ generator returned. The Swift finalizes the code
-// block before it returns, so an OutOfMemory outcome leaves the block finalized, as the C++ did.
-template<typename Root, typename CodeBlock, typename Generate>
-static ParserError generateBytecode(VM& vm, ParsedRoot<Root>& root, const SourceCode& source, CodeBlock* codeBlock, OptionSet<CodeGenerationMode> codeGenerationMode, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment* privateNameEnvironment, const Generate& generate)
+// The generate entries: the state on the stack under DeferGC, the Swift generator over it, and its outcome as a
+// ParserError. The Swift finalizes the code block before it returns, so an OutOfMemory outcome leaves the block finalized.
+template<typename Root, typename CodeBlock>
+static ParserError generateBytecode(VM& vm, ParsedRoot<Root>& root, const SourceCode& source, CodeBlock* codeBlock, OptionSet<CodeGenerationMode> codeGenerationMode, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment* privateNameEnvironment)
 {
     MonotonicTime before;
     if (Options::reportBytecodeCompileTimes()) [[unlikely]]
@@ -1214,7 +1213,7 @@ static ParserError generateBytecode(VM& vm, ParsedRoot<Root>& root, const Source
     DeferGC deferGC(vm);
     BytecodeGeneratorContextState state(vm, root.storage(), source, codeBlock, parentScopeTDZVariables, generatorOrAsyncWrapperFunctionParameterNames, privateNameEnvironment);
     state.codeGenerationMode = codeGenerationMode;
-    JSGenOutcome outcome = generate(static_cast<BytecodeGeneratorContext&>(state), root.handle());
+    JSGenOutcome outcome = JSCSwift::generateBytecode(static_cast<BytecodeGeneratorContext&>(state), root.handle());
     ParserError result = outcome == JSGenOutcome::Generated ? ParserError(ParserError::ErrorNone) : ParserError(ParserError::OutOfMemory);
 
     if (Options::reportBytecodeCompileTimes()) [[unlikely]] {
@@ -1226,30 +1225,22 @@ static ParserError generateBytecode(VM& vm, ParsedRoot<Root>& root, const Source
 
 ParserError generateProgramBytecode(VM& vm, ParsedRoot<ProgramNode>& root, const SourceCode& source, UnlinkedProgramCodeBlock* codeBlock, OptionSet<CodeGenerationMode> codeGenerationMode, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment* privateNameEnvironment)
 {
-    return generateBytecode(vm, root, source, codeBlock, codeGenerationMode, parentScopeTDZVariables, nullptr, privateNameEnvironment, [](BytecodeGeneratorContext& context, ParsedRootHandle handle) {
-        return JSCSwift::generateProgramBytecode(context, handle);
-    });
+    return generateBytecode(vm, root, source, codeBlock, codeGenerationMode, parentScopeTDZVariables, nullptr, privateNameEnvironment);
 }
 
 ParserError generateEvalBytecode(VM& vm, ParsedRoot<EvalNode>& root, const SourceCode& source, UnlinkedEvalCodeBlock* codeBlock, OptionSet<CodeGenerationMode> codeGenerationMode, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment* privateNameEnvironment)
 {
-    return generateBytecode(vm, root, source, codeBlock, codeGenerationMode, parentScopeTDZVariables, nullptr, privateNameEnvironment, [](BytecodeGeneratorContext& context, ParsedRootHandle handle) {
-        return JSCSwift::generateEvalBytecode(context, handle);
-    });
+    return generateBytecode(vm, root, source, codeBlock, codeGenerationMode, parentScopeTDZVariables, nullptr, privateNameEnvironment);
 }
 
 ParserError generateModuleProgramBytecode(VM& vm, ParsedRoot<ModuleProgramNode>& root, const SourceCode& source, UnlinkedModuleProgramCodeBlock* codeBlock, OptionSet<CodeGenerationMode> codeGenerationMode, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment* privateNameEnvironment)
 {
-    return generateBytecode(vm, root, source, codeBlock, codeGenerationMode, parentScopeTDZVariables, nullptr, privateNameEnvironment, [](BytecodeGeneratorContext& context, ParsedRootHandle handle) {
-        return JSCSwift::generateModuleProgramBytecode(context, handle);
-    });
+    return generateBytecode(vm, root, source, codeBlock, codeGenerationMode, parentScopeTDZVariables, nullptr, privateNameEnvironment);
 }
 
 ParserError generateFunctionBytecode(VM& vm, ParsedRoot<FunctionNode>& root, const SourceCode& source, UnlinkedFunctionCodeBlock* codeBlock, OptionSet<CodeGenerationMode> codeGenerationMode, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment* privateNameEnvironment)
 {
-    return generateBytecode(vm, root, source, codeBlock, codeGenerationMode, parentScopeTDZVariables, generatorOrAsyncWrapperFunctionParameterNames, privateNameEnvironment, [](BytecodeGeneratorContext& context, ParsedRootHandle handle) {
-        return JSCSwift::generateFunctionBytecode(context, handle);
-    });
+    return generateBytecode(vm, root, source, codeBlock, codeGenerationMode, parentScopeTDZVariables, generatorOrAsyncWrapperFunctionParameterNames, privateNameEnvironment);
 }
 
 } // namespace JSC

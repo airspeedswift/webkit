@@ -30,32 +30,11 @@ internal import JSCSwiftBoundary
 
 // MARK: The generate entries
 
-// The four generate entries BytecodeGeneratorContext.cpp's generate*Bytecode call, with the state on their stack under
-// DeferGC; they map the outcome to a ParserError. This side moves the parse's arena into a generator
-// for the length of the call and hands it back.
-
+// The generate entry BytecodeGeneratorContext.cpp's generate*Bytecode call, with the state on their stack under
+// DeferGC; they map the outcome to a ParserError. The generator is constructed over the root, then generate(); the root
+// kind is the scope node's, and the init dispatches on it.
 @_expose(Cxx)
-func generateProgramBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ root: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
-    generateBytecode(in: &context, root)
-}
-
-@_expose(Cxx)
-func generateEvalBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ root: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
-    generateBytecode(in: &context, root)
-}
-
-@_expose(Cxx)
-func generateModuleProgramBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ root: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
-    generateBytecode(in: &context, root)
-}
-
-@_expose(Cxx)
-func generateFunctionBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ root: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
-    generateBytecode(in: &context, root)
-}
-
-// The generator constructed over the root, then generate(). The root kind is the scope node's, so the four entries share it; the init dispatches on it.
-private func generateBytecode(in context: inout GeneratorContext, _ handle: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
+func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
     let traits = context.codeBlockTraits()
     var codeGenerationMode = CodeGenerationMode()
     if traits.usesTypeProfiler {
