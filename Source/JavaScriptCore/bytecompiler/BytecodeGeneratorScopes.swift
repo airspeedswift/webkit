@@ -45,6 +45,13 @@ struct VariableEnvironmentEntryBits: OptionSet {
     var isImportedButNotNamespace: Bool { contains(.isImported) && !contains(.isImportedNamespace) }
 }
 
+extension JSC.BytecodeGeneratorContext {
+    // The traits of entry `index` of the last environment snapshot (environmentSnapshot).
+    fileprivate mutating func snapshotEnvironmentEntryBits(_ index: UInt32) -> VariableEnvironmentEntryBits {
+        VariableEnvironmentEntryBits(rawValue: snapshotBits(index))
+    }
+}
+
 // MARK: Identifier keys
 
 // The names whose keys the generator compares against on hot paths (a dot access tests for `length`, every variable
@@ -873,11 +880,12 @@ extension BytecodeGenerator {
         let stackEntry = lexicalScopeStack.removeLast()
         let symbolTable = stackEntry.symbolTable
         var hasCapturedVariables = false
-        for (identifier, bits) in environmentEntries(environment, in: &context) {
-            if bits.contains(.isCaptured) {
+        for index in snapshotEnvironment(environment, in: &context) {
+            if context.snapshotEnvironmentEntryBits(index).contains(.isCaptured) {
                 hasCapturedVariables = true
                 continue
             }
+            let identifier = context.snapshotName(index)
             let symbolTableEntry = context.symbolTableGet(symbolTable, identifier)
             assert(!symbolTableEntry.isNull())
             let offset = symbolTableEntry.varOffset()
@@ -893,6 +901,17 @@ extension BytecodeGenerator {
         }
 
         tdzStack.removeLast()
+    }
+
+    // Snapshots the environment for a walk by index, which reads context.snapshotName(i) and
+    // context.snapshotEnvironmentEntryBits(i), so that the walk copies only the names it uses and builds no array. The
+    // walk's body must take no other snapshot (an environment, a symbol table, private names or the private accessor
+    // order), which would replace this one. The order is the environment's own (WTF hash) order, as environmentEntries'.
+    private func snapshotEnvironment(
+        _ environment: VariableEnvironmentHandle,
+        in context: inout GeneratorContext
+    ) -> Range<UInt32> {
+        0..<context.environmentSnapshot(environment.index)
     }
 
     // The environment's entries in its own (WTF hash) order; the order does not reach the output.
@@ -1367,8 +1386,8 @@ extension BytecodeGenerator {
         }
 
         if options.validateBytecode {
-            for (_, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) {
-                precondition(bits.contains(.isVar))
+            for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
+                precondition(context.snapshotEnvironmentEntryBits(index).contains(.isVar))
             }
         }
         context.setVariableDeclarations(scopeNode.varDeclarations.index)
@@ -1762,11 +1781,13 @@ extension BytecodeGenerator {
             createVariable(ident, varKind(ident, &context), functionSymbolTable, in: &context)
             functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
         }
-        for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) {
+        for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
+            let bits = context.snapshotEnvironmentEntryBits(index)
             assert(!bits.contains(.isLet) && !bits.contains(.isConst))
             if !bits.contains(.isVar) { // This is either a parameter or callee.
                 continue
             }
+            let identifier = context.snapshotName(index)
             if shouldCreateArgumentsVariableInParameterScope && key(of: identifier, in: &context) == argumentsKey {
                 continue
             }
@@ -2122,8 +2143,9 @@ extension BytecodeGenerator {
         // true for every name once everything is captured (debug hooks or eval), the lexical names included.
         let everythingCaptured = context.environmentIsEverythingCaptured(scopeNode.varDeclarations.index)
         var capturedVariables = Set<IdentifierKey>()
-        for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) where bits.contains(.isCaptured) {
-            capturedVariables.insert(key(of: identifier, in: &context))
+        for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context)
+        where context.snapshotEnvironmentEntryBits(index).contains(.isCaptured) {
+            capturedVariables.insert(key(of: context.snapshotName(index), in: &context))
         }
         let lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> JSC.VarKind = {
             identifier,
@@ -2175,7 +2197,8 @@ extension BytecodeGenerator {
             createVariable(name(.MetaPrivateName, in: &context), .Scope, moduleEnvironmentSymbolTable, .verifyExisting, in: &context)
         }
 
-        for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) {
+        for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
+            let bits = context.snapshotEnvironmentEntryBits(index)
             assert(!bits.contains(.isLet) && !bits.contains(.isConst))
             if !bits.contains(.isVar) { // This is either a parameter or callee.
                 continue
@@ -2186,6 +2209,7 @@ extension BytecodeGenerator {
             if bits.isImportedButNotNamespace {
                 continue
             }
+            let identifier = context.snapshotName(index)
             let varKind = lookUpVarKind(identifier, bits, &context)
             createVariable(
                 identifier,
@@ -2396,11 +2420,12 @@ extension BytecodeGenerator {
             // value of that parameter. Note, though, that they will be distinct
             // bindings.
             // This is step 28 of section 9.2.12.
-            for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) {
-                if !bits.contains(.isVar) { // This is either a parameter or callee.
+            for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
+                if !context.snapshotEnvironmentEntryBits(index).contains(.isVar) { // This is either a parameter or callee.
                     continue
                 }
 
+                let identifier = context.snapshotName(index)
                 if parameterSet.contains(key(of: identifier, in: &context)) {
                     let variable = variable(identifier, in: &context)
                     let scope = emitResolveScope(nil, variable, in: &context)
