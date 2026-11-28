@@ -208,12 +208,6 @@ extension JPEGDecompressor {
         ]
     }
 
-    /// packsswb then paddb CENTERJSAMPLE on one lane: `value` saturated to int8, plus 128 as a byte.
-    @inline(always)
-    static func sample(_ value: Int16) -> UInt8 {
-        UInt8(truncatingIfNeeded: value < -128 ? -128 : value > 127 ? 127 : value) &+ 128
-    }
-
     /// The IDCT of one block of 64 `coefficients` with the multipliers `quant`, into the 8x8 samples of `plane`
     /// whose top left is at `destination`, rows `width` apart. The block is the 64 coefficients at `blockOffset` of
     /// `coefficients` and the multipliers the 64 at `quantOffset` of `quant`, so a caller holds one span for all the
@@ -230,15 +224,16 @@ extension JPEGDecompressor {
         // One check each for the 64 elements every row load below reads.
         precondition(blockOffset >= 0 && blockOffset <= coefficients.count - 64)
         precondition(quantOffset >= 0 && quantOffset <= quant.count - 64)
-        let blockBytes = blockOffset &* 2
-        let quantBytes = quantOffset &* 2
-        // Row k of the block as eight lanes, one per column, in one vector load.
-        func row(_ span: Span<Int16>, _ start: Int, _ k: Int) -> SIMD8<Int16> {
-            span.bytes.load(fromByteOffset: start &+ k &* 16, as: SIMD8<Int16>.self)
+        // Row k of the block as eight lanes, one per column, in one vector load from the 64 elements.
+        let coefficientBytes = coefficients.extracting(blockOffset..<(blockOffset &+ 64)).bytes
+        let quantBytes = quant.extracting(quantOffset..<(quantOffset &+ 64)).bytes
+        let raw = InlineArray<8, SIMD8<Int16>> {
+            coefficientBytes.load(fromByteOffset: $0 &* 16, as: SIMD8<Int16>.self)
         }
-        let raw = InlineArray<8, SIMD8<Int16>> { row(coefficients, blockBytes, $0) }
         // pmullw: the low 16 bits of each product.
-        let input = InlineArray<8, SIMD8<Int16>> { raw[$0] &* row(quant, quantBytes, $0) }
+        let input = InlineArray<8, SIMD8<Int16>> {
+            raw[$0] &* quantBytes.load(fromByteOffset: $0 &* 16, as: SIMD8<Int16>.self)
+        }
 
         // ---- Pass 1: process columns from input (lane = column).
         let acZero = (raw[1] | raw[2] | raw[3] | raw[4] | raw[5] | raw[6] | raw[7]) == SIMD8()
@@ -279,16 +274,13 @@ extension JPEGDecompressor {
         var bytes = plane.mutableBytes
         for r in 0..<8 {
             let v = out[r]
-            let samples = SIMD8(
-                sample(v[0]),
-                sample(v[1]),
-                sample(v[2]),
-                sample(v[3]),
-                sample(v[4]),
-                sample(v[5]),
-                sample(v[6]),
-                sample(v[7])
-            )
+            // packsswb then paddb CENTERJSAMPLE: saturate to int8 with selects, then add 128 as bytes.
+            let low = SIMD8<Int16>(repeating: -128)
+            let high = SIMD8<Int16>(repeating: 127)
+            var clamped = v
+            clamped.replace(with: low, where: v .< low)
+            clamped.replace(with: high, where: v .> high)
+            let samples = SIMD8<UInt8>(truncatingIfNeeded: clamped) &+ SIMD8(repeating: 128)
             bytes.storeBytes(of: samples, toByteOffset: destination + r * width, as: SIMD8<UInt8>.self)
         }
     }
