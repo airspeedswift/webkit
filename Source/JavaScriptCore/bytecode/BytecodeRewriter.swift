@@ -68,7 +68,7 @@ internal import JSCSwiftBoundary
 //  as you can see, the execution jumping into "B" does not execute [before] code.
 
 // A fragment's instructions, emitted by the generated emitters into a buffer of its own (the C++ fragment's writer):
-// metadata goes to the code block, as through withWriter. A fragment holds no jump to a label.
+// metadata goes to the code block, as the generator's own instructions' does. A fragment holds no jump to a label.
 struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
     typealias Label = Never
     typealias Context = JSC.BytecodeGeneratorContext

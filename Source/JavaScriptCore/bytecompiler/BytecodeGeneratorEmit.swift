@@ -724,11 +724,6 @@ extension BytecodeGenerator {
         return dst
     }
 
-    mutating func emitNewGenerator(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        OpNewGenerator.emit(into: &sink, context: &context, dst: dst.virtualRegister)
-        return dst
-    }
-
     mutating func emitNewAsyncFunctionGenerator(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         OpNewAsyncFunctionGenerator.emit(into: &sink, context: &context, dst: dst.virtualRegister)
         return dst
@@ -1441,12 +1436,6 @@ extension BytecodeGenerator {
     }
 
     @discardableResult
-    mutating func emitIsNumber(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        OpIsNumber.emit(into: &sink, context: &context, dst: dst.virtualRegister, operand: src.virtualRegister)
-        return dst
-    }
-
-    @discardableResult
     mutating func emitIsUndefinedOrNull(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         OpIsUndefinedOrNull.emit(into: &sink, context: &context, dst: dst.virtualRegister, operand: src.virtualRegister)
         return dst
@@ -2031,19 +2020,6 @@ extension BytecodeGenerator {
         return emitPutToScope(scope, variable, value: value, JSC.ThrowIfNotFound, .NotInitialization, in: &context)
     }
 
-    mutating func emitGetGlobalPrivate(_ dst: RegisterID?, property: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID {
-        let dst = tempDestination(dst, in: &context)
-        let variable = variable(property, in: &context)
-        if let local = variable.local {
-            return requireRegister(move(dst, local, in: &context))
-        }
-
-        let scope = newTemporary(in: &context)
-        scratch.registers.retainUse(scope)
-        defer { scratch.registers.releaseUse(scope) }
-        move(scope, requireRegister(emitResolveScope(scope, variable, in: &context)), in: &context)
-        return emitGetFromScope(dst, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
-    }
 }
 
 // MARK: Arrow function lexical environment
@@ -2754,36 +2730,6 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         emitCallVarargs(
             OpConstructVarargs.opcodeID,
-            dst,
-            function,
-            thisRegister: thisRegister,
-            arguments: arguments,
-            firstFreeRegister: firstFreeRegister,
-            firstVarArgOffset: firstVarArgOffset,
-            divot: divot,
-            divotStart: divotStart,
-            divotEnd: divotEnd,
-            debuggableCall,
-            in: &context
-        )
-    }
-
-    @discardableResult
-    private mutating func emitSuperConstructVarargs(
-        _ dst: RegisterID,
-        _ function: RegisterID,
-        thisRegister: RegisterID?,
-        arguments: RegisterID?,
-        firstFreeRegister: RegisterID,
-        firstVarArgOffset: Int32,
-        divot: JSC.JSTextPosition,
-        divotStart: JSC.JSTextPosition,
-        divotEnd: JSC.JSTextPosition,
-        _ debuggableCall: DebuggableCall,
-        in context: inout GeneratorContext
-    ) -> RegisterID {
-        emitCallVarargs(
-            OpSuperConstructVarargs.opcodeID,
             dst,
             function,
             thisRegister: thisRegister,

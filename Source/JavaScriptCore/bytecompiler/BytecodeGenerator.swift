@@ -468,7 +468,6 @@ enum ControlFlowScope {
         }
     }
 
-    var isLabelScope: Bool { if case .label = self { true } else { false } }
     var isFinallyScope: Bool { if case .finally = self { true } else { false } }
 }
 
@@ -517,8 +516,6 @@ struct ForInContext {
         self.baseVariable = baseVariable
         self.bodyBytecodeStartOffset = bodyBytecodeStartOffset
     }
-
-    mutating func invalidate() { isValid = false }
 
     mutating func addGetInst(_ instIndex: UInt32, propertyRegIndex: Int32) {
         getInsts.append(GetInst(instIndex: instIndex, propertyRegIndex: propertyRegIndex))
@@ -910,7 +907,6 @@ struct BytecodeGenerator: ~Copyable {
     var generatorRegister: RegisterID?
     var emptyValueRegister: RegisterID?
     var newTargetRegister: RegisterID?
-    var isDerivedConstuctor: RegisterID?
     var linkTimeConstantRegisters: [Int32: RegisterID] = [:]
     var arrowFunctionContextLexicalEnvironmentRegister: RegisterID?
     var promiseRegister: RegisterID?
@@ -1090,7 +1086,6 @@ struct BytecodeGenerator: ~Copyable {
         return newTargetRegister
     }
 
-    var generatorStateRegister: RegisterID { generatorArgument(.State) }
     var generatorValueRegister: RegisterID { generatorArgument(.Value) }
     var generatorResumeModeRegister: RegisterID { generatorArgument(.ResumeMode) }
     var generatorFrameRegister: RegisterID { generatorArgument(.Frame) }
@@ -1277,16 +1272,6 @@ struct BytecodeGenerator: ~Copyable {
 
     mutating func rewind(in context: inout GeneratorContext) {
         sink.rewind(context: &context)
-    }
-
-    mutating func withWriter(_ writer: JSC.JSGenWriter, in context: inout GeneratorContext, _ body: Body) {
-        let previousLastInstruction = sink.lastInstruction
-        context.swapWriter(writer)
-        disablePeepholeOptimization()
-        sink.lastInstruction.offset = sink.instructionPosition(in: &context)
-        body(&self, &context)
-        context.swapWriter(writer)
-        sink.lastInstruction = previousLastInstruction
     }
 
     // Emits over the instruction at `offset`, a wide `opcodeID` of `length` operands, and fills the rest of it with
@@ -1659,10 +1644,6 @@ struct BytecodeGenerator: ~Copyable {
         emitIsCellWithType(dst, src, JSC.JSWrapForValidIteratorType, in: &context)
     }
 
-    mutating func emitIsRegExpStringIterator(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        emitIsCellWithType(dst, src, JSC.JSRegExpStringIteratorType, in: &context)
-    }
-
     mutating func emitIsDerivedArray(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         emitIsCellWithType(dst, src, JSC.DerivedArrayType, in: &context)
     }
@@ -1724,17 +1705,6 @@ struct BytecodeGenerator: ~Copyable {
         lexicalScopeStack.isEmpty ? Self.outermostLexicalScopeIndex : Int32(lexicalScopeStack.count - 1)
     }
 
-    var currentUsingScope: UsingScope {
-        get {
-            guard let scope = usingScopeStack.last else { preconditionFailure("no using scope") }
-            return scope
-        }
-        set {
-            precondition(!usingScopeStack.isEmpty)
-            usingScopeStack[usingScopeStack.count - 1] = newValue
-        }
-    }
-
     mutating func invalidateLoadedPrivateNames() { scratch.loadedPrivateNames.removeAll(keepingCapacity: true) }
 
     // MARK: Strict mode and the super sampler
@@ -1746,12 +1716,6 @@ struct BytecodeGenerator: ~Copyable {
         return try body(&self)
     }
 
-    // SuperSamplerBytecodeScope
-    mutating func withSuperSampler(in context: inout GeneratorContext, _ body: Body) {
-        emitSuperSamplerBegin(in: &context)
-        body(&self, &context)
-        emitSuperSamplerEnd(in: &context)
-    }
 }
 
 // JSTextPosition's `explicit operator bool` and its defaulted `==` do not import; the position is its offset.

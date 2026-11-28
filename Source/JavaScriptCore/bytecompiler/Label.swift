@@ -232,11 +232,6 @@ struct LabelPool: ~Copyable {
         return .offset(0)
     }
 
-    mutating func bindPlaced(_ label: Label) -> BoundLabel<Label> {
-        assert(!isForward(label))
-        return bind(label, from: 0)
-    }
-
     private mutating func appendJump(to slot: Int, _ instructionOffset: Int) {
         let jump = Int32(jumps.count)
         jumps.append(Jump(instructionOffset: instructionOffset, next: -1))

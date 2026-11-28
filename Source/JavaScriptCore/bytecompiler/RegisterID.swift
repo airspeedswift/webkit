@@ -118,7 +118,6 @@ struct RegisterPool: ~Copyable {
 
     var retainedBytes: Int { (locals.capacity + arguments.capacity + constants.capacity) * MemoryLayout<Entry>.stride }
     var argumentCount: Int { arguments.count }
-    var constantCount: Int { constants.count }
 
     // A temporary is marked as it is appended, so making one reads no slot back.
     mutating func newLocal(isTemporary: Bool = false) -> RegisterID {

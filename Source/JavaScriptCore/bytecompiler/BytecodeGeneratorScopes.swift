@@ -40,7 +40,6 @@ struct VariableEnvironmentEntryBits: OptionSet {
     static let isImported = Self(rawValue: 1 << 5)
     static let isImportedNamespace = Self(rawValue: 1 << 6)
     static let isFunction = Self(rawValue: 1 << 7)
-    static let isParameter = Self(rawValue: 1 << 8)
     static let isSloppyModeHoistedFunction = Self(rawValue: 1 << 9)
 
     var isImportedButNotNamespace: Bool { contains(.isImported) && !contains(.isImportedNamespace) }
@@ -134,12 +133,6 @@ extension BytecodeGenerator {
     // The well-known names the scope code compares against (propertyNames() and its builtinNames()).
     func name(_ name: JSC.JSGenName, in context: inout GeneratorContext) -> JSC.Identifier {
         context.wellKnownName(name)
-    }
-
-    mutating func isArgumentNumber(_ identifier: JSC.Identifier, _ argumentNumber: Int32, in context: inout GeneratorContext) -> Bool {
-        guard let registerID = variable(identifier, in: &context).local else { return false }
-        // CallFrame::argumentOffset(n) is the offset of argument n + 1 counting `this`.
-        return registerID.virtualRegister.offset() == JSC.virtualRegisterForArgumentIncludingThis(argumentNumber + 1, 0).offset()
     }
 
     mutating func variable(
