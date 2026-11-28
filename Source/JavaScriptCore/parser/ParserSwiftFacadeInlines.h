@@ -55,7 +55,7 @@
 // The shape is LiteralParserSwiftTypes.h's JSONParseSink: no data members, not copyable, a move constructor that crashes
 // (Swift relocates a noncopyable C++ object only through it), and a user-provided destructor so that Swift passes it by
 // address. Its members reach the JSParseState through state(), a static_cast that holds because every JSParseFacade is
-// a JSParseState. Every member is non-const, and none names VM or ParserArena, which Swift does not import. The members
+// a JSParseState. Every member is non-const, and none names VM or ParserArena, which the Swift module does not import. The members
 // on a hot path are ALWAYS_INLINE so that the importer compiles them into the Swift; the forwarders without it (the
 // scope-merging and cache members, for one) are ordinary calls into the JSParseState's own members.
 

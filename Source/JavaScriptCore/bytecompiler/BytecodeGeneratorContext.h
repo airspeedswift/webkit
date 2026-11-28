@@ -103,7 +103,8 @@ struct BytecodeOffsetRemap {
 // SymbolTable::ScopeType: SymbolTable is a cell class, which stays out of the Swift module (the .cpp checks the values).
 enum class JSGenScopeType : uint8_t { VarScope, GlobalLexicalScope, LexicalScope, CatchScope, CatchScopeWithSimpleParameter, FunctionNameScope };
 
-// The cell-class constants the codegen needs (H6), so that Swift does not import the cell classes.
+// The cell-class constants the codegen needs.
+// FIXME: Use the cell classes' own constants when Swift imports JSC's cell classes, which it drops (not copyable or movable).
 enum class JSGenInternalField : uint8_t {
     GeneratorState, GeneratorNext, GeneratorThis, GeneratorFrame,
     IteratorHelperGenerator, IteratorHelperUnderlyingIterator,
@@ -124,7 +125,8 @@ enum class JSGenAsyncGeneratorSuspendReason : int32_t { Await, Yield, YieldNoAwa
 // The JSGenerator states the generator stores (JSGenerator::State).
 enum class JSGenGeneratorState : int32_t { Init = 0, Executing = -2 };
 
-// What a constant register's string is, for the generator's peepholes: JSString does not import.
+// What a constant register's string is, for the generator's peepholes.
+// FIXME: Read the JSString when Swift imports it, which it drops (a cell, not copyable or movable).
 enum class JSGenConstantString : uint8_t { NotString, Empty, U, Undefined, Boolean, Number, String, Symbol, BigInt, Object, Function, Other };
 
 // The VM's property names the generator compares or loads.
@@ -425,7 +427,7 @@ private:
     uint32_t identifierKey(StringImpl*);
 
 public:
-    // The state, for the inline members and free functions; Swift cannot import its type, so does not see it.
+    // The state, for the inline members and free functions; its class is defined in the .cpp, out of Swift's sight.
     class BytecodeGeneratorContextState& state();
 };
 

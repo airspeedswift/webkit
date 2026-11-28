@@ -222,7 +222,8 @@ struct CodeGenerationMode: OptionSet {
 
 // MARK: CallArguments
 
-// CallFrame::headerSizeInRegisters; CallFrame.h's frame class does not import.
+// CallFrame::headerSizeInRegisters.
+// FIXME: Read CallFrame::headerSizeInRegisters when the Swift module imports CallFrame.
 let callFrameHeaderSizeInRegisters = JSC.CallFrameSlot.argumentCountIncludingThis.rawValue + 1
 
 // The registers of a call frame being built: `this` first, then the arguments, in a fresh descending range. It holds
@@ -298,7 +299,8 @@ struct CallArguments: ~Copyable {
 
 // MARK: Class element definitions
 
-// UnlinkedFunctionExecutable::ClassElementDefinition, which does not import (the executable is a cell); the context's
+// FIXME: Use UnlinkedFunctionExecutable::ClassElementDefinition when Swift imports the executable, a cell it drops.
+// UnlinkedFunctionExecutable::ClassElementDefinition's fields; the context's
 // class-field-initializer member takes these and builds the executable's.
 struct ClassElementDefinition {
     enum Kind: UInt8 {
