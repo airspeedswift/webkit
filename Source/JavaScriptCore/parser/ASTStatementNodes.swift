@@ -268,6 +268,21 @@ struct StatementListBuffers: ~Copyable {
     var objectPatternElements = ASTNodeBuffer<ObjectPatternElementID, ObjectPatternElement>()
 
     init() {}
+
+    mutating func removeAll() {
+        caseClauses.removeAll()
+        functionStacks.removeAll(keepingCapacity: true)
+        parameters.removeAll()
+        parameterTable.removeAll(keepingCapacity: true)
+        arrayPatternElements.removeAll()
+        objectPatternElements.removeAll()
+    }
+
+    var reservedBytes: Int {
+        caseClauses.reservedBytes + functionStacks.capacity * MemoryLayout<FunctionMetadataHandle>.stride
+            + parameters.reservedBytes + parameterTable.capacity * MemoryLayout<(PatternID, ExprID?)>.stride
+            + arrayPatternElements.reservedBytes + objectPatternElements.reservedBytes
+    }
 }
 
 extension ASTArena {

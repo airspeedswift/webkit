@@ -77,12 +77,15 @@ struct ParsedRootSwift: ~Copyable, Sendable {
 private struct ParsedRootSlots: ~Copyable {
     var roots = UniqueArray<ParsedRootSwift?>()
     var freeIndices: [UInt32] = []
+    /// Released parses' arenas, emptied, that the next parses take instead of allocating their buffers.
+    var spareArenas = UniqueArray<ASTArena>()
 
     /// Room for the roots a process usually holds at once, so that the first parses do not grow the table one by one.
     init() {
         roots.reserveCapacity(64)
         freeIndices.reserveCapacity(64)
         roots.append(nil)
+        spareArenas.reserveCapacity(ParsedRootSwift.maximumSpareArenaCount)
     }
 }
 
@@ -142,7 +145,51 @@ extension ParsedRootSwift {
             table.freeIndices.append(index)
             return root
         }
-        precondition(root != nil, "a parsed root is released once, and not while it is read")
+        guard let root else {
+            preconditionFailure("a parsed root is released once, and not while it is read")
+        }
+        recycle(root.arena)
+    }
+
+    // MARK: Spare arenas
+
+    // The C++ ParserArena allocates one pool per parse and frees it with the tree; a Swift arena allocates a buffer per
+    // node family it uses, so a run of small parses (a function compiled at its first call, a failing eval) would pay
+    // a dozen allocations and frees each. The table keeps a few released arenas, emptied, for the next parses.
+
+    /// How many released arenas the table keeps, and the largest it keeps: what stays allocated between parses is at
+    /// most twice this size, and `jscReleaseSpareParseArenas` frees it.
+    static let maximumSpareArenaCount = 2
+    static let maximumSpareArenaBytes = 1 << 20
+
+    /// An arena for a parse of `sourceLength` characters: a released one, emptied, when the table holds one.
+    static func reserveArena(sourceLength: Int) -> ASTArena {
+        let spare = liveRoots.withLock { $0.spareArenas.isEmpty ? nil : $0.spareArenas.removeLast() }
+        guard var arena = spare else {
+            return ASTArena(sourceLength: sourceLength)
+        }
+        arena.removeAll(sourceLength: sourceLength)
+        return arena
+    }
+
+    /// Keeps a parse's arena for a later parse, or frees it, after the table's lock is given up, when the table
+    /// holds enough or the arena is larger than it keeps.
+    static func recycle(_ arena: consuming ASTArena) {
+        guard arena.reservedBytes <= maximumSpareArenaBytes else {
+            return
+        }
+        var slot = Optional(arena)
+        liveRoots.withLock { table in
+            if table.spareArenas.count < maximumSpareArenaCount, let arena = slot.take() {
+                table.spareArenas.append(arena)
+            }
+        }
+    }
+
+    /// Frees the kept arenas (`jscReleaseSpareParseArenas`, ParserEntry.swift).
+    static func releaseSpareArenas() {
+        var spares = liveRoots.withLock { exchange(&$0.spareArenas, with: UniqueArray()) }
+        spares.removeAll()
     }
 }
 

@@ -131,7 +131,12 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     /// The operator stacks are as deep as an expression nests, so a small fixed capacity holds most parses without
     /// growing.
     init(sourceLength: Int) {
-        arena = ASTArena(sourceLength: sourceLength)
+        arena = ParsedRootSwift.reserveArena(sourceLength: sourceLength)
+    }
+
+    /// The end of a failed parse: the arena goes back to the table's spares.
+    consuming func recycleArena() {
+        ParsedRootSwift.recycle(arena)
     }
 }
 

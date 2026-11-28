@@ -183,13 +183,22 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
     private var nodes = UniqueArray<Node>()
     /// What the first node reserves, so a family the parse makes many of does not grow by doubling from one node; a
     /// family the parse never makes allocates nothing.
-    private let initialCapacity: Int
+    private var initialCapacity: Int
 
     init(initialCapacity: Int = 0) {
         self.initialCapacity = initialCapacity
     }
 
     var count: Int { nodes.count }
+
+    /// The bytes the buffer holds room for, which a reused arena keeps.
+    var reservedBytes: Int { nodes.capacity * MemoryLayout<Node>.stride }
+
+    /// Empties the buffer for another parse, keeping its room: the nodes hold no reference, so nothing is visited.
+    mutating func removeAll(initialCapacity: Int = 0) {
+        nodes.removeAll()
+        self.initialCapacity = initialCapacity
+    }
 
     /// Inlined into the creator that makes the node, so the node is written into its slot rather than built on the
     /// stack and copied by a call; only growing is a call.
@@ -246,17 +255,39 @@ struct ASTArena: ~Copyable {
     ///
     /// The room is address space: a large allocation's pages are touched only as nodes are written into them.
     init(sourceLength: Int = 0) {
+        expressions = ASTNodeBuffer()
+        statements = ASTNodeBuffer()
+        patterns = ASTNodeBuffer()
+        sourceElements = ASTNodeBuffer()
+        classElements = ASTNodeBuffer()
+        moduleItems = ASTNodeBuffer()
+        elements = ASTNodeBuffer()
+        expressionLists = ASTNodeBuffer()
+        removeAll(sourceLength: sourceLength)
+    }
+
+    /// Empties a released parse's arena for a parse of `sourceLength` characters, keeping the room its buffers hold
+    /// (`ParsedRootSwift.reserveArena`): a family whose room the estimate exceeds grows to the estimate at its next node.
+    mutating func removeAll(sourceLength: Int) {
         func capacity(charactersPerNode: Int, minimum: Int) -> Int {
             max(sourceLength / charactersPerNode, minimum)
         }
-        expressions = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 3, minimum: 16))
-        statements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 24, minimum: 8))
-        patterns = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
-        sourceElements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 40, minimum: 4))
-        classElements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
-        moduleItems = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
-        elements = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
-        expressionLists = ASTNodeBuffer(initialCapacity: capacity(charactersPerNode: 32, minimum: 4))
+        expressions.removeAll(initialCapacity: capacity(charactersPerNode: 3, minimum: 16))
+        statements.removeAll(initialCapacity: capacity(charactersPerNode: 24, minimum: 8))
+        patterns.removeAll(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
+        sourceElements.removeAll(initialCapacity: capacity(charactersPerNode: 40, minimum: 4))
+        classElements.removeAll(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
+        moduleItems.removeAll(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
+        elements.removeAll(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
+        expressionLists.removeAll(initialCapacity: capacity(charactersPerNode: 32, minimum: 4))
+        statementLists.removeAll()
+    }
+
+    /// The bytes the arena's buffers hold room for.
+    var reservedBytes: Int {
+        expressions.reservedBytes + statements.reservedBytes + patterns.reservedBytes + sourceElements.reservedBytes
+            + classElements.reservedBytes + moduleItems.reservedBytes + elements.reservedBytes
+            + expressionLists.reservedBytes + statementLists.reservedBytes
     }
 
     // MARK: Expressions
