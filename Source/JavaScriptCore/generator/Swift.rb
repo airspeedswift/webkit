@@ -271,6 +271,15 @@ enum OpcodeID: UInt8 {
 #{opcodes.map.with_index { |opcode, index| opcode.swift_case(index) }.join("\n")}
 }
 
+extension OpcodeID {
+    // Bytecodes.h's opcodeLengths: an instruction's operands, its metadata ID included.
+    var length: Int {
+        switch self {
+#{opcodes.map { |opcode| "        case .#{Swift::case_name(opcode)}: #{opcode.length}" }.join("\n")}
+        }
+    }
+}
+
 #{opcodes.map(&:swift_struct).join("\n\n")}
 EOF
         end

@@ -79,6 +79,7 @@ struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
     func instructionPosition(in context: inout Context) -> Int { bytes.count }
 
     mutating func appendInstruction(_ instruction: Span<UInt8>, to context: inout Context) {
+        precondition(instruction.isOneInstruction)
         for index in instruction.indices {
             bytes.append(instruction[index])
         }

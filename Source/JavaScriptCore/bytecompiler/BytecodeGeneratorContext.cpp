@@ -924,7 +924,9 @@ unsigned BytecodeGeneratorContext::instructionLength(unsigned offset)
     auto& writer = state().writer();
     RELEASE_ASSERT(offset < writer.size());
     auto instruction = writer.at(offset);
-    // Swift can append raw bytes (bytecodeGeneratorAppend), and size() indexes the length table with the opcode.
+    // Swift can patch raw bytes (bytecodeGeneratorPatch): a wide prefix's opcode is the byte after it, and size()
+    // indexes the length table with the opcode.
+    RELEASE_ASSERT(offset + 1 < writer.size() || !(instruction->isWide16() || instruction->isWide32()));
     RELEASE_ASSERT(instruction->opcodeID() < NUMBER_OF_BYTECODE_IDS);
     return instruction->size();
 }

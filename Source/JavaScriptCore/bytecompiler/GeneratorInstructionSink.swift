@@ -263,6 +263,7 @@ extension GeneratorInstructionSink: BytecodeInstructionSink {
     }
 
     mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context) {
+        precondition(bytes.isOneInstruction)
         JSC.bytecodeGeneratorAppend(&context, bytes)
     }
 
@@ -317,6 +318,7 @@ extension OverwritingInstructionSink: BytecodeInstructionSink {
     }
 
     mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context) {
+        precondition(bytes.isOneInstruction)
         base.patchInstruction(at: cursor, bytes, in: &context)
         cursor += bytes.count
     }

@@ -49,6 +49,20 @@ enum OpcodeSize: Int {
     }
 }
 
+extension Span where Element == UInt8 {
+    // Whether the bytes are exactly one instruction of a bytecode opcode, as the C++ reads one back (Instruction.h's
+    // opcodeID() and size()): what a sink checks before it stores an instruction, since appendInstruction takes bytes.
+    // On the emitters' constant encodings it folds away; the span's reads check that a prefix is not the last byte.
+    @inline(always)
+    var isOneInstruction: Bool {
+        let size = OpcodeSize(ofInstructionStartingWith: self[0])
+        guard let opcodeID = OpcodeID(rawValue: self[size.firstOperandOffset - 1]) else {
+            return false
+        }
+        return count == size.firstOperandOffset + opcodeID.length * size.rawValue
+    }
+}
+
 // Where the emitters write. The bytes live in the sink's context, which every requirement takes `inout`: for the
 // generator, the C++ BytecodeGeneratorContext on the entry's stack, which Swift cannot store (no stored `inout`), so
 // the generator passes it to each call beside its sink, which holds the Swift state (labels, the last instruction).
