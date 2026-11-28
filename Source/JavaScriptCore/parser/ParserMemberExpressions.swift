@@ -80,7 +80,7 @@ extension Parser {
 
     // MARK: Member expression
 
-    mutating func parseMemberExpression<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseMemberExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
         var base = B.Expression.null
         let expressionStart = tokenStartPosition
         let location = tokenLocation
@@ -353,7 +353,7 @@ extension Parser {
                         let expressionEnd = lastTokenEndPosition
                         // Only the AST builder tracks the depth.
                         var hasCallOrApplyDepthScope = false
-                        if B.createsAST, let node = base.parseNode, facade.isCallOrApplyDotAccessor(node) {
+                        if B.createsAST, context.isCallOrApplyDotAccessor(&facade, base) {
                             pushCallOrApplyDepthScope()
                             hasCallOrApplyDepthScope = true
                         }
@@ -513,7 +513,7 @@ extension Parser {
 
     // MARK: Arrow function
 
-    mutating func parseArrowFunctionExpression<B: TreeBuilder>(
+    mutating func parseArrowFunctionExpression<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ isAsync: Bool,
         _ location: JSC.JSTokenLocation,
@@ -560,7 +560,7 @@ extension Parser {
     // The failure arms of the inlined unary production below are out-of-line helpers that build their own literals: a
     // literal built in the inlined body is hoisted by LICM and spilled in parseBinaryExpression's loop (rdar://193663779).
     @inline(never)
-    private mutating func failMetaPropertyAfterPrefix<B: TreeBuilder>(
+    private mutating func failMetaPropertyAfterPrefix<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ expr: B.Expression,
         _ facade: inout JSC.JSParseFacade
@@ -569,7 +569,7 @@ extension Parser {
     }
 
     @inline(never)
-    private mutating func failMetaPropertyBeforePostfix<B: TreeBuilder>(
+    private mutating func failMetaPropertyBeforePostfix<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ expr: B.Expression,
         _ facade: inout JSC.JSParseFacade
@@ -640,13 +640,16 @@ extension Parser {
 
     /// parseUnaryExpression out of line, for parseAwaitExpression; parseBinaryExpression holds the inlined copy.
     @inline(never)
-    mutating func parseUnaryExpressionOutOfLine<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseUnaryExpressionOutOfLine<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.Expression {
         parseUnaryExpression(&context, &facade)
     }
 
     /// Inlined into parseBinaryExpression, so each nesting level costs two frames.
     @inline(always)
-    mutating func parseUnaryExpression<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseUnaryExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
         let savedUnaryToken = context.enterUnaryExpression()
         defer { context.leaveUnaryExpression(savedUnaryToken) }
         let savedAllowsIn = allowsIn

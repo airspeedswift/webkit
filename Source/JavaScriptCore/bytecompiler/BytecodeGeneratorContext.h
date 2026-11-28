@@ -1,0 +1,524 @@
+/*
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+ * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+ * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#pragma once
+
+#include "BytecodeIntrinsicRegistry.h"
+#include "DefinePropertyAttributes.h"
+#include "HandlerInfo.h"
+#include "InstructionStream.h"
+#include "ParsedRoot.h"
+#include "ParserSwiftTypes.h"
+#include "Strong.h"
+#include "SymbolTable.h"
+#include "TemplateObjectDescriptor.h"
+#include "UnlinkedCodeBlockGenerator.h"
+#include "UnlinkedMetadataTable.h"
+#include "VariableEnvironment.h"
+#include <wtf/FastBitVector.h>
+#include <wtf/StdLibExtras.h>
+#include <wtf/TriState.h>
+#include <wtf/text/WTFString.h>
+
+namespace JSC {
+
+class JSTemplateObjectDescriptor;
+class UnlinkedEvalCodeBlock;
+class UnlinkedFunctionCodeBlock;
+class UnlinkedModuleProgramCodeBlock;
+class UnlinkedProgramCodeBlock;
+
+// The generate entries: each builds a BytecodeGeneratorContextState on its stack, under DeferGC, and passes it inout
+// to the Swift generator with the root's handle. They replace BytecodeGenerator::generate<Node, UnlinkedCodeBlock>.
+ParserError generateProgramBytecode(VM&, ParsedRoot<ProgramNode>&, const SourceCode&, UnlinkedProgramCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment*);
+ParserError generateEvalBytecode(VM&, ParsedRoot<EvalNode>&, const SourceCode&, UnlinkedEvalCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment*);
+ParserError generateModuleProgramBytecode(VM&, ParsedRoot<ModuleProgramNode>&, const SourceCode&, UnlinkedModuleProgramCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const PrivateNameEnvironment*);
+ParserError generateFunctionBytecode(VM&, ParsedRoot<FunctionNode>&, const SourceCode&, UnlinkedFunctionCodeBlock*, OptionSet<CodeGenerationMode>, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment*);
+
+class BytecodeGeneratorContext;
+
+// A JavaScript value the generator loads as a constant or folds. Only the context's members make one, so Swift cannot
+// write a cell-shaped bit pattern that a member would then dereference or store where the GC scans. Swift reads the
+// bits (a map key) and copies a value it was given.
+class JSGenValue {
+public:
+    EncodedJSValue bits() const { return m_bits; }
+    bool isEmpty() const { return !m_bits; }
+
+private:
+    friend class BytecodeGeneratorContext;
+    explicit JSGenValue(EncodedJSValue bits)
+        : m_bits(bits)
+    {
+    }
+    explicit JSGenValue(JSValue value)
+        : m_bits(JSValue::encode(value))
+    {
+    }
+    JSValue value() const { return JSValue::decode(m_bits); }
+
+    EncodedJSValue m_bits;
+};
+static_assert(std::is_trivially_copyable_v<JSGenValue> && sizeof(JSGenValue) == sizeof(EncodedJSValue));
+
+// Handles into the context's tables. Index 0 of each is null.
+#define JSC_BYTECODE_GENERATOR_HANDLE(name) struct name { uint32_t index { 0 }; };
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenSymbolTable)
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenTDZLink)
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenPrivateNames)
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenFunctionExecutable)
+JSC_BYTECODE_GENERATOR_HANDLE(JSGenTemplateObject)
+#undef JSC_BYTECODE_GENERATOR_HANDLE
+
+// One step of an offset remap the Swift rewriter computes (BytecodeRewriter's insertions, cumulated): an original offset
+// x maps to x + deltaAt when x == offset, and to x + deltaPast when x lies after offset and before the next step.
+struct BytecodeOffsetRemap {
+    unsigned offset;
+    int deltaAt;
+    int deltaPast;
+};
+
+// SymbolTable::ScopeType: SymbolTable is a cell class, which stays out of the Swift module (the .cpp checks the values).
+enum class JSGenScopeType : uint8_t { VarScope, GlobalLexicalScope, LexicalScope, CatchScope, CatchScopeWithSimpleParameter, FunctionNameScope };
+
+// The cell-class constants the codegen needs.
+// FIXME: Use the cell classes' own constants when Swift imports JSC's cell classes, which it drops (not copyable or movable).
+enum class JSGenInternalField : uint8_t {
+    GeneratorState, GeneratorNext, GeneratorThis, GeneratorFrame,
+    IteratorHelperGenerator, IteratorHelperUnderlyingIterator,
+    ArrayIteratorIndex, ArrayIteratorIteratedObject, ArrayIteratorKind,
+    ProxyTarget, ProxyHandler,
+    WrapForValidIteratorIteratedIterator, WrapForValidIteratorIteratedNextMethod,
+    DisposableStackState, DisposableStackCapability, AsyncDisposableStackState, AsyncDisposableStackCapability,
+    AsyncFunctionGeneratorContext, ModuleRecordFrame,
+    AsyncGeneratorNext, AsyncGeneratorThis,
+    ModuleRecordState,
+};
+
+// JSGenerator's argument registers and resume modes, and JSAsyncGenerator's suspend reasons, which the Swift generator emits as numbers; JSGenerator.h, a cell's
+// header, stays out of the Swift module (the .cpp checks the values).
+enum class JSGenGeneratorArgument : int32_t { ThisValue, Generator, State, Value, ResumeMode, Frame };
+enum class JSGenGeneratorResumeMode : int32_t { NormalMode, ReturnMode, ThrowMode };
+enum class JSGenAsyncGeneratorSuspendReason : int32_t { Await, Yield, YieldNoAwait };
+// The JSGenerator states the generator stores (JSGenerator::State).
+enum class JSGenGeneratorState : int32_t { Init = 0, Executing = -2 };
+
+// What a constant register's string is, for the generator's peepholes.
+// FIXME: Read the JSString when Swift imports it, which it drops (a cell, not copyable or movable).
+enum class JSGenConstantString : uint8_t { NotString, Empty, U, Undefined, Boolean, Number, String, Symbol, BigInt, Object, Function, Other };
+
+// The VM's property names the generator compares or loads.
+enum class JSGenCommonIdentifier : uint8_t {
+    Length, InstanceFieldInitializerPrivateName, PrivateBrandPrivateName, PrivateClassBrandPrivateName,
+    Object, ObjectPrivateName, Array, ArrayPrivateName, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
+    Name, Arguments,
+    EmptyIdentifier, IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword, ThrowKeyword, Next, Done, Value,
+    Eval, HomeObjectPrivateName, GetPrivateName, SetPrivateName, CallPublicName, AssertPrivateName,
+    UnderscoreProto, HasOwnProperty, Construct, ApplyPublicName, Prototype, Constructor,
+};
+
+// The names the scope code compares against or declares (propertyNames() and its builtinNames()).
+enum class JSGenName : uint8_t {
+    Arguments, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
+    PrivateClassBrandPrivateName, PrivateBrandPrivateName, StarNamespacePrivateName, MetaPrivateName,
+};
+
+// What the generator reads of a FunctionMetadataNode, which stays in C++.
+struct JSGenFunctionMetadataTraits {
+    SourceParseMode parseMode;
+    ConstructorKind constructorKind;
+    PrivateBrandRequirement privateBrandRequirement;
+    bool isConstructorAndNeedsClassFieldInitializer;
+    bool isSloppyModeHoistedFunction;
+};
+
+// What a generate entry reads of the code block it fills, and of how to generate it (the code generation modes by name:
+// the Swift set's bits are its own).
+struct JSGenCodeBlockTraits {
+    CodeType codeType;
+    bool isConstructor;
+    bool isArrowFunction;
+    bool isClassContext;
+    PrivateBrandRequirement privateBrandRequirement;
+    ConstructorKind constructorKind;
+    SuperBinding superBinding;
+    JSParserScriptMode scriptMode;
+    NeedsClassFieldInitializer needsClassFieldInitializer;
+    SourceParseMode parseMode;
+    EvalContextType evalContextType;
+    bool isBuiltinFunction;
+    bool isBuiltinDefaultClassConstructor;
+    bool isArrowFunctionContext;
+    DerivedContextType derivedContextType;
+    bool usesTypeProfiler;
+    bool usesControlFlowProfiler;
+    bool usesDebugger;
+};
+
+// How the Swift generator ended (BytecodeGenerator::generate's returns); the entry maps it to a ParserError.
+enum class JSGenOutcome : uint8_t { Generated, OutOfMemory };
+
+// The Options the generator reads, read once per generate entry.
+struct JSGenOptions {
+    unsigned switchJumpTableAmountThreshold;
+    bool dumpBytecodesBeforeGeneratorification;
+    bool alwaysUseShadowChicken;
+    bool validateBytecode;
+    bool useTailCalls;
+    bool optimizeRecursiveTailCalls;
+    bool useImportText;
+    bool useCSSModuleScripts;
+};
+
+// The generator context, as the Swift generator sees it: no data, members only (knowledge/cxx-state-from-swift.md,
+// "The empty-base facade"). The state is BytecodeGeneratorContextState, on a generate entry's stack; each member casts
+// to it, checks its arguments against it, and reaches the VM, the code-block generator, the writer and the handle tables.
+// No member runs script or calls back into Swift.
+class __attribute__((swift_attr("~Sendable"))) BytecodeGeneratorContext {
+public:
+    BytecodeGeneratorContext(const BytecodeGeneratorContext&) = delete;
+    BytecodeGeneratorContext& operator=(const BytecodeGeneratorContext&) = delete;
+    [[noreturn]] BytecodeGeneratorContext(BytecodeGeneratorContext&&);
+    ~BytecodeGeneratorContext();
+
+    // The instruction stream (G3). append and patch are the free functions below, which Swift calls with a Span.
+    ALWAYS_INLINE unsigned position();
+    ALWAYS_INLINE uint8_t instructionByte(unsigned offset);
+    unsigned addMetadata(OpcodeID);
+    void setHasCheckpoints();
+    void rewind(unsigned offset);
+    void addOutOfLineJumpTarget(unsigned instructionOffset, int target);
+    // Writes the code block's instructions; false if they do not fit its limits.
+    bool finalizeCodeBlock();
+
+    // The code block (G4 and what UnlinkedCodeBlockGenerator's members Swift cannot reach take).
+    unsigned numCalleeLocals();
+    void setNumCalleeLocals(unsigned);
+    unsigned numVars();
+    void setNumVars(unsigned);
+    unsigned addValueProfile();
+    unsigned addUnaryArithProfile();
+    unsigned addBinaryArithProfile();
+    unsigned addIdentifier(const Identifier&);
+    void setNumParameters(unsigned);
+    // The values the generator loads as constants (JSGenValue: JSValue does not import as a safe type).
+    static JSGenValue encodedNumber(int32_t);
+    static JSGenValue encodedNumber(uint32_t);
+    static JSGenValue encodedNumber(double);
+    static JSGenValue encodedNull();
+    static JSGenValue encodedUndefined();
+    static JSGenValue encodedEmpty();
+    static JSGenValue encodedBoolean(bool);
+    static JSGenValue encodedAsDoubleIfInt32(JSGenValue);
+    static bool encodedIsBoolean(JSGenValue);
+    static bool encodedIsInt32(JSGenValue);
+    static int32_t encodedAsInt32(JSGenValue);
+    // ASSERT_ENABLED, which FunctionCallResolveNode's @assert elision tests.
+    static bool assertEnabled() { return ASSERT_ENABLED; }
+    // FIXME: (rdar://186743273) Swift drops a static constexpr data member with no note; read these members directly when it imports them.
+    static unsigned privateBrandOffset() { return PrivateNameEntry::privateBrandOffset; }
+    static unsigned privateClassBrandOffset() { return PrivateNameEntry::privateClassBrandOffset; }
+    unsigned addConstant(JSGenValue, SourceCodeRepresentation);
+    unsigned addLinkTimeConstant(LinkTimeConstant);
+    JSGenValue makeString(const Identifier&);
+    JSGenValue makeOwnedString(const Identifier&);
+    JSGenValue makeBigInt(const Identifier&, uint8_t radix, bool sign);
+    unsigned addSymbolTableConstant(JSGenSymbolTable);
+    void addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset);
+    void addTypeProfilerExpressionInfo(unsigned instructionOffset, unsigned startDivot, unsigned endDivot);
+    void addOpProfileControlFlowBytecodeOffset(unsigned offset);
+    void addExceptionHandler(const UnlinkedHandlerInfo&);
+    unsigned addFunctionDecl(JSGenFunctionExecutable);
+    unsigned addFunctionExpr(JSGenFunctionExecutable);
+    void setHasTailCalls();
+    void bitVectorListAppend(bool);
+    unsigned takeBitVectorListAsBitVector();
+    // A constant's value, read back by the peephole and the folds; and the cell reads on a value (H3).
+    JSGenValue constantValue(VirtualRegister);
+    TriState pureToBoolean(JSGenValue);
+    JSGenConstantString constantStringKind(VirtualRegister);
+    Identifier commonIdentifier(JSGenCommonIdentifier);
+    Identifier readonlyPropertyWriteErrorMessage();
+    std::optional<Identifier> destructuringErrorMessage(const Identifier& propertyName);
+    bool isAtomString(JSGenValue);
+    IndexingType leastUpperBoundOfIndexingTypeAndValue(IndexingType, JSGenValue);
+    // Lists built one entry at a time, then taken whole: identifier sets, eval variables, hoisting candidates (G4).
+    void identifierListAppend(const Identifier&);
+    unsigned takeIdentifierListAsSetConstant();
+    void takeIdentifierListAsEvalVariables();
+    void takeIdentifierListAsEvalHoistingCandidates();
+    // PropertyListNode's private accessors: the list's names in the order its HashMap<UniquedStringImpl*, ...,
+    // IdentifierRepHash> iterates them, then read by index (snapshotName).
+    unsigned takeIdentifierListAsPrivateAccessorOrder();
+
+    // Jump tables (G8).
+    unsigned addSwitchJumpTable();
+    unsigned addStringSwitchJumpTable();
+    void initSimpleJumpTable(unsigned table, int32_t min, unsigned count, bool isList);
+    void simpleJumpTableAdd(unsigned table, int32_t key, int32_t offset);
+    void setSimpleJumpTableOffset(unsigned table, unsigned index, int32_t offset);
+    void setSimpleJumpTableDefault(unsigned table, int32_t offset);
+    bool addStringJumpTableEntry(unsigned table, const Identifier&, int32_t offset);
+    void finishStringJumpTable(unsigned table, int32_t defaultOffset);
+
+    // Symbol tables (G5); the C++ locks as BytecodeGenerator does (NoLockingNecessary: no other thread sees them yet).
+    JSGenSymbolTable createSymbolTable(JSGenScopeType);
+    JSGenSymbolTable cloneScopePart(JSGenSymbolTable);
+    void setUsesSloppyEval(JSGenSymbolTable, bool);
+    void symbolTableAdd(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
+    void symbolTableSet(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
+    SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, const Identifier&);
+    JSGenScopeType symbolTableScopeType(JSGenSymbolTable);
+    ScopeOffset takeNextScopeOffset(JSGenSymbolTable);
+    void symbolTableAddPrivateName(JSGenSymbolTable, const Identifier&, PrivateNameEntry);
+    // The table's names in its own (WTF hash) order, then read by index.
+    unsigned symbolTableSnapshot(JSGenSymbolTable);
+    Identifier snapshotName(unsigned index);
+    void setGeneratorFrameSymbolTable(JSGenSymbolTable);
+
+    // The parse's variable environments (glue item 8), in their own order, then read by index.
+    unsigned environmentSnapshot(uint32_t environment);
+    uint16_t snapshotBits(unsigned index);
+
+    // The scope code (D1): the parse's identifiers and the names, the parse's environments by index, the function
+    // metadata, and what the scope code asks of a symbol table and the code block. An identifier key is a small
+    // number this context hands out for each uniqued string, 1 for the first it sees (0 for a null identifier), for
+    // comparing and hashing only; it is never turned back into a string.
+    // parseIdentifierKey(i) is identifierKey(parseIdentifier(i)) without the Identifier copy: the generator asks it
+    // once per parse identifier and keeps the number in a table indexed by the identifier's handle.
+    Identifier parseIdentifier(JSParseIdentifier);
+    uint32_t identifierKey(const Identifier&);
+    uint32_t parseIdentifierKey(JSParseIdentifier);
+    Identifier wellKnownName(JSGenName);
+    uint32_t createEnvironment();
+    void environmentAdd(uint32_t environment, const Identifier&, uint16_t bits);
+    unsigned environmentSize(uint32_t environment);
+    void environmentMarkAllVariablesAsCaptured(uint32_t environment);
+    bool environmentIsEverythingCaptured(uint32_t environment);
+    bool environmentHasCapturedVariables(uint32_t environment);
+    std::optional<uint16_t> environmentFind(uint32_t environment, const Identifier&);
+    unsigned environmentPrivateNamesSize(uint32_t environment);
+    std::optional<PrivateNameEntry> environmentPrivateNameFind(uint32_t environment, const Identifier&);
+    Identifier functionMetadataName(uint32_t functionMetadata);
+    JSGenFunctionMetadataTraits functionMetadataTraits(uint32_t functionMetadata);
+    // What the statements and class codegen (F1) asks of an environment, and writes to a class constructor's metadata.
+    unsigned environmentUsingDeclarationCount(uint32_t environment);
+    bool environmentHasUsingDeclaration(uint32_t environment);
+    bool environmentHasAwaitUsingDeclaration(uint32_t environment);
+    bool environmentHasPrivateNames(uint32_t environment);
+    bool environmentHasInstancePrivateMethodOrAccessor(uint32_t environment);
+    bool environmentHasStaticPrivateMethodOrAccessor(uint32_t environment);
+    // A copy of the environment's private names, as a handle (null when it has none).
+    JSGenPrivateNames environmentPrivateNames(uint32_t environment);
+    void setFunctionMetadataEcmaName(uint32_t functionMetadata, const Identifier&);
+    void setFunctionMetadataClassSource(uint32_t functionMetadata, JSParseExtent classSource);
+    void setFunctionMetadataNeedsClassFieldInitializer(uint32_t functionMetadata, bool);
+    void setFunctionMetadataPrivateBrandRequirement(uint32_t functionMetadata, PrivateBrandRequirement);
+    SuperBinding functionMetadataSuperBinding(uint32_t functionMetadata);
+    static uint32_t propertyNameEnumeratorInitMode();
+    void markIsNestedLexicalScope(JSGenSymbolTable);
+    bool tdzLinkChainContains(JSGenTDZLink, const Identifier&);
+    void setScopeRegister(VirtualRegister);
+    bool environmentCaptures(uint32_t environment, const Identifier&);
+    bool trySetArgumentsLength(JSGenSymbolTable, unsigned length);
+    bool trySetArgumentOffset(JSGenSymbolTable, unsigned argument, ScopeOffset);
+    void setVariableDeclarations(uint32_t environment);
+    void setLexicalDeclarations(uint32_t environment);
+    void setModuleEnvironmentSymbolTableConstantRegisterOffset(int);
+    bool constructorCallErrorMessage(const Identifier& constructorName, bool isClassConstructor, Identifier& message);
+    static unsigned llintBaselineCalleeSaveSpaceAsVirtualRegisters();
+
+    // TDZ links and private name environments (G7); the link from the entry is the handle the context starts with.
+    JSGenTDZLink parentTDZLink();
+    JSGenTDZLink takeIdentifierListAsTDZLink(JSGenTDZLink parent);
+    JSGenPrivateNames parentPrivateNames();
+    JSGenPrivateNames createPrivateNames(JSGenPrivateNames copyOf);
+    void privateNamesAdd(JSGenPrivateNames, const Identifier&, PrivateNameEntry);
+    std::optional<PrivateNameEntry> privateNamesFind(JSGenPrivateNames, const Identifier&);
+    unsigned privateNamesSnapshot(JSGenPrivateNames);
+
+    // Functions (G6). The parameter names, if any, are the identifier list.
+    JSGenFunctionExecutable createFunctionExecutable(uint32_t functionMetadata, UnlinkedFunctionKind, ConstructAbility, JSParserScriptMode, JSGenTDZLink, bool hasParameterNames, JSGenPrivateNames, DerivedContextType, EvalContextType, NeedsClassFieldInitializer, PrivateBrandRequirement, bool isBuiltinDefaultClassConstructor);
+    Identifier functionMetadataEcmaName(uint32_t functionMetadata);
+    JSGenFunctionExecutable createDefaultConstructor(ConstructorKind, const Identifier& name, const Identifier& ecmaName, JSParseExtent classSource, NeedsClassFieldInitializer, PrivateBrandRequirement);
+    // A class field initializer: its class element definitions appended in order, then taken by the function made from them.
+    void classElementDefinitionAppend(const Identifier&, JSTextPosition, bool hasInitializerPosition, JSTextPosition initializerPosition, uint8_t kind);
+    JSGenFunctionExecutable createClassFieldInitializerFunction(UnlinkedFunctionKind, JSParserScriptMode, JSGenTDZLink, JSGenPrivateNames, DerivedContextType, SuperBinding);
+
+    // Template objects (G9): strings appended in order, then the descriptor made and added as a constant.
+    void templateStringAppend(const Identifier& raw, bool hasCooked, const Identifier& cooked);
+    unsigned takeTemplateStringsAsConstant(int endOffset);
+
+    // Liveness at yield points (GA1), computed over the whole stream, then read by index.
+    void computeGeneratorLiveness(unsigned yieldCount);
+    unsigned liveLocalCount(unsigned yield);
+    unsigned liveLocalAt(unsigned yield, unsigned index);
+    // The rewrite passes' reads (E1): an instruction's length in bytes, and the generator frame's scope size.
+    unsigned instructionLength(unsigned offset);
+    unsigned symbolTableScopeSize(JSGenSymbolTable);
+    Identifier identifierFromIndex(unsigned);
+    // The generate entry's reads (E1): the code block's traits; the wrapper function's parameter names, as a snapshot
+    // (snapshotName), or nullopt when there are none.
+    JSGenCodeBlockTraits codeBlockTraits();
+    std::optional<unsigned> wrapperFunctionParameterNamesSnapshot();
+    // generate()'s writes (E1b): the code block's this register, and the dumps Options::dumpBytecodesBeforeGeneratorification
+    // asks for around generatorification (after: false before it, true after).
+    void setThisRegister(VirtualRegister);
+    void dumpBytecodesForGeneratorification(bool after);
+    // The rewrite passes (GA2-GA4) and ForInContext::finalize's def scan (G10).
+    bool rangeDefinesLocal(unsigned start, unsigned end, VirtualRegister);
+
+    // Codegen's helpers (H1-H10). A literal RegExp is its cell, from the VM's RegExp cache, or its error message.
+    std::optional<JSGenValue> makeRegExp(const Identifier& pattern, const Identifier& flags, Identifier& errorMessage);
+    void constantArrayAppend(JSGenValue);
+    unsigned takeConstantArrayAsConstant(IndexingType, bool allDenseStrings);
+    Identifier privateNameIdentifier(const Identifier& publicName);
+    JSGenValue intrinsicConstantValue(BytecodeIntrinsicID);
+    unsigned internalFieldIndex(JSGenInternalField);
+    bool isSafeToRecurse();
+    JSGenOptions options();
+    uint64_t speculationFromString(const Identifier&);
+    // The structure flags the proxy trap intrinsics test (Structure.h stays out of the Swift module).
+    static uint32_t proxyGetAndSetTrapsValidationFlags();
+    static uint32_t proxyTrapsExceptGetAndSetValidationFlags();
+    std::optional<uint32_t> parseIndex(const Identifier&);
+    Identifier identifierFromASCII(const std::string&);
+    char16_t singleCharacter(const Identifier&);
+    // The message for a non-object returned from a derived class's constructor, if the class has a name and the message fits.
+    std::optional<Identifier> derivedConstructorReturnTypeErrorMessage(const Identifier& className);
+
+
+protected:
+    BytecodeGeneratorContext() = default;
+
+private:
+    uint32_t identifierKey(StringImpl*);
+
+public:
+    // The state, for the inline members and free functions; its class is defined in the .cpp, out of Swift's sight.
+    class BytecodeGeneratorContextState& state();
+};
+
+// Swift sees each as a function taking a Span (SafeInteropWrappers), with no unsafe.
+void bytecodeGeneratorAppend(BytecodeGeneratorContext&, std::span<const uint8_t> bytes NOESCAPE);
+void bytecodeGeneratorPatch(BytecodeGeneratorContext&, unsigned offset, std::span<const uint8_t> bytes NOESCAPE);
+// GA2 and GA3: every stored jump target, the handlers, the control-flow and type-profiler offsets and the expression info
+// remapped by the steps, as UnlinkedCodeBlockGenerator::applyModification did with the rewriter.
+void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
+// GA4: replace removeLength bytes at offset with bytes.
+void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned offset, unsigned removeLength, std::span<const uint8_t> bytes NOESCAPE);
+// GA1's input: yield index -> the offset of its op_yield.
+void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned yield, unsigned instructionOffset);
+
+class BytecodeGeneratorContextState final : public BytecodeGeneratorContext {
+    WTF_MAKE_NONCOPYABLE(BytecodeGeneratorContextState);
+    WTF_MAKE_NONMOVABLE(BytecodeGeneratorContextState);
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
+    BytecodeGeneratorContextState(VM&, ParsedRootStorage&, const SourceCode&, UnlinkedCodeBlock*, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment*);
+    ~BytecodeGeneratorContextState();
+
+    VM& vm() { return m_vm; }
+    UnlinkedCodeBlockGenerator& codeBlock() { return *m_codeBlock; }
+    JSInstructionStreamWriter& writer() { return m_writer; }
+    unsigned instructionCount() const { return m_instructionCount; }
+    OptionSet<CodeGenerationMode> codeGenerationMode;
+
+private:
+    friend class BytecodeGeneratorContext;
+    friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
+    friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
+
+    // Entry 0 is null, and Swift can make the handle of index 0 (JSGenSymbolTable()).
+    SymbolTable& symbolTable(JSGenSymbolTable handle)
+    {
+        RELEASE_ASSERT(handle.index);
+        return *m_symbolTables[handle.index];
+    }
+    TDZEnvironmentLink* tdzLink(JSGenTDZLink handle) { return m_tdzLinks[handle.index].get(); }
+    PrivateNameEnvironment* privateNames(JSGenPrivateNames handle) { return m_privateNames[handle.index].get(); }
+
+    VM& m_vm;
+    ParsedRootStorage& m_root;
+    const SourceCode& m_source;
+    std::unique_ptr<UnlinkedCodeBlockGenerator> m_codeBlock;
+    JSInstructionStreamWriter m_writer;
+    unsigned m_instructionCount { 0 };
+    // Cells live until the code block holds them: the entry's DeferGC keeps them, as it did the C++ generator's.
+    Vector<SymbolTable*> m_symbolTables { nullptr };
+    Vector<RefPtr<TDZEnvironmentLink>> m_tdzLinks { nullptr };
+    Vector<std::unique_ptr<PrivateNameEnvironment>> m_privateNames;
+    Vector<UnlinkedFunctionExecutable*> m_functions { nullptr };
+    Vector<UnlinkedFunctionExecutable::ClassElementDefinition> m_classElementDefinitions;
+    Strong<SymbolTable> m_generatorFrameSymbolTable;
+    const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames;
+    Vector<Identifier, 0, UnsafeVectorOverflow> m_identifierList;
+    Vector<Identifier> m_snapshotNames;
+    // Keyed by address: a private name and an identifier can have the same characters.
+    HashMap<RefPtr<StringImpl>, uint32_t, PtrHash<RefPtr<StringImpl>>> m_identifierKeys;
+    Vector<uint16_t> m_snapshotBits;
+    TemplateObjectDescriptor::StringVector m_templateRawStrings;
+    TemplateObjectDescriptor::OptionalStringVector m_templateCookedStrings;
+    HashSet<Ref<TemplateObjectDescriptor>> m_templateObjectDescriptors;
+    HashMap<int, JSTemplateObjectDescriptor*, WTF::IntHash<int>, WTF::UnsignedWithZeroKeyHashTraits<int>> m_templateDescriptors;
+    Vector<JSValue> m_constantArray;
+    Vector<bool> m_bitVectorList;
+    Vector<unsigned> m_yieldPoints;
+    Vector<FastBitVector> m_yieldLiveness;
+    // The live locals of yield m_liveLocalsYield, listed by liveLocalCount for liveLocalAt.
+    Vector<unsigned> m_liveLocals;
+    std::optional<unsigned> m_liveLocalsYield;
+};
+
+ALWAYS_INLINE BytecodeGeneratorContextState& BytecodeGeneratorContext::state() { return static_cast<BytecodeGeneratorContextState&>(*this); }
+
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::position() { return state().writer().position(); }
+
+// Plan-review condition (a): every read and write of the buffer is checked against the position in release builds.
+ALWAYS_INLINE uint8_t BytecodeGeneratorContext::instructionByte(unsigned offset)
+{
+    auto& writer = state().writer();
+    RELEASE_ASSERT(offset < writer.position());
+    return writer.m_instructions[offset];
+}
+
+ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, std::span<const uint8_t> bytes NOESCAPE)
+{
+    auto& writer = context.state().writer();
+    size_t position = writer.position();
+    if (position + bytes.size() > writer.m_instructions.size())
+        writer.m_instructions.grow(position + bytes.size());
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(position, bytes.size()), bytes);
+    writer.seek(position + bytes.size());
+}
+
+ALWAYS_INLINE void bytecodeGeneratorPatch(BytecodeGeneratorContext& context, unsigned offset, std::span<const uint8_t> bytes NOESCAPE)
+{
+    auto& writer = context.state().writer();
+    RELEASE_ASSERT(bytes.size() <= writer.position() && offset <= writer.position() - bytes.size());
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(offset, bytes.size()), bytes);
+}
+
+} // namespace JSC
