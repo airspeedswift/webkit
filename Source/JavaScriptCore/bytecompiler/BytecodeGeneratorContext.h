@@ -139,11 +139,6 @@ enum class JSGenCommonIdentifier : uint8_t {
     UnderscoreProto, HasOwnProperty, Construct, ApplyPublicName, Prototype, Constructor,
 };
 
-// A writer the generator emits into in place of the code block's (withWriter), by its index in the state's writers.
-struct JSGenWriter {
-    uint32_t index { 0 };
-};
-
 // The names the scope code compares against or declares (propertyNames() and its builtinNames()).
 enum class JSGenName : uint8_t {
     Arguments, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
@@ -366,7 +361,6 @@ public:
 
     // Functions (G6). The parameter names, if any, are the identifier list.
     JSGenFunctionExecutable createFunctionExecutable(uint32_t functionMetadata, UnlinkedFunctionKind, ConstructAbility, JSParserScriptMode, JSGenTDZLink, bool hasParameterNames, JSGenPrivateNames, DerivedContextType, EvalContextType, NeedsClassFieldInitializer, PrivateBrandRequirement, bool isBuiltinDefaultClassConstructor);
-    void setClassFieldLocation(JSGenFunctionExecutable, int);
     Identifier functionMetadataEcmaName(uint32_t functionMetadata);
     JSGenFunctionExecutable createDefaultConstructor(ConstructorKind, const Identifier& name, const Identifier& ecmaName, JSParseExtent classSource, NeedsClassFieldInitializer, PrivateBrandRequirement);
     // A class field initializer: its class element definitions appended in order, then taken by the function made from them.
@@ -401,7 +395,6 @@ public:
     void constantArrayAppend(JSGenValue);
     unsigned takeConstantArrayAsConstant(IndexingType, bool allDenseStrings);
     Identifier privateNameIdentifier(const Identifier& publicName);
-    std::optional<BytecodeIntrinsicEntry> lookUpIntrinsic(const Identifier&);
     JSGenValue intrinsicConstantValue(BytecodeIntrinsicID);
     unsigned internalFieldIndex(JSGenInternalField);
     bool isSafeToRecurse();
@@ -416,9 +409,6 @@ public:
     // The message for a non-object returned from a derived class's constructor, if the class has a name and the message fits.
     std::optional<Identifier> derivedConstructorReturnTypeErrorMessage(const Identifier& className);
 
-    // withWriter: a writer of its own, and swapping it with the code block's.
-    JSGenWriter createWriter();
-    void swapWriter(JSGenWriter);
 
 protected:
     BytecodeGeneratorContext() = default;
@@ -495,7 +485,6 @@ private:
     HashMap<int, JSTemplateObjectDescriptor*, WTF::IntHash<int>, WTF::UnsignedWithZeroKeyHashTraits<int>> m_templateDescriptors;
     Vector<JSValue> m_constantArray;
     Vector<bool> m_bitVectorList;
-    Vector<std::unique_ptr<JSInstructionStreamWriter>> m_writers; // Index 0 is no writer (the constructor's).
     Vector<unsigned> m_yieldPoints;
     Vector<FastBitVector> m_yieldLiveness;
     // The live locals of yield m_liveLocalsYield, listed by liveLocalCount for liveLocalAt.

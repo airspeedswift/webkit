@@ -115,7 +115,6 @@ BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm, ParsedRootS
     m_tdzLinks.append(parentScopeTDZVariables);
     m_privateNames.append(nullptr);
     m_privateNames.append(privateNameEnvironment ? makeUnique<PrivateNameEnvironment>(*privateNameEnvironment) : nullptr);
-    m_writers.append(nullptr);
 }
 
 BytecodeGeneratorContextState::~BytecodeGeneratorContextState() = default;
@@ -1100,7 +1099,6 @@ Identifier BytecodeGeneratorContext::privateNameIdentifier(const Identifier& pub
     return symbol ? s.m_root.arena().identifierArena().makeIdentifier(s.vm(), symbol) : s.vm().propertyNames->emptyIdentifier;
 }
 
-std::optional<BytecodeIntrinsicEntry> BytecodeGeneratorContext::lookUpIntrinsic(const Identifier& name) { return state().vm().bytecodeIntrinsicRegistry().lookup(name); }
 
 // H5 and G12: the registry's name##Value constants.
 JSGenValue BytecodeGeneratorContext::intrinsicConstantValue(BytecodeIntrinsicID intrinsic)
@@ -1170,20 +1168,6 @@ uint32_t BytecodeGeneratorContext::proxyTrapsExceptGetAndSetValidationFlags() { 
 std::optional<uint32_t> BytecodeGeneratorContext::parseIndex(const Identifier& name) { return JSC::parseIndex(name); }
 
 Identifier BytecodeGeneratorContext::identifierFromASCII(const std::string& string) { return Identifier::fromString(state().vm(), String::fromLatin1(string.c_str())); }
-
-JSGenWriter BytecodeGeneratorContext::createWriter()
-{
-    auto& writers = state().m_writers;
-    writers.append(makeUnique<JSInstructionStreamWriter>());
-    return { static_cast<uint32_t>(writers.size() - 1) };
-}
-
-void BytecodeGeneratorContext::swapWriter(JSGenWriter handle)
-{
-    auto& writers = state().m_writers;
-    RELEASE_ASSERT(handle.index && handle.index < writers.size());
-    state().m_writer.swap(*writers[handle.index]);
-}
 
 char16_t BytecodeGeneratorContext::singleCharacter(const Identifier& clause)
 {
