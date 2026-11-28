@@ -109,12 +109,13 @@ extension JPEGDecompressor {
     /// latch_quant_tables: save away a copy of the Q-table referenced by each component present in the current
     /// scan, unless already saved.
     func latchQuantTables() throws(JPEGStop) {
-        for index in scanComponents where components[index].quantTable == nil {
+        for index in scanComponents where quantLatched & (1 << index) == 0 {
             let number = components[index].quantTableNumber
-            guard number >= 0, number < 4, let table = quantTables[number] else {
+            guard number >= 0, number < 4, quantDefined & (1 << number) != 0 else {
                 throw .error(.noQuantTable)
             }
-            components[index].quantTable = table
+            latchedQuantTables[index] = quantTables[number]
+            quantLatched |= 1 << index
         }
     }
 
@@ -344,19 +345,8 @@ extension JPEGDecompressor {
 
     /// std_huff_tables: set the standard Huffman tables for any of tables 0 and 1 not defined.
     func standardHuffmanTables() {
-        let tables = JPEGStandardHuffmanTables.tables
-        if dcHuffmanTables[0] == nil {
-            dcHuffmanTables[0] = tables[0]
-        }
-        if acHuffmanTables[0] == nil {
-            acHuffmanTables[0] = tables[1]
-        }
-        if dcHuffmanTables[1] == nil {
-            dcHuffmanTables[1] = tables[2]
-        }
-        if acHuffmanTables[1] == nil {
-            acHuffmanTables[1] = tables[3]
-        }
+        // The standard tables are not copied in: the slot is marked, and its derived table is the standard one.
+        huffmanStandard |= ~huffmanDefined & 0b0011_0011
     }
 
     /// jpeg_start_decompress. In buffered-image mode it only initializes; the output passes are
@@ -378,11 +368,11 @@ extension JPEGDecompressor {
         onePassScan = nil
         for index in components.indices {
             // ISLOW: multipliers are equal to raw quantization coefficients
-            guard let table = components[index].quantTable else {
+            guard quantLatched & (1 << index) != 0 else {
                 continue
             }
             for k in 0..<64 {
-                multipliers[index * 64 + k] = Int16(truncatingIfNeeded: table[k])
+                multipliers[index * 64 + k] = Int16(truncatingIfNeeded: latchedQuantTables[index][k])
             }
         }
         if lossless {

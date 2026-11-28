@@ -75,8 +75,6 @@ struct JPEGComponent {
     var mcuBlocks = 0
     var lastColumnWidth = 0
     var lastRowHeight = 0
-    /// The quantisation table latched at the component's first scan.
-    var quantTable: InlineArray<64, UInt16>?
 }
 
 /// d_derived_tbl, in one array so that a table is one reference: the lookahead entries (`nb << 8 | symbol`), then
@@ -174,9 +172,21 @@ final class JPEGDecompressor {
     var arithmeticCode = false
     var lossless = false
     var components: [JPEGComponent] = []
-    var quantTables = InlineArray<4, InlineArray<64, UInt16>?>(repeating: nil)
-    var dcHuffmanTables = InlineArray<4, JPEGHuffmanTable?>(repeating: nil)
-    var acHuffmanTables = InlineArray<4, JPEGHuffmanTable?>(repeating: nil)
+    /// The four DQT tables, in natural order; bit `n` of `quantDefined` is set once table `n` has been read.
+    var quantTables = InlineArray<4, InlineArray<64, UInt16>>(repeating: InlineArray(repeating: 0))
+    var quantDefined = 0
+    /// The tables the components use, latched at each component's first scan (a component's quantisation table
+    /// as of its first scan): component `i`'s at `latchedQuantTables[i]` once bit `i` of `quantLatched` is set.
+    var latchedQuantTables = InlineArray<10, InlineArray<64, UInt16>>(repeating: InlineArray(repeating: 0))
+    var quantLatched = 0
+    /// The DHT tables as read, in one array so that a table is never copied as a value: table `slot` (0...3 the DC
+    /// tables, 4...7 the AC tables) is at `slot * huffmanTableSize`, its 17 code length counts and then its 256
+    /// symbols. Bit `slot` of `huffmanDefined` is set once a DHT marker has defined it, and bit `slot` of
+    /// `huffmanStandard` when std_huff_tables chose the standard table for it (which is then not copied in).
+    var huffmanTableBytes = InlineArray<2184, UInt8>(repeating: 0)
+    var huffmanDefined = 0
+    var huffmanStandard = 0
+    static let huffmanTableSize = 17 + 256
     var restartInterval = 0
     var sawJFIFMarker = false
     var sawAdobeMarker = false

@@ -46,9 +46,10 @@ extension JPEGDecompressor {
         var smoothingUseful = false
         for ci in 0..<count {
             // All components' quantization values must already be latched.
-            guard let quant = components[ci].quantTable else {
+            guard quantLatched & (1 << ci) != 0 else {
                 return false
             }
+            let quant = latchedQuantTables[ci]
             // Verify DC & first 9 AC quantizers are nonzero to avoid zero-divide.
             for position in [0, 1, 8, 16, 9, 2, 3, 10, 17, 24] where quant[position] == 0 {
                 return false
@@ -170,7 +171,7 @@ extension JPEGDecompressor {
             for index in 1...9 where al[index] != -1 {
                 changeDC = false
             }
-            let quant = component.quantTable!
+            let quant = latchedQuantTables[ci]
             let q00 = Int(quant[0])
             let q01 = Int(quant[1])
             let q10 = Int(quant[8])

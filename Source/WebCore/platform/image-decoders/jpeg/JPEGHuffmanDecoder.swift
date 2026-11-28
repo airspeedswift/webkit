@@ -53,34 +53,44 @@ extension JPEGDecompressor {
         guard number >= 0, number < 4 else {
             throw .error(.noHuffTable)
         }
-        // One copy of the 273-byte table, not one per branch of a conditional.
-        if isDC {
-            guard let table = dcHuffmanTables[number] else {
-                throw .error(.noHuffTable)
+        let slot = (isDC ? 0 : 4) + number
+        if huffmanDefined & (1 << slot) != 0 {
+            // The table is read where it is stored, never copied.
+            let base = slot * Self.huffmanTableSize
+            let bytes = huffmanTableBytes.span
+            return try Self.derivedTable(
+                bits: bytes.extracting(base..<(base + 17)),
+                values: bytes.extracting((base + 17)..<(base + 17 + 256)),
+                isDC: isDC,
+                lossless: lossless
+            )
+        }
+        if huffmanStandard & (1 << slot) != 0 {
+            // std_huff_tables' table: the standard derived table, built once.
+            let index = number * 2 + (isDC ? 0 : 1)
+            if let standard = JPEGStandardHuffmanTables.derivedTables[index] {
+                return standard
             }
-            return try Self.derivedTable(table, isDC: true, lossless: lossless)
+            return try Self.deriveTable(JPEGStandardHuffmanTables.tables[index], isDC: isDC, lossless: lossless)
         }
-        guard let table = acHuffmanTables[number] else {
-            throw .error(.noHuffTable)
-        }
-        return try Self.derivedTable(table, isDC: false, lossless: lossless)
+        throw .error(.noHuffTable)
     }
 
-    /// The derived table of `table`: the standard one's, built once, when it has the bytes of a standard table.
+    /// The derived table of the table: the standard one's, built once, when it has the bytes of a standard table.
     static func derivedTable(
-        _ table: JPEGHuffmanTable,
+        bits: Span<UInt8>,
+        values: Span<UInt8>,
         isDC: Bool,
         lossless: Bool
     ) throws(JPEGStop)
         -> JPEGDerivedHuffmanTable
     {
-        if let standard = JPEGStandardHuffmanTables.derivedTable(matching: table, isDC: isDC) {
+        if let standard = JPEGStandardHuffmanTables.derivedTable(matchingBits: bits, values: values, isDC: isDC) {
             return standard
         }
-        return try Self.deriveTable(table, isDC: isDC, lossless: lossless)
+        return try Self.deriveTable(bits: bits, values: values, isDC: isDC, lossless: lossless)
     }
 
-    /// jpeg_make_d_derived_tbl's computation, over the table alone.
     static func deriveTable(
         _ table: JPEGHuffmanTable,
         isDC: Bool,
@@ -88,10 +98,25 @@ extension JPEGDecompressor {
     ) throws(JPEGStop)
         -> JPEGDerivedHuffmanTable
     {
-        // The tables are read through spans and the derived entries written through one, and huffsize/huffcode
-        // are fixed-size locals, so building a table allocates only the entries.
-        let bits = table.bits.span.extracting(0..<17)
-        let values = table.values.span.extracting(0..<256)
+        try deriveTable(
+            bits: table.bits.span.extracting(0..<17),
+            values: table.values.span.extracting(0..<256),
+            isDC: isDC,
+            lossless: lossless
+        )
+    }
+
+    /// jpeg_make_d_derived_tbl's computation, over the table alone: 17 code length counts and 256 symbols.
+    static func deriveTable(
+        bits: Span<UInt8>,
+        values: Span<UInt8>,
+        isDC: Bool,
+        lossless: Bool
+    ) throws(JPEGStop)
+        -> JPEGDerivedHuffmanTable
+    {
+        // The derived entries are written through a span, and huffsize/huffcode are fixed-size locals, so
+        // building a table allocates only the entries.
         var entries = [Int32](repeating: 0, count: JPEGDerivedHuffmanTable.valuesStart + 256)
         var derived = entries.mutableSpan
         for i in 0..<256 {

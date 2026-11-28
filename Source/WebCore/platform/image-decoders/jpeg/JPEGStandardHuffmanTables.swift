@@ -90,12 +90,16 @@ enum JPEGStandardHuffmanTables {
     }
 
     /// The derived table of the standard DC or AC table with exactly `table`'s counts and symbols, if there is one.
-    static func derivedTable(matching table: JPEGHuffmanTable, isDC: Bool) -> JPEGDerivedHuffmanTable? {
+    static func derivedTable(
+        matchingBits bits: Span<UInt8>,
+        values: Span<UInt8>,
+        isDC: Bool
+    ) -> JPEGDerivedHuffmanTable? {
         let luminance = isDC ? 0 : 1
-        if table.hasBytes(of: tables[luminance]) {
+        if tables[luminance].hasBytes(bits, values) {
             return derivedTables[luminance]
         }
-        if table.hasBytes(of: tables[luminance + 2]) {
+        if tables[luminance + 2].hasBytes(bits, values) {
             return derivedTables[luminance + 2]
         }
         return nil
@@ -103,15 +107,13 @@ enum JPEGStandardHuffmanTables {
 }
 
 extension JPEGHuffmanTable {
-    /// Whether the code length counts and all 256 symbols equal `other`'s.
-    func hasBytes(of other: JPEGHuffmanTable) -> Bool {
+    /// Whether the 17 code length counts and all 256 symbols given equal this table's.
+    func hasBytes(_ otherBits: Span<UInt8>, _ otherValues: Span<UInt8>) -> Bool {
         let ownBits = bits.span
-        let otherBits = other.bits.span
         for i in 0..<17 where ownBits[i] != otherBits[i] {
             return false
         }
         let ownValues = values.span
-        let otherValues = other.values.span
         for i in 0..<256 where ownValues[i] != otherValues[i] {
             return false
         }

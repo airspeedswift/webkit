@@ -154,9 +154,9 @@ extension JPEGDecompressor {
         }
 
         var current: [Int] = []
-        var tables: [(dc: Int, ac: Int)] = []
+        // Each component's table byte (the DC table number in the high nibble, the AC's in the low one).
+        var tables = InlineArray<4, Int>(repeating: 0)
         current.reserveCapacity(n)
-        tables.reserveCapacity(n)
         for _ in 0..<n {
             let cc = try inputByte(encoded, &cursor)
             let c = try inputByte(encoded, &cursor)
@@ -173,7 +173,7 @@ extension JPEGDecompressor {
                 throw .error(.badComponentID)
             }
             current.append(found)
-            tables.append((dc: (c >> 4) & 15, ac: c & 15))
+            tables[current.count - 1] = c
         }
 
         let ss = try inputByte(encoded, &cursor)
@@ -188,8 +188,8 @@ extension JPEGDecompressor {
         // once it is complete.
         scanComponents = current
         for (index, component) in current.enumerated() {
-            components[component].dcTableNumber = tables[index].dc
-            components[component].acTableNumber = tables[index].ac
+            components[component].dcTableNumber = (tables[index] >> 4) & 15
+            components[component].acTableNumber = tables[index] & 15
         }
         self.ss = ss
         self.se = se
@@ -236,11 +236,21 @@ extension JPEGDecompressor {
         var length = try input2Bytes(encoded, &cursor) - 2
         while length > 16 {
             var index = try inputByte(encoded, &cursor)
-            var table = JPEGHuffmanTable()
+            // The table is written where it lives. A parse that fails or suspends part way leaves the slot half
+            // written, but the decode has failed or the marker is parsed again whole before a scan reads it.
+            let isAC = index & 0x10 != 0
+            if isAC {
+                index -= 0x10
+            }
+            // The index is checked once the table is read, as jdmarker.c does (a short table suspends first).
+            let slot = (isAC ? 4 : 0) + (index & 3)
+            let base = slot * Self.huffmanTableSize
             var count = 0
+            var bytes = huffmanTableBytes.mutableSpan
             for i in 1...16 {
-                table.bits[i] = UInt8(try inputByte(encoded, &cursor))
-                count += Int(table.bits[i])
+                let value = try inputByte(encoded, &cursor)
+                bytes[base + i] = UInt8(truncatingIfNeeded: value)
+                count += value
             }
             length -= 1 + 16
 
@@ -249,22 +259,18 @@ extension JPEGDecompressor {
                 throw .error(.badHuffTable)
             }
             for i in 0..<count {
-                table.values[i] = UInt8(try inputByte(encoded, &cursor))
+                bytes[base + 17 + i] = UInt8(truncatingIfNeeded: try inputByte(encoded, &cursor))
+            }
+            for i in count..<256 {
+                bytes[base + 17 + i] = 0
             }
             length -= count
 
-            if index & 0x10 != 0 { // AC table definition
-                index -= 0x10
-                if index < 0 || index >= 4 {
-                    throw .error(.dhtIndex)
-                }
-                acHuffmanTables[index] = table
-            } else { // DC table definition
-                if index < 0 || index >= 4 {
-                    throw .error(.dhtIndex)
-                }
-                dcHuffmanTables[index] = table
+            if index < 0 || index >= 4 {
+                throw .error(.dhtIndex)
             }
+            huffmanDefined |= 1 << slot
+            huffmanStandard &= ~(1 << slot)
         }
         if length != 0 {
             throw .error(.badLength)
@@ -283,12 +289,13 @@ extension JPEGDecompressor {
             if n >= 4 {
                 throw .error(.dqtIndex)
             }
-            var table = quantTables[n] ?? InlineArray<64, UInt16>(repeating: 0)
+            // Written in place: all 64 entries are set, and a suspended table is read again whole.
+            var table = quantTables.mutableSpan
             for i in 0..<64 {
                 let value = precision != 0 ? try input2Bytes(encoded, &cursor) : try inputByte(encoded, &cursor)
-                table[jpegNaturalOrder[i]] = UInt16(truncatingIfNeeded: value)
+                table[n][jpegNaturalOrder[i]] = UInt16(truncatingIfNeeded: value)
             }
-            quantTables[n] = table
+            quantDefined |= 1 << n
             length -= 64 + 1
             if precision != 0 {
                 length -= 64
