@@ -874,7 +874,7 @@ extension BytecodeGenerator {
         tdzStack.removeLast()
     }
 
-    // The environment's entries in its own (WTF hash) order, as the C++ iterates it (PREREG R10-6).
+    // The environment's entries in its own (WTF hash) order; the order does not reach the output.
     private func environmentEntries(
         _ environment: VariableEnvironmentHandle,
         in context: inout GeneratorContext
@@ -1157,7 +1157,7 @@ extension BytecodeGenerator {
         return parent
     }
 
-    // A private name environment is a map: the order its names are added in does not reach the output (PREREG R10-6).
+    // A private name environment is a map: the order its names are added in does not reach the output.
     mutating func getAvailablePrivateAccessNames(in context: inout GeneratorContext) -> JSC.JSGenPrivateNames? {
         let result = context.createPrivateNames(JSC.JSGenPrivateNames())
         var excludedNames = Set<IdentifierKey>()
