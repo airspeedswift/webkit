@@ -109,14 +109,19 @@ enum JPEGStandardHuffmanTables {
 extension JPEGHuffmanTable {
     /// Whether the 17 code length counts and all 256 symbols given equal this table's.
     func hasBytes(_ otherBits: Span<UInt8>, _ otherValues: Span<UInt8>) -> Bool {
+        precondition(otherBits.count >= 17 && otherValues.count >= 256)
         let ownBits = bits.span
-        for i in 0..<17 where ownBits[i] != otherBits[i] {
-            return false
-        }
         let ownValues = values.span
-        for i in 0..<256 where ownValues[i] != otherValues[i] {
-            return false
+        var difference =
+            ownBits.bytes.load(fromByteOffset: 0, as: SIMD16<UInt8>.self)
+            ^ otherBits.bytes.load(fromByteOffset: 0, as: SIMD16<UInt8>.self)
+        var offset = 0
+        while offset < 256 {
+            difference |=
+                ownValues.bytes.load(fromByteOffset: offset, as: SIMD16<UInt8>.self)
+                ^ otherValues.bytes.load(fromByteOffset: offset, as: SIMD16<UInt8>.self)
+            offset &+= 16
         }
-        return true
+        return difference == .zero && ownBits[16] == otherBits[16]
     }
 }
