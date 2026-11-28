@@ -166,25 +166,29 @@ extension ParsedRootSwift {
 
     /// The one release of the root a handle names (`jscReleaseParsedRoot`, ParserEntry.swift).
     ///
-    /// The arena is freed after the table's lock is given up.
+    /// The arena goes to the table's spares under the same lock, moved there from its slot once, or, when the table
+    /// holds enough or the arena is larger than it keeps, is freed after the lock is given up.
     static func release(_ handle: JSC.ParsedRootHandle) {
         precondition(handle.index != 0)
-        let root = liveRoots.withLock { table in
+        // An arena the table does not keep comes back out of the closure and is freed here, past the lock.
+        let unkept: ASTArena? = liveRoots.withLock { table in
             let index = Int(handle.index)
             precondition(table.generations[index] == handle.generation, "a parsed root is released once")
-            let root = table.roots[index].take()
-            if root != nil {
-                table.generations[index] &+= 1
-                if table.generations[index] != 0 {
-                    table.freeIndices.append(handle.index)
-                }
+            guard let root = table.roots[index].take() else {
+                preconditionFailure("a parsed root is released once, and not while it is read")
             }
-            return root
+            table.generations[index] &+= 1
+            if table.generations[index] != 0 {
+                table.freeIndices.append(handle.index)
+            }
+            let arena = root.arena
+            guard arena.reservedBytes <= maximumSpareArenaBytes, table.spareArenas.count < maximumSpareArenaCount else {
+                return arena
+            }
+            table.spareArenas.append(arena)
+            return nil
         }
-        guard let root else {
-            preconditionFailure("a parsed root is released once, and not while it is read")
-        }
-        recycle(root.arena)
+        _ = consume unkept
     }
 
     // MARK: Spare arenas
@@ -222,21 +226,8 @@ extension ParsedRootSwift {
         return ParseBuffers(arena: reservedArena, scratch: reservedScratch)
     }
 
-    /// Keeps a released parse's arena for a later parse, or frees it, after the table's lock is given up, when the
-    /// table holds enough or the arena is larger than it keeps.
-    static func recycle(_ arena: consuming ASTArena) {
-        guard arena.reservedBytes <= maximumSpareArenaBytes else {
-            return
-        }
-        var slot = Optional(arena)
-        liveRoots.withLock { table in
-            if table.spareArenas.count < maximumSpareArenaCount, let arena = slot.take() {
-                table.spareArenas.append(arena)
-            }
-        }
-    }
-
-    /// A failed parse's `recycle`: its builder scratch is kept too, under the same lock.
+    /// A failed parse's arena and builder scratch, kept for a later parse under one lock, or freed after it is
+    /// given up, when the table holds enough or they are larger than it keeps.
     static func recycle(_ arena: consuming ASTArena, _ scratch: consuming ASTBuilder.Scratch) {
         var slot: ASTArena? = nil
         if arena.reservedBytes <= maximumSpareArenaBytes {
