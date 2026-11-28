@@ -35,7 +35,7 @@
 #include "SymbolTable.h"
 #include "TemplateObjectDescriptor.h"
 #include "UnlinkedCodeBlockGenerator.h"
-#include "UnlinkedMetadataTableInlines.h"
+#include "UnlinkedMetadataTable.h"
 #include "VariableEnvironment.h"
 #include <wtf/FastBitVector.h>
 #include <wtf/StdLibExtras.h>
@@ -183,7 +183,7 @@ public:
     // The instruction stream (G3). append and patch are the free functions below, which Swift calls with a Span.
     ALWAYS_INLINE unsigned position();
     ALWAYS_INLINE uint8_t instructionByte(unsigned offset);
-    ALWAYS_INLINE unsigned addMetadata(OpcodeID opcodeID);
+    unsigned addMetadata(OpcodeID);
     void setHasCheckpoints();
     void rewind(unsigned offset);
     void addOutOfLineJumpTarget(unsigned instructionOffset, int target);
@@ -473,8 +473,6 @@ ALWAYS_INLINE uint8_t BytecodeGeneratorContext::instructionByte(unsigned offset)
     RELEASE_ASSERT(offset < writer.position());
     return writer.m_instructions[offset];
 }
-
-ALWAYS_INLINE unsigned BytecodeGeneratorContext::addMetadata(OpcodeID opcodeID) { return state().codeBlock().metadata().addEntry(opcodeID); }
 
 ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, std::span<const uint8_t> bytes NOESCAPE)
 {

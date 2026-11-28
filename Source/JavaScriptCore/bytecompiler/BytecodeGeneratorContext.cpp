@@ -147,6 +147,10 @@ unsigned BytecodeGeneratorContext::numCalleeLocals() { return state().codeBlock(
 void BytecodeGeneratorContext::setNumCalleeLocals(unsigned count) { state().codeBlock().setNumCalleeLocals(count); }
 unsigned BytecodeGeneratorContext::numVars() { return state().codeBlock().numVars(); }
 void BytecodeGeneratorContext::setNumVars(unsigned count) { state().codeBlock().setNumVars(count); }
+unsigned BytecodeGeneratorContext::addMetadata(OpcodeID opcodeID)
+{
+    return state().codeBlock().metadata().addEntry(opcodeID);
+}
 unsigned BytecodeGeneratorContext::addValueProfile()
 {
     return state().codeBlock().metadata().addValueProfile();
