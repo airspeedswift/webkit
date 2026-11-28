@@ -46,6 +46,69 @@ struct VariableEnvironmentEntryBits: OptionSet {
     var isImportedButNotNamespace: Bool { contains(.isImported) && !contains(.isImportedNamespace) }
 }
 
+// MARK: Identifier keys
+
+// The names whose keys the generator compares against on hot paths (a dot access tests for `length`, every variable
+// lookup for `thisPrivateName`).
+enum WellKnownKey: Int {
+    case arguments, length, name, underscoreProto, object, objectPrivateName, array, arrayPrivateName, assertPrivateName
+    case thisPrivateName, privateClassBrandPrivateName, privateBrandPrivateName
+
+    func identifier(in context: inout GeneratorContext) -> JSC.Identifier {
+        switch self {
+        case .arguments: context.commonIdentifier(.Arguments)
+        case .length: context.commonIdentifier(.Length)
+        case .name: context.commonIdentifier(.Name)
+        case .underscoreProto: context.commonIdentifier(.UnderscoreProto)
+        case .object: context.commonIdentifier(.Object)
+        case .objectPrivateName: context.commonIdentifier(.ObjectPrivateName)
+        case .array: context.commonIdentifier(.Array)
+        case .arrayPrivateName: context.commonIdentifier(.ArrayPrivateName)
+        case .assertPrivateName: context.commonIdentifier(.AssertPrivateName)
+        case .thisPrivateName: context.wellKnownName(.ThisPrivateName)
+        case .privateClassBrandPrivateName: context.wellKnownName(.PrivateClassBrandPrivateName)
+        case .privateBrandPrivateName: context.wellKnownName(.PrivateBrandPrivateName)
+        }
+    }
+}
+
+// The identifier keys the generator has already asked the context for, so a later use is a read here rather than a
+// crossing and a hash lookup there. It holds numbers only, never a string or its address: a key is the context's
+// number for one string, and the context's map keeps that string referenced (so no other string can take its address
+// and be given its number) for as long as the context lives. The generator, and so this cache, lives inside the
+// context (the generate entry builds the context, then the generator, and drops the generator before it returns), so
+// no number here outlives the map that gave it. A parse identifier's handle names one entry of the parsed root's
+// identifier table, which the root keeps unchanged for the context's lifetime, so a handle's key does not change.
+// 0 means not asked yet: no well-known name is null, and a null parse identifier (key 0) is asked again each time.
+struct IdentifierKeyCache {
+    private var wellKnown = InlineArray<12, UInt32>(repeating: 0)
+    private var parse: [UInt32] = []
+
+    mutating func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
+        var key = wellKnown[name.rawValue]
+        if key == 0 {
+            key = context.identifierKey(name.identifier(in: &context))
+            wellKnown[name.rawValue] = key
+        }
+        return IdentifierKey(rawValue: UInt(key))
+    }
+
+    mutating func key(of name: JSC.JSParseIdentifier, in context: inout GeneratorContext) -> IdentifierKey {
+        let index = Int(name.index)
+        if index < parse.count {
+            let key = parse[index]
+            if key != 0 {
+                return IdentifierKey(rawValue: UInt(key))
+            }
+        } else {
+            parse.append(contentsOf: repeatElement(0, count: index + 1 - parse.count))
+        }
+        let key = context.parseIdentifierKey(name)
+        parse[index] = key
+        return IdentifierKey(rawValue: UInt(key))
+    }
+}
+
 // MARK: Scopes, variables and TDZ (BytecodeGenerator.cpp)
 
 extension BytecodeGenerator {
@@ -56,6 +119,16 @@ extension BytecodeGenerator {
 
     func key(of identifier: JSC.Identifier, in context: inout GeneratorContext) -> IdentifierKey {
         IdentifierKey(rawValue: UInt(context.identifierKey(identifier)))
+    }
+
+    // The key of a well-known name, asked of the context once per generator.
+    mutating func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
+        keys.key(name, in: &context)
+    }
+
+    // The key of a parse identifier, asked of the context once per identifier handle.
+    mutating func key(of name: JSC.JSParseIdentifier, in context: inout GeneratorContext) -> IdentifierKey {
+        keys.key(of: name, in: &context)
     }
 
     // The well-known names the scope code compares against (propertyNames() and its builtinNames()).
@@ -75,7 +148,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> Variable {
         let propertyKey = key(of: property, in: &context)
-        if propertyKey == key(of: name(.ThisPrivateName, in: &context), in: &context) && thisResolutionType == .local {
+        if propertyKey == key(.thisPrivateName, in: &context) && thisResolutionType == .local {
             return Variable(
                 property,
                 offset: JSC.VarOffset(thisRegister.virtualRegister),
@@ -148,7 +221,7 @@ extension BytecodeGenerator {
         _ existingVariableMode: ExistingVariableMode = .verifyExisting,
         in context: inout GeneratorContext
     ) {
-        assert(key(of: property, in: &context) != key(of: name(.ThisPrivateName, in: &context), in: &context))
+        assert(key(of: property, in: &context) != key(.thisPrivateName, in: &context))
         let entry = context.symbolTableGet(symbolTable, property)
 
         if !entry.isNull() {
@@ -259,7 +332,7 @@ extension BytecodeGenerator {
             var varScope = lexicalScopeStack[varScopeIndex]
             assert(context.symbolTableScopeType(varScope.symbolTable) == .VarScope)
             var entry = context.symbolTableGet(varScope.symbolTable, functionName)
-            if functionNameKey == key(of: name(.Arguments, in: &context), in: &context) && entry.isNull() {
+            if functionNameKey == key(.arguments, in: &context) && entry.isNull() {
                 // "arguments" might be put in the parameter scope when we have a non-simple
                 // parameter list since "arguments" is visible to expressions inside the
                 // parameter evaluation list.
@@ -829,9 +902,9 @@ extension BytecodeGenerator {
         let isClassScope = scopeType == .classScope
         let hasPrivateNames = isClassScope && context.environmentPrivateNamesSize(environment.index) != 0
         let privateClassBrandKey =
-            isClassScope ? key(of: name(.PrivateClassBrandPrivateName, in: &context), in: &context) : IdentifierKey(rawValue: 0)
+            isClassScope ? key(.privateClassBrandPrivateName, in: &context) : IdentifierKey(rawValue: 0)
         let privateBrandKey =
-            isClassScope ? key(of: name(.PrivateBrandPrivateName, in: &context), in: &context) : IdentifierKey(rawValue: 0)
+            isClassScope ? key(.privateBrandPrivateName, in: &context) : IdentifierKey(rawValue: 0)
         // We need to ensure that @privateClassBrand and @privateBrand offsets are 0 and 1 respectively.
         // To ensure that, we first define them, and later, we filter them out from lexicalVariables.
         if scopeType == .classScope {
@@ -1379,7 +1452,7 @@ extension BytecodeGenerator {
 
         let captureSome = shouldCaptureSomeOfTheThings
         let needsArguments = self.needsArguments
-        let argumentsKey = key(of: name(.Arguments, in: &context), in: &context)
+        let argumentsKey = key(.arguments, in: &context)
         // An async function with no await is inlined. Any other generator or async wrapper
         // has a separate body that resolves this frame's arguments.
         let separateBodyResolvesArguments = JSC.isGeneratorOrAsyncFunctionWrapperParseMode(parseMode) && !isInlinedAsyncFunction

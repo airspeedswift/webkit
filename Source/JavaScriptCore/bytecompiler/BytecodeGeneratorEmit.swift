@@ -865,7 +865,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID {
         assertNotIndex(property, in: &context)
-        if key(of: property, in: &context) == key(of: context.commonIdentifier(.Length), in: &context) {
+        if key(of: property, in: &context) == key(.length, in: &context) {
             return emitGetLength(dst, base: base, in: &context)
         }
         let killed = kill(dst, in: &context)
@@ -1560,19 +1560,15 @@ extension BytecodeGenerator {
         emitPutInternalField(generator, index: context.internalFieldIndex(.AsyncGeneratorThis), value: thisRegister, in: &context)
     }
 
-    func expectedFunctionForIdentifier(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> ExpectedFunction {
+    mutating func expectedFunctionForIdentifier(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> ExpectedFunction {
         if shouldEmitDebugHooks {
             return .noExpectedFunction
         }
         let identifierKey = key(of: identifier, in: &context)
-        if identifierKey == key(of: context.commonIdentifier(.Object), in: &context)
-            || identifierKey == key(of: context.commonIdentifier(.ObjectPrivateName), in: &context)
-        {
+        if identifierKey == key(.object, in: &context) || identifierKey == key(.objectPrivateName, in: &context) {
             return .expectObjectConstructor
         }
-        if identifierKey == key(of: context.commonIdentifier(.Array), in: &context)
-            || identifierKey == key(of: context.commonIdentifier(.ArrayPrivateName), in: &context)
-        {
+        if identifierKey == key(.array, in: &context) || identifierKey == key(.arrayPrivateName, in: &context) {
             return .expectArrayConstructor
         }
         return .noExpectedFunction
@@ -3343,11 +3339,14 @@ extension BytecodeGenerator {
             if !classExprNode.ecmaName.isNull {
                 return false
             }
-            let nameKey = key(of: context.commonIdentifier(.Name), in: &context).rawValue
+            let nameKey = key(.name, in: &context).rawValue
+            // The cache is moved out for the walk, which reads the arena while the closure fills the cache.
+            var keys = exchange(&self.keys, with: IdentifierKeyCache())
+            defer { self.keys = keys }
             if arena.hasStaticProperty(
                 classExprNode,
                 nameKey,
-                identifierKey: { key(of: identifier($0, in: &context), in: &context).rawValue }
+                identifierKey: { keys.key(of: $0, in: &context).rawValue }
             ) {
                 return false
             }

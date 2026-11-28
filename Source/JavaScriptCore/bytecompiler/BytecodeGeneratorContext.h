@@ -284,8 +284,11 @@ public:
     // metadata, and what the scope code asks of a symbol table and the code block. An identifier key is a small
     // number this context hands out for each uniqued string, 1 for the first it sees (0 for a null identifier), for
     // comparing and hashing only; it is never turned back into a string.
+    // parseIdentifierKey(i) is identifierKey(parseIdentifier(i)) without the Identifier copy: the generator asks it
+    // once per parse identifier and keeps the number in a table indexed by the identifier's handle.
     Identifier parseIdentifier(JSParseIdentifier);
     uint32_t identifierKey(const Identifier&);
+    uint32_t parseIdentifierKey(JSParseIdentifier);
     Identifier wellKnownName(JSGenName);
     uint32_t createEnvironment();
     void environmentAdd(uint32_t environment, const Identifier&, uint16_t bits);
@@ -392,6 +395,9 @@ public:
 
 protected:
     BytecodeGeneratorContext() = default;
+
+private:
+    uint32_t identifierKey(StringImpl*);
 
 public:
     // The state, for the inline members and free functions; Swift cannot import its type, so does not see it.

@@ -535,15 +535,31 @@ unsigned BytecodeGeneratorContext::environmentSnapshot(uint32_t environment)
 
 uint16_t BytecodeGeneratorContext::snapshotBits(unsigned index) { return state().m_snapshotBits[index]; }
 
-uint32_t BytecodeGeneratorContext::identifierKey(const Identifier& identifier)
+// The map holds a reference to each string it numbered, so while the context lives no other string can take a numbered
+// one's address, and a number names one string. The Swift keeps the numbers (never the address) no longer than the
+// generator, which lives inside the context. The lookup comes first, on the raw pointer, so a string already numbered
+// (the common case) costs no reference count change; only a new one is referenced, by the add.
+uint32_t BytecodeGeneratorContext::identifierKey(StringImpl* impl)
 {
-    if (!identifier.impl())
+    if (!impl)
         return 0;
     auto& keys = state().m_identifierKeys;
-    // The map holds the string, so its address is not reused for another while the key is in use.
-    return keys.ensure(identifier.impl(), [&] {
-        return keys.size() + 1;
-    }).iterator->value;
+    if (auto iterator = keys.find(impl); iterator != keys.end())
+        return iterator->value;
+    uint32_t key = keys.size() + 1;
+    keys.add(impl, key);
+    return key;
+}
+
+uint32_t BytecodeGeneratorContext::identifierKey(const Identifier& identifier)
+{
+    return identifierKey(static_cast<StringImpl*>(identifier.impl()));
+}
+
+uint32_t BytecodeGeneratorContext::parseIdentifierKey(JSParseIdentifier identifier)
+{
+    auto* result = state().m_root.identifierOrNull(identifier.index);
+    return identifierKey(result ? static_cast<StringImpl*>(result->impl()) : nullptr);
 }
 
 Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier)

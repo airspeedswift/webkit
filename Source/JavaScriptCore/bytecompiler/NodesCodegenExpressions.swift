@@ -1824,7 +1824,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         let name = identifier(call.identifier, in: &context)
         if !GeneratorContext.assertEnabled() {
-            if key(of: name, in: &context) == key(of: context.commonIdentifier(.AssertPrivateName), in: &context) {
+            if key(of: call.identifier, in: &context) == key(.assertPrivateName, in: &context) {
                 return move(dst, requiredRegister(emitLoadUndefined(nil, in: &context)), in: &context)
             }
         }
@@ -2867,10 +2867,10 @@ extension BytecodeGenerator {
 
     // PropertyNode::isUnderscoreProtoSetter(vm, node).
     fileprivate mutating func isUnderscoreProtoSetter(_ property: PropertyNode, in context: inout GeneratorContext) -> Bool {
-        let underscoreProtoKey = key(of: context.commonIdentifier(.UnderscoreProto), in: &context).rawValue
+        let underscoreProtoKey = key(.underscoreProto, in: &context).rawValue
         return property.isUnderscoreProtoSetter(
             underscoreProtoKey: underscoreProtoKey,
-            identifierKey: { name in key(of: identifier(name, in: &context), in: &context).rawValue }
+            identifierKey: { name in keys.key(of: name, in: &context).rawValue }
         )
     }
 
@@ -3062,7 +3062,7 @@ extension BytecodeGenerator {
                     break
                 }
 
-                let name = key(of: identifier(requiredName(node), in: &context), in: &context)
+                let name = key(of: requiredName(node), in: &context)
                 let existing = node.isStaticClassProperty ? staticMap[name] : instanceMap[name]
                 if node.type.contains(.constant) {
                     if existing != nil {

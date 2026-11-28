@@ -883,6 +883,7 @@ struct BytecodeGenerator: ~Copyable {
 
     // Constant pool
     var identifierMap = GeneratorMap<IdentifierKey, UInt32>()
+    var keys = IdentifierKeyCache()
     // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
     var lastIdentifierConstant: (key: IdentifierKey, index: UInt32)?
     var jsValueMap = GeneratorMap<ConstantKey, UInt32>()
@@ -1486,7 +1487,7 @@ struct BytecodeGenerator: ~Copyable {
         return result
     }
 
-    func shouldGetArgumentsDotLengthFast(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
+    mutating func shouldGetArgumentsDotLengthFast(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
         // The tests that read only the generator's own state come first, so the common case (a program body, or a
         // function that needs its arguments object) fetches no identifier.
         guard isFunctionNode,
@@ -1495,13 +1496,16 @@ struct BytecodeGenerator: ~Copyable {
             !JSC.isArrowFunctionParseMode(parseMode),
             !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode)
         else { return false }
-        let argumentsKey = key(of: context.commonIdentifier(.Arguments), in: &context).rawValue
-        let lengthKey = key(of: context.commonIdentifier(.Length), in: &context).rawValue
+        let argumentsKey = key(.arguments, in: &context).rawValue
+        let lengthKey = key(.length, in: &context).rawValue
+        // The cache is moved out for the walk, which reads the arena while the closure fills the cache.
+        var keys = exchange(&self.keys, with: IdentifierKeyCache())
+        defer { self.keys = keys }
         return arena.isArgumentsLengthAccess(
             node,
             argumentsKey: argumentsKey,
             lengthKey: lengthKey,
-            identifierKey: { key(of: identifier($0, in: &context), in: &context).rawValue }
+            identifierKey: { keys.key(of: $0, in: &context).rawValue }
         )
     }
 
