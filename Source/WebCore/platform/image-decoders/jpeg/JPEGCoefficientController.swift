@@ -75,32 +75,26 @@ extension JPEGDecompressor {
         }
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
-        // The scan's values, built once for the scan and held by reference; the call reads them through immutable
-        // properties.
-        let scan: JPEGOnePassScan
-        if let built = onePassScan {
-            scan = built
-        } else {
-            // The planes' starts and widths are copied into fixed-size values (one entry per component, at most
-            // maxComponents).
-            var starts = InlineArray<10, Int>(repeating: 0)
-            var widths = InlineArray<10, Int>(repeating: 0)
-            for index in components.indices {
-                starts[index] = planeOffsets[index]
-                widths[index] = planeWidths[index]
-            }
-            scan = JPEGOnePassScan(
-                geometry: scanGeometry(),
-                membership: mcuMembership,
-                tableNumbers: scanTables,
-                dcTables: dcDerived,
-                acTables: acDerived,
-                multipliers: multipliers,
-                planeOffsets: starts,
-                planeWidths: widths
-            )
-            onePassScan = scan
+        // The scan's values, built for the call and read in place (never copied into or out of the class: a call
+        // decodes a whole image's rows unless the input suspends it).
+        // The planes' starts and widths are copied into fixed-size values (one entry per component, at most
+        // maxComponents).
+        var starts = InlineArray<10, Int>(repeating: 0)
+        var scanWidths = InlineArray<10, Int>(repeating: 0)
+        for index in components.indices {
+            starts[index] = planeOffsets[index]
+            scanWidths[index] = planeWidths[index]
         }
+        let scan = JPEGOnePassScan(
+            geometry: scanGeometry(),
+            membership: mcuMembership,
+            tableNumbers: scanTables,
+            dcTables: dcDerived,
+            acTables: acDerived,
+            multipliers: multipliers,
+            planeOffsets: starts,
+            planeWidths: scanWidths
+        )
         let geometryCount = scan.geometry.count
         // The MCU's blocks: every MCU zeroes the ones it uses before it decodes, and one that suspends is decoded
         // again whole, so nothing in them outlives the call.
@@ -645,8 +639,7 @@ extension JPEGDecompressor {
     }
 }
 
-/// What decompress_onepass reads of the class for a scan, built on its first call and valid until the scan, the planes,
-/// the Huffman tables or the multipliers are set up again.
+/// What decompress_onepass reads of the class for a scan, built by each call.
 struct JPEGOnePassScan {
     let geometry: JPEGScanGeometry
     let membership: InlineArray<10, Int>
