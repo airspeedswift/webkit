@@ -37,40 +37,40 @@
 #include "ExpressionInfoInlines.h"
 #include "IndexingTypeInlines.h"
 #include "JSArrayIterator.h"
+#include "JSAsyncDisposableStack.h"
 #include "JSAsyncFunctionGenerator.h"
 #include "JSAsyncGenerator.h"
-#include "JSAsyncDisposableStack.h"
 #include "JSBigInt.h"
-#include "Nodes.h"
-#include "ParserError.h"
-#include "SymbolTableInlines.h"
-#include "VariableEnvironmentInlines.h"
-#include "JSBigIntSwiftDigits.h" // JSCSwift-Swift.h declares the whole module's Swift: JSBigInt's, the parser's,
-#include "ParserSwiftTypes.h" // Temporal's and the Yarr interpreter's too.
-#include "TemporalSwiftBoundary.h"
-#include "YarrInterpreterSwiftTypes.h"
-#include "JSCSwift-Swift.h"
+#include "JSBigIntSwiftDigits.h"
+#include "JSCInlines.h"
 #include "JSCellButterfly.h"
 #include "JSDisposableStack.h"
 #include "JSGenerator.h"
 #include "JSIteratorHelper.h"
 #include "JSPropertyNameEnumerator.h"
-#include "JSCInlines.h"
 #include "JSTemplateObjectDescriptor.h"
 #include "JSWrapForValidIterator.h"
+#include "Nodes.h"
+#include "ParserError.h"
+#include "ParserSwiftTypes.h"
 #include "PreciseJumpTargetsInlines.h"
 #include "ProxyObject.h"
 #include "RegExp.h"
 #include "SpeculatedType.h"
 #include "StrongInlines.h"
+#include "SymbolTableInlines.h"
+#include "TemporalSwiftBoundary.h"
 #include "UnlinkedEvalCodeBlock.h"
 #include "UnlinkedFunctionCodeBlock.h"
-#include "UnlinkedModuleProgramCodeBlock.h"
-#include "UnlinkedProgramCodeBlock.h"
 #include "UnlinkedFunctionExecutable.h"
 #include "UnlinkedModuleProgramCodeBlock.h"
 #include "UnlinkedProgramCodeBlock.h"
+#include "VariableEnvironmentInlines.h"
 #include "YarrFlags.h"
+#include "YarrInterpreterSwiftTypes.h"
+
+// JSCSwift-Swift.h declares the whole module's Swift: JSBigInt's, the parser's, Temporal's and the Yarr interpreter's too.
+#include "JSCSwift-Swift.h" // NOLINT(build/include_order)
 
 namespace JSC {
 
@@ -1018,6 +1018,13 @@ std::optional<EncodedJSValue> BytecodeGeneratorContext::makeRegExp(const Identif
 
 void BytecodeGeneratorContext::constantArrayAppend(EncodedJSValue value) { state().m_constantArray.append(JSValue::decode(value)); }
 
+static std::span<EncodedJSValue> contiguousValues(JSCellButterfly* array, unsigned length)
+{
+    WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+    return { std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), length };
+    WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+}
+
 // H2: ArrayNode::emitBytecode's copy-on-write array; the constants are the values Swift appended.
 unsigned BytecodeGeneratorContext::takeConstantArrayAsConstant(IndexingType recommendedIndexingType, bool allDenseStrings)
 {
@@ -1038,10 +1045,7 @@ unsigned BytecodeGeneratorContext::takeConstantArrayAsConstant(IndexingType reco
         }
     }
     if (hasInt32(array->indexingType())) {
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-        auto destination = std::span<EncodedJSValue> { std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), length };
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
-        memcpySpan(destination, constants.span());
+        memcpySpan(contiguousValues(array, length), constants.span());
     } else if (hasContiguous(array->indexingType())) {
         gcSafeMemcpy(std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), std::bit_cast<const EncodedJSValue*>(constants.span().data()), length * sizeof(EncodedJSValue));
         vm.writeBarrier(array);

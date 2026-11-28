@@ -3344,7 +3344,11 @@ extension BytecodeGenerator {
                 return false
             }
             let nameKey = key(of: context.commonIdentifier(.Name), in: &context).rawValue
-            if arena.hasStaticProperty(classExprNode, nameKey, identifierKey: { key(of: identifier($0, in: &context), in: &context).rawValue }) {
+            if arena.hasStaticProperty(
+                classExprNode,
+                nameKey,
+                identifierKey: { key(of: identifier($0, in: &context), in: &context).rawValue }
+            ) {
                 return false
             }
         default:

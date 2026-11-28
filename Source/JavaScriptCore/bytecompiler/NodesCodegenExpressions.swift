@@ -3190,7 +3190,10 @@ extension BytecodeGenerator {
 
                 // This is a get/set property pair.
                 let name = identifier(requiredName(node), in: &context)
-                guard let pair = node.isStaticClassProperty ? staticMap[key(of: name, in: &context)] : instanceMap[key(of: name, in: &context)] else {
+                guard
+                    let pair = node.isStaticClassProperty
+                        ? staticMap[key(of: name, in: &context)] : instanceMap[key(of: name, in: &context)]
+                else {
                     preconditionFailure("every accessor is in its map")
                 }
 

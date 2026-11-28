@@ -24,9 +24,8 @@
  */
 
 #include "config.h"
-#include "BytecodeEmitterRoundTripTest.h"
-
 #include "BytecodeEmitterFakeGenerator.h"
+#include "BytecodeEmitterRoundTripTest.h"
 #include "JSCEmitterRoundTripSwift-Swift.h"
 #include <stdio.h>
 #include <string>

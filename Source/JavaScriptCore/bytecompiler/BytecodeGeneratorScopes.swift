@@ -228,7 +228,9 @@ extension BytecodeGenerator {
         guard context.functionMetadataTraits(metadata.index).isSloppyModeHoistedFunction else { return }
         let functionName = context.functionMetadataName(metadata.index)
         let functionNameKey = key(of: functionName, in: &context)
-        if let names = generatorOrAsyncWrapperFunctionParameterNames, names.contains(where: { key(of: $0, in: &context) == functionNameKey }) {
+        if let names = generatorOrAsyncWrapperFunctionParameterNames,
+            names.contains(where: { key(of: $0, in: &context) == functionNameKey })
+        {
             return
         }
         let currentFunctionVariable = variable(functionName, in: &context)
@@ -826,8 +828,10 @@ extension BytecodeGenerator {
         // Only a class scope reads these.
         let isClassScope = scopeType == .classScope
         let hasPrivateNames = isClassScope && context.environmentPrivateNamesSize(environment.index) != 0
-        let privateClassBrandKey = isClassScope ? key(of: name(.PrivateClassBrandPrivateName, in: &context), in: &context) : IdentifierKey(rawValue: 0)
-        let privateBrandKey = isClassScope ? key(of: name(.PrivateBrandPrivateName, in: &context), in: &context) : IdentifierKey(rawValue: 0)
+        let privateClassBrandKey =
+            isClassScope ? key(of: name(.PrivateClassBrandPrivateName, in: &context), in: &context) : IdentifierKey(rawValue: 0)
+        let privateBrandKey =
+            isClassScope ? key(of: name(.PrivateBrandPrivateName, in: &context), in: &context) : IdentifierKey(rawValue: 0)
         // We need to ensure that @privateClassBrand and @privateBrand offsets are 0 and 1 respectively.
         // To ensure that, we first define them, and later, we filter them out from lexicalVariables.
         if scopeType == .classScope {
@@ -1239,7 +1243,10 @@ extension BytecodeGenerator {
         var map = TDZMap()
         map.reserveCapacity(entries.count)
         for (identifier, bits) in entries {
-            map[key(of: identifier, in: &context)] = TDZMapEntry(identifier: identifier, level: bits.contains(.isFunction) ? .notNeeded : level)
+            map[key(of: identifier, in: &context)] = TDZMapEntry(
+                identifier: identifier,
+                level: bits.contains(.isFunction) ? .notNeeded : level
+            )
         }
 
         tdzStack.append(TDZStackEntry(map: map, link: JSC.JSGenTDZLink()))
@@ -2022,7 +2029,10 @@ extension BytecodeGenerator {
         for (identifier, bits) in environmentEntries(scopeNode.varDeclarations, in: &context) where bits.contains(.isCaptured) {
             capturedVariables.insert(key(of: identifier, in: &context))
         }
-        let lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> JSC.VarKind = { identifier, bits, context in
+        let lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> JSC.VarKind = {
+            identifier,
+            bits,
+            context in
             // Allocate the exported variables in the module environment.
             if bits.contains(.isExported) {
                 return .Scope
