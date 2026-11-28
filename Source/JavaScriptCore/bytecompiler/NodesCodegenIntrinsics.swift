@@ -30,7 +30,7 @@ extension BytecodeGenerator {
         if node.entry.type() == .Emitter {
             return emitIntrinsic(node, dst, in: &context)
         }
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
         return moveLinkTimeConstant(dst, node.entry.linkTimeConstant(), in: &context)
@@ -882,7 +882,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         assert(node.args == nil)
         assert(node.type == .constant)
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
         return emitLoad(dst, context.intrinsicConstantValue(id), in: &context)

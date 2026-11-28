@@ -2349,7 +2349,7 @@ extension BytecodeGenerator {
                 targetLabel: boundRealCall
             )
 
-            if dst != ignoredResult {
+            if !dst.isIgnoredResult {
                 _ = emitNewObject(dst, in: &context)
             }
 
@@ -2373,7 +2373,7 @@ extension BytecodeGenerator {
                 targetLabel: boundRealCall
             )
 
-            if dst != ignoredResult {
+            if !dst.isIgnoredResult {
                 if arguments.argumentCountIncludingThis == 2 {
                     _ = emitNewArrayWithSize(dst, length: arguments.argumentRegister(0), in: &context)
                 } else {
@@ -2544,7 +2544,7 @@ extension BytecodeGenerator {
         }
 
         // Emit call.
-        assert(dst != ignoredResult)
+        assert(!dst.isIgnoredResult)
         let argumentCountIncludingThis = arguments.argumentCountIncludingThis
         let stackOffset = arguments.stackOffset
         switch opcodeID {
@@ -2634,7 +2634,7 @@ extension BytecodeGenerator {
         }
 
         emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
-        assert(dst != ignoredResult)
+        assert(!dst.isIgnoredResult)
         let thisValue = requireRegister(thisRegister)
         let valueProfile = nextValueProfileIndex(in: &context)
         OpCallVarargsWithSpread.emit(
@@ -2768,7 +2768,7 @@ extension BytecodeGenerator {
         }
 
         // Emit call.
-        assert(dst != ignoredResult)
+        assert(!dst.isIgnoredResult)
         let thisValue = requireRegister(thisRegister).virtualRegister
         let argumentsRegister = arguments?.virtualRegister ?? JSC.VirtualRegister(0)
         switch opcodeID {

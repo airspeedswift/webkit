@@ -686,7 +686,7 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
         let constant = constantValue(node, in: &context)
@@ -702,7 +702,7 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
         return emitLoad(dst, GeneratorContext.encodedNumber(number.value), number.isIntegerNode ? .Integer : .Double, in: &context)
@@ -713,7 +713,7 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
 
@@ -733,7 +733,7 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
         guard let cooked = templateString.cooked else {
@@ -1186,7 +1186,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         guard var propertyList = list else {
-            if dst == ignoredResult {
+            if dst.isIgnoredResult {
                 return nil
             }
             return emitNewObject(finalDestination(dst, in: &context), in: &context)
@@ -1291,7 +1291,7 @@ extension BytecodeGenerator {
 extension BytecodeGenerator {
     fileprivate mutating func emitThisBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
         ensureThis(in: &context)
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
 
@@ -1373,7 +1373,7 @@ extension BytecodeGenerator {
     }
 
     fileprivate mutating func emitNewTargetBytecode(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
 
@@ -1412,7 +1412,7 @@ extension BytecodeGenerator {
         if let local = variable.local {
             emitExpressionInfo(divot: divot, divotStart: resolve.start, divotEnd: divot, in: &context)
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
-            if dst == ignoredResult {
+            if dst.isIgnoredResult {
                 return nil
             }
 

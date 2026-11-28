@@ -83,6 +83,14 @@ struct RegisterID: Equatable {
         assert(virtualRegister.isValid())
         return virtualRegister
     }
+
+    // The generator makes one register of this kind, its ignored result, so the kind alone identifies it: one byte
+    // compared, where `==` compares every field against the generator's stored register.
+    var isIgnoredResult: Bool { kind == .ignoredResult }
+}
+
+extension Optional where Wrapped == RegisterID {
+    var isIgnoredResult: Bool { self?.kind == .ignoredResult }
 }
 
 // The generator's registers and the count of references to each. A local whose count is 0 is free: the next

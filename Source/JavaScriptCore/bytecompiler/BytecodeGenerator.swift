@@ -1154,7 +1154,7 @@ struct BytecodeGenerator: ~Copyable {
     // Returns a place to write intermediate values of an operation
     // which reuses dst if it is safe to do so.
     mutating func tempDestination(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID {
-        if let dst, dst != ignoredResult, scratch.registers.isTemporary(dst) {
+        if let dst, !dst.isIgnoredResult, scratch.registers.isTemporary(dst) {
             return dst
         }
         return newTemporary(in: &context)
@@ -1166,10 +1166,10 @@ struct BytecodeGenerator: ~Copyable {
         _ tempDst: RegisterID? = nil,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        if let originalDst, originalDst != ignoredResult {
+        if let originalDst, !originalDst.isIgnoredResult {
             return originalDst
         }
-        assert(tempDst != ignoredResult)
+        assert(!tempDst.isIgnoredResult)
         if let tempDst, scratch.registers.isTemporary(tempDst) {
             return tempDst
         }
@@ -1177,7 +1177,7 @@ struct BytecodeGenerator: ~Copyable {
     }
 
     mutating func destinationForAssignResult(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
-        guard let dst, dst != ignoredResult else {
+        guard let dst, !dst.isIgnoredResult else {
             return nil
         }
         return scratch.registers.isTemporary(dst) ? dst : newTemporary(in: &context)
@@ -1186,7 +1186,7 @@ struct BytecodeGenerator: ~Copyable {
     // Moves src to dst if dst is not null and is different from src, otherwise just returns src.
     @discardableResult
     mutating func move(_ dst: RegisterID?, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
         guard let dst, dst != src else {

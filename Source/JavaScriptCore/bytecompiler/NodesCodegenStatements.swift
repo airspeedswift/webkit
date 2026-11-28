@@ -1311,7 +1311,7 @@ extension BytecodeGenerator {
     ) {
         assert(codeType == JSC.FunctionCode)
 
-        let dst = dst == ignoredResult ? nil : dst
+        let dst = dst.isIgnoredResult ? nil : dst
 
         var returnRegister: RegisterID
         if let value = node.value {
@@ -1717,7 +1717,7 @@ extension BytecodeGenerator {
 
         let localScopeCountBeforeTryBlock = localScopeCount
 
-        if tryCatchDst == ignoredResult {
+        if tryCatchDst.isIgnoredResult {
             emitNodeInIgnoreResultPosition(node.tryBlock, in: &context)
         } else {
             emitNode(tryCatchDst, node.tryBlock, in: &context)
@@ -1774,7 +1774,7 @@ extension BytecodeGenerator {
             }
 
             if node.finallyBlock != nil {
-                if tryCatchDst == ignoredResult {
+                if tryCatchDst.isIgnoredResult {
                     emitNodeInIgnoreResultPosition(catchBlock, in: &context)
                 } else {
                     emitNode(tryCatchDst, catchBlock, in: &context)
@@ -2476,7 +2476,7 @@ extension BytecodeGenerator {
         defer { scratch.registers.releaseUse(arg) }
         scratch.registers.retainUse(value)
         defer { scratch.registers.releaseUse(value) }
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
         return move(finalDestination(dst, in: &context), value, in: &context)

@@ -228,7 +228,7 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return emitPrefixResolve(node, dst, in: &context)
         }
 
@@ -302,7 +302,7 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return emitPrefixBracket(node, dst, in: &context)
         }
 
@@ -455,7 +455,7 @@ extension BytecodeGenerator {
         position: JSC.JSTextPosition,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return emitPrefixDot(node, dst, position: position, in: &context)
         }
 
@@ -778,7 +778,7 @@ extension BytecodeGenerator {
         guard case .void(let expr) = arena[node].kind else {
             preconditionFailure("not a void node")
         }
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             emitNodeInIgnoreResultPosition(expr, in: &context)
             return nil
         }
@@ -804,7 +804,7 @@ extension BytecodeGenerator {
         if let local = variable.local {
             emitExpressionInfo(divot: newDivot, divotStart: newDivot, divotEnd: data.divotEnd, in: &context)
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
-            if dst == ignoredResult {
+            if dst.isIgnoredResult {
                 return nil
             }
             return emitTypeOf(finalDestination(dst, in: &context), local, in: &context)
@@ -823,7 +823,7 @@ extension BytecodeGenerator {
         defer { scratch.registers.releaseUse(value) }
         emitExpressionInfo(divot: newDivot, divotStart: newDivot, divotEnd: data.divotEnd, in: &context)
         emitTDZCheckIfNecessary(variable, value, nil, in: &context)
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             return nil
         }
         return emitTypeOf(finalDestination(dst, scope, in: &context), value, in: &context)
@@ -840,7 +840,7 @@ extension BytecodeGenerator {
         guard case .typeOfValue(let expr) = arena[node].kind else {
             preconditionFailure("not a typeof value node")
         }
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             emitNodeInIgnoreResultPosition(expr, in: &context)
             return nil
         }
@@ -1196,7 +1196,7 @@ extension BytecodeGenerator {
             return emitToNumber(finalDestination(dst, in: &context), src, in: &context)
         }
 
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             // op_not is not user-observable. We can skip it completely if the result is not used.
             // This is used in the wild, for example,
             // ```
@@ -1675,7 +1675,7 @@ extension BytecodeGenerator {
             in: &context
         )
         if binary.shouldToUnsignedResult {
-            if opcodeID == .urshift && dst != ignoredResult {
+            if opcodeID == .urshift && !dst.isIgnoredResult {
                 return emitUnaryOp(.unsigned, dst: result, result, in: &context)
             }
         }
@@ -1874,7 +1874,7 @@ extension BytecodeGenerator {
         guard case .logicalOp(let logical) = arena[node].kind else {
             preconditionFailure("not a logical op node")
         }
-        if dst == ignoredResult {
+        if dst.isIgnoredResult {
             let afterExpr1 = newLabel()
             defer { sink.labels.releaseUse(afterExpr1) }
             let afterExpr2 = newLabel()
@@ -2593,7 +2593,7 @@ extension BytecodeGenerator {
             emitExpressionInfo(divot: newDivot, divotStart: data.divotStart, divotEnd: newDivot, in: &context)
             emitTDZCheckIfNecessary(variable, nil, scope, in: &context)
         }
-        let destination = dst == ignoredResult ? nil : dst
+        let destination = dst.isIgnoredResult ? nil : dst
         let result = requireRegister(retainOperand(emitNode(destination, assign.right, in: &context))) // Execute side effects first.
         defer { scratch.registers.releaseUse(result) }
         emitExpressionInfo(divot: newDivot, divotStart: data.divotStart, divotEnd: newDivot, in: &context)
@@ -2658,7 +2658,7 @@ extension BytecodeGenerator {
         defer { scratch.registers.releaseUse(result) }
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         let forwardResult =
-            dst == ignoredResult ? result : requireRegister(move(tempDestination(result, in: &context), result, in: &context))
+            dst.isIgnoredResult ? result : requireRegister(move(tempDestination(result, in: &context), result, in: &context))
         scratch.registers.retainUse(forwardResult)
         defer { scratch.registers.releaseUse(forwardResult) }
         _ = emitPutProperty(assign, at: arena[node].position, base: base, value: forwardResult, in: &context)
@@ -2865,7 +2865,7 @@ extension BytecodeGenerator {
 
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         let forwardResult =
-            dst == ignoredResult ? result : requireRegister(move(tempDestination(result, in: &context), result, in: &context))
+            dst.isIgnoredResult ? result : requireRegister(move(tempDestination(result, in: &context), result, in: &context))
 
         if nonIndexStringElement(assign.subscript, in: &context) != nil, case .string(let name) = arena[assign.subscript].kind {
             let ident = identifier(name, in: &context)
