@@ -281,8 +281,7 @@ extension PNGImageReader {
             return false
         }
         if row {
-            // The transformed row: the unfiltered row after its filter byte, or the transform's
-            // output.
+            // The transformed row: the unfiltered row after its filter byte, or the transform's output.
             let reply =
                 transformedRowIsUnfilteredRow
                 ? handle(.row(index: rowNumber), finished.span.extracting(1..<(1 + transformed.count)))

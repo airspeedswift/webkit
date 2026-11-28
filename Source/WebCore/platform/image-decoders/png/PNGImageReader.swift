@@ -416,8 +416,7 @@ struct PNGRowBuffers {
     var transformed: [UInt8] = []
 }
 
-/// What `transform` reads of the reader, fixed once `startRows` has run: one reference read once per row, in place of a
-/// dozen stored properties of the reader.
+/// What `transform` reads of the reader, fixed once `startRows` has run, read once per row.
 final class PNGTransformPlan {
     let palette: [UInt8]
     let paletteWords: [UInt32]

@@ -492,8 +492,8 @@ func imageDecoderSniff(_ signature: WebCore.ImageDecoderSignature) -> UInt8 {
 ///
 /// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
 /// SwiftImageDecoder holds, which stays allocated at its length for the call.
-/// A SharedBuffer's bytes never change, and SwiftImageDecoder holds its data lock for
-/// the call, so no thread replaces the buffer meanwhile. Any byte is a valid
+/// A SharedBuffer's bytes never change, and SwiftImageDecoder holds its data lock
+/// for the call, so no thread replaces the buffer meanwhile. Any byte is a valid
 /// UInt8; the bytes are not kept past the call.
 ///
 /// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
@@ -518,8 +518,8 @@ func imageDecoderSize(_ core: ImageDecoderCore) -> WebCore.ImageDecoderSize {
 ///
 /// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
 /// SwiftImageDecoder holds, which stays allocated at its length for the call.
-/// A SharedBuffer's bytes never change, and SwiftImageDecoder holds its data lock for
-/// the call, so no thread replaces the buffer meanwhile. Any byte is a valid
+/// A SharedBuffer's bytes never change, and SwiftImageDecoder holds its data lock
+/// for the call, so no thread replaces the buffer meanwhile. Any byte is a valid
 /// UInt8; the bytes are not kept past the call.
 ///
 /// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
@@ -573,8 +573,8 @@ func imageDecoderFrameOrientation(_ core: ImageDecoderCore, _ index: UInt) -> UI
 ///
 /// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
 /// SwiftImageDecoder holds, which stays allocated at its length for the call.
-/// A SharedBuffer's bytes never change, and SwiftImageDecoder holds its data lock for
-/// the call, so no thread replaces the buffer meanwhile. Any byte is a valid
+/// A SharedBuffer's bytes never change, and SwiftImageDecoder holds its data lock
+/// for the call, so no thread replaces the buffer meanwhile. Any byte is a valid
 /// UInt8; the bytes are not kept past the call.
 ///
 /// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).

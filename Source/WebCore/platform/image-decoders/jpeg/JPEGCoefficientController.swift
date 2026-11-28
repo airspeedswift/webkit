@@ -56,7 +56,8 @@ extension JPEGDecompressor {
     func decompressOnePass(_ encoded: Span<UInt8>) throws(JPEGStop) {
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
-        // The scan's values, built once for the scan and held by reference; the call reads them through immutable properties.
+        // The scan's values, built once for the scan and held by reference; the call reads them through immutable
+        // properties.
         let scan: JPEGOnePassScan
         if let built = onePassScan {
             scan = built
@@ -453,8 +454,8 @@ extension JPEGDecompressor {
     }
 
     /// consume_data's loop for a progressive Huffman scan: the scan's values, the entropy state and the coefficients
-    /// of the iMCU row stay in locals across its MCUs. The state goes back to the class when the loop leaves, completed or suspended; a restart
-    /// marker, which needs the class, writes it back and reads it again.
+    /// of the iMCU row stay in locals across its MCUs. The state goes back to the class when the loop leaves,
+    /// completed or suspended; a restart marker, which needs the class, writes it back and reads it again.
     func consumeProgressiveRow(
         _ encoded: Span<UInt8>,
         _ image: inout [Int16],
