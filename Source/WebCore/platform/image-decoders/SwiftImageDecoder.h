@@ -75,8 +75,7 @@ private:
 
     ImageDecoderFormat m_format;
     // The encoded data received so far, made contiguous by setData. The lock is held across each call that replaces
-    // it or gives its bytes to Swift, so the bytes stay alive and unchanged for the call, as the C++ decoders held
-    // their lock across setData and each decode.
+    // it or gives its bytes to Swift, so the bytes stay alive and unchanged for the call.
     mutable Lock m_dataLock;
     RefPtr<const SharedBuffer> m_data WTF_GUARDED_BY_LOCK(m_dataLock);
     // WebCore-Swift.h, which declares ImageDecoderCore, is included by the .cpp only.
