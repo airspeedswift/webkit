@@ -320,8 +320,10 @@ extension JPEGDecompressor {
         onePassScan = nil
         multipliers = [Int16](repeating: 0, count: components.count * 64)
         planeWidths = components.map { $0.widthInBlocks * dataUnit }
-        planeOffsets = [0]
+        // Reserved before the first append: `[0]` would hold one element and grow at the second.
+        planeOffsets = []
         planeOffsets.reserveCapacity(components.count + 1)
+        planeOffsets.append(0)
         // A single-scan file's output passes read only the iMCU rows around the one being decoded: the row above the
         // upsampler's context (with context rows, the last row group of an iMCU row waits for the next), so the planes
         // are a ring of two iMCU rows, or of one without context rows. The multi-scan decode keeps the whole image.
