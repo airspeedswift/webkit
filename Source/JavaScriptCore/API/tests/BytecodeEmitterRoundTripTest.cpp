@@ -427,7 +427,7 @@ void testSequence(Report& report, SwiftEmitters& swift)
         for (unsigned i = 0; i < entry.count; ++i)
             entry.bench(cxxMix);
     }
-    JSCEmitterRoundTripSwift::emitBenchMixSwift(swiftMix, 0);
+    static_cast<void>(JSCEmitterRoundTripSwift::emitBenchMixSwift(swiftMix, 0)); // The bytes are compared below.
     auto a = cxxMix.bytes();
     auto b = swiftMix.bytes();
     if (!equalSpans(a, b))
