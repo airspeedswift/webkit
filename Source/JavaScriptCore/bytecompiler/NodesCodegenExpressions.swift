@@ -2575,6 +2575,8 @@ extension BytecodeGenerator {
                     // The C++ replaces the call's arguments with ArrayNode::toArgumentList's list of the array's
                     // elements. That list is not built: the elements are evaluated into the call frame's argument
                     // registers here, before the call, which is where emitCall would evaluate the list.
+                    // The per-element recursion check of an argument list walk is not repeated: the elements go straight
+                    // to the call frame.
                     var elementCount: UInt32 = 0
                     var element = array.elements
                     while let current = element {
