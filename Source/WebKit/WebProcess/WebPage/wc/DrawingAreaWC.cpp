@@ -33,7 +33,9 @@
 #include "ImageBufferShareableBitmapBackend.h"
 #include "MessageSenderInlines.h"
 #include "RemoteRenderingBackendProxy.h"
+#if ENABLE(GPU_PROCESS)
 #include "RemoteWCLayerTreeHostProxy.h"
+#endif
 #include "UpdateInfo.h"
 #include "WebFrame.h"
 #include "WebPage.h"
@@ -54,7 +56,9 @@ using namespace WebCore;
 
 DrawingAreaWC::DrawingAreaWC(WebPage& webPage, const WebPageCreationParameters& parameters)
     : DrawingArea(parameters.drawingAreaIdentifier, webPage)
+#if ENABLE(GPU_PROCESS)
     , m_remoteWCLayerTreeHostProxy(makeUniqueWithoutRefCountedCheck<RemoteWCLayerTreeHostProxy>(webPage, parameters.usesOffscreenRendering))
+#endif
     , m_layerFactory(*this)
     , m_updateRenderingTimer(*this, &DrawingAreaWC::updateRendering)
     , m_commitQueue(WorkQueue::create("DrawingAreaWC CommitQueue"_s))
@@ -121,6 +125,10 @@ void DrawingAreaWC::attachViewOverlayGraphicsLayer(WebCore::FrameIdentifier fram
 void DrawingAreaWC::updatePreferences(const WebPreferencesStore& store)
 {
     Settings& settings = m_webPage->corePage()->settings();
+#if !ENABLE(GPU_PROCESS)
+    // Layers are composited in the GPU process; without it, pages paint in software (sendUpdateNonAC).
+    settings.setAcceleratedCompositingEnabled(false);
+#endif
     settings.setAcceleratedCompositingForFixedPositionEnabled(settings.acceleratedCompositingEnabled());
     settings.setForceCompositingMode(store.getBoolValueForKey(WebPreferencesKey::siteIsolationEnabledKey()));
 }
@@ -256,6 +264,11 @@ void DrawingAreaWC::updateRendering()
 
 void DrawingAreaWC::sendUpdateAC()
 {
+#if !ENABLE(GPU_PROCESS)
+    // Accelerated compositing is off without the GPU process (updatePreferences).
+    ASSERT_NOT_REACHED();
+    displayDidRefresh();
+#else
     bool didProcessMainFrame = false;
     Borrow rootLayers = m_rootLayers;
     for (size_t i = 0; i < rootLayers->size(); i++) {
@@ -306,6 +319,7 @@ void DrawingAreaWC::sendUpdateAC()
             });
         });
     }
+#endif // ENABLE(GPU_PROCESS)
 }
 
 void DrawingAreaWC::updateRootLayerDeviceScaleFactor(WebCore::GraphicsLayer& layer)
@@ -369,7 +383,12 @@ void DrawingAreaWC::sendUpdateNonAC()
         webPage->drawRect(graphicsContext, rect);
     image->flushDrawingContextAsync();
 
+#if ENABLE(GPU_PROCESS)
     auto fence = m_webPage->ensureRemoteRenderingBackendProxy().flushImageBuffers();
+#else
+    // The image buffer is local (createImageBuffer): there is no remote drawing to wait for.
+    auto fence = [] { return true; };
+#endif
 
     m_commitQueue->dispatch([this, weakThis = WeakPtr(*this), stateID = m_backingStoreStateID, updateInfo = WTF::move(updateInfo), image = WTF::move(image), fence = WTF::move(fence)]() mutable {
         fence();
@@ -411,8 +430,10 @@ void DrawingAreaWC::commitLayerUpdateInfo(WCLayerUpdateInfo&& info)
 
 RefPtr<ImageBuffer> DrawingAreaWC::createImageBuffer(FloatSize size, float deviceScaleFactor)
 {
+#if ENABLE(GPU_PROCESS)
     if (WebProcess::singleton().shouldUseRemoteRenderingFor(RenderingPurpose::DOM))
         return Ref { m_webPage.get() }->ensureRemoteRenderingBackendProxy().createImageBuffer(size, RenderingMode::Unaccelerated, RenderingPurpose::DOM, deviceScaleFactor, ColorSpace::SRGB(), { PixelFormat::BGRA8 });
+#endif
     return ImageBuffer::create<ImageBufferShareableBitmapBackend>(size, deviceScaleFactor, ColorSpace::SRGB(), { PixelFormat::BGRA8 }, RenderingPurpose::DOM, { });
 }
 

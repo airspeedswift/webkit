@@ -50,7 +50,7 @@
 #include "DrawingAreaCoordinatedGraphics.h"
 #endif
 #endif
-#if USE(GRAPHICS_LAYER_WC) && ENABLE(GPU_PROCESS)
+#if USE(GRAPHICS_LAYER_WC)
 #include "DrawingAreaWC.h"
 #endif
 
@@ -65,11 +65,8 @@ RefPtr<DrawingArea> DrawingArea::create(WebPage& webPage, const WebPageCreationP
     return RemoteLayerTreeDrawingAreaMac::create(webPage, parameters);
 #elif PLATFORM(IOS_FAMILY)
     return RemoteLayerTreeDrawingArea::create(webPage, parameters);
-#elif USE(GRAPHICS_LAYER_WC) && ENABLE(GPU_PROCESS)
-    return DrawingAreaWC::create(webPage, parameters);
 #elif USE(GRAPHICS_LAYER_WC)
-    // DrawingAreaWC renders through the GPU process.
-    return nullptr;
+    return DrawingAreaWC::create(webPage, parameters);
 #elif USE(COORDINATED_GRAPHICS) || USE(TEXTURE_MAPPER)
     return DrawingAreaCoordinatedGraphics::create(webPage, parameters);
 #endif

@@ -10,6 +10,7 @@ list(APPEND WebKit_SOURCES
 
     WebProcess/GPU/graphics/wc/RemoteGraphicsContextGLProxyWC.cpp
 
+    WebProcess/WebPage/wc/DrawingAreaWC.cpp
     WebProcess/WebPage/wc/GraphicsLayerWC.cpp
     WebProcess/WebPage/wc/WCBackingStore.cpp
     WebProcess/WebPage/wc/WCLayerFactory.cpp
@@ -22,8 +23,6 @@ if (ENABLE_GPU_PROCESS)
         GPUProcess/graphics/wc/RemoteWCLayerTreeHost.cpp
 
         WebProcess/GPU/graphics/wc/RemoteWCLayerTreeHostProxy.cpp
-
-        WebProcess/WebPage/wc/DrawingAreaWC.cpp
     )
     list(APPEND WebKit_MESSAGES_IN_FILES
         GPUProcess/graphics/wc/RemoteWCLayerTreeHost
