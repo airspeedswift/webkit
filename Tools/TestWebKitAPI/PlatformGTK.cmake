@@ -68,9 +68,24 @@ list(APPEND TestWebCore_SYSTEM_INCLUDE_DIRECTORIES
     ${GSTREAMER_VIDEO_INCLUDE_DIRS}
 )
 
+# ImageDecoderBench makes its PNG, JPEG, WebP, AVIF and JPEG XL inputs with the libraries' own encoders, which the
+# image decoders' own link does not carry into the test (the targets are the ones WebCore's ImageDecoders.cmake uses).
 list(APPEND TestWebCore_LIBRARIES
     GLib::GLib
+    JPEG::JPEG
+    PNG::PNG
+    WebP::demux
+    WebP::libwebp
+    ZLIB::ZLIB
 )
+
+if (USE_AVIF)
+    list(APPEND TestWebCore_LIBRARIES AVIF::AVIF)
+endif ()
+
+if (USE_JPEGXL)
+    list(APPEND TestWebCore_LIBRARIES JPEGXL::jxl)
+endif ()
 
 # TestWebKit
 list(APPEND TestWebKit_SOURCES
