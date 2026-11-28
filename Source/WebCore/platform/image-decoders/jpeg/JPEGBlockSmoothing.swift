@@ -154,8 +154,7 @@ extension JPEGDecompressor {
         let image = wholeImage
         let coefficients = image.span
         var d = InlineArray<25, Int>(repeating: 0)
-        // The planes are taken out of the class for all the components' blocks, so the IDCT's stores make no
-        // exclusivity-checked access; nothing below reads `planes`.
+        // The planes are taken out of the class for all the components' blocks; nothing below reads `planes`.
         var allPlanes = planes
         planes = []
         let offsets = planeOffsets

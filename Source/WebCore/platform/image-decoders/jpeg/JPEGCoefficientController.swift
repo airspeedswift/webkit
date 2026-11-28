@@ -56,14 +56,13 @@ extension JPEGDecompressor {
     func decompressOnePass(_ encoded: Span<UInt8>) throws(JPEGStop) {
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
-        // The scan's values, built once for the scan and held by reference: the call takes one reference to them (no
-        // copy of the values, no exclusivity-checked access to each) and reads them through immutable properties.
+        // The scan's values, built once for the scan and held by reference; the call reads them through immutable properties.
         let scan: JPEGOnePassScan
         if let built = onePassScan {
             scan = built
         } else {
             // The planes' starts and widths are copied into fixed-size values (one entry per component, at most
-            // maxComponents), so the scan holds no array for them and a call takes no reference to them.
+            // maxComponents).
             var starts = InlineArray<10, Int>(repeating: 0)
             var widths = InlineArray<10, Int>(repeating: 0)
             for index in components.indices {
@@ -85,8 +84,8 @@ extension JPEGDecompressor {
         let geometryCount = scan.geometry.count
         var buffer = mcuBuffer
         mcuBuffer = []
-        // The planes are taken out of the class for the iMCU row, so the IDCT's stores make no exclusivity-checked
-        // access; nothing the entropy decoders call reads `planes`.
+        // The planes are taken out of the class for the iMCU row; nothing the IDCT or the entropy decoders call reads
+        // `planes`.
         var outputPlanes = planes
         planes = []
         let usedCoefficients = blocksInMCU * 64
@@ -121,8 +120,7 @@ extension JPEGDecompressor {
             let offsets = offsetValues.span
             let widths = widthValues.span
             if fastCapable {
-                // The scan's values and the MCU's blocks are read once for the iMCU row, not per MCU: no MCU retains an
-                // array, copies a table of numbers or checks the buffer's uniqueness. A suspension is the same one
+                // The scan's values and the MCU's blocks are read once for the iMCU row. A suspension is the same one
                 // libjpeg-turbo makes: the MCU's counters are set and `entropy` is as it was at the MCU's start.
                 let membership = scan.membership
                 let tableNumbers = scan.tableNumbers
@@ -376,8 +374,8 @@ extension JPEGDecompressor {
             return try decompressLossless(encoded)
         }
         let geometry = scanGeometry()
-        // The coefficients are taken out of the class for the iMCU row, so each MCU's decode makes no
-        // exclusivity-checked access to them; nothing the entropy decoders call reads `wholeImage`.
+        // The coefficients are taken out of the class for the iMCU row; nothing the entropy decoders call reads
+        // `wholeImage`.
         var image = wholeImage
         wholeImage = []
         defer {
@@ -455,8 +453,7 @@ extension JPEGDecompressor {
     }
 
     /// consume_data's loop for a progressive Huffman scan: the scan's values, the entropy state and the coefficients
-    /// of the iMCU row stay in locals across its MCUs, so no MCU reads or writes the class, retains a table or checks
-    /// the array's uniqueness. The state goes back to the class when the loop leaves, completed or suspended; a restart
+    /// of the iMCU row stay in locals across its MCUs. The state goes back to the class when the loop leaves, completed or suspended; a restart
     /// marker, which needs the class, writes it back and reads it again.
     func consumeProgressiveRow(
         _ encoded: Span<UInt8>,
@@ -532,8 +529,7 @@ extension JPEGDecompressor {
         // OK, output from the virtual arrays.
         let image = wholeImage
         let coefficients = image.span
-        // The planes are taken out of the class for all the components' blocks, so the IDCT's stores make no
-        // exclusivity-checked access; nothing below reads `planes`.
+        // The planes are taken out of the class for all the components' blocks; nothing below reads `planes`.
         var allPlanes = planes
         planes = []
         let offsets = planeOffsets

@@ -94,9 +94,11 @@ extension JPEGDecompressor {
             let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
             // The interleave of the even and the odd columns' lanes, as 32-bit lanes (column 2i's pair in the
             // low half, column 2i + 1's in the high half): a widen, a shift and an or for each eight outputs.
-            let low = SIMD4<UInt32>(truncatingIfNeeded: evenColumns.lowHalf)
+            let low =
+                SIMD4<UInt32>(truncatingIfNeeded: evenColumns.lowHalf)
                 | (SIMD4<UInt32>(truncatingIfNeeded: oddColumns.lowHalf) &<< 16)
-            let high = SIMD4<UInt32>(truncatingIfNeeded: evenColumns.highHalf)
+            let high =
+                SIMD4<UInt32>(truncatingIfNeeded: evenColumns.highHalf)
                 | (SIMD4<UInt32>(truncatingIfNeeded: oddColumns.highHalf) &<< 16)
             out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD4<UInt32>.self)
             out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD4<UInt32>.self)
@@ -145,9 +147,11 @@ extension JPEGDecompressor {
             let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
             // The interleave of the even and the odd columns' lanes, as 32-bit lanes (column 2i's pair in the
             // low half, column 2i + 1's in the high half): a widen, a shift and an or for each eight outputs.
-            let low = SIMD4<UInt32>(truncatingIfNeeded: evenColumns.lowHalf)
+            let low =
+                SIMD4<UInt32>(truncatingIfNeeded: evenColumns.lowHalf)
                 | (SIMD4<UInt32>(truncatingIfNeeded: oddColumns.lowHalf) &<< 16)
-            let high = SIMD4<UInt32>(truncatingIfNeeded: evenColumns.highHalf)
+            let high =
+                SIMD4<UInt32>(truncatingIfNeeded: evenColumns.highHalf)
                 | (SIMD4<UInt32>(truncatingIfNeeded: oddColumns.highHalf) &<< 16)
             out.storeBytes(of: low, toByteOffset: outputStart &+ 2 &* vectorEnd, as: SIMD4<UInt32>.self)
             out.storeBytes(of: high, toByteOffset: outputStart &+ 2 &* vectorEnd &+ 16, as: SIMD4<UInt32>.self)
@@ -159,8 +163,8 @@ extension JPEGDecompressor {
     /// The upsampled row `y` of a component, `outputWidth` samples, from its `samples`: `height` rows of `width`
     /// samples, `stride` apart. The input rows follow the edge rules of the main controller: the row above the first
     /// is the first (make_funny_pointers), and rows past the component's height repeat its last row
-    /// (set_bottom_pointers). It writes them from `outputStart` in `output`, reads no class state (the caller
-    /// reads it once per scanline), and goes through spans, so the loops make no exclusivity-checked access.
+    /// (set_bottom_pointers). It writes them from `outputStart` in `output`, and reads no class state (the caller
+    /// reads it once per scanline).
     static func upsampledRow(
         _ y: Int,
         of samples: Span<UInt8>,

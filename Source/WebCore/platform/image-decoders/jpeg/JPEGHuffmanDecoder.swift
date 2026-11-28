@@ -808,8 +808,8 @@ extension JPEGDecompressor {
             for i in 0..<4 {
                 dc[i] = lastDCValue[i]
             }
-            // The loop reads its tables and counters through these parameters of a static function, as the fast path
-            // reads its locals: nothing in it can reach the class, so no table copy is retained and released per block.
+            // The loop reads its tables and counters through these parameters of a static function; nothing in it
+            // reaches the class.
             var coefficients = blocks.mutableSpan
             try Self.decodeMCUSlow(
                 encoded,
@@ -839,8 +839,7 @@ extension JPEGDecompressor {
 
     /// decodeMCU for a sequential Huffman scan with restarts, the one case that never takes the fast path
     /// (`restartInterval != 0`): the same steps in the same order, over the iMCU row's coefficient span and the
-    /// scan's tables, which the caller reads once per row, so an MCU copies or retains none of them and checks no
-    /// buffer's uniqueness.
+    /// scan's tables, which the caller reads once per row.
     func decodeRestartMCU(
         _ encoded: Span<UInt8>,
         _ coefficients: inout MutableSpan<Int16>,

@@ -47,9 +47,7 @@ extension JPEGDecompressor {
     /// decode_mcus of jdlhuff.c for MCU row `row` of the iMCU row: the number of the `count` MCUs from `column`
     /// that were decoded before the source ran out.
     func decodeLosslessMCUs(_ encoded: Span<UInt8>, row: Int, from column: Int, count: Int) -> Int {
-        // The difference rows and the scan's per-component geometry are read once per call: the class
-        // properties are not touched per sample (each access would be a dynamic exclusivity check, and each
-        // nested write a uniqueness check of the property's array).
+        // The difference rows and the scan's per-component geometry are read once per call.
         var diff = diffRows
         diffRows = []
         defer {
