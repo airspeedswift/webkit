@@ -149,6 +149,9 @@ unsigned BytecodeGeneratorContext::numVars() { return state().codeBlock().numVar
 void BytecodeGeneratorContext::setNumVars(unsigned count) { state().codeBlock().setNumVars(count); }
 unsigned BytecodeGeneratorContext::addMetadata(OpcodeID opcodeID)
 {
+    // Swift can make any OpcodeID (an unscoped enum imports with a raw-value initializer); addEntry indexes a table
+    // of the opcodes that have metadata with it.
+    RELEASE_ASSERT(opcodeID < NUMBER_OF_BYTECODE_WITH_METADATA);
     return state().codeBlock().metadata().addEntry(opcodeID);
 }
 unsigned BytecodeGeneratorContext::addValueProfile()
