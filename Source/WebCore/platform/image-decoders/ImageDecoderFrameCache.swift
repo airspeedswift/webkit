@@ -125,7 +125,9 @@ struct ImageDecoderFrameCache: ~Copyable {
     /// The raw value of an EncodedDataStatus.
     private(set) var encodedDataStatus = DecoderStatus.typeAvailable
     private var storedSize = PixelSize(width: 0, height: 0)
-    /// Internal for GIF's row writer, which takes the pixel span of a frame in place (see `withPixels`).
+    /// Internal for GIF's row writer, which takes the pixel span of a frame in place. It keeps `withPixels`'s
+    /// invariant: the span is taken through an `inout` access to `frames[i].store!.owner` that is held for the span's
+    /// whole life, so the store stays alive at its length and no second writable view exists.
     var frames = UniqueArray<ImageDecoderFrame>()
     let premultiplyAlpha: Bool
 

@@ -84,7 +84,8 @@ the claim first.
 
 - **V1.** `avifDecoderSetIOMemory` keeps the pointer and reads through it (and keeps pointers into it, as a
   persistent memory IO) until the IO is replaced or the decoder destroyed. The layer never replaces the IO on a
-  live handle: `parse` destroys the handle, makes a new one, and then replaces the held array.
+  live handle: the first `parse` uses the handle `init` made (which has no IO and takes the first
+  bytes), and every later `parse` destroys the old handle before it replaces the held array.
 - **V2.** `avifImageYUVToRGB` writes `rowBytes` bytes a row for the image's `height` rows at `pixels`, and no more.
   The layer sets `rowBytes = width * 4` from the image's own width and checks `rowBytes * height` against the span,
   whose elements are `UInt8` or `UInt32` (O4).
