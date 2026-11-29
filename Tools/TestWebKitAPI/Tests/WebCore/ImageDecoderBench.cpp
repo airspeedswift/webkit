@@ -2921,7 +2921,7 @@ struct ShapeExpectation {
     unsigned iterations;
 };
 
-static constexpr auto shapeExpectations = std::to_array<ShapeExpectation>({
+static constexpr auto shapeExpectations = WTF::toArray<ShapeExpectation>({
     // Many small files and frame queries.
     { "ManySmallPNGs"_s, 0x08668ef97547ccb8ull, 75 },
     { "ManySmallJPEGs"_s, 0xafa008764b06b824ull, 147 },
