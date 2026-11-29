@@ -73,8 +73,8 @@ struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
     typealias Label = Never
     typealias Context = JSC.BytecodeGeneratorContext
 
-    var bytes: [UInt8] = []
-    var includeBranch = false
+    private(set) var bytes: [UInt8] = []
+    private(set) var includeBranch = false
 
     func instructionPosition(in context: inout Context) -> Int { bytes.count }
 
