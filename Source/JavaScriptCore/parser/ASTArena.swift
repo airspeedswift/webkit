@@ -25,7 +25,7 @@ internal import JSCSwiftBoundary
 
 // The nodes of one parse. Every node is a value in its family's buffer and refers to other nodes by index, so a node
 // cannot outlive the parse or be read as another family's node, and the tree is freed buffer by buffer, without a
-// walk, however deep it is. A child that the C++ node may hold as a null pointer is an optional index.
+// walk, however deep it is. A child that may be absent is an optional index.
 
 /// A node index: the position of the node in its family's buffer.
 protocol ASTNodeID: Hashable, Sendable {

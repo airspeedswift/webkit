@@ -124,7 +124,7 @@ struct IdentifierKeyCache {
     }
 }
 
-// MARK: Scopes, variables and TDZ (BytecodeGenerator.cpp)
+// MARK: Scopes, variables and TDZ
 
 extension BytecodeGenerator {
     // An identifier of the parse, as the code block's: the parsed root keeps the parse's identifier table.

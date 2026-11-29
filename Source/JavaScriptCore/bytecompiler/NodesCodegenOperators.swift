@@ -25,7 +25,7 @@
 
 internal import JSCSwiftBoundary
 
-// NodesCodegen.cpp's operators: assignments, prefix and postfix, unary and binary operators, the logical, coalesce,
+// Operators: assignments, prefix and postfix, unary and binary operators, the logical, coalesce,
 // conditional and comma nodes, and the condition-context dispatch. A register held across a node's code is a
 // reference taken where it is declared and dropped by a `defer`, so it is freed when its scope ends.
 

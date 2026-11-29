@@ -309,7 +309,7 @@ extension ASTBuilder {
         _ lexicalVariables: JSC.JSParseEnvironment,
         _ functionStack: JSC.JSParseFunctionStack
     ) -> StmtID {
-        // The CaseBlockNode the C++ makes between the switch and its clauses is these three links.
+        // The switch's case block is these three links: the clauses before the default, the default, the clauses after.
         let statement = SwitchStatement(
             expr: expr,
             firstClauses: firstClauses,
