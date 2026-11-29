@@ -312,7 +312,7 @@ enum JPEGYCbCr {
         return blue | green << 8 | red << 16 | 0xFF00_0000
     }
 
-    /// `v` clamped to 0...255 by selects on the lane comparisons, which lower to `pmaxsw` and `pminsw`.
+    /// v clamped to 0...255.
     @inline(always)
     private static func clamped(_ v: SIMD8<Int16>) -> SIMD8<Int16> {
         var result = v
@@ -321,8 +321,8 @@ enum JPEGYCbCr {
         return result
     }
 
-    /// `(c * k + 32768) >> 16` for the lanes of `doubled` = 2 * c, k fitting Int16: the high half of the product, then a rounding
-    /// halving, which is `pmulhw`.
+    /// (c * k + 32768) >> 16 for the lanes of doubled = 2 * c, k fitting Int16: the high half of the product, halved
+    /// with rounding.
     @inline(always)
     private static func roundedHighProduct(_ doubled: SIMD8<Int16>, _ k: Int32) -> SIMD8<Int16> {
         let high = SIMD8<Int16>(truncatingIfNeeded: (SIMD8<Int32>(truncatingIfNeeded: doubled) &* k) &>> 16)

@@ -63,7 +63,6 @@ extension JPEGDecompressor {
     /// into the planes and returns. With it, each iMCU row is followed by the upsampling and colour conversion of the
     /// rows it made ready (into `pixels`, from `outputScanline` on), and the loop goes on to the next iMCU row until
     /// every row of the image is converted; a suspension or an error leaves `outputScanline` after the rows converted.
-    /// The class state is read once for the call, not once per iMCU row.
     func decompressOnePassRows(
         _ encoded: Span<UInt8>,
         into pixels: inout MutableSpan<UInt32>,
@@ -75,10 +74,8 @@ extension JPEGDecompressor {
         }
         let lastMCUColumn = mcusPerRow - 1
         let lastIMCURow = totalIMCURows - 1
-        // The scan's values, built for the call and read in place (never copied into or out of the class: a call
-        // decodes a whole image's rows unless the input suspends it).
-        // The planes' starts and widths are copied into fixed-size values (one entry per component, at most
-        // maxComponents).
+        // The scan's values, built for the call; the planes' starts and widths in fixed-size values (one entry per
+        // component, at most maxComponents).
         var starts = InlineArray<10, Int>(repeating: 0)
         var scanWidths = InlineArray<10, Int>(repeating: 0)
         for index in components.indices {
@@ -136,9 +133,7 @@ extension JPEGDecompressor {
                 swap(&rows, &componentRows)
             }
         }
-        // Indexed in the loops below, as spans: no MCU copies an array out of the scan's values. They end with
-        // this call, before the scan goes back to the class.
-        // A span cannot borrow from the class, so each is over a local reference to the scan's immutable value.
+        // Indexed in the loops below, as spans: no MCU copies an array out of the scan's values.
         let geometryValues = scan.geometry.components
         let multiplierValues = scan.multipliers
         let offsetValues = scan.planeOffsets
@@ -164,8 +159,6 @@ extension JPEGDecompressor {
             do {
                 var planeSpan = outputPlanes.mutableSpan
                 if fastCapable {
-                    // The scan's values and the MCU's blocks are read once for the iMCU row. A suspension is the same one
-                    // libjpeg-turbo makes: the MCU's counters are set and `entropy` is as it was at the MCU's start.
                     for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
                         for mcuColumn in mcuCounter...lastMCUColumn {
                             // Entropy decoder expects the MCU's blocks zeroed: one memset, as
@@ -173,9 +166,10 @@ extension JPEGDecompressor {
                             for i in 0..<min(usedCoefficients, coefficients.count) {
                                 coefficients[i] = 0
                             }
-                            // The sequential Huffman decoder without restarts keeps the entropy state in `entropy` across
-                            // the MCUs of the call, the fast decoder and decode_mcu_slow alike: the class holds it again
-                            // when the call leaves. The flags a fill sets are in `insufficient` and `unread` likewise.
+                            // The sequential Huffman decoder without restarts keeps the entropy state in `entropy`
+                            // across the MCUs of the call, the fast decoder and decode_mcu_slow alike: the class holds
+                            // it again when the call leaves. The flags a fill sets are in `insufficient` and `unread`
+                            // likewise.
                             if !insufficient {
                                 var decoded = false
                                 if unread == 0 && encoded.count - entropy.reader.cursor >= Self.fastBufferSize * blocksInMCU {
@@ -253,8 +247,7 @@ extension JPEGDecompressor {
                         mcuCounter = 0
                     }
                 } else if !arithmeticCode && !progressiveMode {
-                    // A sequential Huffman scan with restarts: the scan's tables and the MCU's blocks are read once for the
-                    // iMCU row, as the fast path does; the restart bookkeeping stays in the class.
+                    // A sequential Huffman scan with restarts: the restart bookkeeping stays in the class.
                     for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
                         for mcuColumn in mcuCounter...lastMCUColumn {
                             // Entropy decoder expects the MCU's blocks zeroed: one memset.
@@ -301,10 +294,10 @@ extension JPEGDecompressor {
                     var arithmeticBuffer = [Int16](repeating: 0, count: 10 * 64)
                     for yOffset in mcuVerticalOffset..<mcuRowsPerIMCURow {
                         for mcuColumn in mcuCounter...lastMCUColumn {
-                            // Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared in one memset, as
-                            // jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does. blocksInMCU is at most
-                            // maxBlocksInMCU, so the bound is the MCU's; the min lets the loop lower to one memset with no
-                            // per-element check.
+                            // Entropy decoder expects buffer to be zeroed: the MCU's blocks are cleared in one memset,
+                            // as jzero_far(MCU_buffer[0], blocks_in_MCU * sizeof(JBLOCK)) does. blocksInMCU is at most
+                            // maxBlocksInMCU, so the bound is the MCU's; the min lets the loop lower to one memset
+                            // with no per-element check.
                             var blocks = arithmeticBuffer.mutableSpan
                             for i in 0..<min(usedCoefficients, blocks.count) {
                                 blocks[i] = 0

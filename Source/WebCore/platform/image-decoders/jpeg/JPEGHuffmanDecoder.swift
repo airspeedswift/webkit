@@ -24,7 +24,6 @@ extension JPEGDecompressor {
         // Ss != 0, Se != 63, Ah != 0 or Al != 0 is a warning (JWRN_NOT_SEQUENTIAL).
         // A table that several components use is derived once (the same bytes give the same derived table, and an
         // invalid one fails at its first component either way).
-        // Built in locals and stored once: no access to a class property per component.
         var derivedDC = 0
         var derivedAC = 0
         var dcTables = dcDerived

@@ -18,7 +18,6 @@ extension JPEGDecompressor {
         // jdmainct.c doesn't support context rows when min_DCT_scaled_size = 1, so don't ask for
         // fancy upsampling in lossless files.
         let doFancy = !lossless
-        // Built in locals and stored once.
         var needContext = false
         var methods: [JPEGUpsample] = []
         methods.reserveCapacity(components.count)
@@ -148,19 +147,31 @@ extension JPEGDecompressor {
             let oddColumnsOdd = (hereOdd &* 3 &+ afterOdd &+ 7) &>> 4
             let evenColumns = evenColumnsEven | (evenColumnsOdd &<< 8)
             let oddColumns = oddColumnsEven | (oddColumnsOdd &<< 8)
-            // The interleave of the even and the odd columns' lanes, as 32-bit lanes (column 2i's pair in the
-            // low half, column 2i + 1's in the high half): a widen, a shift and an or for each eight outputs.
+            // The even and the odd columns' lanes interleaved: column 2i's pair in the low half of a 32-bit lane,
+            // column 2i + 1's in the high half.
             let low = bitCast(
                 SIMD8<UInt16>(
-                    evenColumns[0], oddColumns[0], evenColumns[1], oddColumns[1],
-                    evenColumns[2], oddColumns[2], evenColumns[3], oddColumns[3]
+                    evenColumns[0],
+                    oddColumns[0],
+                    evenColumns[1],
+                    oddColumns[1],
+                    evenColumns[2],
+                    oddColumns[2],
+                    evenColumns[3],
+                    oddColumns[3]
                 ),
                 to: SIMD4<UInt32>.self
             )
             let high = bitCast(
                 SIMD8<UInt16>(
-                    evenColumns[4], oddColumns[4], evenColumns[5], oddColumns[5],
-                    evenColumns[6], oddColumns[6], evenColumns[7], oddColumns[7]
+                    evenColumns[4],
+                    oddColumns[4],
+                    evenColumns[5],
+                    oddColumns[5],
+                    evenColumns[6],
+                    oddColumns[6],
+                    evenColumns[7],
+                    oddColumns[7]
                 ),
                 to: SIMD4<UInt32>.self
             )

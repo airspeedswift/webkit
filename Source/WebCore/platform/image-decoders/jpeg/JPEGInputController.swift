@@ -317,25 +317,24 @@ extension JPEGDecompressor {
         }
         // jinit_inverse_dct: the multiplier tables start zeroed.
         multipliers = [Int16](repeating: 0, count: components.count * 64)
-        // Built in locals and stored once: no access to a class array per component.
         let unit = dataUnit
         let isLossless = lossless
         let widths = components.map { $0.widthInBlocks * unit }
-        // Reserved before the first append: `[0]` would hold one element and grow at the second.
         var offsets: [Int] = []
         offsets.reserveCapacity(components.count + 1)
         offsets.append(0)
-        // A single-scan file's output passes read only the iMCU rows around the one being decoded: the row above the
-        // upsampler's context (with context rows, the last row group of an iMCU row waits for the next), so the planes
-        // are a ring of two iMCU rows, or of one without context rows. The multi-scan decode keeps the whole image.
+        // A single-scan file's output reads only the iMCU row being decoded and, with context rows, the one before it,
+        // whose last row group waits for the next: so the planes are a ring of two iMCU rows, or of one without
+        // context rows. The multi-scan decode keeps the whole image.
         let ringIMCU = isLossless || bufferedImage ? totalIMCURows : min(totalIMCURows, needContextRows ? 2 : 1)
         let ring = !isLossless && ringIMCU < totalIMCURows ? ringIMCU : 0
         var outputComponents = InlineArray<4, JPEGOutputComponent>(repeating: JPEGOutputComponent())
         let methods = upsampleMethods
         for (index, component) in components.enumerated() {
-            // Each plane is its width by the rows of all its iMCU rows; in a lossless file it is one iMCU row, the
-            // sample buffer of jddiffct.c (the whole image is kept only by `wholeSamples`, for a multi-scan or
-            // buffered-image file, as the C++'s whole_image arrays are).
+            // Each plane is its width by the rows of its iMCU rows: all of them in a multi-scan file, the ring's in a
+            // single-scan one; in a lossless file it is one iMCU row, the sample buffer of jddiffct.c (the whole
+            // image is kept only by `wholeSamples`, for a multi-scan or buffered-image file, as the C++'s
+            // whole_image arrays are).
             let start = offsets[index]
             let ringRows = isLossless ? component.vSampFactor : ring * component.vSampFactor * unit
             let end = start + widths[index] * (isLossless ? 1 : ringIMCU) * component.vSampFactor * unit
