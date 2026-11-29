@@ -816,15 +816,19 @@ struct BytecodeGenerator: ~Copyable {
         case topLevelFunctionVariable
     }
 
-    // The map is keyed by the uniqued string; the identifier is kept for the TDZ link the map becomes.
+    // The map is keyed by the uniqued string. An entry holds no identifier, so the map is copied, grown and destroyed
+    // without a reference count: it names the position of its identifier in the stack entry's `names`, which the TDZ
+    // link the map becomes reads.
     struct TDZMapEntry {
-        let identifier: JSC.Identifier
+        let namePosition: Int32
         var level: TDZNecessityLevel
     }
     typealias TDZMap = GeneratorMap<IdentifierKey, TDZMapEntry>
 
     struct TDZStackEntry {
         var map: TDZMap
+        // The scope's entries as pushed, shared with the caller's array rather than copied name by name.
+        let names: [(identifier: JSC.Identifier, bits: VariableEnvironmentEntryBits)]
         var link: JSC.JSGenTDZLink
     }
 

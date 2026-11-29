@@ -1190,7 +1190,8 @@ extension BytecodeGenerator {
                 // A set: the order its names are added in does not reach the output.
                 for position in tdzStack[index].map.entries.indices
                 where tdzStack[index].map.entries[position].value.level != .notNeeded {
-                    context.identifierListAppend(tdzStack[index].map.entries[position].value.identifier)
+                    let namePosition = Int(tdzStack[index].map.entries[position].value.namePosition)
+                    context.identifierListAppend(tdzStack[index].names[namePosition].identifier)
                 }
                 tdzStack[index].link = context.takeIdentifierListAsTDZLink(parent)
             }
@@ -1358,14 +1359,17 @@ extension BytecodeGenerator {
 
         var map = TDZMap()
         map.reserveCapacity(entries.count)
-        for (identifier, bits) in entries {
-            let identifierKey = key(of: identifier, in: &context)
-            map.set(
-                TDZMapEntry(identifier: identifier, level: bits.contains(.isFunction) ? .notNeeded : level),
-                for: identifierKey
-            )
+        for namePosition in entries.indices {
+            let identifierKey = key(of: entries[namePosition].identifier, in: &context)
+            let entryLevel: TDZNecessityLevel = entries[namePosition].bits.contains(.isFunction) ? .notNeeded : level
+            // A name pushed twice keeps its first position: both positions hold the same uniqued string.
+            if let position = map.position(of: identifierKey) {
+                map.setLevel(entryLevel, at: position)
+            } else {
+                map.append(identifierKey, TDZMapEntry(namePosition: Int32(namePosition), level: entryLevel))
+            }
         }
 
-        tdzStack.append(TDZStackEntry(map: map, link: JSC.JSGenTDZLink()))
+        tdzStack.append(TDZStackEntry(map: map, names: entries, link: JSC.JSGenTDZLink()))
     }
 }
