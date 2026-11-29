@@ -408,10 +408,7 @@ extension BytecodeGenerator {
             while let current = node {
                 emitNode(arguments.argumentRegister(argument), current, in: &context)
                 argument += 1
-                guard case .argumentList(let list) = arena[current].kind else {
-                    preconditionFailure("an argument list holds only argument list nodes")
-                }
-                node = list.next
+                node = argumentListNode(current).next
             }
         }
 
@@ -868,10 +865,7 @@ extension BytecodeGenerator {
             while let current = node {
                 emitNode(arguments.argumentRegister(argument), current, in: &context)
                 argument += 1
-                guard case .argumentList(let list) = arena[current].kind else {
-                    preconditionFailure("an argument list holds only argument list nodes")
-                }
-                node = list.next
+                node = argumentListNode(current).next
             }
         }
 
