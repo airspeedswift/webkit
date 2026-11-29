@@ -545,7 +545,7 @@ enum IPCCoding {
         }
 
         #if ENABLE_MEDIA_STREAM
-        /// WebCore::MediaConstraints, as the WebCore::CaptureConstraints that holds them. CaptureConstraints is Sendable below.
+        /// WebCore::MediaConstraints, as the WebCore::CaptureConstraints that holds them.
         enum MediaConstraints: IPCCoder {
             static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> sending WebCore.CaptureConstraints {
                 guard let constraints = decoder.decodeCaptureConstraints() else {
@@ -1597,14 +1597,6 @@ extension IPCCoding.CxxDecoded {
         }
     }
 }
-
-#if ENABLE_MEDIA_STREAM
-/// @unchecked Sendable: a CaptureConstraints is immutable after construction (a private constructor, a const
-/// std::unique_ptr to its MediaConstraints, only const accessors) and its count is atomic. Its MediaConstraints hold
-/// Strings, whose counts are not: its users evaluate it on one thread, and none copies a String out of it on another.
-@available(macOS 13.3, iOS 16.4, tvOS 16.4, watchOS 9.4, visionOS 1.0, *)
-extension WebCore.CaptureConstraints: @retroactive @unchecked Sendable {}
-#endif
 
 extension IPCTypes {
     /// WebCore::Path, which C++ decodes as it does, as a Vector of its segments, so that Swift accepts exactly what C++ does,

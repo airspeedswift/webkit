@@ -84,12 +84,16 @@ WEBCORE_EXPORT MediaVideoPresetMatch bestVideoPresetMatch(const MediaVideoPreset
 
 // The constraints that a web process sends for a capture source of the GPU process (CaptureSource.swift), which Swift
 // holds and hands back to the C++ that evaluates them.
-class CaptureConstraints final : public ThreadSafeRefCounted<CaptureConstraints> {
+// Unchecked Sendable: a CaptureConstraints is immutable after construction (a private constructor, a const
+// std::unique_ptr to its MediaConstraints, only const accessors) and its count is atomic. Its MediaConstraints hold
+// Strings, whose counts are not, and Swift cannot reach them: constraints() is unavailable in Swift, so Swift only
+// holds the object and hands it to evaluateCaptureConstraints(), which reads them without copying one out.
+class SWIFT_UNCHECKED_SENDABLE CaptureConstraints final : public ThreadSafeRefCounted<CaptureConstraints> {
 public:
     WEBCORE_EXPORT SWIFT_UNSAFE static CaptureConstraints* WTF_NONNULL create(MediaConstraints&&) SWIFT_RETURNS_RETAINED;
     WEBCORE_EXPORT ~CaptureConstraints();
 
-    const MediaConstraints& constraints() const { return *m_constraints; }
+    SWIFT_UNAVAILABLE_IN_SWIFT const MediaConstraints& constraints() const { return *m_constraints; }
 
     // Whether there are any (MediaConstraints::isValid).
     WEBCORE_EXPORT bool isValid() const;
