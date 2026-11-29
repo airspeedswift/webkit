@@ -238,11 +238,9 @@ extension BytecodeGenerator {
         let iterable = unwrap(move(tempDestination(rhs, in: &context), rhs, in: &context))
         scratch.registers.retainUse(iterable)
         defer { scratch.registers.releaseUse(iterable) }
-        let iterator = newTemporary(in: &context)
-        scratch.registers.retainUse(iterator)
+        let iterator = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(iterator) }
-        let nextOrIndex = newTemporary(in: &context)
-        scratch.registers.retainUse(nextOrIndex)
+        let nextOrIndex = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(nextOrIndex) }
         let data = array.exceptionData
         do {
@@ -296,8 +294,7 @@ extension BytecodeGenerator {
             }
         }
 
-        let done = newTemporary(in: &context)
-        scratch.registers.retainUse(done)
+        let done = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(done) }
 
         let state = ArrayBindingState(
@@ -393,8 +390,7 @@ extension BytecodeGenerator {
                     emitJumpIfTrue(state.done, iterationSkipped, in: &context)
                 }
 
-                let value = newTemporary(in: &context)
-                scratch.registers.retainUse(value)
+                let value = newRetainedTemporary(in: &context)
                 defer { scratch.registers.releaseUse(value) }
                 do {
                     let valueIsSet = newLabel()
@@ -436,8 +432,7 @@ extension BytecodeGenerator {
                     emitJumpIfTrue(state.done, iterationDone, in: &context)
                 }
 
-                let index = newTemporary(in: &context)
-                scratch.registers.retainUse(index)
+                let index = newRetainedTemporary(in: &context)
                 defer { scratch.registers.releaseUse(index) }
                 _ = emitLoad(index, GeneratorContext.encodedNumber(Int32(0)), in: &context)
                 let loopStart = newLabel()
@@ -445,8 +440,7 @@ extension BytecodeGenerator {
                 emitLabel(loopStart, in: &context)
                 emitLoopHint(in: &context)
 
-                let value = newTemporary(in: &context)
-                scratch.registers.retainUse(value)
+                let value = newRetainedTemporary(in: &context)
                 defer { scratch.registers.releaseUse(value) }
                 do {
                     var nextArgs = emitArrayPatternNext(value, state, in: &context)
@@ -517,12 +511,9 @@ extension BytecodeGenerator {
                         }
                     }
                 }
-                restElementBase = newTemporary(in: &context)
-                scratch.registers.retainUse(unwrap(restElementBase))
-                restElementPropertyName = newTemporary(in: &context)
-                scratch.registers.retainUse(unwrap(restElementPropertyName))
-                newObject = newTemporary(in: &context)
-                scratch.registers.retainUse(unwrap(newObject))
+                restElementBase = newRetainedTemporary(in: &context)
+                restElementPropertyName = newRetainedTemporary(in: &context)
+                newObject = newRetainedTemporary(in: &context)
                 let restArguments = CallArguments(
                     &self,
                     nil,
@@ -925,8 +916,7 @@ extension BytecodeGenerator {
             finishDirectBindingAssignment(rest.pattern, in: &context)
             return
         }
-        let temp = newTemporary(in: &context)
-        scratch.registers.retainUse(temp)
+        let temp = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(temp) }
         _ = emitRestParameter(temp, numParametersToSkip: rest.numParametersToSkip, in: &context)
         bindValue(rest.pattern, temp, in: &context)

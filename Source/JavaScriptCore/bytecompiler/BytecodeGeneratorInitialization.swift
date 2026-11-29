@@ -292,8 +292,7 @@ extension BytecodeGenerator {
         if JSC.isAsyncFunctionWrapperParseMode(parseMode) && !isSimpleParameterList {
             let catchStartLabel = newLabel()
             // Held for the generator's lifetime, so no later temporary reuses it.
-            let thrownValue = newTemporary(in: &context)
-            scratch.registers.retainUse(thrownValue)
+            let thrownValue = newRetainedTemporary(in: &context)
             asyncFuncParametersTryCatchInfo = AsyncFuncParametersTryCatchInfo(
                 catchStartLabel: catchStartLabel,
                 thrownValue: thrownValue
@@ -1109,8 +1108,7 @@ extension BytecodeGenerator {
                 liftTDZCheckIfPossible(argumentsVariable, in: &context)
             }
 
-            let temp = newTemporary(in: &context)
-            scratch.registers.retainUse(temp)
+            let temp = newRetainedTemporary(in: &context)
             for index in 0..<Int(parameters.count) {
                 let parameter = arena.parameter(at: index, of: parameters)
                 if arena[parameter.pattern].isRestParameter {

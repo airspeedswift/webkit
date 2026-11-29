@@ -1109,8 +1109,12 @@ struct BytecodeGenerator: ~Copyable {
     // The code block's callee locals grow to the local count rounded up to the stack alignment. The generator keeps
     // the value it last stored (only it stores it), so the code block is written, and the store read back, only when
     // the value changes, not for every register.
-    mutating func newRegister(isTemporary: Bool = false, in context: inout GeneratorContext) -> RegisterID {
-        let result = scratch.registers.newLocal(isTemporary: isTemporary)
+    mutating func newRegister(
+        isTemporary: Bool = false,
+        retained: Bool = false,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let result = scratch.registers.newLocal(isTemporary: isTemporary, retained: retained)
         let alignment = Int(JSC.stackAlignmentRegisters())
         let needed = (max(numCalleeLocals, scratch.registers.localCount) + alignment - 1) / alignment * alignment
         if needed != numCalleeLocals {
@@ -1130,6 +1134,14 @@ struct BytecodeGenerator: ~Copyable {
         reclaimFreeRegisters()
 
         return newRegister(isTemporary: true, in: &context)
+    }
+
+    // A new temporary holding one reference, which the caller releases (`scratch.registers.releaseUse`): the same
+    // register and count as `newTemporary` followed by `retainUse`, without reading back the slot just appended.
+    mutating func newRetainedTemporary(in context: inout GeneratorContext) -> RegisterID {
+        reclaimFreeRegisters()
+
+        return newRegister(isTemporary: true, retained: true, in: &context)
     }
 
     mutating func newTemporaries(_ count: Int, in context: inout GeneratorContext, _ body: (RegisterID) -> Void) {
@@ -1516,8 +1528,7 @@ struct BytecodeGenerator: ~Copyable {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         if leftHandSideNeedsCopy(node, rightHasAssignments: rightHasAssignments, rightIsPure: rightIsPure) {
-            let dst = newTemporary(in: &context)
-            scratch.registers.retainUse(dst)
+            let dst = newRetainedTemporary(in: &context)
             emitNode(dst, node, in: &context)
             return dst
         }
@@ -1535,8 +1546,7 @@ struct BytecodeGenerator: ~Copyable {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         if leftHandSideNeedsCopy(node, rightHasAssignments: rightHasAssignments, rightIsPure: rightIsPure) {
-            let dst = newTemporary(in: &context)
-            scratch.registers.retainUse(dst)
+            let dst = newRetainedTemporary(in: &context)
             emitNodeForProperty(dst, node, in: &context)
             return dst
         }

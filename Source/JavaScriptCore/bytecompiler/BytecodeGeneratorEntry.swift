@@ -188,15 +188,13 @@ extension BytecodeGenerator {
                 if let local = variable.local {
                     _ = emitNewFunction(local, metadata, in: &context)
                 } else {
-                    let temp = newTemporary(in: &context)
-                    scratch.registers.retainUse(temp)
+                    let temp = newRetainedTemporary(in: &context)
                     defer { scratch.registers.releaseUse(temp) }
                     _ = emitNewFunction(temp, metadata, in: &context)
                     _ = initializeVariable(variable, value: temp, in: &context)
                 }
             case .topLevelFunctionVariable:
-                let temp = newTemporary(in: &context)
-                scratch.registers.retainUse(temp)
+                let temp = newRetainedTemporary(in: &context)
                 defer { scratch.registers.releaseUse(temp) }
                 _ = emitNewFunction(temp, metadata, in: &context)
                 let identifier = context.functionMetadataName(metadata.index)
@@ -328,8 +326,7 @@ extension BytecodeGenerator {
             var args = CallArguments(&self, nil, additionalArguments: 1, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), thrownValue, in: &context)
-            let result = newTemporary(in: &context)
-            scratch.registers.retainUse(result)
+            let result = newRetainedTemporary(in: &context)
             defer { scratch.registers.releaseUse(result) }
             _ = emitCall(
                 result,

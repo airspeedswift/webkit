@@ -1200,8 +1200,7 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        let src = newTemporary(in: &context)
-        scratch.registers.retainUse(src)
+        let src = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(src) }
         emitNode(src, spread.expression, in: &context)
         let copyDataProperties = retain(moveLinkTimeConstant(nil, .copyDataProperties, in: &context))
@@ -1361,8 +1360,7 @@ extension BytecodeGenerator {
         if !needsTDZCheck(variable, in: &context) {
             emitGetFromScope(finalDest, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
         } else {
-            let uncheckedResult = newTemporary(in: &context)
-            scratch.registers.retainUse(uncheckedResult)
+            let uncheckedResult = newRetainedTemporary(in: &context)
             emitGetFromScope(uncheckedResult, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
             emitTDZCheck(uncheckedResult, in: &context)
             move(finalDest, uncheckedResult, in: &context)
@@ -1768,7 +1766,7 @@ extension BytecodeGenerator {
         }
         var function: RegisterID?
         if let arguments = newExpression.args, arguments.hasAssignments {
-            function = retain(newTemporary(in: &context))
+            function = newRetainedTemporary(in: &context)
         }
         let emitted = retain(emitNode(function, newExpression.expr, in: &context))
         release(function)
@@ -2063,7 +2061,7 @@ extension BytecodeGenerator {
 
         var function: RegisterID?
         if call.args.hasAssignments {
-            function = retain(newTemporary(in: &context))
+            function = newRetainedTemporary(in: &context)
         }
         let emitted = retain(emitNode(function, call.expr, in: &context))
         release(function)
@@ -3683,7 +3681,7 @@ extension BytecodeGenerator {
         var propertyName: RegisterID?
         defer { release(propertyName) }
         if node.name == nil {
-            propertyName = retain(newTemporary(in: &context))
+            propertyName = newRetainedTemporary(in: &context)
             let expression = unwrap(node.expressionName)
             if shouldSetFunctionName {
                 emitToPropertyKey(unwrap(propertyName), unwrap(emitNode(expression, in: &context)), in: &context)
