@@ -1099,13 +1099,6 @@ std::optional<JSGenValue> BytecodeGeneratorContext::makeRegExp(const Identifier&
 
 void BytecodeGeneratorContext::constantArrayAppend(JSGenValue value) { state().m_constantArray.append(value.value()); }
 
-static std::span<EncodedJSValue> contiguousValues(JSCellButterfly* array, unsigned length)
-{
-    WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-    return { std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), length };
-    WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
-}
-
 // H2: ArrayNode::emitBytecode's copy-on-write array; the constants are the values Swift appended.
 unsigned BytecodeGeneratorContext::takeConstantArrayAsConstant(IndexingType recommendedIndexingType, bool allDenseStrings)
 {
@@ -1126,7 +1119,10 @@ unsigned BytecodeGeneratorContext::takeConstantArrayAsConstant(IndexingType reco
         }
     }
     if (hasInt32(array->indexingType())) {
-        memcpySpan(contiguousValues(array, length), constants.span());
+        // An int32 holds no cell, so it needs no write barrier.
+        auto values = array->toButterfly()->contiguous();
+        for (unsigned index = 0; index < length; ++index)
+            values.atUnsafe(index).setWithoutWriteBarrier(constants[index]);
     } else if (hasContiguous(array->indexingType())) {
         gcSafeMemcpy(std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), std::bit_cast<const EncodedJSValue*>(constants.span().data()), length * sizeof(EncodedJSValue));
         vm.writeBarrier(array);
