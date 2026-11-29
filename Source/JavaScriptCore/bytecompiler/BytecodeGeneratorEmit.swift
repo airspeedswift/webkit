@@ -804,9 +804,10 @@ extension BytecodeGenerator {
     // A value the generator always has (a register, node, label or try range); a missing one is a generator bug
     // and traps.
     @inline(always)
-    func required<Value>(_ value: Value?) -> Value {
+    // The trap names the call site, since one helper serves every kind of value.
+    func required<Value>(_ value: Value?, file: StaticString = #fileID, line: UInt = #line) -> Value {
         guard let value else {
-            preconditionFailure("a value the generator always has is missing")
+            preconditionFailure("a value the generator always has is missing", file: file, line: line)
         }
         return value
     }
