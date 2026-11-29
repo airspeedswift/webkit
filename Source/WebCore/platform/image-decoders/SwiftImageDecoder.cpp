@@ -36,12 +36,12 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(SwiftImageDecoder);
 
 // The image decoders' Swift uses these values.
-static_assert(static_cast<uint8_t>(EncodedDataStatus::Error) == 0 && static_cast<uint8_t>(EncodedDataStatus::TypeAvailable) == 2
+static_assert(!static_cast<uint8_t>(EncodedDataStatus::Error) && static_cast<uint8_t>(EncodedDataStatus::TypeAvailable) == 2
     && static_cast<uint8_t>(EncodedDataStatus::SizeAvailable) == 3 && static_cast<uint8_t>(EncodedDataStatus::Complete) == 4);
-static_assert(static_cast<uint8_t>(DecodingStatus::Invalid) == 0 && static_cast<uint8_t>(DecodingStatus::Partial) == 1
+static_assert(!static_cast<uint8_t>(DecodingStatus::Invalid) && static_cast<uint8_t>(DecodingStatus::Partial) == 1
     && static_cast<uint8_t>(DecodingStatus::Complete) == 2);
 static_assert(static_cast<uint8_t>(ImageOrientation::Orientation::None) == 1);
-static_assert(RepetitionCountNone == 0 && RepetitionCountOnce == 1 && RepetitionCountInfinite == -1);
+static_assert(!RepetitionCountNone && RepetitionCountOnce == 1 && RepetitionCountInfinite == -1);
 
 RefPtr<ImageDecoder> SwiftImageDecoder::create(FragmentedSharedBuffer& data, AlphaOption alphaOption, GammaAndColorProfileOption gammaAndColorProfileOption)
 {
@@ -95,21 +95,21 @@ RepetitionCount SwiftImageDecoder::repetitionCount() const
 String SwiftImageDecoder::filenameExtension() const
 {
     switch (m_format) {
-    case ImageDecoderFormat::GIF:
+    case ImageDecoderFormat::Gif:
         return "gif"_s;
-    case ImageDecoderFormat::PNG:
+    case ImageDecoderFormat::Png:
         return "png"_s;
-    case ImageDecoderFormat::ICO:
+    case ImageDecoderFormat::Ico:
         return "ico"_s;
-    case ImageDecoderFormat::JPEG:
+    case ImageDecoderFormat::Jpeg:
         return "jpg"_s;
-    case ImageDecoderFormat::BMP:
+    case ImageDecoderFormat::Bmp:
         return "bmp"_s;
     case ImageDecoderFormat::WebP:
         return "webp"_s;
-    case ImageDecoderFormat::AVIF:
+    case ImageDecoderFormat::Avif:
         return "avif"_s;
-    case ImageDecoderFormat::JPEGXL:
+    case ImageDecoderFormat::JpegXL:
         return "jxl"_s;
     }
     RELEASE_ASSERT_NOT_REACHED();

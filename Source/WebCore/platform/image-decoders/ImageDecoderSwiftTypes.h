@@ -27,9 +27,9 @@
 
 // Declarations for the image decoders' Swift, which imports this header as WebCore_Private.ImageDecoderSwiftTypes.
 
+#include "ImageBackingStore.h"
 #include <cstddef>
 #include <cstdint>
-#include "ImageBackingStore.h"
 
 namespace WebCore {
 
@@ -52,7 +52,7 @@ struct ImageDecoderOptionalPoint {
 };
 
 // The formats the Swift decoder recognizes.
-enum class ImageDecoderFormat : uint8_t { GIF = 1, PNG, ICO, JPEG, BMP, WebP, AVIF, JPEGXL };
+enum class ImageDecoderFormat : uint8_t { Gif = 1, Png, Ico, Jpeg, Bmp, WebP, Avif, JpegXL };
 
 // The first bytes of the encoded data, as many as the longest signature: "RIFF????WEBPVP".
 struct ImageDecoderSignature {
