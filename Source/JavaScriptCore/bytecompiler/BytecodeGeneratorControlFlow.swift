@@ -31,27 +31,6 @@ internal import JSCSwiftBoundary
 // MARK: Finally contexts
 
 extension BytecodeGenerator {
-    // emitLoad with no destination, which is the constant's register.
-    private mutating func constantRegister(_ type: CompletionType, in context: inout GeneratorContext) -> RegisterID {
-        guard let register = emitLoad(nil, type, in: &context) else { preconditionFailure("a constant has a register") }
-        return register
-    }
-
-    private mutating func constantRegister(_ mode: JSC.JSGenGeneratorResumeMode, in context: inout GeneratorContext) -> RegisterID {
-        guard let register = emitLoad(nil, mode, in: &context) else { preconditionFailure("a constant has a register") }
-        return register
-    }
-
-    private mutating func constantRegister(_ value: JSC.JSGenValue, in context: inout GeneratorContext) -> RegisterID {
-        guard let register = emitLoad(nil, value, in: &context) else { preconditionFailure("a constant has a register") }
-        return register
-    }
-
-    private mutating func constantRegister(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID {
-        guard let register = emitLoad(nil, identifier, in: &context) else { preconditionFailure("a constant has a register") }
-        return register
-    }
-
     // The FinallyContext constructor: the context is the generator's until releaseFinallyContext(_:).
     mutating func newFinallyContext(finallyLabel: Label, in context: inout GeneratorContext) -> FinallyContextID {
         let completionTypeRegister = newTemporary(in: &context)
@@ -172,7 +151,7 @@ extension BytecodeGenerator {
             .stricteq,
             dst: newTemporary(in: &context),
             finallyContext.completionTypeRegister,
-            constantRegister(type, in: &context),
+            required(emitLoad(nil, type, in: &context)),
             in: &context
         )
         if jumpIfEqual {
@@ -266,7 +245,7 @@ extension BytecodeGenerator {
                         .beloweq,
                         dst: newTemporary(in: &context),
                         completionTypeRegister,
-                        constantRegister(.throw, in: &context),
+                        required(emitLoad(nil, CompletionType.throw, in: &context)),
                         in: &context
                     )
                     emitJumpIfTrue(isThrowOrNormal, isThrowOrNormalLabel, in: &context)
@@ -456,7 +435,7 @@ extension BytecodeGenerator {
 
     mutating func emitThrowStaticError(_ errorType: JSC.ErrorTypeWithExtension, message: JSC.Identifier, in context: inout GeneratorContext)
     {
-        let message = constantRegister(message, in: &context)
+        let message = required(emitLoad(nil, message, in: &context))
         OpThrowStaticError.emit(into: &sink, context: &context, message: message.virtualRegister, errorType: errorType)
     }
 
@@ -1918,7 +1897,7 @@ extension BytecodeGenerator {
 
     mutating func emitGeneratorStateChange(_ state: Int32, in context: inout GeneratorContext) {
         // FIXME: It seems like this will create a lot of constants if there are many yield points. Maybe we should op_inc the old state. https://bugs.webkit.org/show_bug.cgi?id=222254
-        let completedState = constantRegister(GeneratorContext.encodedNumber(state), in: &context)
+        let completedState = required(emitLoad(nil, GeneratorContext.encodedNumber(state), in: &context))
         guard let generator = generatorRegister else { preconditionFailure("a yield point is in a generator") }
         let field: JSC.JSGenInternalField = JSC.isModuleParseMode(parseMode) ? .ModuleRecordState : .GeneratorState
         emitPutInternalField(generator, index: context.internalFieldIndex(field), value: completedState, in: &context)
@@ -1929,7 +1908,7 @@ extension BytecodeGenerator {
             .stricteq,
             dst: newTemporary(in: &context),
             generatorResumeModeRegister,
-            constantRegister(mode, in: &context),
+            required(emitLoad(nil, mode, in: &context)),
             in: &context
         )
         emitJumpIfTrue(isMode, target, in: &context)
