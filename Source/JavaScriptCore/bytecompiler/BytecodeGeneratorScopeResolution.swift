@@ -87,7 +87,7 @@ extension BytecodeGenerator {
 
             let dst = tempDestination(dst, in: &context)
             let killed = kill(dst, in: &context)
-            let scope = required(scopeRegister)
+            let scope = unwrap(scopeRegister)
             let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
             let type = resolveType(in: &context)
             OpResolveScope.emit(
@@ -116,11 +116,11 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         switch variable.offset.kind() {
         case .Stack:
-            return required(move(dst, required(variable.local), in: &context))
+            return unwrap(move(dst, unwrap(variable.local), in: &context))
 
         case .DirectArgument:
             let killed = kill(dst, in: &context)
-            let scope = required(scope)
+            let scope = unwrap(scope)
             let valueProfile = nextValueProfileIndex(in: &context)
             OpGetFromArguments.emit(
                 into: &sink,
@@ -134,7 +134,7 @@ extension BytecodeGenerator {
 
         case .Scope, .Invalid:
             let killed = kill(dst, in: &context)
-            let scope = required(scope)
+            let scope = unwrap(scope)
             let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
             let isScope = variable.offset.isScope()
             let type = isScope ? JSC.ResolvedClosureVar : resolveType(in: &context)
@@ -170,11 +170,11 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         switch variable.offset.kind() {
         case .Stack:
-            move(required(variable.local), value, in: &context)
+            move(unwrap(variable.local), value, in: &context)
             return value
 
         case .DirectArgument:
-            let scope = required(scope)
+            let scope = unwrap(scope)
             OpPutToArguments.emit(
                 into: &sink,
                 context: &context,
@@ -199,7 +199,7 @@ extension BytecodeGenerator {
                 getPutInfo = JSC.GetPutInfo(resolveMode, type, initializationMode, ecmaMode)
                 symbolTableOrScopeDepth = .scopeDepth(localScopeDepth)
             }
-            let scope = required(scope)
+            let scope = unwrap(scope)
             let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
             OpPutToScope.emit(
                 into: &sink,

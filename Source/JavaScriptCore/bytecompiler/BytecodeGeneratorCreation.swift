@@ -138,7 +138,7 @@ extension BytecodeGenerator {
     ) {
         let function = makeFunction(metadata, in: &context)
         let index = context.addFunctionExpr(function)
-        let scope = required(scopeRegister).virtualRegister
+        let scope = unwrap(scopeRegister).virtualRegister
 
         switch context.functionMetadataTraits(metadata.index).parseMode {
         case .GeneratorWrapperFunctionMode, .GeneratorWrapperMethodMode:
@@ -208,7 +208,7 @@ extension BytecodeGenerator {
 
         let index = context.addFunctionExpr(executable)
 
-        let scope = required(scopeRegister)
+        let scope = unwrap(scopeRegister)
         OpNewFuncExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope.virtualRegister, functionDecl: index)
         return dst
     }
@@ -252,7 +252,7 @@ extension BytecodeGenerator {
         )
 
         let index = context.addFunctionExpr(initializer)
-        let scope = required(scopeRegister)
+        let scope = unwrap(scopeRegister)
         OpNewFuncExp.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope.virtualRegister, functionDecl: index)
         return dst
     }
@@ -262,7 +262,7 @@ extension BytecodeGenerator {
         let function = makeFunction(metadata, in: &context)
         let index = context.addFunctionDecl(function)
         let parseMode = context.functionMetadataTraits(metadata.index).parseMode
-        let scope = required(scopeRegister).virtualRegister
+        let scope = unwrap(scopeRegister).virtualRegister
         if JSC.isGeneratorWrapperParseMode(parseMode) {
             OpNewGeneratorFunc.emit(into: &sink, context: &context, dst: dst.virtualRegister, scope: scope, functionDecl: index)
         } else if parseMode == .AsyncFunctionMode {
@@ -389,7 +389,7 @@ extension BytecodeGenerator {
         let isStatic = false
         let privateBrandSymbol = emitGetPrivateBrand(
             newTemporary(in: &context),
-            scope: required(privateBrandVarScope),
+            scope: unwrap(privateBrandVarScope),
             isStatic: isStatic,
             in: &context
         )
@@ -524,15 +524,15 @@ extension BytecodeGenerator {
                 if let throwTypeErrorFunction { scratch.registers.releaseUse(throwTypeErrorFunction) }
             }
 
-            let getter = required(attributes.hasGet() ? getterRegister : throwTypeErrorFunction)
+            let getter = unwrap(attributes.hasGet() ? getterRegister : throwTypeErrorFunction)
             scratch.registers.retainUse(getter)
             defer { scratch.registers.releaseUse(getter) }
 
-            let setter = required(attributes.hasSet() ? setterRegister : throwTypeErrorFunction)
+            let setter = unwrap(attributes.hasSet() ? setterRegister : throwTypeErrorFunction)
             scratch.registers.retainUse(setter)
             defer { scratch.registers.releaseUse(setter) }
 
-            let attributesRegister = required(
+            let attributesRegister = unwrap(
                 emitLoad(nil, GeneratorContext.encodedNumber(attributes.rawRepresentation()), in: &context)
             )
             OpDefineAccessorProperty.emit(
@@ -545,8 +545,8 @@ extension BytecodeGenerator {
                 attributes: attributesRegister.virtualRegister
             )
         } else {
-            let value = required(valueRegister)
-            let attributesRegister = required(
+            let value = unwrap(valueRegister)
+            let attributesRegister = unwrap(
                 emitLoad(nil, GeneratorContext.encodedNumber(attributes.rawRepresentation()), in: &context)
             )
             OpDefineDataProperty.emit(
@@ -589,6 +589,6 @@ extension BytecodeGenerator {
         guard let dst else {
             return constant
         }
-        return required(move(dst, constant, in: &context))
+        return unwrap(move(dst, constant, in: &context))
     }
 }
