@@ -1359,9 +1359,10 @@ extension BytecodeGenerator {
         var map = TDZMap()
         map.reserveCapacity(entries.count)
         for (identifier, bits) in entries {
-            map[key(of: identifier, in: &context)] = TDZMapEntry(
-                identifier: identifier,
-                level: bits.contains(.isFunction) ? .notNeeded : level
+            let identifierKey = key(of: identifier, in: &context)
+            map.set(
+                TDZMapEntry(identifier: identifier, level: bits.contains(.isFunction) ? .notNeeded : level),
+                for: identifierKey
             )
         }
 

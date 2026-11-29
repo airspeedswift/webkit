@@ -125,7 +125,7 @@ extension BytecodeGenerator {
             index = existing
         } else {
             index = context.addIdentifier(identifier)
-            scratch.identifierMap[key] = index
+            scratch.identifierMap.set(index, for: key)
         }
         lastIdentifierConstant = (key: key, index: index)
         return index
@@ -159,7 +159,7 @@ extension BytecodeGenerator {
             return constantRegister(index)
         }
         let index = addConstantIndex(in: &context)
-        scratch.jsValueMap[key] = index
+        scratch.jsValueMap.set(index, for: key)
         let added = context.addConstant(value, representation)
         assert(added == index)
         return constantRegister(index)
@@ -197,7 +197,8 @@ extension BytecodeGenerator {
             return context.constantValue(constant.virtualRegister)
         }
         let string = context.makeString(identifier)
-        scratch.stringMap[key] = addConstantValue(string, in: &context)
+        let constant = addConstantValue(string, in: &context)
+        scratch.stringMap.set(constant, for: key)
         return string
     }
 
@@ -241,7 +242,7 @@ extension BytecodeGenerator {
             constant = existing
         } else {
             constant = addConstantValue(context.makeOwnedString(identifier), in: &context)
-            scratch.stringMap[key] = constant
+            scratch.stringMap.set(constant, for: key)
         }
         if let dst {
             return move(dst, constant, in: &context)
