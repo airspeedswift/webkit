@@ -803,7 +803,7 @@ extension BytecodeGenerator {
     // and traps.
     @inline(always)
     // The trap names the call site, since one helper serves every kind of value.
-    func required<Value>(_ value: Value?, file: StaticString = #fileID, line: UInt = #line) -> Value {
+    func unwrap<Value>(_ value: Value?, file: StaticString = #fileID, line: UInt = #line) -> Value {
         guard let value else {
             preconditionFailure("a value the generator always has is missing", file: file, line: line)
         }
@@ -975,7 +975,7 @@ extension BytecodeGenerator {
 
     // Initialize object with generator fields (@generatorThis, @generatorNext, @generatorState, @generatorFrame)
     mutating func emitPutGeneratorFields(nextFunction: RegisterID, in context: inout GeneratorContext) {
-        let generator = required(generatorRegister)
+        let generator = unwrap(generatorRegister)
         emitPutInternalField(generator, index: context.internalFieldIndex(.GeneratorNext), value: nextFunction, in: &context)
 
         // We do not store 'this' in arrow function within constructor,
@@ -988,7 +988,7 @@ extension BytecodeGenerator {
     mutating func emitPutAsyncGeneratorFields(nextFunction: RegisterID, in context: inout GeneratorContext) {
         assert(JSC.isAsyncGeneratorWrapperParseMode(parseMode))
 
-        let generator = required(generatorRegister)
+        let generator = unwrap(generatorRegister)
         emitPutInternalField(generator, index: context.internalFieldIndex(.AsyncGeneratorNext), value: nextFunction, in: &context)
         emitPutInternalField(generator, index: context.internalFieldIndex(.AsyncGeneratorThis), value: thisRegister, in: &context)
     }
@@ -1169,7 +1169,7 @@ extension BytecodeGenerator {
 
         emitExpressionInfo(divot: position, divotStart: position, divotEnd: position, in: &context)
 
-        let data = data ?? required(emitLoad(nil, GeneratorContext.encodedUndefined(), in: &context))
+        let data = data ?? unwrap(emitLoad(nil, GeneratorContext.encodedUndefined(), in: &context))
         OpDebug.emit(into: &sink, context: &context, debugHookType: type, data: data.virtualRegister)
     }
 
@@ -1194,7 +1194,7 @@ extension BytecodeGenerator {
         if !shouldEmitDebugHooks && !options.alwaysUseShadowChicken {
             return
         }
-        let scope = required(scopeRegister)
+        let scope = unwrap(scopeRegister)
         OpLogShadowChickenPrologue.emit(into: &sink, context: &context, scope: scope.virtualRegister)
     }
 
@@ -1202,7 +1202,7 @@ extension BytecodeGenerator {
         if !shouldEmitDebugHooks && !options.alwaysUseShadowChicken {
             return
         }
-        let scope = required(scopeRegister)
+        let scope = unwrap(scopeRegister)
         OpLogShadowChickenTail.emit(
             into: &sink,
             context: &context,

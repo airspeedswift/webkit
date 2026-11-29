@@ -235,7 +235,7 @@ extension BytecodeGenerator {
             return
         }
 
-        let iterable = required(move(tempDestination(rhs, in: &context), rhs, in: &context))
+        let iterable = unwrap(move(tempDestination(rhs, in: &context), rhs, in: &context))
         scratch.registers.retainUse(iterable)
         defer { scratch.registers.releaseUse(iterable) }
         let iterator = newTemporary(in: &context)
@@ -518,11 +518,11 @@ extension BytecodeGenerator {
                     }
                 }
                 restElementBase = newTemporary(in: &context)
-                scratch.registers.retainUse(required(restElementBase))
+                scratch.registers.retainUse(unwrap(restElementBase))
                 restElementPropertyName = newTemporary(in: &context)
-                scratch.registers.retainUse(required(restElementPropertyName))
+                scratch.registers.retainUse(unwrap(restElementPropertyName))
                 newObject = newTemporary(in: &context)
-                scratch.registers.retainUse(required(newObject))
+                scratch.registers.retainUse(unwrap(newObject))
                 let restArguments = CallArguments(
                     &self,
                     nil,
@@ -592,7 +592,7 @@ extension BytecodeGenerator {
                             let keyDestination =
                                 object.containsRestElement
                                 ? restArgumentRegisters[indexInArguments + 1] : newTemporary(in: &context)
-                            let key = emitToPropertyKeyOrNumber(keyDestination, required(propertyName), in: &context)
+                            let key = emitToPropertyKeyOrNumber(keyDestination, unwrap(propertyName), in: &context)
                             scratch.registers.retainUse(key)
                             if let old = propertyName { scratch.registers.releaseUse(old) }
                             propertyName = key
@@ -603,14 +603,14 @@ extension BytecodeGenerator {
                         if let element = assignmentElement(target.pattern) {
                             targetBaseAndPropertyName = emitNodesForDestructuring(element, in: &context)
                         }
-                        _ = emitGetByVal(temp, base: rhs, property: required(propertyName), in: &context)
+                        _ = emitGetByVal(temp, base: rhs, property: unwrap(propertyName), in: &context)
                     } else {
                         if let element = assignmentElement(target.pattern) {
                             targetBaseAndPropertyName = emitNodesForDestructuring(element, in: &context)
                         }
                         let propertyName = identifier(target.propertyName, in: &context)
                         if let optionalIndex = Optional(fromCxx: context.parseIndex(propertyName)) {
-                            let propertyIndex = required(
+                            let propertyIndex = unwrap(
                                 emitLoad(nil, GeneratorContext.encodedNumber(optionalIndex), in: &context)
                             )
                             scratch.registers.retainUse(propertyIndex)
@@ -640,7 +640,7 @@ extension BytecodeGenerator {
                 } else {
                     assert(target.bindingType == .restElement)
                     assert(target.next == nil)
-                    let newObjectRegister = required(newObject)
+                    let newObjectRegister = unwrap(newObject)
 
                     var targetBaseAndPropertyName: BaseAndPropertyName? = nil
                     defer { releaseBaseAndPropertyName(targetBaseAndPropertyName) }
@@ -819,12 +819,12 @@ extension BytecodeGenerator {
                 _ = emitPutByVal(
                     pair.base,
                     thisValue: thisValue,
-                    property: required(pair.propertyName),
+                    property: unwrap(pair.propertyName),
                     value: value,
                     in: &context
                 )
             } else {
-                _ = emitPutByVal(pair.base, property: required(pair.propertyName), value: value, in: &context)
+                _ = emitPutByVal(pair.base, property: unwrap(pair.propertyName), value: value, in: &context)
             }
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
         default:
@@ -884,7 +884,7 @@ extension BytecodeGenerator {
                 emitProfileType(value, variable, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
             }
         case .dotAccessor(let lhs):
-            let base = required(
+            let base = unwrap(
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
             defer { scratch.registers.releaseUse(base) }
@@ -892,11 +892,11 @@ extension BytecodeGenerator {
             _ = emitPutProperty(lhs, at: arena[element.assignmentTarget].position, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
         case .bracketAccessor(let lhs):
-            let base = required(
+            let base = unwrap(
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
             defer { scratch.registers.releaseUse(base) }
-            let property = required(
+            let property = unwrap(
                 emitNodeForLeftHandSideForProperty(lhs.subscript, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
             defer { scratch.registers.releaseUse(property) }

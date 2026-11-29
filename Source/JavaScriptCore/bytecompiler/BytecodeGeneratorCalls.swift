@@ -446,7 +446,7 @@ extension BytecodeGenerator {
         let stackOffset = arguments.stackOffset
         switch opcodeID {
         case OpCallDirectEval.opcodeID:
-            let scope = required(scopeRegister)
+            let scope = unwrap(scopeRegister)
             let features = computeFeaturesForCallDirectEval()
             let valueProfile = nextValueProfileIndex(in: &context)
             OpCallDirectEval.emit(
@@ -532,7 +532,7 @@ extension BytecodeGenerator {
 
         emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
         assert(!dst.isIgnoredResult)
-        let thisValue = required(thisRegister)
+        let thisValue = unwrap(thisRegister)
         let valueProfile = nextValueProfileIndex(in: &context)
         OpCallVarargsWithSpread.emit(
             into: &sink,
@@ -666,7 +666,7 @@ extension BytecodeGenerator {
 
         // Emit call.
         assert(!dst.isIgnoredResult)
-        let thisValue = required(thisRegister).virtualRegister
+        let thisValue = unwrap(thisRegister).virtualRegister
         let argumentsRegister = arguments?.virtualRegister ?? JSC.VirtualRegister(0)
         switch opcodeID {
         case OpTailCallVarargs.opcodeID:
@@ -824,7 +824,7 @@ extension BytecodeGenerator {
                             argument: argumentRegister.virtualRegister
                         )
                     }
-                    move(arguments.thisRegister, required(lazyThis), in: &context)
+                    move(arguments.thisRegister, unwrap(lazyThis), in: &context)
                     let firstFree = newTemporary(in: &context)
                     return emitCallVarargs(
                         Self.varargsOpcode(for: opcodeID),
@@ -844,7 +844,7 @@ extension BytecodeGenerator {
                 let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
                 if let argumentRegister { scratch.registers.retainUse(argumentRegister) }
                 defer { if let argumentRegister { scratch.registers.releaseUse(argumentRegister) } }
-                move(arguments.thisRegister, required(lazyThis), in: &context)
+                move(arguments.thisRegister, unwrap(lazyThis), in: &context)
                 let firstFree = newTemporary(in: &context)
                 return emitCallVarargs(
                     Self.varargsOpcode(for: opcodeID),
@@ -869,7 +869,7 @@ extension BytecodeGenerator {
             }
         }
 
-        move(arguments.thisRegister, required(lazyThis), in: &context)
+        move(arguments.thisRegister, unwrap(lazyThis), in: &context)
 
         // Reserve space for call frame.
         var callFrame: [RegisterID] = []
