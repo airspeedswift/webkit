@@ -62,6 +62,19 @@ extension BytecodeGenerator {
         }
     }
 
+    // An arrow function's this (for this or super) and new.target, loaded from the lexical environment when the body
+    // uses them. initializeFunction loads them before the default parameters when there are any (and for an async
+    // arrow function's body), and after the parameters otherwise.
+    private mutating func emitLoadArrowFunctionThisAndNewTarget(in context: inout GeneratorContext) {
+        if scopeNode.usesThis || scopeNode.usesSuperProperty {
+            emitLoadThisFromArrowFunctionLexicalEnvironment(in: &context)
+        }
+
+        if scopeNode.needsNewTargetRegisterForThisScope {
+            _ = emitLoadNewTargetFromArrowFunctionLexicalEnvironment(in: &context)
+        }
+    }
+
     mutating func initializeFunction(_ functionNode: ScopeNode.FunctionData, in context: inout GeneratorContext) {
         allocateCalleeSaveSpace(in: &context)
 
@@ -261,13 +274,7 @@ extension BytecodeGenerator {
         // if we have default parameter expression. Because |super| & |this| values can be used there
         let isArrowFunctionMode = parseMode == .ArrowFunctionMode || parseMode == .AsyncArrowFunctionMode
         if (isArrowFunctionMode && !isSimpleParameterList) || parseMode == .AsyncArrowFunctionBodyMode {
-            if scopeNode.usesThis || scopeNode.usesSuperProperty {
-                emitLoadThisFromArrowFunctionLexicalEnvironment(in: &context)
-            }
-
-            if scopeNode.needsNewTargetRegisterForThisScope {
-                _ = emitLoadNewTargetFromArrowFunctionLexicalEnvironment(in: &context)
-            }
+            emitLoadArrowFunctionThisAndNewTarget(in: &context)
         }
 
         if needsToUpdateArrowFunctionContext && !codeBlock.isArrowFunction {
@@ -313,13 +320,7 @@ extension BytecodeGenerator {
         // after initializeDefaultParameterValuesAndSetupFunctionScopeStack() because that function sets up the
         // SymbolTable stack and emitLoadThisFromArrowFunctionLexicalEnvironment() consults the SymbolTable stack
         if isArrowFunctionMode && isSimpleParameterList {
-            if scopeNode.usesThis || scopeNode.usesSuperProperty {
-                emitLoadThisFromArrowFunctionLexicalEnvironment(in: &context)
-            }
-
-            if scopeNode.needsNewTargetRegisterForThisScope {
-                _ = emitLoadNewTargetFromArrowFunctionLexicalEnvironment(in: &context)
-            }
+            emitLoadArrowFunctionThisAndNewTarget(in: &context)
         }
 
         if let generatorRegister {
