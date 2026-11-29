@@ -110,11 +110,6 @@ public struct Inflater: ~Copyable {
         }
         return Result(status: Status(zlibCode: code), bytesRead: inputCount - remainingInput, bytesWritten: outputCount - remainingOutput)
     }
-
-    /// Starts a new stream with the same settings (`inflateReset`).
-    public mutating func reset() -> Bool {
-        unsafe inflateReset(stream) == Z_OK
-    }
 }
 
 extension Inflater.Flush {

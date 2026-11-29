@@ -27,7 +27,6 @@
 #include "ImageDecoder.h"
 
 #include "ImageFrame.h"
-#include "ScalableImageDecoder.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -41,6 +40,10 @@
 
 #if USE(GSTREAMER) && ENABLE(VIDEO)
 #include "ImageDecoderGStreamer.h"
+#endif
+
+#if !USE(CG)
+#include "SwiftImageDecoder.h"
 #endif
 
 namespace WebCore {
@@ -63,9 +66,10 @@ RefPtr<ImageDecoder> ImageDecoder::create(FragmentedSharedBuffer& data, const St
         return ImageDecoderGStreamer::create(data, mimeType, alphaOption, gammaAndColorProfileOption);
 #endif
 
-    // ScalableImageDecoder is used on CG ports for some specific image formats which the platform doesn't support directly.
-    if (RefPtr imageDecoder = ScalableImageDecoder::create(data, alphaOption, gammaAndColorProfileOption))
+#if !USE(CG)
+    if (RefPtr imageDecoder = SwiftImageDecoder::create(data, alphaOption, gammaAndColorProfileOption))
         return imageDecoder;
+#endif
 
 #if USE(CG)
     if (RefPtr imageDecoder = ImageDecoderCG::create(data, alphaOption, gammaAndColorProfileOption))
@@ -91,9 +95,10 @@ bool ImageDecoder::supportsMediaType(MediaType type)
         return true;
 #endif
 
-    // ScalableImageDecoder is used on CG ports for some specific image formats which the platform doesn't support directly.
-    if (ScalableImageDecoder::supportsMediaType(type))
+#if !USE(CG)
+    if (SwiftImageDecoder::supportsMediaType(type))
         return true;
+#endif
 
 #if USE(CG)
     if (ImageDecoderCG::supportsMediaType(type))

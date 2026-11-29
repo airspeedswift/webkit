@@ -26,12 +26,15 @@ import CAVIF
 /// An AV1 image file being decoded (`avifDecoder`).
 ///
 /// The handle reads the bytes given to `parse` in place until it is destroyed, so the decoder holds them, and giving
-/// it other bytes destroys the handle first (CLAIMS.md, A1 and V1).
+/// it other bytes destroys the handle first, except that the handle `init` made, which has seen no bytes, takes the
+/// first (CLAIMS.md, A1 and V1).
 @safe
 public struct AVIFDecoder: ~Copyable {
     private var decoder: UnsafeMutablePointer<avifDecoder>
     private var data: [UInt8] = []
     private var hasImage = false
+    /// True until the first `parse`: the handle `init` made has been given no bytes yet, so that parse uses it.
+    private var isFresh = true
 
     /// Makes a decoder that allows a missing pixi property, or nil when libavif cannot.
     public init?() {
@@ -57,16 +60,19 @@ public struct AVIFDecoder: ~Copyable {
         return unsafe decoder
     }
 
-    /// Parses `data`, the file's bytes received so far, with a new handle.
+    /// Parses data, the file's bytes received so far, with a handle that has been given no other bytes.
     ///
     /// `avifDecoderSetIOMemory` and `avifDecoderParse`. False when the handle cannot be made, the bytes cannot be set,
     /// or they do not parse.
     public mutating func parse(_ data: [UInt8]) -> Bool {
-        guard let fresh = unsafe Self.makeDecoder() else {
-            return false
+        if !isFresh {
+            guard let fresh = unsafe Self.makeDecoder() else {
+                return false
+            }
+            unsafe avifDecoderDestroy(decoder)
+            unsafe decoder = fresh
         }
-        unsafe avifDecoderDestroy(decoder)
-        unsafe decoder = fresh
+        isFresh = false
         self.data = data
         hasImage = false
         let decoder = unsafe self.decoder

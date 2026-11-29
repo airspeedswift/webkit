@@ -29,26 +29,21 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// BMPImageDecoder (bmp/BMPImageDecoder.{h,cpp}) on the Swift BMPImageReader
-// (BMPImageReader.swift). The C++ BMPImageDecoder calls the entry once per
-// decode request, with m_lock held.
-//
-// Also the pieces ICOImageDecoder.swift shares with this file:
-//  * BMPPixelSink on ScalableImageDecoderFrames: the frame cache a
-//    BMPImageReader decodes into (the reader's m_parent and m_buffer).
-//  * runBMPReader: one decodeBMP() call into one of them.
+internal import WebCore_Private.ImageDecoderSwiftTypes
+
+// BMPImageDecoder on BMPImageReader.swift, and the pieces
+// ICOImageDecoder.swift shares with it: ImageDecoderFrameCache as the frame
+// cache a BMPImageReader decodes into, and runBMPReader.
 //
 // The reader is taken out of the decoder's state while it runs and put back
 // only if the decoder has not failed, so setFailed() never destroys a running
-// reader. The reader decodes m_readerData, which BMPImageDecoder::setData
-// updates after ScalableImageDecoder::setData, so the tryDecodeSize() call
-// inside setData decodes the previous data, as the C++ reader does.
-
-internal import WebCore_Private.ImageDecoderSwiftTypes
+// reader. The reader decodes the first readerDataCount bytes of the data,
+// which setData updates after the frame cache takes the data, so the
+// tryDecodeSize() call inside setData decodes the previous data.
 
 // MARK: - The frame cache a BMPImageReader decodes into
 
-extension WebCore.ScalableImageDecoderFrames: BMPPixelSink {
+extension ImageDecoderFrameCache: BMPPixelSink {
     var decoderSize: BMPIntSize {
         mutating get {
             let decoderSize = self.size
@@ -61,25 +56,21 @@ extension WebCore.ScalableImageDecoderFrames: BMPPixelSink {
     }
 
     mutating func frameIsInvalid(_ index: Int) -> Bool {
-        frameInfo(index).status == FrameStatus.invalid
+        frameStatus(index) == .invalid
     }
 
-    /// The C++ passes m_parent->premultiplyAlpha(), which is what
-    /// ScalableImageDecoderFrames::initialize uses.
+    /// The reader passes parent.premultiplyAlpha(), which is what
+    /// initialize uses.
     mutating func initializeFrame(_ index: Int, size: BMPIntSize, premultiplyAlpha: Bool) -> Bool {
         initialize(index, WebCore.ImageDecoderSize(width: size.width, height: size.height))
     }
 
     mutating func setStatusPartial(_ index: Int) {
-        setDecodingStatus(index, FrameStatus.partial)
+        setDecodingStatus(index, .partial)
     }
 
     mutating func setStatusComplete(_ index: Int) {
-        setDecodingStatus(index, FrameStatus.complete)
-    }
-
-    mutating func frameHasAlpha(_ index: Int) -> Bool {
-        frameInfo(index).hasAlpha
+        setDecodingStatus(index, .complete)
     }
 
     mutating func setFrameHasAlpha(_ index: Int, _ hasAlpha: Bool) {
@@ -89,25 +80,27 @@ extension WebCore.ScalableImageDecoderFrames: BMPPixelSink {
     // The reader passes rows of the frame, whose sides are < 65536. An
     // out-of-bounds row traps in pixelIndex.
     mutating func frameRow(_ index: Int, _ y: Int) -> Range<Int> {
-        let info = frameInfo(index)
-        precondition(info.hasBackingStore)
-        let storeSize = PixelSize(info.storeSize)
+        guard let storeSize = frameStoreSize(index) else {
+            preconditionFailure("the frame has no backing store")
+        }
         let start = ImageBackingStorePixels.pixelIndex(x: 0, y: Int32(clamping: y), size: storeSize)
         return start..<(start + Int(storeSize.width))
     }
 
-    @_lifetime(&self)
-    mutating func framePixels(_ index: Int) -> MutableSpan<UInt32> {
-        pixels(index)
+    mutating func withFramePixels<Result>(
+        _ index: Int,
+        _ body: (inout MutableSpan<UInt32>) -> Result
+    ) -> Result {
+        withPixels(index, body)
     }
 
     mutating func fillRect(
         _ index: Int, x: Int, y: Int, width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8,
         a: UInt8, premultiplyAlpha: Bool
     ) {
-        let info = frameInfo(index)
-        precondition(info.hasBackingStore)
-        let storeSize = PixelSize(info.storeSize)
+        guard let storeSize = frameStoreSize(index) else {
+            preconditionFailure("the frame has no backing store")
+        }
         // A rect that does not fit in IntRect is not in bounds, which fill() ignores.
         guard let x = Int32(exactly: x), let y = Int32(exactly: y),
             let width = Int32(exactly: width), let height = Int32(exactly: height)
@@ -117,18 +110,21 @@ extension WebCore.ScalableImageDecoderFrames: BMPPixelSink {
         let rect = PixelRect(x: x, y: y, width: width, height: height)
         let value = ImageBackingStorePixels.pixelValue(
             premultiplyAlpha: premultiplyAlpha, r: r, g: g, b: b, a: a)
-        var pixels = self.pixels(index)
-        ImageBackingStorePixels.fill(&pixels, size: storeSize, rect, with: value)
+        withPixels(index) { pixels in
+            ImageBackingStorePixels.fill(&pixels, size: storeSize, rect, with: value)
+        }
     }
 }
 
-/// `m_reader->decodeBMP(onlySize)` into `frames`. Returns the C++ bool:
-/// `.failed` is C++ `return m_parent->setFailed()`, run here once the reader
-/// has returned (the reader never touches the sink after deciding to fail);
-/// `.sizeRejected` means the sink's setSize already failed the decoder.
+/// `reader.decodeBMP(onlySize)` into `frames`. `.failed` is
+/// `return parent.setFailed()`, run here once the reader has returned (the
+/// reader never touches the frames after deciding to fail); `.sizeRejected`
+/// means setSize already failed the decoder.
 func runBMPReader(
-    _ reader: inout BMPImageReader, _ frames: inout WebCore.ScalableImageDecoderFrames,
-    _ data: Span<UInt8>, onlySize: Bool
+    _ reader: inout BMPImageReader,
+    _ frames: inout ImageDecoderFrameCache,
+    _ data: Span<UInt8>,
+    onlySize: Bool
 ) -> Bool {
     switch reader.decodeBMP(data, onlySize: onlySize, sink: &frames) {
     case .success:
@@ -140,63 +136,43 @@ func runBMPReader(
     }
 }
 
-// MARK: - BMPImageDecoder
+// MARK: - The decoder's state
 
-/// BMPImageDecoder::decode. Returns whether the decoder still has a reader
-/// (m_reader).
+/// BMPImageDecoder's members other than the frame cache.
 ///
-/// `readerData` is the reader's data, m_readerData: a SharedBuffer the C++
-/// decoder owns, which stays allocated and unchanged for the call (setData
-/// replaces it only with m_lock held, which the caller holds), and which
-/// nothing writes. Any byte is a valid UInt8.
-///
-/// `frames` is the decoder's ImageDecoderFramesState, on the C++ caller's
-/// stack and constructed only by it. The Swift reaches the decoder only
-/// through it, and what it calls (ScalableImageDecoder, ScalableImageDecoderFrame
-/// and ImageBackingStore) reaches no Swift, runs no script and calls back into
-/// nothing.
-///
-/// FIXME: Take a Span once a std::span can cross safely (rdar://186723514).
-@_expose(Cxx)
-func bmpImageDecoderDecode(
-    _ state: BMPImageDecoderState,
-    _ frames: inout WebCore.ScalableImageDecoderFrames,
-    _ readerData: WTF.SpanUInt8,
-    _ onlySize: Bool,
-    _ allDataReceived: Bool
-) -> Bool {
-    let data = unsafe Span<UInt8>(_unsafeCxxSpan: readerData)
-    state.decode(&frames, data, onlySize: onlySize, allDataReceived: allDataReceived)
-    return state.reader != nil
-}
-
-/// BMPImageDecoder's members. Reached only from the entry above, with the C++
-/// decoder's m_lock held.
-@_expose(Cxx)
+/// Reached only from
+/// ImageDecoderCore, with its lock held.
 final class BMPImageDecoderState {
-    /// m_decodedOffset: how much of the data this class has decoded (only the
-    /// file header; the reader tracks the rest).
+    /// How much of the data this class has decoded (only the file header; the
+    /// reader tracks the rest).
     var decodedOffset = 0
-    /// m_reader.
     var reader: BMPImageReader?
-    /// m_premultiplyAlpha, which the decoder's constructor sets and nothing changes.
+    /// How many bytes of the decoder's data the reader decodes while there is a
+    /// reader, and 0 otherwise.
+    ///
+    /// The data only grows, so these bytes are the
+    /// reader's data: a count shares the decoder's array instead of holding a
+    /// copy that the next append would duplicate.
+    var readerDataCount = 0
     let premultiplyAlpha: Bool
 
-    @_expose(Cxx)
     init(premultiplyAlpha: Bool) {
         self.premultiplyAlpha = premultiplyAlpha
     }
 
-    /// BMPImageDecoder::setFailed.
     @discardableResult
-    func setFailed(_ frames: inout WebCore.ScalableImageDecoderFrames) -> Bool {
+    func setFailed(_ frames: inout ImageDecoderFrameCache) -> Bool {
         reader = nil
         return frames.setFailed()
     }
 
-    /// BMPImageDecoder::decode.
+    // Decodes the image. If |onlySize| is true, stops decoding after
+    // calculating the image size. If decoding fails but there is no more
+    // data coming, sets the "decode failure" flag.
     func decode(
-        _ frames: inout WebCore.ScalableImageDecoderFrames, _ data: Span<UInt8>, onlySize: Bool,
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        onlySize: Bool,
         allDataReceived: Bool
     ) {
         if frames.failed() {
@@ -207,16 +183,17 @@ final class BMPImageDecoderState {
         // has failed.
         if !decodeHelper(&frames, data, onlySize: onlySize) && allDataReceived {
             setFailed(&frames)
-        } else if frames.frameCount() != 0 && frames.frameInfo(0).status == FrameStatus.complete {
+        } else if frames.frameCount() != 0 && frames.frameStatus(0) == .complete {
             // If we're done decoding the image, we don't need the BMPImageReader
             // anymore. (If we failed, the reader has already been cleared.)
             reader = nil
         }
     }
 
-    /// BMPImageDecoder::decodeHelper.
     private func decodeHelper(
-        _ frames: inout WebCore.ScalableImageDecoderFrames, _ data: Span<UInt8>, onlySize: Bool
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        onlySize: Bool
     ) -> Bool {
         var imgDataOffset = 0
         if decodedOffset < BMPImageReader.sizeOfFileHeader {
@@ -239,9 +216,8 @@ final class BMPImageDecoderState {
                 usesAndMask: false, premultiplyAlpha: premultiplyAlpha)
         }
 
-        // The reader's m_buffer is &m_frameBufferCache.first() once the cache
-        // has a frame (the C++ sets it only then; with an empty cache only a
-        // size-only decode runs, which never reaches the frame).
+        // The reader decodes into frame 0 once the cache has a frame; with an
+        // empty cache only a size-only decode runs, which never reaches the frame.
         guard var reader else {
             return false
         }
@@ -251,5 +227,52 @@ final class BMPImageDecoderState {
             self.reader = reader
         }
         return result
+    }
+}
+
+// MARK: - ImageDecoderCore's calls
+
+extension BMPImageDecoderState {
+    /// Called after the frame cache takes new data: the reader, if there is
+    /// one, decodes the new data from now on.
+    func dataDidChange(_ data: Span<UInt8>) {
+        if reader != nil {
+            readerDataCount = data.count
+        }
+    }
+
+    func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
+        withReaderData(data) { readerData in
+            decode(&frames, readerData, onlySize: true, allDataReceived: allDataReceived)
+        }
+    }
+
+    /// Whether frameBufferAtIndex returns a frame.
+    func decodeFrame(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int) -> Bool {
+        if index != 0 {
+            return false
+        }
+
+        if frames.frameCount() == 0 {
+            frames.setFrameCount(1)
+        }
+
+        if frames.frameStatus(0) != .complete {
+            withReaderData(data) { readerData in
+                decode(&frames, readerData, onlySize: false, allDataReceived: frames.isAllDataReceived())
+            }
+        }
+        return true
+    }
+
+    /// Runs `body` on the reader's data: the first readerDataCount bytes of
+    /// `data` while there is a reader, and all of `data` otherwise.
+    ///
+    /// A reader
+    /// made by the call keeps all of `data`.
+    private func withReaderData(_ data: Span<UInt8>, _ body: (Span<UInt8>) -> Void) {
+        let decodedCount = reader != nil ? min(readerDataCount, data.count) : data.count
+        body(data.extracting(0..<decodedCount))
+        readerDataCount = reader != nil ? decodedCount : 0
     }
 }

@@ -44,6 +44,9 @@ Not reachable from a client, with the reason:
 - JPEG XL rows outside the image: no longer a trap; `clean/jxl-rows-outside-the-image` checks the C++'s skip and clamp.
 - WebP rows, width and stride that libwebp reports and the frame does not match: no longer a trap; `clean/webp-decoded-*-clipped`
   check the C++'s clip (`copyRows`, `copyWidth`) with the shim's modes `rows`, `rows-negative`, `width`, `narrow` and `stride`.
+- A negative WebP frame size: not a trap; `WebPIncrementalDecoder.init` gives nil (CLAIMS.md, W7), which
+  `clean/webp-frame-negative-size`, `-negative-width` and `-negative-height` check with the shim's modes `negative`, `negative-width` and `negative-height`, and
+  `clean/webp-frame-zero-size` checks that a 0x0 frame (mode `zero`) still gets a decoder.
 - `clean/color-transform-changes-bytes` runs a byte-changing transform (sRGB to a linear profile, `Support/LinearICC.swift`), since
   sRGB to sRGB is an identity that lcms2 optimises away and hides a write of the wrong bytes.
 

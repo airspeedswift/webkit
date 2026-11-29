@@ -342,9 +342,9 @@ if (ENABLE_WEBCORE)
         Tests/WebCore/IDBSerializationTest.cpp
         Tests/WebCore/IPAddressSpaceTests.cpp
         Tests/WebCore/IPAddressTests.cpp
-        Tests/WebCore/ImageBackingStoreTests.cpp
         Tests/WebCore/ImageBufferTests.cpp
         Tests/WebCore/ImageDecoderBench.cpp
+        Tests/WebCore/ImageDecoderFrameCompositingTests.cpp
         Tests/WebCore/InitDataRegistryTests.cpp
         Tests/WebCore/IntPointTests.cpp
         Tests/WebCore/IntRectTests.cpp

@@ -38,7 +38,7 @@ func run() {
         var inflater = Inflater()!
         let result = inflater.inflate(from: compressed.span, into: &span)
         guard result.status == .streamEnd, result.bytesWritten == 1000 else { fail("unexpected \(result)") }
-        guard inflater.reset() else { fail("reset") }
+        _ = inflater.inflate(from: compressed.span, into: &span)
     }
     print("OK")
 }

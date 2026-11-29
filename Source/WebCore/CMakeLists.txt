@@ -4748,6 +4748,8 @@ else ()
         html/parser/HTMLResourcePreloader.h html/parser/CSSPreloadScanner.h html/parser/HTMLPreloadScanner.h
         html/HTMLImageElement.h loader/LinkLoader.h)
     target_sources(WebCore PRIVATE
+        ${WEBCORE_DIR}/platform/image-decoders/ImageDecoderCore.swift
+        ${WEBCORE_DIR}/platform/image-decoders/ImageDecoderFrameCache.swift
         ${WEBCORE_DIR}/platform/image-decoders/ImageFrameBuffer.swift
         ${WEBCORE_DIR}/platform/image-decoders/bmp/BMPImageDecoder.swift
         ${WEBCORE_DIR}/platform/image-decoders/bmp/BMPImageReader.swift
@@ -4755,11 +4757,37 @@ else ()
         ${WEBCORE_DIR}/platform/image-decoders/gif/GIFImageReader.swift
         ${WEBCORE_DIR}/platform/image-decoders/ico/ICODirectory.swift
         ${WEBCORE_DIR}/platform/image-decoders/ico/ICOImageDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGArithmeticDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGBlockSmoothing.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGCoefficientController.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGColorConversion.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGDecompressor.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGHuffmanDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGInputController.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGInverseDCT.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGLosslessDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGMarkerReader.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGProgressiveHuffmanDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGStandardHuffmanTables.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGUpsampling.swift
+        ${WEBCORE_DIR}/platform/image-decoders/jpeg/JPEGImageDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGAnimation.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGChunkHandlers.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGGamma.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGICCProfile.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGImageDecoder.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGImageReader.swift
+        ${WEBCORE_DIR}/platform/image-decoders/png/PNGRowTransform.swift
+        ${WEBCORE_DIR}/platform/image-decoders/webp/WEBPImageDecoder.swift
     )
-    set(_webcore_swift_image_decoder_sources
-        platform/image-decoders/bmp/BMPImageDecoder.cpp
-        platform/image-decoders/gif/GIFImageDecoder.cpp
-        platform/image-decoders/ico/ICOImageDecoder.cpp)
+    if (USE_JPEGXL)
+        target_sources(WebCore PRIVATE ${WEBCORE_DIR}/platform/image-decoders/jpegxl/JPEGXLImageDecoder.swift)
+    endif ()
+    if (USE_AVIF)
+        target_sources(WebCore PRIVATE ${WEBCORE_DIR}/platform/image-decoders/avif/AVIFImageDecoder.swift)
+    endif ()
+    list(APPEND _webcore_swift_core_submodules platform/graphics/ImageBackingStore.h)
+    set(_webcore_swift_image_decoder_sources platform/image-decoders/SwiftImageDecoder.cpp)
     list(REMOVE_ITEM WebCore_SOURCES ${_webcore_swift_image_decoder_sources})
     list(APPEND WebCore_SWIFT_INTEROP_SOURCES ${_webcore_swift_image_decoder_sources})
     string(APPEND _webcore_swift_modules

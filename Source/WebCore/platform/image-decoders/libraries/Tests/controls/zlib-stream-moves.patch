@@ -44,12 +44,3 @@
          var remainingInput = 0
          var remainingOutput = 0
          let code = input.withUnsafeBufferPointer { inputBuffer in
-@@ -113,7 +111,7 @@
- 
-     /// Starts a new stream with the same settings (`inflateReset`).
-     public mutating func reset() -> Bool {
--        unsafe inflateReset(stream) == Z_OK
-+        unsafe inflateReset(pointer()) == Z_OK
-     }
- }
- 

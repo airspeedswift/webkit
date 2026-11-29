@@ -30,9 +30,11 @@
 #include "IntSize.h"
 #include "NativeImage.h"
 #include "SharedBuffer.h"
+#include <wtf/RefPtr.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMallocInlines.h>
-#include <wtf/text/ParsingUtilities.h>
+#include <wtf/ThreadSafeRefCounted.h>
 
 namespace WebCore {
 
@@ -42,26 +44,40 @@ namespace WebCore {
 static const int cairoMaxImageSize = 32768;
 #endif
 
-class ImageBackingStore {
+class ImageBackingStorePixelOwner;
+
+inline std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner& owner LIFETIME_BOUND);
+
+class ImageBackingStore : public ThreadSafeRefCounted<ImageBackingStore> {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(ImageBackingStore);
 public:
-    static std::unique_ptr<ImageBackingStore> create(const IntSize& size, bool premultiplyAlpha = true)
+    static RefPtr<ImageBackingStore> create(const IntSize& size, bool premultiplyAlpha = true)
     {
-        auto backingStore = std::unique_ptr<ImageBackingStore>(new ImageBackingStore(size, premultiplyAlpha));
+        Ref backingStore = adoptRef(*new ImageBackingStore(size, premultiplyAlpha));
         if (!backingStore->m_pixels)
             return nullptr;
         return backingStore;
     }
 
-    static std::unique_ptr<ImageBackingStore> create(const ImageBackingStore& other)
-    {
-        if (!other.m_pixels)
-            return nullptr;
-        return std::unique_ptr<ImageBackingStore>(new ImageBackingStore(other));
-    }
+    ~ImageBackingStore();
 
     PlatformImagePtr image() const;
 
+    const IntSize& size() const LIFETIME_BOUND { return m_size; }
+
+private:
+    friend class ImageBackingStorePixelOwner;
+    friend std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner&);
+
+    // A store of other's size and alpha mode holding a copy of its pixels, made without the zero fill of
+    // create(size): every pixel is written by the copy.
+    static Ref<ImageBackingStore> createCopy(const ImageBackingStore& other)
+    {
+        return adoptRef(*new ImageBackingStore(other));
+    }
+
+    // Only the constructor calls these: Swift sees the store through a view of its pixels, so nothing it can call may
+    // replace or write them.
     bool setSize(const IntSize& size)
     {
         if (size.isEmpty())
@@ -77,180 +93,86 @@ public:
         m_pixels = FragmentedSharedBuffer::DataSegment::create(WTF::move(buffer));
         m_pixelsSpan = spanReinterpretCast<uint32_t>(spanConstCast<uint8_t>(protect(m_pixels)->span()));
         m_size = size;
-        m_frameRect = IntRect(IntPoint(), m_size);
         clear();
         return true;
     }
-
-    void setFrameRect(const IntRect& frameRect)
-    {
-        ASSERT(!m_size.isEmpty());
-        ASSERT(inBounds(frameRect));
-        m_frameRect = frameRect;
-    }
-
-    const IntSize& size() const LIFETIME_BOUND { return m_size; }
-    const IntRect& frameRect() const LIFETIME_BOUND { return m_frameRect; }
 
     void clear()
     {
         zeroSpan(m_pixelsSpan);
     }
 
-    void clearRect(const IntRect& rect)
-    {
-        if (rect.isEmpty() || !inBounds(rect))
-            return;
-
-        auto pixels = pixelsStartingAt(rect.x(), rect.y());
-        for (int i = 0; i < rect.height(); ++i) {
-            if (i)
-                skip(pixels, m_size.width());
-            zeroSpan(pixels.first(rect.width()));
-        }
-    }
-
-    void fillRect(const IntRect& rect, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
-    {
-        if (rect.isEmpty() || !inBounds(rect))
-            return;
-
-        auto pixels = pixelsStartingAt(rect.x(), rect.y());
-        uint32_t pixelValue = this->pixelValue(r, g, b, a);
-        for (int i = 0; i < rect.height(); ++i) {
-            if (i)
-                skip(pixels, m_size.width());
-            for (int j = 0; j < rect.width(); ++j)
-                pixels[j] = pixelValue;
-        }
-    }
-
-    void repeatFirstRow(const IntRect& rect)
-    {
-        if (rect.isEmpty() || !inBounds(rect))
-            return;
-
-        auto sourcePixels = pixelsStartingAt(rect.x(), rect.y());
-        auto destinationPixels = sourcePixels.subspan(m_size.width());
-        auto sourceRow = sourcePixels.first(rect.width());
-        for (int i = 1; i < rect.height(); ++i) {
-            if (i != 1)
-                skip(destinationPixels, m_size.width());
-            memcpySpan(destinationPixels, sourceRow);
-        }
-    }
-
-    std::span<uint32_t> pixelsStartingAt(int x, int y)
-    {
-        ASSERT(inBounds(IntPoint(x, y)));
-        return m_pixelsSpan.subspan(y * m_size.width() + x);
-    }
-
-    uint32_t& pixelAt(int x, int y)
-    {
-        ASSERT(inBounds(IntPoint(x, y)));
-        return m_pixelsSpan[y * m_size.width() + x];
-    }
-
-    void setPixel(uint32_t& destination, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
-    {
-        destination = pixelValue(r, g, b, a);
-    }
-
-    void setPixel(int x, int y, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
-    {
-        setPixel(pixelAt(x, y), r, g, b, a);
-    }
-
-    void blendPixel(uint32_t& destination, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
-    {
-        if (!a)
-            return;
-
-        auto destinationColor = asSRGBA(PackedColor::ARGB { destination }).resolved();
-
-        if (a >= 255 || !destinationColor.alpha) {
-            setPixel(destination, r, g, b, a);
-            return;
-        }
-
-        auto pixel = (m_premultiplyAlpha ? Premultiplied { destinationColor } : premultipliedFlooring(destinationColor)).resolved();
-
-        uint8_t d = 255 - a;
-
-        r = fastDivideBy255(r * a + pixel.red * d);
-        g = fastDivideBy255(g * a + pixel.green * d);
-        b = fastDivideBy255(b * a + pixel.blue * d);
-        a += fastDivideBy255(d * pixel.alpha);
-
-        auto result = Premultiplied { SRGBA<uint8_t> { r, g, b, a }.resolved() };
-
-        destination = m_premultiplyAlpha ? PackedColor::ARGB { result }.value : PackedColor::ARGB { unpremultiplied(result) }.value;
-    }
-
-    static bool isOverSize(const IntSize& size)
-    {
-#if USE(CAIRO)
-        // FIXME: this is a workaround to avoid the cairo image size limit, but we should implement support for
-        // bigger images. See https://bugs.webkit.org/show_bug.cgi?id=177227.
-        //
-        // If the image is bigger than the cairo limit it can't be displayed, so we don't even try to decode it.
-        if (size.width() > cairoMaxImageSize || size.height() > cairoMaxImageSize)
-            return true;
-#endif
-        static unsigned long long MaxPixels = ((1 << 29) - 1);
-        unsigned long long pixels = static_cast<unsigned long long>(size.width()) * static_cast<unsigned long long>(size.height());
-        return pixels > MaxPixels;
-    }
-
-private:
     ImageBackingStore(const IntSize& size, bool premultiplyAlpha = true)
         : m_premultiplyAlpha(premultiplyAlpha)
     {
-        ASSERT(!size.isEmpty() && !isOverSize(size));
+        ASSERT(!size.isEmpty());
         RELEASE_ASSERT(setSize(size));
     }
 
-    ImageBackingStore(const ImageBackingStore& other)
-        : m_size(other.m_size)
-        , m_frameRect(other.m_frameRect)
-        , m_premultiplyAlpha(other.m_premultiplyAlpha)
+    explicit ImageBackingStore(const ImageBackingStore& other)
+        : m_premultiplyAlpha(other.m_premultiplyAlpha)
     {
-        ASSERT(!m_size.isEmpty() && !isOverSize(m_size));
-        Vector<uint8_t> buffer(protect(other.m_pixels)->span());
+        auto bytes = asBytes(other.m_pixelsSpan);
+        Vector<uint8_t> buffer;
+        RELEASE_ASSERT(buffer.tryReserveCapacity(bytes.size()));
+        buffer.append(bytes);
         m_pixels = FragmentedSharedBuffer::DataSegment::create(WTF::move(buffer));
         m_pixelsSpan = spanReinterpretCast<uint32_t>(spanConstCast<uint8_t>(protect(m_pixels)->span()));
-    }
-
-    bool inBounds(const IntPoint& point) const
-    {
-        return IntRect(IntPoint(), m_size).contains(point);
-    }
-
-    bool inBounds(const IntRect& rect) const
-    {
-        return IntRect(IntPoint(), m_size).contains(rect);
-    }
-
-    uint32_t pixelValue(uint8_t r, uint8_t g, uint8_t b, uint8_t a) const
-    {
-        if (m_premultiplyAlpha && !a)
-            return 0;
-
-        auto result = SRGBA<uint8_t> { r, g, b, a };
-
-        if (m_premultiplyAlpha && a < 255)
-            return PackedColor::ARGB { premultipliedFlooring(result) }.value;
-
-        return PackedColor::ARGB { result }.value;
+        m_size = other.m_size;
     }
 
     // m_pixels type should be identical to the one set in ImageBackingStoreCairo.cpp
     RefPtr<FragmentedSharedBuffer::DataSegment> m_pixels;
     std::span<uint32_t> m_pixelsSpan;
     IntSize m_size;
-    IntRect m_frameRect; // This will always just be the entire buffer except for GIF and PNG frames
     bool m_premultiplyAlpha { true };
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_UNCHECKED_SENDABLE;
+
+inline ImageBackingStore::~ImageBackingStore() = default;
+
+// A backing store together with the only writable view of its pixels, for decoders written in Swift.
+// The view is reachable only through the owner, which is made with its store and cannot be copied, so
+// no two views of one store's pixels exist at once.
+class ImageBackingStorePixelOwner {
+    WTF_MAKE_NONCOPYABLE(ImageBackingStorePixelOwner);
+public:
+    static ImageBackingStorePixelOwner create(const IntSize& size, bool premultiplyAlpha)
+    {
+        return ImageBackingStorePixelOwner { ImageBackingStore::create(size, premultiplyAlpha) };
+    }
+
+    ImageBackingStorePixelOwner(ImageBackingStorePixelOwner&&);
+    ~ImageBackingStorePixelOwner();
+
+    ImageBackingStore* store() const { return m_store.get(); }
+
+    // An owner of a new store with a copy of this one's size, alpha mode and pixels, or of no store if this has none.
+    ImageBackingStorePixelOwner copy() const
+    {
+        if (!m_store)
+            return ImageBackingStorePixelOwner { nullptr };
+        return ImageBackingStorePixelOwner { ImageBackingStore::createCopy(*m_store) };
+    }
+
+private:
+    friend std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner&);
+
+    explicit ImageBackingStorePixelOwner(RefPtr<ImageBackingStore>&& store)
+        : m_store(WTF::move(store))
+    {
+    }
+
+    RefPtr<ImageBackingStore> m_store;
 };
+
+inline ImageBackingStorePixelOwner::ImageBackingStorePixelOwner(ImageBackingStorePixelOwner&&) = default;
+inline ImageBackingStorePixelOwner::~ImageBackingStorePixelOwner() = default;
+
+inline std::span<uint32_t> imageBackingStorePixels(ImageBackingStorePixelOwner& owner)
+{
+    if (!owner.m_store)
+        return { };
+    return owner.m_store->m_pixelsSpan;
+}
 
 }

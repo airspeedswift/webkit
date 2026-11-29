@@ -36,12 +36,11 @@
 //    no type that is all three, so frame output is a refinement per output
 //    representation, each with its requirement PURE (no silent nil default):
 //      - `PixelBufferImageDecoding` (here): frames leave Swift as Swift-owned
-//        pixels, `ImageDecoderFramePixels`. The ScalableImageDecoder family
-//        (GIF/BMP/ICO/PNG/JPEG/WebP) conforms; the C++ adapter turns the pixels
+//        pixels, `ImageDecoderFramePixels`. The image decoders that do not
+//        decode through ImageIO conform; the C++ adapter turns the pixels
 //        into the port's native image with the EXISTING per-port
-//        ImageBackingStore::image() (cg/ImageBackingStoreCG.cpp:37-56,
-//        image-decoders/skia/ImageBackingStoreSkia.cpp:36-44,
-//        image-decoders/cairo/ImageBackingStoreCairo.cpp:34-47). No Swift code
+//        ImageBackingStore::image() (image-decoders/skia/ImageBackingStoreSkia.cpp,
+//        image-decoders/cairo/ImageBackingStoreCairo.cpp). No Swift code
 //        creates a native image for this family.
 //      - `CGImageDecoding` (cg/ImageDecodingCG.swift, Cocoa only): the
 //        ImageIO-backed decoder, whose frames are CGImages created by ImageIO.
@@ -64,7 +63,7 @@
 //  * Every value mirror is declared here, including those the CG decoder uses
 //    (EncodedDataStatus, PixelSize, Density, SubsamplingLevel,
 //    DecodingDestination, DecodingMode), so this file compiles on its own (with
-//    image-decoders/ImageFrameBuffer.swift and ScalableImageDecoderCore.swift)
+//    image-decoders/ImageFrameBuffer.swift and ImageDecoderCore.swift)
 //    on every port. cg/ImageDecoderCG.swift therefore needs this file.
 
 // The generated C++ header (WebCoreSwift-Generated.h) puts this module's types in
@@ -212,34 +211,30 @@ struct ImageFrameMetadata: Equatable {
 
 // MARK: - Frame pixels (the platform-neutral frame output)
 
-/// One decoded frame as Swift-owned pixels: what ScalableImageDecoder's
-/// createFrameImageAtIndex hands to ImageBackingStore::image()
-/// (ScalableImageDecoder.cpp:222-236), taken BEFORE any native image exists.
+/// One decoded frame as Swift-owned pixels: what an image decoder's
+/// createFrameImageAtIndex hands to ImageBackingStore::image(), taken BEFORE
+/// any native image exists.
 ///
-/// `pixels` has the layout of ImageBackingStore::m_pixelsSpan
-/// (graphics/ImageBackingStore.h:253-254): one 32-bit ARGB word per pixel
-/// (ImageBackingStore::pixelValue, PackedColor::ARGB), row-major, no row
-/// padding, rows of exactly `width` words. Words, not bytes: the adapter copies
+/// `pixels` has the layout of ImageBackingStore's pixels: one 32-bit ARGB word
+/// per pixel (PackedColor::ARGB), row-major, no row padding, rows of exactly
+/// `width` words. Words, not bytes: the adapter copies
 /// them into a std::span<uint32_t>, so byte order is the host's on both sides,
 /// as in the C++.
 ///
 /// Invariant, checked by the only initializer: width > 0, height > 0 and
 /// pixels.count == width * height, with width * height * 4 representable in
-/// both Int and UInt32 (ImageBackingStore::setSize's
-/// `Checked<unsigned> bufferSize`, ImageBackingStore.h:71). This is the
-/// "bytesPerRow * height == data size" precondition of every port's image()
-/// (CGDataProviderCreateWithData's size at ImageBackingStoreCG.cpp:46,
-/// cairo_image_surface_create_for_data's stride at ImageBackingStoreCairo.cpp:37-39,
-/// SkPixmap's rowBytes at ImageBackingStoreSkia.cpp:39-40), made a checked
-/// property of the value that crosses into C++. The adapter must still verify
+/// both Int and UInt32 (ImageBackingStore's `Checked<unsigned> bufferSize`).
+/// This is the "bytesPerRow * height == data size" precondition of every
+/// port's image() (cairo_image_surface_create_for_data's stride, SkPixmap's
+/// rowBytes), made a checked property of the value that crosses into C++. The adapter must still verify
 /// `pixels.getCount() == backingStore->size().area()` before copying.
 @_expose(Cxx)
 @usableFromInline
 struct ImageDecoderFramePixels: Equatable, Sendable {
     @usableFromInline let width: Int32
     @usableFromInline let height: Int32
-    /// ImageBackingStore::m_premultiplyAlpha (premultipliedFirst vs first on
-    /// CG, kPremul vs kUnpremul on Skia; Cairo is always premultiplied ARGB32).
+    /// Whether the pixels are premultiplied (kPremul vs kUnpremul on Skia;
+    /// Cairo is always premultiplied ARGB32).
     @usableFromInline let premultiplyAlpha: Bool
     @usableFromInline let pixels: [UInt32]
 
@@ -339,8 +334,8 @@ extension ImageDecoding {
     }
 }
 
-/// A decoder whose frames leave Swift as pixels (the ScalableImageDecoder
-/// family). createFrameImageAtIndex is split at the point where the C++ calls
+/// A decoder whose frames leave Swift as pixels (the image decoders that do not
+/// decode through ImageIO). createFrameImageAtIndex is split at the point where the C++ calls
 /// `buffer->backingStore()->image()`: everything before it is here, image() is
 /// the port's existing C++.
 @_expose(!Cxx)

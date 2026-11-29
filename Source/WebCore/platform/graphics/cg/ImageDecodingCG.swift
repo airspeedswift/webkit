@@ -30,9 +30,8 @@
 //    frameGainMapAtIndex, whose raw input is a CFDictionary. Only an
 //    ImageIO-backed decoder conforms: its CGImages are made by ImageIO
 //    (CGImageSourceCreateImageAtIndex / CreateThumbnailAtIndex), never from a
-//    Swift pixel buffer. The ScalableImageDecoder family does not conform on
-//    any port; on Cocoa too its frames leave Swift as ImageDecoderFramePixels
-//    and become CGImages in ImageBackingStoreCG.cpp:37-56 (C++).
+//    Swift pixel buffer. The image decoders that do not use ImageIO do not
+//    conform on any port.
 //  * ImageDecoderCGCore's ImageDecoding conformance lives here: each body is
 //    the ImageDecoderCG.cpp override; where ImageDecoderCG.h does not override,
 //    the protocol default applies, as in C++.

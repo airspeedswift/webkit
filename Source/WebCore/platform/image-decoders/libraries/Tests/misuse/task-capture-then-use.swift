@@ -28,6 +28,13 @@
 
 import WebCoreImageCodecLibraries
 
+extension Inflater {
+    mutating func reset() -> Bool {
+        guard let fresh = Inflater() else { return false }
+        self = fresh
+        return true
+    }
+}
 func f() {
     var z = Inflater()!
     Task { _ = z.reset() }

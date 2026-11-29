@@ -22,12 +22,12 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 
 // The pixel and colour arithmetic of WebCore::ImageBackingStore
-// (graphics/ImageBackingStore.h) that the GIF and BMP decoders' Swift does on
-// a frame's pixels, and the frame cache those decoders write into.
+// (graphics/ImageBackingStore.h) that the GIF and BMP decoders do on a
+// frame's pixels, and the statuses of the frame cache those decoders write into.
 //
 //  * A frame's pixels are its ImageBackingStore's, one ARGB word per pixel,
-//    reached as a MutableSpan<UInt32> (framePixels) for the duration of a
-//    write. Every subscript is bounds-checked.
+//    reached as a MutableSpan<UInt32> (ImageDecoderFrameCache.withPixels) for
+//    the duration of a write. Every subscript is bounds-checked.
 //  * Sizes are WebCore's `int` (Int32).
 //  * The colour arithmetic (fastDivideBy255, premultipliedFlooring,
 //    PackedColor::ARGB) is copied from the Color headers.
@@ -101,6 +101,19 @@ struct PixelRect {
     func contains(x px: Int32, y py: Int32) -> Bool {
         Int64(px) >= Int64(x) && Int64(px) < maxX && Int64(py) >= Int64(y) && Int64(py) < maxY
     }
+
+    /// IntRect::intersect: a rect at 0, 0 of size 0 when they do not intersect.
+    func intersection(_ other: PixelRect) -> PixelRect {
+        let left = max(x, other.x)
+        let top = max(y, other.y)
+        let right = min(maxX, other.maxX)
+        let bottom = min(maxY, other.maxY)
+        if Int64(left) >= right || Int64(top) >= bottom {
+            return PixelRect(x: 0, y: 0, width: 0, height: 0)
+        }
+        // Each side is at most the side of the rect it starts in.
+        return PixelRect(x: left, y: top, width: Int32(right - Int64(left)), height: Int32(bottom - Int64(top)))
+    }
 }
 
 // MARK: - Colour arithmetic
@@ -114,40 +127,65 @@ struct SRGBA8 {
 }
 
 enum ImageBackingStoreColor {
-    /// fastDivideBy255 (ColorUtilities.h). Exact for every 16-bit input;
-    /// no intermediate can overflow: approximation*255 <= value, remainder + 1 <= 511.
-    static func fastDivideBy255(_ value: UInt16) -> UInt16 {
-        let approximation = value >> 8
-        let remainder = value - (approximation * 255) + 1
-        return approximation + (remainder >> 8)
+    /// fastDivideBy255 (ColorUtilities.h) for a value of at most 65535, in wrapping 32-bit arithmetic:
+    /// (v + 1 + (v >> 8)) >> 8 is approximation + ((value - approximation * 255 + 1) >> 8), and no
+    /// intermediate can overflow (v + 1 + (v >> 8) <= 65791).
+    @inline(always)
+    static func fastDivideBy255(_ value: UInt32) -> UInt32 {
+        (value &+ 1 &+ (value &>> 8)) &>> 8
     }
 
-    /// clampedComponent for SRGBA<uint8_t>, componentInfo [0, 255].
-    private static func clampedComponent(_ value: UInt16) -> UInt8 {
-        UInt8(min(value, 255))
-    }
-
-    /// premultipliedFlooring(SRGBA<uint8_t>).
+    /// premultipliedFlooring(SRGBA<uint8_t>), without a branch: alpha 0 gives 0 for every channel
+    /// and alpha 255 gives the channel (fastDivideBy255(c * a) <= c <= 255, so the clamp of
+    /// clampedComponent never changes it).
+    @inline(always)
     static func premultipliedFlooring(_ color: SRGBA8) -> SRGBA8 {
-        let a = color.alpha
-        if a == 0 {
-            return SRGBA8(red: 0, green: 0, blue: 0, alpha: 0)
-        }
-        if a == 255 {
-            return color
-        }
+        let a = UInt32(color.alpha)
+        @inline(always)
         func premultiply(_ c: UInt8) -> UInt8 {
-            clampedComponent(fastDivideBy255(UInt16(c) * UInt16(a)))
+            UInt8(truncatingIfNeeded: fastDivideBy255(UInt32(c) &* a))
         }
         return SRGBA8(
-            red: premultiply(color.red), green: premultiply(color.green),
-            blue: premultiply(color.blue), alpha: a)
+            red: premultiply(color.red),
+            green: premultiply(color.green),
+            blue: premultiply(color.blue),
+            alpha: color.alpha
+        )
     }
 
     /// PackedColor::ARGB(ResolvedColorType<SRGBA<uint8_t>>).
     static func packARGB(_ color: SRGBA8) -> UInt32 {
         UInt32(color.alpha) << 24 | UInt32(color.red) << 16 | UInt32(color.green) << 8
             | UInt32(color.blue)
+    }
+
+    /// asSRGBA(PackedColor::ARGB).
+    static func unpackARGB(_ value: UInt32) -> SRGBA8 {
+        SRGBA8(
+            red: UInt8(truncatingIfNeeded: value >> 16),
+            green: UInt8(truncatingIfNeeded: value >> 8),
+            blue: UInt8(truncatingIfNeeded: value),
+            alpha: UInt8(truncatingIfNeeded: value >> 24)
+        )
+    }
+
+    /// unpremultiplied(ResolvedPremultiplied<SRGBA<uint8_t>>).
+    static func unpremultiplied(_ color: SRGBA8) -> SRGBA8 {
+        let a = color.alpha
+        if a == 0 || a == 255 {
+            return color
+        }
+        // unpremultipliedComponentByte, clamped: (c * 255 + a - 1) / a. c * 255 + a - 1 <= 65279.
+        let divisor = UInt32(a)
+        func unpremultiply(_ c: UInt8) -> UInt8 {
+            UInt8(truncatingIfNeeded: min((UInt32(c) &* 255 &+ divisor &- 1) / divisor, 255))
+        }
+        return SRGBA8(
+            red: unpremultiply(color.red),
+            green: unpremultiply(color.green),
+            blue: unpremultiply(color.blue),
+            alpha: a
+        )
     }
 }
 
@@ -157,19 +195,65 @@ enum ImageBackingStoreColor {
 /// pixels are `pixels` (the store's m_pixelsSpan, row by row).
 enum ImageBackingStorePixels {
     /// ImageBackingStore::pixelValue.
+    @inline(always)
     static func pixelValue(premultiplyAlpha: Bool, r: UInt8, g: UInt8, b: UInt8, a: UInt8) -> UInt32
     {
-        if premultiplyAlpha && a == 0 {
-            return 0
-        }
-
         var result = SRGBA8(red: r, green: g, blue: b, alpha: a)
 
-        if premultiplyAlpha && a < 255 {
+        // Alpha 0 premultiplies to 0 and alpha 255 to the colour, so the special cases of the C++ need no branch.
+        if premultiplyAlpha {
             result = ImageBackingStoreColor.premultipliedFlooring(result)
         }
 
         return ImageBackingStoreColor.packARGB(result)
+    }
+
+    /// ImageBackingStore::blendPixel: the value of `destination` with (r, g,
+    /// b, a) blended over it.
+    static func blendedPixelValue(
+        _ destination: UInt32,
+        premultiplyAlpha: Bool,
+        r: UInt8,
+        g: UInt8,
+        b: UInt8,
+        a: UInt8
+    ) -> UInt32 {
+        if a == 0 {
+            return destination
+        }
+
+        let destinationColor = ImageBackingStoreColor.unpackARGB(destination)
+
+        if a == 255 || destinationColor.alpha == 0 {
+            return pixelValue(premultiplyAlpha: premultiplyAlpha, r: r, g: g, b: b, a: a)
+        }
+
+        let pixel = premultiplyAlpha ? destinationColor : ImageBackingStoreColor.premultipliedFlooring(destinationColor)
+
+        let d = 255 - a
+
+        // c * a + p * d <= 255 * 255, and the alpha sum <= a + d.
+        let alpha = UInt32(a)
+        let inverse = UInt32(d)
+        @inline(always)
+        func blend(_ c: UInt8, _ p: UInt8) -> UInt8 {
+            UInt8(
+                truncatingIfNeeded: ImageBackingStoreColor.fastDivideBy255(
+                    UInt32(c) &* alpha &+ UInt32(p) &* inverse
+                )
+            )
+        }
+        let result = SRGBA8(
+            red: blend(r, pixel.red),
+            green: blend(g, pixel.green),
+            blue: blend(b, pixel.blue),
+            alpha: a
+                &+ UInt8(
+                    truncatingIfNeeded: ImageBackingStoreColor.fastDivideBy255(inverse &* UInt32(pixel.alpha))
+                )
+        )
+
+        return ImageBackingStoreColor.packARGB(premultiplyAlpha ? result : ImageBackingStoreColor.unpremultiplied(result))
     }
 
     /// inBounds(const IntRect&).
@@ -232,49 +316,27 @@ enum ImageBackingStorePixels {
     }
 }
 
-// MARK: - The frame cache
+// MARK: - Statuses
 
-extension WebCore.ScalableImageDecoderFrames {
-    /// framePixels(): the pixels of frame `index`, which must have a backing store.
-    @_lifetime(&self)
-    mutating func pixels(_ index: Int) -> MutableSpan<UInt32> {
-        WebCore.framePixels(&self, index)
-    }
-
-    /// ScalableImageDecoder::failed().
-    func failed() -> Bool {
-        encodedDataStatus == DecoderStatus.error
-    }
-
-    /// ScalableImageDecoder::isSizeAvailable().
-    func isSizeAvailable() -> Bool {
-        encodedDataStatus >= DecoderStatus.sizeAvailable
-    }
-
-    /// ScalableImageDecoder::isAllDataReceived().
-    func isAllDataReceived() -> Bool {
-        encodedDataStatus == DecoderStatus.complete
-    }
-}
-
-/// EncodedDataStatus, as raw values (ImageDecoderSwiftFrames.cpp pins them).
+/// EncodedDataStatus, as raw values (SwiftImageDecoder.cpp pins them).
 enum DecoderStatus {
     static let error: UInt8 = 0
+    static let typeAvailable: UInt8 = 2
     static let sizeAvailable: UInt8 = 3
     static let complete: UInt8 = 4
 }
 
-/// DecodingStatus and ScalableImageDecoderFrame::DisposalMethod, as raw values
-/// (ImageDecoderSwiftFrames.cpp pins them).
-enum FrameStatus {
-    static let invalid: UInt8 = 0
-    static let partial: UInt8 = 1
-    static let complete: UInt8 = 2
+/// DecodingStatus.
+enum FrameStatus: UInt8 {
+    case invalid = 0
+    case partial = 1
+    case complete = 2
 }
 
-enum FrameDisposalMethod {
-    static let unspecified: UInt8 = 0
-    static let doNotDispose: UInt8 = 1
-    static let restoreToBackground: UInt8 = 2
-    static let restoreToPrevious: UInt8 = 3
+/// How a frame is disposed of before the next is drawn.
+enum FrameDisposalMethod: UInt8 {
+    case unspecified = 0
+    case doNotDispose = 1
+    case restoreToBackground = 2
+    case restoreToPrevious = 3
 }
