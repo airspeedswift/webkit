@@ -107,7 +107,9 @@ extension PNGImageReader {
         return true
     }
 
-    /// One pass of `inflateImageData`'s loop: inflates into the row `buffer` and, when that completes it, processes it.
+    /// One pass of the loop of `inflateImageData`.
+    ///
+    /// It inflates into the row `buffer` and, when that completes it, processes it.
     func inflateStep(
         _ header: PNGImageHeader,
         _ stream: inout Inflater,
@@ -368,7 +370,9 @@ extension PNGImageReader {
     }
 
     /// The pixel of `distance` (3 or 4) bytes at `index`, a byte to a lane, loaded as one 4-byte vector where the
-    /// span has 4 bytes there. Lane 3 of a 3-byte pixel is whatever follows it: the filters work lane by lane and
+    /// span has 4 bytes there.
+    ///
+    /// Lane 3 of a 3-byte pixel is whatever follows it: the filters work lane by lane and
     /// `store` writes it back unchanged.
     @inline(always)
     static func pixel(_ bytes: Span<UInt8>, _ index: Int, distance: Int) -> SIMD4<Int16> {
@@ -593,7 +597,9 @@ extension PNGImageReader {
     }
 
     /// The 16-bit rows of the generic loop in `transform` with one pixel per column, for the colour types without a
-    /// palette: whether the row's colour type has one (not the colour keys of tRNS). A colour sample is its high byte
+    /// palette: whether the row's colour type has one (not the colour keys of tRNS).
+    ///
+    /// A colour sample is its high byte
     /// without a gamma table, and the table's entry for the whole sample shifted right by `gammaShift` with one; an
     /// alpha sample is its high byte.
     static func transform16BitRow(

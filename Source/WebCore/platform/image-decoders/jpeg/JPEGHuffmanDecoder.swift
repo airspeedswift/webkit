@@ -209,7 +209,9 @@ extension JPEGDecompressor {
         return JPEGDerivedHuffmanTable(entries: entries)
     }
 
-    /// jpeg_fill_bit_buffer: load up the bit buffer to a depth of at least `nbits`. A static function over the bit
+    /// jpeg_fill_bit_buffer: load up the bit buffer to a depth of at least `nbits`.
+    ///
+    /// A static function over the bit
     /// state, which holds the marker and out-of-data flags the C++ keeps in the source and decoder structs: it
     /// reads and writes no class state, so the loops that call it keep their tables and counters in registers.
     static func fillBitBuffer(_ encoded: Span<UInt8>, _ state: inout BitState, _ nbits: Int) throws(JPEGStop) {
@@ -224,10 +226,7 @@ extension JPEGDecompressor {
                     repeat {
                         c = try Self.byte(encoded, &state.cursor)
                     } while c == 0xFF
-                    if c == 0 {
-                        // Found FF/00, which represents an FF data byte
-                        c = 0xFF
-                    } else {
+                    guard c == 0 else {
                         // Oops, it's actually a marker indicating end of compressed data. Save the
                         // marker code for later use.
                         state.unreadMarker = c
@@ -235,6 +234,8 @@ extension JPEGDecompressor {
                         Self.noMoreBytes(&state, nbits)
                         return
                     }
+                    // Found FF/00, which represents an FF data byte
+                    c = 0xFF
                 }
                 // OK, load c into get_buffer
                 state.buffer = state.buffer &<< 8 | UInt64(c)
@@ -270,7 +271,9 @@ extension JPEGDecompressor {
     }
 
     /// The MCU decode's bit-reading state (BITREAD_STATE_VARS), with the decompressor's marker and out-of-data
-    /// flags that filling the buffer sets. The flags are copied back with `storeBitFlags` when the decoder leaves.
+    /// flags that filling the buffer sets.
+    ///
+    /// The flags are copied back with `storeBitFlags` when the decoder leaves.
     struct BitState {
         var cursor: Int
         var buffer: UInt64
@@ -434,16 +437,15 @@ extension JPEGDecompressor {
                     repeat {
                         c = try Self.byte(encoded, &w.cursor)
                     } while c == 0xFF
-                    if c == 0 {
-                        // Found FF/00, which represents an FF data byte
-                        c = 0xFF
-                    } else {
+                    guard c == 0 else {
                         // A marker ends the compressed data; save it.
                         flags.unreadMarker = c
                         flags.changed = true
                         Self.noMoreBytes(&w, &flags, nbits)
                         return w
                     }
+                    // Found FF/00, which represents an FF data byte
+                    c = 0xFF
                 }
                 w.buffer = w.buffer &<< 8 | UInt64(c)
                 w.bits &+= 8

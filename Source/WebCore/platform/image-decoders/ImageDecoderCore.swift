@@ -1,30 +1,28 @@
-/*
- * Copyright (C) 2006, 2016 Apple Inc. All rights reserved.
- * Copyright (C) 2008-2009 Torch Mobile, Inc.
- * Copyright (C) Research In Motion Limited 2009-2010. All rights reserved.
- * Copyright (C) 2009 Nokia Corporation and/or its subsidiary(-ies)
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in the
- *    documentation and/or other materials provided with the distribution.
- *
- * THIS SOFTWARE IS PROVIDED BY APPLE INC. ``AS IS'' AND ANY
- * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
- * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE INC. OR
- * CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
- * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
- * PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
- * PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
- * OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
- * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
+// Copyright (C) 2006, 2016 Apple Inc. All rights reserved.
+// Copyright (C) 2008-2009 Torch Mobile, Inc.
+// Copyright (C) Research In Motion Limited 2009-2010. All rights reserved.
+// Copyright (C) 2009 Nokia Corporation and/or its subsidiary(-ies)
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. ``AS IS'' AND ANY
+// EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE INC. OR
+// CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+// PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+// PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+// OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 internal import Synchronization
 internal import WebCore_Private.Core.ImageBackingStore
@@ -35,7 +33,9 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 let repetitionCountNone: Int32 = 0 // WebCore::RepetitionCountNone
 
 /// An image decoder: the frame cache and the format's decoder, behind the
-/// lock that every query takes. SwiftImageDecoder holds one and the encoded
+/// lock that every query takes.
+///
+/// SwiftImageDecoder holds one and the encoded
 /// data, and forwards ImageDecoder's calls to the entries below, with the
 /// bytes of the data to each entry that can decode.
 @_expose(Cxx)
@@ -47,29 +47,29 @@ final class ImageDecoderCore: Sendable {
     init(format: UInt8, premultiplyAlpha: Bool, ignoreGammaAndColorProfile: Bool) {
         let reader: ImageDecoderReader
         switch WebCore.ImageDecoderFormat(rawValue: format) {
-        case .GIF:
+        case .Gif:
             reader = .gif(GIFImageDecoderState(premultiplyAlpha: premultiplyAlpha))
-        case .ICO:
+        case .Ico:
             reader = .ico(
                 ICOImageDecoderState(
                     premultiplyAlpha: premultiplyAlpha,
                     ignoreGammaAndColorProfile: ignoreGammaAndColorProfile
                 )
             )
-        case .BMP:
+        case .Bmp:
             reader = .bmp(BMPImageDecoderState(premultiplyAlpha: premultiplyAlpha))
-        case .PNG:
+        case .Png:
             reader = .png(PNGImageDecoderState(ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
-        case .JPEG:
+        case .Jpeg:
             reader = .jpeg(JPEGImageDecoderState(ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
         case .WebP:
             reader = .webp(WEBPImageDecoderState())
         #if USE_AVIF
-        case .AVIF:
+        case .Avif:
             reader = .avif(AVIFImageDecoderState())
         #endif
         #if USE_JPEGXL
-        case .JPEGXL:
+        case .JpegXL:
             reader = .jpegXL(JPEGXLImageDecoderState(ignoreGammaAndColorProfile: ignoreGammaAndColorProfile))
         #endif
         default:
@@ -101,7 +101,9 @@ enum ImageDecoderReader: ~Copyable {
     #endif
 }
 
-/// The decoder's state. It holds no copy of the encoded data: each call that
+/// The decoder's state.
+///
+/// It holds no copy of the encoded data: each call that
 /// can decode is given the bytes SwiftImageDecoder holds at that call.
 struct DecoderState: ~Copyable {
     var frames: ImageDecoderFrameCache
@@ -380,7 +382,9 @@ struct DecoderState: ~Copyable {
 
 extension Array where Element == UInt8 {
     /// Makes the array a copy of `bytes`, the encoded data received so far,
-    /// for an owner that keeps its own input. The data only grows: the bytes
+    /// for an owner that keeps its own input.
+    ///
+    /// The data only grows: the bytes
     /// taken before are a prefix of `bytes`, so only the rest is copied, with
     /// no zero fill.
     mutating func takeImageDecoderEncodedData(_ bytes: Span<UInt8>) {
@@ -404,26 +408,26 @@ extension WebCore.ImageDecoderFormat {
         if contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) // "GIF87a"
             || contents.hasPrefix([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]) // "GIF89a"
         {
-            self = .GIF
+            self = .Gif
         } else if contents.hasPrefix([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) {
-            self = .PNG
+            self = .Png
         } else if contents.hasPrefix([0x00, 0x00, 0x01, 0x00]) || contents.hasPrefix([0x00, 0x00, 0x02, 0x00]) {
-            self = .ICO
+            self = .Ico
         } else if contents.hasPrefix([0xFF, 0xD8, 0xFF]) {
-            self = .JPEG
+            self = .Jpeg
         } else if contents.hasPrefix([0x42, 0x4D]) { // "BM"
-            self = .BMP
+            self = .Bmp
         } else if contents.hasPrefix([0x52, 0x49, 0x46, 0x46]) // "RIFF"
             && contents.extracting(droppingFirst: 8).hasPrefix([0x57, 0x45, 0x42, 0x50, 0x56, 0x50]) // "WEBPVP"
         {
             self = .WebP
         } else if Self.sniffsAVIF(contents) {
-            self = .AVIF
+            self = .Avif
         } else if contents.hasPrefix([0xFF, 0x0A]) // A JPEG XL codestream
             // A JPEG XL container: "\0\0\0\x0CJXL \r\n\x87\n"
             || contents.hasPrefix([0x00, 0x00, 0x00, 0x0C, 0x4A, 0x58, 0x4C, 0x20, 0x0D, 0x0A, 0x87, 0x0A])
         {
-            self = .JPEGXL
+            self = .JpegXL
         } else {
             return nil
         }
@@ -441,16 +445,16 @@ extension WebCore.ImageDecoderFormat {
     /// Whether ImageDecoderCore decodes the format; ScalableImageDecoder
     /// decodes the others.
     var isDecodedInSwift: Bool {
-        if self == .GIF || self == .PNG || self == .JPEG || self == .ICO || self == .BMP || self == .WebP {
+        if self == .Gif || self == .Png || self == .Jpeg || self == .Ico || self == .Bmp || self == .WebP {
             return true
         }
         #if USE_AVIF
-        if self == .AVIF {
+        if self == .Avif {
             return true
         }
         #endif
         #if USE_JPEGXL
-        if self == .JPEGXL {
+        if self == .JpegXL {
             return true
         }
         #endif
@@ -569,7 +573,9 @@ func imageDecoderFrameOrientation(_ core: ImageDecoderCore, _ index: UInt) -> UI
 }
 
 /// Decodes as much of frame `index` as possible, and returns its backing store,
-/// or nil when there is no image to make from it. The caller owns the result.
+/// or nil when there is no image to make from it.
+///
+/// The caller owns the result.
 ///
 /// `data` is the encoded data: the bytes of the contiguous SharedBuffer that
 /// SwiftImageDecoder holds, which stays allocated at its length for the call.

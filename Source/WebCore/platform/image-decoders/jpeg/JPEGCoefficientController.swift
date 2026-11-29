@@ -51,7 +51,9 @@ extension JPEGDecompressor {
         return geometry
     }
 
-    /// decompress_onepass: decompress and return some data in the single-pass case. Puts one iMCU row of
+    /// decompress_onepass: decompress and return some data in the single-pass case.
+    ///
+    /// Puts one iMCU row of
     /// samples into the planes.
     func decompressOnePass(_ encoded: Span<UInt8>) throws(JPEGStop) {
         var none: [UInt32] = []
@@ -59,7 +61,9 @@ extension JPEGDecompressor {
         try decompressOnePassRows(encoded, into: &pixels, converting: false)
     }
 
-    /// decompress_onepass over the iMCU rows the pipeline needs. Without `converting` it puts one iMCU row of samples
+    /// decompress_onepass over the iMCU rows the pipeline needs.
+    ///
+    /// Without `converting` it puts one iMCU row of samples
     /// into the planes and returns. With it, each iMCU row is followed by the upsampling and colour conversion of the
     /// rows it made ready (into `pixels`, from `outputScanline` on), and the loop goes on to the next iMCU row until
     /// every row of the image is converted; a suspension or an error leaves `outputScanline` after the rows converted.
@@ -372,7 +376,9 @@ extension JPEGDecompressor {
     }
 
     /// The IDCT of one MCU's blocks into the planes: determine where data should go in output_buf and do the IDCT
-    /// thing. We skip dummy blocks at the right and bottom edges (but blkn gets incremented past them!).
+    /// thing.
+    ///
+    /// We skip dummy blocks at the right and bottom edges (but blkn gets incremented past them!).
     @inline(always)
     static func transformMCU(
         _ mcuBlocks: Span<Int16>,
@@ -422,7 +428,9 @@ extension JPEGDecompressor {
         }
     }
 
-    /// consume_data: consume input data and store it in the full-image coefficient buffer. We read as much as
+    /// consume_data: consume input data and store it in the full-image coefficient buffer.
+    ///
+    /// We read as much as
     /// one fully interleaved MCU row ("iMCU" row) per call, ie, v_samp_factor block rows for each component in
     /// the scan.
     func consumeData(_ encoded: Span<UInt8>) throws(JPEGStop) -> InputResult {
@@ -513,7 +521,9 @@ extension JPEGDecompressor {
     }
 
     /// consume_data's loop for a progressive Huffman scan: the scan's values, the entropy state and the coefficients
-    /// of the iMCU row stay in locals across its MCUs. The state goes back to the class when the loop leaves,
+    /// of the iMCU row stay in locals across its MCUs.
+    ///
+    /// The state goes back to the class when the loop leaves,
     /// completed or suspended; a restart marker, which needs the class, writes it back and reads it again.
     func consumeProgressiveRow(
         _ encoded: Span<UInt8>,
@@ -569,7 +579,9 @@ extension JPEGDecompressor {
         }
     }
 
-    /// decompress_data: decompress and return some data in the multi-scan case. Always attempts to emit one
+    /// decompress_data: decompress and return some data in the multi-scan case.
+    ///
+    /// Always attempts to emit one
     /// fully interleaved MCU row ("iMCU" row).
     func decompressData(_ encoded: Span<UInt8>) throws(JPEGStop) {
         if smoothing {
@@ -642,26 +654,6 @@ struct JPEGOnePassScan {
     let multipliers: [Int16]
     let planeOffsets: InlineArray<10, Int>
     let planeWidths: InlineArray<10, Int>
-
-    init(
-        geometry: JPEGScanGeometry,
-        membership: InlineArray<10, Int>,
-        tableNumbers: (dc: InlineArray<4, Int>, ac: InlineArray<4, Int>),
-        dcTables: [JPEGDerivedHuffmanTable],
-        acTables: [JPEGDerivedHuffmanTable],
-        multipliers: [Int16],
-        planeOffsets: InlineArray<10, Int>,
-        planeWidths: InlineArray<10, Int>
-    ) {
-        self.geometry = geometry
-        self.membership = membership
-        self.tableNumbers = tableNumbers
-        self.dcTables = dcTables
-        self.acTables = acTables
-        self.multipliers = multipliers
-        self.planeOffsets = planeOffsets
-        self.planeWidths = planeWidths
-    }
 }
 
 /// The values of one scan component that the coefficient controller's MCU loops read.

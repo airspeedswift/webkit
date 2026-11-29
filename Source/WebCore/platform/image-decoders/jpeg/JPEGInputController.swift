@@ -365,7 +365,9 @@ extension JPEGDecompressor {
         huffmanStandard |= ~huffmanDefined & 0b0011_0011
     }
 
-    /// jpeg_start_decompress. In buffered-image mode it only initializes; the output passes are
+    /// jpeg_start_decompress.
+    ///
+    /// In buffered-image mode it only initializes; the output passes are
     /// jpeg_start_output's.
     func startDecompress() throws(JPEGStop) {
         if !masterInitialized {
@@ -381,11 +383,7 @@ extension JPEGDecompressor {
 
     /// prepare_for_output_pass: the IDCT multipliers, and the main controller's and upsampler's start_pass.
     func prepareForOutputPass() {
-        for index in components.indices {
-            // ISLOW: multipliers are equal to raw quantization coefficients
-            guard quantLatched & (1 << index) != 0 else {
-                continue
-            }
+        for index in components.indices where quantLatched & (1 << index) != 0 {
             let table = latchedQuantTables[index]
             var out = multipliers.mutableSpan
             for k in 0..<64 {

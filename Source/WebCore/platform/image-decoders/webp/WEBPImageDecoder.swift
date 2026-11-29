@@ -273,7 +273,9 @@ final class WEBPImageDecoderState {
     }
 
     /// One row of applyPostProcessing: `width` RGBA pixels of `row` written (or blended, with `blend`) into `pixels` from
-    /// index `start`. Four pixels at a time when each stores as its plain ARGB word, which is every pixel without
+    /// index `start`.
+    ///
+    /// Four pixels at a time when each stores as its plain ARGB word, which is every pixel without
     /// `blend` and `premultiplyAlpha`, and every pixel of opaque alpha; the other pixels take `pixelValue` and
     /// `blendedPixelValue` one by one.
     static func postProcessRow(

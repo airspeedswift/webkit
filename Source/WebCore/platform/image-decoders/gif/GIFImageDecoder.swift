@@ -59,25 +59,33 @@ extension FrameDisposalMethod {
 
 // MARK: - The decoder's state
 
-/// GIFImageDecoder's members other than the frame cache. Reached only from
+/// GIFImageDecoder's members other than the frame cache.
+///
+/// Reached only from
 /// ImageDecoderCore, with its lock held.
 final class GIFImageDecoderState {
     /// reader. nil while a reader call is in progress (the reader is then a
     /// local of runReader) and after setFailed()/gifComplete().
     var reader: GIFImageReader?
-    /// currentBufferSawAlpha. The C++ member has no initializer, but every read
+    /// currentBufferSawAlpha.
+    ///
+    /// The C++ member has no initializer, but every read
     /// (frameComplete) follows a write by initFrameBuffer on the same decoder.
     var currentBufferSawAlpha = false
     var repetitionCount: Int32 = gifRepetitionCountOnce
     /// How many bytes of the decoder's data the reader decodes while there is a
-    /// reader, and 0 otherwise. The data only grows, so these bytes are the
+    /// reader, and 0 otherwise.
+    ///
+    /// The data only grows, so these bytes are the
     /// reader's data: a count over the bytes each call is given, instead of a
     /// copy of them.
     var readerDataCount = 0
     /// The frame rects (xOffset, yOffset, width, height) of the reader's frames
     /// with a defined header, i.e. what initFrameBuffer() reads through
     /// reader.frameContext() when it is reached from frameComplete(), where
-    /// the Swift reader cannot be read (it is the callee). Header fields never
+    /// the Swift reader cannot be read (it is the callee).
+    ///
+    /// Header fields never
     /// change once defined; the list goes with the reader.
     var frameRects: [GIFFrameRect] = []
     /// Set by setFailed()/gifComplete() while the reader is moved out.
@@ -86,7 +94,9 @@ final class GIFImageDecoderState {
     let premultiplyAlpha: Bool
     /// haveDecodedRow's colours for the colour indices 0...255 under one colour map
     /// and transparent index: the pixel value of each index the colour map holds,
-    /// and 0 for the transparent index and the indices past the colour map. An
+    /// and 0 for the transparent index and the indices past the colour map.
+    ///
+    /// An
     /// opaque pixel value is never 0. The colour map is read from the data of one
     /// call from ImageDecoderCore, so each call clears the key.
     private var colorTable = [256 of UInt32](repeating: 0)
@@ -94,7 +104,9 @@ final class GIFImageDecoderState {
     /// The entries of colorTable past this one are 0.
     private var colorTableFilledCount = 0
     /// The frame haveDecodedRow last wrote, which is not Invalid and has a
-    /// backing store of size rowStoreSize, or -1. Only clear() and setFrameCount()
+    /// backing store of size rowStoreSize, or -1.
+    ///
+    /// Only clear() and setFrameCount()
     /// can make a frame Invalid or drop its store within a call, so it is reset
     /// beside each and at every call from ImageDecoderCore.
     var rowFrameIndex = -1
@@ -123,7 +135,9 @@ final class GIFImageDecoderState {
     /// The body of repetitionCount() with reader's two values, as
     /// gifComplete() runs it.
     func updateRepetitionCount(
-        _ frames: inout ImageDecoderFrameCache, imagesCount: Int, loopCount: Int
+        _ frames: inout ImageDecoderFrameCache,
+        imagesCount: Int,
+        loopCount: Int
     ) {
         if frames.failed() || imagesCount == 0 {
             repetitionCount = gifRepetitionCountOnce
@@ -137,12 +151,15 @@ final class GIFImageDecoderState {
         colorTableFilledCount = Self.fillColorTable(
             &colorTable, filledCount: colorTableFilledCount,
             colorMap: data.extracting(key.colorMap),
-            transparentIndex: key.transparentIndex)
+            transparentIndex: key.transparentIndex
+        )
         colorTableKey = key
     }
 
     /// The colorTable entries for `colorMap` and `transparentIndex`, given that the
-    /// entries past `filledCount` are 0. Returns the new filled count. The table is
+    /// entries past `filledCount` are 0.
+    ///
+    /// Returns the new filled count. The table is
     /// inout, here and in writeRow, so that it is accessed in place in the state.
     private static func fillColorTable(
         _ table: inout [256 of UInt32], filledCount: Int, colorMap: Span<UInt8>,
@@ -185,7 +202,8 @@ final class GIFImageDecoderState {
     }
 
     func decodeIfNeededAndGetFrameCount(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>
     ) -> Int {
         decode(
             &frames, data, haltAtFrame: UInt32.max, query: .frameCount,
@@ -194,7 +212,8 @@ final class GIFImageDecoderState {
     }
 
     func findFirstRequiredFrameToDecode(
-        _ frames: inout ImageDecoderFrameCache, _ frameIndex: Int
+        _ frames: inout ImageDecoderFrameCache,
+        _ frameIndex: Int
     ) -> Int {
         // The first frame doesn't depend on any other.
         if frameIndex == 0 {
@@ -239,7 +258,9 @@ final class GIFImageDecoderState {
     /// frameBufferAtIndex: whether the C++ returns
     /// &frameBufferCache[index].
     func frameBufferAtIndex(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        _ index: Int
     ) -> Bool {
         if index >= decodeIfNeededAndGetFrameCount(&frames, data) {
             return false
@@ -264,7 +285,8 @@ final class GIFImageDecoderState {
     /// clearDecodedPixelDataIfNeeded, with indices instead of
     /// iterators.
     func clearDecodedPixelDataIfNeeded(
-        _ frames: inout ImageDecoderFrameCache, _ clearBeforeFrame: Int
+        _ frames: inout ImageDecoderFrameCache,
+        _ clearBeforeFrame: Int
     ) {
         // In some cases, like if the decoder was destroyed while animating, we
         // can be asked to clear more frames than we currently have.
@@ -306,8 +328,11 @@ final class GIFImageDecoderState {
     }
 
     func decode(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>,
-        haltAtFrame: UInt32, query: GIFQuery, allDataReceived: Bool
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        haltAtFrame: UInt32,
+        query: GIFQuery,
+        allDataReceived: Bool
     ) {
         if frames.failed() {
             return
@@ -373,7 +398,9 @@ final class GIFImageDecoderState {
     /// One `reader.decode(query, haltAtFrame)` call, with the reader moved out
     /// of the state for its duration (the state is the reader's client).
     private func runReader(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, query: GIFQuery,
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        query: GIFQuery,
         haltAtFrame: UInt32
     ) -> Bool {
         guard var reader else {
@@ -410,7 +437,9 @@ struct GIFColorTableKey: Equatable {
 }
 
 /// IntRect(frameContext->xOffset, frameContext->yOffset, frameContext->width,
-/// frameContext->height). Every field is a 16-bit stream value (<= 65535).
+/// frameContext->height).
+///
+/// Every field is a 16-bit stream value (<= 65535).
 struct GIFFrameRect {
     let x: Int
     let y: Int
@@ -432,6 +461,7 @@ struct GIFFrameRect {
     }
 
     /// IntRect::intersect with IntRect(IntPoint(), size).
+    ///
     /// The sums are <= 131070.
     func intersected(with size: PixelSize) -> PixelRect {
         var l = max(x, 0)
@@ -459,7 +489,9 @@ struct GIFFrameRect {
 extension GIFImageDecoderState: GIFReaderClient {
     /// GIFImageReader's `client.setSize(IntSize(screenWidth, screenHeight))`.
     func setSize(
-        width: Int, height: Int, frameCache frames: inout ImageDecoderFrameCache
+        width: Int,
+        height: Int,
+        frameCache frames: inout ImageDecoderFrameCache
     ) -> Bool {
         // 16-bit stream values: always representable.
         guard let width = Int32(exactly: width), let height = Int32(exactly: height) else {
@@ -531,8 +563,13 @@ extension GIFImageDecoderState: GIFReaderClient {
         // swift-format-ignore: NeverForceUnwrap
         var pixels: MutableSpan<UInt32> = WebCore.imageBackingStorePixels(&frames.frames[frameIndex].store!.owner)
         let sawAlpha = Self.writeRow(
-            &colorTable, source, to: &pixels, at: start,
-            writeTransparentPixels: writeTransparentPixels, transparentPixel: transparentPixel)
+            &colorTable,
+            source,
+            to: &pixels,
+            at: start,
+            writeTransparentPixels: writeTransparentPixels,
+            transparentPixel: transparentPixel
+        )
 
         // Tell the frame to copy the row data if need be.
         if repeatCount > 1 {
@@ -580,7 +617,8 @@ extension GIFImageDecoderState: GIFReaderClient {
     /// the frame if it is Invalid, and fail when it has no backing store.
     @inline(never)
     private func prepareRowFrame(
-        _ frames: inout ImageDecoderFrameCache, _ frameIndex: Int,
+        _ frames: inout ImageDecoderFrameCache,
+        _ frameIndex: Int,
         _ frameRect: GIFFrameRect
     ) -> Bool {
         var info = frames.frameInfo(frameIndex)
@@ -617,7 +655,10 @@ extension GIFImageDecoderState: GIFReaderClient {
 
         // The delay time is unsigned, and 16-bit GIF delays times 10 fit.
         frames.completeFrame(
-            frameIndex, UInt32(truncatingIfNeeded: delayTime), FrameDisposalMethod(disposal))
+            frameIndex,
+            UInt32(truncatingIfNeeded: delayTime),
+            FrameDisposalMethod(disposal)
+        )
 
         if !currentBufferSawAlpha {
             // initFrameBuffer gave the frame a backing store.
@@ -674,7 +715,9 @@ extension GIFImageDecoderState: GIFReaderClient {
         return true
     }
 
-    /// gifComplete. Its body runs in runReader when the reader
+    /// gifComplete.
+    ///
+    /// Its body runs in runReader when the reader
     /// returns.
     func gifComplete() {
         gifCompleted = true
@@ -683,7 +726,8 @@ extension GIFImageDecoderState: GIFReaderClient {
     /// initFrameBuffer. `frameRect` is reader.frameContext()'s
     /// rect.
     func initFrameBuffer(
-        _ frames: inout ImageDecoderFrameCache, _ frameIndex: Int,
+        _ frames: inout ImageDecoderFrameCache,
+        _ frameIndex: Int,
         _ frameRect: GIFFrameRect
     ) -> Bool {
         let size = PixelSize(frames.size)
@@ -831,7 +875,9 @@ extension GIFImageDecoderState {
     }
 
     /// Runs `body` on the reader's data: the first readerDataCount bytes of
-    /// `data` while there is a reader, and all of `data` otherwise. A reader
+    /// `data` while there is a reader, and all of `data` otherwise.
+    ///
+    /// A reader
     /// made by the call keeps all of `data`.
     private func withReaderData<Result>(_ data: Span<UInt8>, _ body: (Span<UInt8>) -> Result) -> Result {
         let decodedCount = reader != nil ? min(readerDataCount, data.count) : data.count

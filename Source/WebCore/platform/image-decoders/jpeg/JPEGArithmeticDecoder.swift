@@ -67,7 +67,9 @@ extension JPEGDecompressor {
         }
     }
 
-    /// arith_decode: the core arithmetic decoding routine; `bin` indexes `arithStats`. Returns 0 or 1.
+    /// arith_decode: the core arithmetic decoding routine; `bin` indexes `arithStats`.
+    ///
+    /// Returns 0 or 1.
     func arithmeticDecode(_ encoded: Span<UInt8>, _ bin: Int) throws(JPEGStop) -> Int {
         // Renormalization & data input per section D.2.6
         while arithA < 0x8000 {
@@ -297,7 +299,9 @@ extension JPEGDecompressor {
     }
 
     /// The decode_mcu routines of jdarith.c: decode one MCU's worth of arithmetic-compressed coefficients into
-    /// `blocks` (zeroed by the caller; refinement scans add to what is there). A source that runs out of bytes is an
+    /// `blocks` (zeroed by the caller; refinement scans add to what is there).
+    ///
+    /// A source that runs out of bytes is an
     /// error: the decoder cannot suspend.
     func decodeArithmeticMCU(
         _ encoded: Span<UInt8>,
@@ -369,10 +373,8 @@ extension JPEGDecompressor {
             // Use fixed probability estimation. Encoded data is simply the next bit of the
             // two's-complement DC value.
             let p1 = Int16(truncatingIfNeeded: 1 << al)
-            for blkn in 0..<blocksInMCU {
-                if try arithmeticDecode(encoded, Self.arithFixedBin) != 0 {
-                    blocks[blockOffsets[blkn]] |= p1
-                }
+            for blkn in 0..<blocksInMCU where try arithmeticDecode(encoded, Self.arithFixedBin) != 0 {
+                blocks[blockOffsets[blkn]] |= p1
             }
         case .acRefine:
             if arithCT == -1 {
@@ -442,9 +444,9 @@ extension JPEGDecompressor {
 /// `(Qe << 16) | (Next_Index_MPS << 8) | (Switch_MPS << 7) | Next_Index_LPS`.
 enum JPEGArithmeticTable {
     static let values: [Int] = [
-        0x5a1d0181,
-        0x2586020e,
-        0x11140310,
+        0x5a1d_0181,
+        0x2586_020e,
+        0x1114_0310,
         0x80b0412,
         0x3d80514,
         0x1da0617,
@@ -456,12 +458,12 @@ enum JPEGArithmeticTable {
         0x60c09,
         0x30d0a,
         0x10d0c,
-        0x5a7f0f8f,
-        0x3f251024,
-        0x2cf21126,
-        0x207c1227,
-        0x17b91328,
-        0x1182142a,
+        0x5a7f_0f8f,
+        0x3f25_1024,
+        0x2cf2_1126,
+        0x207c_1227,
+        0x17b9_1328,
+        0x1182_142a,
         0xcef152b,
         0x9a1162d,
         0x72f172e,
@@ -478,15 +480,15 @@ enum JPEGArithmeticTable {
         0x4e223f,
         0x3b2320,
         0x2c0921,
-        0x5ae125a5,
-        0x484c2640,
-        0x3a0d2741,
-        0x2ef12843,
-        0x261f2944,
-        0x1f332a45,
-        0x19a82b46,
-        0x15182c48,
-        0x11772d49,
+        0x5ae1_25a5,
+        0x484c_2640,
+        0x3a0d_2741,
+        0x2ef1_2843,
+        0x261f_2944,
+        0x1f33_2a45,
+        0x19a8_2b46,
+        0x1518_2c48,
+        0x1177_2d49,
         0xe742e4a,
         0xbfb2f4b,
         0x9f8304d,
@@ -506,55 +508,55 @@ enum JPEGArithmeticTable {
         0xcb3e3b,
         0xab3f3d,
         0x8f203d,
-        0x5b1241c1,
-        0x4d044250,
-        0x412c4351,
-        0x37d84452,
-        0x2fe84553,
-        0x293c4654,
-        0x23794756,
-        0x1edf4857,
-        0x1aa94957,
-        0x174e4a48,
-        0x14244b48,
-        0x119c4c4a,
+        0x5b12_41c1,
+        0x4d04_4250,
+        0x412c_4351,
+        0x37d8_4452,
+        0x2fe8_4553,
+        0x293c_4654,
+        0x2379_4756,
+        0x1edf_4857,
+        0x1aa9_4957,
+        0x174e_4a48,
+        0x1424_4b48,
+        0x119c_4c4a,
         0xf6b4d4a,
         0xd514e4b,
         0xbb64f4d,
         0xa40304d,
-        0x583251d0,
-        0x4d1c5258,
-        0x438e5359,
-        0x3bdd545a,
-        0x34ee555b,
-        0x2eae565c,
-        0x299a575d,
-        0x25164756,
-        0x557059d8,
-        0x4ca95a5f,
-        0x44d95b60,
-        0x3e225c61,
-        0x38245d63,
-        0x32b45e63,
-        0x2e17565d,
-        0x56a860df,
-        0x4f466165,
-        0x47e56266,
-        0x41cf6367,
-        0x3c3d6468,
-        0x375e5d63,
-        0x52316669,
-        0x4c0f676a,
-        0x4639686b,
-        0x415e6367,
-        0x56276ae9,
-        0x50e76b6c,
-        0x4b85676d,
-        0x55976d6e,
-        0x504f6b6f,
-        0x5a106fee,
-        0x55226d70,
-        0x59eb6ff0,
-        0x5a1d7171,
+        0x5832_51d0,
+        0x4d1c_5258,
+        0x438e_5359,
+        0x3bdd_545a,
+        0x34ee_555b,
+        0x2eae_565c,
+        0x299a_575d,
+        0x2516_4756,
+        0x5570_59d8,
+        0x4ca9_5a5f,
+        0x44d9_5b60,
+        0x3e22_5c61,
+        0x3824_5d63,
+        0x32b4_5e63,
+        0x2e17_565d,
+        0x56a8_60df,
+        0x4f46_6165,
+        0x47e5_6266,
+        0x41cf_6367,
+        0x3c3d_6468,
+        0x375e_5d63,
+        0x5231_6669,
+        0x4c0f_676a,
+        0x4639_686b,
+        0x415e_6367,
+        0x5627_6ae9,
+        0x50e7_6b6c,
+        0x4b85_676d,
+        0x5597_6d6e,
+        0x504f_6b6f,
+        0x5a10_6fee,
+        0x5522_6d70,
+        0x59eb_6ff0,
+        0x5a1d_7171,
     ]
 }

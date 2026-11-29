@@ -17,9 +17,13 @@ extension JPEGDecompressor {
     static let savedCoefficients = 10
     /// Natural-order positions of the first 9 zigzag-order coefficients and the weights of the 25 DC values that
     /// estimate them, DC01 to DC25 (a 5x5 neighbourhood in reading order).
-    static let ac01Smooth: InlineArray<25, Int> = [-1, -1, 0, 1, 1, -3, 13, 0, -13, 3, -3, 38, 0, -38, 3, -3, 13, 0, -13, 3, -1, -1, 0, 1, 1]
+    static let ac01Smooth: InlineArray<25, Int> = [
+        -1, -1, 0, 1, 1, -3, 13, 0, -13, 3, -3, 38, 0, -38, 3, -3, 13, 0, -13, 3, -1, -1, 0, 1, 1,
+    ]
     static let ac01Plain: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -7, 50, 0, -50, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-    static let ac10Smooth: InlineArray<25, Int> = [-1, -3, -3, -3, -1, -1, 13, 38, 13, -1, 0, 0, 0, 0, 0, 1, -13, -38, -13, 1, 1, 3, 3, 3, 1]
+    static let ac10Smooth: InlineArray<25, Int> = [
+        -1, -3, -3, -3, -1, -1, 13, 38, 13, -1, 0, 0, 0, 0, 0, 1, -13, -38, -13, 1, 1, 3, 3, 3, 1,
+    ]
     static let ac10Plain: InlineArray<25, Int> = [0, 0, -7, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, -50, 0, 0, 0, 0, 7, 0, 0]
     static let ac20Smooth: InlineArray<25, Int> = [0, 0, 1, 0, 0, 0, 2, 7, 2, 0, 0, -5, -14, -5, 0, 0, 2, 7, 2, 0, 0, 0, 1, 0, 0]
     static let ac20Plain: InlineArray<25, Int> = [0, 0, -1, 0, 0, 0, 0, 13, 0, 0, 0, 0, -24, 0, 0, 0, 0, 13, 0, 0, 0, 0, -1, 0, 0]
@@ -31,7 +35,9 @@ extension JPEGDecompressor {
     static let ac12Weights: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 1, -3, 1, 0, 0, 0, 0, 0, 0, 0, -1, 3, -1, 0, 0, 0, 0, 0, 0]
     static let ac21Weights: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 1, 0, -1, 0, 0, -3, 0, 3, 0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0]
     static let ac30Weights: InlineArray<25, Int> = [0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0, -1, -2, -1, 0, 0, 0, 0, 0, 0]
-    static let dcWeights: InlineArray<25, Int> = [-2, -6, -8, -6, -2, -6, 6, 42, 6, -6, -8, 42, 152, 42, -8, -6, 6, 42, 6, -6, -2, -6, -8, -6, -2]
+    static let dcWeights: InlineArray<25, Int> = [
+        -2, -6, -8, -6, -2, -6, 6, 42, 6, -6, -8, 42, 152, 42, -8, -6, 6, 42, 6, -6, -2, -6, -8, -6, -2,
+    ]
 
     /// smoothing_ok: whether block smoothing is applicable and safe, latching the coef_bits the input has reached.
     func smoothingOK() -> Bool {

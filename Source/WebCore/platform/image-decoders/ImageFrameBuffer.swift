@@ -146,8 +146,11 @@ enum ImageBackingStoreColor {
             UInt8(truncatingIfNeeded: fastDivideBy255(UInt32(c) &* a))
         }
         return SRGBA8(
-            red: premultiply(color.red), green: premultiply(color.green),
-            blue: premultiply(color.blue), alpha: color.alpha)
+            red: premultiply(color.red),
+            green: premultiply(color.green),
+            blue: premultiply(color.blue),
+            alpha: color.alpha
+        )
     }
 
     /// PackedColor::ARGB(ResolvedColorType<SRGBA<uint8_t>>).
@@ -236,14 +239,18 @@ enum ImageBackingStorePixels {
         func blend(_ c: UInt8, _ p: UInt8) -> UInt8 {
             UInt8(
                 truncatingIfNeeded: ImageBackingStoreColor.fastDivideBy255(
-                    UInt32(c) &* alpha &+ UInt32(p) &* inverse))
+                    UInt32(c) &* alpha &+ UInt32(p) &* inverse
+                )
+            )
         }
         let result = SRGBA8(
             red: blend(r, pixel.red),
             green: blend(g, pixel.green),
             blue: blend(b, pixel.blue),
-            alpha: a &+ UInt8(
-                truncatingIfNeeded: ImageBackingStoreColor.fastDivideBy255(inverse &* UInt32(pixel.alpha)))
+            alpha: a
+                &+ UInt8(
+                    truncatingIfNeeded: ImageBackingStoreColor.fastDivideBy255(inverse &* UInt32(pixel.alpha))
+                )
         )
 
         return ImageBackingStoreColor.packARGB(premultiplyAlpha ? result : ImageBackingStoreColor.unpremultiplied(result))

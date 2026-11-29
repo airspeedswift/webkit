@@ -67,7 +67,7 @@ extension JPEGDecompressor {
         return true
     }
 
-    /// The upsampled rows of row `y`'s components, but the full-size ones, into `allRows`, `outputWidth` samples each.
+    /// The upsampled rows of the components of row `y`, but the full-size ones, into `allRows`, `outputWidth` samples each.
     static func upsampleRow(
         _ y: Int,
         _ geometry: JPEGOutputGeometry,
@@ -97,7 +97,9 @@ extension JPEGDecompressor {
     }
 
     /// jpeg_read_scanlines and the colour converter for the RGB output over every row the pipeline has ready, from
-    /// `outputScanline` on: each is upsampled and converted into `pixels` at `y * imageWidth`. The class state is read
+    /// `outputScanline` on: each is upsampled and converted into `pixels` at `y * imageWidth`.
+    ///
+    /// The class state is read
     /// once for the rows, not per row. Returns the first row converted and the end of the rows.
     func convertReadyRows(into pixels: inout MutableSpan<UInt32>) -> Range<Int> {
         // The geometry is held by reference (immutable); the rows' buffer and the planes are moved out of the class for

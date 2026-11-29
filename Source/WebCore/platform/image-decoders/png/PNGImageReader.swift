@@ -237,6 +237,7 @@ final class PNGImageReader {
 
     /// The transformed row: `passWidth` pixels of `outputChannels` bytes, as png_do_read_interlace leaves it (each
     /// pixel of an interlaced pass repeated over its pass's increment).
+    ///
     /// The pass `transformedRow` belongs to (png_ptr->pass, at the row callback).
     var transformedRowPass = 0
     /// Whether the transforms leave the unfiltered row as it is, so the transformed row is read from the unfiltered

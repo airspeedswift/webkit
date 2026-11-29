@@ -10,7 +10,9 @@
 //
 // The standard Huffman tables (jstdhuff.c).
 
-/// jstdhuff.c: the standard Huffman tables (cf. JPEG standard section K.3).
+/// jstdhuff.c: the standard Huffman tables (cf.
+///
+/// JPEG standard section K.3).
 enum JPEGStandardHuffmanTables {
     static let bitsDcLuminance: [UInt8] = [
         0, 0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
@@ -68,6 +70,7 @@ enum JPEGStandardHuffmanTables {
     ]
 
     /// Their derived tables, built by the computation a table read from a DHT marker goes through.
+    ///
     /// The standard tables are valid, so the computation does not throw; a table it rejected would be nil, and
     /// a decode would then compute and reject it itself.
     static let derivedTables: [JPEGDerivedHuffmanTable?] = {
@@ -89,7 +92,7 @@ enum JPEGStandardHuffmanTables {
         return table
     }
 
-    /// The derived table of the standard DC or AC table with exactly `table`'s counts and symbols, if there is one.
+    /// The derived table of the standard DC or AC table with exactly the counts and symbols given, if there is one.
     static func derivedTable(
         matchingBits bits: Span<UInt8>,
         values: Span<UInt8>,

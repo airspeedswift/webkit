@@ -49,7 +49,9 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 /// The decoder of one PNG entry: ICOImageDecoder's pngDecoders[index].
 final class ICOPNGEntryDecoder {
     /// The entry's data so far, from the entry's offset: the copy the C++ gave
-    /// the entry's PNG decoder. It only grows.
+    /// the entry's PNG decoder.
+    ///
+    /// It only grows.
     var data: [UInt8] = []
     var decoder: DecoderState
     let png: PNGImageDecoderState
@@ -57,12 +59,16 @@ final class ICOPNGEntryDecoder {
     init(premultiplyAlpha: Bool, ignoreGammaAndColorProfile: Bool) {
         png = PNGImageDecoderState(ignoreGammaAndColorProfile: ignoreGammaAndColorProfile)
         decoder = DecoderState(
-            frames: ImageDecoderFrameCache(premultiplyAlpha: premultiplyAlpha), reader: .png(png),
-            ignoreGammaAndColorProfile: ignoreGammaAndColorProfile)
+            frames: ImageDecoderFrameCache(premultiplyAlpha: premultiplyAlpha),
+            reader: .png(png),
+            ignoreGammaAndColorProfile: ignoreGammaAndColorProfile
+        )
     }
 }
 
-/// ICOImageDecoder's members other than the frame cache. Reached only from
+/// ICOImageDecoder's members other than the frame cache.
+///
+/// Reached only from
 /// ImageDecoderCore, with its lock held.
 final class ICOImageDecoderState {
     var directory = ICODirectory()
@@ -97,7 +103,10 @@ final class ICOImageDecoderState {
     // after calculating the image size. If decoding fails but there is no
     // more data coming, sets the "decode failure" flag.
     func decode(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, index: Int, onlySize: Bool,
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        index: Int,
+        onlySize: Bool,
         allDataReceived: Bool
     ) {
         if frames.failed() {
@@ -160,7 +169,9 @@ final class ICOImageDecoderState {
     }
 
     private func decodeAtIndex(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        _ index: Int
     ) -> Bool {
         // frameBufferAtIndex only passes index < frame count == entry count.
         let entries = directory.entries
@@ -188,7 +199,9 @@ final class ICOImageDecoderState {
     }
 
     private func decodeBMPEntry(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int,
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        _ index: Int,
         entry: ICODirectory.Entry
     ) -> Bool {
         var reader: BMPImageReader
@@ -217,7 +230,9 @@ final class ICOImageDecoderState {
     /// Decodes the PNG entry at `index` from the data at its offset, as far as
     /// the data goes, into frame `index`.
     private func decodePNGEntry(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, _ index: Int,
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        _ index: Int,
         entry: ICODirectory.Entry
     ) -> Bool {
         let imageOffset = Int(entry.imageOffset)
@@ -232,7 +247,9 @@ final class ICOImageDecoderState {
             entryDecoder = existing
         } else {
             entryDecoder = ICOPNGEntryDecoder(
-                premultiplyAlpha: premultiplyAlpha, ignoreGammaAndColorProfile: ignoreGammaAndColorProfile)
+                premultiplyAlpha: premultiplyAlpha,
+                ignoreGammaAndColorProfile: ignoreGammaAndColorProfile
+            )
             pngDecoders[index] = entryDecoder
         }
         entryDecoder.data.takeImageDecoderEncodedData(pngData)
@@ -255,9 +272,13 @@ final class ICOImageDecoderState {
             frameStore = entryDecoder.decoder.frames.copyStore(of: frameIndex)
         }
         frames.setFrame(
-            index, status: info.status, disposalMethod: info.disposalMethod,
-            duration: entryDecoder.decoder.frames.frameDuration(frameIndex), hasAlpha: info.hasAlpha,
-            store: frameStore)
+            index,
+            status: info.status,
+            disposalMethod: info.disposalMethod,
+            duration: entryDecoder.decoder.frames.frameDuration(frameIndex),
+            hasAlpha: info.hasAlpha,
+            store: frameStore
+        )
         return !entryDecoder.decoder.frames.failed() || setFailed(&frames)
     }
 }
@@ -302,6 +323,9 @@ extension ICOImageDecoderState {
             return WebCore.ImageDecoderOptionalPoint(hasValue: false, x: 0, y: 0)
         }
         return WebCore.ImageDecoderOptionalPoint(
-            hasValue: true, x: Int32(clamping: point.x), y: Int32(clamping: point.y))
+            hasValue: true,
+            x: Int32(clamping: point.x),
+            y: Int32(clamping: point.y)
+        )
     }
 }

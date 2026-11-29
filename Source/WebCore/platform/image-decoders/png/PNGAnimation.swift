@@ -65,8 +65,10 @@ extension PNGImageDecoderState {
 
     static func append32(_ bytes: inout [UInt8], _ value: Int) {
         let value = UInt32(truncatingIfNeeded: value)
-        bytes += [UInt8(value >> 24), UInt8(truncatingIfNeeded: value >> 16), UInt8(truncatingIfNeeded: value >> 8),
-            UInt8(truncatingIfNeeded: value)]
+        bytes += [
+            UInt8(value >> 24), UInt8(truncatingIfNeeded: value >> 16), UInt8(truncatingIfNeeded: value >> 8),
+            UInt8(truncatingIfNeeded: value),
+        ]
     }
 
     static func append16(_ bytes: inout [UInt8], _ value: UInt16) {
@@ -100,7 +102,7 @@ extension PNGImageDecoderState {
         // APNG format uses 0 to indicate that an animation must play indefinitely. But
         // the RepetitionCount enumeration uses RepetitionCountInfinite, so we need to adapt this.
         if playCount == 0 {
-            return -1  // RepetitionCountInfinite
+            return -1 // RepetitionCountInfinite
         }
         return Int32(playCount)
     }
@@ -113,7 +115,10 @@ extension PNGImageDecoderState {
 
     /// readChunks: acTL, fcTL and fdAT, with the C++'s checks.
     func readChunks(
-        _ frames: inout ImageDecoderFrameCache, _ reader: PNGImageReader, _ type: UInt32, _ chunk: [UInt8]
+        _ frames: inout ImageDecoderFrameCache,
+        _ reader: PNGImageReader,
+        _ type: UInt32,
+        _ chunk: [UInt8]
     ) -> PNGImageReaderReply {
         if chunk.count == 8 && type == PNGImageReader.typeacTL {
             if hasInfo || isAnimated {
@@ -222,7 +227,7 @@ extension PNGImageDecoderState {
                 return .proceed
             }
             // The fdAT's data, as an IDAT with no CRC (its first four bytes stand in for one).
-            var bytes = Self.chunkHeader(chunk.count - 4, [0x49, 0x44, 0x41, 0x54])  // "IDAT"
+            var bytes = Self.chunkHeader(chunk.count - 4, [0x49, 0x44, 0x41, 0x54]) // "IDAT"
             bytes += chunk[4..<chunk.count]
             bytes += [0x49, 0x44, 0x41, 0x54]
             if !feedFrameStream(&frames, bytes) {
@@ -288,7 +293,7 @@ extension PNGImageDecoderState {
             }
         }
         header += ihdr + [0, 0, 0, 0]
-        var gAMA = Self.chunkHeader(4, [0x67, 0x41, 0x4D, 0x41])  // "gAMA"
+        var gAMA = Self.chunkHeader(4, [0x67, 0x41, 0x4D, 0x41]) // "gAMA"
         Self.append32(&gAMA, gamma)
         header += gAMA + [0, 0, 0, 0]
         if !dataPLTE.isEmpty {
@@ -532,11 +537,21 @@ extension PNGImageDecoderState {
                     nonTrivialAlpha = nonTrivialAlpha || alpha < 255
                     if blend {
                         pixels[destinationStart + x] = ImageBackingStorePixels.blendedPixelValue(
-                            pixels[destinationStart + x], premultiplyAlpha: premultiplyAlpha, r: red, g: green,
-                            b: blue, a: alpha)
+                            pixels[destinationStart + x],
+                            premultiplyAlpha: premultiplyAlpha,
+                            r: red,
+                            g: green,
+                            b: blue,
+                            a: alpha
+                        )
                     } else {
                         pixels[destinationStart + x] = ImageBackingStorePixels.pixelValue(
-                            premultiplyAlpha: premultiplyAlpha, r: red, g: green, b: blue, a: alpha)
+                            premultiplyAlpha: premultiplyAlpha,
+                            r: red,
+                            g: green,
+                            b: blue,
+                            a: alpha
+                        )
                     }
                 }
                 #if USE_LCMS

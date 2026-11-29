@@ -22,18 +22,18 @@ extension JPEGDecompressor {
     // its results to int16 with signed saturation (packssdw), and the output is packed to int8 with saturation
     // (packsswb) before CENTERJSAMPLE is added.
 
-    static let fix0_298 = 2446 // FIX(0.298631336)
-    static let fix0_390 = 3196 // FIX(0.390180644)
-    static let fix0_541 = 4433 // FIX(0.541196100)
-    static let fix0_765 = 6270 // FIX(0.765366865)
-    static let fix0_899 = 7373 // FIX(0.899976223)
-    static let fix1_175 = 9633 // FIX(1.175875602)
-    static let fix1_501 = 12299 // FIX(1.501321110)
-    static let fix1_847 = 15137 // FIX(1.847759065)
-    static let fix1_961 = 16069 // FIX(1.961570560)
-    static let fix2_053 = 16819 // FIX(2.053119869)
-    static let fix2_562 = 20995 // FIX(2.562915447)
-    static let fix3_072 = 25172 // FIX(3.072711026)
+    static let fix0298 = 2446 // FIX(0.298631336)
+    static let fix0390 = 3196 // FIX(0.390180644)
+    static let fix0541 = 4433 // FIX(0.541196100)
+    static let fix0765 = 6270 // FIX(0.765366865)
+    static let fix0899 = 7373 // FIX(0.899976223)
+    static let fix1175 = 9633 // FIX(1.175875602)
+    static let fix1501 = 12299 // FIX(1.501321110)
+    static let fix1847 = 15137 // FIX(1.847759065)
+    static let fix1961 = 16069 // FIX(1.961570560)
+    static let fix2053 = 16819 // FIX(2.053119869)
+    static let fix2562 = 20995 // FIX(2.562915447)
+    static let fix3072 = 25172 // FIX(3.072711026)
 
     // Every helper below is built from lane reads, lane-wise integer arithmetic and `bitCast` only, so each inlines
     // into `inverseDCT` whatever the caller's size: the generic SIMD conversions and clamps
@@ -52,13 +52,13 @@ extension JPEGDecompressor {
         return even &* k0 &+ odd &* k1
     }
 
-    /// punpcklwd
+    /// The punpcklwd instruction.
     @inline(always)
     static func interleaveLow16(_ a: SIMD8<Int16>, _ b: SIMD8<Int16>) -> SIMD8<Int16> {
         SIMD8(a[0], b[0], a[1], b[1], a[2], b[2], a[3], b[3])
     }
 
-    /// punpckhwd
+    /// The punpckhwd instruction.
     @inline(always)
     static func interleaveHigh16(_ a: SIMD8<Int16>, _ b: SIMD8<Int16>) -> SIMD8<Int16> {
         SIMD8(a[4], b[4], a[5], b[5], a[6], b[6], a[7], b[7])
@@ -120,8 +120,8 @@ extension JPEGDecompressor {
     ) -> InlineArray<8, SIMD4<Int32>> {
         // -- Even part
         let in26 = interleave16(in2, in6, high: high)
-        let tmp3 = madd(in26, fix0_541 + fix0_765, fix0_541)
-        let tmp2 = madd(in26, fix0_541, fix0_541 - fix1_847)
+        let tmp3 = madd(in26, fix0541 + fix0765, fix0541)
+        let tmp2 = madd(in26, fix0541, fix0541 - fix1847)
         let tmp0 = widen(in0 &+ in4, high: high) &<< 13
         let tmp1 = widen(in0 &- in4, high: high) &<< 13
         let tmp10 = tmp0 &+ tmp3
@@ -131,14 +131,14 @@ extension JPEGDecompressor {
 
         // -- Odd part
         let z34 = interleave16(in3 &+ in7, in1 &+ in5, high: high)
-        let z3p = madd(z34, fix1_175 - fix1_961, fix1_175)
-        let z4p = madd(z34, fix1_175, fix1_175 - fix0_390)
+        let z3p = madd(z34, fix1175 - fix1961, fix1175)
+        let z4p = madd(z34, fix1175, fix1175 - fix0390)
         let in71 = interleave16(in7, in1, high: high)
         let in53 = interleave16(in5, in3, high: high)
-        let otmp0 = madd(in71, fix0_298 - fix0_899, -fix0_899) &+ z3p
-        let otmp3 = madd(in71, -fix0_899, fix1_501 - fix0_899) &+ z4p
-        let otmp1 = madd(in53, fix2_053 - fix2_562, -fix2_562) &+ z4p
-        let otmp2 = madd(in53, -fix2_562, fix3_072 - fix2_562) &+ z3p
+        let otmp0 = madd(in71, fix0298 - fix0899, -fix0899) &+ z3p
+        let otmp3 = madd(in71, -fix0899, fix1501 - fix0899) &+ z4p
+        let otmp1 = madd(in53, fix2053 - fix2562, -fix2562) &+ z4p
+        let otmp2 = madd(in53, -fix2562, fix3072 - fix2562) &+ z3p
 
         // -- Final output stage
         return [
@@ -149,7 +149,9 @@ extension JPEGDecompressor {
 
     /// One 8-point pass over eight int16 vectors, giving eight int16 vectors descaled by `shift` with saturation,
     /// as both passes of the SSE2 kernel compute them: lane i of the result is the 8-point IDCT of lane i of the
-    /// inputs. Each half is four 32-bit lanes, one xmm register per value.
+    /// inputs.
+    ///
+    /// Each half is four 32-bit lanes, one xmm register per value.
     @inline(always)
     static func idct8(
         _ in0: SIMD8<Int16>,
@@ -209,7 +211,9 @@ extension JPEGDecompressor {
     }
 
     /// The IDCT of one block of 64 `coefficients` with the multipliers `quant`, into the 8x8 samples of `plane`
-    /// whose top left is at `destination`, rows `width` apart. The block is the 64 coefficients at `blockOffset` of
+    /// whose top left is at `destination`, rows `width` apart.
+    ///
+    /// The block is the 64 coefficients at `blockOffset` of
     /// `coefficients` and the multipliers the 64 at `quantOffset` of `quant`, so a caller holds one span for all the
     /// blocks of an MCU and rebuilds none per block.
     static func inverseDCT(

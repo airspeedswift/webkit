@@ -51,7 +51,9 @@ extension JPEGDecompressor {
     }
 
     /// The output rows the main controller has given the upsampler once `decodedIMCURows` iMCU rows of this
-    /// pass are in the planes. With context rows (process_data_context_main), the last row group of each iMCU
+    /// pass are in the planes.
+    ///
+    /// With context rows (process_data_context_main), the last row group of each iMCU
     /// row waits for the next iMCU row, and the bottom of the image is replicated (set_bottom_pointers); without
     /// them (process_data_simple_main), each iMCU row's row groups are given out whole.
     var rowsReady: Int {
@@ -63,7 +65,9 @@ extension JPEGDecompressor {
     }
 
     /// The columns of h2v1_fancy_upsample's vector loop: columns 1 up to the returned one (at most `width - 1`), two
-    /// outputs each, from `outputStart` in `output`. Out of line so that the loop is compiled in its own register
+    /// outputs each, from `outputStart` in `output`.
+    ///
+    /// Out of line so that the loop is compiled in its own register
     /// budget, not inside upsampledRow's.
     @inline(never)
     static func h2v1FancyVectors(
@@ -110,7 +114,9 @@ extension JPEGDecompressor {
     }
 
     /// The columns of h2v2_fancy_upsample's vector loop: columns 1 up to the returned one (at most `width - 1`), two
-    /// outputs each, from `outputStart` in `output`. Out of line, as h2v1FancyVectors is.
+    /// outputs each, from `outputStart` in `output`.
+    ///
+    /// Out of line, as h2v1FancyVectors is.
     @inline(never)
     static func h2v2FancyVectors(
         _ near: Span<UInt8>,
@@ -183,7 +189,9 @@ extension JPEGDecompressor {
     }
 
     /// The upsampled row `y` of a component, `outputWidth` samples, from its `samples`: `height` rows of `width`
-    /// samples, `stride` apart. The input rows follow the edge rules of the main controller: the row above the first
+    /// samples, `stride` apart.
+    ///
+    /// The input rows follow the edge rules of the main controller: the row above the first
     /// is the first (make_funny_pointers), and rows past the component's height repeat its last row
     /// (set_bottom_pointers). It writes them from `outputStart` in `output`, and reads no class state (the caller
     /// reads it once per scanline).
@@ -324,7 +332,9 @@ extension JPEGDecompressor {
 }
 
 extension JPEGDecompressor {
-    /// 3 * near + far for the even columns (the low bytes) of sixteen columns loaded as eight 16-bit lanes. Samples are
+    /// 3 * near + far for the even columns (the low bytes) of sixteen columns loaded as eight 16-bit lanes.
+    ///
+    /// Samples are
     /// at most 255, so the sums are at most 1020.
     @inline(always)
     static func evenColumnSums(_ near: SIMD8<UInt16>, _ far: SIMD8<UInt16>) -> SIMD8<UInt16> {

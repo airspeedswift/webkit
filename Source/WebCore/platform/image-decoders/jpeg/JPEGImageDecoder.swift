@@ -313,7 +313,7 @@ final class JPEGImageDecoderState {
             // jpeg_read_scanlines will increase the scanline counter, so we
             // save the scanline before calling it.
             let sourceY = decompressor.outputScanline
-            /* Request one scanline.  Returns 0 or 1 scanlines. */
+            // Request one scanline.  Returns 0 or 1 scanlines.
             if !(try decompressor.readScanline(data)) {
                 return false
             }
@@ -506,7 +506,9 @@ final class JPEGImageDecoderState {
         return true
     }
 
-    /// Decodes the image. If `onlySize` is true, stops decoding after
+    /// Decodes the image.
+    ///
+    /// If `onlySize` is true, stops decoding after
     /// calculating the image size. If decoding fails but there is no more
     /// data coming, sets the "decode failure" flag.
     private func decode(

@@ -90,7 +90,9 @@ extension JPEGDecompressor {
     }
 
     /// The four decode_mcu routines of jdphuff.c, over the entropy state the caller keeps in locals for the MCUs of a
-    /// call. Each suspends with the saved state as it was at the start of the MCU, except for the coefficients it
+    /// call.
+    ///
+    /// Each suspends with the saved state as it was at the start of the MCU, except for the coefficients it
     /// wrote, which the next call writes again, and the flags a fill sets, which stay set.
     static func decodeProgressiveMCU(
         _ encoded: Span<UInt8>,
@@ -263,7 +265,9 @@ extension JPEGDecompressor {
         return mask
     }
 
-    /// decode_mcu_AC_refine. The block's 64 coefficients are worked on in place through a mutable span of the caller's
+    /// decode_mcu_AC_refine.
+    ///
+    /// The block's 64 coefficients are worked on in place through a mutable span of the caller's
     /// array, so the loops copy nothing and read and write no array of the class.
     static func decodeACRefine(
         _ encoded: Span<UInt8>,

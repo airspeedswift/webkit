@@ -150,7 +150,9 @@ final class JPEGDecompressor {
     // MARK: The source
 
     /// The next byte to read, an offset into the bytes received so far, which each call passes in (the
-    /// source manager's next_input_byte; the decompressor keeps no copy of them). Past their count when a
+    /// source manager's next_input_byte; the decompressor keeps no copy of them).
+    ///
+    /// Past their count when a
     /// skip_input_data reaches past the bytes received (WebCore's m_bytesToSkip).
     var position = 0
 
@@ -175,12 +177,16 @@ final class JPEGDecompressor {
     /// The four DQT tables, in natural order; bit `n` of `quantDefined` is set once table `n` has been read.
     var quantTables = InlineArray<4, InlineArray<64, UInt16>>(repeating: InlineArray(repeating: 0))
     var quantDefined = 0
-    /// The tables the components use, latched at each component's first scan (a component's quantisation table
-    /// as of its first scan): component `i`'s at `latchedQuantTables[i]` once bit `i` of `quantLatched` is set.
+    /// The tables the components use, latched at the first scan of each component.
+    ///
+    /// That is a component's quantisation table as of its first scan: component `i`'s is at
+    /// `latchedQuantTables[i]` once bit `i` of `quantLatched` is set.
     var latchedQuantTables = InlineArray<10, InlineArray<64, UInt16>>(repeating: InlineArray(repeating: 0))
     var quantLatched = 0
     /// The DHT tables as read, in one array: table `slot` (0...3 the DC tables, 4...7 the AC tables) is at
-    /// `slot * huffmanTableSize`, its 17 code length counts and then its 256 symbols. Bit `slot` of `huffmanDefined` is
+    /// `slot * huffmanTableSize`, its 17 code length counts and then its 256 symbols.
+    ///
+    /// Bit `slot` of `huffmanDefined` is
     /// set once a DHT marker has defined it, and bit `slot` of `huffmanStandard` when std_huff_tables chose the
     /// standard table for it (which is then not copied in).
     var huffmanTableBytes = InlineArray<2184, UInt8>(repeating: 0)
@@ -256,6 +262,7 @@ final class JPEGDecompressor {
     var arithDCContext = InlineArray<4, Int>(repeating: 0)
     /// The statistics bins: 16 DC tables of 64 at `table * 64`, 16 AC tables of 256 at `1024 + table * 256`, and the
     /// fixed-probability bin last, which starts at state 113 (jinit_arith_decoder's fixed_bin[0]) and never resets.
+    ///
     /// Empty until the first arithmetic scan's start_pass, so a Huffman-coded image allocates none of it.
     var arithStats: [UInt8] = []
     static func initialArithStats() -> [UInt8] {
@@ -300,8 +307,9 @@ final class JPEGDecompressor {
     var mcuCounter = 0
     var mcuVerticalOffset = 0
     var mcuRowsPerIMCURow = 0
-    /// The whole-image coefficients in buffered-image mode, one array for every component: component `i`'s
-    /// blocks start at `wholeImageBase[i]`, block rows and columns padded to the sampling factors.
+    /// The whole-image coefficients in buffered-image mode, one array for every component.
+    ///
+    /// Component `i`'s blocks start at `wholeImageBase[i]`, block rows and columns padded to the sampling factors.
     var wholeImage: [Int16] = []
     var wholeImageBase: [Int] = []
     var wholeImageBlockWidth: [Int] = []
@@ -317,10 +325,13 @@ final class JPEGDecompressor {
 
     // MARK: IDCT and sample planes
 
-    /// The ISLOW multiplier tables, as `ISLOW_MULT_TYPE` (short): component `i`'s 64 are at `multipliers[i * 64]`.
+    /// The ISLOW multiplier tables, as `ISLOW_MULT_TYPE` (short).
+    ///
+    /// The 64 of component `i` are at `multipliers[i * 64]`.
     var multipliers: [Int16] = []
-    /// The samples of the iMCU rows decoded in this output pass, the components' planes one after the other:
-    /// component `i`'s plane is `planes[planeOffsets[i]..<planeOffsets[i + 1]]`, `planeWidths[i]` samples a row.
+    /// The samples of the iMCU rows decoded in this output pass, the planes of the components one after the other.
+    ///
+    /// The plane of component `i` is `planes[planeOffsets[i]..<planeOffsets[i + 1]]`, `planeWidths[i]` samples a row.
     var planes: [UInt8] = []
     var planeOffsets: [Int] = []
     var planeWidths: [Int] = []

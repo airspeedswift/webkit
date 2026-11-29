@@ -158,7 +158,9 @@ final class PNGImageDecoderState {
         index < frames.frameCount() && frames.isFrameComplete(index)
     }
 
-    /// Decodes the image. If `onlySize` is true, stops decoding after
+    /// Decodes the image.
+    ///
+    /// If `onlySize` is true, stops decoding after
     /// calculating the image size. If decoding fails but there is no more
     /// data coming, sets the "decode failure" flag.
     func decode(

@@ -88,7 +88,8 @@ extension ImageDecoderFrameCache: BMPPixelSink {
     }
 
     mutating func withFramePixels<Result>(
-        _ index: Int, _ body: (inout MutableSpan<UInt32>) -> Result
+        _ index: Int,
+        _ body: (inout MutableSpan<UInt32>) -> Result
     ) -> Result {
         withPixels(index, body)
     }
@@ -120,7 +121,9 @@ extension ImageDecoderFrameCache: BMPPixelSink {
 /// reader never touches the frames after deciding to fail); `.sizeRejected`
 /// means setSize already failed the decoder.
 func runBMPReader(
-    _ reader: inout BMPImageReader, _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>,
+    _ reader: inout BMPImageReader,
+    _ frames: inout ImageDecoderFrameCache,
+    _ data: Span<UInt8>,
     onlySize: Bool
 ) -> Bool {
     switch reader.decodeBMP(data, onlySize: onlySize, sink: &frames) {
@@ -135,7 +138,9 @@ func runBMPReader(
 
 // MARK: - The decoder's state
 
-/// BMPImageDecoder's members other than the frame cache. Reached only from
+/// BMPImageDecoder's members other than the frame cache.
+///
+/// Reached only from
 /// ImageDecoderCore, with its lock held.
 final class BMPImageDecoderState {
     /// How much of the data this class has decoded (only the file header; the
@@ -143,7 +148,9 @@ final class BMPImageDecoderState {
     var decodedOffset = 0
     var reader: BMPImageReader?
     /// How many bytes of the decoder's data the reader decodes while there is a
-    /// reader, and 0 otherwise. The data only grows, so these bytes are the
+    /// reader, and 0 otherwise.
+    ///
+    /// The data only grows, so these bytes are the
     /// reader's data: a count shares the decoder's array instead of holding a
     /// copy that the next append would duplicate.
     var readerDataCount = 0
@@ -163,7 +170,9 @@ final class BMPImageDecoderState {
     // calculating the image size. If decoding fails but there is no more
     // data coming, sets the "decode failure" flag.
     func decode(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, onlySize: Bool,
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        onlySize: Bool,
         allDataReceived: Bool
     ) {
         if frames.failed() {
@@ -182,7 +191,9 @@ final class BMPImageDecoderState {
     }
 
     private func decodeHelper(
-        _ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, onlySize: Bool
+        _ frames: inout ImageDecoderFrameCache,
+        _ data: Span<UInt8>,
+        onlySize: Bool
     ) -> Bool {
         var imgDataOffset = 0
         if decodedOffset < BMPImageReader.sizeOfFileHeader {
@@ -255,7 +266,9 @@ extension BMPImageDecoderState {
     }
 
     /// Runs `body` on the reader's data: the first readerDataCount bytes of
-    /// `data` while there is a reader, and all of `data` otherwise. A reader
+    /// `data` while there is a reader, and all of `data` otherwise.
+    ///
+    /// A reader
     /// made by the call keeps all of `data`.
     private func withReaderData(_ data: Span<UInt8>, _ body: (Span<UInt8>) -> Void) {
         let decodedCount = reader != nil ? min(readerDataCount, data.count) : data.count

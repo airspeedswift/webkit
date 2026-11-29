@@ -72,7 +72,9 @@ enum GIFDisposalMethod: Int, Sendable {
 protocol GIFReaderClient {
     // Return false to make the reader fail (setSize).
     mutating func setSize(
-        width: Int, height: Int, frameCache: inout ImageDecoderFrameCache
+        width: Int,
+        height: Int,
+        frameCache: inout ImageDecoderFrameCache
     ) -> Bool
 
     // `row` is the whole row buffer (C++ passes the Vector; its count == width).
@@ -140,8 +142,11 @@ struct GIFLZWContext {
             _ block: Span<UInt8>, cursor: inout RowCursor, prefix prefixTable: inout [UInt16],
             suffix suffixTable: inout [UInt8], stack stackTable: inout [UInt8],
             rowBuffer: inout [UInt8],
-            frame: GIFFrameContext, globalColormap: Range<Int>, data: Span<UInt8>,
-            client: inout some GIFReaderClient, frameCache: inout ImageDecoderFrameCache
+            frame: GIFFrameContext,
+            globalColormap: Range<Int>,
+            data: Span<UInt8>,
+            client: inout some GIFReaderClient,
+            frameCache: inout ImageDecoderFrameCache
         ) -> Bool {
             var prefix = prefixTable.mutableSpan
             var suffix = suffixTable.mutableSpan
@@ -480,8 +485,12 @@ struct GIFLZWContext {
     // Returns true if decoding was successful. In this case the block will have been completely consumed and/or rowsRemaining will be 0.
     // Otherwise, decoding failed; returns false in this case, which will always cause the GIFImageReader to set the "decode failed" flag.
     mutating func doLZW(
-        _ block: Span<UInt8>, frame: GIFFrameContext, globalColormap: Range<Int>, data: Span<UInt8>,
-        client: inout some GIFReaderClient, frameCache: inout ImageDecoderFrameCache
+        _ block: Span<UInt8>,
+        frame: GIFFrameContext,
+        globalColormap: Range<Int>,
+        data: Span<UInt8>,
+        client: inout some GIFReaderClient,
+        frameCache: inout ImageDecoderFrameCache
     ) -> Bool {
         if coder.rowPosition == rowBuffer.count {
             return true
@@ -553,8 +562,11 @@ struct GIFFrameContext {
     // Returns false if a decoding error occurred. This is a fatal error and causes the GIFImageReader to set the "decode failed" flag.
     // Otherwise, either not enough data is available to decode further than before, or the new data has been decoded successfully; returns true in this case.
     mutating func decode(
-        _ data: Span<UInt8>, globalColormap: Range<Int>, client: inout some GIFReaderClient,
-        frameCache: inout ImageDecoderFrameCache, frameDecoded: inout Bool
+        _ data: Span<UInt8>,
+        globalColormap: Range<Int>,
+        client: inout some GIFReaderClient,
+        frameCache: inout ImageDecoderFrameCache,
+        frameDecoded: inout Bool
     ) -> Bool {
         frameDecoded = false
         var context: GIFLZWContext
@@ -584,14 +596,14 @@ struct GIFFrameContext {
             let blockPosition = lzwBlocks[currentLzwBlock].blockPosition
             let blockSize = lzwBlocks[currentLzwBlock].blockSize
             if data.count < blockSize || blockPosition > data.count - blockSize {
-                lzwContext = context  // C++ keeps lzwContext on failure.
+                lzwContext = context // C++ keeps lzwContext on failure.
                 return false
             }
             if !context.doLZW(
                 data.extracting(blockPosition..<(blockPosition + blockSize)), frame: frame,
                 globalColormap: globalColormap, data: data, client: &client, frameCache: &frameCache
             ) {
-                lzwContext = context  // C++ keeps lzwContext on failure.
+                lzwContext = context // C++ keeps lzwContext on failure.
                 return false
             }
             currentLzwBlock += 1
@@ -664,8 +676,11 @@ struct GIFImageReader {
     // This method uses GIFFrameContext:decode() to decode each frame; decoding error is reported to client as a critical failure.
     // Return true if decoding has progressed. Return false if an error has occurred.
     mutating func decode(
-        _ data: Span<UInt8>, query: GIFQuery, haltAtFrame: UInt32,
-        client: inout some GIFReaderClient, frameCache: inout ImageDecoderFrameCache
+        _ data: Span<UInt8>,
+        query: GIFQuery,
+        haltAtFrame: UInt32,
+        client: inout some GIFReaderClient,
+        frameCache: inout ImageDecoderFrameCache
     ) -> Bool {
         // C++ only ASSERTs this (data never shrinks); a release C++ build would
         // read out of bounds, so fail instead.
@@ -762,8 +777,12 @@ struct GIFImageReader {
     // Return true if parsing has progressed or there is not enough data.
     // Return false if a fatal error is encountered.
     private mutating func parse(
-        _ data: Span<UInt8>, dataPosition startPosition: Int, length: Int, parseSizeOnly: Bool,
-        client: inout some GIFReaderClient, frameCache: inout ImageDecoderFrameCache
+        _ data: Span<UInt8>,
+        dataPosition startPosition: Int,
+        length: Int,
+        parseSizeOnly: Bool,
+        client: inout some GIFReaderClient,
+        frameCache: inout ImageDecoderFrameCache
     ) -> Bool {
         var dataPosition = startPosition
         var len = length
