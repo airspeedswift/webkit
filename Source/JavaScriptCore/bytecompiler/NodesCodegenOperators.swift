@@ -2057,7 +2057,7 @@ extension BytecodeGenerator {
         emitJump(afterElse, in: &context)
 
         emitLabel(beforeElse, in: &context)
-        // R11: endOffset is an int; adding 1 in int makes -1 (unset) give 0.
+        // endOffset is an int: adding 1 in int arithmetic turns -1 (unset) into 0.
         emitProfileControlFlow(arena[conditional.expr1].endOffset &+ 1, in: &context)
         emitNodeInTailPosition(newDst, conditional.expr2, in: &context)
 
