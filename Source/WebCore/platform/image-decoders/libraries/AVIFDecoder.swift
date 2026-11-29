@@ -60,7 +60,7 @@ public struct AVIFDecoder: ~Copyable {
         return unsafe decoder
     }
 
-    /// Parses `data`, the file's bytes received so far, with a new handle.
+    /// Parses data, the file's bytes received so far, with a handle that has been given no other bytes.
     ///
     /// `avifDecoderSetIOMemory` and `avifDecoderParse`. False when the handle cannot be made, the bytes cannot be set,
     /// or they do not parse.

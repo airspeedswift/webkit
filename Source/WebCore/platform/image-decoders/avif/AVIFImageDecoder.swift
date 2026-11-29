@@ -135,7 +135,7 @@ final class AVIFImageDecoderState {
     /// AVIFImageDecoder::setFailed drops it.
     func decodeSize(_ frames: inout ImageDecoderFrameCache, _ data: Span<UInt8>, allDataReceived: Bool) {
         if input.isEmpty {
-            // The first copy of the data: one allocation of its size, not an append that grows an empty array.
+            // The first copy of the data is one allocation.
             input.reserveCapacity(data.count)
         }
         input.takeImageDecoderEncodedData(data)
@@ -182,7 +182,6 @@ final class AVIFImageDecoderState {
             frames.setFrameCount(imageCount)
         }
 
-        // first <= index: a plain counted loop, not a ClosedRange (whose index type is not specialised here).
         var frameIndex = findFirstRequiredFrameToDecode(frames, index)
         while frameIndex <= index {
             if !frames.isFrameComplete(frameIndex) {
