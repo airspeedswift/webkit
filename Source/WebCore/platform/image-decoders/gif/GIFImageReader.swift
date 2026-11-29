@@ -659,15 +659,6 @@ struct GIFImageReader {
             ? globalColormapPosition..<(globalColormapPosition + globalColormapSize * 3) : 0..<0
     }
 
-    func localColormapRange(_ frame: GIFFrameContext) -> Range<Int> {
-        frame.localColormapRange
-    }
-
-    // The frame currently being decoded.
-    var frameContext: GIFFrameContext? {
-        currentDecodingFrame < frames.count ? frames[currentDecodingFrame] : nil
-    }
-
     func frameContext(at frame: Int) -> GIFFrameContext? {
         frame >= 0 && frame < frames.count ? frames[frame] : nil
     }
