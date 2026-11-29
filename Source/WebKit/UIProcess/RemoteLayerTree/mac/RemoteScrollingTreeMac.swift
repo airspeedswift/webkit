@@ -35,10 +35,8 @@ extension WebKit.RemoteScrollingTreeMac {
         _ body: @escaping @Sendable @MainActor (WebKit.RemoteScrollingCoordinatorProxy) -> Void
     ) {
         WTF.callOnMainRunLoopWithBlock {
-            MainActor.assumeIsolated {
-                if let scrollingCoordinatorProxy = Self.scrollingCoordinatorProxyOnMainRunLoop(handle) {
-                    body(scrollingCoordinatorProxy)
-                }
+            if let scrollingCoordinatorProxy = Self.scrollingCoordinatorProxyOnMainRunLoop(handle) {
+                body(scrollingCoordinatorProxy)
             }
         }
     }
@@ -79,9 +77,7 @@ extension WebKit.RemoteScrollingTreeMac {
         // Runs at once when already on the main run loop, so it does not use withScrollingCoordinatorProxy().
         let handle = WebKit.RemoteScrollingTreeMacHandle(self)
         WTF.ensureOnMainRunLoopWithBlock {
-            MainActor.assumeIsolated {
-                Self.scrollingCoordinatorProxyOnMainRunLoop(handle)?.scrollingThreadAddedPendingUpdate()
-            }
+            Self.scrollingCoordinatorProxyOnMainRunLoop(handle)?.scrollingThreadAddedPendingUpdate()
         }
     }
 
