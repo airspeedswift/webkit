@@ -2563,13 +2563,6 @@ extension BytecodeGenerator {
         return returnValue
     }
 
-    fileprivate func argumentListNode(_ node: ExprID) -> ArgumentListNode {
-        guard case .argumentList(let list) = arena[node].kind else {
-            preconditionFailure("an argument list holds only argument list nodes")
-        }
-        return list
-    }
-
     fileprivate mutating func emitHasOwnPropertyFunctionCallDotBytecode(
         _ call: FunctionCallDotNode,
         _ dst: RegisterID?,

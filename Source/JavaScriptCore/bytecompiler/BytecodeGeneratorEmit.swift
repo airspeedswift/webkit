@@ -43,10 +43,7 @@ extension CallArguments {
         var node = argumentsNode?.listNode
         while let current = node {
             argumentCountIncludingThis += 1
-            guard case .argumentList(let list) = generator.arena[current].kind else {
-                preconditionFailure("an argument list holds only argument list nodes")
-            }
-            node = list.next
+            node = generator.argumentListNode(current).next
         }
 
         assert(JSC.stackAlignmentRegisters() == 2)
@@ -811,6 +808,14 @@ extension BytecodeGenerator {
             preconditionFailure("a value the generator always has is missing", file: file, line: line)
         }
         return value
+    }
+
+    // The argument list node an argument list's link names; a link to any other node is a generator bug and traps.
+    func argumentListNode(_ node: ExprID) -> ArgumentListNode {
+        guard case .argumentList(let list) = arena[node].kind else {
+            preconditionFailure("an argument list holds only argument list nodes")
+        }
+        return list
     }
 
     // Takes a reference on a register so it is not reused; pair with `release` where the register's use ends.
