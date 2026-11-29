@@ -167,19 +167,17 @@ struct GeneratorMap<Key: GeneratorMapKey, Value> {
         index[slot] = Int32(entries.count)
     }
 
-    // Setting nil is not supported: the generator never removes an entry.
     subscript(key: Key) -> Value? {
-        get {
-            guard let position = position(of: key) else { return nil }
-            return entries[position].value
-        }
-        set {
-            guard let newValue else { preconditionFailure("a generator map entry is never removed") }
-            if let position = position(of: key) {
-                entries[position].value = newValue
-            } else {
-                append(key, newValue)
-            }
+        guard let position = position(of: key) else { return nil }
+        return entries[position].value
+    }
+
+    // The generator never removes an entry, so a value is set and never cleared.
+    mutating func set(_ value: Value, for key: Key) {
+        if let position = position(of: key) {
+            entries[position].value = value
+        } else {
+            append(key, value)
         }
     }
 }
