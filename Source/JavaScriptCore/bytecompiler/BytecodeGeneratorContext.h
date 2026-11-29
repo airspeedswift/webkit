@@ -450,6 +450,7 @@ private:
     friend class BytecodeGeneratorContext;
     friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
     friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
+    friend void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned, unsigned, std::span<const uint8_t> bytes NOESCAPE);
 
     // Entry 0 is null, and Swift can make the handle of index 0 (JSGenSymbolTable()).
     SymbolTable& symbolTable(JSGenSymbolTable handle)
@@ -490,6 +491,11 @@ private:
     // The live locals of yield m_liveLocalsYield, listed by liveLocalCount for liveLocalAt.
     Vector<unsigned> m_liveLocals;
     std::optional<unsigned> m_liveLocalsYield;
+    // The offsets bytecodeGeneratorRemapOffsets checked to be instruction starts (or the end), ascending, which
+    // bytecodeGeneratorReplaceRange takes from the last down: the rewrite goes from the end of the stream, so the bytes
+    // before an offset are unchanged when it is taken.
+    Vector<unsigned> m_rewriteOffsets;
+    size_t m_rewriteOffsetsLeft { 0 };
 };
 
 ALWAYS_INLINE BytecodeGeneratorContextState& BytecodeGeneratorContext::state() { return static_cast<BytecodeGeneratorContextState&>(*this); }
@@ -504,8 +510,42 @@ ALWAYS_INLINE uint8_t BytecodeGeneratorContext::instructionByte(unsigned offset)
     return writer.m_instructions[offset];
 }
 
+// Opcode.cpp's opcodeLengths for the bytecodes, in an array whose size checks the index.
+inline constexpr std::array<unsigned, NUMBER_OF_BYTECODE_IDS> bytecodeGeneratorOpcodeLengths {
+#define BYTECODE_GENERATOR_OPCODE_LENGTH(opcode, length) length,
+    FOR_EACH_BYTECODE_ID(BYTECODE_GENERATOR_OPCODE_LENGTH)
+#undef BYTECODE_GENERATOR_OPCODE_LENGTH
+};
+#define BYTECODE_GENERATOR_OPCODE_COUNT(opcode, length) + 1
+static_assert(0 FOR_EACH_BYTECODE_ID(BYTECODE_GENERATOR_OPCODE_COUNT) == NUMBER_OF_BYTECODE_IDS);
+#undef BYTECODE_GENERATOR_OPCODE_COUNT
+
+// The length of the whole instruction at the start of bytes, read as Instruction.h's opcodeID() and size() read one, or
+// 0 when bytes does not start with one: an opcode past the bytecodes, a wide prefix with no opcode after it or with a
+// prefix as its opcode, or operands past the end. The C++ readers of the stream (the def scan, the offset remap,
+// liveness, finalize and the LLInt after it) decode with Instruction.h, which trusts the opcode and the lengths, and
+// Swift can write any bytes, so each walk checks every instruction with this: a few compares per instruction.
+ALWAYS_INLINE size_t bytecodeGeneratorInstructionLength(std::span<const uint8_t> bytes NOESCAPE)
+{
+    static_assert(maxJSOpcodeIDWidth == OpcodeSize::Narrow);
+    if (bytes.empty())
+        return 0;
+    bool isWide = bytes[0] == op_wide16 || bytes[0] == op_wide32;
+    if (isWide && (bytes.size() < 2 || bytes[1] == op_wide16 || bytes[1] == op_wide32))
+        return 0;
+    if (bytes[isWide] >= NUMBER_OF_BYTECODE_IDS)
+        return 0;
+    // As Instruction.h's size(): the one-byte opcode, its operands at the prefix's width, and the prefix.
+    size_t operandShift = bytes[0] == op_wide32 ? 2 : (bytes[0] == op_wide16 ? 1 : 0);
+    size_t length = 1 + (static_cast<size_t>(bytecodeGeneratorOpcodeLengths[bytes[isWide]]) << operandShift) + isWide;
+    return length <= bytes.size() ? length : 0;
+}
+
+// The bytes are one whole instruction, so that every instruction in the stream is (with the walks' checks for patches):
+// on the emitters' constant encodings the check folds to a few compares.
 ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, std::span<const uint8_t> bytes NOESCAPE)
 {
+    RELEASE_ASSERT(bytecodeGeneratorInstructionLength(bytes) == bytes.size());
     auto& writer = context.state().writer();
     size_t position = writer.position();
     if (position + bytes.size() > writer.m_instructions.size())
