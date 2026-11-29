@@ -131,7 +131,7 @@ extension ParsedRootSwift {
     /// Takes the root a handle names out of the table for one read; `checkIn` puts it back.
     ///
     /// The root stays live until the handle is released, and is read by one reader at a time.
-    static func checkOut(_ handle: JSC.ParsedRootHandle) -> ParsedRootSwift {
+    private static func checkOut(_ handle: JSC.ParsedRootHandle) -> ParsedRootSwift {
         let slot = liveRoots.withLock { table in
             let generation = table.generations[Int(handle.index)]
             precondition(generation == handle.generation, "a parsed root is read after it is released")
@@ -144,7 +144,7 @@ extension ParsedRootSwift {
     }
 
     /// Puts back the root `checkOut` took.
-    static func checkIn(_ root: consuming ParsedRootSwift, _ handle: JSC.ParsedRootHandle) {
+    private static func checkIn(_ root: consuming ParsedRootSwift, _ handle: JSC.ParsedRootHandle) {
         var slot = Optional(root)
         liveRoots.withLock { swap(&$0.roots[Int(handle.index)], &slot) }
         precondition(slot == nil, "a parsed root is put back twice")
