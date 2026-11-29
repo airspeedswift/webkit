@@ -727,6 +727,10 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var tryRanges: [TryRange] = []
     var privateNameRegisters: [RegisterID] = []
     var loadedPrivateNames: [IdentifierKey] = []
+    // The generator's lexical scope stack and the functions it queues, kept for their storage only: the generator
+    // swaps them in at its start and back at its end, as it does the labels.
+    var lexicalScopeStack: [BytecodeGenerator.LexicalScopeStackEntry] = []
+    var functionsToInitialize: [BytecodeGenerator.FunctionToInitialize] = []
 
     static let maximumCallArgumentsBuffers = 8
 
@@ -748,6 +752,8 @@ struct GeneratorScratch: ~Copyable, Sendable {
         tryRanges.removeAll(keepingCapacity: true)
         privateNameRegisters.removeAll(keepingCapacity: true)
         loadedPrivateNames.removeAll(keepingCapacity: true)
+        lexicalScopeStack.removeAll(keepingCapacity: true)
+        functionsToInitialize.removeAll(keepingCapacity: true)
         // The buffers are empty (a released CallArguments empties its buffer before it returns it), one per call
         // nesting level a generator reached: past a few levels they are freed rather than kept.
         if callArgumentsBuffers.count > GeneratorScratch.maximumCallArgumentsBuffers {
@@ -897,6 +903,7 @@ struct BytecodeGenerator: ~Copyable {
 
     var outOfMemoryDuringConstruction = false
 
+    // Its storage, and functionsToInitialize's, comes from the scratch (swapped in by init, back by returnArena).
     var lexicalScopeStack: [LexicalScopeStackEntry] = []
 
     var cachedParentTDZ = JSC.JSGenTDZLink()
@@ -1039,6 +1046,8 @@ struct BytecodeGenerator: ~Copyable {
         swap(&self.arena, &arena)
         ParsedRootSwift.takeGeneratorScratch(into: &scratch)
         swap(&sink.labels, &scratch.labels)
+        swap(&lexicalScopeStack, &scratch.lexicalScopeStack)
+        swap(&functionsToInitialize, &scratch.functionsToInitialize)
         scratch.registers.reserveCapacity(locals: 32, constants: 16)
         sink.labels.reserveCapacity(labels: 16, jumps: 16)
         scratch.identifierMap.reserveCapacity(8)
@@ -1056,6 +1065,8 @@ struct BytecodeGenerator: ~Copyable {
     // the next generator.
     mutating func returnArena(to arena: inout ASTArena) {
         swap(&sink.labels, &scratch.labels)
+        swap(&lexicalScopeStack, &scratch.lexicalScopeStack)
+        swap(&functionsToInitialize, &scratch.functionsToInitialize)
         ParsedRootSwift.recycleGeneratorScratch(&scratch)
         swap(&self.arena, &arena)
     }
