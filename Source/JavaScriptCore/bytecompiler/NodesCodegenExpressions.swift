@@ -312,7 +312,7 @@ extension BytecodeGenerator {
         guard case .dotAccessor(let dot) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
-        return emitDotAccessorBytecode(node, dot, dst, in: &context)
+        return emitDotAccessorBytecode(node, dot, at: arena[node].position, dst, in: &context)
     }
 
     @inline(never)
@@ -420,7 +420,7 @@ extension BytecodeGenerator {
         guard case .functionCallDot(let call) = arena[node].kind else {
             preconditionFailure("the dispatcher matched another kind")
         }
-        return emitFunctionCallDotBytecode(node, call, dst, in: &context)
+        return emitFunctionCallDotBytecode(node, call, at: arena[node].position, dst, in: &context)
     }
 
     @inline(never)
@@ -1471,9 +1471,14 @@ extension BytecodeGenerator {
     fileprivate mutating func emitDotAccessorBytecode(
         _ node: ExprID,
         _ dot: DotAccessorNode,
+        at position: JSC.JSTextPosition,
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
+        // The base's flags are the parser's (code generation changes no node's kind or optional-chain flag), so
+        // they are read once, before emitting the base.
+        let baseIsSuper = arena[dot.base].isSuperNode
+        let baseIsOptionalChainBase = arena[dot.base].isOptionalChainBase
         let finalDest = finalDestination(dst, in: &context)
         scratch.registers.retainUse(finalDest)
         defer { scratch.registers.releaseUse(finalDest) }
@@ -1482,18 +1487,18 @@ extension BytecodeGenerator {
         }
 
         let base: RegisterID?
-        if arena[dot.base].isSuperNode {
+        if baseIsSuper {
             base = retain(emitSuperBaseForCallee(in: &context))
         } else {
             base = retain(emitNode(dot.base, in: &context))
-            if arena[dot.base].isOptionalChainBase {
+            if baseIsOptionalChainBase {
                 emitOptionalCheck(unwrap(base), in: &context)
             }
         }
         defer { release(base) }
         let exceptionData = dot.exceptionData
         emitExpressionInfo(divot: exceptionData.divot, divotStart: exceptionData.divotStart, divotEnd: exceptionData.divotEnd, in: &context)
-        let result = emitGetPropertyValue(dot, at: arena[node].position, finalDest, base: unwrap(base), in: &context)
+        let result = emitGetPropertyValue(dot, at: position, finalDest, base: unwrap(base), in: &context)
         emitProfileType(finalDest, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
         return result
     }
@@ -2316,9 +2321,13 @@ extension BytecodeGenerator {
     fileprivate mutating func emitFunctionCallDotBytecode(
         _ node: ExprID,
         _ call: FunctionCallDotNode,
+        at position: JSC.JSTextPosition,
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
+        // Read once, before the base is emitted: code generation changes no node's kind or optional-chain flag.
+        let baseIsSuper = arena[call.base].isSuperNode
+        let baseIsOptionalChainBase = arena[call.base].isOptionalChainBase
         let function = tempDestination(dst, in: &context)
         scratch.registers.retainUse(function)
         defer { scratch.registers.releaseUse(function) }
@@ -2326,7 +2335,6 @@ extension BytecodeGenerator {
         scratch.registers.retainUse(returnValue)
         defer { scratch.registers.releaseUse(returnValue) }
         var callArguments = CallArguments(&self, call.args, in: &context)
-        let baseIsSuper = arena[call.base].isSuperNode
         let shouldGetArgumentsDotLengthFast = shouldGetArgumentsDotLengthFast(node, in: &context)
         if baseIsSuper {
             move(callArguments.thisRegister, ensureThis(in: &context), in: &context)
@@ -2334,7 +2342,7 @@ extension BytecodeGenerator {
             emitLoadUndefined(callArguments.thisRegister, in: &context)
         } else {
             emitNode(callArguments.thisRegister, call.base, in: &context)
-            if arena[call.base].isOptionalChainBase {
+            if baseIsOptionalChainBase {
                 emitOptionalCheck(callArguments.thisRegister, in: &context)
             }
         }
@@ -2350,7 +2358,7 @@ extension BytecodeGenerator {
         } else {
             let base = baseIsSuper ? emitSuperBaseForCallee(in: &context) : callArguments.thisRegister
             scratch.registers.retainUse(base)
-            emitGetPropertyValue(call, at: arena[node].position, function, base: base, in: &context)
+            emitGetPropertyValue(call, at: position, function, base: base, in: &context)
             scratch.registers.releaseUse(base)
         }
         if call.isOptionalCall {
