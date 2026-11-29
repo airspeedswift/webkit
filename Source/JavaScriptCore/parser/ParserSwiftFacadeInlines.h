@@ -466,10 +466,17 @@ public:
     bool hasFunctionCache() { return !!m_functionCache; }
 
     // The identifier table.
+    // An identifier the arena returned again (its recent and short caches do for a repeated name) takes the handle it
+    // had, so the generator's per-handle key cache hits for a repeated name. A slot only suggests a handle: it is taken
+    // when that entry is this identifier, so a stale or colliding slot costs a new handle, never a wrong one.
     JSParseIdentifier addIdentifier(const Identifier& identifier)
     {
+        auto& recent = m_recentHandles[PtrHash<const Identifier*>::hash(&identifier) % m_recentHandles.size()];
+        if (recent < m_identifiers.size() && m_identifiers[recent] == &identifier)
+            return { recent };
         m_identifiers.append(&identifier);
-        return { static_cast<uint32_t>(m_identifiers.size() - 1) };
+        recent = static_cast<uint32_t>(m_identifiers.size() - 1);
+        return { recent };
     }
     JSParseIdentifier addCachedShortIdentifier(uint32_t character)
     {
@@ -656,6 +663,7 @@ private:
     ParserArena& m_arena;
     IdentifierArena& m_identifierArena;
     Vector<const Identifier*> m_identifiers;
+    std::array<uint32_t, 64> m_recentHandles { }; // addIdentifier's last handle per identifier, by its pointer hash.
     std::array<uintptr_t, static_cast<size_t>(JSParseWellKnownName::Count)> m_wellKnownKeys { }; // Each one's impl pointer.
     // The private names BuiltinNames returns by value, held here so that their well-known handles point at storage.
     Identifier m_callPrivateName;
