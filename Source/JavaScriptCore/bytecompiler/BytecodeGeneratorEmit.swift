@@ -193,12 +193,11 @@ extension BytecodeGenerator {
 
     mutating func addStringConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> JSC.JSGenValue {
         let key = key(of: identifier, in: &context)
-        if let string = scratch.stringMap[key] {
-            return string
+        if let constant = scratch.stringMap[key] {
+            return context.constantValue(constant.virtualRegister)
         }
         let string = context.makeString(identifier)
-        scratch.stringMap[key] = string
-        _ = addConstantValue(string, in: &context)
+        scratch.stringMap[key] = addConstantValue(string, in: &context)
         return string
     }
 
@@ -237,14 +236,17 @@ extension BytecodeGenerator {
     @discardableResult
     mutating func emitLoad(_ dst: RegisterID?, _ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID? {
         let key = key(of: identifier, in: &context)
-        let string: JSC.JSGenValue
+        let constant: RegisterID
         if let existing = scratch.stringMap[key] {
-            string = existing
+            constant = existing
         } else {
-            string = context.makeOwnedString(identifier)
-            scratch.stringMap[key] = string
+            constant = addConstantValue(context.makeOwnedString(identifier), in: &context)
+            scratch.stringMap[key] = constant
         }
-        return emitLoad(dst, string, in: &context)
+        if let dst {
+            return move(dst, constant, in: &context)
+        }
+        return constant
     }
 
     @discardableResult

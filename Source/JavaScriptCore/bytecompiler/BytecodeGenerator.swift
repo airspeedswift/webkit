@@ -719,7 +719,8 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var functions = GeneratorMap<IdentifierKey, Void>()
     var identifierMap = GeneratorMap<IdentifierKey, UInt32>()
     var jsValueMap = GeneratorMap<BytecodeGenerator.ConstantKey, UInt32>()
-    var stringMap = GeneratorMap<IdentifierKey, JSC.JSGenValue>()
+    // A string's constant register, not its value: the scratch outlives the generate call, and the value does not.
+    var stringMap = GeneratorMap<IdentifierKey, RegisterID>()
     var identifierKeys = IdentifierKeyCache()
     var controlFlowScopeStack: [ControlFlowScope] = []
     var optionalChainTargetStack: [Label] = []

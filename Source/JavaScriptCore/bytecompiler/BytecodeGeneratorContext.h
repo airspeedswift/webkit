@@ -61,8 +61,9 @@ class BytecodeGeneratorContext;
 
 // A JavaScript value the generator loads as a constant or folds. Only the context's members make one, so Swift cannot
 // write a cell-shaped bit pattern that a member would then dereference or store where the GC scans. Swift reads the
-// bits (a map key) and copies a value it was given.
-class JSGenValue {
+// bits (a map key) and copies a value it was given. A cell's bits are valid only under the generate entry's DeferGC and
+// on its VM, so the value is not Sendable: no shared state can keep one past the call.
+class __attribute__((swift_attr("~Sendable"))) JSGenValue {
 public:
     EncodedJSValue bits() const { return m_bits; }
     bool isEmpty() const { return !m_bits; }
