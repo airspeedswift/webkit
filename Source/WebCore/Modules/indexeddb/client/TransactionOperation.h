@@ -178,20 +178,26 @@ private:
 };
 
 // Builds a TransactionOperation from C function pointers; context is destroyed once the operation drops them.
-using TransactionOperationPerformThunk = void (*)(void* WTF_NONNULL context, TransactionOperation&);
-using TransactionOperationCompleteThunk = void (*)(void* WTF_NONNULL context, const IDBResultData&);
-using TransactionOperationDestroyThunk = void (*)(void* WTF_NONNULL context);
+// A null complete thunk gives an operation with no completion, as a null completion function does.
+using TransactionOperationPerformThunk = void (* WTF_NONNULL)(void* WTF_NONNULL context, TransactionOperation&);
+using TransactionOperationCompleteThunk = void (* WTF_NULLABLE)(void* WTF_NONNULL context, const IDBResultData&);
+using TransactionOperationDestroyThunk = void (* WTF_NONNULL)(void* WTF_NONNULL context);
 using TransactionOperationRef = Ref<TransactionOperation>;
 
 inline TransactionOperationRef createTransactionOperation(IDBTransaction& transaction, IDBRequest* request, TransactionOperationPerformThunk perform, TransactionOperationCompleteThunk complete, TransactionOperationDestroyThunk destroy, void* WTF_NONNULL context)
 {
     auto owner = std::shared_ptr<void> { context, destroy };
     Function<void(TransactionOperation&)> performFunction = [perform, owner](TransactionOperation& operation) {
-        perform(owner.get(), operation);
+        // The call can complete the running operation (connectionClosedFromServer), which drops both lambdas.
+        auto protectedOwner = owner;
+        perform(protectedOwner.get(), operation);
     };
-    Function<void(const IDBResultData&)> completeFunction = [complete, owner = WTF::move(owner)](const IDBResultData& result) {
-        complete(owner.get(), result);
-    };
+    Function<void(const IDBResultData&)> completeFunction;
+    if (complete) {
+        completeFunction = [complete, owner = WTF::move(owner)](const IDBResultData& result) {
+            complete(owner.get(), result);
+        };
+    }
     if (request)
         return TransactionOperationImpl::create(transaction, *request, WTF::move(completeFunction), WTF::move(performFunction));
     return TransactionOperationImpl::create(transaction, WTF::move(completeFunction), WTF::move(performFunction));
