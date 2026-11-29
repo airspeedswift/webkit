@@ -68,7 +68,6 @@ struct ICODirectory {
         var width: Int
         var height: Int
         static let zero = IntSize(width: 0, height: 0)
-        var isEmpty: Bool { width <= 0 || height <= 0 }
     }
 
     struct IntPoint {
