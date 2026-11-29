@@ -119,6 +119,21 @@ BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm, ParsedRootS
 
 BytecodeGeneratorContextState::~BytecodeGeneratorContextState() = default;
 
+// The length of the instruction at offset, which traps unless the instruction is whole and ends by end.
+static unsigned wholeInstructionLength(JSInstructionStreamWriter& writer, unsigned offset, unsigned end)
+{
+    size_t length = bytecodeGeneratorInstructionLength(writer.m_instructions.span().subspan(offset, end - offset));
+    RELEASE_ASSERT(length);
+    return length;
+}
+
+// Every instruction in the stream is whole: what the readers after the generator decode, patched bytes included.
+static void validateInstructionStream(JSInstructionStreamWriter& writer)
+{
+    for (unsigned offset = 0, end = writer.size(); offset < end;)
+        offset += wholeInstructionLength(writer, offset, end);
+}
+
 void BytecodeGeneratorContext::setHasCheckpoints() { state().codeBlock().setHasCheckpoints(); }
 
 void BytecodeGeneratorContext::rewind(unsigned offset)
@@ -138,6 +153,7 @@ void BytecodeGeneratorContext::addOutOfLineJumpTarget(unsigned instructionOffset
 bool BytecodeGeneratorContext::finalizeCodeBlock()
 {
     auto& s = state();
+    validateInstructionStream(s.writer());
     s.m_instructionCount = s.writer().size();
     return s.codeBlock().finalize(s.writer().finalize());
 }
@@ -890,6 +906,16 @@ void BytecodeGeneratorContext::computeGeneratorLiveness(unsigned yieldCount)
 {
     auto& s = state();
     RELEASE_ASSERT(yieldCount == s.m_yieldPoints.size());
+    // BytecodeGraph and the liveness decode the whole stream, and each yield point's instruction: every instruction is
+    // whole, and every yield point is the start of one.
+    FastBitVector instructionStarts;
+    instructionStarts.resize(s.writer().size());
+    for (unsigned offset = 0, end = s.writer().size(); offset < end;) {
+        instructionStarts.at(offset) = true;
+        offset += wholeInstructionLength(s.writer(), offset, end);
+    }
+    for (unsigned point : s.m_yieldPoints)
+        RELEASE_ASSERT(point < instructionStarts.numBits() && instructionStarts.at(point));
     BytecodeGraph graph(&s.codeBlock(), s.writer());
     BytecodeLivenessPropagation propagation;
     propagation.runLivenessFixpoint(&s.codeBlock(), s.writer(), graph);
@@ -922,12 +948,7 @@ unsigned BytecodeGeneratorContext::instructionLength(unsigned offset)
 {
     auto& writer = state().writer();
     RELEASE_ASSERT(offset < writer.size());
-    auto instruction = writer.at(offset);
-    // Swift can patch raw bytes (bytecodeGeneratorPatch): a wide prefix's opcode is the byte after it, and size()
-    // indexes the length table with the opcode.
-    RELEASE_ASSERT(offset + 1 < writer.size() || !(instruction->isWide16() || instruction->isWide32()));
-    RELEASE_ASSERT(instruction->opcodeID() < NUMBER_OF_BYTECODE_IDS);
-    return instruction->size();
+    return wholeInstructionLength(writer, offset, writer.size());
 }
 
 unsigned BytecodeGeneratorContext::symbolTableScopeSize(JSGenSymbolTable handle) { return state().symbolTable(handle).scopeSize(); }
@@ -979,6 +1000,7 @@ bool BytecodeGeneratorContext::rangeDefinesLocal(unsigned start, unsigned end, V
     RELEASE_ASSERT(start <= end && end <= s.writer().size());
     bool escaped = false;
     for (unsigned offset = start; !escaped && offset < end;) {
+        unsigned length = wholeInstructionLength(s.writer(), offset, end);
         auto instruction = s.writer().at(offset);
         for (Checkpoint checkpoint = instruction->numberOfCheckpoints(); checkpoint--;) {
             computeDefsForBytecodeIndex(&s.codeBlock(), instruction.ptr(), checkpoint, [&](VirtualRegister operand) {
@@ -986,7 +1008,7 @@ bool BytecodeGeneratorContext::rangeDefinesLocal(unsigned start, unsigned end, V
                     escaped = true;
             });
         }
-        offset += instruction->size();
+        offset += length;
     }
     return escaped;
 }
@@ -1009,19 +1031,30 @@ void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext& context, std::span<
     auto& s = context.state();
     for (size_t i = 1; i < steps.size(); ++i)
         RELEASE_ASSERT(steps[i - 1].offset < steps[i].offset);
+    s.m_rewriteOffsets.clear();
+    for (auto& step : steps)
+        s.m_rewriteOffsets.append(step.offset);
+    s.m_rewriteOffsetsLeft = steps.size();
     auto* codeBlock = &s.codeBlock();
     auto outOfLineJumpTargets = codeBlock->replaceOutOfLineJumpTargets();
-    for (JSInstructionStream::Offset i = 0; i < s.writer().size();) {
+    // Every instruction is whole, and every step's offset is an instruction start or the end of the stream: the steps
+    // are ascending, so a step inside an instruction is past the last start at the next one.
+    size_t step = 0;
+    unsigned end = s.writer().size();
+    for (JSInstructionStream::Offset i = 0; i < end;) {
+        RELEASE_ASSERT(step == steps.size() || steps[step].offset >= i);
+        if (step < steps.size() && steps[step].offset == i)
+            ++step;
+        unsigned length = wholeInstructionLength(s.writer(), i, end);
         auto instruction = s.writer().ref(i);
         int32_t from = remapOffset(steps, i);
         updateStoredJumpTargetsForInstruction(codeBlock, from - static_cast<int32_t>(i), instruction, [&](int32_t relativeOffset) {
             return remapOffset(steps, i + relativeOffset) - from;
         }, outOfLineJumpTargets);
-        i += instruction->size();
+        i += length;
     }
-    Vector<unsigned> labelPoints;
-    for (auto& step : steps)
-        labelPoints.append(step.offset);
+    RELEASE_ASSERT(step == steps.size() || (step + 1 == steps.size() && steps[step].offset == end));
+    Vector<unsigned> labelPoints = s.m_rewriteOffsets;
     codeBlock->applyOffsetRemap(WTF::move(labelPoints), [&](int32_t offset) {
         return remapOffset(steps, offset);
     });
@@ -1029,8 +1062,21 @@ void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext& context, std::span<
 
 void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext& context, unsigned offset, unsigned removeLength, std::span<const uint8_t> bytes NOESCAPE)
 {
-    auto& writer = context.state().writer();
+    auto& s = context.state();
+    auto& writer = s.writer();
     RELEASE_ASSERT(offset <= writer.size() && removeLength <= writer.size() - offset && writer.position() == writer.size());
+    // The offset is one the remap checked, taken from the last down.
+    while (s.m_rewriteOffsetsLeft && s.m_rewriteOffsets[s.m_rewriteOffsetsLeft - 1] > offset)
+        --s.m_rewriteOffsetsLeft;
+    RELEASE_ASSERT(s.m_rewriteOffsetsLeft && s.m_rewriteOffsets[s.m_rewriteOffsetsLeft - 1] == offset);
+    // What is removed is whole instructions, and so is what is inserted.
+    for (unsigned removed = 0; removed < removeLength;)
+        removed += wholeInstructionLength(writer, offset + removed, offset + removeLength);
+    for (size_t inserted = 0; inserted < bytes.size();) {
+        size_t length = bytecodeGeneratorInstructionLength(bytes.subspan(inserted));
+        RELEASE_ASSERT(length);
+        inserted += length;
+    }
     writer.m_instructions.removeAt(offset, removeLength);
     writer.m_instructions.insertSpan(offset, bytes);
     writer.seek(writer.m_instructions.size());
