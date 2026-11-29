@@ -992,7 +992,10 @@ extension BytecodeGenerator {
         emitPutInternalField(generator, index: context.internalFieldIndex(.AsyncGeneratorThis), value: thisRegister, in: &context)
     }
 
-    mutating func expectedFunctionForIdentifier(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> ExpectedFunction {
+    mutating func expectedFunctionForIdentifier(
+        _ identifier: JSC.JSParseIdentifier,
+        in context: inout GeneratorContext
+    ) -> ExpectedFunction {
         if shouldEmitDebugHooks {
             return .noExpectedFunction
         }

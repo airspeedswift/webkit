@@ -220,7 +220,7 @@ extension BytecodeGenerator {
         let ident = identifier(resolve.identifier, in: &context)
         let data = node.exceptionData
 
-        let variable = variable(ident, in: &context)
+        let variable = variable(ident, key: key(of: resolve.identifier, in: &context), .local, in: &context)
         let newDivot = data.divotStart.advanced(by: ident.lengthAsAdjustment)
         if let local = variable.local {
             emitExpressionInfo(divot: newDivot, divotStart: data.divotStart, divotEnd: newDivot, in: &context)
@@ -655,7 +655,7 @@ extension BytecodeGenerator {
             preconditionFailure("not a delete resolve node")
         }
         let ident = identifier(delete.identifier, in: &context)
-        let variable = variable(ident, in: &context)
+        let variable = variable(ident, key: key(of: delete.identifier, in: &context), .local, in: &context)
         if variable.local != nil {
             return emitLoad(finalDestination(dst, in: &context), false, in: &context)
         }
@@ -781,7 +781,7 @@ extension BytecodeGenerator {
         }
         let ident = identifier(typeOf.identifier, in: &context)
         let data = typeOf.exceptionData
-        let variable = variable(ident, in: &context)
+        let variable = variable(ident, key: key(of: typeOf.identifier, in: &context), .local, in: &context)
         let newDivot = data.divotEnd.advanced(by: 0 &- ident.lengthAsAdjustment)
         if let local = variable.local {
             emitExpressionInfo(divot: newDivot, divotStart: newDivot, divotEnd: data.divotEnd, in: &context)
@@ -849,7 +849,7 @@ extension BytecodeGenerator {
         let ident = identifier(resolve.identifier, in: &context)
         let data = node.exceptionData
 
-        let variable = variable(ident, in: &context)
+        let variable = variable(ident, key: key(of: resolve.identifier, in: &context), .local, in: &context)
         if let local = variable.local {
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
             var localReg: RegisterID? = retain(local)
@@ -2292,7 +2292,7 @@ extension BytecodeGenerator {
         let data = readModify.exceptionData
         let right = readModify.right
         let newDivot = data.divotStart.advanced(by: ident.lengthAsAdjustment)
-        let variable = variable(ident, in: &context)
+        let variable = variable(ident, key: key(of: readModify.identifier, in: &context), .local, in: &context)
         if let local = variable.local {
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
             if variable.isReadOnly {
@@ -2404,7 +2404,7 @@ extension BytecodeGenerator {
         let right = readModify.right
         let newDivot = data.divotStart.advanced(by: ident.lengthAsAdjustment)
 
-        let variable = variable(ident, in: &context)
+        let variable = variable(ident, key: key(of: readModify.identifier, in: &context), .local, in: &context)
         let isReadOnly = variable.isReadOnly
 
         if let local = retain(variable.local) {
@@ -2513,7 +2513,7 @@ extension BytecodeGenerator {
         let ident = identifier(assign.identifier, in: &context)
         let data = assign.exceptionData
         let assignmentContext = assign.assignmentContext
-        let variable = variable(ident, in: &context)
+        let variable = variable(ident, key: key(of: assign.identifier, in: &context), .local, in: &context)
         let isReadOnly =
             variable.isReadOnly && assignmentContext != .constDeclarationStatement
             && !assignmentContext.isUsingOrAwaitUsing
@@ -2817,7 +2817,7 @@ extension BytecodeGenerator {
         }
         var forInContext: Int? = nil
         if let resolve = identifierKind(assign.subscript) {
-            let argumentVariable = variable(identifier(resolve.identifier, in: &context), in: &context)
+            let argumentVariable = variable(resolve.identifier, in: &context)
             if argumentVariable.isLocal, let property = argumentVariable.local {
                 forInContext = findForInContext(property)
             }

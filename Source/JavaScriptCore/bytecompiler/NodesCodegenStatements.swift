@@ -846,12 +846,12 @@ extension BytecodeGenerator {
     private mutating func tryGetBoundLocal(_ lexpr: ExprID, in context: inout GeneratorContext) -> RegisterID? {
         switch arena[lexpr].kind {
         case .resolve(let resolve):
-            return variable(identifier(resolve.identifier, in: &context), in: &context).local
+            return variable(resolve.identifier, in: &context).local
         case .destructuringAssignment(let assignment):
             guard case .binding(let binding) = arena[assignment.bindings].kind else {
                 return nil
             }
-            let variable = variable(identifier(binding.boundProperty, in: &context), in: &context)
+            let variable = variable(binding.boundProperty, in: &context)
             if variable.isSpecial {
                 return nil
             }
@@ -960,7 +960,7 @@ extension BytecodeGenerator {
                 return
             }
 
-            let variable = variable(identifier(simpleBinding.boundProperty, in: &context), in: &context)
+            let variable = variable(simpleBinding.boundProperty, in: &context)
             guard let local = variable.local, !variable.isSpecial else {
                 bindValue(assignNode.bindings, propertyName, in: &context)
                 return
@@ -1144,7 +1144,7 @@ extension BytecodeGenerator {
         switch arena[node.lexpr].kind {
         case .resolve(let resolve):
             let ident = identifier(resolve.identifier, in: &context)
-            let variable = variable(ident, in: &context)
+            let variable = variable(ident, key: key(of: resolve.identifier, in: &context), .local, in: &context)
             if let local = variable.local {
                 if variable.isReadOnly && !isUsingDeclaration {
                     _ = emitReadOnlyExceptionIfNeeded(variable, in: &context)
@@ -2779,7 +2779,7 @@ extension BytecodeGenerator {
         }
 
         if !node.name.isNull {
-            let classNameVar = variable(identifier(node.name, in: &context), in: &context)
+            let classNameVar = variable(node.name, in: &context)
             precondition(classNameVar.isResolved)
             let scope = emitResolveScope(nil, classNameVar, in: &context)
             if let scope { scratch.registers.retainUse(scope) }

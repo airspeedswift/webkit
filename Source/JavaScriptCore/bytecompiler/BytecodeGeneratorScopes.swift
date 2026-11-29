@@ -151,12 +151,31 @@ extension BytecodeGenerator {
         context.wellKnownName(name)
     }
 
+    // The variable a parse identifier names: its key from the per-handle cache rather than a crossing per use.
+    mutating func variable(
+        _ name: JSC.JSParseIdentifier,
+        _ thisResolutionType: ThisResolutionType = .local,
+        in context: inout GeneratorContext
+    ) -> Variable {
+        let propertyKey = key(of: name, in: &context)
+        return variable(identifier(name, in: &context), key: propertyKey, thisResolutionType, in: &context)
+    }
+
     mutating func variable(
         _ property: JSC.Identifier,
         _ thisResolutionType: ThisResolutionType = .local,
         in context: inout GeneratorContext
     ) -> Variable {
         let propertyKey = key(of: property, in: &context)
+        return variable(property, key: propertyKey, thisResolutionType, in: &context)
+    }
+
+    mutating func variable(
+        _ property: JSC.Identifier,
+        key propertyKey: IdentifierKey,
+        _ thisResolutionType: ThisResolutionType,
+        in context: inout GeneratorContext
+    ) -> Variable {
         if propertyKey == key(.thisPrivateName, in: &context) && thisResolutionType == .local {
             return Variable(
                 property,
