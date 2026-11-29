@@ -57,8 +57,7 @@ extension BytecodeGenerator {
             length -= 1
             let value = arena[current].value
             assert(!arena[value].isSpreadExpression)
-            let register = newTemporary(in: &context)
-            scratch.registers.retainUse(register)
+            let register = newRetainedTemporary(in: &context)
             argv.append(register)
             // op_new_array requires the initial values to be a sequential range of registers
             assert(argv.count == 1 || argv[argv.count - 1].index == argv[argv.count - 2].index - 1)
@@ -85,8 +84,7 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         // The count includes `this`, so this never wraps.
         let length = arguments.argumentCountIncludingThis &- 1
-        let temporary = newTemporary(in: &context)
-        scratch.registers.retainUse(temporary)
+        let temporary = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(temporary) }
         for index in 0..<Int(length / 2) {
             let low = arguments.argumentRegister(index)

@@ -833,8 +833,7 @@ extension BytecodeGenerator {
         let stackEntry = lexicalScopeStack[lexicalScopeStack.count - 1]
         let symbolTable = stackEntry.symbolTable
         let scope = stackEntry.scope
-        let temp = newTemporary(in: &context)
-        scratch.registers.retainUse(temp)
+        let temp = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(temp) }
         let symbolTableIndex = constantSymbolTable?.virtualRegister.offset() ?? 0
         for function in arena.functionStack(functionStack) {

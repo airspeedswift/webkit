@@ -64,8 +64,7 @@ extension BytecodeGenerator {
         while let current = node {
             spreadBits.append(arena[arena[current].value].isSpreadExpression)
 
-            let register = newTemporary(in: &context)
-            scratch.registers.retainUse(register)
+            let register = newRetainedTemporary(in: &context)
             argv.append(register)
             // The consuming opcodes require the values to be a sequential range of registers.
             precondition(argv.count == 1 || argv[argv.count - 1].index == argv[argv.count - 2].index - 1)
@@ -81,8 +80,7 @@ extension BytecodeGenerator {
                 let value = arena[current].value
                 if case .spread(let spread) = arena[value].kind {
                     let expression = spread.expression
-                    let tmp = newTemporary(in: &context)
-                    scratch.registers.retainUse(tmp)
+                    let tmp = newRetainedTemporary(in: &context)
                     defer { scratch.registers.releaseUse(tmp) }
                     emitNode(tmp, expression, in: &context)
 
@@ -416,8 +414,7 @@ extension BytecodeGenerator {
         var callFrame: [RegisterID] = []
         callFrame.reserveCapacity(Int(callFrameHeaderSizeInRegisters))
         for _ in 0..<callFrameHeaderSizeInRegisters {
-            let register = newTemporary(in: &context)
-            scratch.registers.retainUse(register)
+            let register = newRetainedTemporary(in: &context)
             callFrame.append(register)
         }
         defer {
@@ -522,8 +519,7 @@ extension BytecodeGenerator {
         let bitVectorIndex = emitSpreadElements(elements, argv: &argv, in: &context)
         // firstFree must be below every argv register so that numUsedStackSlots (= -firstFree) covers the
         // whole argument block and the callee frame is placed beneath it.
-        let firstFreeRegister = newTemporary(in: &context)
-        scratch.registers.retainUse(firstFreeRegister)
+        let firstFreeRegister = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(firstFreeRegister) }
 
         if shouldEmitDebugHooks && debuggableCall == .yes {
@@ -875,8 +871,7 @@ extension BytecodeGenerator {
         var callFrame: [RegisterID] = []
         callFrame.reserveCapacity(Int(callFrameHeaderSizeInRegisters))
         for _ in 0..<callFrameHeaderSizeInRegisters {
-            let register = newTemporary(in: &context)
-            scratch.registers.retainUse(register)
+            let register = newRetainedTemporary(in: &context)
             callFrame.append(register)
         }
         defer {

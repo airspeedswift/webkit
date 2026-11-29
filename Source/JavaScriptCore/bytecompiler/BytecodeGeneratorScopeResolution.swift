@@ -251,8 +251,7 @@ extension BytecodeGenerator {
         let result = finalDestination(dst, in: &context)
         scratch.registers.retainUse(result)
         defer { scratch.registers.releaseUse(result) }
-        let scope = newTemporary(in: &context)
-        scratch.registers.retainUse(scope)
+        let scope = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(scope) }
         if let topLevelScopeRegister {
             move(scope, topLevelScopeRegister, in: &context)

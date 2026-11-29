@@ -503,8 +503,7 @@ extension BytecodeGenerator {
 
         rewind(in: &context)
         if isNotTypeofUndefined {
-            let temp = newTemporary(in: &context)
-            scratch.registers.retainUse(temp)
+            let temp = newRetainedTemporary(in: &context)
             defer { scratch.registers.releaseUse(temp) }
             OpTypeofIsUndefined.emit(into: &sink, context: &context, dst: temp.virtualRegister, operand: op.value)
             emitUnaryOp(OpNot.opcodeID, dst: dst, temp, in: &context)

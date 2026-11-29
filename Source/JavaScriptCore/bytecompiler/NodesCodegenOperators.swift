@@ -1753,8 +1753,7 @@ extension BytecodeGenerator {
         defer { scratch.registers.releaseUse(dstReg) }
         let constructor = unwrap(retain(emitNode(binary.rhs, in: &context)))
         defer { scratch.registers.releaseUse(constructor) }
-        let hasInstanceOrPrototype = newTemporary(in: &context)
-        scratch.registers.retainUse(hasInstanceOrPrototype)
+        let hasInstanceOrPrototype = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(hasInstanceOrPrototype) }
         emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
         return emitInstanceof(
@@ -2309,8 +2308,7 @@ extension BytecodeGenerator {
                 rightHasAssignments: readModify.rightHasAssignments,
                 rightIsPure: isPure(right, in: &context)
             ) {
-                let result = newTemporary(in: &context)
-                scratch.registers.retainUse(result)
+                let result = newRetainedTemporary(in: &context)
                 defer { scratch.registers.releaseUse(result) }
                 move(result, local, in: &context)
                 _ = emitReadModifyAssignment(
@@ -2469,8 +2467,7 @@ extension BytecodeGenerator {
         let scope = retain(emitResolveScope(nil, variable, in: &context))
         defer { release(scope) }
 
-        let uncheckedResult = newTemporary(in: &context)
-        scratch.registers.retainUse(uncheckedResult)
+        let uncheckedResult = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(uncheckedResult) }
 
         _ = emitGetFromScope(uncheckedResult, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)

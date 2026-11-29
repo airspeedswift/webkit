@@ -102,6 +102,30 @@ struct RegisterPool: ~Copyable {
         var isTemporary = false
     }
 
+    // The entry of a counted register, read and written in place: one test of the kind and one bounds check per
+    // access, where a get followed by a set of the subscript below tests and checks twice.
+    @inline(always)
+    private mutating func withEntry<Result>(_ register: RegisterID, _ body: (inout Entry) -> Result) -> Result {
+        let slot = Int(register.slot)
+        switch register.kind {
+        case .local:
+            return body(&locals[slot])
+        case .argument:
+            return body(&arguments[slot])
+        case .constant:
+            return body(&constants[slot])
+        case .this:
+            return body(&fixed[0])
+        case .callee:
+            return body(&fixed[1])
+        case .ignoredResult:
+            return body(&fixed[2])
+        case .unpooled:
+            var entry = Entry()
+            return body(&entry)
+        }
+    }
+
     private var locals = UniqueArray<Entry>()
     private var arguments = UniqueArray<Entry>()
     private var constants = UniqueArray<Entry>()
@@ -127,10 +151,12 @@ struct RegisterPool: ~Copyable {
     var retainedBytes: Int { (locals.capacity + arguments.capacity + constants.capacity) * MemoryLayout<Entry>.stride }
     var argumentCount: Int { arguments.count }
 
-    // A temporary is marked as it is appended, so making one reads no slot back.
-    mutating func newLocal(isTemporary: Bool = false) -> RegisterID {
+    // A temporary is marked as it is appended, so making one reads no slot back. A local made `retained` starts with
+    // one reference, which the caller releases: the slot it would otherwise retain at once was just appended and its
+    // count is 0, so that retain could neither be out of bounds nor overflow.
+    mutating func newLocal(isTemporary: Bool = false, retained: Bool = false) -> RegisterID {
         let slot = locals.count
-        locals.append(Entry(isTemporary: isTemporary))
+        locals.append(Entry(refCount: retained ? 1 : 0, isTemporary: isTemporary))
         return RegisterID(kind: .local, slot: slot, virtualRegister: JSC.virtualRegisterForLocal(Int32(slot)))
     }
 
@@ -213,12 +239,14 @@ struct RegisterPool: ~Copyable {
     }
 
     mutating func retainUse(_ register: RegisterID) {
-        self[register].refCount += 1
+        withEntry(register) { $0.refCount += 1 }
     }
 
     mutating func releaseUse(_ register: RegisterID) {
-        self[register].refCount -= 1
-        assert(self[register].refCount >= 0)
+        withEntry(register) { entry in
+            entry.refCount -= 1
+            assert(entry.refCount >= 0)
+        }
     }
 
     func refCount(of register: RegisterID) -> Int32 {

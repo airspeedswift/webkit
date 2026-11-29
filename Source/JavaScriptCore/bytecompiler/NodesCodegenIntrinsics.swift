@@ -714,8 +714,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         var argument = firstIntrinsicArgument(node)
-        let idValue = newTemporary(in: &context)
-        scratch.registers.retainUse(idValue)
+        let idValue = newRetainedTemporary(in: &context)
         defer { scratch.registers.releaseUse(idValue) }
         emitNode(idValue, argument, in: &context)
         var speculation: JSC.SpeculatedType = 0
