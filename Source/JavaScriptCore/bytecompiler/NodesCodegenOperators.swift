@@ -1544,6 +1544,9 @@ extension BytecodeGenerator {
             if let leftResult, let rightResult, leftResult == .uint32 || rightResult == .uint32 {
                 let left = binary.lhs
                 let right = binary.rhs
+                // A result type is the parser's, so it is read before the operands are emitted.
+                let leftType = arena[left].resultDescriptor
+                let rightType = arena[right].resultDescriptor
                 for operand in [left, right] where arena[operand].isBinaryOpNode {
                     arena.modify(operand) { node in
                         guard case .binaryOp(var operandBinary) = node.kind else { return }
@@ -1582,10 +1585,10 @@ extension BytecodeGenerator {
                 default:
                     preconditionFailure("unreachable")
                 }
-                var operandTypes = JSC.OperandTypes(arena[left].resultDescriptor, arena[right].resultDescriptor)
+                var operandTypes = JSC.OperandTypes(leftType, rightType)
                 if replaceOperands {
                     swap(&src1, &src2)
-                    operandTypes = JSC.OperandTypes(arena[right].resultDescriptor, arena[left].resultDescriptor)
+                    operandTypes = JSC.OperandTypes(rightType, leftType)
                 }
                 return emitBinaryOp(
                     resultOp,
@@ -1621,6 +1624,8 @@ extension BytecodeGenerator {
                 swap(&left, &right)
             }
         }
+        // Read before the operands are emitted: a result type is the parser's.
+        let operandTypes = JSC.OperandTypes(arena[left].resultDescriptor, arena[right].resultDescriptor)
 
         let src1 = unwrap(
             emitNodeForLeftHandSide(
@@ -1653,7 +1658,7 @@ extension BytecodeGenerator {
             dst: finalDestination(dst, src1, in: &context),
             src1,
             src2,
-            JSC.OperandTypes(arena[left].resultDescriptor, arena[right].resultDescriptor),
+            operandTypes,
             in: &context
         )
         if binary.shouldToUnsignedResult {
