@@ -92,8 +92,10 @@ private struct ParsedRootSlots: ~Copyable {
     var freeIndices: [UInt32] = []
     /// Released parses' arenas, emptied, that the next parses take instead of allocating their buffers.
     var spareArenas = UniqueArray<ASTArena>()
-    /// The last generator's tables, emptied, that the next generator takes instead of allocating them.
-    var spareGeneratorScratch: GeneratorScratch?
+    /// The last generator's tables, emptied, that the next generator swaps with its own empty ones instead of
+    /// allocating them, and whether a generator holds them (the slot then holds that generator's empty tables).
+    var spareGeneratorScratch = GeneratorScratch()
+    var spareGeneratorScratchTaken = false
     /// A finished parse's builder scratch, emptied, for the next parse.
     var spareScratch: ASTBuilder.Scratch? = nil
 
@@ -268,47 +270,56 @@ extension ParsedRootSwift {
     static func releaseSpareArenas() {
         var spares = UniqueArray<ASTArena>()
         var scratch: ASTBuilder.Scratch? = nil
-        var generatorScratch: GeneratorScratch? = nil
+        var generatorScratch = GeneratorScratch()
         liveRoots.withLock { table in
             swap(&table.spareArenas, &spares)
             swap(&table.spareScratch, &scratch)
-            swap(&table.spareGeneratorScratch, &generatorScratch)
+            if !table.spareGeneratorScratchTaken {
+                swap(&table.spareGeneratorScratch, &generatorScratch)
+            }
         }
         // Freed here, after the table's lock is given up.
         spares.removeAll()
         scratch = nil
-        generatorScratch = nil
+        generatorScratch = GeneratorScratch()
     }
 
     // MARK: Spare generator scratch
 
     // A generator's tables of plain values (GeneratorScratch) are allocated per table it touches; the table keeps one
-    // generator's, emptied, for the next generator, as it keeps arenas for the next parses. Generators that run at
-    // once (on other threads, for other VMs) take it in turn; one that finds the slot empty allocates its own.
+    // generator's, emptied, for the next generator, as it keeps arenas for the next parses. A generator swaps its
+    // own empty scratch (no allocation) with the kept one in place, and back at its end. Generators that run at once
+    // (on other threads, for other VMs) take it in turn; one that finds it taken grows its own.
 
     /// The largest scratch the table keeps: a generator of a larger function frees its own.
     static let maximumSpareGeneratorScratchBytes = 1 << 18
 
-    /// The kept scratch, or a new one when the table holds none.
-    static func takeGeneratorScratch() -> GeneratorScratch {
-        let spare = liveRoots.withLock { $0.spareGeneratorScratch.take() }
-        guard let scratch = spare else {
-            return GeneratorScratch()
+    /// Swaps a generator's empty `scratch` with the kept one, unless another generator holds it.
+    static func takeGeneratorScratch(into scratch: inout GeneratorScratch) {
+        liveRoots.withLock { table in
+            if !table.spareGeneratorScratchTaken {
+                swap(&table.spareGeneratorScratch, &scratch)
+                table.spareGeneratorScratchTaken = true
+            }
         }
-        return scratch
     }
 
-    /// Keeps a generator's scratch, emptied, for the next generator, or frees it, after the table's lock is given
-    /// up, when the table holds one or the scratch is larger than it keeps.
-    static func recycleGeneratorScratch(_ scratch: consuming GeneratorScratch) {
-        guard scratch.retainedBytes <= maximumSpareGeneratorScratchBytes else {
-            return
+    /// Keeps a generator's `scratch`, emptied, for the next generator.
+    ///
+    /// It is swapped with the empty one the slot holds while a generator has the kept one, and `scratch` is then
+    /// that empty one. It stays (and its owner frees it) when
+    /// the slot holds a scratch already or the scratch is larger than the table keeps.
+    static func recycleGeneratorScratch(_ scratch: inout GeneratorScratch) {
+        let keep = scratch.retainedBytes <= maximumSpareGeneratorScratchBytes
+        if keep {
+            scratch.removeAll()
         }
-        scratch.removeAll()
-        var slot = Optional(scratch)
         liveRoots.withLock { table in
-            if table.spareGeneratorScratch == nil {
-                swap(&table.spareGeneratorScratch, &slot)
+            if table.spareGeneratorScratchTaken {
+                if keep {
+                    swap(&table.spareGeneratorScratch, &scratch)
+                }
+                table.spareGeneratorScratchTaken = false
             }
         }
     }

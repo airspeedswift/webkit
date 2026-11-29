@@ -69,12 +69,11 @@ func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: J
         isArrowFunctionContext: traits.isArrowFunctionContext,
         derivedContextType: traits.derivedContextType
     )
-    // The root is out of the table for the call; the generator owns its arena until it hands it back.
+    // The root stays in its table cell for the call; the generator holds its arena until it swaps it back.
     return ParsedRootSwift.withRoot(handle) { root in
-        let taken = root
-        let scope = taken.scope
+        let scope = root.scope
         var generator = BytecodeGenerator(
-            arena: taken.arena,
+            arena: &root.arena,
             scopeNode: scope,
             codeBlock: codeBlock,
             codeType: traits.codeType,
@@ -83,7 +82,7 @@ func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: J
             in: &context
         )
         let outcome = generator.generate(in: &context)
-        root = ParsedRootSwift(arena: generator.takeArena(), scope: scope)
+        generator.returnArena(to: &root.arena)
         return outcome
     }
 }

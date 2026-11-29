@@ -706,8 +706,8 @@ struct CodeBlockTraits {
 // The generator's growable tables whose elements are plain values (no reference count, no C++ object), in one
 // value. A generator that owned its tables would allocate a buffer per table it touches (about twenty for a small function) and free each at its
 // end. The parse's root table keeps the last generator's scratch, emptied, for the next one: taking and giving it
-// back is one move each (ParsedRootSwift.takeGeneratorScratch and recycleGeneratorScratch), and nothing in it is
-// read before it is written, so a reused scratch generates what a new one does.
+// back is a swap in place each (ParsedRootSwift.takeGeneratorScratch and recycleGeneratorScratch), and nothing in it
+// is read before it is written, so a reused scratch generates what a new one does.
 struct GeneratorScratch: ~Copyable, Sendable {
     // The sink's labels: the generator swaps them in at its start and back at its end.
     var labels = LabelPool()
@@ -884,11 +884,11 @@ struct BytecodeGenerator: ~Copyable {
     var sink = GeneratorInstructionSink()
     // The tables of plain values, kept from one generator to the next (GeneratorScratch): the callee locals,
     // parameters and constant pool registers, the label scopes, the constant maps. It holds the sink's labels only
-    // before init swaps them in and after takeArena swaps them back.
-    var scratch: GeneratorScratch
+    // before init swaps them in and after returnArena swaps them back.
+    var scratch = GeneratorScratch()
 
-    // The parse's nodes, moved in by the generate entry and handed back by `takeArena()`.
-    var arena: ASTArena
+    // The parse's nodes, swapped in from the root by init and back by `returnArena(to:)`.
+    var arena = ASTArena()
     let scopeNode: ScopeNode
     let codeBlock: CodeBlockTraits
     let codeType: JSC.CodeType
@@ -979,7 +979,7 @@ struct BytecodeGenerator: ~Copyable {
     var lastDebugHook = (position: JSC.JSTextPosition(), type: JSC.DidExecuteProgram)
 
     init(
-        arena: consuming ASTArena,
+        arena: inout ASTArena,
         scopeNode: ScopeNode,
         codeBlock: CodeBlockTraits,
         codeType: JSC.CodeType,
@@ -987,8 +987,6 @@ struct BytecodeGenerator: ~Copyable {
         generatorOrAsyncWrapperFunctionParameterNames: [JSC.Identifier]?,
         in context: inout GeneratorContext
     ) {
-        self.arena = arena
-        scratch = ParsedRootSwift.takeGeneratorScratch()
         self.scopeNode = scopeNode
         self.codeBlock = codeBlock
         self.codeType = codeType
@@ -1038,6 +1036,8 @@ struct BytecodeGenerator: ~Copyable {
         // Every function uses these from its first statements: start them with room instead of growing them from
         // empty (capacity 1, 2, 4, 8, a reallocation and a copy each). The callee-save space alone takes the first
         // locals. A reused scratch has the room already; its labels go to the sink first.
+        swap(&self.arena, &arena)
+        ParsedRootSwift.takeGeneratorScratch(into: &scratch)
         swap(&sink.labels, &scratch.labels)
         scratch.registers.reserveCapacity(locals: 32, constants: 16)
         sink.labels.reserveCapacity(labels: 16, jumps: 16)
@@ -1052,11 +1052,12 @@ struct BytecodeGenerator: ~Copyable {
         }
     }
 
-    // The parse's nodes; the scratch goes back to the root table for the next generator.
-    consuming func takeArena() -> ASTArena {
+    // The parse's nodes go back to the root's `arena` (an empty one comes in), and the scratch to the root table for
+    // the next generator.
+    mutating func returnArena(to arena: inout ASTArena) {
         swap(&sink.labels, &scratch.labels)
-        ParsedRootSwift.recycleGeneratorScratch(scratch)
-        return arena
+        ParsedRootSwift.recycleGeneratorScratch(&scratch)
+        swap(&self.arena, &arena)
     }
 
     // MARK: Code block and scope node traits
