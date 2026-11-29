@@ -25,7 +25,7 @@
 
 internal import JSCSwiftBoundary
 
-// NodesCodegen.cpp's destructuring: DestructuringAssignmentNode, the array and object patterns, BindingNode,
+// Destructuring: DestructuringAssignmentNode, the array and object patterns, BindingNode,
 // AssignmentElementNode and RestParameterNode. The patterns' virtual members are switches over the pattern kind.
 
 extension BytecodeGenerator {

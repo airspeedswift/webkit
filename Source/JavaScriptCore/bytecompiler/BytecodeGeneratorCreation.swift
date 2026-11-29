@@ -28,6 +28,8 @@
 
 internal import JSCSwiftBoundary
 
+// Object creation: arrays, functions, private brands, defined properties and template objects.
+
 // MARK: Arrays with elements
 
 extension BytecodeGenerator {

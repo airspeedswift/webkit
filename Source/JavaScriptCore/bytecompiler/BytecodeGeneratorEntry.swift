@@ -30,9 +30,12 @@ internal import JSCSwiftBoundary
 
 // MARK: The generate entries
 
-// The generate entry BytecodeGeneratorContext.cpp's generate*Bytecode call, with the state on their stack under
-// DeferGC; they map the outcome to a ParserError. The generator is constructed over the root, then generate(); the root
-// kind is the scope node's, and the init dispatches on it.
+// The entry the C++ context's generate functions call, with the generator's inputs held on the caller's stack under
+// DeferGC; the caller maps the outcome to a ParserError. The generator is constructed over the root, then generate();
+// the root kind is the scope node's, and the init dispatches on it.
+//
+// FIXME: Take the parsed root itself rather than a handle into the root table once a ~Copyable struct can be exposed
+// to C++ (rdar://126558127).
 @_expose(Cxx)
 func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: JSC.ParsedRootHandle) -> JSC.JSGenOutcome {
     let traits = context.codeBlockTraits()

@@ -340,7 +340,7 @@ extension ASTBuilder {
         .expression(arena.make(ExpressionNode(location, kind)))
     }
 
-    // The positions a node that can throw reports; every position is set (the C++ asserted it for statements).
+    // The positions a node that can throw reports. Every position is set; asserted in Debug.
     static func exceptionData(
         divot: JSC.JSTextPosition,
         divotStart: JSC.JSTextPosition,

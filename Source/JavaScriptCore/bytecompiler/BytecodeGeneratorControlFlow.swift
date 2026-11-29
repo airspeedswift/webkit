@@ -1875,7 +1875,7 @@ extension BytecodeGenerator {
 // MARK: Generators and async functions
 
 extension BytecodeGenerator {
-    // JSAsyncGenerator::reasonShift; BytecodeGeneratorContext.cpp checks the value.
+    // JSAsyncGenerator::reasonShift; the C++ context static_asserts that the two are equal.
     private static let reasonShift: Int32 = 2
 
     mutating func emitYieldPoint(_ argument: RegisterID, _ reason: JSC.JSGenAsyncGeneratorSuspendReason, in context: inout GeneratorContext)

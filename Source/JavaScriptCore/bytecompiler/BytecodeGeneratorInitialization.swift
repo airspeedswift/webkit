@@ -28,7 +28,7 @@
 
 internal import JSCSwiftBoundary
 
-// MARK: Constructors and parameters (BytecodeGenerator.cpp)
+// MARK: Constructors and parameters
 
 extension BytecodeGenerator {
     mutating func initializeProgram(in context: inout GeneratorContext) {
