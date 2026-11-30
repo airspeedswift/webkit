@@ -32,7 +32,6 @@
 #include "GPUProcess.h"
 #include "Logging.h"
 #include "RemoteGraphicsContextMessages.h"
-#include "RemoteResourceCache.h"
 #include "RemoteSnapshotRecorderMessages.h"
 
 #define MESSAGE_CHECK(assertion) MESSAGE_CHECK_BASE(assertion, m_renderingBackend->streamConnection());
@@ -166,7 +165,7 @@ void RemoteSnapshotRecorder::drawPDFPage(RenderingResourceIdentifier documentIde
 
     std::optional<DisplayList::SourceNativeImage> fallbackImage;
     if (fallbackImageIdentifier) {
-        RefPtr image = resourceCache().cachedNativeImage(*fallbackImageIdentifier);
+        RefPtr image = cachedNativeImage(*fallbackImageIdentifier);
         MESSAGE_CHECK(image);
         fallbackImage = DisplayList::SourceNativeImage { Ref<const NativeImage> { image.releaseNonNull() } };
     }

@@ -180,6 +180,9 @@ def is_hand_written(cpp_type):
 # conditions in their order, which a Swift form numbering them in .serialization.in order couldn't number as C++ does.
 CXX_ENUM_TYPES = {
     'WebCore::StyleAppearance': 'WebCore.StyleAppearance',
+    # The network process's third-party cookie blocking mode, whose AllExceptPartitioned is declared only where
+    # ENABLE(OPT_IN_PARTITIONED_COOKIES) (Cocoa), in the middle of the values.
+    'WebCore::ThirdPartyCookieBlockingMode': 'WebCore.ThirdPartyCookieBlockingMode',
     # The filter model's enums, which WebCore's Swift filter engine takes.
     'WebCore::BlendMode': 'WebCore.BlendMode',
     'WebCore::ChannelSelectorType': 'WebCore.ChannelSelectorType',

@@ -1029,7 +1029,8 @@ void NetworkProcess::updatePrevalentDomainsToBlockCookiesFor(PAL::SessionID sess
 
 WebResourceLoadStatisticsStore* NetworkProcess::resourceLoadStatisticsForSwift(PAL::SessionID sessionID, bool assertsOnMissingSession)
 {
-    CheckedPtr session = networkSession(sessionID);
+    // A raw pointer: resourceLoadStatistics() is LIFETIME_BOUND (1ff0ae5668a8), and a CheckedPtr local would be the owner it is bound to.
+    NetworkSession* session = networkSession(sessionID);
     ASSERT_UNUSED(assertsOnMissingSession, session || !assertsOnMissingSession);
     return session ? session->resourceLoadStatistics() : nullptr;
 }

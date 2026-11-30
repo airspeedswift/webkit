@@ -39,8 +39,9 @@
 // Set-up and tear-down inside a pass (making the directory, filling a store a read workload reads, deleting the
 // files) is measured and left out of the time.
 //
-// The server and its stores run on a WTF::Thread: IDBServer's constructor and destructor assert they are not on the
-// main thread. The server completes every quota check synchronously (its space requester returns a bool), so the
+// The server and its stores run on a WTF::WorkQueue, which the server is given (upstream 924b3a524929: IDBServer's
+// constructor, destructor and operations assert they run on that queue).
+// The server completes every quota check synchronously (its space requester returns a bool), so the
 // tests deny a request at the points they choose and grant the next one.
 
 #include "config.h"
@@ -90,10 +91,12 @@
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/MonotonicTime.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/Seconds.h>
 #include <wtf/Threading.h>
 #include <wtf/Vector.h>
 #include <wtf/WallTime.h>
+#include <wtf/WorkQueue.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/WTFString.h>
 
@@ -133,6 +136,24 @@ using Server = WebCore::IDBServer::IDBServer;
 namespace IDBServerBenchmark {
 
 using namespace IDBBenchmarkSupport;
+
+// The queue every server of the benchmark runs on, and its stores.
+static WorkQueue& serverQueue()
+{
+    static NeverDestroyed<Ref<WorkQueue>> queue = WorkQueue::create("com.apple.WebKit.IDBServerBench"_s);
+    return queue.get();
+}
+
+// Runs `function` on the server queue and waits for it. runOffMainThread() first, for its one-time SQLite
+// initialization, which must run on the main thread while the main thread is free to run it.
+template<typename Function>
+static void runOnServerQueue(Function&& function)
+{
+    runOffMainThread([] { });
+    serverQueue().dispatchSync([&function] {
+        function();
+    });
+}
 
 // Each workload's expected checksum. A mismatch fails the test and prints
 // "<Test>: checksum=<digest> (recorded <value>)".
@@ -762,7 +783,7 @@ World::World(StoreKind kind, Digest& digest, const String& directory)
     , m_digest(digest)
     , m_directory(directory)
 {
-    m_server = makeUnique<Server>(directory.isolatedCopy(), [this](const ClientOrigin&, uint64_t size) {
+    m_server = makeUnique<Server>(serverQueue(), directory.isolatedCopy(), [this](const ClientOrigin&, uint64_t size) {
         return requestSpace(size);
     });
 }
@@ -939,7 +960,7 @@ static void run(ASCIILiteral name, uint64_t recorded, const Pass& pass)
     Digest digest;
     Excluded excluded;
     auto before = footprint();
-    runOffMainThread([&] {
+    runOnServerQueue([&] {
         pass(digest, excluded);
     });
     auto checksum = digest.value();
@@ -949,7 +970,7 @@ static void run(ASCIILiteral name, uint64_t recorded, const Pass& pass)
     {
         Digest secondDigest;
         Excluded secondExcluded;
-        runOffMainThread([&] {
+        runOnServerQueue([&] {
             pass(secondDigest, secondExcluded);
         });
     }
@@ -967,7 +988,7 @@ static void run(ASCIILiteral name, uint64_t recorded, const Pass& pass)
     double totalBytes = 0;
     size_t passes = 0;
     size_t mismatches = 0;
-    runOffMainThread([&] {
+    runOnServerQueue([&] {
         do {
             Digest passDigest;
             Excluded passExcluded;

@@ -1660,7 +1660,9 @@ void NetworkConnectionToWebProcess::removeStorageAccessForFrame(FrameIdentifier 
 
 WebResourceLoadStatisticsStore* NetworkConnectionToWebProcess::resourceLoadStatisticsForSwift()
 {
-    CheckedPtr networkSession = this->networkSession();
+    // A raw pointer: resourceLoadStatistics() is LIFETIME_BOUND (1ff0ae5668a8), and a CheckedPtr local would be the owner it is bound to.
+    // The store belongs to the session, which this connection's session ID keeps alive for the call.
+    NetworkSession* networkSession = this->networkSession();
     return networkSession ? networkSession->resourceLoadStatistics() : nullptr;
 }
 
