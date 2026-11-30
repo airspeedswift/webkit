@@ -68,8 +68,8 @@ extension Span where Element == UInt8 {
 }
 
 // Where the emitters write. The bytes live in the sink's context, which every requirement takes `inout`: for the
-// generator, the C++ BytecodeGeneratorContext on the entry's stack, which Swift cannot store (by design, Swift has no
-// stored `inout`), so the generator passes it to each call beside its sink, which holds the Swift state (labels, the
+// generator, the C++ BytecodeGeneratorContext on the entry's stack, which lives for the call (a stored `inout` is not a
+// language feature), so the generator passes it to each call beside its sink, which holds the Swift state (labels, the
 // last instruction).
 protocol BytecodeInstructionSink: ~Copyable {
     // What a jump to a label not yet placed refers to the label by.
