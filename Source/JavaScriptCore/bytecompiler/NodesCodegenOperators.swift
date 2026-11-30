@@ -1503,6 +1503,96 @@ extension BytecodeGenerator {
         return (.indeterminate, branchExpression)
     }
 
+    // An operand known to be a uint32: an unsigned right shift, or a non-negative int32 constant.
+    private enum UInt32Operand { case uint32, constant }
+
+    private func uint32Operand(_ node: ExprID) -> UInt32Operand? {
+        if case .binaryOp(let operand) = arena[node].kind, operand.opcodeID == .urshift {
+            return .uint32
+        }
+        if case .number(let number) = arena[node].kind, number.isIntegerNode {
+            if let value = Int32(exactly: number.value), value >= 0, !(number.value == 0 && number.value.sign == .minus) {
+                return .constant
+            }
+        }
+        return nil
+    }
+
+    // Both operands are uint32 and one is a shift, so the comparison is an unsigned one.
+    private func isUInt32Comparison(_ binary: BinaryOpNode) -> Bool {
+        guard let leftResult = uint32Operand(binary.lhs), let rightResult = uint32Operand(binary.rhs) else {
+            return false
+        }
+        return leftResult == .uint32 || rightResult == .uint32
+    }
+
+    // A comparison of uint32 operands (rare), out of line so the common binary op stays small.
+    @inline(never)
+    private mutating func emitUInt32ComparisonBytecode(
+        _ binary: BinaryOpNode,
+        _ opcodeID: OpcodeID,
+        _ position: JSC.JSTextPosition,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
+        let left = binary.lhs
+        let right = binary.rhs
+        // A result type is the parser's, so it is read before the operands are emitted.
+        let leftType = arena[left].resultDescriptor
+        let rightType = arena[right].resultDescriptor
+        for operand in [left, right] where arena[operand].isBinaryOpNode {
+            arena.modify(operand) { node in
+                guard case .binaryOp(var operandBinary) = node.kind else { return }
+                assert(operandBinary.opcodeID == .urshift)
+                operandBinary.shouldToUnsignedResult = false
+                node.kind = .binaryOp(operandBinary)
+            }
+        }
+        var src1 = unwrap(
+            emitNodeForLeftHandSide(
+                left,
+                rightHasAssignments: binary.rightHasAssignments,
+                rightIsPure: isPure(right, in: &context),
+                in: &context
+            )
+        )
+        var src2 = unwrap(retain(emitNode(right, in: &context)))
+        defer {
+            scratch.registers.releaseUse(src1)
+            scratch.registers.releaseUse(src2)
+        }
+        emitExpressionInfo(divot: position, divotStart: position, divotEnd: position, in: &context)
+
+        // Since the both sides only accept Int32, replacing operands is not observable to users.
+        let resultOp: OpcodeID
+        let replaceOperands: Bool
+        switch opcodeID {
+        case .less:
+            (resultOp, replaceOperands) = (.below, false)
+        case .lesseq:
+            (resultOp, replaceOperands) = (.beloweq, false)
+        case .greater:
+            (resultOp, replaceOperands) = (.below, true)
+        case .greatereq:
+            (resultOp, replaceOperands) = (.beloweq, true)
+        default:
+            preconditionFailure("unreachable")
+        }
+        var operandTypes = JSC.OperandTypes(leftType, rightType)
+        if replaceOperands {
+            swap(&src1, &src2)
+            operandTypes = JSC.OperandTypes(rightType, leftType)
+        }
+        return emitBinaryOp(
+            resultOp,
+            dst: finalDestination(dst, src1, in: &context),
+            src1,
+            src2,
+            operandTypes,
+            in: &context
+        )
+    }
+
     // BinaryOpNode::emitBytecode
     mutating func emitBinaryOpBytecode(
         _ node: ExprID,
@@ -1526,79 +1616,10 @@ extension BytecodeGenerator {
         let opcodeID = binary.opcodeID
         let position = arena[node].position
 
-        if opcodeID == .less || opcodeID == .lesseq || opcodeID == .greater || opcodeID == .greatereq {
-            enum UInt32Result { case uint32, constant }
-            func isUInt32(_ node: ExprID) -> UInt32Result? {
-                if case .binaryOp(let operand) = arena[node].kind, operand.opcodeID == .urshift {
-                    return .uint32
-                }
-                if case .number(let number) = arena[node].kind, number.isIntegerNode {
-                    if let value = Int32(exactly: number.value), value >= 0, !(number.value == 0 && number.value.sign == .minus) {
-                        return .constant
-                    }
-                }
-                return nil
-            }
-            let leftResult = isUInt32(binary.lhs)
-            let rightResult = isUInt32(binary.rhs)
-            if let leftResult, let rightResult, leftResult == .uint32 || rightResult == .uint32 {
-                let left = binary.lhs
-                let right = binary.rhs
-                // A result type is the parser's, so it is read before the operands are emitted.
-                let leftType = arena[left].resultDescriptor
-                let rightType = arena[right].resultDescriptor
-                for operand in [left, right] where arena[operand].isBinaryOpNode {
-                    arena.modify(operand) { node in
-                        guard case .binaryOp(var operandBinary) = node.kind else { return }
-                        assert(operandBinary.opcodeID == .urshift)
-                        operandBinary.shouldToUnsignedResult = false
-                        node.kind = .binaryOp(operandBinary)
-                    }
-                }
-                var src1 = unwrap(
-                    emitNodeForLeftHandSide(
-                        left,
-                        rightHasAssignments: binary.rightHasAssignments,
-                        rightIsPure: isPure(right, in: &context),
-                        in: &context
-                    )
-                )
-                var src2 = unwrap(retain(emitNode(right, in: &context)))
-                defer {
-                    scratch.registers.releaseUse(src1)
-                    scratch.registers.releaseUse(src2)
-                }
-                emitExpressionInfo(divot: position, divotStart: position, divotEnd: position, in: &context)
-
-                // Since the both sides only accept Int32, replacing operands is not observable to users.
-                let resultOp: OpcodeID
-                let replaceOperands: Bool
-                switch opcodeID {
-                case .less:
-                    (resultOp, replaceOperands) = (.below, false)
-                case .lesseq:
-                    (resultOp, replaceOperands) = (.beloweq, false)
-                case .greater:
-                    (resultOp, replaceOperands) = (.below, true)
-                case .greatereq:
-                    (resultOp, replaceOperands) = (.beloweq, true)
-                default:
-                    preconditionFailure("unreachable")
-                }
-                var operandTypes = JSC.OperandTypes(leftType, rightType)
-                if replaceOperands {
-                    swap(&src1, &src2)
-                    operandTypes = JSC.OperandTypes(rightType, leftType)
-                }
-                return emitBinaryOp(
-                    resultOp,
-                    dst: finalDestination(dst, src1, in: &context),
-                    src1,
-                    src2,
-                    operandTypes,
-                    in: &context
-                )
-            }
+        if opcodeID == .less || opcodeID == .lesseq || opcodeID == .greater || opcodeID == .greatereq,
+            isUInt32Comparison(binary)
+        {
+            return emitUInt32ComparisonBytecode(binary, opcodeID, position, dst, in: &context)
         }
 
         if opcodeID == .add, let leftAdd = isStringAdd(binary.lhs) {
