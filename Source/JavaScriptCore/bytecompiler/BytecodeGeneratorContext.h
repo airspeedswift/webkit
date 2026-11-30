@@ -59,8 +59,8 @@ ParserError generateFunctionBytecode(VM&, ParsedRoot<FunctionNode>&, const Sourc
 
 class BytecodeGeneratorContext;
 
-// A JavaScript value the generator loads as a constant or folds. Only the context's members make one, so Swift cannot
-// write a cell-shaped bit pattern that a member would then dereference or store where the GC scans. Swift reads the
+// A JavaScript value the generator loads as a constant or folds. Only the context's members make one, so the Swift code
+// never writes a cell-shaped bit pattern that a member would then dereference or store where the GC scans. Swift reads the
 // bits (a map key) and copies a value it was given. A cell's bits are valid only under the generate entry's DeferGC and
 // on its VM, so the value is not Sendable: no shared state can keep one past the call.
 class __attribute__((swift_attr("~Sendable"))) JSGenValue {
@@ -214,7 +214,7 @@ public:
     // Writes the code block's instructions; false if they do not fit its limits.
     bool finalizeCodeBlock();
 
-    // The code block (G4 and what UnlinkedCodeBlockGenerator's members Swift cannot reach take).
+    // The code block (G4, and what the UnlinkedCodeBlockGenerator members take; that class stays out of the module).
     unsigned numCalleeLocals();
     void setNumCalleeLocals(unsigned);
     unsigned numVars();
