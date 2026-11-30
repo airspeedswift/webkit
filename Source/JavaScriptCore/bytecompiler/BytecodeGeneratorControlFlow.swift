@@ -1497,21 +1497,6 @@ extension BytecodeGenerator {
 // MARK: Iterators
 
 extension BytecodeGenerator {
-    // Reserve space for call frame.
-    private mutating func reserveCallFrame(in context: inout GeneratorContext) -> [RegisterID] {
-        (0..<callFrameHeaderSizeInRegisters)
-            .map { _ in
-                let register = newRetainedTemporary(in: &context)
-                return register
-            }
-    }
-
-    private mutating func releaseCallFrame(_ callFrame: [RegisterID]) {
-        for register in callFrame {
-            scratch.value.registers.releaseUse(register)
-        }
-    }
-
     mutating func emitIteratorOpen(
         _ iterator: RegisterID,
         nextOrIndex: RegisterID,

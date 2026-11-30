@@ -30,6 +30,23 @@ internal import JSCSwiftBoundary
 
 // MARK: Calls and constructs
 
+/// The registers of a call frame's header, which a call reserves before the frame of its arguments, held inline (as the
+/// C++ `Vector<RefPtr<RegisterID>, CallFrame::headerSizeInRegisters>` does), so that a call allocates no array for them.
+typealias ReservedCallFrame = InlineArray<5, RegisterID>
+
+extension BytecodeGenerator {
+    mutating func reserveCallFrame(in context: inout GeneratorContext) -> ReservedCallFrame {
+        assert(ReservedCallFrame.count == Int(callFrameHeaderSizeInRegisters))
+        return ReservedCallFrame { _ in newRetainedTemporary(in: &context) }
+    }
+
+    mutating func releaseCallFrame(_ callFrame: ReservedCallFrame) {
+        for index in callFrame.indices {
+            scratch.value.registers.releaseUse(callFrame[index])
+        }
+    }
+}
+
 extension BytecodeGenerator {
     // The varargs opcode of a call opcode.
     private static func varargsOpcode(for opcodeID: OpcodeID) -> OpcodeID {
@@ -410,18 +427,8 @@ extension BytecodeGenerator {
             }
         }
 
-        // Reserve space for call frame.
-        var callFrame: [RegisterID] = []
-        callFrame.reserveCapacity(Int(callFrameHeaderSizeInRegisters))
-        for _ in 0..<callFrameHeaderSizeInRegisters {
-            let register = newRetainedTemporary(in: &context)
-            callFrame.append(register)
-        }
-        defer {
-            for register in callFrame {
-                scratch.value.registers.releaseUse(register)
-            }
-        }
+        let callFrame = reserveCallFrame(in: &context)
+        defer { releaseCallFrame(callFrame) }
 
         if shouldEmitDebugHooks && debuggableCall == .yes {
             emitDebugHook(JSC.WillExecuteExpression, divotStart, in: &context)
@@ -867,18 +874,8 @@ extension BytecodeGenerator {
 
         move(arguments.thisRegister, unwrap(lazyThis), in: &context)
 
-        // Reserve space for call frame.
-        var callFrame: [RegisterID] = []
-        callFrame.reserveCapacity(Int(callFrameHeaderSizeInRegisters))
-        for _ in 0..<callFrameHeaderSizeInRegisters {
-            let register = newRetainedTemporary(in: &context)
-            callFrame.append(register)
-        }
-        defer {
-            for register in callFrame {
-                scratch.value.registers.releaseUse(register)
-            }
-        }
+        let callFrame = reserveCallFrame(in: &context)
+        defer { releaseCallFrame(callFrame) }
 
         emitExpressionInfo(divot: divot, divotStart: divotStart, divotEnd: divotEnd, in: &context)
 
