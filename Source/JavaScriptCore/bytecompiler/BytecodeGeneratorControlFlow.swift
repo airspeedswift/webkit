@@ -1207,7 +1207,7 @@ extension BytecodeGenerator {
         precondition(sink.labels.isBound(genericPath))
         precondition(!sink.labels.isForward(genericPath))
         let genericPathTarget = sink.labels.location(of: genericPath)
-        forInContextStack[forInContext].addHasOwnPropertyJump(branchOffset, genericPathTarget: genericPathTarget)
+        scratch.forInContextStack[forInContext].addHasOwnPropertyJump(branchOffset, genericPathTarget: genericPathTarget)
     }
 
     @discardableResult
@@ -1462,14 +1462,14 @@ extension BytecodeGenerator {
         for register in [local, propertyName, propertyOffset, enumerator, mode] {
             scratch.registers.retainUse(register)
         }
-        forInContextStack.append(
+        scratch.forInContextStack.append(
             ForInContext(
                 local: local,
                 propertyName: propertyName,
                 propertyOffset: propertyOffset,
                 enumerator: enumerator,
                 mode: mode,
-                baseVariable: base,
+                baseVariable: base?.identity,
                 bodyBytecodeStartOffset: bodyBytecodeStartOffset
             )
         )
@@ -1478,7 +1478,7 @@ extension BytecodeGenerator {
 
     mutating func popForInScope(local: RegisterID, in context: inout GeneratorContext) {
         let bodyBytecodeEndOffset = UInt32(instructionCount(in: &context))
-        guard let forInContext = forInContextStack.popLast() else { preconditionFailure("no for-in context") }
+        guard let forInContext = scratch.forInContextStack.popLast() else { preconditionFailure("no for-in context") }
         forInContext.finalize(&self, bodyBytecodeEndOffset: bodyBytecodeEndOffset, in: &context)
         for register in [
             forInContext.mode, forInContext.enumerator, forInContext.propertyOffset, forInContext.propertyName, forInContext.local,
@@ -1488,7 +1488,7 @@ extension BytecodeGenerator {
     }
 
     func findForInContext(_ property: RegisterID) -> Int? {
-        forInContextStack.lastIndex { $0.local == property }
+        scratch.forInContextStack.lastIndex { $0.local == property }
     }
 }
 
