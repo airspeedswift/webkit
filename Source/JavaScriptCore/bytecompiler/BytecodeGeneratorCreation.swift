@@ -286,12 +286,13 @@ extension BytecodeGenerator {
             let nameKey = key(.name, in: &context).rawValue
             // The cache is moved out for the walk, which reads the arena while the closure fills the cache.
             var keys = exchange(&scratch.value.identifierKeys, with: IdentifierKeyCache())
-            defer { scratch.value.identifierKeys = keys }
-            if arena.value.hasStaticProperty(
+            let hasStaticProperty = arena.value.hasStaticProperty(
                 classExprNode,
                 nameKey,
                 identifierKey: { keys.key(of: $0, in: &context).rawValue }
-            ) {
+            )
+            scratch.value.identifierKeys = keys
+            if hasStaticProperty {
                 return false
             }
         default:

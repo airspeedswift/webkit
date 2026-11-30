@@ -87,14 +87,15 @@ enum WellKnownKey: Int {
 // outlives the map that gave it. A parse identifier's handle names one entry of the parsed root's
 // identifier table, which the root keeps unchanged for the context's lifetime, so a handle's key does not change.
 // 0 means not asked yet: no well-known name is null, and a null parse identifier (key 0) is asked again each time.
-struct IdentifierKeyCache {
+struct IdentifierKeyCache: ~Copyable {
     private var wellKnown = InlineArray<12, UInt32>(repeating: 0)
-    private var parse: [UInt32] = []
+    // Owned alone (no copy-on-write check per lookup or append).
+    private var parse = UniqueArray<UInt32>()
 
     // Every key forgotten, for the next generator's context, which numbers the strings anew; the storage stays.
     mutating func removeAll() {
         wellKnown = InlineArray(repeating: 0)
-        parse.removeAll(keepingCapacity: true)
+        parse.removeAll()
     }
 
     var retainedBytes: Int { parse.capacity * MemoryLayout<UInt32>.stride }
@@ -116,7 +117,9 @@ struct IdentifierKeyCache {
                 return IdentifierKey(rawValue: UInt(key))
             }
         } else {
-            parse.append(contentsOf: repeatElement(0, count: index + 1 - parse.count))
+            while parse.count <= index {
+                parse.append(0)
+            }
         }
         let key = context.parseIdentifierKey(name)
         parse[index] = key
