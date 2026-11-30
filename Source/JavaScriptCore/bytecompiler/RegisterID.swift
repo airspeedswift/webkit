@@ -238,11 +238,34 @@ struct RegisterPool: ~Copyable {
         self[register].isTemporary
     }
 
+    // A local, the register a retain or release almost always names, is counted at the call site; any other kind
+    // goes through the out-of-line copy, so a call site is one test of the kind, one bounds check and the count.
+    @inline(always)
     mutating func retainUse(_ register: RegisterID) {
+        guard register.kind == .local else {
+            retainNonLocalUse(register)
+            return
+        }
+        locals[Int(register.slot)].refCount += 1
+    }
+
+    @inline(always)
+    mutating func releaseUse(_ register: RegisterID) {
+        guard register.kind == .local else {
+            releaseNonLocalUse(register)
+            return
+        }
+        locals[Int(register.slot)].refCount -= 1
+        assert(locals[Int(register.slot)].refCount >= 0)
+    }
+
+    @inline(never)
+    private mutating func retainNonLocalUse(_ register: RegisterID) {
         withEntry(register) { $0.refCount += 1 }
     }
 
-    mutating func releaseUse(_ register: RegisterID) {
+    @inline(never)
+    private mutating func releaseNonLocalUse(_ register: RegisterID) {
         withEntry(register) { entry in
             entry.refCount -= 1
             assert(entry.refCount >= 0)
