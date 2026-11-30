@@ -164,7 +164,7 @@
 #include "RemoteGraphicsContextGLProxy.h"
 #endif
 
-#if ENABLE(WEBGL) && ENABLE(GPU_PROCESS) && ENABLE(WEBGL_WEBGPU)
+#if ENABLE(WEBGL) && ENABLE(GPU_PROCESS_WEBGPU_SWIFT) && ENABLE(WEBGL_WEBGPU)
 #include "RemoteWebGPUInstanceProxy.h"
 #include <WebCore/GraphicsContextGLANGLEWebGPU.h>
 #endif
@@ -1315,7 +1315,7 @@ std::unique_ptr<WebCore::WorkerClient> WebChromeClient::createWorkerClient(Seria
 }
 
 #if ENABLE(WEBGL)
-#if ENABLE(GPU_PROCESS) && ENABLE(WEBGL_WEBGPU)
+#if ENABLE(GPU_PROCESS_WEBGPU_SWIFT) && ENABLE(WEBGL_WEBGPU)
 // A context that runs ANGLE in the Web Process on its WebGPU backend, over a WebGPU device of its own
 // in the GPU process.
 static RefPtr<GraphicsContextGL> createWebGPUGraphicsContextGL(const GraphicsContextGLAttributes& attributes, WebPage& page)
@@ -1355,7 +1355,7 @@ static RefPtr<GraphicsContextGL> createWebGPUGraphicsContextGL(const GraphicsCon
 
 RefPtr<GraphicsContextGL> WebChromeClient::createGraphicsContextGL(const GraphicsContextGLAttributes& attributes) const
 {
-#if ENABLE(GPU_PROCESS) && ENABLE(WEBGL_WEBGPU)
+#if ENABLE(GPU_PROCESS_WEBGPU_SWIFT) && ENABLE(WEBGL_WEBGPU)
     if (RefPtr page = m_page) {
         auto& settings = page->corePage()->settings();
         if (settings.webGLOnWebGPUEnabled() && settings.webGPUEnabled())
