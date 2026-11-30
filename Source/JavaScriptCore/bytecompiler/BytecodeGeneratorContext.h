@@ -523,9 +523,7 @@ static_assert(0 FOR_EACH_BYTECODE_ID(BYTECODE_GENERATOR_OPCODE_COUNT) == NUMBER_
 
 // The length of the whole instruction at the start of bytes, read as Instruction.h's opcodeID() and size() read one, or
 // 0 when bytes does not start with one: an opcode past the bytecodes, a wide prefix with no opcode after it or with a
-// prefix as its opcode, or operands past the end. The C++ readers of the stream (the def scan, the offset remap,
-// liveness, finalize and the LLInt after it) decode with Instruction.h, which trusts the opcode and the lengths, and
-// Swift can write any bytes, so each walk checks every instruction with this: a few compares per instruction.
+// prefix as its opcode, or operands past the end. Every walk of the stream checks each instruction with it.
 ALWAYS_INLINE size_t bytecodeGeneratorInstructionLength(std::span<const uint8_t> bytes NOESCAPE)
 {
     static_assert(maxJSOpcodeIDWidth == OpcodeSize::Narrow);
