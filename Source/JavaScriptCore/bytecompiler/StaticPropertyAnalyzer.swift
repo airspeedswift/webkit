@@ -75,7 +75,7 @@
 // Used for flow-insensitive static analysis of the number of properties assigned to an object.
 // We use this analysis with other runtime data to produce an optimization guess. This analysis
 // is understood to be lossy, and it's OK if it turns out to be wrong sometimes.
-struct StaticPropertyAnalyzer {
+struct StaticPropertyAnalyzer: ~Copyable {
     // Reference count indicates number of live registers that alias this object.
     private struct Analysis {
         let instructionOffset: Int
@@ -83,15 +83,16 @@ struct StaticPropertyAnalyzer {
         var refCount: Int32 = 0
     }
 
-    private var analyses: [Analysis] = []
+    // Both tables are owned alone (no copy-on-write check per access).
+    private var analyses = UniqueArray<Analysis>()
     // The analysis of each register, by `slot(of:)`, -1 for none; `mappedCount` of them are not -1.
-    private var analysisForRegister: [Int32] = []
+    private var analysisForRegister = UniqueArray<Int32>()
     private var mappedCount = 0
 
     // Empties the analyzer for the next generator, keeping its tables' storage (GeneratorScratch).
     mutating func removeAll() {
-        analyses.removeAll(keepingCapacity: true)
-        analysisForRegister.removeAll(keepingCapacity: true)
+        analyses.removeAll()
+        analysisForRegister.removeAll()
         mappedCount = 0
     }
 
@@ -122,7 +123,9 @@ struct StaticPropertyAnalyzer {
         analyses[analysis].refCount += 1
         let slot = Self.slot(of: register)
         if slot >= analysisForRegister.count {
-            analysisForRegister.append(contentsOf: repeatElement(-1, count: slot + 1 - analysisForRegister.count))
+            while analysisForRegister.count <= slot {
+                analysisForRegister.append(-1)
+            }
         }
         let previous = analysisForRegister[slot]
         analysisForRegister[slot] = Int32(analysis)
@@ -259,7 +262,7 @@ struct StaticPropertyAnalyzer {
     // Each analysis is recorded at most once, into its own instruction, so the order of the registers does not change
     // what is written.
     mutating func kill<Sink: BytecodeInstructionSink & ~Copyable>(sink: inout Sink, context: inout Sink.Context) {
-        for slot in analysisForRegister.indices where analysisForRegister[slot] >= 0 {
+        for slot in 0..<analysisForRegister.count where analysisForRegister[slot] >= 0 {
             let analysis = Int(analysisForRegister[slot])
             // The register's alias still counts while its analysis is killed.
             kill(analysis, extraReferences: 0, sink: &sink, context: &context)

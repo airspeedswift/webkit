@@ -132,7 +132,7 @@ struct LabelPool: ~Copyable {
     private var entries = UniqueArray<Entry>()
     private(set) var count = 0
     // The unresolved jumps of every label, emptied whenever no label is in use.
-    private var jumps: [Jump] = []
+    private var jumps = UniqueArray<Jump>()
 
     // Room the generator reserves at its start (labels and jumps of a function's first few statements).
     mutating func reserveCapacity(labels labelCapacity: Int, jumps jumpCapacity: Int) {
@@ -144,7 +144,7 @@ struct LabelPool: ~Copyable {
     mutating func removeAll() {
         entries.removeAll()
         count = 0
-        jumps.removeAll(keepingCapacity: true)
+        jumps.removeAll()
     }
 
     var retainedBytes: Int {
@@ -163,7 +163,7 @@ struct LabelPool: ~Copyable {
             count -= 1
         }
         if count == 0 {
-            jumps.removeAll(keepingCapacity: true)
+            jumps.removeAll()
         }
 
         // Allocate new label ID.
