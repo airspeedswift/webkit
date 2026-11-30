@@ -1723,7 +1723,7 @@ extension BytecodeGenerator {
             emitLabel(catchLabel, in: &context)
             let thrownValueRegister = newRetainedTemporary(in: &context)
             defer { scratch.registers.releaseUse(thrownValueRegister) }
-            let completionTypeRegister = finallyContext.flatMap { finallyContexts[$0.index].completionTypeRegister }
+            let completionTypeRegister = finallyContext.flatMap { scratch.finallyContexts[$0.index].completionTypeRegister }
             emitOutOfLineCatchHandler(
                 thrownValueRegister: thrownValueRegister,
                 completionTypeRegister: completionTypeRegister,
@@ -1770,7 +1770,7 @@ extension BytecodeGenerator {
             }
 
             if let finallyContext, let finallyLabel {
-                emitLoad(finallyContexts[finallyContext.index].completionTypeRegister, .normal, in: &context)
+                emitLoad(scratch.finallyContexts[finallyContext.index].completionTypeRegister, .normal, in: &context)
                 popTry(unwrap(finallyTryData), end: finallyLabel)
             }
 
@@ -1782,7 +1782,7 @@ extension BytecodeGenerator {
             popFinallyControlFlowScope()
 
             // Entry to the finally block for CompletionType::Throw to be generated later.
-            let completion = finallyContexts[finallyContext.index]
+            let completion = scratch.finallyContexts[finallyContext.index]
             emitOutOfLineFinallyHandler(
                 exceptionRegister: unwrap(completion.completionValueRegister),
                 completionTypeRegister: unwrap(completion.completionTypeRegister),
@@ -2148,7 +2148,7 @@ extension BytecodeGenerator {
         defer { sink.labels.releaseUse(finallyLabel) }
         let finallyContextID = newFinallyContext(finallyLabel: finallyLabel, in: &context)
         defer { releaseFinallyContext(finallyContextID) }
-        let finallyContext = finallyContexts[finallyContextID.index]
+        let finallyContext = scratch.finallyContexts[finallyContextID.index]
         let completionValueRegister = unwrap(finallyContext.completionValueRegister)
         let completionTypeRegister = unwrap(finallyContext.completionTypeRegister)
         pushFinallyControlFlowScope(finallyContextID)

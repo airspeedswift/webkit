@@ -189,7 +189,7 @@ extension BytecodeGenerator {
         //         doSomethingWith(x);
         //     }
         // }
-        for stackEntry in lexicalScopeStack.reversed() {
+        for stackEntry in scratch.lexicalScopeStack.reversed() {
             if stackEntry.isWithScope {
                 return Variable(property, key: propertyKey)
             }
@@ -270,8 +270,8 @@ extension BytecodeGenerator {
 
     mutating func needsTDZCheck(_ variable: Variable, in context: inout GeneratorContext) -> Bool {
         let identifierKey = variable.key
-        for index in tdzStack.indices.reversed() {
-            guard let level = tdzStack[index].map.level(of: identifierKey) else { continue }
+        for index in scratch.tdzStack.indices.reversed() {
+            guard let level = scratch.tdzStack[index].map.level(of: identifierKey) else { continue }
             return level != .notNeeded
         }
 
@@ -299,10 +299,10 @@ extension BytecodeGenerator {
 
     mutating func liftTDZCheckIfPossible(_ variable: Variable, in context: inout GeneratorContext) {
         let identifierKey = variable.key
-        for index in tdzStack.indices.reversed() {
-            guard let position = tdzStack[index].map.position(of: identifierKey) else { continue }
-            if tdzStack[index].map.entries[position].value.level == .optimize {
-                tdzStack[index].map.setLevel(.notNeeded, at: position)
+        for index in scratch.tdzStack.indices.reversed() {
+            guard let position = scratch.tdzStack[index].map.position(of: identifierKey) else { continue }
+            if scratch.tdzStack[index].map.entries[position].value.level == .optimize {
+                scratch.tdzStack[index].map.setLevel(.notNeeded, at: position)
             }
             break
         }
@@ -339,8 +339,8 @@ extension BytecodeGenerator {
         switch codeType {
         case JSC.FunctionCode:
             guard let varScopeIndex = varScopeLexicalScopeStackIndex else { preconditionFailure("no var scope") }
-            assert(varScopeIndex < lexicalScopeStack.count)
-            var varScope = lexicalScopeStack[varScopeIndex]
+            assert(varScopeIndex < scratch.lexicalScopeStack.count)
+            var varScope = scratch.lexicalScopeStack[varScopeIndex]
             assert(context.symbolTableScopeType(varScope.symbolTable) == .VarScope)
             var entry = context.symbolTableGet(varScope.symbolTable, functionName)
             if functionNameKey == key(.arguments, in: &context) && entry.isNull() {
@@ -350,7 +350,7 @@ extension BytecodeGenerator {
                 // e.g:
                 // function foo(x = arguments) { { function arguments() { } } }
                 precondition(varScopeIndex > 0)
-                varScope = lexicalScopeStack[varScopeIndex - 1]
+                varScope = scratch.lexicalScopeStack[varScopeIndex - 1]
                 entry = context.symbolTableGet(varScope.symbolTable, functionName)
             }
             precondition(!entry.isNull())
@@ -403,10 +403,10 @@ extension BytecodeGenerator {
         }
 
         if lexicalScopeIndex != Self.outermostLexicalScopeIndex {
-            assert(lexicalScopeIndex < Int32(lexicalScopeStack.count))
+            assert(lexicalScopeIndex < Int32(scratch.lexicalScopeStack.count))
             let endIndex = Int(lexicalScopeIndex) + 1
             for index in (0..<endIndex).reversed() {
-                if let scope = lexicalScopeStack[index].scope {
+                if let scope = scratch.lexicalScopeStack[index].scope {
                     move(scopeRegister, scope, in: &context)
                     return
                 }
@@ -454,7 +454,7 @@ extension BytecodeGenerator {
         )
         move(scopeRegister, newScope, in: &context)
 
-        lexicalScopeStack.append(
+        scratch.lexicalScopeStack.append(
             LexicalScopeStackEntry(symbolTable: JSC.JSGenSymbolTable(), scope: newScope, isWithScope: true, symbolTableConstantIndex: 0)
         )
         return newScope
@@ -463,7 +463,7 @@ extension BytecodeGenerator {
     mutating func emitPopWithScope(in context: inout GeneratorContext) {
         _ = emitGetParentScope(requiredScopeRegister, requiredScopeRegister, in: &context)
         popLocalControlFlowScope()
-        let stackEntry = lexicalScopeStack.removeLast()
+        let stackEntry = scratch.lexicalScopeStack.removeLast()
         guard let scope = stackEntry.scope else { preconditionFailure("a with scope has a register") }
         scratch.registers.releaseUse(scope)
         precondition(stackEntry.isWithScope)
@@ -539,7 +539,7 @@ extension BytecodeGenerator {
         // activation into the new activation because each iteration of a for loop
         // gets a new activation.
 
-        let stackEntry = lexicalScopeStack[lexicalScopeStack.count - 1]
+        let stackEntry = scratch.lexicalScopeStack[scratch.lexicalScopeStack.count - 1]
         let symbolTable = stackEntry.symbolTable
         guard let loopScope = stackEntry.scope else { preconditionFailure("a captured loop scope has a register") }
         let loopSymbolTableIndex = loopSymbolTable.virtualRegister.offset()
@@ -626,16 +626,16 @@ extension BytecodeGenerator {
     }
 
     mutating func preserveTDZStack(_ preserved: inout PreservedTDZStack) {
-        preserved.preservedTDZStack = tdzStack
+        preserved.preservedTDZStack = scratch.tdzStack
     }
 
     mutating func restoreTDZStack(_ preserved: PreservedTDZStack) {
-        tdzStack = preserved.preservedTDZStack
+        scratch.tdzStack = preserved.preservedTDZStack
     }
 
     // This should be called only with PrivateNames available.
     func getPrivateTraits(_ name: JSC.Identifier, in context: inout GeneratorContext) -> JSC.PrivateNameEntry {
-        for names in privateNamesStack.reversed() {
+        for names in scratch.privateNamesStack.reversed() {
             if let entry = Optional(fromCxx: context.privateNamesFind(names, name)) {
                 return entry
             }
@@ -648,13 +648,13 @@ extension BytecodeGenerator {
             return
         }
 
-        privateNamesStack.append(environment)
+        scratch.privateNamesStack.append(environment)
         invalidateLoadedPrivateNames()
     }
 
     mutating func popPrivateAccessNames() {
-        assert(!privateNamesStack.isEmpty)
-        privateNamesStack.removeLast()
+        assert(!scratch.privateNamesStack.isEmpty)
+        scratch.privateNamesStack.removeLast()
         invalidateLoadedPrivateNames()
     }
 
@@ -775,7 +775,7 @@ extension BytecodeGenerator {
         }
 
         let isWithScope = false
-        lexicalScopeStack.append(
+        scratch.lexicalScopeStack.append(
             LexicalScopeStackEntry(
                 symbolTable: symbolTable,
                 scope: newScope,
@@ -830,7 +830,7 @@ extension BytecodeGenerator {
             return
         }
 
-        let stackEntry = lexicalScopeStack[lexicalScopeStack.count - 1]
+        let stackEntry = scratch.lexicalScopeStack[scratch.lexicalScopeStack.count - 1]
         let symbolTable = stackEntry.symbolTable
         let scope = stackEntry.scope
         let temp = newRetainedTemporary(in: &context)
@@ -876,7 +876,7 @@ extension BytecodeGenerator {
             context.environmentMarkAllVariablesAsCaptured(environment.index)
         }
 
-        let stackEntry = lexicalScopeStack.removeLast()
+        let stackEntry = scratch.lexicalScopeStack.removeLast()
         let symbolTable = stackEntry.symbolTable
         var hasCapturedVariables = false
         for index in snapshotEnvironment(environment, in: &context) {
@@ -899,7 +899,7 @@ extension BytecodeGenerator {
             scratch.registers.releaseUse(scope)
         }
 
-        tdzStack.removeLast()
+        scratch.tdzStack.removeLast()
     }
 
     // Snapshots the environment for a walk by index, which reads context.snapshotName(i) and
@@ -1093,7 +1093,7 @@ extension BytecodeGenerator {
         // Should have only created one new "var" for the function name scope.
         assert(context.numVars() == numVars + 1)
         let shouldTreatAsLexicalVariable = ecmaMode.isStrict()
-        let last = lexicalScopeStack[lexicalScopeStack.count - 1]
+        let last = scratch.lexicalScopeStack[scratch.lexicalScopeStack.count - 1]
         let functionVar = variableForLocalEntry(
             property,
             key: key(of: property, in: &context),
@@ -1176,25 +1176,25 @@ extension BytecodeGenerator {
 
     mutating func getVariablesUnderTDZ(in context: inout GeneratorContext) -> JSC.JSGenTDZLink {
         var parent = cachedParentTDZ
-        if tdzStack.isEmpty {
+        if scratch.tdzStack.isEmpty {
             return parent
         }
 
-        if tdzStack[tdzStack.count - 1].link.index != 0 {
-            return tdzStack[tdzStack.count - 1].link
+        if scratch.tdzStack[scratch.tdzStack.count - 1].link.index != 0 {
+            return scratch.tdzStack[scratch.tdzStack.count - 1].link
         }
 
-        for index in tdzStack.indices {
-            if tdzStack[index].link.index == 0 {
+        for index in scratch.tdzStack.indices {
+            if scratch.tdzStack[index].link.index == 0 {
                 // A set: the order its names are added in does not reach the output.
-                for position in tdzStack[index].map.entries.indices
-                where tdzStack[index].map.entries[position].value.level != .notNeeded {
-                    let namePosition = Int(tdzStack[index].map.entries[position].value.namePosition)
-                    context.identifierListAppend(tdzStack[index].names[namePosition].identifier)
+                for position in scratch.tdzStack[index].map.entries.indices
+                where scratch.tdzStack[index].map.entries[position].value.level != .notNeeded {
+                    let namePosition = Int(scratch.tdzStack[index].map.entries[position].value.namePosition)
+                    context.identifierListAppend(scratch.tdzStack[index].names[namePosition].identifier)
                 }
-                tdzStack[index].link = context.takeIdentifierListAsTDZLink(parent)
+                scratch.tdzStack[index].link = context.takeIdentifierListAsTDZLink(parent)
             }
-            parent = tdzStack[index].link
+            parent = scratch.tdzStack[index].link
         }
 
         return parent
@@ -1205,7 +1205,7 @@ extension BytecodeGenerator {
         let result = context.createPrivateNames(JSC.JSGenPrivateNames())
         var excludedNames = Set<IdentifierKey>()
         var size = 0
-        for names in privateNamesStack.reversed() {
+        for names in scratch.privateNamesStack.reversed() {
             var identifiers: [JSC.Identifier] = []
             let count = context.privateNamesSnapshot(names)
             for index in 0..<count {
@@ -1247,7 +1247,7 @@ extension BytecodeGenerator {
             pushLocalControlFlowScope()
         }
         let isWithScope = false
-        lexicalScopeStack.append(
+        scratch.lexicalScopeStack.append(
             LexicalScopeStackEntry(
                 symbolTable: functionSymbolTable,
                 scope: lexicalEnvironmentRegister,
@@ -1255,7 +1255,7 @@ extension BytecodeGenerator {
                 symbolTableConstantIndex: symbolTableConstantIndex
             )
         )
-        varScopeLexicalScopeStackIndex = lexicalScopeStack.count - 1
+        varScopeLexicalScopeStackIndex = scratch.lexicalScopeStack.count - 1
     }
 
     mutating func initializeArrowFunctionContextScopeIfNeeded(
@@ -1317,7 +1317,7 @@ extension BytecodeGenerator {
         }
 
         if context.environmentSize(environment) > 0 {
-            let size = lexicalScopeStack.count
+            let size = scratch.lexicalScopeStack.count
             pushLexicalScopeInternal(
                 VariableEnvironmentHandle(index: environment),
                 .optimize,
@@ -1328,9 +1328,9 @@ extension BytecodeGenerator {
                 in: &context
             )
 
-            assert(lexicalScopeStack.count == size + 1)
+            assert(scratch.lexicalScopeStack.count == size + 1)
 
-            arrowFunctionContextLexicalEnvironmentRegister = lexicalScopeStack[lexicalScopeStack.count - 1].scope
+            arrowFunctionContextLexicalEnvironmentRegister = scratch.lexicalScopeStack[scratch.lexicalScopeStack.count - 1].scope
         }
     }
 
@@ -1369,6 +1369,6 @@ extension BytecodeGenerator {
             }
         }
 
-        tdzStack.append(TDZStackEntry(map: map, names: entries, link: JSC.JSGenTDZLink()))
+        scratch.tdzStack.append(TDZStackEntry(map: map, names: entries, link: JSC.JSGenTDZLink()))
     }
 }
