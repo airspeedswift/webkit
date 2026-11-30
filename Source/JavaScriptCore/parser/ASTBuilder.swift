@@ -154,10 +154,12 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
 
     var arena: ASTArena
     var scratch: Scratch
+    /// The slot `reserveParse` reserved, whose cell the arena came from and the root goes into.
+    let slot: UInt32
 
     /// The arena and the scratch, moved out when the parse ends: the parsed root takes the arena and the table's spares
     /// the scratch.
-    consuming func takeBuffers() -> ParseBuffers { ParseBuffers(arena: arena, scratch: scratch) }
+    consuming func takeBuffers() -> ParseBuffers { ParseBuffers(arena: arena, scratch: scratch, slot: slot) }
     private(set) var codeFeatures: JSC.CodeFeatures = 0
     private(set) var evalCount: Int32 = 0
 
@@ -166,11 +168,13 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     init(_ buffers: consuming ParseBuffers) {
         arena = buffers.arena
         scratch = buffers.scratch
+        slot = buffers.slot
     }
 
-    /// The end of a failed parse: the arena, the scratch and the parser's buffers go back to the table's spares.
+    /// The end of a failed parse: the arena goes back to its cell, and the scratch and the parser's buffers to the
+    /// table's spares.
     consuming func recycleBuffers(sparing parserBuffers: consuming ParserBuffers) {
-        ParsedRootSwift.recycle(arena, scratch, parserBuffers)
+        ParsedRootSwift.recycle(arena, scratch, parserBuffers, slot: slot)
     }
 }
 
