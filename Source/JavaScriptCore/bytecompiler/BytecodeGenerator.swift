@@ -1682,6 +1682,14 @@ struct BytecodeGenerator: ~Copyable {
         emitLoad(dst, GeneratorContext.encodedNumber(Int32(mode.rawValue)), in: &context)
     }
 
+    mutating func loadConstant(_ type: CompletionType, in context: inout GeneratorContext) -> RegisterID {
+        loadConstant(GeneratorContext.encodedNumber(type.rawValue), in: &context)
+    }
+
+    mutating func loadConstant(_ mode: JSC.JSGenGeneratorResumeMode, in context: inout GeneratorContext) -> RegisterID {
+        loadConstant(GeneratorContext.encodedNumber(Int32(mode.rawValue)), in: &context)
+    }
+
     mutating func emitDirectSetPrototypeOf(
         _ mode: InvalidPrototypeMode,
         base: RegisterID,
