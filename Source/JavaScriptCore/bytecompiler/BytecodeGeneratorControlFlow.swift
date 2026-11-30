@@ -149,7 +149,7 @@ extension BytecodeGenerator {
             .stricteq,
             dst: newTemporary(in: &context),
             finallyContext.completionTypeRegister,
-            unwrap(emitLoad(nil, type, in: &context)),
+            loadConstant(type, in: &context),
             in: &context
         )
         if jumpIfEqual {
@@ -243,7 +243,7 @@ extension BytecodeGenerator {
                         .beloweq,
                         dst: newTemporary(in: &context),
                         completionTypeRegister,
-                        unwrap(emitLoad(nil, CompletionType.throw, in: &context)),
+                        loadConstant(CompletionType.throw, in: &context),
                         in: &context
                     )
                     emitJumpIfTrue(isThrowOrNormal, isThrowOrNormalLabel, in: &context)
@@ -432,7 +432,7 @@ extension BytecodeGenerator {
 
     mutating func emitThrowStaticError(_ errorType: JSC.ErrorTypeWithExtension, message: JSC.Identifier, in context: inout GeneratorContext)
     {
-        let message = unwrap(emitLoad(nil, message, in: &context))
+        let message = loadConstant(message, in: &context)
         OpThrowStaticError.emit(into: &sink, context: &context, message: message.virtualRegister, errorType: errorType)
     }
 
@@ -1877,7 +1877,7 @@ extension BytecodeGenerator {
 
     mutating func emitGeneratorStateChange(_ state: Int32, in context: inout GeneratorContext) {
         // FIXME: It seems like this will create a lot of constants if there are many yield points. Maybe we should op_inc the old state. https://bugs.webkit.org/show_bug.cgi?id=222254
-        let completedState = unwrap(emitLoad(nil, GeneratorContext.encodedNumber(state), in: &context))
+        let completedState = loadConstant(GeneratorContext.encodedNumber(state), in: &context)
         guard let generator = generatorRegister else { preconditionFailure("a yield point is in a generator") }
         let field: JSC.JSGenInternalField = JSC.isModuleParseMode(parseMode) ? .ModuleRecordState : .GeneratorState
         emitPutInternalField(generator, index: context.internalFieldIndex(field), value: completedState, in: &context)
@@ -1888,7 +1888,7 @@ extension BytecodeGenerator {
             .stricteq,
             dst: newTemporary(in: &context),
             generatorResumeModeRegister,
-            unwrap(emitLoad(nil, mode, in: &context)),
+            loadConstant(mode, in: &context),
             in: &context
         )
         emitJumpIfTrue(isMode, target, in: &context)

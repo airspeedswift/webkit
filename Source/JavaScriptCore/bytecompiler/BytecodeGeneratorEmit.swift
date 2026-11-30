@@ -231,16 +231,28 @@ extension BytecodeGenerator {
         emitLoad(dst, GeneratorContext.encodedBoolean(value), in: &context)
     }
 
+    // The constant's own register in the pool, added on first use: a load with no destination.
+    mutating func loadConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID {
+        let key = key(of: identifier, in: &context)
+        if let existing = scratch.stringMap[key] {
+            return existing
+        }
+        let constant = addConstantValue(context.makeOwnedString(identifier), in: &context)
+        scratch.stringMap.set(constant, for: key)
+        return constant
+    }
+
+    mutating func loadConstant(
+        _ value: JSC.JSGenValue,
+        _ representation: JSC.SourceCodeRepresentation = .Other,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        addConstantValue(value, representation, in: &context)
+    }
+
     @discardableResult
     mutating func emitLoad(_ dst: RegisterID?, _ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID? {
-        let key = key(of: identifier, in: &context)
-        let constant: RegisterID
-        if let existing = scratch.stringMap[key] {
-            constant = existing
-        } else {
-            constant = addConstantValue(context.makeOwnedString(identifier), in: &context)
-            scratch.stringMap.set(constant, for: key)
-        }
+        let constant = loadConstant(identifier, in: &context)
         if let dst {
             return move(dst, constant, in: &context)
         }
@@ -254,7 +266,7 @@ extension BytecodeGenerator {
         _ representation: JSC.SourceCodeRepresentation = .Other,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        let constant = addConstantValue(value, representation, in: &context)
+        let constant = loadConstant(value, representation, in: &context)
         if let dst {
             return move(dst, constant, in: &context)
         }
@@ -1168,7 +1180,7 @@ extension BytecodeGenerator {
 
         emitExpressionInfo(divot: position, divotStart: position, divotEnd: position, in: &context)
 
-        let data = data ?? unwrap(emitLoad(nil, GeneratorContext.encodedUndefined(), in: &context))
+        let data = data ?? loadConstant(GeneratorContext.encodedUndefined(), in: &context)
         OpDebug.emit(into: &sink, context: &context, debugHookType: type, data: data.virtualRegister)
     }
 

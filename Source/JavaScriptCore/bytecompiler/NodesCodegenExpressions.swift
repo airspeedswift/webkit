@@ -1007,7 +1007,7 @@ extension BytecodeGenerator {
         }
 
         if array.elements == nil {
-            let elision = unwrap(emitLoad(nil, GeneratorContext.encodedNumber(array.elision), in: &context))
+            let elision = loadConstant(GeneratorContext.encodedNumber(array.elision), in: &context)
             return emitNewArrayWithSize(finalDestination(dst, in: &context), length: elision, in: &context)
         }
 
@@ -1056,7 +1056,7 @@ extension BytecodeGenerator {
         while let element = n {
             let elision = arena[element].elision
             if elision != 0 {
-                let elisionRegister = unwrap(emitLoad(nil, GeneratorContext.encodedNumber(elision), in: &context))
+                let elisionRegister = loadConstant(GeneratorContext.encodedNumber(elision), in: &context)
                 emitBinaryOp(OpAdd.opcodeID, dst: index, index, elisionRegister, int32Operands, in: &context)
             }
             let value = arena[element].value
@@ -1073,7 +1073,7 @@ extension BytecodeGenerator {
         }
 
         if array.elision != 0 {
-            let elisionRegister = unwrap(emitLoad(nil, GeneratorContext.encodedNumber(array.elision), in: &context))
+            let elisionRegister = loadConstant(GeneratorContext.encodedNumber(array.elision), in: &context)
             emitBinaryOp(OpAdd.opcodeID, dst: index, index, elisionRegister, int32Operands, in: &context)
             emitPutById(arrayRegister, property: context.commonIdentifier(.Length), value: index, in: &context)
         }
@@ -1876,7 +1876,7 @@ extension BytecodeGenerator {
                 )
                 var directEvalArguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
                 move(directEvalArguments.thisRegister, callArguments.thisRegister, in: &context)
-                let zero = unwrap(emitLoad(nil, GeneratorContext.encodedNumber(Int32(0)), in: &context))
+                let zero = loadConstant(GeneratorContext.encodedNumber(Int32(0)), in: &context)
                 _ = emitGetByVal(
                     directEvalArguments.argumentRegister(0),
                     base: unwrap(spreadRegister),
@@ -2487,7 +2487,7 @@ extension BytecodeGenerator {
                     divotEnd: spread.exceptionData.divotEnd,
                     in: &context
                 )
-                let zero = unwrap(emitLoad(nil, GeneratorContext.encodedNumber(Int32(0)), in: &context))
+                let zero = loadConstant(GeneratorContext.encodedNumber(Int32(0)), in: &context)
                 let thisRegister = emitGetByVal(newTemporary(in: &context), base: argumentsRegister, property: zero, in: &context)
                 scratch.registers.retainUse(thisRegister)
                 defer { scratch.registers.releaseUse(thisRegister) }

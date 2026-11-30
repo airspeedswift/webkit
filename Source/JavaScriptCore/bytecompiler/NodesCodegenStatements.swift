@@ -2000,7 +2000,7 @@ extension BytecodeGenerator {
             let generatorBodyLabel = newLabel()
             defer { sink.labels.releaseUse(generatorBodyLabel) }
             do {
-                let normalMode = unwrap(emitLoad(nil, JSC.JSGenGeneratorResumeMode.NormalMode, in: &context))
+                let normalMode = loadConstant(JSC.JSGenGeneratorResumeMode.NormalMode, in: &context)
                 emitJumpIfTrue(
                     emitEqualityOp(
                         .stricteq,
@@ -2015,7 +2015,7 @@ extension BytecodeGenerator {
 
                 let throwLabel = newLabel()
                 defer { sink.labels.releaseUse(throwLabel) }
-                let throwMode = unwrap(emitLoad(nil, JSC.JSGenGeneratorResumeMode.ThrowMode, in: &context))
+                let throwMode = loadConstant(JSC.JSGenGeneratorResumeMode.ThrowMode, in: &context)
                 emitJumpIfTrue(
                     emitEqualityOp(
                         .stricteq,
@@ -2713,7 +2713,7 @@ extension BytecodeGenerator {
             emitPutHomeObject(constructor, prototype, in: &context)
         }
 
-        let constructorNameRegister = unwrap(emitLoad(nil, context.commonIdentifier(.Constructor), in: &context))
+        let constructorNameRegister = loadConstant(context.commonIdentifier(.Constructor), in: &context)
         scratch.registers.retainUse(constructorNameRegister)
         defer { scratch.registers.releaseUse(constructorNameRegister) }
         emitCallDefineProperty(
@@ -2728,7 +2728,7 @@ extension BytecodeGenerator {
             in: &context
         )
 
-        let prototypeNameRegister = unwrap(emitLoad(nil, context.commonIdentifier(.Prototype), in: &context))
+        let prototypeNameRegister = loadConstant(context.commonIdentifier(.Prototype), in: &context)
         scratch.registers.retainUse(prototypeNameRegister)
         defer { scratch.registers.releaseUse(prototypeNameRegister) }
         emitCallDefineProperty(
