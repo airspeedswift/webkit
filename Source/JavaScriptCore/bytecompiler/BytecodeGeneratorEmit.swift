@@ -165,14 +165,15 @@ extension BytecodeGenerator {
     @discardableResult
     mutating func moveLinkTimeConstant(_ dst: RegisterID?, _ type: JSC.LinkTimeConstant, in context: inout GeneratorContext) -> RegisterID {
         let constant: RegisterID
-        if let existing = linkTimeConstantRegisters[Int32(type.rawValue)] {
+        let key = LinkTimeConstantKey(rawValue: Int32(type.rawValue))
+        if let existing = scratch.linkTimeConstantRegisters[key] {
             constant = existing
         } else {
             let index = addConstantIndex(in: &context)
             let added = context.addLinkTimeConstant(type)
             assert(added == index)
             constant = constantRegister(index)
-            linkTimeConstantRegisters[Int32(type.rawValue)] = constant
+            scratch.linkTimeConstantRegisters.append(key, constant)
         }
         guard let dst else {
             return constant
@@ -206,12 +207,12 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> JSC.JSGenValue {
         let key = BigIntKey(identifier: key(of: identifier, in: &context), radix: radix, sign: sign)
-        if let bigInt = bigIntMap[key] {
-            return bigInt
+        if let constant = scratch.bigIntMap[key] {
+            return context.constantValue(constant.virtualRegister)
         }
         let bigInt = context.makeBigInt(identifier, radix, sign)
-        _ = addConstantValue(bigInt, in: &context)
-        bigIntMap[key] = bigInt
+        let constant = addConstantValue(bigInt, in: &context)
+        scratch.bigIntMap.append(key, constant)
         return bigInt
     }
 

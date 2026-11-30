@@ -2620,14 +2620,16 @@ extension BytecodeGenerator {
         }
 
         let canUseFastHasOwnProperty: Bool
-        if let forInContext, let baseVariable = forInContextStack[forInContext].baseVariable {
+        if let forInContext, let baseVariable = scratch.forInContextStack[forInContext].baseVariable {
             if case .resolve(let baseResolve) = arena[call.base].kind {
-                canUseFastHasOwnProperty = variable(identifier(baseResolve.identifier, in: &context), in: &context)
-                    .isEqual(to: baseVariable)
+                canUseFastHasOwnProperty =
+                    variable(identifier(baseResolve.identifier, in: &context), in: &context)
+                    .identity == baseVariable
             } else if arena[call.base].isThisNode {
                 // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
-                canUseFastHasOwnProperty = variable(context.commonIdentifier(.ThisPrivateName), .local, in: &context)
-                    .isEqual(to: baseVariable)
+                canUseFastHasOwnProperty =
+                    variable(context.commonIdentifier(.ThisPrivateName), .local, in: &context)
+                    .identity == baseVariable
             } else {
                 canUseFastHasOwnProperty = false
             }
@@ -2644,15 +2646,15 @@ extension BytecodeGenerator {
             defer { sink.labels.releaseUse(end) }
 
             let branchInsnOffset = emitWideJumpIfNotFunctionHasOwnProperty(function, realCall, in: &context)
-            let mode = forInContextStack[forInContext].mode
+            let mode = scratch.forInContextStack[forInContext].mode
             let propertyName = unwrap(emitNode(argument, in: &context))
             _ = emitEnumeratorHasOwnProperty(
                 returnValue,
                 base: base,
                 mode: mode,
                 propertyName: propertyName,
-                index: forInContextStack[forInContext].propertyOffset,
-                enumerator: forInContextStack[forInContext].enumerator,
+                index: scratch.forInContextStack[forInContext].propertyOffset,
+                enumerator: scratch.forInContextStack[forInContext].enumerator,
                 in: &context
             )
             emitJump(end, in: &context)

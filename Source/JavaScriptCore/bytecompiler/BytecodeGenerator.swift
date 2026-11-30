@@ -382,14 +382,32 @@ struct Variable {
 
     mutating func setIsReadOnly() { attributes |= JSC.PropertyAttribute.ReadOnly.rawValue }
 
-    // Variable's defaulted operator==, member by member: the identifiers by their uniqued strings (`key`), the offsets
-    // by kind and raw offset (an invalid offset's is always UINT_MAX, and rawOffset asserts a valid one), the locals by
-    // register.
-    func isEqual(to other: Variable) -> Bool {
-        key == other.key && offset.kind() == other.offset.kind()
-            && (offset.kind() == JSC.VarKind.Invalid || offset.rawOffset() == other.offset.rawOffset())
-            && local == other.local && attributes == other.attributes && kind == other.kind
-            && tableConstantIndex == other.tableConstantIndex && isLexicallyScoped == other.isLexicallyScoped
+    // Variable's defaulted operator==, member by member, as numbers a for-in context keeps in the scratch: the
+    // identifiers by their uniqued strings (`key`), the offsets by kind and raw offset (an invalid offset's is always
+    // UINT_MAX, and rawOffset asserts a valid one), the locals by register.
+    struct Identity: Equatable, Sendable {
+        let key: IdentifierKey
+        let offsetKind: UInt8
+        // UInt32.max for an invalid offset, which has no raw offset.
+        let rawOffset: UInt32
+        let local: RegisterID?
+        let attributes: UInt32
+        let kind: Kind
+        let tableConstantIndex: Int32
+        let isLexicallyScoped: Bool
+    }
+
+    var identity: Identity {
+        Identity(
+            key: key,
+            offsetKind: offset.kind().rawValue,
+            rawOffset: offset.kind() == JSC.VarKind.Invalid ? UInt32.max : UInt32(offset.rawOffset()),
+            local: local,
+            attributes: attributes,
+            kind: kind,
+            tableConstantIndex: tableConstantIndex,
+            isLexicallyScoped: isLexicallyScoped
+        )
     }
 }
 
@@ -496,7 +514,7 @@ struct ForInContext {
     let propertyOffset: RegisterID
     let enumerator: RegisterID
     let mode: RegisterID
-    let baseVariable: Variable?
+    let baseVariable: Variable.Identity?
     private(set) var isValid = true
     let bodyBytecodeStartOffset: UInt32
     private(set) var inInsts: [InInst] = []
@@ -510,7 +528,7 @@ struct ForInContext {
         propertyOffset: RegisterID,
         enumerator: RegisterID,
         mode: RegisterID,
-        baseVariable: Variable?,
+        baseVariable: Variable.Identity?,
         bodyBytecodeStartOffset: UInt32
     ) {
         self.local = local
@@ -736,7 +754,14 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var switchContextStack: [SwitchInfo] = []
     var tryContextStack: [TryContext] = []
     var usingScopeStack: [UsingScope] = []
+    // FIXME: Restore overflow checking with UnsafeVectorOverflow once SegmentVector supports it.
+    // https://bugs.webkit.org/show_bug.cgi?id=165980
+    var forInContextStack: [ForInContext] = []
     var tryData: [TryData] = []
+    // A big integer's constant register, not its value (as stringMap).
+    var bigIntMap = GeneratorMap<BytecodeGenerator.BigIntKey, RegisterID>()
+    // By JSC.LinkTimeConstant's raw value; a function uses a few, so the map scans.
+    var linkTimeConstantRegisters = GeneratorMap<BytecodeGenerator.LinkTimeConstantKey, RegisterID>()
     // By StaticErrorMessage; empty until the generator's first static error.
     var staticErrorMessageIdentifiers: [JSC.Identifier?] = []
     var exceptionHandlersToEmit: [BytecodeGenerator.CatchEntry] = []
@@ -755,6 +780,8 @@ struct GeneratorScratch: ~Copyable, Sendable {
         identifierMap.removeAll()
         jsValueMap.removeAll()
         stringMap.removeAll()
+        bigIntMap.removeAll()
+        linkTimeConstantRegisters.removeAll()
         identifierKeys.removeAll()
         // An array a generator left empty needs no uniqueness check: most generators use few of them.
         GeneratorScratch.empty(&controlFlowScopeStack)
@@ -770,6 +797,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
         GeneratorScratch.empty(&switchContextStack)
         GeneratorScratch.empty(&tryContextStack)
         GeneratorScratch.empty(&usingScopeStack)
+        GeneratorScratch.empty(&forInContextStack)
         GeneratorScratch.empty(&tryData)
         GeneratorScratch.empty(&staticErrorMessageIdentifiers)
         GeneratorScratch.empty(&exceptionHandlersToEmit)
@@ -891,10 +919,18 @@ struct BytecodeGenerator: ~Copyable {
         let completionTypeRegister: JSC.VirtualRegister
     }
 
-    struct BigIntKey: Hashable {
+    struct BigIntKey: Hashable, GeneratorMapKey {
         let identifier: IdentifierKey
         let radix: UInt8
         let sign: Bool
+
+        var hashBits: UInt64 { UInt64(identifier.rawValue) ^ ((UInt64(radix) << 1 | (sign ? 1 : 0)) &* 0xFF51_AFD7_ED55_8CCD) }
+    }
+
+    struct LinkTimeConstantKey: Hashable, GeneratorMapKey {
+        let rawValue: Int32
+
+        var hashBits: UInt64 { UInt64(UInt32(bitPattern: rawValue)) }
     }
 
     struct ConstantKey: Hashable, GeneratorMapKey {
@@ -946,7 +982,6 @@ struct BytecodeGenerator: ~Copyable {
     var generatorRegister: RegisterID?
     var emptyValueRegister: RegisterID?
     var newTargetRegister: RegisterID?
-    var linkTimeConstantRegisters: [Int32: RegisterID] = [:]
     var arrowFunctionContextLexicalEnvironmentRegister: RegisterID?
     var promiseRegister: RegisterID?
 
@@ -956,10 +991,6 @@ struct BytecodeGenerator: ~Copyable {
     var localScopeDepthValue: UInt32 = 0
     var localScopeCount: UInt32 = 0
 
-    // FIXME: Restore overflow checking with UnsafeVectorOverflow once SegmentVector supports it.
-    // https://bugs.webkit.org/show_bug.cgi?id=165980
-    // Not in the scratch: a context's base variable holds an identifier, which is not Sendable.
-    var forInContextStack: [ForInContext] = []
     var yieldPoints: UInt32 = 0
     var needsGeneratorification = false
 
@@ -978,7 +1009,6 @@ struct BytecodeGenerator: ~Copyable {
     // Constant pool (the maps and the identifier keys are the scratch's)
     // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
     var lastIdentifierConstant: (key: IdentifierKey, index: UInt32)?
-    var bigIntMap: [BigIntKey: JSC.JSGenValue] = [:]
 
     var defaultAllowCallIgnoreResultOptimization = false
     var usesExceptions = false
