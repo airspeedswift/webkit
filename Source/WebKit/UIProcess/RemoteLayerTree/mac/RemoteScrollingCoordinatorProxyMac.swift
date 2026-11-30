@@ -26,6 +26,53 @@
 
 import WebKit_Internal
 
+// The layers of the scrolling state nodes a commit brings: the web process sends layer IDs, and each layer property the
+// commit changed is pointed at the UI process's layer for its ID (nil when the host has none), before the scrolling tree
+// commits the state tree. Called on the main thread.
+extension WebKit.RemoteScrollingCoordinatorProxyMac {
+    @cxx
+    @implementation
+    func connectLayersOfStateNode(_ node: WebCore.ScrollingStateNode, _ layerTreeHost: borrowing WebKit.RemoteLayerTreeHost) {
+        Self.connectLayer(.Layer, of: node, layerTreeHost)
+
+        switch node.nodeType() {
+        case .MainFrame, .Subframe:
+            Self.connectLayer(.ScrollContainerLayer, of: node, layerTreeHost)
+            Self.connectLayer(.ScrolledContentsLayer, of: node, layerTreeHost)
+            Self.connectLayer(.CounterScrollingLayer, of: node, layerTreeHost)
+            Self.connectLayer(.InsetClipLayer, of: node, layerTreeHost)
+            Self.connectLayer(.ContentShadowLayer, of: node, layerTreeHost)
+            // FIXME: we should never have header and footer layers coming from the WebProcess.
+            Self.connectLayer(.HeaderLayer, of: node, layerTreeHost)
+            Self.connectLayer(.FooterLayer, of: node, layerTreeHost)
+            Self.connectLayer(.VerticalScrollbarLayer, of: node, layerTreeHost)
+            Self.connectLayer(.HorizontalScrollbarLayer, of: node, layerTreeHost)
+            Self.connectLayer(.RootContentsLayer, of: node, layerTreeHost)
+        case .Overflow, .PluginScrolling:
+            Self.connectLayer(.ScrollContainerLayer, of: node, layerTreeHost)
+            Self.connectLayer(.ScrolledContentsLayer, of: node, layerTreeHost)
+            Self.connectLayer(.VerticalScrollbarLayer, of: node, layerTreeHost)
+            Self.connectLayer(.HorizontalScrollbarLayer, of: node, layerTreeHost)
+        case .Sticky:
+            Self.connectLayer(.ViewportAnchorLayer, of: node, layerTreeHost)
+        default:
+            break
+        }
+    }
+
+    private static func connectLayer(
+        _ property: WebCore.ScrollingStateNodeProperty,
+        of node: WebCore.ScrollingStateNode,
+        _ layerTreeHost: borrowing WebKit.RemoteLayerTreeHost
+    ) {
+        guard node.hasChangedProperty(property) else {
+            return
+        }
+        let layerID = WebKit.RemoteScrollingCoordinatorProxy.layerIDOfStateNode(node, property)
+        WebKit.RemoteScrollingCoordinatorProxy.setLayerOfStateNode(node, property, layerTreeHost.layerForID(layerID).get())
+    }
+}
+
 // RemoteScrollingCoordinatorProxyMac's members are called on the main thread. The ones that hand on to the event
 // dispatcher call one of its members; the dispatcher takes its own locks.
 extension WebKit.RemoteScrollingCoordinatorProxyMac {
@@ -58,7 +105,7 @@ extension WebKit.RemoteScrollingCoordinatorProxyMac {
     @cxx
     @implementation
     override func displayDidRefresh(_ displayID: WebCore.PlatformDisplayID) {
-        m_eventDispatcher.ptr().mainThreadDisplayDidRefresh(displayID)
+        displayDidRefreshInEventDispatcher(displayID)
     }
 
     @cxx
@@ -78,9 +125,145 @@ extension WebKit.RemoteScrollingCoordinatorProxyMac {
 
     @cxx
     @implementation
-    override func flushMainThreadTransactionIfNeeded() {
-        m_eventDispatcher.ptr().flushMainThreadTransactionIfNeeded()
+    override func invalidate() {
+        if isInvalidated() {
+            return
+        }
+
+        m_eventDispatcher.ptr().invalidate()
+        // Swift calls the base class's member directly, not through the vtable.
+        super.invalidate()
     }
+
+    @cxx
+    @implementation
+    override func applyScrollingTreeLayerPositionsAfterCommit() {
+        super.applyScrollingTreeLayerPositionsAfterCommit()
+        renderingUpdateCompleteInEventDispatcher()
+    }
+
+    @cxx
+    @implementation
+    override func handleWheelEvent(
+        _ wheelEvent: WebKit.RefWebWheelEvent,
+        _ rubberBandableEdges: WebCore.RectEdgesRubberBandingBehavior
+    ) {
+        m_eventDispatcher.ptr().handleWheelEvent(wheelEvent, rubberBandableEdges)
+    }
+
+    @cxx
+    @implementation
+    override func cacheWheelEventScrollingAccelerationCurve(_ nativeWheelEvent: borrowing WebKit.NativeWebWheelEvent) {
+        m_eventDispatcher.ptr().cacheWheelEventScrollingAccelerationCurve(nativeWheelEvent)
+    }
+
+    @cxx
+    @implementation
+    override func scrollingTreeNodeWillStartScroll(_ nodeID: WebCore.ScrollingNodeID) {
+        addNodeWithActiveUserScroll(nodeID)
+        sendUIStateChangedIfNecessary()
+    }
+
+    @cxx
+    @implementation
+    override func scrollingTreeNodeDidEndScroll(_ nodeID: WebCore.ScrollingNodeID) {
+        removeNodeWithActiveUserScroll(nodeID)
+        sendUIStateChangedIfNecessary()
+
+        // Updates sent during the scroll were unstable, so the web process deferred layout. Send a stable one now
+        // that the gesture is over.
+        guard let rootNodeID = Optional(fromCxx: rootScrollingNodeID()), rootNodeID.isEqual(nodeID),
+            let drawingArea = drawingAreaMac().get()
+        else {
+            return
+        }
+        drawingArea.updateLayoutViewportForScroll(.Yes)
+    }
+
+    @cxx
+    @implementation
+    override func clearNodesWithUserScrollInProgress() {
+        clearNodesWithActiveUserScroll()
+        sendUIStateChangedIfNecessary()
+    }
+
+    @cxx
+    @implementation
+    override func scrollingTreeNodeDidBeginScrollSnapping(_ nodeID: WebCore.ScrollingNodeID) {
+        addNodeWithActiveScrollSnap(nodeID)
+        sendUIStateChangedIfNecessary()
+    }
+
+    @cxx
+    @implementation
+    override func setRubberBandingInProgressForNode(_ nodeID: WebCore.ScrollingNodeID, _ isRubberBanding: Bool) {
+        if isRubberBanding {
+            if scrollingPerformanceTestingEnabled() {
+                #if ENABLE_THREADED_ANIMATIONS
+                m_eventDispatcher.ptr().didStartRubberbanding()
+                #endif
+                let event = WebCore.PerformanceLoggingClient.ScrollingEvent.StartedRubberbanding
+                webPageProxy().logScrollingEvent(UInt32(event.rawValue), WTF.MonotonicTime.now(), 0)
+            }
+            addNodeWithActiveRubberband(nodeID)
+        } else {
+            removeNodeWithActiveRubberband(nodeID)
+        }
+
+        sendUIStateChangedIfNecessary()
+    }
+
+    @cxx
+    @implementation
+    override func scrollingTreeNodeDidEndScrollSnapping(_ nodeID: WebCore.ScrollingNodeID) {
+        removeNodeWithActiveScrollSnap(nodeID)
+        sendUIStateChangedIfNecessary()
+    }
+
+    @cxx
+    @implementation
+    override func mainFrameScrollPositionDidChange() {
+        // We own the scroll position the layout viewport comes from, so push the new viewport ourselves.
+        // scrollingTreeNodeDidEndScroll() sends the stable update once the scroll is done.
+        guard let drawingArea = drawingAreaMac().get() else {
+            return
+        }
+        drawingArea.updateLayoutViewportForScroll(.No)
+    }
+
+    @cxx
+    @implementation
+    override func flushMainThreadTransactionIfNeeded() {
+        flushMainThreadTransactionIfNeededInEventDispatcher()
+    }
+
+    #if ENABLE_THREADED_ANIMATIONS
+    @cxx
+    @implementation
+    override func animationsWereAddedToNode(_ node: WebKit.RemoteLayerTreeNode) {
+        unsafe m_eventDispatcher.ptr().animationsWereAddedToNode(node) // U5(m_animationLock): held by the commit
+    }
+
+    @cxx
+    @implementation
+    override func animationsWereRemovedFromNode(_ node: WebKit.RemoteLayerTreeNode) {
+        unsafe m_eventDispatcher.ptr().animationsWereRemovedFromNode(node) // U5(m_animationLock): held by the commit
+    }
+
+    @cxx
+    @implementation
+    override func removeTimelines(_ processIdentifier: WebCore.ProcessIdentifier) {
+        unsafe m_eventDispatcher.ptr().removeTimelines(processIdentifier) // U5(m_animationLock): held by the commit
+    }
+
+    @cxx
+    @implementation
+    override func timelinesForScrollingNodeIDForTesting(
+        _ scrollingNodeID: WebCore.ScrollingNodeID
+    ) -> WebKit.RemoteProgressBasedTimelineSet {
+        m_eventDispatcher.ptr().timelinesForScrollingNodeIDForTesting(scrollingNodeID)
+    }
+    #endif
 }
 
 #endif // os(macOS)

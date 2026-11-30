@@ -29,20 +29,22 @@
 
 #if PLATFORM(MAC)
 
+#include "DisplayLink.h"
 #include "DisplayLinkObserverID.h"
+#include "TransientZoomState.h"
 #include <WebCore/AnimationFrameRate.h>
 
 namespace WebKit {
 
-class DisplayLink;
 class RemoteLayerTreeDisplayLinkClient;
 class RemoteLayerTreeTransaction;
 class RemoteScrollingCoordinatorProxy;
 class RemoteScrollingCoordinatorTransaction;
+enum class ViewStabilityFlag : uint8_t;
+using ViewStabilityFlags = OptionSet<ViewStabilityFlag>;
 class WebProcessPool;
 
 class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeDrawingAreaProxyMac.swift") __attribute__((swift_attr("~Sendable"))) RemoteLayerTreeDrawingAreaProxyMac final : public RemoteLayerTreeDrawingAreaProxy {
-friend class RemoteScrollingCoordinatorProxyMac;
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeDrawingAreaProxyMac);
     WTF_MAKE_NONCOPYABLE(RemoteLayerTreeDrawingAreaProxyMac);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeDrawingAreaProxyMac);
@@ -64,6 +66,12 @@ public:
     // The zoom override currently installed on the scrolled-contents layer, empty when there is none
     String delegatedZoomOverrideAsTextForTesting() const;
 
+    enum class IsStableState : bool { No, Yes };
+
+    // Scrolling has to refresh the web process's layout viewport override, or fixed and sticky layers stay placed
+    // against the rect from the last zoom. iOS does this from -[WKContentView didUpdateVisibleRect:].
+    void updateLayoutViewportForScroll(IsStableState);
+
 private:
     RemoteLayerTreeDrawingAreaProxyMac(WebPageProxy&, WebProcessProxy&);
 
@@ -75,6 +83,7 @@ private:
     void layoutBannerLayers(const RemoteLayerTreeTransaction&);
 
     void didCommitLayerTree(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>&, const TransactionID&) override;
+    void didCommitMainFrameLayerTree(MainFrameData, TransactionID);
 
     void adjustTransientZoom(double, WebCore::FloatPoint originInLayerForPageScale, WebCore::FloatPoint originInVisibleRect) override;
     void commitTransientZoom(double, WebCore::FloatPoint, std::optional<WebCore::FloatPoint>) override;
@@ -82,9 +91,13 @@ private:
     void pageScaleWillChangeOutsideOfZoomGesture() final;
 
     void sendCommitTransientZoom(double, WebCore::FloatPoint, std::optional<WebCore::ScrollingNodeID>);
+    void sendAdjustTransientZoom(double scale, WebCore::FloatPoint originInLayerForPageScale);
 
     void applyTransientZoomToLayer();
     void removeTransientZoomFromLayer();
+#if ENABLE(HORIZONTAL_BANNER_VIEW_OVERLAYS)
+    void updateTransientZoomStateForScrollPocket(std::optional<TransientZoomState>);
+#endif
 
     // With unified zoom the UI process owns the page scale and applies it below the scrolling layers, so the
     // viewport clip stays a fixed size and the scrolling tree keeps working in unscaled content coordinates.
@@ -100,6 +113,7 @@ private:
     void didFinishDelegatedZoomSnapBack();
     bool hasDelegatedZoomSnapAnimation() const;
     void sendVisibleContentRectUpdateAfterSnapBack();
+    void removeCommittingTransientZoomDeferralAfterNextPresentationUpdate(WebCore::ScrollingNodeID);
     void dropVisibleContentRectUpdateAfterSnapBack();
     void cancelDelegatedZoomCommit();
     void reassertDelegatedZoom(double scaleToApply);
@@ -123,12 +137,7 @@ private:
 
     bool uiProcessOwnsScrolledContentsLayerPosition() const;
 
-    enum class IsStableState : bool { No, Yes };
     void sendVisibleContentRectUpdate(double scale, IsStableState);
-
-    // Scrolling has to refresh the web process's layout viewport override, or fixed and sticky layers stay placed
-    // against the rect from the last zoom. iOS does this from -[WKContentView didUpdateVisibleRect:].
-    void updateLayoutViewportForScroll(IsStableState);
 
     void reassertLayoutViewportAfterCommit();
 
@@ -147,9 +156,22 @@ private:
 
     void didChangeViewExposedRect() override;
 
-    void removeObserver(std::optional<DisplayLinkObserverID>&);
+    DisplayLink::Client& displayLinkClient() const;
+    using DrawingAreaProxy::webProcessProxy;
+    using RemoteLayerTreeDrawingAreaProxy::updateDebugIndicatorPosition;
+    bool needsDisplayRefreshCallbacksForDrawing() const { return m_needsDisplayRefreshCallbacksForDrawing; }
+    void setNeedsDisplayRefreshCallbacksForDrawing(bool needsCallbacks) { m_needsDisplayRefreshCallbacksForDrawing = needsCallbacks; }
+    // This object's address, as the C++ logs print it.
+    String logIdentifier() const;
 
     WTF::MachSendRight createFence() override;
+
+    // Swift cannot name the message or build the Function the connection takes.
+    void sendColorSpace(WebProcessProxy&, const WebCore::ColorSpace&);
+    static uint64_t installIncomingSyncMessageCallback(IPC::Connection&, void (^)(void));
+
+    // Swift cannot downcast a C++ reference type.
+    static RemoteLayerTreeDrawingAreaProxyMac* fromPage(WebPageProxy&);
 
     std::optional<WebCore::PlatformDisplayID> m_displayID; // Would be nice to make this non-optional, and ensure we always get one on creation.
     std::optional<WebCore::FramesPerSecond> m_displayNominalFramesPerSecond;
@@ -206,9 +228,6 @@ private:
     std::optional<WebCore::FloatPoint> m_delegatedZoomAppliedLayerPosition;
     unsigned m_commitsSinceCommittingDelegatedZoom { 0 };
     double m_pageScaleFactorFromLastCommit { 1 };
-    // In case the presentation update callback never arrives. Deliberately generous, since releasing the scale
-    // too early is the bug we're guarding against.
-    static constexpr unsigned maxCommitsToHoldDelegatedZoomScale { 60 };
 
     struct VisibleContentRectUpdateAfterSnapBack {
         double scale { 1 };
@@ -218,6 +237,8 @@ private:
     };
     std::optional<VisibleContentRectUpdateAfterSnapBack> m_visibleContentRectUpdateAfterSnapBack;
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
+
+using WeakPtrRemoteLayerTreeDrawingAreaProxyMac = WeakPtr<RemoteLayerTreeDrawingAreaProxyMac>;
 
 } // namespace WebKit
 

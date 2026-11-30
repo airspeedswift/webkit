@@ -28,6 +28,7 @@
 #include "PlatformCAAnimationRemote.h"
 #include "RemoteSnapshotIdentifier.h"
 #include <WebCore/EventRegion.h>
+#include <WebCore/FilterOperations.h>
 #include <WebCore/GraphicsLayerEnums.h>
 #include <WebCore/MediaPlayerEnums.h>
 #include <WebCore/PlatformCALayer.h>
@@ -169,6 +170,9 @@ struct LayerProperties {
     WebCore::TransformationMatrix transformOrIdentity() const { return transform ? *transform : WebCore::TransformationMatrix { }; }
     WebCore::TransformationMatrix sublayerTransformOrIdentity() const { return sublayerTransform ? *sublayerTransform : WebCore::TransformationMatrix { }; }
     std::optional<WebCore::FloatRoundedRect> shapeRoundedRectValue() const { return shapeRoundedRect ? std::optional { *shapeRoundedRect } : std::nullopt; }
+    WebCore::FilterOperations filtersOrEmpty() const { return filters ? *filters : WebCore::FilterOperations { }; }
+    bool hasBackingStorePropertiesForSwift() const { return !!backingStoreOrProperties.properties; }
+    String backingStorePropertiesTextForSwift(int indent) const;
 
     OptionSet<LayerChange> changedProperties;
     OptionSet<LayerChange> everChangedProperties;
@@ -183,6 +187,7 @@ struct LayerProperties {
     struct SWIFT_ESCAPABLE AnimationChanges {
         Vector<std::pair<String, PlatformCAAnimationRemote::Properties>> addedAnimations;
         HashSet<String> keysOfAnimationsToRemove;
+        Vector<String> keysOfAnimationsToRemoveForSwift() const { return copyToVector(keysOfAnimationsToRemove); }
 #if ENABLE(THREADED_ANIMATIONS)
         Vector<Ref<WebCore::AcceleratedEffect>> effects;
         WebCore::AcceleratedEffectValues baseValues;

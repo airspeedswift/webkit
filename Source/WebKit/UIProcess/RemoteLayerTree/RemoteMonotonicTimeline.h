@@ -30,11 +30,12 @@
 #include "RemoteAnimationTimeline.h"
 #include <wtf/Ref.h>
 #include <wtf/Seconds.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebKit {
 
-class RemoteMonotonicTimeline final : public RemoteAnimationTimeline {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteAnimationTimelines.swift") RemoteMonotonicTimeline final : public RemoteAnimationTimeline {
     WTF_MAKE_TZONE_ALLOCATED(RemoteMonotonicTimeline);
 public:
     static Ref<RemoteMonotonicTimeline> create(TimelineID, const Seconds& originTime, MonotonicTime now);
@@ -43,6 +44,9 @@ public:
 
 private:
     RemoteMonotonicTimeline(TimelineID, const Seconds&);
+
+    // Swift reads the base's protected current time as private.
+    void setCurrentTime(WebCore::WebAnimationTime currentTime) { m_currentTime = currentTime; }
 
     Seconds m_originTime;
 };

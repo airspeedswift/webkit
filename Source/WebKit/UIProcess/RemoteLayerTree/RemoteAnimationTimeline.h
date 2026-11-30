@@ -37,6 +37,11 @@
 namespace WebKit {
 
 using TimelineID = WebCore::ProcessQualified<WebCore::TimelineIdentifier>;
+class RemoteAnimationTimeline;
+using RemoteAnimationTimelineConstPtr = RefPtr<const RemoteAnimationTimeline>;
+// Swift spells these JSON references with these names: it cannot name a class template.
+using RefJSONObject = Ref<JSON::Object>;
+using RefJSONValue = Ref<JSON::Value>;
 
 class RemoteAnimationTimeline : public ThreadSafeRefCounted<RemoteAnimationTimeline> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteAnimationTimeline);
@@ -50,7 +55,7 @@ public:
     std::optional<WebCore::WebAnimationTime> duration() const { return m_duration; }
     TimelineID identifier() const { return m_identifier; }
 
-    Ref<JSON::Object> toJSONForTesting() const;
+    RefJSONObject toJSONForTesting() const;
 
 protected:
     RemoteAnimationTimeline(TimelineID, std::optional<WebCore::WebAnimationTime> duration);

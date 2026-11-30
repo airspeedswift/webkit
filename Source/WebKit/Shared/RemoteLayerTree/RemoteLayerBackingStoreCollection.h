@@ -49,9 +49,12 @@ class RemoteImageBufferSetProxy;
 class ThreadSafeImageBufferSetFlusher;
 
 enum class BufferInSetType : uint8_t;
+
+// Names one of the collection's backing store sets, for the Swift definitions (WeakHashSet's add, remove and clear do not import).
+enum class RemoteLayerBackingStoreSet : uint8_t { Live, Unparented, ReachableInLatestFlush, NeedingDisplay };
 enum class SwapBuffersDisplayRequirement : uint8_t;
 
-class __attribute__((swift_attr("~Sendable"))) RemoteLayerBackingStoreCollection : public CanMakeWeakPtr<RemoteLayerBackingStoreCollection> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerBackingStoreCollection.swift") __attribute__((swift_attr("~Sendable"))) RemoteLayerBackingStoreCollection : public CanMakeWeakPtr<RemoteLayerBackingStoreCollection> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerBackingStoreCollection);
     WTF_MAKE_NONCOPYABLE(RemoteLayerBackingStoreCollection);
 public:
@@ -107,13 +110,30 @@ protected:
 private:
 
     bool updateUnreachableBackingStores();
+    void prepareBackingStoresNeedingDisplay(RemoteLayerTreeTransaction&);
     void volatilityTimerFired();
+
+    // FIXME: Remove when Swift can call WeakHashSet's add, remove and clear.
+    WeakHashSet<RemoteLayerBackingStore>& backingStoreSet(RemoteLayerBackingStoreSet);
+    void addToBackingStoreSet(RemoteLayerBackingStoreSet which, RemoteLayerBackingStore& backingStore) { backingStoreSet(which).add(backingStore); }
+    bool removeFromBackingStoreSet(RemoteLayerBackingStoreSet which, RemoteLayerBackingStore& backingStore) { return backingStoreSet(which).remove(backingStore); }
+    bool backingStoreSetContains(RemoteLayerBackingStoreSet which, RemoteLayerBackingStore& backingStore) { return backingStoreSet(which).contains(backingStore); }
+    void clearBackingStoreSet(RemoteLayerBackingStoreSet which) { backingStoreSet(which).clear(); }
+
+    // FIXME: Remove when Swift can walk a WeakHashSet. A walk starts at null and ends when this returns null; the set
+    // must not change during the walk, as for a C++ range-for.
+    RemoteLayerBackingStore* nextInBackingStoreSet(RemoteLayerBackingStoreSet, RemoteLayerBackingStore* current);
+
+    // FIXME: Remove when Swift imports WebCore::Timer members.
+    bool isVolatilityTimerActive() const { return m_volatilityTimer.isActive(); }
+    void startRepeatingVolatilityTimer() { m_volatilityTimer.startRepeating(volatilityTimerInterval); }
 
 protected:
     void sendMarkBuffersVolatile(Vector<std::pair<Ref<RemoteImageBufferSetProxy>, OptionSet<BufferInSetType>>>&&, CompletionHandler<void(bool)>&&, bool forcePurge = false);
 
     static constexpr auto volatileBackingStoreAgeThreshold = 1_s;
     static constexpr auto volatileSecondaryBackingStoreAgeThreshold = 200_ms;
+    static constexpr auto volatilityTimerInterval = 200_ms;
 
     WeakRef<RemoteLayerTreeContext> m_layerTreeContext;
 

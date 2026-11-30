@@ -61,6 +61,36 @@ struct SWIFT_ESCAPABLE PlatformCAAnimationRemoteProperties {
     Vector<Ref<WebCore::TimingFunction>> timingFunctions;
 
     Vector<PlatformCAAnimationRemoteProperties> animations;
+
+    // The TextStream text of the animation at the given indent (PlatformCAAnimationRemote.swift).
+    static String describe(PlatformCAAnimationRemoteProperties, int indent);
+
+    // Swift has no form of a Variant: the animation builder reads a key value by the alternative it holds.
+    std::optional<float> keyValueNumberForSwift(size_t index) const { return keyValueForSwift<float>(index); }
+    std::optional<WebCore::Color> keyValueColorForSwift(size_t index) const { return keyValueForSwift<WebCore::Color>(index); }
+    std::optional<WebCore::FloatPoint3D> keyValuePointForSwift(size_t index) const { return keyValueForSwift<WebCore::FloatPoint3D>(index); }
+    std::optional<WebCore::TransformationMatrix> keyValueTransformForSwift(size_t index) const { return keyValueForSwift<WebCore::TransformationMatrix>(index); }
+    // Nor can it make one: Swift sets a basic animation's from (0) or to (1) value through these.
+    void setKeyValueForSwift(size_t index, float value) { keyValues[index] = KeyframeValue { value }; }
+    void setKeyValueForSwift(size_t index, WebCore::TransformationMatrix value) { keyValues[index] = KeyframeValue { value }; }
+    void setKeyValueForSwift(size_t index, WebCore::FloatPoint3D value) { keyValues[index] = KeyframeValue { value }; }
+    void setKeyValueForSwift(size_t index, WebCore::Color value) { keyValues[index] = KeyframeValue { WTF::move(value) }; }
+    void setKeyValueForSwift(size_t index, const WebCore::FilterOperation& operation) { keyValues[index] = KeyframeValue { operation.clone() }; }
+    RefPtr<WebCore::FilterOperation> keyValueFilterForSwift(size_t index) const
+    {
+        auto* filter = std::get_if<Ref<WebCore::FilterOperation>>(&keyValues[index]);
+        return filter ? filter->ptr() : nullptr;
+    }
+
+private:
+    template<typename T> std::optional<T> keyValueForSwift(size_t index) const
+    {
+        auto* value = std::get_if<T>(&keyValues[index]);
+        return value ? std::optional<T> { *value } : std::nullopt;
+    }
 };
+
+// The colour's 8-bit sRGB components, packed red first: its conversion is a template Swift cannot instantiate.
+inline uint32_t packedSRGBAForSwift(const WebCore::Color& color) { return WebCore::PackedColor::RGBA { color.toColorTypeLossy<WebCore::SRGBA<uint8_t>>().resolved() }.value; }
 
 } // namespace WebKit

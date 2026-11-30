@@ -248,7 +248,6 @@ Shared/RemoteLayerTree/DynamicContentScalingImageBufferBackend.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerBackingStore.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerBackingStoreCollection.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerTreePropertyApplier.mm @nonARC
-Shared/RemoteLayerTree/RemoteLayerTreeCommitBundle.mm @nonARC
 Shared/RemoteLayerTree/RemoteLayerTreeTransaction.mm @nonARC
 Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.cpp
 Shared/RemoteLayerTree/RemoteScrollingUIState.cpp
@@ -686,6 +685,7 @@ UIProcess/RemoteLayerTree/cocoa/RemoteLayerTreeLayers.mm @nonARC
 
 UIProcess/RemoteLayerTree/mac/RemoteLayerTreeDrawingAreaProxyMac.mm @nonARC
 UIProcess/RemoteLayerTree/mac/RemoteLayerTreeEventDispatcher.mm @nonARC
+UIProcess/RemoteLayerTree/mac/RemoteLayerTreeQuartzCoreShims.mm @nonARC
 UIProcess/RemoteLayerTree/mac/RemoteScrollingCoordinatorProxyMac.mm @nonARC
 UIProcess/RemoteLayerTree/mac/RemoteScrollingTreeMac.mm @nonARC
 UIProcess/RemoteLayerTree/mac/ScrollingTreeFrameScrollingNodeRemoteMac.cpp @cost:3
@@ -704,11 +704,10 @@ UIProcess/RemoteLayerTree/ios/ScrollingTreeScrollingNodeDelegateIOS.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteAnimation.cpp
 UIProcess/RemoteLayerTree/RemoteAnimationStack.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteAnimationTimeline.cpp
-UIProcess/RemoteLayerTree/RemoteAnimationUtilities.cpp
-UIProcess/RemoteLayerTree/RemoteAnimationVisibility.mm
 UIProcess/RemoteLayerTree/RemoteMonotonicTimeline.cpp
 UIProcess/RemoteLayerTree/RemoteMonotonicTimelineRegistry.cpp
 UIProcess/RemoteLayerTree/RemoteLayerTreeDrawingAreaProxy.mm @nonARC
+UIProcess/RemoteLayerTree/RemoteLayerTreeExceptionBarrier.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeHost.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeInteractionRegionLayers.mm @nonARC
 UIProcess/RemoteLayerTree/RemoteLayerTreeNode.mm @nonARC

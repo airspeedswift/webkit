@@ -30,7 +30,7 @@
 
 namespace WebKit {
 
-class PlatformCALayerRemoteTiledBacking final : public PlatformCALayerRemote {
+class SWIFT_PRIVATE_FILEID("WebKit/PlatformCALayerRemoteTiledBacking.swift") PlatformCALayerRemoteTiledBacking final : public PlatformCALayerRemote {
     friend class PlatformCALayerRemote;
 public:
     virtual ~PlatformCALayerRemoteTiledBacking();
@@ -40,12 +40,12 @@ private:
 
     WebCore::TiledBacking* tiledBacking() final { return m_tileController.ptr(); }
 
-    void setNeedsDisplayInRect(const WebCore::FloatRect& dirtyRect) override;
+    void setNeedsDisplayInRect(const WebCore::FloatRect& dirtyRect) override { setTilesNeedDisplayInRect(dirtyRect); }
     void setNeedsDisplay() override;
 
     const WebCore::PlatformCALayerList* customSublayers() const override;
 
-    void setBounds(const WebCore::FloatRect&) override;
+    void setBounds(const WebCore::FloatRect& bounds) override { setTiledBoundsByValue(bounds); }
     
     bool isOpaque() const override;
     void setOpaque(bool) override;
@@ -65,7 +65,13 @@ private:
     void setContentsScale(float) override;
     
     void setBorderWidth(float) override;
-    void setBorderColor(const WebCore::Color&) override;
+    void setBorderColor(const WebCore::Color& color) override { setTileDebugBorderColor(color); }
+
+    // Swift implements these, and the overrides above forward to them: a Swift override of a virtual that borrows a
+    // C++ value must be unsafe.
+    void setTilesNeedDisplayInRect(WebCore::FloatRect);
+    void setTileDebugBorderColor(WebCore::Color);
+    void setTiledBoundsByValue(WebCore::FloatRect);
 
     const UniqueRef<WebCore::TileController> m_tileController;
     mutable WebCore::PlatformCALayerList m_customSublayers;

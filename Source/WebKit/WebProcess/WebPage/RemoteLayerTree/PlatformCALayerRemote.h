@@ -57,7 +57,7 @@ struct PlatformCALayerRemoteDelegatedContents {
     std::optional<WebCore::PlaceholderFrameIdentifier> frameIdentifier;
 };
 
-class PlatformCALayerRemote : public WebCore::PlatformCALayer, public CanMakeWeakPtr<PlatformCALayerRemote> {
+class SWIFT_PRIVATE_FILEID("WebKit/PlatformCALayerRemote.swift") PlatformCALayerRemote : public WebCore::PlatformCALayer, public CanMakeWeakPtr<PlatformCALayerRemote> {
 public:
     static Ref<PlatformCALayerRemote> create(WebCore::PlatformCALayer::LayerType, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
     static Ref<PlatformCALayerRemote> create(PlatformLayer *, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
@@ -79,7 +79,7 @@ public:
     void recursiveBuildTransaction(RemoteLayerTreeContext&, RemoteLayerTreeTransaction&);
     void recursiveMarkWillBeDisplayedWithRenderingSuppresion();
 
-    void setNeedsDisplayInRect(const WebCore::FloatRect& dirtyRect) override;
+    void setNeedsDisplayInRect(const WebCore::FloatRect& dirtyRect) override { setNeedsDisplayInRectByValue(dirtyRect); }
     void setNeedsDisplay() override;
     bool needsDisplay() const override;
 
@@ -114,13 +114,17 @@ public:
     void setOpaque(bool) override;
 
     WebCore::FloatRect bounds() const override;
-    void setBounds(const WebCore::FloatRect&) override;
+    void setBounds(const WebCore::FloatRect& bounds) override { setBoundsByValue(bounds); }
 
     WebCore::FloatPoint3D position() const override;
-    void setPosition(const WebCore::FloatPoint3D&) override;
+    void setPosition(const WebCore::FloatPoint3D& position) override { setPositionByValue(position); }
 
     WebCore::FloatPoint3D anchorPoint() const override;
-    void setAnchorPoint(const WebCore::FloatPoint3D&) override;
+    void setAnchorPoint(const WebCore::FloatPoint3D& anchorPoint) override
+    {
+        if (anchorPoint != m_properties.anchorPoint)
+            setAnchorPointByValue(anchorPoint);
+    }
 
     WebCore::TransformationMatrix transform() const override;
     void setTransform(const WebCore::TransformationMatrix&) override;
@@ -169,16 +173,16 @@ public:
     void setDelegatedContents(const WebCore::PlatformCALayerDelegatedContents&) override;
     void setRemoteDelegatedContents(const PlatformCALayerRemoteDelegatedContents&);
     void setDisplayOnlyImage(RemoteSnapshotIdentifier);
-    void setContentsRect(const WebCore::FloatRect&) override;
+    void setContentsRect(const WebCore::FloatRect& contentsRect) override { setContentsRectByValue(contentsRect); }
 
     void setMinificationFilter(WebCore::PlatformCALayer::FilterType) override;
     void setMagnificationFilter(WebCore::PlatformCALayer::FilterType) override;
 
     WebCore::Color backgroundColor() const override;
-    void setBackgroundColor(const WebCore::Color&) override;
+    void setBackgroundColor(const WebCore::Color& color) override { setBackgroundColorByValue(color); }
 
     void setBorderWidth(float) override;
-    void setBorderColor(const WebCore::Color&) override;
+    void setBorderColor(const WebCore::Color& color) override { setBorderColorByValue(color); }
 
     float opacity() const override;
     void setOpacity(float) override;
@@ -189,7 +193,7 @@ public:
 
     void setBlendMode(WebCore::BlendMode) override;
 
-    void setName(const String&) override;
+    void setName(const String& name) override { setNameByValue(name); }
 
     void setSpeed(float) override;
 
@@ -202,7 +206,7 @@ public:
     void setCornerRadius(float) override;
 
     WebCore::Path shadowPath() const override;
-    void setShadowPath(const WebCore::Path&) override;
+    void setShadowPath(const WebCore::Path& path) override { setShadowPathByValue(path); }
 
     void setHidesFromScreenCapture(bool) override;
 
@@ -216,7 +220,7 @@ public:
     void setShapeRoundedRect(const WebCore::FloatRoundedRect&) override;
 
     WebCore::Path shapePath() const override;
-    void setShapePath(const WebCore::Path&) override;
+    void setShapePath(const WebCore::Path& path) override { setShapePathByValue(path); }
 
     WebCore::WindRule shapeWindRule() const override;
     void setShapeWindRule(WebCore::WindRule) override;
@@ -224,7 +228,7 @@ public:
     WebCore::GraphicsLayerCustomAppearance customAppearance() const override;
     void updateCustomAppearance(WebCore::GraphicsLayerCustomAppearance) override;
 
-    void setEventRegion(const WebCore::EventRegion&) override;
+    void setEventRegion(const WebCore::EventRegion& eventRegion) override { setEventRegionByValue(eventRegion); }
 
 #if ENABLE(SCROLLING_THREAD)
     std::optional<WebCore::ScrollingNodeID> scrollingNodeID() const override;
@@ -270,6 +274,12 @@ public:
     NODELETE void setClonedLayer(const PlatformCALayer*);
 
     LayerProperties& properties() LIFETIME_BOUND { return m_properties; }
+    // Swift records a change through this member rather than through properties(): a C++ call on a field of the
+    // layer makes Swift retain the layer around it, and properties() does not import.
+    void notePropertyChanged(LayerChange change)
+    {
+        m_properties.notePropertiesChanged(change);
+    }
     const LayerProperties& properties() const LIFETIME_BOUND { return m_properties; }
 
     void didCommit();
@@ -295,11 +305,17 @@ public:
     void updateChildrenPropertyIfNeeded();
     bool sendsPropertiesToUIProcess() const;
 
+    // Swift implements this, and setBounds() forwards to it. Public, because the tiled backing's Swift calls it and
+    // Swift cannot reach a protected member from a subclass's file.
+    void setBoundsByValue(WebCore::FloatRect);
+
 protected:
     PlatformCALayerRemote(WebCore::PlatformCALayer::LayerType, WebCore::PlatformCALayerClient* owner, RemoteLayerTreeContext&);
     PlatformCALayerRemote(const PlatformCALayerRemote&, WebCore::PlatformCALayerClient*, RemoteLayerTreeContext&);
 
     void updateClonedLayerProperties(PlatformCALayerRemote& clone, bool copyContents = true) const;
+    // Swift cannot read contents(): it returns a CFTypeRef.
+    void copyContentsTo(PlatformCALayerRemote& clone) const { clone.setContents(contents()); }
 
 private:
     Type type() const override { return Type::Remote; }
@@ -308,12 +324,33 @@ private:
     void removeSublayer(PlatformCALayerRemote*);
 
     WebCore::ColorSpace displayColorSpace(WebCore::ContentsFormat) const;
+    // ColorSpace::SRGB() returns a reference, which Swift sees as a pointer.
+    static WebCore::ColorSpace sRGBColorSpace() { return WebCore::ColorSpace::SRGB(); }
 
 #if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
     WebCore::IncludeDynamicContentScalingDisplayList shouldIncludeDisplayListInBackingStore() const;
 #endif
 
     NODELETE bool requiresCustomAppearanceUpdateOnBoundsChange() const;
+
+    // Swift implements these, and the overrides above forward to them: a Swift override of a virtual that borrows a
+    // C++ value must be unsafe, and these small values cost little to copy. setAnchorPoint() compares in C++, because
+    // Swift retains the layer around a body that makes more than one C++ call.
+    void setPositionByValue(WebCore::FloatPoint3D);
+    void setAnchorPointByValue(WebCore::FloatPoint3D);
+    void setContentsRectByValue(WebCore::FloatRect);
+    void setNeedsDisplayInRectByValue(WebCore::FloatRect);
+    void setBackgroundColorByValue(WebCore::Color);
+    void setBorderColorByValue(WebCore::Color);
+    void setNameByValue(String);
+    void setShadowPathByValue(WebCore::Path);
+    void setShapePathByValue(WebCore::Path);
+    void setEventRegionByValue(WebCore::EventRegion);
+
+    // FIXME: Remove when Swift can assign a WeakPtr and call through the backing store's unique_ptr.
+    void setContext(RemoteLayerTreeContext& context) { m_context = context; }
+    void setBackingStoreNeedsDisplay() { protect(m_properties.backingStoreOrProperties.store)->setNeedsDisplay(); }
+    RemoteLayerBackingStore* backingStore() const { return m_properties.backingStoreOrProperties.store.get(); }
 
     LayerProperties m_properties;
     WebCore::PlatformCALayerList m_children;
@@ -345,3 +382,13 @@ static bool isType(const WebCore::PlatformCALayer& layer)
     return false;
 }
 SPECIALIZE_TYPE_TRAITS_END()
+
+namespace WebKit {
+
+// Swift has no downcast for a C++ class hierarchy: its child walks reach a child's PlatformCALayerRemote members here.
+inline RefPtr<PlatformCALayerRemote> downcastToPlatformCALayerRemote(WebCore::PlatformCALayer& layer)
+{
+    return downcast<PlatformCALayerRemote>(&layer);
+}
+
+} // namespace WebKit

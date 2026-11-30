@@ -44,6 +44,10 @@ class RemoteScrollingCoordinatorTransaction;
 class RemoteScrollingUIState;
 class RemoteScrollingCoordinatorPendingScrollRequests;
 
+// FIXME: Remove these aliases when Swift can name a template specialization.
+using OptionalScrollingNodeID = std::optional<WebCore::ScrollingNodeID>;
+using WheelEventTestMonitorDeferReasons = OptionSet<WebCore::WheelEventTestMonitor::DeferReason>;
+
 class SWIFT_PRIVATE_FILEID("WebKit/RemoteScrollingCoordinator.swift") RemoteScrollingCoordinator final : public WebCore::AsyncScrollingCoordinator, public IPC::MessageReceiver {
     WTF_MAKE_TZONE_ALLOCATED(RemoteScrollingCoordinator);
 public:
@@ -70,6 +74,9 @@ public:
     };
 
     NodeAndGestureState takeCurrentWheelGestureInfo() { return std::exchange(m_currentWheelGestureInfo, { }); }
+
+    // FIXME: Remove when Swift can call a protected member of a C++ base class.
+    WebCore::Page* scrollingPage() const { return page(); }
 
 private:
     RemoteScrollingCoordinator(WebPage*);

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 Apple Inc. All rights reserved.
+ * Copyright (C) 2025 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -25,20 +25,18 @@
 
 #pragma once
 
-#if ENABLE(THREADED_ANIMATIONS)
-
-OBJC_CLASS CALayer;
+#include <wtf/text/TextStream.h>
+#include <wtf/text/WTFString.h>
 
 namespace WebKit {
 
-class RemoteLayerTreeNode;
-
-// Determines whether the content of animated layers may be visible within the web view.
-class RemoteAnimationVisibility {
-public:
-    static bool animatedContentMayBeVisible(const RemoteLayerTreeNode&, CALayer *webViewLayer);
-};
+// The multiple-line TextStream form of any value WebCore can write, at the given indent, for the Swift dumps.
+template<typename T> WTF::String textForSwift(const T& value, int indent)
+{
+    WTF::TextStream stream;
+    stream.increaseIndent(indent);
+    stream << value;
+    return stream.release();
+}
 
 } // namespace WebKit
-
-#endif // ENABLE(THREADED_ANIMATIONS)

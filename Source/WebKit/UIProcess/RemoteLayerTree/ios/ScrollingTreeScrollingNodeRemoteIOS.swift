@@ -54,6 +54,53 @@ extension WebKit.ScrollingTreeFrameScrollingNodeRemoteIOS {
         return position
     }
 
+    @cxx
+    @implementation
+    override func commitStateAfterChildren(_ stateNode: borrowing WebCore.ScrollingStateNode) -> Bool {
+        if let delegate = delegate() {
+            guard let scrollingStateNode = WebCore.asScrollingStateFrameScrollingNode(stateNode) else {
+                return false
+            }
+
+            delegate.commitStateAfterChildren(scrollingStateNode)
+        }
+
+        return commitStateAfterChildrenFromSwift(stateNode)
+    }
+
+    @cxx
+    @implementation
+    override func repositionScrollingLayers() {
+        delegate()?.repositionScrollingLayers()
+    }
+
+    @cxx
+    @implementation
+    override func repositionRelatedLayers() {
+        let layoutViewport = layoutViewport()
+        if let counterScrollingLayer = m_counterScrollingLayer.get(),
+            !WKRemoteLayerTreeBarrierSetPosition(counterScrollingLayer, cgPoint(layoutViewport.location()))
+        {
+            return
+        }
+        if let headerLayer = m_headerLayer.get(),
+            !WKRemoteLayerTreeBarrierSetPosition(headerLayer, cgPoint(WebCore.FloatPoint(layoutViewport.x(), 0)))
+        {
+            return
+        }
+        if let footerLayer = m_footerLayer.get() {
+            let footerY = totalContentsSize().height() - Float(footerHeight())
+            _ = WKRemoteLayerTreeBarrierSetPosition(footerLayer, cgPoint(WebCore.FloatPoint(layoutViewport.x(), footerY)))
+        }
+    }
+
+    @cxx
+    @implementation
+    @MainActor
+    override func scrollbarStateForOrientation(_ orientation: WebCore.ScrollbarOrientation) -> WTF.String {
+        scrollingNodeScrollbarStateForTesting(scrollView(), orientation)
+    }
+
     private var liveScrollingTree: WebCore.ScrollingTree {
         guard let scrollingTree = scrollingTree().get() else {
             preconditionFailure("a node is used only while its tree is alive")
@@ -62,6 +109,27 @@ extension WebKit.ScrollingTreeFrameScrollingNodeRemoteIOS {
     }
 
     private var scrollOriginSize: WebCore.FloatSize { WebCore.toFloatSize(WebCore.FloatPoint(scrollOrigin())) }
+}
+
+private func cgPoint(_ point: WebCore.FloatPoint) -> CGPoint {
+    CGPoint(x: CGFloat(point.x()), y: CGFloat(point.y()))
+}
+
+/// The scrollbar state the iOS frame and overflow scrolling nodes report for testing: "none" when the scroll view hides
+/// the indicator, then the indicator colour where UIKit has one.
+@MainActor
+func scrollingNodeScrollbarStateForTesting(_ scrollView: WKBaseScrollView?, _ orientation: WebCore.ScrollbarOrientation) -> WTF.String {
+    guard let scrollView else {
+        return WTF.String("")
+    }
+    let horizontal = orientation == .Horizontal
+    var text = (horizontal ? scrollView.showsHorizontalScrollIndicator : scrollView.showsVerticalScrollIndicator) ? "" : "none"
+    #if HAVE_UIKIT_SCROLLBAR_COLOR_SPI
+    if let color = horizontal ? scrollView._horizontalScrollIndicatorColor : scrollView._verticalScrollIndicatorColor {
+        text += WebCore.colorFromCocoaColor(color).debugDescription().description
+    }
+    #endif
+    return WTF.String(text)
 }
 
 #endif // WTF_PLATFORM_IOS_FAMILY

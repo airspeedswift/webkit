@@ -41,9 +41,7 @@
 #include <wtf/UniqueRef.h>
 #include <wtf/Vector.h>
 
-#if !defined(NDEBUG) || !LOG_DISABLED
 #include <wtf/text/WTFString.h>
-#endif
 
 #if PLATFORM(IOS_FAMILY)
 #include "DynamicViewportSizeUpdate.h"
@@ -57,9 +55,8 @@ struct PageData {
     Vector<TransactionCallbackID> callbackIDs;
     uint64_t renderTreeSize { 0 };
 
-#if !defined(NDEBUG) || !LOG_DISABLED
-    String description() const;
-#endif
+    String description() const { return describe(*this); }
+    static String describe(PageData); // RemoteLayerTreeCommitBundle.swift
 };
 
 struct MainFrameData {
@@ -98,10 +95,11 @@ struct MainFrameData {
     std::optional<DynamicViewportSizeUpdateID> dynamicViewportSizeUpdateID;
 #endif
 
-#if !defined(NDEBUG) || !LOG_DISABLED
-    String description() const;
-#endif
+    String description() const { return describe(*this); }
+    static String describe(MainFrameData); // RemoteLayerTreeCommitBundle.swift
 };
+
+using OptionalEditorState = std::optional<EditorState>;
 
 struct RemoteLayerTreeCommitBundle {
     using RootFrameData = std::pair<UniqueRef<RemoteLayerTreeTransaction>, UniqueRef<RemoteScrollingCoordinatorTransaction>>;
@@ -119,8 +117,10 @@ struct RemoteLayerTreeCommitBundle {
     Vector<std::pair<WebCore::FrameIdentifier, WebCore::FixedContainerEdges>> fixedContainerEdges;
 
 #if !defined(NDEBUG) || !LOG_DISABLED
-    String description() const;
+    String description() const { return describe(transactionID, startTime, fixedContainerEdges.size(), editorState); }
 #endif
+    // Swift reads the bundle's fields only as unsafe, so its description takes the fields it prints.
+    static String describe(TransactionID, MonotonicTime startTime, size_t fixedContainerEdgeCount, OptionalEditorState); // RemoteLayerTreeCommitBundle.swift
 };
 
 } // namespace WebKit

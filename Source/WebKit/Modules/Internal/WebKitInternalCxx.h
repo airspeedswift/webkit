@@ -230,3 +230,5 @@
 // SuspendableWorkQueue is a foreign reference type, so Swift needs its definition before ResourceLoadStatisticsStore.h names it.
 #include <wtf/SuspendableWorkQueue.h>
 #include "ResourceLoadStatisticsStore.h"
+
+#include <WebCore/PerformanceLoggingClient.h>

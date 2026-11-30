@@ -40,6 +40,7 @@
 
 namespace WebCore {
 class PlatformMouseEvent;
+class ScrollingTreeOverflowScrollingNode;
 #if ENABLE(THREADED_ANIMATIONS)
 class ScrollingTreeScrollingNode;
 #endif
@@ -49,11 +50,21 @@ namespace WebKit {
 
 class RemoteScrollingCoordinatorProxy;
 
+// The scroll update builders' layout viewport origin, which Swift spells through this name.
+using OptionalFloatPoint = std::optional<WebCore::FloatPoint>;
+// The scroll request identifier the scrolling tree hands back, which Swift spells through this name; WebCore's own
+// name for it is in ThreadedScrollingTree.h, which builds only with a scrolling thread (not on iOS).
+using MarkableScrollRequestIdentifier = Markable<WebCore::ScrollRequestIdentifier>;
+
 #if ENABLE(THREADED_ANIMATIONS)
 class RemoteAnimationTimeline;
 #endif
 
-class RemoteScrollingTree : public WebCore::ScrollingTree {
+using ScrollingTreePositionedNodeVector = Vector<Ref<WebCore::ScrollingTreePositionedNode>>;
+using ScrollingTreeOverflowScrollProxyNodeVector = Vector<Ref<WebCore::ScrollingTreeOverflowScrollProxyNode>>;
+using ScrollingNodeIDVector = Vector<WebCore::ScrollingNodeID>;
+
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteScrollingTree.swift") RemoteScrollingTree : public WebCore::ScrollingTree {
     WTF_MAKE_TZONE_ALLOCATED(RemoteScrollingTree);
 public:
     static Ref<RemoteScrollingTree> create(RemoteScrollingCoordinatorProxy&);
@@ -101,6 +112,10 @@ public:
 
     void tryToApplyLayerPositions();
 
+    // Swift cannot construct ScrollUpdate's Variant member.
+    static WebCore::ScrollUpdate scrollUpdate(WebCore::ScrollingNodeID nodeID, WebCore::ScrollUpdateType updateType) { return { .nodeID = nodeID, .scrollPosition = { }, .data = WebCore::ScrollUpdateData { .updateType = updateType } }; }
+    static WebCore::ScrollUpdate positionUpdate(WebCore::ScrollingNodeID nodeID, WebCore::FloatPoint scrollPosition, WebCore::ScrollingLayerPositionAction action, OptionalFloatPoint layoutViewportOrigin, std::optional<WebCore::ScrollRelativity> scrollRelativity) { return { .nodeID = nodeID, .scrollPosition = scrollPosition, .data = WebCore::ScrollUpdateData { .updateType = WebCore::ScrollUpdateType::PositionUpdate, .updateLayerPositionAction = action, .layoutViewportOriginOrOverrideRect = layoutViewportOrigin, .scrollRelativity = scrollRelativity } }; }
+
 #if HAVE(NSREFRESHCONTROLLER)
     float topScrollStretchForRefreshController() const override { return m_topScrollStretchForRefreshController; }
     void setTopScrollStretchForRefreshController(float height) { m_topScrollStretchForRefreshController = height; }
@@ -117,7 +132,16 @@ public:
     void removeTimelines(WebCore::ProcessIdentifier);
     RefPtr<const RemoteAnimationTimeline> timeline(const TimelineID&) const;
     HashSet<Ref<RemoteProgressBasedTimeline>> timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID) const;
+    void updateProgressBasedTimelinesForNode(const WebCore::ScrollingTreeScrollingNode&);
 #endif
+
+    // WebCore keeps the active node sets unavailable in Swift; these copy them.
+    ScrollingTreePositionedNodeVector activePositionedNodesForSwift();
+    ScrollingTreeOverflowScrollProxyNodeVector activeOverflowScrollProxyNodesForSwift();
+    // Swift cannot downcast between C++ classes, nor look a node up without holding the tree lock.
+    RefPtr<WebCore::ScrollingTreeOverflowScrollingNode> overflowScrollingNodeForSwift(std::optional<WebCore::ScrollingNodeID>);
+    // Swift does not import the reference ScrollingTreePositionedNode returns; this copies it.
+    static ScrollingNodeIDVector relatedOverflowScrollingNodesForSwift(const WebCore::ScrollingTreePositionedNode&);
 
 protected:
     explicit RemoteScrollingTree(RemoteScrollingCoordinatorProxy&);
@@ -139,14 +163,25 @@ protected:
 #endif
 
 #if ENABLE(THREADED_ANIMATIONS)
-    void updateProgressBasedTimelinesForNode(const WebCore::ScrollingTreeScrollingNode&);
-
 private:
     void didAddPendingScrollUpdate() override;
 
     mutable Lock m_progressBasedTimelineRegistryLock;
     SWIFT_UNAVAILABLE_IN_SWIFT std::unique_ptr<RemoteProgressBasedTimelineRegistry> m_progressBasedTimelineRegistry WTF_GUARDED_BY_LOCK(m_progressBasedTimelineRegistryLock);
 #endif
+
+protected:
+    // The proxy as the C++ reads it, a counted reference from the WeakPtr Swift cannot hold.
+    RefPtr<RemoteScrollingCoordinatorProxy> scrollingCoordinatorProxyIfExists() const;
+
+private:
+    // ScrollingTree's protected addPendingScrollUpdate is visible only from ScrollingTree.swift's FILEID.
+    void addPendingScrollUpdateFromSwift(WebCore::ScrollUpdate update) { addPendingScrollUpdate(WTF::move(update)); }
+    static WebCore::ScrollUpdate scrollRequestResponse(WebCore::ScrollingNodeID nodeID, WebCore::ScrollRequestType requestType, WebCore::FloatPoint scrollPosition, WebCore::ShouldFireScrollEnd shouldFireScrollEnd, Markable<WebCore::ScrollRequestIdentifier> requestIdentifier)
+    {
+        ASSERT(requestIdentifier);
+        return { .nodeID = nodeID, .scrollPosition = scrollPosition, .shouldFireScrollEnd = shouldFireScrollEnd, .data = WebCore::ScrollRequestResponseData { .requestType = requestType, .responseIdentifier = *requestIdentifier } };
+    }
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 } // namespace WebKit

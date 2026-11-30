@@ -28,6 +28,7 @@
 #include <WebCore/ProcessQualified.h>
 #include <wtf/HashSet.h>
 #include <wtf/OptionSet.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace IPC {
@@ -48,7 +49,7 @@ enum class RemoteScrollingUIStateChanges : uint8_t {
     RubberbandingNodes  = 1 << 2,
 };
 
-class RemoteScrollingUIState {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteScrollingCoordinatorProxy.swift") RemoteScrollingUIState {
     WTF_MAKE_TZONE_ALLOCATED(RemoteScrollingUIState);
 public:
     using Changes = RemoteScrollingUIStateChanges;
@@ -62,20 +63,18 @@ public:
     void reset();
 
     HashSet<WebCore::ScrollingNodeID> nodesWithActiveScrollSnap() const { return m_nodesWithActiveScrollSnap; }
-    void addNodeWithActiveScrollSnap(WebCore::ScrollingNodeID);
-    void removeNodeWithActiveScrollSnap(WebCore::ScrollingNodeID);
-    
     HashSet<WebCore::ScrollingNodeID> nodesWithActiveUserScrolls() const { return m_nodesWithActiveUserScrolls; }
-    void addNodeWithActiveUserScroll(WebCore::ScrollingNodeID);
-    void removeNodeWithActiveUserScroll(WebCore::ScrollingNodeID);
-    void clearNodesWithActiveUserScroll();
-
     HashSet<WebCore::ScrollingNodeID> nodesWithActiveRubberband() const { return m_nodesWithActiveRubberband; }
-    void addNodeWithActiveRubberband(WebCore::ScrollingNodeID);
-    void removeNodeWithActiveRubberband(WebCore::ScrollingNodeID);
-    void clearNodesWithActiveRubberband();
+
+    // The set a change names is changed in place, so the Swift that keeps the changes copies no set.
+    // It returns whether the set changed. Removing and clearing are in RemoteScrollingCoordinatorProxy.swift; adding
+    // stays here, since HashSet::add imports into Swift only as its initializer_list overload.
+    bool addNode(RemoteScrollingUIStateChanges, WebCore::ScrollingNodeID);
+    void addChange(RemoteScrollingUIStateChanges change) { m_changes.add(change); }
 
 private:
+    HashSet<WebCore::ScrollingNodeID>& nodes(RemoteScrollingUIStateChanges);
+
     OptionSet<RemoteScrollingUIStateChanges> m_changes;
     HashSet<WebCore::ScrollingNodeID> m_nodesWithActiveScrollSnap;
     HashSet<WebCore::ScrollingNodeID> m_nodesWithActiveUserScrolls;

@@ -49,8 +49,8 @@ class RemoteLayerTreeHost;
 
 @protocol WKBaseScrollViewDelegate <NSObject>
 
-- (BOOL)shouldAllowPanGestureRecognizerToReceiveTouchesInScrollView:(WKBaseScrollView *)scrollView;
-- (UIAxis)axesToPreventScrollingForPanGestureInScrollView:(WKBaseScrollView *)scrollView;
+- (BOOL)shouldAllowPanGestureRecognizerToReceiveTouchesInScrollView:(nonnull WKBaseScrollView *)scrollView;
+- (UIAxis)axesToPreventScrollingForPanGestureInScrollView:(nonnull WKBaseScrollView *)scrollView;
 
 @end
 

@@ -51,10 +51,6 @@
 #import "WKSeparatedImageView.h"
 #endif
 
-#if HAVE(MATERIAL_HOSTING)
-#import "WKMaterialHostingSupport.h"
-#endif
-
 namespace WebKit {
 using namespace WebCore;
 
@@ -65,39 +61,6 @@ RefPtr<RemoteLayerTreeNode> RemoteLayerTreeHost::makeNode(const IPC::Connection&
     };
 
     switch (properties.type) {
-    case PlatformCALayer::LayerType::LayerTypeLayer:
-    case PlatformCALayer::LayerType::LayerTypeWebLayer:
-    case PlatformCALayer::LayerType::LayerTypeRootLayer:
-    case PlatformCALayer::LayerType::LayerTypeSimpleLayer:
-    case PlatformCALayer::LayerType::LayerTypeTiledBackingLayer:
-    case PlatformCALayer::LayerType::LayerTypePageTiledBackingLayer:
-    case PlatformCALayer::LayerType::LayerTypeContentsProvidedLayer:
-    case PlatformCALayer::LayerType::LayerTypeHost:
-        return makeWithView(adoptNS([[WKCompositingView alloc] init]));
-
-    case PlatformCALayer::LayerType::LayerTypeTiledBackingTileLayer:
-        return RemoteLayerTreeNode::createWithPlainLayer(*properties.layerID);
-
-    case PlatformCALayer::LayerType::LayerTypeBackdropLayer:
-        return makeWithView(adoptNS([[WKBackdropView alloc] init]));
-
-#if HAVE(CORE_MATERIAL)
-    case PlatformCALayer::LayerType::LayerTypeMaterialLayer:
-        return makeWithView(adoptNS([[WKMaterialView alloc] init]));
-#endif
-
-#if HAVE(MATERIAL_HOSTING)
-    case PlatformCALayer::LayerType::LayerTypeMaterialHostingLayer: {
-        if (![WKMaterialHostingSupport isMaterialHostingAvailable])
-            return makeWithView(adoptNS([[WKCompositingView alloc] init]));
-
-        return makeWithView(adoptNS([[WKMaterialHostingView alloc] init]));
-    }
-#endif
-
-    case PlatformCALayer::LayerType::LayerTypeTransformLayer:
-        return makeWithView(adoptNS([[WKTransformView alloc] init]));
-
     case PlatformCALayer::LayerType::LayerTypeCustom:
     case PlatformCALayer::LayerType::LayerTypeAVPlayerLayer: {
         if (m_role == Role::DebugIndicator)
@@ -138,22 +101,13 @@ RefPtr<RemoteLayerTreeNode> RemoteLayerTreeHost::makeNode(const IPC::Connection&
         auto view = adoptNS([[WKUIRemoteView alloc] initWithFrame:CGRectZero pid:protect(protect(m_drawingArea)->page())->legacyMainFrameProcessID() contextID:properties.hostingContextID()]);
         return makeWithView(WTF::move(view));
     }
-    case PlatformCALayer::LayerType::LayerTypeShapeLayer:
-        return makeWithView(adoptNS([[WKShapeView alloc] init]));
-
-    case PlatformCALayer::LayerType::LayerTypeScrollContainerLayer:
-        if (m_role != Role::DebugIndicator)
-            return makeWithView(adoptNS([[WKChildScrollView alloc] init]));
-        // The debug indicator parents views under layers, which can cause crashes with UIScrollView.
-        return makeWithView(adoptNS([[UIView alloc] init]));
-
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
     case PlatformCALayer::LayerType::LayerTypeSeparatedImageLayer:
         return makeWithView(adoptNS([[WKSeparatedImageView alloc] init]));
 #endif
 
 #if ENABLE(MODEL_ELEMENT)
-    case PlatformCALayer::LayerType::LayerTypeModelLayer:
+    case PlatformCALayer::LayerType::LayerTypeModelLayer: {
 #if ENABLE(MODEL_PROCESS)
         bool modelHandledOutOfProcess = m_drawingArea->page() && m_drawingArea->page()->preferences().modelProcessEnabled();
 #else
@@ -174,10 +128,13 @@ RefPtr<RemoteLayerTreeNode> RemoteLayerTreeHost::makeNode(const IPC::Connection&
             }
         }
         return makeWithView(adoptNS([[WKCompositingView alloc] init]));
-#endif // ENABLE(MODEL_ELEMENT)
     }
-    ASSERT_NOT_REACHED();
-    return nullptr;
+#endif // ENABLE(MODEL_ELEMENT)
+
+    default:
+        break;
+    }
+    return makeNode(*properties.layerID, properties.hostIdentifier(), properties.type, properties.hostingContextID(), properties.preservesFlip());
 }
 
 } // namespace WebKit

@@ -55,7 +55,11 @@ class WebFrame;
 class WebPage;
 
 // FIXME: This class doesn't do much now. Roll into RemoteLayerTreeDrawingArea?
-class RemoteLayerTreeContext : public RefCountedAndCanMakeWeakPtr<RemoteLayerTreeContext>, public WebCore::GraphicsLayerFactory {
+// FIXME: Remove these aliases when Swift can name a template specialization.
+using OptionalDrawingAreaIdentifier = std::optional<DrawingAreaIdentifier>;
+using OptionalColorSpace = std::optional<WebCore::ColorSpace>;
+
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeContext.swift") RemoteLayerTreeContext : public RefCountedAndCanMakeWeakPtr<RemoteLayerTreeContext>, public WebCore::GraphicsLayerFactory {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeContext);
 public:
     static Ref<RemoteLayerTreeContext> create(WebPage& webpage)
@@ -86,6 +90,15 @@ public:
 
     void buildTransaction(RemoteLayerTreeTransaction&, WebCore::PlatformCALayer& rootLayer, WebCore::FrameIdentifier);
 
+    // For Swift's buildTransaction(): Swift has no downcast for foreign reference types, cannot reach the
+    // WebProcess singleton, and cannot move the created layers out of their map.
+    static RefPtr<PlatformCALayerRemote> platformCALayerRemote(WebCore::PlatformCALayer&);
+    static void setRemoteContextHostedIdentifier(RemoteLayerTreeTransaction&, WebCore::FrameIdentifier rootFrameID);
+    void moveCreatedAndDestroyedLayersToTransaction(RemoteLayerTreeTransaction&);
+    // For Swift: backingStoreCollection() is LIFETIME_BOUND, which Swift imports as unsafe. The collection is
+    // SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT and lives as long as this context.
+    RemoteLayerBackingStoreCollection& backingStoreCollectionForSwift();
+
     void layerPropertyChangedWhileBuildingTransaction(PlatformCALayerRemote&);
 
     class FullStateEncodingScope {
@@ -101,8 +114,9 @@ public:
     };
 
     // From the UI process
-    void animationDidStart(WebCore::PlatformLayerIdentifier, const String& key, MonotonicTime startTime);
-    void animationDidEnd(WebCore::PlatformLayerIdentifier, const String& key);
+    // The key is taken by value so that the Swift definitions take no C++ reference.
+    void animationDidStart(WebCore::PlatformLayerIdentifier, String key, MonotonicTime startTime);
+    void animationDidEnd(WebCore::PlatformLayerIdentifier, String key);
 
     void willStartAnimationOnLayer(PlatformCALayerRemote&);
 
@@ -125,6 +139,9 @@ public:
 
 private:
     explicit RemoteLayerTreeContext(WebPage&);
+
+    // FIXME: Remove when Swift can reach the page's VideoPresentationManager.
+    void willRemoveVideoLayer(WebCore::MediaPlayerClientIdentifier);
 
     // WebCore::GraphicsLayerFactory
     Ref<WebCore::GraphicsLayer> createGraphicsLayer(WebCore::GraphicsLayerType, WebCore::GraphicsLayerClient&) override;

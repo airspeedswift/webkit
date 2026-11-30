@@ -30,6 +30,12 @@
 #include "RemoteScrollingCoordinatorProxy.h"
 #include <wtf/TZoneMalloc.h>
 
+#if ENABLE(OVERLAY_REGIONS_IN_EVENT_REGION)
+#include <WebCore/IntRectHash.h>
+#include <WebCore/Region.h>
+#include <utility>
+#endif
+
 #if ENABLE(THREADED_ANIMATIONS)
 #import "RemoteMonotonicTimelineRegistry.h"
 #endif
@@ -46,15 +52,25 @@ namespace WebKit {
 class RemoteLayerTreeDrawingAreaProxyIOS;
 class RemoteLayerTreeNode;
 
+#if ENABLE(OVERLAY_REGIONS_IN_EVENT_REGION)
+using OverlayRegionRectSet = HashSet<WebCore::IntRect>;
+using OverlayRegionRelatedLayerSet = HashSet<WebCore::PlatformLayerIdentifier>;
+using OverlayRegionScrollingNodeIDs = Vector<WebCore::ScrollingNodeID>;
+using OverlayRegionDestroyedLayerIDs = Vector<WebCore::PlatformLayerIdentifier>;
+#endif
+
+// A name Swift can spell for the touch actions of a touch.
+using TouchActionSet = OptionSet<WebCore::TouchAction>;
+
 class SWIFT_PRIVATE_FILEID("WebKit/RemoteScrollingCoordinatorProxyIOS.swift") RemoteScrollingCoordinatorProxyIOS final : public RemoteScrollingCoordinatorProxy {
     WTF_MAKE_TZONE_ALLOCATED(RemoteScrollingCoordinatorProxyIOS);
 public:
     explicit RemoteScrollingCoordinatorProxyIOS(WebPageProxy&);
+    ~RemoteScrollingCoordinatorProxyIOS();
 
     UIScrollView *scrollViewForScrollingNodeID(std::optional<WebCore::ScrollingNodeID>) const;
-
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-    Vector<RetainPtr<UIScrollView>> scrollViewsHidingInteractionRegions() const;
+    HashSet<WebCore::ScrollingNodeID> nodesWithActiveUserScrolls() const { return m_uiState.nodesWithActiveUserScrolls(); }
 #endif
 
     OptionSet<WebCore::TouchAction> activeTouchActionsForTouchIdentifier(unsigned touchIdentifier) const;
@@ -84,7 +100,7 @@ public:
     HashSet<Ref<RemoteProgressBasedTimeline>> timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID) const override;
     HashSet<Ref<RemoteMonotonicTimeline>> monotonicTimelinesForProcessForTesting(WebCore::ProcessIdentifier) const override;
     void progressBasedTimelinesWereUpdatedForNode(const WebCore::ScrollingTreeScrollingNode&) override;
-    bool hasHighImpactMonotonicAnimations() const override;
+    SWIFT_MAIN_ACTOR bool hasHighImpactMonotonicAnimations() const override;
 #endif
 
     void displayDidRefresh(WebCore::PlatformDisplayID) override;
@@ -97,12 +113,24 @@ private:
     void scrollingTreeNodeDidEndScroll(WebCore::ScrollingNodeID) override;
 
     void connectStateNodeLayers(WebCore::ScrollingStateTree&, const RemoteLayerTreeHost&) override;
+    // Swift cannot walk the state tree's node map: the override calls this for each of its nodes.
+    void connectLayersOfStateNode(WebCore::ScrollingStateNode&, const RemoteLayerTreeHost&);
 
 #if ENABLE(OVERLAY_REGIONS_IN_EVENT_REGION)
+    void updateOverlayRegionsAfterLayersWereDestroyed(OverlayRegionDestroyedLayerIDs);
     void selectOverlayRegionScrollViewIfNeeded();
+
+    // By-value views of state Swift cannot walk in place (a stored HashMap, a lifetime-bound getter).
+    OverlayRegionScrollingNodeIDs overlayRegionCandidateNodeIDs() const { return copyToVector(m_scrollingNodesByLayerID.values()); }
+    OverlayRegionScrollingNodeIDs overflowRelatedNodeIDs(WebCore::ScrollingNodeID);
+    static WebCore::Region eventRegionOf(const RemoteLayerTreeNode&);
+    // Swift cannot call HashMap::add (a template), so the state node walk adds through these.
+    void addFixedOrStickyOverlayRegionNode(WebCore::PlatformLayerIdentifier layerID, WebCore::ScrollingNodeID nodeID) { m_fixedAndStickyScrollingNodesByLayerID.add(layerID, nodeID); }
+    void addOverlayRegionScrollingNode(WebCore::PlatformLayerIdentifier layerID, WebCore::ScrollingNodeID nodeID) { m_scrollingNodesByLayerID.add(layerID, nodeID); }
 #if ENABLE(OVERLAY_REGIONS_REMOTE_EFFECT)
     void updateAllFixedAndStickyOverlayRegions();
     void updateOverlayRegionForNode(WebCore::ScrollingNodeID);
+    void addOverlayRegionLayerIDOfFixedOrStickyNode(WebCore::ScrollingNodeID nodeID, WebCore::PlatformLayerIdentifier layerID) { m_layerIDsByFixedAndStickyScrollingNodeID.add(nodeID, layerID); }
     bool nodeQualifiesForOverlayRegionExclusions(const RemoteLayerTreeNode&, bool) const;
 
     void stickyScrollingTreeNodeBeganSticking(WebCore::ScrollingNodeID) override;
@@ -115,12 +143,12 @@ private:
 
     WebCore::FloatRect currentLayoutViewport() const;
 
-    std::pair<float, std::optional<unsigned>> closestSnapOffsetForMainFrameScrolling(WebCore::ScrollEventAxis, CGFloat zoomScale, CGFloat currentScrollOffset, WebCore::FloatPoint scrollDestination, float velocity) const;
+    using RemoteScrollingCoordinatorProxy::scrollingTree;
+    using RemoteScrollingCoordinatorProxy::sendUIStateChangedIfNecessary;
 
 #if ENABLE(THREADED_ANIMATIONS)
     void updateTimeDependentAnimationStacks();
-    void updateAnimationStacksDependentOnScrollingNode(const WebCore::ScrollingTreeScrollingNode&);
-    void updateAnimationStacks(NOESCAPE const Function<bool(const RemoteAnimationStack&)>&);
+    RemoteMonotonicTimelineRegistry* monotonicTimelineRegistry() const { return m_monotonicTimelineRegistry.get(); }
 #endif
 
     HashMap<unsigned, OptionSet<WebCore::TouchAction>> m_touchActionsByTouchIdentifier;
@@ -131,7 +159,15 @@ private:
 #if ENABLE(OVERLAY_REGIONS_REMOTE_EFFECT)
     HashMap<WebCore::ScrollingNodeID, WebCore::PlatformLayerIdentifier> m_layerIDsByFixedAndStickyScrollingNodeID;
 #else
-    HashSet<WebCore::IntRect> m_lastOverlayRegionRects;
+    bool setLastOverlayRegionRectsIfChanged(OverlayRegionRectSet rects)
+    {
+        if (rects == m_lastOverlayRegionRects)
+            return false;
+        m_lastOverlayRegionRects = WTF::move(rects);
+        return true;
+    }
+
+    OverlayRegionRectSet m_lastOverlayRegionRects;
 #endif
 
     bool m_needsOverlayRegionScrollViewSelection { false };

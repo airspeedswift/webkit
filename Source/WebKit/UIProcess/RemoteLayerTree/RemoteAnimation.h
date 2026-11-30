@@ -31,12 +31,13 @@
 #include <WebCore/AcceleratedEffect.h>
 #include <WebCore/WebAnimationTime.h>
 #include <wtf/JSONValues.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
 
 namespace WebKit {
 
-class RemoteAnimation : public ThreadSafeRefCounted<RemoteAnimation, WTF::DestructionThread::MainRunLoop> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteAnimation.swift") RemoteAnimation : public ThreadSafeRefCounted<RemoteAnimation, WTF::DestructionThread::MainRunLoop> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteAnimation);
 public:
     static Ref<RemoteAnimation> create(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&);
@@ -48,7 +49,15 @@ public:
 
     void apply(WebCore::AcceleratedEffectValues&);
 
-    Ref<JSON::Object> toJSONForTesting() const;
+    RefJSONObject toJSONForTesting() const;
+    // Swift reads the effect through these: it does not import the effect's lifetime-bound references.
+    size_t keyframeCountForTesting() const { return m_effect->keyframes().size(); }
+    double keyframeOffsetForTesting(size_t index) const { return m_effect->keyframes()[index].offset(); }
+    std::optional<WebCore::CompositeOperation> keyframeCompositeOperationForTesting(size_t index) const { return m_effect->keyframes()[index].compositeOperation(); }
+    RefPtr<WebCore::TimingFunction> keyframeTimingFunctionForTesting(size_t index) const { return m_effect->keyframes()[index].timingFunction(); }
+    WebCore::AcceleratedEffectValues keyframeValuesForTesting(size_t index) const { return m_effect->keyframes()[index].values().clone(); }
+    OptionSet<WebCore::AcceleratedEffectProperty> keyframeAnimatedPropertiesForTesting(size_t index) const { return m_effect->keyframes()[index].animatedProperties(); }
+    WebCore::AnimationEffectTiming timingForTesting() const { return m_effect->timing(); }
 
 private:
     RemoteAnimation(const WebCore::AcceleratedEffect&, const RemoteAnimationTimeline&);

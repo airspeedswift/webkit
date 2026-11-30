@@ -34,7 +34,7 @@ namespace WebKit {
 
 class ScrollerPairMac;
 
-class ScrollingTreeFrameScrollingNodeRemoteMac : public WebCore::ScrollingTreeFrameScrollingNodeMac {
+class SWIFT_PRIVATE_FILEID("WebKit/ScrollingTreeFrameScrollingNodeRemoteMac.swift") ScrollingTreeFrameScrollingNodeRemoteMac : public WebCore::ScrollingTreeFrameScrollingNodeMac {
     WTF_MAKE_TZONE_ALLOCATED(ScrollingTreeFrameScrollingNodeRemoteMac);
 public:
     static Ref<ScrollingTreeFrameScrollingNodeRemoteMac> create(WebCore::ScrollingTree&, WebCore::ScrollingNodeType, WebCore::ScrollingNodeID);
@@ -51,6 +51,9 @@ private:
     void viewWillEndLiveResize() override;
     void viewSizeDidChange() override;
     String scrollbarStateForOrientation(WebCore::ScrollbarOrientation) const override;
+
+    // FIXME: Remove when Swift can read a protected member of a C++ base class.
+    WebCore::ScrollingTreeScrollingNodeDelegate& scrollingNodeDelegate() const { return *m_delegate; }
 };
 
 }

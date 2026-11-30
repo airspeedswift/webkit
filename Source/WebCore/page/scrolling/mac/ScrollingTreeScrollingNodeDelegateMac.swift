@@ -50,6 +50,7 @@ internal import WebCore_Private.ScrollingTreeScrollPhysicsClient
 internal import WebCore_Private.Core.ScrollerPairMac
 internal import AppKit
 internal import QuartzCore
+internal import pal.spi.mac.NSScrollerImpSPI
 internal import WebCore_Private.Core.ColorCocoa
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.ScrollingStateScrollingNode

@@ -51,7 +51,11 @@ class RemoteLayerTreeContext;
 struct MainFrameData;
 struct RemoteLayerTreeCommitBundle;
 
-class RemoteLayerTreeDrawingArea : public DrawingArea, public WebCore::GraphicsLayerClient {
+// FIXME: Remove these aliases when Swift can name a template specialization.
+using OptionalFloatRect = std::optional<WebCore::FloatRect>;
+using GraphicsLayerVector = Vector<Ref<WebCore::GraphicsLayer>>;
+
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeDrawingArea.swift") RemoteLayerTreeDrawingArea : public DrawingArea, public WebCore::GraphicsLayerClient {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeDrawingArea);
 public:
     static RefPtr<RemoteLayerTreeDrawingArea> create(WebPage& webPage, const WebPageCreationParameters& parameters)
@@ -167,6 +171,29 @@ private:
         const Ref<IPC::Connection> m_connection;
         std::atomic<uint32_t> m_pendingFlushes { 0 };
     };
+
+    // FIXME: Remove when Swift can read a protected member of a C++ base class.
+    WebPage& page() const { return m_webPage.get(); }
+
+    // FIXME: Remove when Swift can use WebCore::Timer, Markable and IPC sends.
+    bool isUpdateRenderingTimerActive() const { return m_updateRenderingTimer.isActive(); }
+    void startUpdateRenderingTimer() { m_updateRenderingTimer.startOneShot(0_s); }
+    bool isScheduleRenderingTimerActive() const { return m_scheduleRenderingTimer.isActive(); }
+    void startScheduleRenderingTimer() { m_scheduleRenderingTimer.startOneShot(m_preferredRenderingUpdateInterval); }
+    // FIXME: Remove when Swift can make a WTF::Function from a closure.
+    void triggerRenderingUpdateOnMainRunLoop();
+    // FIXME: Remove when Swift can implement a C++ member that takes an rvalue reference.
+    void updateWebPageGeometry(WebCore::IntSize viewSize);
+    bool hasUpdateStartTime() const { return !!m_updateStartTime; }
+    void setUpdateStartTime(MonotonicTime startTime) { m_updateStartTime = startTime; }
+    void sendNotifyPendingCommitLayerTreeWithoutTransaction();
+    void commitRenderingUpdate();
+    WebCore::IntSize pageSize() const;
+
+    // FIXME: Remove when Swift can downcast a foreign reference type and call GraphicsLayer::size(), whose
+    // LIFETIME_BOUND reference return is not imported.
+    static RefPtr<RemoteLayerTreeDrawingArea> remoteLayerTreeDrawingArea(DrawingArea&);
+    static WebCore::FloatSize layerSize(const WebCore::GraphicsLayer&);
 
     const Ref<RemoteLayerTreeContext> m_remoteLayerTreeContext;
     

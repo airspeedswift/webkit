@@ -207,4 +207,93 @@ extension WebKit.RemoteScrollingCoordinator {
             m_clearScrollLatchingInNextTransaction = true
         }
     }
+
+    @cxx
+    @implementation
+    override func scheduleTreeStateCommit() {
+        m_webPage.get()?.drawingArea()?.triggerRenderingUpdate()
+    }
+
+    @cxx
+    @implementation
+    override func isRubberBandInProgress(_ nodeID: WebKit.OptionalScrollingNodeID) -> Bool {
+        guard let nodeID = Optional(fromCxx: nodeID) else {
+            return false
+        }
+        return m_nodesWithActiveRubberBanding.contains(nodeID)
+    }
+
+    @cxx
+    @implementation
+    override func isUserScrollInProgress(_ nodeID: WebKit.OptionalScrollingNodeID) -> Bool {
+        guard let nodeID = Optional(fromCxx: nodeID) else {
+            return false
+        }
+        return m_nodesWithActiveUserScrolls.contains(nodeID)
+    }
+
+    @cxx
+    @implementation
+    override func isScrollSnapInProgress(_ nodeID: WebKit.OptionalScrollingNodeID) -> Bool {
+        guard let nodeID = Optional(fromCxx: nodeID) else {
+            return false
+        }
+        return m_nodesWithActiveScrollSnap.contains(nodeID)
+    }
+
+    @cxx
+    @implementation
+    func addNodeWithActiveRubberBanding(_ nodeID: WebCore.ScrollingNodeID) {
+        m_nodesWithActiveRubberBanding.addVoid(nodeID)
+    }
+
+    @cxx
+    @implementation
+    func removeNodeWithActiveRubberBanding(_ nodeID: WebCore.ScrollingNodeID) {
+        m_nodesWithActiveRubberBanding.remove(nodeID)
+    }
+
+    @cxx
+    @implementation
+    func receivedWheelEventWithPhases(_ phase: WebCore.PlatformWheelEventPhase, _ momentumPhase: WebCore.PlatformWheelEventPhase) {
+        scrollingPage()?.wheelEventTestMonitor().get()?.receivedWheelEventWithPhases(phase, momentumPhase)
+    }
+
+    @cxx
+    @implementation
+    func startDeferringScrollingTestCompletionForNode(
+        _ nodeID: WebCore.ScrollingNodeID,
+        _ reason: WebKit.WheelEventTestMonitorDeferReasons
+    ) {
+        scrollingPage()?.wheelEventTestMonitor().get()?.deferForReason(nodeID, reason)
+    }
+
+    @cxx
+    @implementation
+    func stopDeferringScrollingTestCompletionForNode(
+        _ nodeID: WebCore.ScrollingNodeID,
+        _ reason: WebKit.WheelEventTestMonitorDeferReasons
+    ) {
+        scrollingPage()?.wheelEventTestMonitor().get()?.removeDeferralForReason(nodeID, reason)
+    }
+
+    @cxx
+    @implementation
+    func requestFullScrollingTreeCommit(_ rootFrameID: WebCore.FrameIdentifier) {
+        // The UI process dropped the subtree we contributed to its scrolling tree, so the properties we
+        // would send in an ordinary incremental commit are no longer enough to rebuild it.
+        m_rootFramesNeedingFullCommit.addVoid(rootFrameID)
+        setAllScrollingStatePropertiesChangedForRootFrameID(rootFrameID)
+    }
+}
+
+extension WebKit.RemoteScrollingCoordinator {
+    @cxx
+    @implementation
+    override func coordinatesScrollingForFrameView(_ frameView: borrowing WebCore.LocalFrameView) -> Bool {
+        guard let renderView = frameView.renderView() else {
+            return false
+        }
+        return renderView.usesCompositing()
+    }
 }

@@ -23,19 +23,26 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#pragma once
+
 #if PLATFORM(IOS_FAMILY)
 
+#import "ScrollPerfIntervalState.h"
+#import "WKBaseScrollView.h"
 #import "WKBrowserEngineDefinitions.h"
 #import <UIKit/UIScrollView.h>
 #import <WebCore/ScrollingCoordinator.h>
+#import <WebCore/ScrollingStateScrollingNode.h>
 #import <WebCore/ScrollingTreeScrollingNode.h>
 #import <WebCore/ScrollingTreeScrollingNodeDelegate.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/WeakPtr.h>
 
 @class CALayer;
+@class UIColor;
 @class UIScrollView;
 @class WKBaseScrollView;
+@class WKChildScrollView;
 @class WKBEScrollViewScrollUpdate;
 @class WKBEScrollView;
 @class WKScrollingNodeScrollViewDelegate;
@@ -51,7 +58,14 @@ class ScrollingTreeScrollingNode;
 
 namespace WebKit {
 
-class ScrollingTreeScrollingNodeDelegateIOS final : public WebCore::ScrollingTreeScrollingNodeDelegate, public CanMakeWeakPtr<ScrollingTreeScrollingNodeDelegateIOS> {
+class RemoteScrollingCoordinatorProxy;
+class RemoteScrollingCoordinatorProxyIOS;
+class WebPageProxy;
+
+// FIXME: Remove this alias when Swift can name a C++ class template specialization.
+using AnimatedScrollTypes = EnumSet<WebCore::AnimatedScrollType>;
+
+class SWIFT_PRIVATE_FILEID("WebKit/ScrollingTreeScrollingNodeDelegateIOS.swift") ScrollingTreeScrollingNodeDelegateIOS final : public WebCore::ScrollingTreeScrollingNodeDelegate, public CanMakeWeakPtr<ScrollingTreeScrollingNodeDelegateIOS> {
     WTF_MAKE_TZONE_ALLOCATED(ScrollingTreeScrollingNodeDelegateIOS);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ScrollingTreeScrollingNodeDelegateIOS);
 public:
@@ -62,7 +76,6 @@ public:
     ~ScrollingTreeScrollingNodeDelegateIOS() final;
 
     void scrollWillStart() const;
-    void scrollDidEnd();
     void scrollViewWillStartPanGesture() const;
     void scrollViewDidScroll(const WebCore::FloatPoint& scrollOffset, bool inUserInteraction);
     bool isScrollingPerformanceTestingEnabled() const;
@@ -76,27 +89,42 @@ public:
 
     void repositionScrollingLayers();
 
-#if HAVE(UISCROLLVIEW_ASYNCHRONOUS_SCROLL_EVENT_HANDLING)
-    void handleAsynchronousCancelableScrollEvent(WKBaseScrollView *, WKBEScrollViewScrollUpdate *, void (^completion)(BOOL handled));
-#endif
-
     OptionSet<WebCore::TouchAction> activeTouchActions() const { return m_activeTouchActions; }
-    void computeActiveTouchActionsForGestureRecognizer(UIGestureRecognizer*);
     void clearActiveTouchActions() { m_activeTouchActions = { }; }
-    void cancelPointersForGestureRecognizer(UIGestureRecognizer*);
-    bool shouldAllowPanGestureRecognizerToReceiveTouches() const;
-
-    UIScrollView *findActingScrollParent(UIScrollView *);
     WKBaseScrollView *scrollView() const;
 
     bool startAnimatedScrollToPosition(WebCore::FloatPoint, WebCore::ScrollAnimationCurve) final;
-    void stopAnimatedScroll(EnumSet<WebCore::AnimatedScrollType>) final;
+    void stopAnimatedScroll(AnimatedScrollTypes) final;
 
     void serviceScrollAnimation(MonotonicTime) final { }
     
     static void updateScrollViewForOverscrollBehavior(UIScrollView *, const WebCore::OverscrollBehavior, const WebCore::OverscrollBehavior, AllowOverscrollToPreventScrollPropagation);
 
+    static void beginScrollingPerformanceTestInterval(ScrollPerfIntervalState);
+    static void endScrollingPerformanceTestInterval(ScrollPerfIntervalState);
+
 private:
+    using WebCore::ScrollingTreeScrollingNodeDelegate::scrollingTree;
+    using WebCore::ScrollingTreeScrollingNodeDelegate::reachableContentsSize;
+    RefPtr<RemoteScrollingCoordinatorProxy> scrollingCoordinatorProxy() const;
+    RefPtr<RemoteScrollingCoordinatorProxyIOS> scrollingCoordinatorProxyIOS() const;
+    WKScrollingNodeScrollViewDelegate *ensureScrollViewDelegate();
+
+    // FIXME: Remove these accessors when Swift can see PageClient.
+    static bool isSimulatingCompatibilityPointerTouches(WebPageProxy&);
+    static std::optional<unsigned> activeTouchIdentifierForGestureRecognizer(WebPageProxy&, UIGestureRecognizer *);
+    static void cancelPointersForGestureRecognizer(WebPageProxy&, UIGestureRecognizer *);
+#if HAVE(UISCROLLVIEW_ASYNCHRONOUS_SCROLL_EVENT_HANDLING)
+    // The update is a WKBEScrollViewScrollUpdate, typed id because Swift names that type differently in the simulator.
+    static void handleAsynchronousCancelableScrollEvent(WebPageProxy&, WKBaseScrollView *, id update, void (^completion)(BOOL handled));
+#endif
+
+    // FIXME: Remove these accessors when Swift can read a value a C++ getter returns by reference, and call a function that returns a RetainPtr.
+    static WebCore::ScrollableAreaParameters scrollableAreaParametersOf(const WebCore::ScrollingStateScrollingNode& node) { return node.scrollableAreaParameters(); }
+    static UIColor *scrollIndicatorColorOf(const WebCore::ScrollingStateScrollingNode&);
+
+    WebCore::ScrollingNodeID scrollingNodeID() const { return scrollingNode()->scrollingNodeID(); }
+
     RetainPtr<CALayer> m_scrollLayer;
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
     const RetainPtr<CALayer> m_interactionRegionsLayer;
@@ -107,21 +135,34 @@ private:
     bool m_updatingFromStateNode { false };
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount);
 
+using WeakPtrScrollingTreeScrollingNodeDelegateIOS = WeakPtr<ScrollingTreeScrollingNodeDelegateIOS>;
+
 } // namespace WebKit
 
-#import "ScrollPerfIntervalState.h"
+NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 
-@interface WKScrollingNodeScrollViewDelegate : NSObject <WKBEScrollViewDelegate> {
-    WeakPtr<WebKit::ScrollingTreeScrollingNodeDelegateIOS> _scrollingTreeNodeDelegate;
-    ScrollPerfIntervalState _scrollPerfIntervalState;
-    std::optional<CGPoint> _pendingSnapContentOffset;
-    BOOL _isAnimatingToSnapContentOffset;
-}
+@interface WKScrollingNodeScrollViewDelegate : NSObject <WKBEScrollViewDelegate, WKBaseScrollViewDelegate>
 
-@property (nonatomic, getter=_isInUserInteraction) BOOL inUserInteraction;
+- (instancetype)initWithScrollingTreeNodeDelegate:(WebKit::ScrollingTreeScrollingNodeDelegateIOS&)delegate NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
-- (instancetype)initWithScrollingTreeNodeDelegate:(WebKit::ScrollingTreeScrollingNodeDelegateIOS&)delegate;
+- (CGPoint)scrollViewWillEndDragging:(UIScrollView *)scrollView withVelocity:(CGPoint)velocity proposedTargetContentOffset:(CGPoint)targetContentOffset;
+- (void)resignAsDelegateOfScrollViewForLayer:(nullable CALayer *)layer;
+
+- (nullable WKBEScrollView *)parentScrollViewForScrollView:(WKBEScrollView *)scrollView;
+#if HAVE(UISCROLLVIEW_ASYNCHRONOUS_SCROLL_EVENT_HANDLING)
+- (void)scrollView:(WKBaseScrollView *)scrollView handleScrollUpdate:(WKBEScrollViewScrollUpdate *)update completion:(void (^)(BOOL handled))completion NS_SWIFT_NAME(scrollView(_:handle:completion:));
+#endif
+
+#if !USE(BROWSERENGINEKIT)
+- (nullable UIScrollView *)_actingParentScrollViewForScrollView:(WKBaseScrollView *)scrollView;
+#if HAVE(UISCROLLVIEW_ASYNCHRONOUS_SCROLL_EVENT_HANDLING)
+- (void)_scrollView:(WKChildScrollView *)scrollView asynchronouslyHandleScrollEvent:(WKBEScrollViewScrollUpdate *)scrollEvent completion:(void (^)(BOOL handled))completion;
+#endif
+#endif
 
 @end
+
+NS_HEADER_AUDIT_END(nullability, sendability)
 
 #endif // PLATFORM(IOS_FAMILY)

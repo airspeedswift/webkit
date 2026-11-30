@@ -27,12 +27,12 @@
 #import "RemoteLayerTreePropertyApplier.h"
 
 #import "Logging.h"
-#import "PlatformCAAnimationRemote.h"
 #import "PlatformCALayerRemote.h"
 #import "RemoteLayerTreeDrawingAreaProxy.h"
 #import "RemoteLayerTreeHost.h"
 #import "RemoteLayerTreeInteractionRegionLayers.h"
 #import "WKVideoView.h"
+#import "WebKit-Swift.h"
 #import "WebPageProxy.h"
 #import <QuartzCore/QuartzCore.h>
 #import <WebCore/ContentsFormatCocoa.h>
@@ -40,7 +40,6 @@
 #import <WebCore/MediaPlayerEnumsCocoa.h>
 #import <WebCore/PlatformCAFilters.h>
 #import <WebCore/ScrollbarThemeMac.h>
-#import <WebCore/WebAVPlayerLayer.h>
 #import <WebCore/WebCoreCALayerExtras.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/BlockObjCExceptions.h>
@@ -72,84 +71,9 @@ static void configureSeparatedLayer(CALayer *) { }
 #import <pal/cocoa/CoreMaterialSoftLink.h>
 #endif
 
-#if PLATFORM(IOS_FAMILY)
-@interface UIView (WKUIViewUtilities)
-- (void)_web_setSubviews:(NSArray *)subviews;
-@end
-
-@implementation UIView (WKUIViewUtilities)
-
-- (void)_web_setSubviews:(NSArray *)newSubviews
-{
-    NSUInteger numOldSubviews = self.subviews.count;
-    NSUInteger numNewSubviews = newSubviews.count;
-
-    // This method does not handle interleaved UIView and CALayer children of
-    // a UIView, so we must not have any non-UIView-backed CALayer children.
-    ASSERT(numOldSubviews == self.layer.sublayers.count);
-
-    NSUInteger currIndex = 0;
-    for (currIndex = 0; currIndex < numNewSubviews; ++currIndex) {
-        UIView *currNewSubview = [newSubviews objectAtIndex:currIndex];
-
-        if (currIndex < numOldSubviews) {
-            UIView *existingSubview = [self.subviews objectAtIndex:currIndex];
-            if (existingSubview == currNewSubview)
-                continue;
-        }
-
-        // New or moved subview.
-        [self insertSubview:currNewSubview atIndex:currIndex];
-    }
-
-    // Remove views at the end.
-    RetainPtr<NSMutableArray> viewsToRemove;
-    auto appendViewToRemove = [&viewsToRemove](UIView *view) {
-        if (!viewsToRemove)
-            viewsToRemove = adoptNS([[NSMutableArray alloc] init]);
-
-        [viewsToRemove addObject:view];
-    };
-
-    NSUInteger remainingSubviews = self.subviews.count;
-    for (NSUInteger i = currIndex; i < remainingSubviews; ++i) {
-        UIView *subview = [self.subviews objectAtIndex:i];
-        if ([subview conformsToProtocol:@protocol(WKContentControlled)])
-            appendViewToRemove(subview);
-    }
-
-    if (viewsToRemove)
-        [viewsToRemove makeObjectsPerformSelector:@selector(removeFromSuperview)];
-}
-
-@end
-#endif
 
 namespace WebKit {
 using namespace WebCore;
-
-static RetainPtr<CGColorRef> cgColorFromColor(const Color& color)
-{
-    if (!color.isValid())
-        return nil;
-
-    return cachedCGColor(color);
-}
-
-static RetainPtr<NSString> toCAFilterType(PlatformCALayer::FilterType type)
-{
-    switch (type) {
-    case PlatformCALayer::FilterType::Linear:
-        return kCAFilterLinear;
-    case PlatformCALayer::FilterType::Nearest:
-        return kCAFilterNearest;
-    case PlatformCALayer::FilterType::Trilinear:
-        return kCAFilterTrilinear;
-    };
-
-    ASSERT_NOT_REACHED();
-    return 0;
-}
 
 #if HAVE(CORE_MATERIAL)
 
@@ -370,10 +294,59 @@ static void updateAppleVisualEffect(CALayer *layer, RemoteLayerTreeNode* layerTr
 
 #endif
 
-static void updateCustomAppearance(CALayer *layer, GraphicsLayerCustomAppearance customAppearance)
+void RemoteLayerTreePropertyApplier::applyPropertiesToLayer(CALayer *layer, RemoteLayerTreeNode* layerTreeNode, RemoteLayerTreeHost* layerTreeHost, const LayerProperties& properties)
 {
+    applyRemoteLayerTreePropertiesToLayer(layer, layerTreeNode, layerTreeHost, properties);
+}
+
+bool RemoteLayerTreePropertyApplier::applyBackingStoreToNode(RemoteLayerTreeNode& node, RemoteLayerTreeHost* layerTreeHost, const LayerProperties& properties)
+{
+    BEGIN_BLOCK_OBJC_EXCEPTIONS
+
+    if (auto* backingStore = properties.backingStoreOrProperties.properties.get())
+        node.applyBackingStore(layerTreeHost, *backingStore);
+    return true;
+
+    END_BLOCK_OBJC_EXCEPTIONS
+    return false;
+}
+
+void RemoteLayerTreePropertyApplier::applyNameToLayer(CALayer *layer, const LayerProperties& properties)
+{
+    layer.name = properties.name.createNSString().get();
+}
+
+bool RemoteLayerTreePropertyApplier::applyFiltersToLayer(CALayer *layer, const LayerProperties& properties, bool backdropRootIsOpaque)
+{
+    BEGIN_BLOCK_OBJC_EXCEPTIONS
+
+    PlatformCAFilters::setFiltersOnLayer(layer, properties.filters ? *properties.filters : FilterOperations(), backdropRootIsOpaque);
+    return true;
+
+    END_BLOCK_OBJC_EXCEPTIONS
+    return false;
+}
+
+#if ENABLE(THREADED_ANIMATIONS)
+bool RemoteLayerTreePropertyApplier::applyAcceleratedEffectsToNode(RemoteLayerTreeNode& node, RemoteLayerTreeHost& layerTreeHost, const LayerProperties& properties)
+{
+    BEGIN_BLOCK_OBJC_EXCEPTIONS
+
+    LOG_WITH_STREAM(Animations, stream << "RemoteLayerTreePropertyApplier::applyProperties() for layer " << node.layerID() << " found " << properties.animationChanges.effects.size() << " effects.");
+    node.setAcceleratedEffectsAndBaseValues(properties.animationChanges.effects, properties.animationChanges.baseValues, layerTreeHost);
+    return true;
+
+    END_BLOCK_OBJC_EXCEPTIONS
+    return false;
+}
+#endif
+
 #if HAVE(RUBBER_BANDING)
-    switch (customAppearance) {
+bool RemoteLayerTreePropertyApplier::applyCustomAppearanceToLayer(CALayer *layer, const LayerProperties& properties)
+{
+    BEGIN_BLOCK_OBJC_EXCEPTIONS
+
+    switch (properties.customAppearance) {
     case GraphicsLayerCustomAppearance::None:
         ScrollbarThemeMac::removeOverhangAreaShadow(layer);
         break;
@@ -381,247 +354,42 @@ static void updateCustomAppearance(CALayer *layer, GraphicsLayerCustomAppearance
         ScrollbarThemeMac::setUpOverhangAreaShadow(layer);
         break;
     }
-#else
-    UNUSED_PARAM(customAppearance);
-#endif
+    return true;
+
+    END_BLOCK_OBJC_EXCEPTIONS
+    return false;
 }
+#endif
 
-void RemoteLayerTreePropertyApplier::applyPropertiesToLayer(CALayer *layer, RemoteLayerTreeNode* layerTreeNode, RemoteLayerTreeHost* layerTreeHost, const LayerProperties& properties)
+#if HAVE(AVKIT) && PLATFORM(IOS_FAMILY)
+CALayer *RemoteLayerTreePropertyApplier::videoGravityLayer(CALayer *layer, RemoteLayerTreeNode* layerTreeNode)
 {
-    if (properties.changedProperties & LayerChange::PositionChanged) {
-        // The UI process may own this position: under unified zoom it's the scroll offset scaled by the page
-        // scale, and the committed value is unscaled. zPosition is unaffected.
-        RefPtr drawingArea = layerTreeNode && layerTreeHost ? &layerTreeHost->drawingArea() : nullptr;
-        bool uiProcessOwnsPosition = drawingArea && drawingArea->ownsPositionOfLayer(layerTreeNode->layerID());
-        if (!uiProcessOwnsPosition)
-            layer.position = CGPointMake(properties.position.x(), properties.position.y());
-        layer.zPosition = properties.position.z();
+    if (layerTreeNode) {
+        if (RetainPtr videoView = dynamic_objc_cast<WKVideoView>(layerTreeNode->uiView()))
+            return [videoView playerLayer];
     }
-
-    if (properties.changedProperties & LayerChange::AnchorPointChanged) {
-        layer.anchorPoint = CGPointMake(properties.anchorPoint.x(), properties.anchorPoint.y());
-        layer.anchorPointZ = properties.anchorPoint.z();
-    }
-
-    if (properties.changedProperties & LayerChange::BoundsChanged)
-        layer.bounds = properties.bounds;
-
-    if (properties.changedProperties & LayerChange::TransformChanged) {
-        // The UI process may own this transform: under unified zoom it's the page scale, so applying the
-        // committed value would present an unscaled frame. A null layerTreeHost means we're the web process.
-        RefPtr drawingArea = layerTreeNode && layerTreeHost ? &layerTreeHost->drawingArea() : nullptr;
-        bool uiProcessOwnsTransform = drawingArea && drawingArea->ownsTransformOfLayer(layerTreeNode->layerID());
-        if (!uiProcessOwnsTransform)
-            layer.transform = properties.transform ? (CATransform3D)*properties.transform.get() : CATransform3DIdentity;
-    }
-
-    if (properties.changedProperties & LayerChange::SublayerTransformChanged)
-        layer.sublayerTransform = properties.sublayerTransform ? (CATransform3D)*properties.sublayerTransform.get() : CATransform3DIdentity;
-
-    if (properties.changedProperties & LayerChange::HiddenChanged)
-        layer.hidden = properties.hidden;
-
-    if (properties.changedProperties & LayerChange::GeometryFlippedChanged)
-        layer.geometryFlipped = properties.geometryFlipped;
-
-    if (properties.changedProperties & LayerChange::ContentsScaleChanged) {
-        layer.contentsScale = properties.contentsScale;
-        layer.rasterizationScale = properties.contentsScale;
-    }
-
-    if (properties.changedProperties & LayerChange::OpacityChanged)
-        layer.opacity = properties.opacity;
-
-    if (properties.changedProperties & LayerChange::MasksToBoundsChanged)
-        layer.masksToBounds = properties.masksToBounds;
-
-    if (properties.changedProperties & LayerChange::NameChanged)
-        layer.name = properties.name.createNSString().get();
-
-    if (properties.changedProperties & LayerChange::BackgroundColorChanged) {
-        auto colorSpace = [&]() {
-            Ref drawingArea = layerTreeHost->drawingArea();
-            if (RefPtr webPage = drawingArea->page())
-                return webPage->colorSpace();
-
-            return ColorSpace::SRGB();
-        }();
-
-        RetainPtr cgColor = cachedCGColorInDestinationStandardRange(properties.backgroundColor, colorSpace);
-        layer.backgroundColor = cgColor.get();
-    }
-
-    if (properties.changedProperties & LayerChange::BorderColorChanged)
-        layer.borderColor = cgColorFromColor(properties.borderColor).get();
-
-    if (properties.changedProperties & LayerChange::BorderWidthChanged)
-        layer.borderWidth = properties.borderWidth;
-
-    if (properties.changedProperties & LayerChange::DoubleSidedChanged)
-        layer.doubleSided = properties.doubleSided;
-
-    if (properties.changedProperties & LayerChange::ContentsRectChanged)
-        layer.contentsRect = properties.contentsRect;
-
-    if (properties.changedProperties & LayerChange::CornerRadiusChanged) {
-        layer.cornerRadius = properties.cornerRadius;
-        if (properties.cornerRadius)
-            layer.cornerCurve = kCACornerCurveCircular;
-    }
-
-    if (properties.changedProperties & LayerChange::ShapeRoundedRectChanged) {
-        Path path;
-        if (properties.shapeRoundedRect)
-            path.addRoundedRect(*properties.shapeRoundedRect);
-        dynamic_objc_cast<CAShapeLayer>(layer).path = protect(path.platformPath()).get();
-    }
-
-    if (properties.changedProperties & LayerChange::ShapePathChanged)
-        dynamic_objc_cast<CAShapeLayer>(layer).path = protect(properties.shapePath.platformPath()).get();
-
-    if (properties.changedProperties & LayerChange::MinificationFilterChanged)
-        layer.minificationFilter = toCAFilterType(properties.minificationFilter).get();
-
-    if (properties.changedProperties & LayerChange::MagnificationFilterChanged)
-        layer.magnificationFilter = toCAFilterType(properties.magnificationFilter).get();
-
-    if (properties.changedProperties & LayerChange::BlendModeChanged)
-        PlatformCAFilters::setBlendingFiltersOnLayer(layer, properties.blendMode);
-
-    if (properties.changedProperties & LayerChange::WindRuleChanged) {
-        if (auto *shapeLayer = dynamic_objc_cast<CAShapeLayer>(layer)) {
-            switch (properties.windRule) {
-            case WindRule::NonZero:
-                shapeLayer.fillRule = kCAFillRuleNonZero;
-                break;
-            case WindRule::EvenOdd:
-                shapeLayer.fillRule = kCAFillRuleEvenOdd;
-                break;
-            }
-        }
-    }
-
-    if (properties.changedProperties & LayerChange::SpeedChanged)
-        layer.speed = properties.speed;
-
-    if (properties.changedProperties & LayerChange::TimeOffsetChanged)
-        layer.timeOffset = properties.timeOffset;
-
-    if (properties.changedProperties & LayerChange::BackingStoreChanged
-        || properties.changedProperties & LayerChange::BackingStoreAttachmentChanged)
-    {
-        auto* backingStore = properties.backingStoreOrProperties.properties.get();
-        if (backingStore && properties.backingStoreAttached) {
-            RELEASE_ASSERT(layerTreeNode);
-            layerTreeNode->applyBackingStore(layerTreeHost, *backingStore);
-        } else {
-            [layer _web_clearContents];
-            if (layerTreeNode)
-                layerTreeNode->setAsyncContentsIdentifier(std::nullopt);
-        }
-    }
-
-    if (properties.changedProperties & LayerChange::BackdropRootIsOpaqueChanged && layerTreeNode)
-        layerTreeNode->setBackdropRootIsOpaque(properties.backdropRootIsOpaque);
-
-    if (properties.changedProperties & LayerChange::FiltersChanged)
-        PlatformCAFilters::setFiltersOnLayer(layer, properties.filters ? *properties.filters : FilterOperations(), layerTreeNode && layerTreeNode->backdropRootIsOpaque());
-
-#if ENABLE(THREADED_ANIMATIONS)
-    if (properties.changedProperties & LayerChange::AnimationExtentChanged && layerTreeNode)
-        layerTreeNode->setAnimationExtent(properties.animationExtent);
-#endif
-
-    if (properties.changedProperties & LayerChange::AnimationsChanged) {
-#if ENABLE(THREADED_ANIMATIONS)
-        // FIXME: layerTreeHost will be null if this method is called from within the Web process.
-        if (layerTreeHost && layerTreeHost->isPrimary() && layerTreeHost->threadedAnimationsEnabled()) {
-            LOG_WITH_STREAM(Animations, stream << "RemoteLayerTreePropertyApplier::applyProperties() for layer " << layerTreeNode->layerID() << " found " << properties.animationChanges.effects.size() << " effects.");
-            layerTreeNode->setAcceleratedEffectsAndBaseValues(properties.animationChanges.effects, properties.animationChanges.baseValues, *layerTreeHost);
-        }
-#endif
-        PlatformCAAnimationRemote::updateLayerAnimations(layer, layerTreeHost, properties.animationChanges.addedAnimations, properties.animationChanges.keysOfAnimationsToRemove);
-    }
-
-    if (properties.changedProperties & LayerChange::AntialiasesEdgesChanged)
-        layer.edgeAntialiasingMask = properties.antialiasesEdges ? (kCALayerLeftEdge | kCALayerRightEdge | kCALayerBottomEdge | kCALayerTopEdge) : 0;
-
-    if (properties.changedProperties & LayerChange::CustomAppearanceChanged)
-        updateCustomAppearance(layer, properties.customAppearance);
-
-    if (properties.changedProperties & LayerChange::BackdropRootChanged)
-        layer.shouldRasterize = properties.backdropRoot;
-
-    if (properties.changedProperties & LayerChange::HidesFromScreenCaptureChanged)
-        [layer _web_setHidesFromScreenCapture:properties.hidesFromScreenCapture];
-
-    if (properties.changedProperties & LayerChange::TonemappingEnabledChanged) {
-#if HAVE(SUPPORT_HDR_DISPLAY_APIS)
-        layer.toneMapMode = properties.tonemappingEnabled ? CAToneMapModeIfSupported : CAToneMapModeNever;
-#endif
-    }
-
-#if HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
-    if (properties.changedProperties & LayerChange::SeparatedPortalChanged) {
-        // FIXME: Implement SeparatedPortalChanged.
-    }
-
-    if (properties.changedProperties & LayerChange::DescendentOfSeparatedPortalChanged) {
-        // FIXME: Implement DescendentOfSeparatedPortalChanged.
-    }
-#endif
-
-#if HAVE(AVKIT)
-    if (properties.changedProperties & LayerChange::VideoGravityChanged) {
-        auto *playerLayer = layer;
-#if PLATFORM(IOS_FAMILY)
-        if (layerTreeNode) {
-            if (RetainPtr videoView = dynamic_objc_cast<WKVideoView>(layerTreeNode->uiView()))
-                playerLayer = [videoView playerLayer];
-        }
-#endif
-        ASSERT([playerLayer respondsToSelector:@selector(setVideoGravity:)]);
-        if (RetainPtr webAVPlayerLayer = dynamic_objc_cast<WebAVPlayerLayer>(playerLayer))
-            [webAVPlayerLayer setVideoGravity:convertMediaPlayerToAVLayerVideoGravity(properties.videoGravity).get()];
-    }
+    return layer;
+}
 #endif
 
 #if HAVE(CORE_MATERIAL)
-    if (properties.changedProperties & LayerChange::AppleVisualEffectChanged)
-        updateAppleVisualEffect(layer, layerTreeNode, properties.appleVisualEffectData);
-#endif
-
-    if (properties.changedProperties & LayerChange::ShadowPathChanged) {
-        BEGIN_BLOCK_OBJC_EXCEPTIONS
-        [layer setShadowPath:protect(properties.shadowPath.platformPath()).get()];
-        END_BLOCK_OBJC_EXCEPTIONS
-    }
-}
-
-void RemoteLayerTreePropertyApplier::applyProperties(RemoteLayerTreeNode& node, RemoteLayerTreeHost* layerTreeHost, const LayerProperties& properties, const RelatedLayerMap& relatedLayers)
+bool RemoteLayerTreePropertyApplier::applyAppleVisualEffectToLayer(CALayer *layer, RemoteLayerTreeNode* layerTreeNode, const LayerProperties& properties)
 {
     BEGIN_BLOCK_OBJC_EXCEPTIONS
 
-    applyPropertiesToLayer(protect(node.layer()).get(), &node, layerTreeHost, properties);
-    if (properties.changedProperties & LayerChange::EventRegionChanged)
-        node.setEventRegion(properties.eventRegion);
-    updateMask(node, properties, relatedLayers);
+    updateAppleVisualEffect(layer, layerTreeNode, properties.appleVisualEffectData);
+    return true;
 
-#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS) || HAVE(CORE_ANIMATION_SEPARATED_LAYERS) || ENABLE(OVERLAY_REGIONS_REMOTE_EFFECT)
-    if (properties.changedProperties & LayerChange::VisibleRectChanged)
-        node.setVisibleRect(properties.visibleRect);
-#endif
-
-#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-    if (properties.changedProperties.containsAny({ LayerChange::EventRegionChanged, LayerChange::VisibleRectChanged })) {
-        if (layerTreeHost)
-            layerTreeHost->updateOrDeferInteractionRegions(node);
-        else
-            updateLayersForInteractionRegions(node);
-    }
+    END_BLOCK_OBJC_EXCEPTIONS
+    return false;
+}
 #endif
 
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
+bool RemoteLayerTreePropertyApplier::applySeparatedPropertiesToNode(RemoteLayerTreeNode& node, const LayerProperties& properties)
+{
+    BEGIN_BLOCK_OBJC_EXCEPTIONS
+
     if (properties.changedProperties & LayerChange::SeparatedChanged)
         node.setShouldBeSeparated(properties.isSeparated);
 
@@ -632,122 +400,18 @@ void RemoteLayerTreePropertyApplier::applyProperties(RemoteLayerTreeNode& node, 
         } else if (node.layer().isSeparated)
             node.layer().separated = false;
     }
-#endif
+    return true;
 
-#if ENABLE(OVERLAY_REGIONS_REMOTE_EFFECT)
-    if (properties.changedProperties & LayerChange::VisibleRectChanged)
-        node.visibleRectChangedForOverlayRegions();
-#endif
-
-#if ENABLE(SCROLLING_THREAD)
-    if (properties.changedProperties & LayerChange::ScrollingNodeIDChanged)
-        node.setScrollingNodeID(properties.scrollingNodeID);
+    END_BLOCK_OBJC_EXCEPTIONS
+    return false;
+}
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-    applyPropertiesToUIView(protect(node.uiView()).get(), properties, relatedLayers);
-#endif
-
-    END_BLOCK_OBJC_EXCEPTIONS
-}
-
-void RemoteLayerTreePropertyApplier::applyHierarchyUpdates(RemoteLayerTreeNode& node, const LayerProperties& properties, const RelatedLayerMap& relatedLayers)
+bool RemoteLayerTreePropertyApplier::applyPropertiesToUIView(UIView *view, const LayerProperties& properties)
 {
     BEGIN_BLOCK_OBJC_EXCEPTIONS
 
-    if (!properties.changedProperties.contains(LayerChange::ChildrenChanged))
-        return;
-
-#if PLATFORM(IOS_FAMILY)
-    auto hasViewChildren = [&] {
-        RetainPtr uiView = node.uiView();
-        if (uiView && [[uiView subviews] count])
-            return true;
-        if (properties.children.isEmpty())
-            return false;
-        RefPtr childNode = relatedLayers.get(properties.children.first());
-        ASSERT(childNode);
-        return childNode && childNode->uiView();
-    };
-
-    if (hasViewChildren()) {
-        ASSERT(node.uiView());
-
-        RetainPtr view = node.uiView();
-#if HAVE(MATERIAL_HOSTING)
-        if (RetainPtr materialHostingView = dynamic_objc_cast<WKMaterialHostingView>(view.get()))
-            view = [materialHostingView contentView];
-#endif
-
-        [view _web_setSubviews:createNSArray(properties.children, [&] (auto& child) -> UIView * {
-            auto* childNode = relatedLayers.get(child);
-            ASSERT(childNode);
-            if (!childNode)
-                return nil;
-            ASSERT(childNode->uiView());
-            return childNode->uiView();
-        }).get()];
-#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-        node.updateInteractionRegionAfterHierarchyChange();
-#endif
-#if ENABLE(OVERLAY_REGIONS_REMOTE_EFFECT)
-        node.updateOverlayRegionAfterHierarchyChange();
-#endif
-        return;
-    }
-#endif
-
-    RetainPtr layer = node.layer();
-#if HAVE(MATERIAL_HOSTING)
-    if (RetainPtr contentLayer = [WKMaterialHostingSupport contentLayerForMaterialHostingLayer:layer.get()])
-        layer = contentLayer;
-#endif
-
-    [layer setSublayers:createNSArray(properties.children, [&] (auto& child) -> CALayer * {
-        // FIXME: Static analysis false positive. This context is NODELETE.
-        SUPPRESS_UNRETAINED_LOCAL auto* childNode = relatedLayers.get(child);
-        ASSERT(childNode);
-        if (!childNode)
-            return nil;
-#if PLATFORM(IOS_FAMILY)
-        ASSERT(!childNode->uiView());
-#endif
-        return childNode->layer();
-    }).get()];
-
-#if ENABLE(OVERLAY_REGIONS_REMOTE_EFFECT)
-    node.updateOverlayRegionAfterHierarchyChange();
-#endif
-
-    END_BLOCK_OBJC_EXCEPTIONS
-}
-
-void RemoteLayerTreePropertyApplier::updateMask(RemoteLayerTreeNode& node, const LayerProperties& properties, const RelatedLayerMap& relatedLayers)
-{
-    if (!properties.changedProperties.contains(LayerChange::MaskLayerChanged))
-        return;
-
-    RetainPtr maskOwnerLayer = node.layer();
-
-    if (!properties.maskLayerID) {
-        maskOwnerLayer.get().mask = nullptr;
-        return;
-    }
-
-    RefPtr maskNode = relatedLayers.get(*properties.maskLayerID);
-    ASSERT(maskNode);
-    if (!maskNode)
-        return;
-
-    RetainPtr maskLayer = maskNode->layer();
-    [maskLayer removeFromSuperlayer];
-
-    maskOwnerLayer.get().mask = maskLayer.get();
-}
-
-#if PLATFORM(IOS_FAMILY)
-void RemoteLayerTreePropertyApplier::applyPropertiesToUIView(UIView *view, const LayerProperties& properties, const RelatedLayerMap& relatedLayers)
-{
     if (properties.changedProperties.containsAny({ LayerChange::ContentsHiddenChanged, LayerChange::UserInteractionEnabledChanged }))
         view.userInteractionEnabled = !properties.contentsHidden && properties.userInteractionEnabled;
 
@@ -757,6 +421,10 @@ void RemoteLayerTreePropertyApplier::applyPropertiesToUIView(UIView *view, const
             [materialHostingView updateHostingSize:properties.bounds.size()];
     }
 #endif
+    return true;
+
+    END_BLOCK_OBJC_EXCEPTIONS
+    return false;
 }
 #endif
 

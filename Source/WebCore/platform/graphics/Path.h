@@ -33,8 +33,13 @@
 #include <WebCore/PlatformPath.h>
 #include <WebCore/WindRule.h>
 #include <wtf/DataRef.h>
+#include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/Variant.h>
+
+#if USE(CG)
+#include <CoreGraphics/CGPath.h>
+#endif
 
 namespace WebCore {
 
@@ -261,5 +266,10 @@ inline std::optional<FloatPoint> Path::initialMoveToPoint() const
     }
     return std::nullopt;
 }
+
+#if USE(CG)
+// Swift reads a path's CGPath through this, which returns it retained: platformPath() points into the path.
+inline CGPathRef createPlatformPath(const Path& path) CF_RETURNS_RETAINED { return retainPtr(path.platformPath()).leakRef(); }
+#endif
 
 } // namespace WebCore

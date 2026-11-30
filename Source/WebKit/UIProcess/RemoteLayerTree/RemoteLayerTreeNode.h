@@ -59,8 +59,14 @@ public:
     ~RemoteLayerTreeNode();
 
     static Ref<RemoteLayerTreeNode> createWithPlainLayer(WebCore::PlatformLayerIdentifier);
+    // For Swift, whose RetainPtr is the ARC one this non-ARC file does not define.
+    static Ref<RemoteLayerTreeNode> createWithLayer(WebCore::PlatformLayerIdentifier, Markable<WebCore::LayerHostingContextIdentifier>, CALayer *);
+#if PLATFORM(IOS_FAMILY)
+    static Ref<RemoteLayerTreeNode> createWithView(WebCore::PlatformLayerIdentifier, Markable<WebCore::LayerHostingContextIdentifier>, UIView *);
+#endif
 
-    CALayer *layer() const LIFETIME_BOUND { return m_layer.get(); }
+    // Out of line, so that the Objective-C return is not inlined into Swift's callers.
+    CALayer *layer() const LIFETIME_BOUND_EXCEPT_IN_SWIFT;
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS) || HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
     const Markable<WebCore::FloatRect> visibleRect() const { return m_visibleRect; }
     void setVisibleRect(const WebCore::FloatRect& value) { m_visibleRect = value; }
@@ -68,8 +74,13 @@ public:
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
     CALayer *ensureInteractionRegionsContainer();
-    void removeInteractionRegionsContainer();
-    void updateInteractionRegionAfterHierarchyChange();
+    // Swift makes the container: a @cxx member cannot return an Objective-C object.
+    SWIFT_MAIN_ACTOR void createInteractionRegionsContainerIfNeeded();
+    SWIFT_MAIN_ACTOR void removeInteractionRegionsContainer();
+    SWIFT_MAIN_ACTOR void updateInteractionRegionAfterHierarchyChange();
+
+    // Public so that the Swift module that implements the propagation can serialize it.
+    enum class InteractionRegionsInSubtree : bool { Yes, Unknown };
 #endif
 
 #if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
@@ -94,7 +105,7 @@ public:
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-    UIView *uiView() const { return m_uiView.get(); }
+    UIView *uiView() const;
 #endif
 
     WebCore::PlatformLayerIdentifier layerID() const { return m_layerID; }
@@ -110,7 +121,7 @@ public:
     void setActingScrollContainerID(std::optional<WebCore::PlatformLayerIdentifier> value) { m_actingScrollContainerID = value; }
     void setStationaryScrollContainerIDs(Vector<WebCore::PlatformLayerIdentifier>&& value) { m_stationaryScrollContainerIDs = WTF::move(value); }
 
-    void detachFromParent();
+    SWIFT_MAIN_ACTOR void detachFromParent();
 
     static std::optional<WebCore::PlatformLayerIdentifier> layerID(CALayer *);
     static RemoteLayerTreeNode* forCALayer(CALayer *);
@@ -125,8 +136,8 @@ public:
     Markable<WebCore::LayerHostingContextIdentifier> remoteContextHostingIdentifier() const { return m_remoteContextHostingIdentifier; }
     Markable<WebCore::LayerHostingContextIdentifier> remoteContextHostedIdentifier() const { return m_remoteContextHostedIdentifier; }
     void setRemoteContextHostedIdentifier(WebCore::LayerHostingContextIdentifier identifier) { m_remoteContextHostedIdentifier = identifier; }
-    void addToHostingNode(RemoteLayerTreeNode&);
-    void removeFromHostingNode();
+    SWIFT_MAIN_ACTOR void addToHostingNode(RemoteLayerTreeNode&);
+    SWIFT_MAIN_ACTOR void removeFromHostingNode();
 
     void applyBackingStore(RemoteLayerTreeHost*, RemoteLayerBackingStoreProperties&);
 
@@ -155,9 +166,13 @@ public:
 
 #if ENABLE(THREADED_ANIMATIONS)
     void setAcceleratedEffectsAndBaseValues(const WebCore::AcceleratedEffects&, const WebCore::AcceleratedEffectValues&, RemoteLayerTreeHost&);
+    void clearAcceleratedEffectsAndBaseValues(RemoteLayerTreeHost&);
     const RemoteAnimationStack* animationStack() const { return m_animationStack.get(); }
     RefPtr<RemoteAnimationStack> takeAnimationStack() { return std::exchange(m_animationStack, nullptr); }
     bool hasHighImpactMonotonicAnimations() const { return m_hasHighImpactMonotonicAnimations; }
+    // Whether the host was ever told this node's animations were added: until then, the Mac scrolling coordinator holds
+    // nothing for it to remove.
+    bool hadAnimationsAdded() const { return m_hadAnimationsAdded; }
     // In this layer's coordinate space without its transform. Unknown if not set.
     const std::optional<WebCore::FloatRect>& animationExtent() const { return m_animationExtent; }
     void setAnimationExtent(const std::optional<WebCore::FloatRect>& animationExtent) { m_animationExtent = animationExtent; }
@@ -185,13 +200,15 @@ private:
 #endif
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-    void repositionInteractionRegionsContainerIfNeeded();
-    enum class InteractionRegionsInSubtree : bool { Yes, Unknown };
-    void propagateInteractionRegionsChangeInHierarchy(InteractionRegionsInSubtree);
+    SWIFT_MAIN_ACTOR void didCreateInteractionRegionsContainer();
+    SWIFT_MAIN_ACTOR void repositionInteractionRegionsContainerIfNeeded();
+    SWIFT_MAIN_ACTOR void propagateInteractionRegionsChangeInHierarchy(InteractionRegionsInSubtree);
 
     bool hasInteractionRegions() const;
     bool hasInteractionRegionsDescendant() const { return m_hasInteractionRegionsDescendant; }
     void setHasInteractionRegionsDescendant(bool value) { m_hasInteractionRegionsDescendant = value; }
+    // Swift cannot make a RetainPtr.
+    void setInteractionRegionsContainer(UIView *container) { m_interactionRegionsContainer = container; }
 
     bool m_hasInteractionRegionsDescendant { false };
     RetainPtr<UIView> m_interactionRegionsContainer;
@@ -227,6 +244,7 @@ private:
 #if ENABLE(THREADED_ANIMATIONS)
     RefPtr<RemoteAnimationStack> m_animationStack;
     bool m_hasHighImpactMonotonicAnimations { false };
+    bool m_hadAnimationsAdded { false };
     std::optional<WebCore::FloatRect> m_animationExtent;
 #endif
     bool m_backdropRootIsOpaque { false };

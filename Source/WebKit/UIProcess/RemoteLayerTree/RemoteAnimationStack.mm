@@ -28,7 +28,6 @@
 
 #if ENABLE(THREADED_ANIMATIONS)
 
-#import "RemoteAnimationUtilities.h"
 #import "RemoteProgressBasedTimeline.h"
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/Borrow.h>
@@ -301,22 +300,6 @@ bool RemoteAnimationStack::isDependentOnScrollingNodeWithID(WebCore::ScrollingNo
         RefPtr progressBasedTimeline = dynamicDowncast<RemoteProgressBasedTimeline>(animation->timeline());
         return progressBasedTimeline && progressBasedTimeline->source() == scrollingNodeID;
     });
-}
-
-Ref<JSON::Object> RemoteAnimationStack::toJSONForTesting() const
-{
-    Ref convertedAnimations = JSON::Array::create();
-    OptionSet<WebCore::AcceleratedEffectProperty> animatedProperties;
-
-    for (auto& animation : borrow(m_animations)) {
-        animatedProperties.add(animation->animatedProperties());
-        convertedAnimations->pushObject(animation->toJSONForTesting());
-    }
-
-    Ref object = JSON::Object::create();
-    object->setArray("animations"_s, WTF::move(convertedAnimations));
-    object->setObject("baseValues"_s, WebKit::toJSONForTesting(m_baseValues, animatedProperties));
-    return object;
 }
 
 } // namespace WebKit

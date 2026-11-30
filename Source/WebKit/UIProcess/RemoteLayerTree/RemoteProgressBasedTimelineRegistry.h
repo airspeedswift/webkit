@@ -36,8 +36,10 @@ namespace WebKit {
 
 class RemoteScrollingTree;
 
+using RemoteProgressBasedTimelineSet = HashSet<Ref<RemoteProgressBasedTimeline>>;
+
 // The main thread and the scrolling thread use the registry, under its owner's lock.
-class RemoteProgressBasedTimelineRegistry : public CanMakeThreadSafeCheckedPtr<RemoteProgressBasedTimelineRegistry> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteAnimationTimelines.swift") RemoteProgressBasedTimelineRegistry : public CanMakeThreadSafeCheckedPtr<RemoteProgressBasedTimelineRegistry> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteProgressBasedTimelineRegistry);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteProgressBasedTimelineRegistry);
 public:
@@ -48,7 +50,7 @@ public:
     void remove(WebCore::ProcessIdentifier);
     NODELETE RemoteProgressBasedTimeline* get(const TimelineID&) const;
     void updateTimelinesForNode(const WebCore::ScrollingTreeScrollingNode&);
-    HashSet<Ref<RemoteProgressBasedTimeline>> timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID) const;
+    RemoteProgressBasedTimelineSet timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID) const;
 
 private:
     HashMap<WebCore::ProcessIdentifier, HashMap<WebCore::ScrollingNodeID, HashSet<Ref<RemoteProgressBasedTimeline>>>> m_timelines;

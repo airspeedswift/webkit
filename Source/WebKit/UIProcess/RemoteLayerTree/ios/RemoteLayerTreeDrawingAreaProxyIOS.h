@@ -29,6 +29,8 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+OBJC_CLASS CADisplayLink;
+OBJC_CLASS UIScreen;
 OBJC_CLASS WKDisplayLinkHandler;
 
 namespace WebKit {
@@ -51,6 +53,14 @@ public:
     void startForcedDisplayRefreshWindow(Seconds interval, Seconds duration);
 
     UIView *viewWithLayerIDForTesting(WebCore::PlatformLayerIdentifier) const;
+
+    // For WKDisplayLinkHandler: PageClient, CAFrameRateRangeUtilities.h and the display link's maximum refresh rate
+    // are not visible to Swift.
+    UIScreen *screenForDisplayLink() const;
+    static double maximumRefreshRate(CADisplayLink *);
+#if HAVE(CORE_ANIMATION_FRAME_RATE_RANGE)
+    static WebCore::FramesPerSecond setHighFrameRateRange(CADisplayLink *, bool preferPageRenderingUpdatesNear60FPSEnabled);
+#endif
 
 private:
     RemoteLayerTreeDrawingAreaProxyIOS(WebPageProxy&, WebProcessProxy&);
@@ -76,6 +86,13 @@ private:
     bool displayLinkWantsHighFrameRateForTesting() const override;
 
     WKDisplayLinkHandler *displayLinkHandler();
+    // DrawingAreaProxy::webProcessProxy() is protected, which Swift sees as private.
+    bool webProcessHasConnection(IPC::Connection&) const;
+    bool isDisplayRefreshRelevantForPreferredUpdateFrequency();
+
+    // RemoteLayerTreeDrawingAreaProxy's protected members are visible only from its own Swift file.
+    bool needsDisplayRefreshCallbacksForDrawing() const { return m_needsDisplayRefreshCallbacksForDrawing; }
+    void setNeedsDisplayRefreshCallbacksForDrawing(bool needsCallbacks) { m_needsDisplayRefreshCallbacksForDrawing = needsCallbacks; }
 
     const RetainPtr<WKDisplayLinkHandler> m_displayLinkHandler;
 
@@ -83,7 +100,52 @@ private:
     bool m_hasHighImpactMonotonicAnimations { false };
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
+using WeakPtrRemoteLayerTreeDrawingAreaProxyIOS = WeakPtr<RemoteLayerTreeDrawingAreaProxyIOS>;
+
 } // namespace WebKit
+
+#ifdef __OBJC__
+
+NS_HEADER_AUDIT_BEGIN(nullability, sendability)
+
+NS_SWIFT_UI_ACTOR
+@interface WKDisplayLinkHandler : NSObject
+
+- (instancetype)initWithDrawingAreaProxy:(WebKit::RemoteLayerTreeDrawingAreaProxyIOS&)drawingAreaProxy NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
+- (void)windowScreenDidChange;
+- (void)displayLinkFired:(CADisplayLink *)sender;
+- (void)invalidate;
+- (void)schedule;
+- (void)pause;
+- (WebCore::FramesPerSecond)nominalFramesPerSecond;
+- (void)startForcedDisplayRefreshWindowWithInterval:(Seconds)interval duration:(Seconds)duration;
+- (void)didChangeNominalFramesPerSecond;
+
+// The methods setPreferredFramesPerSecond and setWantsHighFrameRate provide the data that
+// will let WKDisplayLinkHandler compute the effective frames per second for its managed
+// CADisplayLink. The value provided by setPreferredFramesPerSecond identify the frames
+// per second wanted by default and dictated by the Web process according to, for instance,
+// low-power mode and the "Prefer Page Rendering Updates near 60fps" setting. That value can
+// be overridden temporarily by setWantsHighFrameRate to opt into the maximum frames per second
+// supported by the display link for things like high-performance animations.
+- (void)setPreferredFramesPerSecond:(WebCore::FramesPerSecond)preferredFramesPerSecond;
+- (BOOL)wantsHighFrameRate;
+- (void)setWantsHighFrameRate:(BOOL)wantsHighFrameRate;
+- (BOOL)isDisplayRefreshRelevantForPreferredUpdateFrequency;
+
+@end
+
+// Key-value observation passes a context pointer, which Swift cannot compare without an unsafe pointer.
+@interface WKDisplayLinkHandler (RefreshRateObservation)
+- (void)startObservingRefreshRateOfDisplayLink:(CADisplayLink *)displayLink;
+- (void)stopObservingRefreshRateOfDisplayLink:(CADisplayLink *)displayLink;
+@end
+
+NS_HEADER_AUDIT_END(nullability, sendability)
+
+#endif // __OBJC__
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebKit::RemoteLayerTreeDrawingAreaProxyIOS)
     static bool isType(const WebKit::DrawingAreaProxy& proxy) { return proxy.isRemoteLayerTreeDrawingAreaProxyIOS(); }

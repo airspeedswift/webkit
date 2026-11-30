@@ -58,38 +58,6 @@ WKBaseScrollView *ScrollingTreePluginScrollingNodeIOS::scrollView() const
     return protect(delegate())->scrollView();
 }
 
-bool ScrollingTreePluginScrollingNodeIOS::commitStateBeforeChildren(const WebCore::ScrollingStateNode& stateNode)
-{
-    if (!is<ScrollingStateScrollingNode>(stateNode))
-        return false;
-
-    CheckedRef delegate = this->delegate();
-    if (stateNode.hasChangedProperty(ScrollingStateNode::Property::ScrollContainerLayer))
-        delegate->resetScrollViewDelegate();
-
-    if (!ScrollingTreePluginScrollingNode::commitStateBeforeChildren(stateNode))
-        return false;
-
-    delegate->commitStateBeforeChildren(downcast<ScrollingStateScrollingNode>(stateNode));
-    return true;
-}
-
-bool ScrollingTreePluginScrollingNodeIOS::commitStateAfterChildren(const ScrollingStateNode& stateNode)
-{
-    auto* scrollingStateNode = dynamicDowncast<ScrollingStateScrollingNode>(stateNode);
-    if (!scrollingStateNode)
-        return false;
-
-    protect(delegate())->commitStateAfterChildren(*scrollingStateNode);
-
-    return ScrollingTreePluginScrollingNode::commitStateAfterChildren(*scrollingStateNode);
-}
-
-void ScrollingTreePluginScrollingNodeIOS::repositionScrollingLayers()
-{
-    protect(delegate())->repositionScrollingLayers();
-}
-
 } // namespace WebKit
 
 #endif // PLATFORM(IOS_FAMILY)

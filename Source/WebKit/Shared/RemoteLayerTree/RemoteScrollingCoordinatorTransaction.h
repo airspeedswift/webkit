@@ -34,6 +34,9 @@
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
+class ScrollingStateFrameScrollingNode;
+class ScrollingStateNode;
+enum class ScrollingStateNodeProperty : uint64_t;
 class ScrollingStateTree;
 }
 
@@ -61,9 +64,13 @@ public:
     bool isFullCommit() const { return m_isFullCommit; }
 
 #if !defined(NDEBUG) || !LOG_DISABLED
-    String description() const;
+    String description() const { return describe(m_clearScrollLatching, m_scrollingStateTree.get()); }
     void dump() const;
 #endif
+    static String describe(bool clearScrollLatching, WebCore::ScrollingStateTree*); // RemoteScrollingCoordinatorTransaction.swift
+    static String eventTrackingRegionsText(const WebCore::ScrollingStateFrameScrollingNode&, int indent);
+    // The dumped text of a node property whose WebCore accessor returns a reference, which Swift does not import.
+    static String referencePropertyText(const WebCore::ScrollingStateNode&, WebCore::ScrollingStateNodeProperty, int indent);
 
 private:
     std::unique_ptr<WebCore::ScrollingStateTree> m_scrollingStateTree;

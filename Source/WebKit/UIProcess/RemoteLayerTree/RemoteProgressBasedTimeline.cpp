@@ -64,16 +64,6 @@ void RemoteProgressBasedTimeline::updateCurrentTime(const WebCore::ScrollingTree
     updateCurrentTime();
 }
 
-void RemoteProgressBasedTimeline::updateCurrentTime()
-{
-    auto range = m_resolutionData.rangeEnd - m_resolutionData.rangeStart;
-    ASSERT(range);
-
-    auto distance = m_resolutionData.isReversed ? m_resolutionData.rangeEnd - m_resolutionData.scrollOffset : m_resolutionData.scrollOffset - m_resolutionData.rangeStart;
-    auto progress = distance / range;
-    m_currentTime = WebCore::WebAnimationTime::fromPercentage(progress * 100);
-}
-
 } // namespace WebKit
 
 #endif // ENABLE(THREADED_ANIMATIONS)

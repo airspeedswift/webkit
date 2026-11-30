@@ -27,6 +27,7 @@
 import WebKit_Internal
 internal import QuartzCore
 internal import Synchronization
+internal import wtf.Core.cocoa.MainThreadBlocks
 
 private let maxStartRenderingUpdateDelay = 0.001
 private let maximumRenderingUpdateTimeoutDelay = 0.032
@@ -370,6 +371,41 @@ nonisolated func remoteEventDispatcherSyntheticEventEndsMomentumInterval(
 
 // The RemoteLayerTreeEventDispatcher members below take none of its locks.
 extension WebKit.RemoteLayerTreeEventDispatcher {
+    /// Breaks the cycle between the display link client and this.
+    ///
+    /// Called on the main thread.
+    @cxx
+    @implementation
+    func invalidate() {
+        assert(WTF.isMainRunLoop())
+
+        invalidateDisplayLinkClient()
+
+        removeDisplayLinkClient()
+
+        // Stop the hysteresis here, on the main run loop, so its (main run loop) timer does not fire a spurious state
+        // change while we tear down. Its timer is safe to destroy because this object is destroyed on the main run loop
+        // (see DestructionThread::MainRunLoop).
+        cancelWheelEventActivityHysteresis()
+
+        lockScrollingTree().setScrollingTree(.init())
+
+        // The delayed rendering update detection timer is created on the scrolling thread and fires on its run loop, so
+        // it must be destroyed there to avoid racing with an in-flight CFRunLoopTimer callback that holds a raw pointer
+        // to it. Dropping the last reference to this on the scrolling thread hops the destructor back to the main run
+        // loop, where the main-run-loop timers are torn down safely.
+        let handle = WebKit.RemoteLayerTreeEventDispatcherHandle(self)
+        WebKit.RemoteScrollingTreeMac.dispatchToScrollingThread { // U6: captures only the handle, a thread-safe reference
+            Self.dispatcherOnScrollingThread(handle).get()?.destroyDelayedRenderingUpdateDetectionTimer()
+        }
+
+        #if ENABLE_MOMENTUM_EVENT_DISPATCHER
+        lockMomentumEventDispatcher().destroyDispatcher()
+        #endif
+
+        destroyDisplayLinkClient()
+    }
+
     /// Called on the main thread when the wheel event activity hysteresis starts or stops.
     @cxx
     @implementation
@@ -422,6 +458,34 @@ extension WebKit.RemoteLayerTreeEventDispatcher {
 // MARK: Wheel events
 
 extension WebKit.RemoteLayerTreeEventDispatcher {
+    /// Called on the main thread when wheelEvent begins a momentum phase.
+    ///
+    /// Gives the momentum event dispatcher this page's acceleration curve, or the fallback curve when the event
+    /// carries none.
+    @cxx
+    @implementation
+    func cacheScrollingAccelerationCurveForMomentumBegan(_ wheelEvent: borrowing WebKit.NativeWebWheelEvent) {
+        assert(WTF.isMainRunLoop())
+
+        #if ENABLE_MOMENTUM_EVENT_DISPATCHER
+        var curve = WebKit.ScrollingAccelerationCurve.fromNativeWheelEvent(wheelEvent)
+        if Optional(fromCxx: curve) == nil {
+            curve = WebKit.ScrollingAccelerationCurve.fallbackCurve()
+        }
+        lockMomentumEventDispatcher().setScrollingAccelerationCurve(curve)
+        #endif
+    }
+
+    /// Called on the main thread, before the scrolling thread handles wheelEvent.
+    @cxx
+    @implementation
+    func willHandleWheelEvent(_ wheelEvent: WebKit.RefWebWheelEvent) {
+        assert(WTF.isMainRunLoop())
+
+        impulseWheelEventActivityHysteresis()
+        appendWheelEventBeingProcessed(wheelEvent)
+    }
+
     @cxx
     @implementation
     func scrollingThreadHandleWheelEvent(
@@ -437,7 +501,9 @@ extension WebKit.RemoteLayerTreeEventDispatcher {
         let hitTest = WebCore.ScrollingTree.HitTestLocker(scrollingTree)
 
         let platformWheelEvent = WebKit.platform(webWheelEvent)
-        let processingSteps = determineWheelEventProcessing(hitTest, platformWheelEvent, rubberBandableEdges)
+        let processingSteps = determineWheelEventProcessing(platformWheelEvent, rubberBandableEdges) {
+            hitTest.holdsLayersOf($0)
+        }
 
         // Do this before the event is handled here or in the web process, so that it stops springs whichever scroller handles it.
         scrollingTree.stopSpringAnimationsForWheelEvent(hitTest, platformWheelEvent)
@@ -463,25 +529,351 @@ extension WebKit.RemoteLayerTreeEventDispatcher {
         }
         #endif
 
-        wheelEventWasHandledByScrollingThread(internalHandleWheelEvent(hitTest, platformWheelEvent, processingSteps))
+        wheelEventWasHandledByScrollingThread(
+            internalHandleWheelEvent(platformWheelEvent, processingSteps) { hitTest.holdsLayersOf($0) }
+        )
         CATransaction.flush()
     }
+
+    /// The scrolling tree's processing of wheelEvent, on the scrolling thread. holdsLayersOf says whether the caller
+    /// holds the layers of the tree for hit testing.
+    private func determineWheelEventProcessing(
+        _ wheelEvent: borrowing WebCore.PlatformWheelEvent,
+        _ rubberBandableEdges: WebCore.RectEdgesRubberBandingBehavior,
+        holdsLayersOf: (WebKit.RemoteScrollingTree) -> Bool
+    ) -> WebKit.RemoteLayerTreeEventDispatcherWheelEventProcessingSteps {
+        guard let scrollingTree = scrollingTree().get() else {
+            return WebKit.RemoteLayerTreeEventDispatcherWheelEventProcessingSteps()
+        }
+        precondition(holdsLayersOf(scrollingTree))
+
+        // Replicate the hack in EventDispatcher::internalWheelEvent(). We could pass rubberBandableEdges all the way through the
+        // WebProcess and back via the ScrollingTree, but we only ever need to consult it here.
+        scrollingTree.setClientAllowedMainFrameRubberBandableEdges(rubberBandableEdges)
+
+        return unsafe scrollingTree.determineWheelEventProcessing(wheelEvent) // U5(m_layerHitTestMutex): held, holdsLayersOf checks
+    }
+
+    private func internalHandleWheelEvent(
+        _ wheelEvent: borrowing WebCore.PlatformWheelEvent,
+        _ processingSteps: WebKit.RemoteLayerTreeEventDispatcherWheelEventProcessingSteps,
+        holdsLayersOf: (WebKit.RemoteScrollingTree) -> Bool
+    ) -> WebCore.WheelEventHandlingResult {
+        assert(WebCore.ScrollingThread.isCurrentThread())
+        assert(processingSteps.contains(.AsyncScrolling))
+
+        guard let scrollingTree = scrollingTree().get() else {
+            return .unhandled(WebKit.RemoteLayerTreeEventDispatcherWheelEventProcessingSteps())
+        }
+        precondition(holdsLayersOf(scrollingTree))
+
+        scrollingTree.willProcessWheelEvent()
+
+        let filteredEvent = filteredWheelEvent(wheelEvent)
+        return unsafe scrollingTree.handleWheelEvent(filteredEvent, processingSteps) // U5(m_layerHitTestMutex): held, holdsLayersOf checks
+    }
+
+    #if ENABLE_MOMENTUM_EVENT_DISPATCHER
+    /// Called by the momentum event dispatcher on the scrolling thread, from didRefreshDisplay() or
+    /// scrollingThreadHandleWheelEvent(), which hold the tree's layers for hit testing.
+    @cxx
+    @implementation
+    func handleSyntheticWheelEvent(
+        _ pageID: WebCore.PageIdentifier,
+        _ event: borrowing WebKit.WebWheelEvent,
+        _ rubberBandableEdges: WebCore.RectEdgesRubberBandingBehavior
+    ) {
+        assert(m_pageIdentifier.toUInt64() == pageID.toUInt64())
+
+        if let scrollingTree = scrollingTree().get(), scrollingTree.scrollingPerformanceTestingEnabled() {
+            if event.momentumPhase() == .Began {
+                startMomentumSignpostInterval()
+            }
+
+            if syntheticWheelEventEndsMomentumSignpostInterval(event) {
+                endMomentumSignpostInterval()
+            }
+        }
+
+        let platformWheelEvent = WebKit.platform(event)
+        let processingSteps = determineWheelEventProcessing(platformWheelEvent, rubberBandableEdges) { _ in true }
+        guard processingSteps.contains(.AsyncScrolling) else {
+            return
+        }
+
+        _ = internalHandleWheelEvent(platformWheelEvent, processingSteps) { _ in true }
+    }
+    #endif
 }
 
 // MARK: Display link
 
 extension WebKit.RemoteLayerTreeEventDispatcher {
+    /// Called on any thread; starts or stops the display link on the main thread.
     @cxx
     @implementation
-    func startOrStopDisplayLinkOnMainThread() {
-        assert(WTF.isMainRunLoop())
+    func startOrStopDisplayLink() {
+        if WTF.isMainRunLoop() {
+            startOrStopDisplayLinkOnMainThread()
+            return
+        }
 
-        if needsDisplayLink {
-            startDisplayLinkObserver()
-        } else {
-            stopDisplayLinkObserver()
+        let handle = WebKit.RemoteLayerTreeEventDispatcherHandle(self)
+        WTF.callOnMainRunLoopWithBlock {
+            Self.dispatcherOnMainRunLoop(handle).get()?.startOrStopDisplayLinkOnMainThread()
         }
     }
+
+    private var displayLink: WebKit.DisplayLink? {
+        assert(WTF.isMainRunLoop())
+
+        guard let scrollingCoordinator = m_scrollingCoordinator.get(),
+            let drawingArea = scrollingCoordinator.drawingAreaMac().get()
+        else {
+            return nil
+        }
+        return drawingArea.displayLink()
+    }
+
+    private var existingDisplayLink: WebKit.DisplayLink? {
+        assert(WTF.isMainRunLoop())
+
+        guard let scrollingCoordinator = m_scrollingCoordinator.get(),
+            let drawingArea = scrollingCoordinator.drawingAreaMac().get()
+        else {
+            return nil
+        }
+        return drawingArea.existingDisplayLink()
+    }
+
+    /// Called on the main thread when the display link is needed and no observer is registered.
+    @cxx
+    @implementation
+    func startDisplayLinkObserver() {
+        guard let displayLink else {
+            return
+        }
+
+        WebKit.LogChannel.DisplayLink().debugLog.log("[UI ] RemoteLayerTreeEventDispatcher::startDisplayLinkObserver")
+
+        let observerID = WebKit.DisplayLinkObserverID.generate()
+        m_displayRefreshObserverID = .init(observerID)
+        // This display link always runs at the display update frequency (e.g. 120Hz).
+        displayLink.addObserver(displayLinkClient(), observerID, displayLink.nominalFramesPerSecond())
+    }
+
+    /// Called on the main thread when the display link is no longer needed and an observer is registered.
+    @cxx
+    @implementation
+    func stopDisplayLinkObserver() {
+        guard let observerID = Optional(fromCxx: m_displayRefreshObserverID), let displayLink = existingDisplayLink else {
+            return
+        }
+
+        WebKit.LogChannel.DisplayLink().debugLog.log("[UI ] RemoteLayerTreeEventDispatcher::stopDisplayLinkObserver")
+
+        displayLink.removeObserver(displayLinkClient(), observerID)
+        m_displayRefreshObserverID = .init()
+    }
+
+    /// Called on the scrolling thread when it has handled the oldest wheel event being processed.
+    @cxx
+    @implementation
+    func wheelEventWasHandledByScrollingThread(_ handlingResult: WebCore.WheelEventHandlingResult) {
+        let handle = WebKit.RemoteLayerTreeEventDispatcherHandle(self)
+        WTF.callOnMainRunLoopWithBlock {
+            Self.dispatcherOnMainRunLoop(handle).get()?.continueWheelEventHandling(handlingResult)
+        }
+    }
+
+    /// Called on the main thread, after the scrolling thread handled the oldest wheel event being processed.
+    @cxx
+    @implementation
+    func continueWheelEventHandling(_ handlingResult: WebCore.WheelEventHandlingResult) {
+        assert(WTF.isMainRunLoop())
+        guard let scrollingCoordinator = m_scrollingCoordinator.get() else {
+            return
+        }
+
+        WebKit.LogChannel.Scrolling().debugLog.log("RemoteLayerTreeEventDispatcher::continueWheelEventHandling")
+
+        scrollingCoordinator.continueWheelEventHandling(takeFirstWheelEventBeingProcessed(), handlingResult)
+    }
+
+    /// Called on the main thread once the web process has handled the event, or declined it, with a copy of the event.
+    ///
+    /// The scrolling thread then handles it, and the main thread tells the page whether anything did.
+    @cxx
+    @implementation
+    func copiedWheelEventHandlingCompleted(
+        _ wheelEvent: WebCore.PlatformWheelEvent,
+        _ defaultHandlingFrameID: WebKit.OptionalFrameIdentifier,
+        _ scrollingNodeID: WebCore.OptionalScrollingNodeID,
+        _ gestureState: WebCore.OptionalWheelScrollGestureState,
+        _ wasHandled: Bool
+    ) {
+        assert(WTF.isMainRunLoop())
+
+        WebKit.LogChannel.WheelEvents().debugLog
+            .log(
+                "RemoteLayerTreeEventDispatcher::wheelEventHandlingCompleted - event to scrolling thread, node 0 gestureState \(Swift.String(describing: Optional(fromCxx: gestureState)?.rawValue))"
+            )
+
+        if let scrollingTree = scrollingTree().get() {
+            scrollingTree.receivedEventAfterDefaultHandling(wheelEvent, gestureState)
+        }
+
+        let handle = WebKit.RemoteLayerTreeEventDispatcherHandle(self)
+        WebKit.RemoteScrollingTreeMac.dispatchToScrollingThread { // U6: captures only the handle, a thread-safe reference
+            guard let scrollingTree = Self.dispatcherOnScrollingThread(handle).get()?.scrollingTree().get() else {
+                return
+            }
+
+            let result = scrollingTree.handleWheelEventAfterDefaultHandling(
+                wheelEvent,
+                defaultHandlingFrameID,
+                scrollingNodeID,
+                gestureState,
+                wasHandled
+            )
+            let anyHandled = wasHandled || result.wasHandled
+            WTF.callOnMainRunLoopWithBlock {
+                Self.scrollingCoordinatorOnMainRunLoop(handle).get()?.webPageProxy().wheelEventHandlingCompleted(anyHandled)
+            }
+
+            CATransaction.flush()
+        }
+    }
+
+    /// Called on the main thread, when the scrolling coordinator's tree is created or destroyed.
+    @cxx
+    @implementation
+    func setScrollingTree(_ scrollingTree: WebKit.RefPtrRemoteScrollingTree) {
+        assert(WTF.isMainRunLoop())
+        lockScrollingTree().setScrollingTree(scrollingTree)
+    }
+
+    #if ENABLE_THREADED_ANIMATIONS
+    /// Applies the animation stacks' effects and returns whether any changed a value.
+    ///
+    /// Applies all of them, or only those with progress-based animations. Called on the main thread or the scrolling
+    /// thread.
+    @cxx
+    @implementation
+    func updateAnimationStacks(_ progressBasedOnly: Bool) -> Bool {
+        assert(WTF.isMainRunLoop() || WebCore.ScrollingThread.isCurrentThread())
+        let animations = lockAnimations()
+
+        WTF.tracePoint(RemoteLayerTreeAnimationsUpdateStart, UInt64(animations.animationStackCount()))
+        defer {
+            WTF.tracePoint(RemoteLayerTreeAnimationsUpdateEnd)
+        }
+
+        // FIXME: Rather than using 'now' at the point this is called, we
+        // should probably be using the timestamp of the (next?) display
+        // link update or vblank refresh.
+        if !progressBasedOnly {
+            animations.advanceMonotonicTimelines(WTF.MonotonicTime.now())
+        }
+
+        var appliedEffects = false
+        let animationStacks = animations.takeAnimationStacks()
+        for index in 0..<animationStacks.size() {
+            let entry = animationStacks[index]
+            let animationStack = entry.value.get()
+            if !progressBasedOnly || animationStack.hasProgressBasedAnimations() {
+                if animationStack.applyEffects() == .Yes {
+                    appliedEffects = true
+                }
+            }
+
+            // We can clear the effect stack if it's empty, but the previous
+            // call to applyEffects() is important so that the base values
+            // were re-applied.
+            if !animationStack.isEmpty() {
+                animations.setAnimationStack(entry.key, animationStack)
+            }
+        }
+
+        return appliedEffects
+    }
+
+    // The members below are called on the main thread during a commit, between the scrolling coordinator's
+    // willCommitLayerAndScrollingTrees() and didCommitLayerAndScrollingTrees(), which hold m_animationLock.
+
+    @cxx
+    @implementation
+    func animationsWereAddedToNode(_ node: WebKit.RemoteLayerTreeNode) {
+        assert(WTF.isMainRunLoop())
+        guard let animationStack = node.takeAnimationStack().get() else {
+            preconditionFailure()
+        }
+        // U5(m_animationLock): held by the commit, the only caller
+        unsafe setAnimationStack(node.layerID(), animationStack) // U5(m_animationLock): held by the commit, the only caller
+    }
+
+    @cxx
+    @implementation
+    func animationsWereRemovedFromNode(_ node: WebKit.RemoteLayerTreeNode) {
+        assert(WTF.isMainRunLoop())
+        let animationStack = unsafe takeAnimationStack(node.layerID()).get() // U5(m_animationLock): the commit holds it
+        if let animationStack {
+            animationStack.clear(node.layer())
+        }
+    }
+
+    @cxx
+    @implementation
+    func removeTimelines(_ processIdentifier: WebCore.ProcessIdentifier) {
+        if let scrollingTree = scrollingTree().get() {
+            scrollingTree.removeTimelines(processIdentifier)
+        }
+
+        guard let registry = unsafe monotonicTimelineRegistry() else { // U5(m_animationLock): held by the caller's commit lock scope
+            return
+        }
+        registry.remove(processIdentifier)
+        if registry.isEmpty() {
+            unsafe destroyMonotonicTimelineRegistry() // U5(m_animationLock): held by the commit, the only caller
+        }
+    }
+
+    @cxx
+    @implementation
+    func timelineForID(_ timelineID: WebKit.TimelineID) -> WebKit.RefPtrConstRemoteAnimationTimeline {
+        let registry = unsafe monotonicTimelineRegistry() // U5(m_animationLock): the commit holds it
+        if let registry, let timeline = registry.get(timelineID) {
+            return .init(timeline)
+        }
+        guard let scrollingTree = scrollingTree().get() else {
+            return .init()
+        }
+        return scrollingTree.timeline(timelineID)
+    }
+
+    @cxx
+    @implementation
+    func timelinesForScrollingNodeIDForTesting(
+        _ scrollingNodeID: WebCore.ScrollingNodeID
+    ) -> WebKit.RemoteProgressBasedTimelineSet {
+        guard let scrollingTree = scrollingTree().get() else {
+            return .init()
+        }
+        return scrollingTree.timelinesForScrollingNodeIDForTesting(scrollingNodeID)
+    }
+
+    @cxx
+    @implementation
+    func monotonicTimelinesForProcessForTesting(
+        _ processIdentifier: WebCore.ProcessIdentifier
+    ) -> WebKit.RemoteMonotonicTimelineSet {
+        let registry = unsafe monotonicTimelineRegistry() // U5(m_animationLock): the caller's lockForAnimationChanges()
+        guard let registry else {
+            return .init()
+        }
+        return registry.timelinesForProcessForTesting(processIdentifier)
+    }
+    #endif
 
     @cxx
     @implementation
@@ -493,29 +885,97 @@ extension WebKit.RemoteLayerTreeEventDispatcher {
         #endif
     }
 
-    private var needsDisplayLink: Bool {
-        #if ENABLE_MOMENTUM_EVENT_DISPATCHER
-        if m_momentumEventDispatcherNeedsDisplayLink {
-            return true
-        }
-        #endif
-        if wheelEventActivityStarted() {
-            return true
-        }
-
-        #if ENABLE_THREADED_ANIMATIONS
-        do {
-            let animations = lockAnimations()
-            if animations.monotonicTimelinesNonEmpty() {
-                return true
-            }
-        }
-        #endif
-
+    @cxx
+    @implementation
+    func scrollingThreadNeedsDisplayDidRefresh() -> Bool {
         guard let scrollingTree = scrollingTree().get() else {
             return false
         }
-        return scrollingTree.hasNodeWithActiveScrollAnimations()
+        return scrollingTree.hasRecentActivity() || haveLayersWithAnimations()
+    }
+
+    @cxx
+    @implementation
+    func updateLayerPositionsAndAnimations() {
+        if let scrollingTree = scrollingTree().get() {
+            scrollingTree.tryToApplyLayerPositions()
+        }
+
+        #if ENABLE_THREADED_ANIMATIONS
+        updateAnimations(.All)
+        #endif
+
+        // Because we call -[CAPresentationModifier setUpdatesAsynchronously:NO] on the
+        // presentation modifier groups used for animations, they need to be explicitly
+        // flushed with the current transaction, so we must commit here to let the render
+        // server see scroll position changes and animated values together.
+        CATransaction.flush()
+    }
+
+    @cxx
+    @implementation
+    func didRefreshDisplay(_ displayID: WebCore.PlatformDisplayID) {
+        WTF.tracePoint(ScrollingThreadDisplayDidRefreshStart, UInt64(displayID))
+        defer {
+            WTF.tracePoint(ScrollingThreadDisplayDidRefreshEnd)
+        }
+
+        assert(WebCore.ScrollingThread.isCurrentThread())
+
+        guard let scrollingTree = scrollingTree().get() else {
+            return
+        }
+
+        #if ENABLE_MOMENTUM_EVENT_DISPATCHER
+        do {
+            // Make sure the lock is held for the handleSyntheticWheelEvent callback.
+            let hitTest = WebCore.ScrollingTree.HitTestLocker(scrollingTree)
+            let momentumEventDispatcher = lockMomentumEventDispatcher()
+            momentumEventDispatcher.displayDidRefresh(hitTest, displayID)
+        }
+        #endif
+
+        let needsUpdateLayerPositionsAndAnimations: Bool
+        do {
+            let tree = lockScrollingTree()
+            let now = WTF.MonotonicTime.now()
+            scrollingTree.displayDidRefresh(displayID)
+            needsUpdateLayerPositionsAndAnimations = tree.displayDidRefresh(now)
+        }
+
+        if needsUpdateLayerPositionsAndAnimations {
+            updateLayerPositionsAndAnimations()
+        }
+    }
+
+    @cxx
+    @implementation
+    func mainThreadDisplayDidRefresh(_: WebCore.PlatformDisplayID) {
+        guard scrollingTreeWasRecentlyActive() else {
+            return
+        }
+
+        guard lockScrollingTree().mainThreadWillStartRenderingUpdate() else {
+            return
+        }
+
+        WTF.tracePoint(ScrollingThreadRenderUpdateSyncStart)
+
+        // Wait for the scrolling thread to acquire m_scrollingTreeLock. This ensures that any pending wheel events are processed.
+        waitForScrollingThreadToWaitForRenderingUpdate()
+
+        lockScrollingTree().mainThreadDidStartRenderingUpdate()
+    }
+
+    @cxx
+    @implementation
+    func flushMainThreadTransactionIfNeeded() {
+        assert(WTF.isMainRunLoop())
+
+        guard lockScrollingTree().takeNeedsMainThreadFlush() else {
+            return
+        }
+        CATransaction.flush()
     }
 
     @cxx

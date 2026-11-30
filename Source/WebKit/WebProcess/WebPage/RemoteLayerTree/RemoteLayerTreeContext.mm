@@ -78,31 +78,6 @@ void RemoteLayerTreeContext::adoptLayersFromContext(RemoteLayerTreeContext& oldC
         Ref { (*graphicsLayers.begin()).get() }->moveToContext(*this);
 }
 
-float RemoteLayerTreeContext::deviceScaleFactor() const
-{
-    return webPage().deviceScaleFactor();
-}
-
-std::optional<DrawingAreaIdentifier> RemoteLayerTreeContext::drawingAreaIdentifier() const
-{
-    if (!m_webPage->drawingArea())
-        return std::nullopt;
-    return m_webPage->drawingArea()->identifier();
-}
-
-std::optional<WebCore::ColorSpace> RemoteLayerTreeContext::displayColorSpace() const
-{
-    if (RefPtr drawingArea = m_webPage->drawingArea())
-        return drawingArea->displayColorSpace();
-
-    return { };
-}
-
-UseLosslessCompression RemoteLayerTreeContext::useIOSurfaceLosslessCompression() const
-{
-    return webPage().isIOSurfaceLosslessCompressionEnabled() ? UseLosslessCompression::Yes : UseLosslessCompression::No;
-}
-
 #if PLATFORM(IOS_FAMILY)
 bool RemoteLayerTreeContext::canShowWhileLocked() const
 {
@@ -172,25 +147,9 @@ WebPage& RemoteLayerTreeContext::webPage() const
     return m_webPage.get();
 }
 
-void RemoteLayerTreeContext::layerWillLeaveContext(PlatformCALayerRemote& layer)
+void RemoteLayerTreeContext::willRemoveVideoLayer(WebCore::MediaPlayerClientIdentifier identifier)
 {
-    auto layerID = layer.layerID();
-
-#if HAVE(AVKIT)
-    auto videoLayerIter = m_videoLayers.find(layerID);
-    if (videoLayerIter != m_videoLayers.end()) {
-        protect(protect(webPage())->videoPresentationManager())->willRemoveLayerForID(videoLayerIter->value);
-        m_videoLayers.remove(videoLayerIter);
-    }
-#endif
-
-    m_createdLayers.remove(layerID);
-    m_livePlatformLayers.remove(layerID);
-
-    ASSERT(!m_destroyedLayers.contains(layerID));
-    m_destroyedLayers.append(layerID);
-    
-    m_layersWithAnimations.remove(layerID);
+    protect(protect(webPage())->videoPresentationManager())->willRemoveLayerForID(identifier);
 }
 
 void RemoteLayerTreeContext::graphicsLayerDidEnterContext(GraphicsLayerCARemote& layer)
@@ -208,22 +167,24 @@ Ref<GraphicsLayer> RemoteLayerTreeContext::createGraphicsLayer(WebCore::Graphics
     return adoptRef(*new GraphicsLayerCARemote(layerType, client, *this));
 }
 
-void RemoteLayerTreeContext::buildTransaction(RemoteLayerTreeTransaction& transaction, PlatformCALayer& rootLayer, WebCore::FrameIdentifier rootFrameID)
+RefPtr<PlatformCALayerRemote> RemoteLayerTreeContext::platformCALayerRemote(PlatformCALayer& layer)
 {
-    TraceScope tracingScope(BuildTransactionStart, BuildTransactionEnd);
+    return downcast<PlatformCALayerRemote>(layer);
+}
 
-    PlatformCALayerRemote& rootLayerRemote = downcast<PlatformCALayerRemote>(rootLayer);
-    transaction.setRootLayerID(rootLayerRemote.layerID());
+void RemoteLayerTreeContext::setRemoteContextHostedIdentifier(RemoteLayerTreeTransaction& transaction, WebCore::FrameIdentifier rootFrameID)
+{
     if (RefPtr rootFrame = WebProcess::singleton().webFrame(rootFrameID))
         transaction.setRemoteContextHostedIdentifier(rootFrame->layerHostingContextIdentifier());
+}
 
-    m_currentTransaction = &transaction;
-    rootLayerRemote.recursiveBuildTransaction(*this, transaction);
-    m_backingStoreCollection->prepareBackingStoresForDisplay(transaction);
-    m_backingStoreCollection->paintReachableBackingStoreContents();
+RemoteLayerBackingStoreCollection& RemoteLayerTreeContext::backingStoreCollectionForSwift()
+{
+    return m_backingStoreCollection;
+}
 
-    m_currentTransaction = nullptr;
-
+void RemoteLayerTreeContext::moveCreatedAndDestroyedLayersToTransaction(RemoteLayerTreeTransaction& transaction)
+{
     transaction.setCreatedLayers(moveToVector(std::exchange(m_createdLayers, { }).values()));
     transaction.setDestroyedLayerIDs(WTF::move(m_destroyedLayers));
 }
@@ -270,39 +231,14 @@ UniqueRef<RemoteLayerTreeTransaction> RemoteLayerTreeContext::FullStateEncodingS
     return transaction;
 }
 
-void RemoteLayerTreeContext::layerPropertyChangedWhileBuildingTransaction(PlatformCALayerRemote& layer)
-{
-    if (CheckedPtr currentTransaction = m_currentTransaction.get())
-        currentTransaction->layerPropertiesChanged(layer);
-}
-
 void RemoteLayerTreeContext::willStartAnimationOnLayer(PlatformCALayerRemote& layer)
 {
     m_layersWithAnimations.add(layer.layerID(), &layer);
 }
 
-void RemoteLayerTreeContext::animationDidStart(WebCore::PlatformLayerIdentifier layerID, const String& key, MonotonicTime startTime)
-{
-    auto it = m_layersWithAnimations.find(layerID);
-    if (it != m_layersWithAnimations.end())
-        RefPtr { it->value.get() }->animationStarted(key, startTime);
-}
-
-void RemoteLayerTreeContext::animationDidEnd(WebCore::PlatformLayerIdentifier layerID, const String& key)
-{
-    auto it = m_layersWithAnimations.find(layerID);
-    if (it != m_layersWithAnimations.end())
-        RefPtr { it->value.get() }->animationEnded(key);
-}
-
 RemoteRenderingBackendProxy& RemoteLayerTreeContext::ensureRemoteRenderingBackendProxy()
 {
     return protect(webPage())->ensureRemoteRenderingBackendProxy();
-}
-
-void RemoteLayerTreeContext::gpuProcessConnectionWasDestroyed()
-{
-    m_backingStoreCollection->gpuProcessConnectionWasDestroyed();
 }
 
 } // namespace WebKit

@@ -29,18 +29,22 @@
 #include <WebCore/PlatformCAAnimation.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
+#include <wtf/RetainPtr.h>
 
 namespace WTF {
 class TextStream;
 };
 
 OBJC_CLASS CALayer;
+OBJC_CLASS CAAnimation;
+OBJC_CLASS CAMediaTimingFunction;
+OBJC_CLASS NSValue;
 
 namespace WebKit {
 
 class RemoteLayerTreeHost;
 
-class PlatformCAAnimationRemote final : public WebCore::PlatformCAAnimation {
+class SWIFT_PRIVATE_FILEID("WebKit/PlatformCAAnimationRemote.swift") PlatformCAAnimationRemote final : public WebCore::PlatformCAAnimation {
 public:
     static Ref<PlatformCAAnimation> create(AnimationType, const String& keyPath);
 
@@ -87,16 +91,16 @@ public:
 
     // Basic-animation properties.
     void setFromValue(float) override;
-    void setFromValue(const WebCore::TransformationMatrix&) override;
-    void setFromValue(const WebCore::FloatPoint3D&) override;
-    void setFromValue(const WebCore::Color&) override;
+    void setFromValue(const WebCore::TransformationMatrix& value) override { setFromTransformByValue(value); }
+    void setFromValue(const WebCore::FloatPoint3D& value) override { setFromPointByValue(value); }
+    void setFromValue(const WebCore::Color& value) override { setFromColorByValue(value); }
     void setFromValue(const WebCore::FilterOperation&) override;
     void copyFromValueFrom(const WebCore::PlatformCAAnimation&) override;
 
     void setToValue(float) override;
-    void setToValue(const WebCore::TransformationMatrix&) override;
-    void setToValue(const WebCore::FloatPoint3D&) override;
-    void setToValue(const WebCore::Color&) override;
+    void setToValue(const WebCore::TransformationMatrix& value) override { setToTransformByValue(value); }
+    void setToValue(const WebCore::FloatPoint3D& value) override { setToPointByValue(value); }
+    void setToValue(const WebCore::Color& value) override { setToColorByValue(value); }
     void setToValue(const WebCore::FilterOperation&) override;
     void copyToValueFrom(const WebCore::PlatformCAAnimation&) override;
 
@@ -130,9 +134,17 @@ public:
     const Properties& properties() const LIFETIME_BOUND { return m_properties; }
 
     typedef Vector<std::pair<String, Properties>> AnimationsList;
-    static void updateLayerAnimations(CALayer *, RemoteLayerTreeHost*, const AnimationsList& animationsToAdd, const HashSet<String>& animationsToRemove);
 
 private:
+    // Swift implements these, and the overrides above forward to them: a Swift override of a virtual that borrows a
+    // C++ value must be unsafe.
+    void setFromTransformByValue(WebCore::TransformationMatrix);
+    void setFromPointByValue(WebCore::FloatPoint3D);
+    void setFromColorByValue(WebCore::Color);
+    void setToTransformByValue(WebCore::TransformationMatrix);
+    void setToPointByValue(WebCore::FloatPoint3D);
+    void setToColorByValue(WebCore::Color);
+
     PlatformCAAnimationRemote(AnimationType, const String& keyPath);
 
     Properties m_properties;
@@ -140,6 +152,25 @@ private:
 
 WTF::TextStream& operator<<(WTF::TextStream&, const PlatformCAAnimationRemote::Properties&);
 
+// For Swift's animation builder. Core Animation can throw on a value a web process chose: these make the value inside
+// an exception handler, so that no exception reaches a Swift frame, and set `threw` if one was thrown.
+RetainPtr<CAMediaTimingFunction> mediaTimingFunctionForSwift(const WebCore::TimingFunction&, bool reverse, bool& threw);
+RetainPtr<NSValue> filterValueForSwift(const WebCore::FilterOperation&, bool& threw);
+// Quartz Core SPI, which Swift cannot see.
+void setHighFrameRateForSwift(CAAnimation *);
+void setDoesNotInheritTimingForSwift(CALayer *);
+inline RefPtr<const WebCore::SpringTimingFunction> springTimingFunctionForSwift(const WebCore::TimingFunction& function) { return dynamicDowncast<WebCore::SpringTimingFunction>(function); }
+
 } // namespace WebKit
 
 SPECIALIZE_TYPE_TRAITS_CAANIMATION(WebKit::PlatformCAAnimationRemote, isPlatformCAAnimationRemote())
+
+namespace WebKit {
+
+// Swift cannot spell a specialization of Ref, which copy() returns.
+using PlatformCAAnimationRefForSwift = Ref<WebCore::PlatformCAAnimation>;
+
+// Swift has no downcast<>: copy() and the copy*From members reach the other animation as the remote class through this.
+inline const PlatformCAAnimationRemote& asPlatformCAAnimationRemoteForSwift(const WebCore::PlatformCAAnimation& animation) { return downcast<PlatformCAAnimationRemote>(animation); }
+
+} // namespace WebKit

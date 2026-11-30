@@ -224,8 +224,9 @@ extension WKSeparatedImageView {
     }
 
     @objc(_web_setSubviews:)
-    func webSetSubViews(_ subviews: NSArray) {
+    override func webSetSubviews(_ newSubviews: [UIView]) -> Bool {
         // This view currently owns its hierarchy (for the spinner etc...)
+        true
     }
 }
 

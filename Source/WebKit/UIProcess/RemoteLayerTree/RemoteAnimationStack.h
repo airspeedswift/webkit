@@ -47,7 +47,7 @@ namespace WebKit {
 
 using RemoteAnimations = Vector<Ref<RemoteAnimation>>;
 
-class RemoteAnimationStack final : public ThreadSafeRefCounted<RemoteAnimationStack> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteAnimation.swift") RemoteAnimationStack final : public ThreadSafeRefCounted<RemoteAnimationStack> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteAnimationStack);
 public:
     static Ref<RemoteAnimationStack> create(RemoteAnimations&&, WebCore::AcceleratedEffectValues&&, WebCore::FloatRect);
@@ -72,7 +72,7 @@ public:
 
     void clear(PlatformLayer*);
 
-    Ref<JSON::Object> toJSONForTesting() const;
+    RefJSONObject toJSONForTesting() const;
 
 private:
     explicit RemoteAnimationStack(RemoteAnimations&&, WebCore::AcceleratedEffectValues&&, WebCore::FloatRect);

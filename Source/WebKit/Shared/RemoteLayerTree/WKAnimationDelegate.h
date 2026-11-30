@@ -30,6 +30,9 @@ namespace WebKit {
 class RemoteLayerTreeHost;
 }
 
+// Set on an animation whose begin time the web process chose, before Core Animation replaces it with the start time.
+extern NSString * const WKExplicitBeginTimeFlag;
+
 @interface WKAnimationDelegate : NSObject {
     Markable<WebCore::PlatformLayerIdentifier> _layerID;
     WebKit::RemoteLayerTreeHost* _layerTreeHost;

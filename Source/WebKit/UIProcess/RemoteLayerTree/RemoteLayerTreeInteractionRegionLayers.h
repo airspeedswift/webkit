@@ -27,8 +27,10 @@
 
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
 
+#include "RemoteLayerTreeHost.h"
 #include "RemoteLayerTreeNode.h"
 #include "RemoteLayerTreeTransaction.h"
+#include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 
 namespace WebKit {
@@ -38,6 +40,22 @@ void updateLayersForInteractionRegions(RemoteLayerTreeNode&, RemoteLayerTreeHost
 // Keeps the glow layers in `container` in sync with `interactionRegions`, which are in its coordinates. Only the regions
 // that intersect `visibleRect` get a layer. The model process uses this for the layers it draws in a portal scene.
 void updateLayersForInteractionRegions(CALayer *container, const Vector<WebCore::InteractionRegion>& interactionRegions, const WebCore::FloatRect& visibleRect, RemoteLayerTreeHost* = nullptr);
+
+// One update of a container's region layers, which Swift implements (RemoteLayerTreeInteractionRegionLayers.swift). A
+// function Swift implements cannot take an Objective-C object, so it takes its inputs as this value, which owns them.
+// The region layers' class and remote effects (soft-linked RealitySystemSupport) and the layer SPI are reached through
+// RemoteLayerTreeInteractionRegionShims.h.
+struct InteractionRegionLayers {
+    static void update(InteractionRegionLayers);
+    size_t regionCount() const { return regions.size(); }
+    WebCore::InteractionRegion region(size_t index) const { return regions[index]; }
+
+
+    RetainPtr<CALayer> container;
+    Vector<WebCore::InteractionRegion> regions;
+    WebCore::FloatRect visibleRect;
+    CheckedPtr<RemoteLayerTreeHost> host;
+};
 
 } // namespace WebKit
 

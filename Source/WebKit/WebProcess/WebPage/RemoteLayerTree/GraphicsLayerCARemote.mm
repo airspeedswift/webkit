@@ -134,11 +134,6 @@ void GraphicsLayerCARemote::moveToContext(RemoteLayerTreeContext& context)
     context.graphicsLayerDidEnterContext(*this);
 }
 
-Color GraphicsLayerCARemote::pageTiledBackingBorderColor() const
-{
-    return SRGBA<uint8_t> { 28, 74, 120, 128 }; // remote tile cache layer: navy blue
-}
-
 class GraphicsLayerCARemoteAsyncContentsDisplayDelegate : public GraphicsLayerAsyncContentsDisplayDelegate {
 public:
     GraphicsLayerCARemoteAsyncContentsDisplayDelegate(IPC::Connection& connection, DrawingAreaIdentifier identifier)
@@ -326,11 +321,6 @@ void GraphicsLayerCARemote::setLayerContentsToNativeImage(PlatformCALayer& layer
     }
 #endif
     layer.setContents(image.platformImage().get());
-}
-
-GraphicsLayer::LayerMode GraphicsLayerCARemote::layerMode() const
-{
-    return GraphicsLayer::LayerMode::LayerHostingContextId;
 }
 
 } // namespace WebKit

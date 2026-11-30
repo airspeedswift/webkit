@@ -27,7 +27,6 @@
 
 #include "RemoteLayerTreeNode.h"
 #include "RemoteLayerTreeTransaction.h"
-#include <wtf/HashMap.h>
 
 namespace WebKit {
 
@@ -35,16 +34,36 @@ class RemoteLayerTreeHost;
 
 class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreePropertyApplier.swift") RemoteLayerTreePropertyApplier {
 public:
-    using RelatedLayerMap = HashMap<WebCore::PlatformLayerIdentifier, Ref<RemoteLayerTreeNode>>;
-    
-    static void applyHierarchyUpdates(RemoteLayerTreeNode&, const LayerProperties&, const RelatedLayerMap&);
-    static void applyProperties(RemoteLayerTreeNode&, RemoteLayerTreeHost*, const LayerProperties&, const RelatedLayerMap&);
+    // Swift's applyRemoteLayerTreePropertiesToLayer() applies them; this is for the web process's C++.
     static void applyPropertiesToLayer(CALayer *, RemoteLayerTreeNode*, RemoteLayerTreeHost*, const LayerProperties&);
 
-private:
-    static void updateMask(RemoteLayerTreeNode&, const LayerProperties&, const RelatedLayerMap&);
+    // For Swift's applyRemoteLayerTreePropertiesToLayer(), each inside an Objective-C exception handler, returning false
+    // if one was raised. Swift does not read the effects list, and CoreMaterial does not import into Swift.
+    static bool applyBackingStoreToNode(RemoteLayerTreeNode&, RemoteLayerTreeHost*, const LayerProperties&);
+    static bool applyFiltersToLayer(CALayer *, const LayerProperties&, bool backdropRootIsOpaque);
+    // FIXME: Set the name from Swift once an NSString * property of an Objective-C class (CALayer.name) no longer imports as a bridged Swift String?.
+    static void applyNameToLayer(CALayer *, const LayerProperties&);
+#if ENABLE(THREADED_ANIMATIONS)
+    static bool applyAcceleratedEffectsToNode(RemoteLayerTreeNode&, RemoteLayerTreeHost&, const LayerProperties&);
+#endif
+#if HAVE(RUBBER_BANDING)
+    static bool applyCustomAppearanceToLayer(CALayer *, const LayerProperties&);
+#endif
+#if HAVE(CORE_MATERIAL)
+    static bool applyAppleVisualEffectToLayer(CALayer *, RemoteLayerTreeNode*, const LayerProperties&);
+#endif
+#if HAVE(AVKIT) && PLATFORM(IOS_FAMILY)
+    // The player layer of the node's video view, or the layer itself. WKVideoView's playerLayer is main-actor-isolated
+    // in Swift, and the web process's C++ also applies properties.
+    static CALayer *videoGravityLayer(CALayer *, RemoteLayerTreeNode*);
+#endif
+    // For the host's applyPropertiesAfterMask(), each inside an Objective-C exception handler, returning false if one
+    // was raised. configureSeparatedLayer() does not import into Swift.
+#if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
+    static bool applySeparatedPropertiesToNode(RemoteLayerTreeNode&, const LayerProperties&);
+#endif
 #if PLATFORM(IOS_FAMILY)
-    static void applyPropertiesToUIView(UIView *, const LayerProperties&, const RelatedLayerMap&);
+    static bool applyPropertiesToUIView(UIView *, const LayerProperties&);
 #endif
 };
 

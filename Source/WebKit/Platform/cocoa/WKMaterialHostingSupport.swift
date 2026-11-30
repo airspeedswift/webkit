@@ -209,7 +209,7 @@ extension WKMaterialHostingSupport {
         )
     }
 
-    class func contentLayer(forMaterialHostingLayer layer: CALayer) -> CALayer? {
+    nonisolated class func contentLayer(forMaterialHostingLayer layer: CALayer) -> CALayer? {
         layer.materialHostingContentLayer
     }
 

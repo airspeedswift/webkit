@@ -39,8 +39,6 @@
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/text/TextStream.h>
 
-const Seconds volatilityTimerInterval = 200_ms;
-
 namespace WebKit {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteLayerBackingStoreCollection);
@@ -67,53 +65,8 @@ void RemoteLayerBackingStoreCollection::prepareBackingStoresForDisplay(RemoteLay
 {
     Ref remoteRenderingBackend = protect(layerTreeContext())->ensureRemoteRenderingBackendProxy();
     remoteRenderingBackend->startPreparingImageBufferSetsForDisplay();
-
-    for (CheckedRef backingStore : m_backingStoresNeedingDisplay) {
-        Ref layer = backingStore->layer();
-        layer->properties().notePropertiesChanged(LayerChange::BackingStoreChanged);
-        transaction.layerPropertiesChanged(layer);
-        backingStore->prepareToDisplay();
-    }
-
+    prepareBackingStoresNeedingDisplay(transaction);
     remoteRenderingBackend->endPreparingImageBufferSetsForDisplay();
-}
-
-bool RemoteLayerBackingStoreCollection::paintReachableBackingStoreContents()
-{
-    bool anyNonEmptyDirtyRegion = false;
-    for (CheckedRef backingStore : m_backingStoresNeedingDisplay) {
-        if (!backingStore->hasEmptyDirtyRegion())
-            anyNonEmptyDirtyRegion = true;
-        backingStore->paintContents();
-    }
-    for (CheckedRef backingStore : m_backingStoresNeedingDisplay)
-        backingStore->flush();
-    return anyNonEmptyDirtyRegion;
-}
-
-void RemoteLayerBackingStoreCollection::willFlushLayers()
-{
-    LOG_WITH_STREAM(RemoteLayerBuffers, stream << "\nRemoteLayerBackingStoreCollection::willFlushLayers()");
-
-    m_inLayerFlush = true;
-    m_reachableBackingStoreInLatestFlush.clear();
-}
-
-void RemoteLayerBackingStoreCollection::willBuildTransaction()
-{
-    m_backingStoresNeedingDisplay.clear();
-}
-
-void RemoteLayerBackingStoreCollection::willCommitLayerTree(RemoteLayerTreeTransaction& transaction)
-{
-    ASSERT(m_inLayerFlush);
-    Vector<WebCore::PlatformLayerIdentifier> newlyUnreachableLayerIDs;
-    for (CheckedRef backingStore : m_liveBackingStore) {
-        if (!m_reachableBackingStoreInLatestFlush.contains(backingStore.get()))
-            newlyUnreachableLayerIDs.append(backingStore->layer().layerID());
-    }
-
-    transaction.setLayerIDsWithNewlyUnreachableBackingStore(newlyUnreachableLayerIDs);
 }
 
 Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> RemoteLayerBackingStoreCollection::didFlushLayers(RemoteLayerTreeTransaction& transaction)
@@ -142,63 +95,35 @@ Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> RemoteLayerBackingStore
     return flushers;
 }
 
-bool RemoteLayerBackingStoreCollection::updateUnreachableBackingStores()
+WeakHashSet<RemoteLayerBackingStore>& RemoteLayerBackingStoreCollection::backingStoreSet(RemoteLayerBackingStoreSet which)
 {
-    const auto newlyUnreachableBackingStore = [&] {
-        Vector<WeakPtr<RemoteLayerBackingStore>> newlyUnreachableBackingStore;
-        for (CheckedRef backingStore : m_liveBackingStore) {
-            if (!m_reachableBackingStoreInLatestFlush.contains(backingStore.get()))
-                newlyUnreachableBackingStore.append(backingStore.get());
-        }
-        return newlyUnreachableBackingStore;
-    }();
-
-    for (auto& backingStore : newlyUnreachableBackingStore)
-        backingStoreBecameUnreachable(protect(*backingStore));
-
-    return !newlyUnreachableBackingStore.isEmpty();
+    switch (which) {
+    case RemoteLayerBackingStoreSet::Live:
+        return m_liveBackingStore;
+    case RemoteLayerBackingStoreSet::Unparented:
+        return m_unparentedBackingStore;
+    case RemoteLayerBackingStoreSet::ReachableInLatestFlush:
+        return m_reachableBackingStoreInLatestFlush;
+    case RemoteLayerBackingStoreSet::NeedingDisplay:
+        return m_backingStoresNeedingDisplay;
+    }
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
-void RemoteLayerBackingStoreCollection::backingStoreWasCreated(RemoteLayerBackingStore& backingStore)
+RemoteLayerBackingStore* RemoteLayerBackingStoreCollection::nextInBackingStoreSet(RemoteLayerBackingStoreSet which, RemoteLayerBackingStore* current)
 {
-    m_liveBackingStore.add(backingStore);
-}
-
-void RemoteLayerBackingStoreCollection::backingStoreWillBeDestroyed(RemoteLayerBackingStore& backingStore)
-{
-    m_liveBackingStore.remove(backingStore);
-    m_unparentedBackingStore.remove(backingStore);
-}
-
-bool RemoteLayerBackingStoreCollection::backingStoreWillBeDisplayed(RemoteLayerBackingStore& backingStore)
-{
-    ASSERT(m_inLayerFlush);
-    m_reachableBackingStoreInLatestFlush.add(backingStore);
-
-    auto backingStoreIter = m_unparentedBackingStore.find(backingStore);
-    bool wasUnparented = backingStoreIter != m_unparentedBackingStore.end();
-
-    if (backingStore.needsDisplay() || wasUnparented)
-        m_backingStoresNeedingDisplay.add(backingStore);
-
-    if (!wasUnparented)
-        return false;
-
-    m_liveBackingStore.add(backingStore);
-    m_unparentedBackingStore.remove(backingStoreIter);
-    return true;
-}
-
-bool RemoteLayerBackingStoreCollection::backingStoreWillBeDisplayedWithRenderingSuppression(RemoteLayerBackingStore& backingStore)
-{
-    ASSERT(m_inLayerFlush);
-    m_reachableBackingStoreInLatestFlush.add(backingStore);
-
-    auto backingStoreIter = m_unparentedBackingStore.find(backingStore);
-    bool wasUnparented = backingStoreIter != m_unparentedBackingStore.end();
-
-    ASSERT_UNUSED(wasUnparented, !wasUnparented);
-    return false;
+    auto& set = backingStoreSet(which);
+    auto position = set.begin();
+    if (current) {
+        position = set.find(*current);
+        RELEASE_ASSERT(position != set.end());
+        ++position;
+    }
+    for (; position != set.end(); ++position) {
+        if (auto* backingStore = position.get())
+            return backingStore;
+    }
+    return nullptr;
 }
 
 void RemoteLayerBackingStoreCollection::purgeFrontBufferForTesting(RemoteLayerBackingStore& backingStore)
@@ -229,20 +154,6 @@ void RemoteLayerBackingStoreCollection::markFrontBufferVolatileForTesting(Remote
         identifiers.append(std::make_pair(Ref { *bufferSet }, bufferTypes));
         sendMarkBuffersVolatile(WTF::move(identifiers), [](bool) { });
     }
-}
-
-void RemoteLayerBackingStoreCollection::backingStoreBecameUnreachable(RemoteLayerBackingStore& backingStore)
-{
-    auto backingStoreIter = m_liveBackingStore.find(backingStore);
-    if (backingStoreIter == m_liveBackingStore.end())
-        return;
-
-    m_unparentedBackingStore.add(backingStore);
-    m_liveBackingStore.remove(backingStoreIter);
-
-    // This will not succeed in marking all buffers as volatile, because the commit unparenting the layer hasn't
-    // made it to the UI process yet. The volatility timer will finish marking the remaining buffers later.
-    markBackingStoreVolatileAfterReachabilityChange(backingStore);
 }
 
 void RemoteLayerBackingStoreCollection::markBackingStoreVolatileAfterReachabilityChange(RemoteLayerBackingStore& backingStore)
@@ -301,28 +212,6 @@ void RemoteLayerBackingStoreCollection::markAllBackingStoreVolatileFromTimer()
         if (collectedAllRemoteRenderingBuffers && succeeded)
             weakThis->m_volatilityTimer.stop();
     });
-}
-
-void RemoteLayerBackingStoreCollection::volatilityTimerFired()
-{
-    markAllBackingStoreVolatileFromTimer();
-}
-
-void RemoteLayerBackingStoreCollection::scheduleVolatilityTimer()
-{
-    if (m_volatilityTimer.isActive())
-        return;
-
-    m_volatilityTimer.startRepeating(volatilityTimerInterval);
-}
-
-void RemoteLayerBackingStoreCollection::gpuProcessConnectionWasDestroyed()
-{
-    for (CheckedRef backingStore : m_liveBackingStore)
-        backingStore->setNeedsDisplay();
-
-    for (CheckedRef backingStore : m_unparentedBackingStore)
-        backingStore->setNeedsDisplay();
 }
 
 bool RemoteLayerBackingStoreCollection::collectRemoteRenderingBackingStoreBufferIdentifiersToMarkVolatile(RemoteLayerBackingStore& backingStore, OptionSet<VolatilityMarkingBehavior> markingBehavior, MonotonicTime now, Vector<std::pair<Ref<RemoteImageBufferSetProxy>, OptionSet<BufferInSetType>>>& identifiers)

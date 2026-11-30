@@ -32,13 +32,8 @@
 #import "RemoteLayerTreeDrawingAreaProxyMac.h"
 #import "RemoteLayerTreeEventDispatcher.h"
 #import "WebPageProxy.h"
-#import <WebCore/PerformanceLoggingClient.h>
-#import <WebCore/ScrollingStateFrameScrollingNode.h>
 #import <WebCore/ScrollingStateOverflowScrollProxyNode.h>
-#import <WebCore/ScrollingStateOverflowScrollingNode.h>
-#import <WebCore/ScrollingStatePluginScrollingNode.h>
 #import <WebCore/ScrollingStatePositionedNode.h>
-#import <WebCore/ScrollingStateStickyNode.h>
 #import <WebCore/ScrollingStateTree.h>
 #import <WebCore/ScrollingTreeFrameScrollingNode.h>
 #import <WebCore/ScrollingTreeOverflowScrollProxyNode.h>
@@ -67,23 +62,9 @@ RemoteScrollingCoordinatorProxyMac::~RemoteScrollingCoordinatorProxyMac()
         m_eventDispatcher->invalidate();
 }
 
-void RemoteScrollingCoordinatorProxyMac::invalidate()
+RefPtr<RemoteLayerTreeDrawingAreaProxyMac> RemoteScrollingCoordinatorProxyMac::drawingAreaMac() const
 {
-    if (m_isInvalidated)
-        return;
-
-    m_eventDispatcher->invalidate();
-    RemoteScrollingCoordinatorProxy::invalidate();
-}
-
-void RemoteScrollingCoordinatorProxyMac::cacheWheelEventScrollingAccelerationCurve(const NativeWebWheelEvent& nativeWheelEvent)
-{
-    m_eventDispatcher->cacheWheelEventScrollingAccelerationCurve(nativeWheelEvent);
-}
-
-void RemoteScrollingCoordinatorProxyMac::handleWheelEvent(Ref<WebWheelEvent> wheelEvent, RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges)
-{
-    m_eventDispatcher->handleWheelEvent(WTF::move(wheelEvent), rubberBandableEdges);
+    return dynamicDowncast<RemoteLayerTreeDrawingAreaProxyMac>(protect(webPageProxy())->drawingArea());
 }
 
 void RemoteScrollingCoordinatorProxyMac::wheelEventHandlingCompleted(const PlatformWheelEvent& wheelEvent, std::optional<FrameIdentifier> defaultHandlingFrameID, std::optional<ScrollingNodeID> scrollingNodeID, std::optional<WheelScrollGestureState> gestureState, bool wasHandled)
@@ -91,155 +72,10 @@ void RemoteScrollingCoordinatorProxyMac::wheelEventHandlingCompleted(const Platf
     m_eventDispatcher->wheelEventHandlingCompleted(wheelEvent, defaultHandlingFrameID, scrollingNodeID, gestureState, wasHandled);
 }
 
-void RemoteScrollingCoordinatorProxyMac::setRubberBandingInProgressForNode(ScrollingNodeID nodeID, bool isRubberBanding)
-{
-    if (isRubberBanding) {
-        if (scrollingTree().scrollingPerformanceTestingEnabled()) {
-#if ENABLE(THREADED_ANIMATIONS)
-            m_eventDispatcher->didStartRubberbanding();
-#endif
-            protect(webPageProxy())->logScrollingEvent(static_cast<uint32_t>(PerformanceLoggingClient::ScrollingEvent::StartedRubberbanding), MonotonicTime::now(), 0);
-        }
-        m_uiState.addNodeWithActiveRubberband(nodeID);
-    } else
-        m_uiState.removeNodeWithActiveRubberband(nodeID);
-
-    sendUIStateChangedIfNecessary();
-}
-
-void RemoteScrollingCoordinatorProxyMac::clearNodesWithUserScrollInProgress()
-{
-    m_uiState.clearNodesWithActiveUserScroll();
-    sendUIStateChangedIfNecessary();
-}
-
-void RemoteScrollingCoordinatorProxyMac::scrollingTreeNodeWillStartScroll(ScrollingNodeID nodeID)
-{
-    m_uiState.addNodeWithActiveUserScroll(nodeID);
-    sendUIStateChangedIfNecessary();
-}
-
-void RemoteScrollingCoordinatorProxyMac::scrollingTreeNodeDidEndScroll(ScrollingNodeID nodeID)
-{
-    m_uiState.removeNodeWithActiveUserScroll(nodeID);
-    sendUIStateChangedIfNecessary();
-
-    // Updates sent during the scroll were unstable, so the web process deferred layout. Send a stable one now
-    // that the gesture is over.
-    if (rootScrollingNodeID() == nodeID) {
-        if (RefPtr drawingArea = dynamicDowncast<RemoteLayerTreeDrawingAreaProxyMac>(protect(webPageProxy())->drawingArea()))
-            drawingArea->updateLayoutViewportForScroll(RemoteLayerTreeDrawingAreaProxyMac::IsStableState::Yes);
-    }
-}
-
-void RemoteScrollingCoordinatorProxyMac::mainFrameScrollPositionDidChange()
-{
-    // We own the scroll position the layout viewport comes from, so push the new viewport ourselves.
-    // scrollingTreeNodeDidEndScroll() sends the stable update once the scroll is done.
-    if (RefPtr drawingArea = dynamicDowncast<RemoteLayerTreeDrawingAreaProxyMac>(protect(webPageProxy())->drawingArea()))
-        drawingArea->updateLayoutViewportForScroll(RemoteLayerTreeDrawingAreaProxyMac::IsStableState::No);
-}
-
-void RemoteScrollingCoordinatorProxyMac::scrollingTreeNodeDidBeginScrollSnapping(ScrollingNodeID nodeID)
-{
-    m_uiState.addNodeWithActiveScrollSnap(nodeID);
-    sendUIStateChangedIfNecessary();
-}
-
-void RemoteScrollingCoordinatorProxyMac::scrollingTreeNodeDidEndScrollSnapping(ScrollingNodeID nodeID)
-{
-    m_uiState.removeNodeWithActiveScrollSnap(nodeID);
-    sendUIStateChangedIfNecessary();
-}
-
 void RemoteScrollingCoordinatorProxyMac::connectStateNodeLayers(ScrollingStateTree& stateTree, const RemoteLayerTreeHost& layerTreeHost)
 {
-    for (auto& currNode : stateTree.nodeMap().values()) {
-        if (currNode->hasChangedProperty(ScrollingStateNode::Property::Layer))
-            currNode->setLayer(layerTreeHost.layerForID(currNode->layer().layerID()).get());
-
-        switch (currNode->nodeType()) {
-        case ScrollingNodeType::MainFrame:
-        case ScrollingNodeType::Subframe: {
-            Ref scrollingStateNode = downcast<ScrollingStateFrameScrollingNode>(currNode);
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::ScrollContainerLayer))
-                scrollingStateNode->setScrollContainerLayer(layerTreeHost.layerForID(scrollingStateNode->scrollContainerLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::ScrolledContentsLayer))
-                scrollingStateNode->setScrolledContentsLayer(layerTreeHost.layerForID(scrollingStateNode->scrolledContentsLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::CounterScrollingLayer))
-                scrollingStateNode->setCounterScrollingLayer(layerTreeHost.layerForID(scrollingStateNode->counterScrollingLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::InsetClipLayer))
-                scrollingStateNode->setInsetClipLayer(layerTreeHost.layerForID(scrollingStateNode->insetClipLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::ContentShadowLayer))
-                scrollingStateNode->setContentShadowLayer(layerTreeHost.layerForID(scrollingStateNode->contentShadowLayer().layerID()).get());
-
-            // FIXME: we should never have header and footer layers coming from the WebProcess.
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::HeaderLayer))
-                scrollingStateNode->setHeaderLayer(layerTreeHost.layerForID(scrollingStateNode->headerLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::FooterLayer))
-                scrollingStateNode->setFooterLayer(layerTreeHost.layerForID(scrollingStateNode->footerLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::VerticalScrollbarLayer))
-                scrollingStateNode->setVerticalScrollbarLayer(layerTreeHost.layerForID(scrollingStateNode->verticalScrollbarLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::HorizontalScrollbarLayer))
-                scrollingStateNode->setHorizontalScrollbarLayer(layerTreeHost.layerForID(scrollingStateNode->horizontalScrollbarLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::RootContentsLayer))
-                scrollingStateNode->setRootContentsLayer(layerTreeHost.layerForID(scrollingStateNode->rootContentsLayer().layerID()).get());
-            break;
-        }
-        case ScrollingNodeType::Overflow: {
-            Ref scrollingStateNode = downcast<ScrollingStateOverflowScrollingNode>(currNode);
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::ScrollContainerLayer))
-                scrollingStateNode->setScrollContainerLayer(layerTreeHost.layerForID(scrollingStateNode->scrollContainerLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::ScrolledContentsLayer))
-                scrollingStateNode->setScrolledContentsLayer(layerTreeHost.layerForID(scrollingStateNode->scrolledContentsLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::VerticalScrollbarLayer))
-                scrollingStateNode->setVerticalScrollbarLayer(layerTreeHost.layerForID(scrollingStateNode->verticalScrollbarLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::HorizontalScrollbarLayer))
-                scrollingStateNode->setHorizontalScrollbarLayer(layerTreeHost.layerForID(scrollingStateNode->horizontalScrollbarLayer().layerID()).get());
-            break;
-        }
-        case ScrollingNodeType::PluginScrolling: {
-            Ref scrollingStateNode = downcast<ScrollingStatePluginScrollingNode>(currNode);
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::ScrollContainerLayer))
-                scrollingStateNode->setScrollContainerLayer(layerTreeHost.layerForID(scrollingStateNode->scrollContainerLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::ScrolledContentsLayer))
-                scrollingStateNode->setScrolledContentsLayer(layerTreeHost.layerForID(scrollingStateNode->scrolledContentsLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::VerticalScrollbarLayer))
-                scrollingStateNode->setVerticalScrollbarLayer(layerTreeHost.layerForID(scrollingStateNode->verticalScrollbarLayer().layerID()).get());
-
-            if (scrollingStateNode->hasChangedProperty(ScrollingStateNode::Property::HorizontalScrollbarLayer))
-                scrollingStateNode->setHorizontalScrollbarLayer(layerTreeHost.layerForID(scrollingStateNode->horizontalScrollbarLayer().layerID()).get());
-            break;
-        }
-        case ScrollingNodeType::OverflowProxy:
-        case ScrollingNodeType::FrameHosting:
-        case ScrollingNodeType::PluginHosting:
-        case ScrollingNodeType::Fixed:
-        case ScrollingNodeType::Sticky: {
-            if (RefPtr stickyStateNode = dynamicDowncast<ScrollingStateStickyNode>(currNode)) {
-                if (stickyStateNode->hasChangedProperty(ScrollingStateNode::Property::ViewportAnchorLayer))
-                    stickyStateNode->setViewportAnchorLayer(layerTreeHost.layerForID(stickyStateNode->viewportAnchorLayer().layerID()).get());
-            }
-            break;
-        }
-        case ScrollingNodeType::Positioned:
-            break;
-        }
-    }
+    for (auto& node : stateTree.nodeMap().values())
+        connectLayersOfStateNode(node.get(), layerTreeHost);
 }
 
 void RemoteScrollingCoordinatorProxyMac::willCommitLayerAndScrollingTrees()
@@ -258,31 +94,25 @@ void RemoteScrollingCoordinatorProxyMac::didCommitLayerAndScrollingTrees()
 #endif
 }
 
-void RemoteScrollingCoordinatorProxyMac::applyScrollingTreeLayerPositionsAfterCommit()
+void RemoteScrollingCoordinatorProxyMac::displayDidRefreshInEventDispatcher(PlatformDisplayID displayID)
 {
-    RemoteScrollingCoordinatorProxy::applyScrollingTreeLayerPositionsAfterCommit();
+    m_eventDispatcher->mainThreadDisplayDidRefresh(displayID);
+}
+
+void RemoteScrollingCoordinatorProxyMac::flushMainThreadTransactionIfNeededInEventDispatcher()
+{
+    m_eventDispatcher->flushMainThreadTransactionIfNeeded();
+}
+
+void RemoteScrollingCoordinatorProxyMac::renderingUpdateCompleteInEventDispatcher()
+{
     m_eventDispatcher->renderingUpdateComplete();
 }
 
 #if ENABLE(THREADED_ANIMATIONS)
-void RemoteScrollingCoordinatorProxyMac::animationsWereAddedToNode(RemoteLayerTreeNode& node)
-{
-    m_eventDispatcher->animationsWereAddedToNode(node);
-}
-
-void RemoteScrollingCoordinatorProxyMac::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
-{
-    m_eventDispatcher->animationsWereRemovedFromNode(node);
-}
-
 void RemoteScrollingCoordinatorProxyMac::updateTimelinesRegistration(WebCore::ProcessIdentifier processIdentifier, const WebCore::AcceleratedTimelinesUpdate& timelinesUpdate, MonotonicTime now)
 {
     m_eventDispatcher->updateTimelinesRegistration(processIdentifier, timelinesUpdate, now);
-}
-
-void RemoteScrollingCoordinatorProxyMac::removeTimelines(WebCore::ProcessIdentifier processIdentifier)
-{
-    m_eventDispatcher->removeTimelines(processIdentifier);
 }
 
 RefPtr<const RemoteAnimationTimeline> RemoteScrollingCoordinatorProxyMac::timeline(const TimelineID& timelineID) const
@@ -298,11 +128,6 @@ String RemoteScrollingCoordinatorProxyMac::animationStackJSONForNodeWithIDForTes
         json = animationStack->toJSONForTesting()->toJSONString();
     m_eventDispatcher->unlockForAnimationChanges();
     return json;
-}
-
-HashSet<Ref<RemoteProgressBasedTimeline>> RemoteScrollingCoordinatorProxyMac::timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID scrollingNodeID) const
-{
-    return m_eventDispatcher->timelinesForScrollingNodeIDForTesting(scrollingNodeID);
 }
 
 HashSet<Ref<RemoteMonotonicTimeline>> RemoteScrollingCoordinatorProxyMac::monotonicTimelinesForProcessForTesting(WebCore::ProcessIdentifier processIdentifier) const

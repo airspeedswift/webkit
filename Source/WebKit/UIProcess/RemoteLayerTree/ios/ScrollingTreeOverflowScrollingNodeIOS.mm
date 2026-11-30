@@ -34,7 +34,6 @@
 #import "WKScrollView.h"
 
 #import <UIKit/UIScrollView.h>
-#import <WebCore/ColorCocoa.h>
 #import <WebCore/ScrollingStateOverflowScrollingNode.h>
 
 namespace WebKit {
@@ -61,56 +60,6 @@ ScrollingTreeScrollingNodeDelegateIOS& ScrollingTreeOverflowScrollingNodeIOS::de
 WKBaseScrollView *ScrollingTreeOverflowScrollingNodeIOS::scrollView() const
 {
     return protect(delegate())->scrollView();
-}
-
-bool ScrollingTreeOverflowScrollingNodeIOS::commitStateBeforeChildren(const WebCore::ScrollingStateNode& stateNode)
-{
-    if (!is<ScrollingStateScrollingNode>(stateNode))
-        return false;
-
-    CheckedRef delegate = this->delegate();
-    if (stateNode.hasChangedProperty(ScrollingStateNode::Property::ScrollContainerLayer))
-        delegate->resetScrollViewDelegate();
-
-    if (!ScrollingTreeOverflowScrollingNode::commitStateBeforeChildren(stateNode))
-        return false;
-
-    delegate->commitStateBeforeChildren(downcast<ScrollingStateScrollingNode>(stateNode));
-    return true;
-}
-
-bool ScrollingTreeOverflowScrollingNodeIOS::commitStateAfterChildren(const ScrollingStateNode& stateNode)
-{
-    auto* scrollingStateNode = dynamicDowncast<ScrollingStateScrollingNode>(stateNode);
-    if (!scrollingStateNode)
-        return false;
-
-    protect(delegate())->commitStateAfterChildren(*scrollingStateNode);
-
-    return ScrollingTreeOverflowScrollingNode::commitStateAfterChildren(*scrollingStateNode);
-}
-
-void ScrollingTreeOverflowScrollingNodeIOS::repositionScrollingLayers()
-{
-    protect(delegate())->repositionScrollingLayers();
-}
-
-String ScrollingTreeOverflowScrollingNodeIOS::scrollbarStateForOrientation(ScrollbarOrientation orientation) const
-{
-    if (RetainPtr scrollView = this->scrollView()) {
-        TextStream ts(TextStream::LineMode::MultipleLine);
-
-        auto showsScrollbar = orientation == ScrollbarOrientation::Horizontal ?  [scrollView showsHorizontalScrollIndicator] :  [scrollView showsVerticalScrollIndicator];
-        ts << (showsScrollbar ? ""_s : "none"_s);
-#if HAVE(UIKIT_SCROLLBAR_COLOR_SPI)
-        if (orientation == ScrollbarOrientation::Horizontal)
-            ts << ([scrollView _horizontalScrollIndicatorColor] ? colorFromCocoaColor([scrollView _horizontalScrollIndicatorColor]).debugDescription() :  ""_s);
-        else
-            ts << ([scrollView _verticalScrollIndicatorColor] ? colorFromCocoaColor([scrollView _verticalScrollIndicatorColor]).debugDescription() :  ""_s);
-#endif
-        return ts.release();
-    }
-    return ""_s;
 }
 
 } // namespace WebKit

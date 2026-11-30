@@ -34,17 +34,27 @@ namespace WebKit {
 
 class RemoteScrollingCoordinatorProxy;
 
-class RemoteScrollingTreeIOS final : public RemoteScrollingTree {
+// For Swift, which cannot name a template specialization.
+using RefScrollingTreeNodeIOS = Ref<WebCore::ScrollingTreeNode>;
+
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteScrollingTreeIOS.swift") RemoteScrollingTreeIOS final : public RemoteScrollingTree {
     WTF_MAKE_TZONE_ALLOCATED(RemoteScrollingTreeIOS);
 public:
     explicit RemoteScrollingTreeIOS(RemoteScrollingCoordinatorProxy&);
     virtual ~RemoteScrollingTreeIOS();
 
 private:
-    Ref<WebCore::ScrollingTreeNode> createScrollingTreeNode(WebCore::ScrollingNodeType, WebCore::ScrollingNodeID) final;
+    RefScrollingTreeNodeIOS createScrollingTreeNode(WebCore::ScrollingNodeType, WebCore::ScrollingNodeID) final;
+    // For Swift, whose super call reaches ScrollingTree's pure virtual member instead of RemoteScrollingTree's.
+    RefScrollingTreeNodeIOS createRemoteScrollingTreeNode(WebCore::ScrollingNodeType nodeType, WebCore::ScrollingNodeID nodeID) { return RemoteScrollingTree::createScrollingTreeNode(nodeType, nodeID); }
 
     void scrollingTreeNodeDidScroll(WebCore::ScrollingTreeScrollingNode&, WebCore::ScrollingLayerPositionAction) final;
     void scrollingTreeNodeWillStartPanGesture(WebCore::ScrollingNodeID) final;
+
+    // The base classes' protected members are visible only from their own Swift files. Swift's super binds to the
+    // first class that declares a member, so it cannot reach RemoteScrollingTree's override of ScrollingTree's member.
+    using RemoteScrollingTree::scrollingCoordinatorProxyIfExists;
+    void scrollingTreeNodeDidScrollInRemoteScrollingTreeFromSwift(WebCore::ScrollingTreeScrollingNode& node, WebCore::ScrollingLayerPositionAction action) { RemoteScrollingTree::scrollingTreeNodeDidScroll(node, action); }
 };
 
 } // namespace WebKit

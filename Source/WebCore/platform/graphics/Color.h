@@ -309,6 +309,10 @@ bool outOfLineComponentsEqualIgnoringSemanticColor(const Color&, const Color&);
 WEBCORE_EXPORT RetainPtr<CGColorRef> cachedCGColor(const Color&);
 WEBCORE_EXPORT RetainPtr<CGColorRef> cachedCGColorInDestinationStandardRange(const Color&, const ColorSpace&);
 WEBCORE_EXPORT std::optional<SRGBA<uint8_t>> roundAndClampToSRGBALossy(CGColorRef);
+
+// Swift reads the cached CGColors through these, which return them retained (Swift cannot read a RetainPtr).
+inline CGColorRef createCachedCGColor(const Color& color) CF_RETURNS_RETAINED { return cachedCGColor(color).leakRef(); }
+inline CGColorRef createCachedCGColorInDestinationStandardRange(const Color& color, const ColorSpace& colorSpace) CF_RETURNS_RETAINED { return cachedCGColorInDestinationStandardRange(color, colorSpace).leakRef(); }
 #endif
 
 #if ENABLE(DESTINATION_COLOR_SPACE_ARBITRARY_CONVERSION)

@@ -32,15 +32,11 @@
 #import "DisplayLink.h"
 #import "Logging.h"
 #import "NativeWebWheelEvent.h"
-#import "RemoteLayerTreeDrawingAreaProxyMac.h"
-#import "RemoteLayerTreeNode.h"
 #import "RemoteScrollingCoordinatorProxyMac.h"
-#import "RemoteScrollingTree.h"
 #import "WebEventConversion.h"
 #import "WebPageProxy.h"
 #import "WebProcessPool.h"
 #import <QuartzCore/CALayer.h>
-#import <QuartzCore/CATransaction.h>
 #import <WebCore/PlatformWheelEvent.h>
 #import <WebCore/ScrollingCoordinatorTypes.h>
 #import <WebCore/ScrollingNodeID.h>
@@ -136,53 +132,6 @@ RemoteLayerTreeEventDispatcher::~RemoteLayerTreeEventDispatcher()
 #endif
 }
 
-// This must be called to break the cycle between RemoteLayerTreeEventDispatcherDisplayLinkClient and this.
-void RemoteLayerTreeEventDispatcher::invalidate()
-{
-    ASSERT_WITH_SECURITY_IMPLICATION(isMainRunLoop());
-
-    protect(m_displayLinkClient)->invalidate();
-
-    removeDisplayLinkClient();
-
-    // Stop m_wheelEventActivityHysteresis here, on the main run loop, so its (main run loop) timer
-    // does not fire a spurious state change while we tear down. Its timer is safe to destroy because
-    // this object is destroyed on the main run loop (see DestructionThread::MainRunLoop).
-    m_wheelEventActivityHysteresis.cancel();
-
-    {
-        Locker locker { m_scrollingTreeLock };
-        m_scrollingTree = nullptr;
-    }
-
-    // m_delayedRenderingUpdateDetectionTimer is created on the scrolling thread and fires on the
-    // scrolling thread's run loop, so it must be destroyed there to avoid racing with an in-flight
-    // CFRunLoopTimer callback that holds a raw pointer to it. The dispatcher itself is destroyed on the
-    // main run loop (DestructionThread::MainRunLoop), so dropping the last reference on the scrolling
-    // thread here hops the destructor back to the main run loop, where the main-run-loop timers are torn
-    // down safely.
-    ScrollingThread::dispatch([protectedThis = Ref { *this }] {
-        protectedThis->m_delayedRenderingUpdateDetectionTimer = nullptr;
-    });
-
-#if ENABLE(MOMENTUM_EVENT_DISPATCHER)
-    {
-        Locker locker { m_momentumEventDispatcherLock };
-        m_momentumEventDispatcher = nullptr;
-    }
-#endif
-
-    m_displayLinkClient = nullptr;
-}
-
-void RemoteLayerTreeEventDispatcher::setScrollingTree(RefPtr<RemoteScrollingTree>&& scrollingTree)
-{
-    ASSERT(isMainRunLoop());
-
-    Locker locker { m_scrollingTreeLock };
-    m_scrollingTree = WTF::move(scrollingTree);
-}
-
 RefPtr<RemoteScrollingTree> RemoteLayerTreeEventDispatcher::scrollingTree()
 {
     RefPtr<RemoteScrollingTree> result;
@@ -194,39 +143,11 @@ RefPtr<RemoteScrollingTree> RemoteLayerTreeEventDispatcher::scrollingTree()
     return result;
 }
 
+// The phase test stays here, so the Swift body (and its retains of the event and the dispatcher) runs only when a momentum phase begins, not for every wheel event.
 void RemoteLayerTreeEventDispatcher::cacheWheelEventScrollingAccelerationCurve(const NativeWebWheelEvent& wheelEvent)
 {
-    ASSERT(isMainRunLoop());
-
-#if ENABLE(MOMENTUM_EVENT_DISPATCHER)
-    if (wheelEvent.momentumPhase() != WebWheelEvent::Phase::Began)
-        return;
-
-    auto curve = ScrollingAccelerationCurve::fromNativeWheelEvent(wheelEvent).or_else([pageIdentifier = m_pageIdentifier] {
-        auto curve = ScrollingAccelerationCurve::fallbackCurve();
-        static std::once_flag onceFlag;
-        std::call_once(onceFlag, [&curve, pageIdentifier] {
-            UNUSED_VARIABLE(pageIdentifier);
-            if (curve)
-                LOG_WITH_STREAM(ScrollAnimations, stream << "RemoteLayerTreeEventDispatcher::cacheWheelEventScrollingAccelerationCurve - using fallback acceleration curve " << *curve << " for page " << pageIdentifier);
-        });
-        return curve;
-    });
-
-    {
-        Locker locker { m_momentumEventDispatcherLock };
-        if (m_momentumEventDispatcher)
-            m_momentumEventDispatcher->setScrollingAccelerationCurve(m_pageIdentifier, WTF::move(curve));
-    }
-#endif
-}
-
-void RemoteLayerTreeEventDispatcher::willHandleWheelEvent(Ref<WebWheelEvent> wheelEvent)
-{
-    ASSERT_WITH_SECURITY_IMPLICATION(isMainRunLoop());
-    
-    m_wheelEventActivityHysteresis.impulse();
-    m_wheelEventsBeingProcessed.append(WTF::move(wheelEvent));
+    if (wheelEvent.momentumPhase() == WebWheelEvent::Phase::Began)
+        cacheScrollingAccelerationCurveForMomentumBegan(wheelEvent);
 }
 
 void RemoteLayerTreeEventDispatcher::handleWheelEvent(Ref<WebWheelEvent> wheelEvent, RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges)
@@ -249,78 +170,14 @@ void RemoteLayerTreeEventDispatcher::handleWheelEvent(Ref<WebWheelEvent> wheelEv
     });
 }
 
-void RemoteLayerTreeEventDispatcher::wheelEventWasHandledByScrollingThread(WheelEventHandlingResult handlingResult)
-{
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, handlingResult] {
-        protectedThis->continueWheelEventHandling(handlingResult);
-    });
-}
-
-void RemoteLayerTreeEventDispatcher::continueWheelEventHandling(WheelEventHandlingResult handlingResult)
-{
-    ASSERT_WITH_SECURITY_IMPLICATION(isMainRunLoop());
-    RefPtr scrollingCoordinator = m_scrollingCoordinator;
-    if (!scrollingCoordinator)
-        return;
-
-    LOG_WITH_STREAM(Scrolling, stream << "RemoteLayerTreeEventDispatcher::continueWheelEventHandling - result " << handlingResult);
-
-    Ref event = m_wheelEventsBeingProcessed.takeFirst();
-    scrollingCoordinator->continueWheelEventHandling(WTF::move(event), handlingResult);
-}
-
-OptionSet<WheelEventProcessingSteps> RemoteLayerTreeEventDispatcher::determineWheelEventProcessing(const PlatformWheelEvent& wheelEvent, RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges, const ScrollingTree::HitTestLocker* hitTest)
-{
-    auto scrollingTree = this->scrollingTree();
-    if (!scrollingTree)
-        return { };
-    RELEASE_ASSERT(!hitTest || hitTest->holdsLayersOf(*scrollingTree));
-
-    // Replicate the hack in EventDispatcher::internalWheelEvent(). We could pass rubberBandableEdges all the way through the
-    // WebProcess and back via the ScrollingTree, but we only ever need to consult it here.
-    scrollingTree->setClientAllowedMainFrameRubberBandableEdges(rubberBandableEdges);
-
-    return scrollingTree->determineWheelEventProcessing(wheelEvent);
-}
-
-WheelEventHandlingResult RemoteLayerTreeEventDispatcher::internalHandleWheelEvent(const PlatformWheelEvent& wheelEvent, OptionSet<WheelEventProcessingSteps> processingSteps, const ScrollingTree::HitTestLocker* hitTest)
-{
-    ASSERT_WITH_SECURITY_IMPLICATION(ScrollingThread::isCurrentThread());
-    ASSERT(processingSteps.contains(WheelEventProcessingSteps::AsyncScrolling));
-
-    auto scrollingTree = this->scrollingTree();
-    if (!scrollingTree)
-        return WheelEventHandlingResult::unhandled();
-    RELEASE_ASSERT(!hitTest || hitTest->holdsLayersOf(*scrollingTree));
-
-    scrollingTree->willProcessWheelEvent();
-
-    auto filteredEvent = filteredWheelEvent(wheelEvent);
-    return scrollingTree->handleWheelEvent(filteredEvent, processingSteps);
-}
-
 void RemoteLayerTreeEventDispatcher::wheelEventHandlingCompleted(const PlatformWheelEvent& wheelEvent, std::optional<FrameIdentifier> defaultHandlingFrameID, std::optional<ScrollingNodeID> scrollingNodeID, std::optional<WheelScrollGestureState> gestureState, bool wasHandled)
 {
-    ASSERT(isMainRunLoop());
+    copiedWheelEventHandlingCompleted(PlatformWheelEvent { wheelEvent }, defaultHandlingFrameID, scrollingNodeID, gestureState, wasHandled);
+}
 
-    LOG_WITH_STREAM(WheelEvents, stream << "RemoteLayerTreeEventDispatcher::wheelEventHandlingCompleted " << wheelEvent << " - sending event to scrolling thread, node " << 0 << " gestureState " << gestureState);
-
-    if (auto scrollingTree = this->scrollingTree())
-        scrollingTree->receivedEventAfterDefaultHandling(wheelEvent, gestureState);
-
-    ScrollingThread::dispatch([protectedThis = Ref { *this }, wheelEvent, defaultHandlingFrameID, scrollingNodeID, gestureState, wasHandled] {
-        auto scrollingTree = protectedThis->scrollingTree();
-        if (!scrollingTree)
-            return;
-
-        auto result = scrollingTree->handleWheelEventAfterDefaultHandling(wheelEvent, defaultHandlingFrameID, scrollingNodeID, gestureState, wasHandled);
-        RunLoop::mainSingleton().dispatch([protectedThis, wasHandled, result]() {
-            if (RefPtr scrollingCoordinator = protectedThis->m_scrollingCoordinator)
-                protect(scrollingCoordinator->webPageProxy())->wheelEventHandlingCompleted(wasHandled || result.wasHandled);
-        });
-
-        [CATransaction flush];
-    });
+RefPtrRemoteScrollingCoordinatorProxyMac RemoteLayerTreeEventDispatcher::scrollingCoordinatorOnMainRunLoop(const RemoteLayerTreeEventDispatcherHandle& handle)
+{
+    return handle.object().m_scrollingCoordinator.get();
 }
 
 PlatformWheelEvent RemoteLayerTreeEventDispatcher::filteredWheelEvent(const PlatformWheelEvent& wheelEvent)
@@ -336,73 +193,20 @@ PlatformWheelEvent RemoteLayerTreeEventDispatcher::filteredWheelEvent(const Plat
     return filteredEvent;
 }
 
-RemoteLayerTreeDrawingAreaProxyMac& RemoteLayerTreeEventDispatcher::drawingAreaMac() const
+DisplayLink::Client& RemoteLayerTreeEventDispatcher::displayLinkClient() const
 {
-    return *downcast<RemoteLayerTreeDrawingAreaProxyMac>(m_scrollingCoordinator->webPageProxy().drawingArea());
+    RELEASE_ASSERT(m_displayLinkClient);
+    return *m_displayLinkClient;
 }
 
-DisplayLink* RemoteLayerTreeEventDispatcher::displayLink() const
+void RemoteLayerTreeEventDispatcher::invalidateDisplayLinkClient()
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(isMainRunLoop());
-
-    if (!m_scrollingCoordinator)
-        return nullptr;
-
-    return &protect(drawingAreaMac())->displayLink();
+    protect(m_displayLinkClient)->invalidate();
 }
 
-DisplayLink* RemoteLayerTreeEventDispatcher::existingDisplayLink() const
+void RemoteLayerTreeEventDispatcher::destroyDisplayLinkClient()
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(isMainRunLoop());
-
-    if (!m_scrollingCoordinator)
-        return nullptr;
-
-    return protect(drawingAreaMac())->existingDisplayLink();
-}
-
-void RemoteLayerTreeEventDispatcher::startOrStopDisplayLink()
-{
-    if (isMainRunLoop()) {
-        startOrStopDisplayLinkOnMainThread();
-        return;
-    }
-
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }] {
-        protectedThis->startOrStopDisplayLinkOnMainThread();
-    });
-}
-
-void RemoteLayerTreeEventDispatcher::startDisplayLinkObserver()
-{
-    ASSERT(m_displayLinkClient);
-    if (m_displayRefreshObserverID)
-        return;
-
-    auto* displayLink = this->displayLink();
-    if (!displayLink)
-        return;
-
-    LOG_WITH_STREAM(DisplayLink, stream << "[UI ] RemoteLayerTreeEventDispatcher::startDisplayLinkObserver");
-
-    m_displayRefreshObserverID = DisplayLinkObserverID::generate();
-    // This display link always runs at the display update frequency (e.g. 120Hz).
-    displayLink->addObserver(*protect(m_displayLinkClient), *m_displayRefreshObserverID, displayLink->nominalFramesPerSecond());
-}
-
-void RemoteLayerTreeEventDispatcher::stopDisplayLinkObserver()
-{
-    if (!m_displayRefreshObserverID)
-        return;
-
-    auto* displayLink = existingDisplayLink();
-    if (!displayLink)
-        return;
-
-    LOG_WITH_STREAM(DisplayLink, stream << "[UI ] RemoteLayerTreeEventDispatcher::stopDisplayLinkObserver");
-
-    displayLink->removeObserver(*protect(m_displayLinkClient), *m_displayRefreshObserverID);
-    m_displayRefreshObserverID = { };
+    m_displayLinkClient = nullptr;
 }
 
 void RemoteLayerTreeEventDispatcher::removeDisplayLinkClient()
@@ -414,57 +218,36 @@ void RemoteLayerTreeEventDispatcher::removeDisplayLinkClient()
     m_displayRefreshObserverID = { };
 }
 
-void RemoteLayerTreeEventDispatcher::didRefreshDisplay(PlatformDisplayID displayID)
+void RemoteLayerTreeEventDispatcher::startOrStopDisplayLinkOnMainThread()
 {
-    auto traceScope = TraceScope { ScrollingThreadDisplayDidRefreshStart, ScrollingThreadDisplayDidRefreshEnd, displayID };
+    ASSERT(isMainRunLoop());
 
-    ASSERT(ScrollingThread::isCurrentThread());
-
-    auto scrollingTree = this->scrollingTree();
-    if (!scrollingTree)
-        return;
-
-#if ENABLE(MOMENTUM_EVENT_DISPATCHER)
-    {
-        // Make sure the lock is held for the handleSyntheticWheelEvent callback.
-        ScrollingTree::HitTestLocker locker { *scrollingTree };
-        Locker momentumEventDispatcherLocker { m_momentumEventDispatcherLock };
-        if (m_momentumEventDispatcher)
-            m_momentumEventDispatcher->displayDidRefresh(displayID);
-    }
-#endif
-
-    auto needsUpdateLayerPositionsAndAnimations = false;
-    {
-        Locker locker { m_scrollingTreeLock };
-
-        auto now = MonotonicTime::now();
-        scrollingTree->displayDidRefresh(displayID);
-
-        auto action = remoteEventDispatcherDisplayDidRefresh(*m_synchronizationState, now.secondsSinceEpoch().value());
-        needsUpdateLayerPositionsAndAnimations = action.needsUpdateLayerPositionsAndAnimations();
-        if (action.schedulesRenderingUpdateDetection())
-            scheduleDelayedRenderingUpdateDetectionTimer(Seconds { action.renderingUpdateDetectionDelay() });
-    }
-
-    if (needsUpdateLayerPositionsAndAnimations)
-        updateLayerPositionsAndAnimations();
+    if (needsDisplayLink()) {
+        if (!m_displayRefreshObserverID)
+            startDisplayLinkObserver();
+    } else if (m_displayRefreshObserverID)
+        stopDisplayLinkObserver();
 }
 
-void RemoteLayerTreeEventDispatcher::updateLayerPositionsAndAnimations()
+bool RemoteLayerTreeEventDispatcher::needsDisplayLink()
 {
-    if (auto scrollingTree = this->scrollingTree())
-        scrollingTree->tryToApplyLayerPositions();
+#if ENABLE(MOMENTUM_EVENT_DISPATCHER)
+    if (m_momentumEventDispatcherNeedsDisplayLink)
+        return true;
+#endif
+    if (m_wheelEventActivityHysteresis.state() == PAL::HysteresisState::Started)
+        return true;
 
 #if ENABLE(THREADED_ANIMATIONS)
-    updateAnimations();
+    {
+        Locker lock { m_animationLock };
+        if (m_monotonicTimelineRegistry && !m_monotonicTimelineRegistry->isEmpty())
+            return true;
+    }
 #endif
 
-    // Because we call -[CAPresentationModifier setUpdatesAsynchronously:NO] on the
-    // presentation modifier groups used for animations, they need to be explicitly
-    // flushed with the current transaction, so we must commit here to let the render
-    // server see scroll position changes and animated values together.
-    [CATransaction flush];
+    RefPtr scrollingTree = this->scrollingTree();
+    return scrollingTree && scrollingTree->hasNodeWithActiveScrollAnimations();
 }
 
 void RemoteLayerTreeEventDispatcher::scheduleDelayedRenderingUpdateDetectionTimer(Seconds delay)
@@ -519,18 +302,6 @@ void RemoteLayerTreeEventDispatcher::waitForRenderingUpdateCompletionOrTimeout()
         tracePoint(ScrollingThreadRenderUpdateSyncEnd);
 }
 
-bool RemoteLayerTreeEventDispatcher::scrollingThreadNeedsDisplayDidRefresh()
-{
-    auto scrollingTree = this->scrollingTree();
-    if (!scrollingTree)
-        return false;
-
-    if (scrollingTree->hasRecentActivity())
-        return true;
-
-    return haveLayersWithAnimations();
-}
-
 bool RemoteLayerTreeEventDispatcher::scrollingTreeWasRecentlyActive()
 {
     auto scrollingTree = this->scrollingTree();
@@ -543,20 +314,8 @@ bool RemoteLayerTreeEventDispatcher::scrollingTreeWasRecentlyActive()
     return false;
 }
 
-void RemoteLayerTreeEventDispatcher::mainThreadDisplayDidRefresh(PlatformDisplayID)
+void RemoteLayerTreeEventDispatcher::waitForScrollingThreadToWaitForRenderingUpdate()
 {
-    if (!scrollingTreeWasRecentlyActive())
-        return;
-
-    {
-        Locker locker { m_scrollingTreeLock };
-        if (!remoteEventDispatcherMainThreadWillStartRenderingUpdate(*m_synchronizationState))
-            return;
-    }
-
-    tracePoint(ScrollingThreadRenderUpdateSyncStart);
-
-    // Wait for the scrolling thread to acquire m_scrollingTreeLock. This ensures that any pending wheel events are processed.
     BinarySemaphore semaphore;
     ScrollingThread::dispatch([protectedThis = Ref { *this }, &semaphore]() {
         Locker treeLocker { protectedThis->m_scrollingTreeLock };
@@ -564,9 +323,6 @@ void RemoteLayerTreeEventDispatcher::mainThreadDisplayDidRefresh(PlatformDisplay
         protectedThis->waitForRenderingUpdateCompletionOrTimeout();
     });
     semaphore.wait();
-
-    Locker locker { m_scrollingTreeLock };
-    remoteEventDispatcherMainThreadDidStartRenderingUpdate(*m_synchronizationState);
 }
 
 void RemoteLayerTreeEventDispatcher::renderingUpdateComplete()
@@ -587,17 +343,27 @@ void RemoteLayerTreeEventDispatcher::renderingUpdateComplete()
         m_stateCondition.notifyOne();
 }
 
-void RemoteLayerTreeEventDispatcher::flushMainThreadTransactionIfNeeded()
+bool RemoteLayerTreeEventDispatcherTreeLockAccess::displayDidRefresh(MonotonicTime now) const
 {
-    ASSERT(isMainRunLoop());
+    auto action = remoteEventDispatcherDisplayDidRefresh(*m_owner->m_synchronizationState, now.secondsSinceEpoch().value());
+    if (action.schedulesRenderingUpdateDetection())
+        m_owner->scheduleDelayedRenderingUpdateDetectionTimer(Seconds { action.renderingUpdateDetectionDelay() });
+    return action.needsUpdateLayerPositionsAndAnimations();
+}
 
-    {
-        Locker locker { m_scrollingTreeLock };
-        if (!remoteEventDispatcherTakeNeedsMainThreadFlush(*m_synchronizationState))
-            return;
-    }
+bool RemoteLayerTreeEventDispatcherTreeLockAccess::mainThreadWillStartRenderingUpdate() const
+{
+    return remoteEventDispatcherMainThreadWillStartRenderingUpdate(*m_owner->m_synchronizationState);
+}
 
-    [CATransaction flush];
+void RemoteLayerTreeEventDispatcherTreeLockAccess::mainThreadDidStartRenderingUpdate() const
+{
+    remoteEventDispatcherMainThreadDidStartRenderingUpdate(*m_owner->m_synchronizationState);
+}
+
+bool RemoteLayerTreeEventDispatcherTreeLockAccess::takeNeedsMainThreadFlush() const
+{
+    return remoteEventDispatcherTakeNeedsMainThreadFlush(*m_owner->m_synchronizationState);
 }
 
 #if ENABLE(THREADED_ANIMATIONS)
@@ -614,23 +380,6 @@ void RemoteLayerTreeEventDispatcher::unlockForAnimationChanges()
     startOrStopDisplayLink();
 }
 
-void RemoteLayerTreeEventDispatcher::animationsWereAddedToNode(RemoteLayerTreeNode& node)
-{
-    ASSERT(isMainRunLoop());
-    assertIsHeld(m_animationLock);
-    auto animationStack = node.takeAnimationStack();
-    ASSERT(animationStack);
-    m_animationStacks.set(node.layerID(), animationStack.releaseNonNull());
-}
-
-void RemoteLayerTreeEventDispatcher::animationsWereRemovedFromNode(RemoteLayerTreeNode& node)
-{
-    ASSERT(isMainRunLoop());
-    assertIsHeld(m_animationLock);
-    if (auto animationStack = m_animationStacks.take(node.layerID()))
-        animationStack->clear(protect(node.layer()).get());
-}
-
 void RemoteLayerTreeEventDispatcher::updateTimelinesRegistration(WebCore::ProcessIdentifier processIdentifier, const WebCore::AcceleratedTimelinesUpdate& timelinesUpdate, MonotonicTime now)
 {
     assertIsHeld(m_animationLock);
@@ -643,85 +392,10 @@ void RemoteLayerTreeEventDispatcher::updateTimelinesRegistration(WebCore::Proces
         m_monotonicTimelineRegistry = nullptr;
 }
 
-void RemoteLayerTreeEventDispatcher::removeTimelines(WebCore::ProcessIdentifier processIdentifier)
-{
-    assertIsHeld(m_animationLock);
-
-    if (auto scrollingTree = this->scrollingTree())
-        scrollingTree->removeTimelines(processIdentifier);
-
-    if (m_monotonicTimelineRegistry) {
-        m_monotonicTimelineRegistry->remove(processIdentifier);
-        if (m_monotonicTimelineRegistry->isEmpty())
-            m_monotonicTimelineRegistry = nullptr;
-    }
-}
-
-RefPtr<const RemoteAnimationTimeline> RemoteLayerTreeEventDispatcher::timeline(const TimelineID& timelineID)
-{
-    assertIsHeld(m_animationLock);
-    if (m_monotonicTimelineRegistry) {
-        if (auto* timeline = m_monotonicTimelineRegistry->get(timelineID))
-            return timeline;
-    }
-
-    if (auto scrollingTree = this->scrollingTree())
-        return scrollingTree->timeline(timelineID);
-
-    return nullptr;
-}
-
-bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate animationStacksToUpdate)
-{
-    ASSERT(isMainRunLoop() || ScrollingThread::isCurrentThread());
-    Locker lock { m_animationLock };
-
-    TraceScope scope(RemoteLayerTreeAnimationsUpdateStart, RemoteLayerTreeAnimationsUpdateEnd, m_animationStacks.size());
-
-    // FIXME: Rather than using 'now' at the point this is called, we
-    // should probably be using the timestamp of the (next?) display
-    // link update or vblank refresh.
-    if (m_monotonicTimelineRegistry && animationStacksToUpdate == AnimationStacksToUpdate::All)
-        m_monotonicTimelineRegistry->advanceCurrentTime(MonotonicTime::now());
-
-    bool appliedEffects = false;
-    auto animationStacks = std::exchange(m_animationStacks, { });
-    for (auto [layerID, currentAnimationStack] : animationStacks) {
-        Ref animationStack = currentAnimationStack;
-        if (animationStacksToUpdate == AnimationStacksToUpdate::All || animationStack->hasProgressBasedAnimations()) {
-            if (animationStack->applyEffects() == RemoteAnimationStack::ValuesChanged::Yes)
-                appliedEffects = true;
-        }
-
-        // We can clear the effect stack if it's empty, but the previous
-        // call to applyEffects() is important so that the base values
-        // were re-applied.
-        if (!animationStack->isEmpty())
-            m_animationStacks.set(layerID, WTF::move(animationStack));
-    }
-
-    return appliedEffects;
-}
-
 RefPtr<const RemoteAnimationStack> RemoteLayerTreeEventDispatcher::animationStackForNodeWithIDForTesting(WebCore::PlatformLayerIdentifier layerID) const
 {
     assertIsHeld(m_animationLock);
     return m_animationStacks.get(layerID);
-}
-
-HashSet<Ref<RemoteProgressBasedTimeline>> RemoteLayerTreeEventDispatcher::timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID scrollingNodeID)
-{
-    if (auto scrollingTree = this->scrollingTree())
-        return scrollingTree->timelinesForScrollingNodeIDForTesting(scrollingNodeID);
-    return { };
-}
-
-HashSet<Ref<RemoteMonotonicTimeline>> RemoteLayerTreeEventDispatcher::monotonicTimelinesForProcessForTesting(WebCore::ProcessIdentifier processIdentifier) const
-{
-    assertIsHeld(m_animationLock);
-    if (!m_monotonicTimelineRegistry)
-        return { };
-    return m_monotonicTimelineRegistry->timelinesForProcessForTesting(processIdentifier);
 }
 #endif
 
@@ -750,26 +424,9 @@ void RemoteLayerTreeEventDispatcher::endMomentumSignpostInterval()
 }
 
 #if ENABLE(MOMENTUM_EVENT_DISPATCHER)
-void RemoteLayerTreeEventDispatcher::handleSyntheticWheelEvent(PageIdentifier pageID, const WebWheelEvent& event, RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges)
+bool RemoteLayerTreeEventDispatcher::syntheticWheelEventEndsMomentumSignpostInterval(const WebWheelEvent& event)
 {
-    ASSERT_UNUSED(pageID, m_pageIdentifier == pageID);
-
-    auto scrollingTree = this->scrollingTree();
-    if (scrollingTree && scrollingTree->scrollingPerformanceTestingEnabled()) {
-        if (event.momentumPhase() == WebWheelEvent::Phase::Began)
-            startMomentumSignpostInterval();
-
-        if (remoteEventDispatcherSyntheticEventEndsMomentumInterval(*m_signpostState, event.delta().height(), event.momentumPhase() == WebWheelEvent::Phase::Ended))
-            endMomentumSignpostInterval();
-    }
-
-    auto platformWheelEvent = platform(event);
-    // The callers hold the tree's layers: didRefreshDisplay()'s HitTestLocker, or scrollingThreadHandleWheelEvent()'s.
-    auto processingSteps = determineWheelEventProcessing(platformWheelEvent, rubberBandableEdges, nullptr);
-    if (!processingSteps.contains(WheelEventProcessingSteps::AsyncScrolling))
-        return;
-
-    internalHandleWheelEvent(platformWheelEvent, processingSteps, nullptr);
+    return remoteEventDispatcherSyntheticEventEndsMomentumInterval(*m_signpostState, event.delta().height(), event.momentumPhase() == WebWheelEvent::Phase::Ended);
 }
 
 void RemoteLayerTreeEventDispatcher::stopDisplayDidRefreshCallbacks(PlatformDisplayID)

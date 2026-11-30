@@ -59,7 +59,7 @@ NS_SWIFT_UI_ACTOR
 
 + (CALayer *)hostingLayer;
 + (void)updateHostingLayer:(CALayer *)hostingLayer materialEffectType:(WKHostedMaterialEffectType)materialEffectType colorScheme:(WKHostedMaterialColorScheme) colorScheme cornerRadius:(CGFloat)cornerRadius;
-+ (nullable CALayer *)contentLayerForMaterialHostingLayer:(CALayer *)hostingLayer;
++ (nullable CALayer *)contentLayerForMaterialHostingLayer:(CALayer *)hostingLayer NS_SWIFT_NONISOLATED;
 
 #if PLATFORM(IOS_FAMILY)
 + (UIView *)hostingView:(UIView *)contentView;

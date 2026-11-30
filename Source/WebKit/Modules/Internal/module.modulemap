@@ -125,6 +125,12 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module VideoPresentationManagerProxy {
+        requires cplusplus20,objc
+        header "../../UIProcess/Cocoa/VideoPresentationManagerProxy.h"
+        export *
+    }
+
     module WKWebViewIOS {
         requires objc
         header "../../UIProcess/API/ios/WKWebViewIOS.h"
@@ -417,6 +423,18 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module UIKitUtilities {
+        header "../../UIProcess/ios/UIKitUtilities.h"
+        export *
+        requires objc
+    }
+
+    module WKBaseScrollView {
+        header "../../UIProcess/ios/WKBaseScrollView.h"
+        export *
+        requires objc
+    }
+
     module WKDeferringGestureRecognizer {
         header "../../UIProcess/Cocoa/WKDeferringGestureRecognizer.h"
         export *
@@ -469,6 +487,24 @@ module WebKit_Internal [system] {
         header "../../UIProcess/API/Cocoa/WKScrollGeometry.h"
         export *
         requires objc
+    }
+
+    module WKScrollView {
+        header "../../UIProcess/ios/WKScrollView.h"
+        export *
+        requires objc
+    }
+
+    module RemoteLayerTreeInteractionRegionShims {
+        requires objc
+        header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeInteractionRegionShims.h"
+        export *
+    }
+
+    module WKRemoteLayerTreeInteractionRegionState {
+        requires objc
+        header "../../UIProcess/RemoteLayerTree/ios/WKRemoteLayerTreeInteractionRegionState.h"
+        export *
     }
 
     module WKSeparatedImageView {
@@ -597,15 +633,99 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module RemoteLayerBackingStoreCollection {
+        requires cplusplus20,objc
+        header "../../Shared/RemoteLayerTree/RemoteLayerBackingStoreCollection.h"
+        export *
+    }
+
+    module RemoteAnimation {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteAnimation.h"
+        export *
+    }
+
+    module RemoteAnimationStack {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteAnimationStack.h"
+        export *
+    }
+
+    module RemoteAnimationTimeline {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteAnimationTimeline.h"
+        export *
+    }
+
+    module RemotePageDrawingAreaProxy {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemotePageDrawingAreaProxy.h"
+        export *
+    }
+
+    module PortalPresentationManagerProxy {
+        requires cplusplus20,objc
+        header "../../UIProcess/Model/PortalPresentationManagerProxy.h"
+        export *
+    }
+
+    module RemoteAnimationUtilities {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteAnimationUtilities.h"
+        export *
+    }
+
+    module RemoteMonotonicTimeline {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteMonotonicTimeline.h"
+        export *
+    }
+
+    module RemoteMonotonicTimelineRegistry {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteMonotonicTimelineRegistry.h"
+        export *
+    }
+
+    module RemoteProgressBasedTimeline {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteProgressBasedTimeline.h"
+        export *
+    }
+
+    module RemoteProgressBasedTimelineRegistry {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteProgressBasedTimelineRegistry.h"
+        export *
+    }
+
     module RemoteLayerTreeCommitBundle {
         requires cplusplus20,objc
         header "../../Shared/RemoteLayerTree/RemoteLayerTreeCommitBundle.h"
         export *
     }
 
+    module RemoteLayerTreeTextForSwift {
+        requires cplusplus20
+        header "../../Shared/RemoteLayerTree/RemoteLayerTreeTextForSwift.h"
+        export *
+    }
+
     module RemoteLayerTreeDrawingAreaProxy {
         requires cplusplus20,objc
         header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeDrawingAreaProxy.h"
+        export *
+    }
+
+    module WKAnimationDelegate {
+        requires cplusplus20,objc
+        header "../../Shared/RemoteLayerTree/WKAnimationDelegate.h"
+        export *
+    }
+
+    module WKRemoteLayerTreeDrawingAreaState {
+        requires objc
+        header "../../UIProcess/RemoteLayerTree/WKRemoteLayerTreeDrawingAreaState.h"
         export *
     }
 
@@ -627,9 +747,27 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module RemoteLayerTreeExceptionBarrier {
+        requires objc
+        header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeExceptionBarrier.h"
+        export *
+    }
+
+    module RemoteLayerTreeQuartzCoreShims {
+        requires objc
+        header "../../UIProcess/RemoteLayerTree/mac/RemoteLayerTreeQuartzCoreShims.h"
+        export *
+    }
+
     module RemoteLayerTreeHost {
         requires cplusplus20,objc
         header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeHost.h"
+        export *
+    }
+
+    module RemoteLayerTreeInteractionRegionLayers {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/RemoteLayerTreeInteractionRegionLayers.h"
         export *
     }
 
@@ -651,15 +789,75 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module RemoteLayerTreeViews {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/ios/RemoteLayerTreeViews.h"
+        export *
+    }
+
+    module WKVideoView {
+        requires cplusplus20,objc
+        header "../../UIProcess/ios/WKVideoView.h"
+        export *
+    }
+
     module RemoteLayerTreeTransaction {
         requires cplusplus20,objc
         header "../../Shared/RemoteLayerTree/RemoteLayerTreeTransaction.h"
         export *
     }
 
+    module PlatformCALayerRemote {
+        requires cplusplus20,objc
+        header "../../WebProcess/WebPage/RemoteLayerTree/PlatformCALayerRemote.h"
+        export *
+    }
+
+    module PlatformCALayerRemoteTiledBacking {
+        requires cplusplus20,objc
+        header "../../WebProcess/WebPage/RemoteLayerTree/PlatformCALayerRemoteTiledBacking.h"
+        export *
+    }
+
     module RemoteScrollingCoordinator {
         requires cplusplus20,objc
         header "../../WebProcess/WebPage/RemoteLayerTree/RemoteScrollingCoordinator.h"
+        export *
+    }
+
+    module WebPage {
+        requires cplusplus20,objc
+        header "../../WebProcess/WebPage/WebPage.h"
+        export *
+    }
+
+    module DrawingArea {
+        requires cplusplus20,objc
+        header "../../WebProcess/WebPage/DrawingArea.h"
+        export *
+    }
+
+    module RemoteLayerTreeDrawingArea {
+        requires cplusplus20,objc
+        header "../../WebProcess/WebPage/RemoteLayerTree/RemoteLayerTreeDrawingArea.h"
+        export *
+    }
+
+    module RemoteLayerTreeContext {
+        requires cplusplus20,objc
+        header "../../WebProcess/WebPage/RemoteLayerTree/RemoteLayerTreeContext.h"
+        export *
+    }
+
+    module GraphicsLayerCARemote {
+        requires cplusplus20,objc
+        header "../../WebProcess/WebPage/RemoteLayerTree/GraphicsLayerCARemote.h"
+        export *
+    }
+
+    module RemoteScrollbarsController {
+        requires cplusplus20,objc
+        header "../../WebProcess/WebPage/RemoteLayerTree/RemoteScrollbarsController.h"
         export *
     }
 
@@ -693,6 +891,12 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module RemoteScrollingTreeIOS {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/ios/RemoteScrollingTreeIOS.h"
+        export *
+    }
+
     module RemoteScrollingTreeMac {
         requires cplusplus20,objc
         header "../../UIProcess/RemoteLayerTree/mac/RemoteScrollingTreeMac.h"
@@ -720,6 +924,24 @@ module WebKit_Internal [system] {
     module ScrollingTreeFrameScrollingNodeRemoteIOS {
         requires cplusplus20,objc
         header "../../UIProcess/RemoteLayerTree/ios/ScrollingTreeFrameScrollingNodeRemoteIOS.h"
+        export *
+    }
+
+    module ScrollingTreeOverflowScrollingNodeIOS {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/ios/ScrollingTreeOverflowScrollingNodeIOS.h"
+        export *
+    }
+
+    module ScrollingTreePluginScrollingNodeIOS {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/ios/ScrollingTreePluginScrollingNodeIOS.h"
+        export *
+    }
+
+    module ScrollingTreeScrollingNodeDelegateIOS {
+        requires cplusplus20,objc
+        header "../../UIProcess/RemoteLayerTree/ios/ScrollingTreeScrollingNodeDelegateIOS.h"
         export *
     }
 

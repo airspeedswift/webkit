@@ -33,6 +33,7 @@
 
 namespace WebKit {
 
+class RemoteLayerTreeDrawingAreaProxyMac;
 class RemoteLayerTreeEventDispatcher;
 
 class SWIFT_PRIVATE_FILEID("WebKit/RemoteScrollingCoordinatorProxyMac.swift") RemoteScrollingCoordinatorProxyMac final : public RemoteScrollingCoordinatorProxy {
@@ -40,6 +41,8 @@ class SWIFT_PRIVATE_FILEID("WebKit/RemoteScrollingCoordinatorProxyMac.swift") Re
 public:
     explicit RemoteScrollingCoordinatorProxyMac(WebPageProxy&);
     ~RemoteScrollingCoordinatorProxyMac();
+
+    RefPtr<RemoteLayerTreeDrawingAreaProxyMac> drawingAreaMac() const;
 
 private:
     void invalidate() override;
@@ -64,6 +67,8 @@ private:
     void scrollingTreeNodeDidEndScrollSnapping(WebCore::ScrollingNodeID) override;
 
     void connectStateNodeLayers(WebCore::ScrollingStateTree&, const RemoteLayerTreeHost&) override;
+    // Swift cannot walk the state tree's node map: the override calls this for each of its nodes.
+    void connectLayersOfStateNode(WebCore::ScrollingStateNode&, const RemoteLayerTreeHost&);
 
     void displayDidRefresh(WebCore::PlatformDisplayID) override;
     void windowScreenWillChange() override;
@@ -88,6 +93,13 @@ private:
     SWIFT_UNSAFE void willCommitLayerAndScrollingTrees() override;
     SWIFT_UNSAFE void didCommitLayerAndScrollingTrees() override;
 #endif
+
+    // FIXME: Call the event dispatcher from Swift once a member implementation no longer retains self and its parameters across its C++ calls (rdar://191135319).
+    void displayDidRefreshInEventDispatcher(WebCore::PlatformDisplayID);
+    void flushMainThreadTransactionIfNeededInEventDispatcher();
+    void renderingUpdateCompleteInEventDispatcher();
+
+    using RemoteScrollingCoordinatorProxy::sendUIStateChangedIfNecessary;
 
     const Ref<RemoteLayerTreeEventDispatcher> m_eventDispatcher;
 };

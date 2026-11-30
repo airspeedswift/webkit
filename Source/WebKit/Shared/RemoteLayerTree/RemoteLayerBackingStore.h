@@ -68,7 +68,7 @@ enum class BackingStoreNeedsDisplayReason : uint8_t {
     HasDirtyRegion,
 };
 
-class __attribute__((swift_attr("~Sendable"))) RemoteLayerBackingStore final : public CanMakeWeakPtr<RemoteLayerBackingStore>, public CanMakeCheckedPtr<RemoteLayerBackingStore>, public ImageBufferSetClient {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerBackingStore.swift") __attribute__((swift_attr("~Sendable"))) RemoteLayerBackingStore final : public CanMakeWeakPtr<RemoteLayerBackingStore>, public CanMakeCheckedPtr<RemoteLayerBackingStore>, public ImageBufferSetClient {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerBackingStore);
     WTF_MAKE_NONCOPYABLE(RemoteLayerBackingStore);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerBackingStore);
@@ -166,6 +166,8 @@ public:
     std::optional<ImageBufferSetIdentifier> bufferSetIdentifier() const;
 
     void dump(WTF::TextStream&) const;
+    String dumpText(int indent) const; // RemoteLayerBackingStore.swift
+    static String needsDisplayReasonText(BackingStoreNeedsDisplayReason); // RemoteLayerBackingStore.swift
 
     void purgeFrontBufferForTesting();
     void purgeBackBufferForTesting();
@@ -173,6 +175,10 @@ public:
 
 private:
     NODELETE RemoteLayerBackingStoreCollection* backingStoreCollection() const LIFETIME_BOUND;
+    void appendFrontBufferFlusher(); // For Swift: createFlusher()'s unique_ptr does not import.
+    // For Swift: backingStoreCollection() is LIFETIME_BOUND, which Swift imports as unsafe. The collection is
+    // SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT, so Swift retains what this returns for as long as it uses it.
+    RemoteLayerBackingStoreCollection* backingStoreCollectionForSwift() const;
 
     void drawInContext(WebCore::GraphicsContext&);
 
@@ -208,6 +214,8 @@ private:
     bool m_cleared { true };
 } SWIFT_SHARED_REFERENCE(.incrementCheckedPtrCount, .decrementCheckedPtrCount) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
+using OptionalBufferAndBackendInfo = std::optional<BufferAndBackendInfo>;
+
 // The subset of RemoteLayerBackingStore that gets serialized into the UI
 // process, and gets applied to the CALayer.
 class RemoteLayerBackingStoreProperties {
@@ -234,6 +242,8 @@ public:
     static LayerContentsBufferInfo layerContentsBufferFromBackendHandle(ImageBufferBackendHandle&&, bool isDelegatedDisplay);
 
     void dump(WTF::TextStream&) const;
+    // Swift implements a member of this value type only as @unsafe, so its dump takes the fields it prints.
+    static String describe(OptionalBufferAndBackendInfo frontBufferInfo, OptionalBufferAndBackendInfo backBufferInfo, OptionalBufferAndBackendInfo secondaryBackBufferInfo, bool hasBufferHandle, float maxRequestedEDRHeadroom, int indent); // RemoteLayerBackingStore.swift
 
     std::optional<ImageBufferSetIdentifier> bufferSetIdentifier() { return m_bufferSet; }
     void setBackendHandle(BufferSetBackendHandle&);

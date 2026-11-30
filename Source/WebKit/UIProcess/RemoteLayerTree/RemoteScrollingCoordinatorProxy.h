@@ -34,6 +34,7 @@
 #include <WebCore/PlatformLayer.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <WebCore/ScrollSnapOffsetsInfo.h>
+#include <WebCore/ScrollingStateNode.h>
 #include <WebCore/WheelEventTestMonitor.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/RefCounted.h>
@@ -45,11 +46,13 @@
 #include "RemoteMonotonicTimeline.h"
 #endif
 
+OBJC_CLASS CALayer;
 OBJC_CLASS UIScrollView;
 
 namespace WebCore {
 class FloatPoint;
 class PlatformWheelEvent;
+class ScrollingStateScrollingNode;
 }
 
 namespace WebKit {
@@ -62,12 +65,14 @@ class RemoteScrollingTree;
 class WebPageProxy;
 class WebWheelEvent;
 
+using ScrollingStateNodeVector = Vector<Ref<WebCore::ScrollingStateNode>>;
+
 #if ENABLE(THREADED_ANIMATIONS)
 class RemoteAnimationStack;
 class RemoteAnimationTimeline;
 #endif
 
-class RemoteScrollingCoordinatorProxy : public RefCounted<RemoteScrollingCoordinatorProxy>, public CanMakeWeakPtr<RemoteScrollingCoordinatorProxy> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteScrollingCoordinatorProxy.swift") RemoteScrollingCoordinatorProxy : public RefCounted<RemoteScrollingCoordinatorProxy>, public CanMakeWeakPtr<RemoteScrollingCoordinatorProxy> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteScrollingCoordinatorProxy);
     WTF_MAKE_NONCOPYABLE(RemoteScrollingCoordinatorProxy);
 public:
@@ -157,6 +162,16 @@ public:
 
     virtual void scrollingTreeNodeDidBeginScrollSnapping(WebCore::ScrollingNodeID) { }
     virtual void scrollingTreeNodeDidEndScrollSnapping(WebCore::ScrollingNodeID) { }
+
+    // The subclasses' Swift changes the UI state through these: Swift cannot reach a base class's data member.
+    void addNodeWithActiveUserScroll(WebCore::ScrollingNodeID);
+    void removeNodeWithActiveUserScroll(WebCore::ScrollingNodeID);
+    void clearNodesWithActiveUserScroll();
+    void addNodeWithActiveScrollSnap(WebCore::ScrollingNodeID);
+    void removeNodeWithActiveScrollSnap(WebCore::ScrollingNodeID);
+    void addNodeWithActiveRubberband(WebCore::ScrollingNodeID);
+    void removeNodeWithActiveRubberband(WebCore::ScrollingNodeID);
+    bool isInvalidated() const { return m_isInvalidated; }
     
     SWIFT_UNSAFE virtual void willCommitLayerAndScrollingTrees() { }
     SWIFT_UNSAFE virtual void didCommitLayerAndScrollingTrees() { }
@@ -233,6 +248,24 @@ public:
 
     void establishLayerTreeScrollingRelations(IPC::Connection&);
 
+    // FIXME: Read the layer ID in Swift when it imports the nodes' reference-returning layer getters.
+    // The property is a layer property of the node's type.
+    static std::optional<WebCore::PlatformLayerIdentifier> layerIDOfStateNode(const WebCore::ScrollingStateNode&, WebCore::ScrollingStateNodeProperty);
+    // Swift cannot read the update's Variant.
+    static bool isPositionUpdateForSwift(const WebCore::ScrollUpdate&);
+    // FIXME: Call the scrolling tree from Swift once a member implementation no longer retains self and its parameters across its C++ calls (rdar://191135319).
+    Vector<WebCore::ScrollUpdate> takePendingScrollUpdatesFromScrollingTree() { return m_scrollingTree->takePendingScrollUpdates(); }
+    std::optional<WebCore::FrameIdentifier> frameIDInScrollingTree(WebCore::ScrollingNodeID nodeID) { return m_scrollingTree->frameIDForScrollingNodeID(nodeID); }
+    ScrollingTreePositionedNodeVector activePositionedNodesInScrollingTree();
+    ScrollingTreeOverflowScrollProxyNodeVector activeOverflowScrollProxyNodesInScrollingTree();
+    RefPtr<WebCore::ScrollingTreeOverflowScrollingNode> overflowScrollingNodeInScrollingTree(std::optional<WebCore::ScrollingNodeID>);
+    // Adds a frame scroll to the page's scrolling performance data, if it keeps any. False, after an assertion, when
+    // the update's layout viewport is an override rect rather than the origin a frame scroll always sends.
+    bool recordScrollForPerformanceData(const WebCore::ScrollUpdate&);
+#if !LOG_DISABLED
+    static String descriptionForSwift(const WebCore::ScrollUpdate&);
+#endif
+
 protected:
     explicit RemoteScrollingCoordinatorProxy(WebPageProxy&);
 
@@ -246,6 +279,15 @@ protected:
 
 private:
     void respondToScrollRequestsInDiscardedCommit(const WebCore::ScrollingStateTree&, WebCore::FrameIdentifier);
+    // A copy, for Swift: the state tree's node map does not import.
+    static ScrollingStateNodeVector stateNodesForSwift(const WebCore::ScrollingStateTree&);
+    // A copy, for Swift: the node's requested scroll data is a lifetime-bound reference.
+    static WebCore::ScrollRequestData requestedScrollDataForSwift(const WebCore::ScrollingStateScrollingNode&);
+    // Swift cannot construct ScrollUpdate's Variant member.
+    static WebCore::ScrollUpdate discardedScrollRequestResponse(WebCore::ScrollingNodeID nodeID, WebCore::ScrollRequestType requestType, WebCore::ShouldFireScrollEnd shouldFireScrollEnd, Markable<WebCore::ScrollRequestIdentifier> requestIdentifier)
+    {
+        return { .nodeID = nodeID, .shouldFireScrollEnd = shouldFireScrollEnd, .data = WebCore::ScrollRequestResponseData { .requestType = requestType, .responseIdentifier = requestIdentifier, .wasDiscarded = true } };
+    }
 
     WeakRef<WebPageProxy> m_webPageProxy;
     const Ref<RemoteScrollingTree> m_scrollingTree;
@@ -257,6 +299,8 @@ protected:
     bool m_waitingForDidScrollReply { false };
     bool m_isInvalidated { false };
     HashSet<WebCore::PlatformLayerIdentifier> m_layersWithScrollingRelations;
+    // Swift imports only HashSet's initializer list add().
+    void addLayerWithScrollingRelations(WebCore::PlatformLayerIdentifier layerID) { m_layersWithScrollingRelations.add(layerID); }
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 } // namespace WebKit

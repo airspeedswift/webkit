@@ -43,54 +43,13 @@ PlatformCALayerRemoteTiledBacking::PlatformCALayerRemoteTiledBacking(LayerType l
 
 PlatformCALayerRemoteTiledBacking::~PlatformCALayerRemoteTiledBacking() = default;
 
-void PlatformCALayerRemoteTiledBacking::setNeedsDisplayInRect(const FloatRect& dirtyRect)
-{
-    m_tileController->setNeedsDisplayInRect(enclosingIntRect(dirtyRect));
-}
-
-void PlatformCALayerRemoteTiledBacking::setNeedsDisplay()
-{
-    m_tileController->setNeedsDisplay();
-}
-
 const WebCore::PlatformCALayerList* PlatformCALayerRemoteTiledBacking::customSublayers() const
 {
     m_customSublayers = m_tileController->containerLayers();
     return &m_customSublayers;
 }
 
-void PlatformCALayerRemoteTiledBacking::setBounds(const WebCore::FloatRect& bounds)
-{
-    PlatformCALayerRemote::setBounds(bounds);
-    m_tileController->tileCacheLayerBoundsChanged();
-}
-
-bool PlatformCALayerRemoteTiledBacking::isOpaque() const
-{
-    return m_tileController->tilesAreOpaque();
-}
-
-void PlatformCALayerRemoteTiledBacking::setOpaque(bool opaque)
-{
-    m_tileController->setTilesOpaque(opaque);
-}
-
-bool PlatformCALayerRemoteTiledBacking::acceleratesDrawing() const
-{
-    return m_tileController->acceleratesDrawing();
-}
-
-void PlatformCALayerRemoteTiledBacking::setAcceleratesDrawing(bool acceleratesDrawing)
-{
-    m_tileController->setAcceleratesDrawing(acceleratesDrawing);
-}
-
 #if HAVE(SUPPORT_HDR_DISPLAY)
-bool PlatformCALayerRemoteTiledBacking::setNeedsDisplayIfEDRHeadroomExceeds(float headroom)
-{
-    return m_tileController->setNeedsDisplayIfEDRHeadroomExceeds(headroom);
-}
-
 void PlatformCALayerRemoteTiledBacking::setTonemappingEnabled(bool enabled)
 {
     PlatformCALayerRemote::setTonemappingEnabled(enabled);
@@ -99,35 +58,10 @@ void PlatformCALayerRemoteTiledBacking::setTonemappingEnabled(bool enabled)
 #endif
 
 
-ContentsFormat PlatformCALayerRemoteTiledBacking::contentsFormat() const
-{
-    return m_tileController->contentsFormat();
-}
-
-void PlatformCALayerRemoteTiledBacking::setContentsFormat(ContentsFormat contentsFormat)
-{
-    m_tileController->setContentsFormat(contentsFormat);
-}
-
-float PlatformCALayerRemoteTiledBacking::contentsScale() const
-{
-    return m_tileController->contentsScale();
-}
-
 void PlatformCALayerRemoteTiledBacking::setContentsScale(float scale)
 {
     PlatformCALayerRemote::setContentsScale(scale);
     m_tileController->setContentsScale(scale);
-}
-
-void PlatformCALayerRemoteTiledBacking::setBorderWidth(float borderWidth)
-{
-    m_tileController->setTileDebugBorderWidth(borderWidth / 2);
-}
-
-void PlatformCALayerRemoteTiledBacking::setBorderColor(const WebCore::Color& color)
-{
-    m_tileController->setTileDebugBorderColor(color);
 }
 
 } // namespace WebKit

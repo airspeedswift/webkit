@@ -1599,7 +1599,9 @@ extension IPCCoding.CxxDecoded {
 }
 
 extension IPCTypes {
-    /// WebCore::Path, which C++ decodes as it does, as a Vector of its segments, so that Swift accepts exactly what C++ does,
+    /// WebCore::Path, decoded as C++ decodes it.
+    ///
+    /// C++ decodes it as a Vector of its segments, and so does Swift, so that Swift accepts exactly what C++ does,
     /// into the CGPath that Path makes of more than one segment and what the CG renderer asks of the path besides
     /// (IPC.decodeCGRendererPath()). It is encoded as C++ encodes a Path: of its segment, or of its CGPath's elements. Only this
     /// type reaches the CGPath, to encode it; the renderer draws it as a CGRendererPlatformPath.

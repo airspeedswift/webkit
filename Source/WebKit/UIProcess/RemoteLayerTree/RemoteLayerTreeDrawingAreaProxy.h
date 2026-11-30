@@ -34,9 +34,10 @@
 #include <WebCore/IntPoint.h>
 #include <WebCore/IntSize.h>
 #include <WebCore/PageIdentifier.h>
-#include <wtf/Deque.h>
 #include <wtf/RefCounted.h>
 #include <wtf/WeakHashMap.h>
+
+OBJC_CLASS WKRemoteLayerTreeDrawingAreaState;
 
 namespace WebKit {
 
@@ -44,6 +45,7 @@ class RemoteLayerTreeTransaction;
 class RemotePageDrawingAreaProxy;
 class RemoteScrollingCoordinatorProxy;
 class RemoteScrollingCoordinatorTransaction;
+struct EditorState;
 struct MainFrameData;
 struct PageData;
 struct RemoteLayerTreeCommitBundle;
@@ -51,60 +53,28 @@ struct RemoteLayerTreeCommitBundle;
 #if ENABLE(THREADED_ANIMATIONS)
 class RemoteAnimationStack;
 class RemoteAnimationTimeline;
+// Swift spells a RefPtr<const T> result through a name.
+using RemoteAnimationStackConstPtr = RefPtr<const RemoteAnimationStack>;
 #endif
 
-enum class PendingCommitMessage {
+// What takeCommitAndApplyPageState() found: a commit to drop, or one to carry on with, and whether its display refresh had been delayed.
+enum class CommitLayerTreeDisposition : uint8_t {
+    Dropped,
+    NotDelayed,
+    Delayed,
+};
+
+enum class PendingCommitMessage : uint8_t {
     NotifyPendingCommitLayerTree,
     NotifyFlushingLayerTree,
     CommitLayerTree,
 };
 
-enum class CommitDelayState {
-    Pending,
-    Delayed,
-    IntentionallyDeferred,
-};
-
-struct PendingCommit {
-    TransactionID transactionID;
-    PendingCommitMessage pendingMessage;
-    CommitDelayState delayState;
-};
-
-struct ProcessState {
-    WTF_MAKE_NONCOPYABLE(ProcessState);
-    ProcessState(WebProcessProxy&, std::optional<WebCore::PageIdentifier> = std::nullopt);
-    ProcessState(WTF::HashTableDeletedValueType)
-        : nextLayerTreeTransactionID(WTF::HashTableDeletedValue)
-    {
-    }
-    ProcessState(TransactionID transactionID)
-        : nextLayerTreeTransactionID(transactionID)
-    {
-    }
-    ProcessState(ProcessState&&) = default;
-    ProcessState& operator=(ProcessState&&) = default;
-
-    bool canSendDisplayDidRefresh(RemoteLayerTreeDrawingAreaProxy&);
-
-    std::optional<WebCore::PageIdentifier> webPageID;
-    Vector<PendingCommit, 2> pendingCommits;
-    TransactionID nextLayerTreeTransactionID;
-    std::optional<TransactionID> committedLayerTreeTransactionID;
-    uint32_t delayedCommits { 0 };
-};
+using ProcessIdentifierVector = Vector<WebCore::ProcessIdentifier>;
+using WebProcessProxyVector = Vector<Ref<WebProcessProxy>>;
+using OptionalMainFrameData = std::optional<MainFrameData>;
 
 } // namespace WebKit
-
-namespace WTF {
-
-template<> struct HashTraits<WebKit::ProcessState> : SimpleClassHashTraits<WebKit::ProcessState> {
-    static constexpr bool emptyValueIsZero = HashTraits<WebKit::TransactionID>::emptyValueIsZero;
-    static WebKit::ProcessState emptyValue() { return { HashTraits<WebKit::TransactionID>::emptyValue() }; }
-    static bool isEmptyValue(const WebKit::ProcessState& value) { return HashTraits<WebKit::TransactionID>::isEmptyValue(value.nextLayerTreeTransactionID); }
-};
-
-} // namespace WTF
 
 namespace WebKit {
 
@@ -135,6 +105,13 @@ public:
 
     virtual Ref<RemoteScrollingCoordinatorProxy> createScrollingCoordinatorProxy() const = 0;
 
+    // Swift can override only a member its direct base declares; RemoteLayerTreeDrawingAreaProxyMac overrides these.
+    void colorSpaceDidChange() override { DrawingAreaProxy::colorSpaceDidChange(); }
+#if PLATFORM(MAC)
+    void didChangeViewExposedRect() override { DrawingAreaProxy::didChangeViewExposedRect(); }
+#endif
+    WTF::MachSendRight createFence() override;
+
     void acceleratedAnimationDidStart(WebCore::PlatformLayerIdentifier, const String& key, MonotonicTime startTime);
     void acceleratedAnimationDidEnd(WebCore::PlatformLayerIdentifier, const String& key);
 
@@ -160,11 +137,9 @@ public:
     void viewWillEndLiveResize() final;
 
 #if ENABLE(THREADED_ANIMATIONS)
-    void animationsWereAddedToNode(RemoteLayerTreeNode&);
-    void animationsWereRemovedFromNode(RemoteLayerTreeNode&);
     void updateTimelinesRegistration(WebCore::ProcessIdentifier, const WebCore::AcceleratedTimelinesUpdate&, MonotonicTime);
     RefPtr<const RemoteAnimationTimeline> timeline(const TimelineID&) const;
-    RefPtr<const RemoteAnimationStack> animationStackForNodeWithIDForTesting(WebCore::PlatformLayerIdentifier) const;
+    RemoteAnimationStackConstPtr animationStackForNodeWithIDForTesting(WebCore::PlatformLayerIdentifier) const;
 #endif
 
     // For testing.
@@ -174,18 +149,25 @@ public:
     WebCore::TrackingType eventTrackingTypeForPoint(WebCore::EventTrackingRegions::EventType, WebCore::IntPoint);
 #endif
 
-    void drawSlowFrameIndicator(WebCore::GraphicsContext&);
+    void drawSlowFrameIndicator(CGContextRef);
 
     bool allowMultipleCommitLayerTreePending();
 
     // Testing: the main frame's process, then the remote pages' processes by identifier.
-    Vector<Ref<WebProcessProxy>> processesForTesting();
+    WebProcessProxyVector processesForTesting();
     std::optional<TransactionID> committedLayerTreeTransactionIDForTesting(IPC::Connection&);
     // Commits `bundle` as the web process would have sent it. With `primePendingCommit` the process's pending commit is
     // replaced by one awaiting this bundle's transaction, as notifyPendingCommitLayerTree and notifyFlushingLayerTree
     // would have left it; without, the state is left as it is and commitLayerTree's checks decide.
     void commitLayerTreeForTesting(IPC::Connection&, RemoteLayerTreeCommitBundle&&, RemoteLayerTreeFullState&&, HashMap<ImageBufferSetIdentifier, std::unique_ptr<BufferSetBackendHandle>>&&, bool primePendingCommit);
     String commitStateForTestingAsText();
+
+#if PLATFORM(MAC)
+    // WebPageProxy returns the banner layers autoreleased; these return them retained, so that the Swift
+    // that reads them on every commit does not add them to the autorelease pool.
+    RetainPtr<CALayer> headerBannerLayer() const;
+    RetainPtr<CALayer> footerBannerLayer() const;
+#endif
 
 protected:
     RemoteLayerTreeDrawingAreaProxy(WebPageProxy&, WebProcessProxy&);
@@ -194,16 +176,14 @@ protected:
 
     bool shouldCoalesceVisualEditorStateUpdates() const override { return true; }
 
-    ProcessState& processStateForConnection(IPC::Connection&);
-    NODELETE const ProcessState& processStateForIdentifier(WebCore::ProcessIdentifier) const;
     IPC::Connection* connectionForIdentifier(WebCore::ProcessIdentifier);
-    void forEachProcessState(NOESCAPE const Function<void(ProcessState&, WebProcessProxy&)>&);
+    void forEachProcess(NOESCAPE const Function<void(WebProcessProxy&)>&);
 
     std::unique_ptr<RemoteLayerTreeHost> m_remoteLayerTreeHost;
     bool m_needsDisplayRefreshCallbacksForDrawing { false };
 private:
 
-    void remotePageProcessDidTerminate(WebCore::ProcessIdentifier) final;
+    SWIFT_MAIN_ACTOR void remotePageProcessDidTerminate(WebCore::ProcessIdentifier) final;
     void sizeDidChange() final;
     void deviceScaleFactorDidChange(CompletionHandler<void()>&&) final;
     void minimumSizeForAutoLayoutDidChange() final;
@@ -218,7 +198,7 @@ private:
 
     float indicatorScale(WebCore::IntSize contentsSize) const;
     void updateDebugIndicator() final;
-    void updateDebugIndicator(WebCore::IntSize contentsSize, bool rootLayerChanged, float scale, const WebCore::IntPoint& scrollPosition);
+    void updateDebugIndicator(WebCore::IntSize contentsSize, bool rootLayerChanged, float scale, WebCore::IntPoint scrollPosition);
     void initializeDebugIndicator();
 
     void initializeSlowFrameIndicator();
@@ -226,7 +206,7 @@ private:
 
     void waitForDidUpdateActivityState(ActivityStateChangeID) final;
     void hideContentUntilPendingUpdate() final;
-    void hideContentUntilAnyUpdate() final;
+    SWIFT_MAIN_ACTOR void hideContentUntilAnyUpdate() final;
     bool hasVisibleContent() const final;
 
     WebCore::FloatPoint indicatorLocation() const;
@@ -250,10 +230,27 @@ private:
 
     void notifyPendingCommitLayerTree(IPC::Connection&, std::optional<TransactionID>, WebCore::PageIdentifier);
     void notifyFlushingLayerTree(IPC::Connection&, TransactionID, WebCore::PageIdentifier);
-    bool isFromPreviousWebPage(const ProcessState&, WebCore::PageIdentifier, ASCIILiteral messageName) const;
     void commitLayerTree(IPC::Connection&, const RemoteLayerTreeCommitBundle&, RemoteLayerTreeFullState&&, HashMap<ImageBufferSetIdentifier, std::unique_ptr<BufferSetBackendHandle>>&&);
-    void commitLayerTreeTransaction(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>&, const PageData&, const TransactionID&);
+    // The parts of commitLayerTree that Swift implements, which take the page it holds.
+    SWIFT_MAIN_ACTOR void commitLayerTreeTransaction(WebPageProxy&, IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, OptionalMainFrameData, PageData, TransactionID);
+    CommitLayerTreeDisposition takeCommitAndApplyPageState(WebPageProxy*, IPC::Connection&, TransactionID, std::optional<EditorState>, OptionalMainFrameData, PageData);
+    void replyToCommitLayerTreeCallbacks(WebPageProxy&, IPC::Connection&, PageData);
+    void finishCommitLayerTree(WebPageProxy&, IPC::Connection&, bool completedCommitWasDelayed, MonotonicTime startTime);
+    // Swift cannot call the reply handler's CompletionHandler, nor use the signpost macro.
+    static void replyToTransactionCallback(IPC::Connection&, IPC::AsyncReplyID);
+    void emitSlowFrameSignpost();
+#if HAVE(NSREFRESHCONTROLLER)
+    void updateTopScrollStretch(RemoteScrollingCoordinatorProxy&);
+    // Swift cannot call the page client, whose header it does not import.
+    static void topScrollStretchDidChange(WebPageProxy&, float);
+#endif
+#if ENABLE(OVERLAY_REGIONS_IN_EVENT_REGION)
+    // FIXME: Remove when Swift imports RemoteLayerTreeTransaction's lifetime-bound changedLayerProperties() and destroyedLayers().
+    void updateOverlayRegions(RemoteScrollingCoordinatorProxy&, const RemoteLayerTreeTransaction&);
+#endif
     virtual void didCommitLayerTree(IPC::Connection&, const RemoteLayerTreeTransaction&, const RemoteScrollingCoordinatorTransaction&, const std::optional<MainFrameData>&, const TransactionID&) { }
+    void configureDebugIndicatorLayers();
+    void configureSlowFrameIndicatorLayer();
 
     void asyncSetLayerContents(IPC::Connection&, WebCore::PlatformLayerIdentifier, RemoteLayerBackingStoreProperties&&);
 
@@ -262,11 +259,35 @@ private:
     bool m_isWaitingForDidUpdateGeometry { false };
 
     void didRefreshDisplay(IPC::Connection*);
-    IPC::Error didRefreshDisplay(ProcessState&, IPC::Connection&);
     bool maybePauseDisplayRefreshCallbacks();
 
-    ProcessState m_webPageProxyProcessState;
-    HashMap<WebCore::ProcessIdentifier, ProcessState> m_remotePageProcessState;
+    // Parts of the message handlers that use the commit state, which Swift holds.
+    bool validateCommitLayerTree(IPC::Connection&, WebCore::PageIdentifier, TransactionID, bool hasMainFrameData);
+    // FIXME: Find the commit state from the connection in Swift once a member implementation no longer retains self and its parameters across its C++ calls (rdar://191135319).
+    // 0 is the page's own process.
+    uint64_t remotePageProcessIdentifier(const IPC::Connection&) const;
+    void primePendingCommitForTesting(uint64_t remotePageProcessIdentifier, TransactionID);
+    OptionalTransactionID committedLayerTreeTransactionIDOfProcessForTesting(uint64_t remotePageProcessIdentifier);
+    ProcessIdentifierVector remotePageProcessIdentifiers() const;
+    void addRemotePageProcessState(WebCore::ProcessIdentifier, WebCore::PageIdentifier);
+    void removeRemotePageProcessState(WebCore::ProcessIdentifier);
+
+    // Swift cannot name the message types of Connection's send and wait templates.
+    IPC::Error sendDisplayDidRefresh(IPC::Connection&);
+    // FIXME: Send from Swift once a member implementation no longer retains self and its parameters across its C++ calls (rdar://191135319).
+    IPC::Error sendDisplayDidRefreshToProcess(WebProcessProxy&);
+    IPC::Error waitForPendingCommitMessage(IPC::Connection&, PendingCommitMessage, Seconds timeout);
+    // Swift would count a reference to the web process to ask it.
+    bool isWebProcessConnection(const IPC::Connection&) const;
+
+    // Out of line, so that the Objective-C return is not inlined into Swift's callers.
+    WKRemoteLayerTreeDrawingAreaState *state() const RETURNS_NONNULL;
+    // Swift does not see through unique_ptr.
+    RemoteLayerTreeHost* remoteLayerTreeHostIfExists() const { return m_remoteLayerTreeHost.get(); }
+    RemoteLayerTreeHost* debugIndicatorLayerTreeHost() const { return m_debugIndicatorLayerTreeHost.get(); }
+    // Swift does not see the members of Identified.
+    DrawingAreaIdentifier drawingAreaIdentifier() const { return identifier(); }
+    const RetainPtr<WKRemoteLayerTreeDrawingAreaState> m_state;
 
     WebCore::IntSize m_lastSentSize;
     WebCore::IntSize m_lastSentMinimumSizeForAutoLayout;
@@ -277,7 +298,6 @@ private:
     const RetainPtr<CALayer> m_exposedRectIndicatorLayer;
 
     const RetainPtr<CALayer> m_slowFrameIndicatorLayer;
-    Deque<Seconds> m_frameDurations;
 
     Markable<IPC::AsyncReplyID> m_replyForUnhidingContent;
     bool m_hasDetachedRootLayer { false };
@@ -286,10 +306,6 @@ private:
 
     unsigned m_countOfTransactionsWithNonEmptyLayerChanges { 0 };
 } SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
-
-TextStream& operator<<(TextStream&, const CommitDelayState&);
-TextStream& operator<<(TextStream&, const PendingCommitMessage&);
-TextStream& operator<<(TextStream&, const PendingCommit&);
 
 } // namespace WebKit
 

@@ -29,10 +29,6 @@
 #if PLATFORM(IOS_FAMILY) && ENABLE(UI_SIDE_COMPOSITING)
 
 #include "RemoteScrollingCoordinatorProxy.h"
-#include "ScrollingTreeFrameScrollingNodeRemoteIOS.h"
-#include "ScrollingTreeOverflowScrollingNodeIOS.h"
-#include "ScrollingTreePluginScrollingNodeIOS.h"
-#include <WebCore/ScrollingTreeFixedNodeCocoa.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -52,56 +48,6 @@ RemoteScrollingTreeIOS::RemoteScrollingTreeIOS(RemoteScrollingCoordinatorProxy& 
 }
 
 RemoteScrollingTreeIOS::~RemoteScrollingTreeIOS() = default;
-
-void RemoteScrollingTreeIOS::scrollingTreeNodeDidScroll(ScrollingTreeScrollingNode& node, ScrollingLayerPositionAction scrollingLayerPositionAction)
-{
-    ASSERT_WITH_SECURITY_IMPLICATION(isMainRunLoop());
-
-#if ENABLE(THREADED_ANIMATIONS)
-    updateProgressBasedTimelinesForNode(node);
-    if (RefPtr scrollingCoordinatorProxy = m_scrollingCoordinatorProxy)
-        scrollingCoordinatorProxy->progressBasedTimelinesWereUpdatedForNode(node);
-#endif
-
-    // Scroll updates for the main frame on iOS are sent via WebPageProxy::updateVisibleContentRects()
-    if (node.isRootNode()) {
-        ScrollingTree::scrollingTreeNodeDidScroll(node, scrollingLayerPositionAction);
-        return;
-    }
-
-    RemoteScrollingTree::scrollingTreeNodeDidScroll(node, scrollingLayerPositionAction);
-}
-
-void RemoteScrollingTreeIOS::scrollingTreeNodeWillStartPanGesture(ScrollingNodeID nodeID)
-{
-    if (m_scrollingCoordinatorProxy)
-        protect(m_scrollingCoordinatorProxy)->scrollingTreeNodeWillStartPanGesture(nodeID);
-}
-
-Ref<ScrollingTreeNode> RemoteScrollingTreeIOS::createScrollingTreeNode(ScrollingNodeType nodeType, ScrollingNodeID nodeID)
-{
-    switch (nodeType) {
-    case ScrollingNodeType::MainFrame:
-    case ScrollingNodeType::Subframe:
-        return ScrollingTreeFrameScrollingNodeRemoteIOS::create(*this, nodeType, nodeID);
-
-    case ScrollingNodeType::Overflow:
-        return ScrollingTreeOverflowScrollingNodeIOS::create(*this, nodeID);
-
-    case ScrollingNodeType::PluginScrolling:
-        return ScrollingTreePluginScrollingNodeIOS::create(*this, nodeID);
-
-    case ScrollingNodeType::FrameHosting:
-    case ScrollingNodeType::PluginHosting:
-    case ScrollingNodeType::OverflowProxy:
-    case ScrollingNodeType::Fixed:
-    case ScrollingNodeType::Sticky:
-    case ScrollingNodeType::Positioned:
-        return RemoteScrollingTree::createScrollingTreeNode(nodeType, nodeID);
-    }
-    ASSERT_NOT_REACHED();
-    return ScrollingTreeFixedNodeCocoa::create(*this, nodeID);
-}
 
 } // namespace WebKit
 

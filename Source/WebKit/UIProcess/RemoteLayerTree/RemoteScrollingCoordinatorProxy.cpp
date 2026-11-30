@@ -38,14 +38,14 @@
 #include "WebEventConversion.h"
 #include "WebPageProxy.h"
 #include "WebProcessProxy.h"
-#include <WebCore/PerformanceLoggingClient.h>
+#include <WebCore/ScrollingStateFrameScrollingNode.h>
 #include <WebCore/ScrollingStateScrollingNode.h>
+#include <WebCore/ScrollingStateStickyNode.h>
 #include <WebCore/ScrollingStateTree.h>
 #include <WebCore/ScrollingTreeFrameScrollingNode.h>
 #include <WebCore/ScrollingTreeOverflowScrollProxyNode.h>
 #include <WebCore/ScrollingTreeOverflowScrollingNode.h>
 #include <WebCore/ScrollingTreePositionedNode.h>
-#include <wtf/Borrow.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -78,20 +78,6 @@ void RemoteScrollingCoordinatorProxy::invalidate()
 WebPageProxy& RemoteScrollingCoordinatorProxy::webPageProxy() const
 {
     return m_webPageProxy.get();
-}
-
-std::optional<ScrollingNodeID> RemoteScrollingCoordinatorProxy::rootScrollingNodeID() const
-{
-    // FIXME: Locking.
-    // The scrolling thread replaces the root in commitTreeState(), so read it once. Calling
-    // rootNode() twice can see a node on the first read and nothing on the second. Taking
-    // the tree lock here isn't an option, since scrollingTreeNodeRequestsScroll() calls
-    // this with it already held.
-    RefPtr rootNode = m_scrollingTree->rootNode();
-    if (!rootNode)
-        return std::nullopt;
-
-    return rootNode->scrollingNodeID();
 }
 
 const RemoteLayerTreeHost* RemoteScrollingCoordinatorProxy::layerTreeHost() const
@@ -140,126 +126,14 @@ ScrollRequestData RemoteScrollingCoordinatorProxy::commitScrollingTreeState(IPC:
     return std::exchange(m_scrollRequestData, { });
 }
 
-void RemoteScrollingCoordinatorProxy::respondToScrollRequestsInDiscardedCommit(const ScrollingStateTree& stateTree, FrameIdentifier frameID)
+ScrollingStateNodeVector RemoteScrollingCoordinatorProxy::stateNodesForSwift(const ScrollingStateTree& stateTree)
 {
-    Ref webPageProxy = m_webPageProxy;
-    for (auto& node : stateTree.nodeMap().values()) {
-        RefPtr scrollingNode = dynamicDowncast<ScrollingStateScrollingNode>(node);
-        if (!scrollingNode || !scrollingNode->hasChangedProperty(ScrollingStateNode::Property::RequestedScrollPosition))
-            continue;
-
-        for (auto& request : scrollingNode->requestedScrollData()) {
-            if (!request.identifier)
-                continue;
-
-            bool firesScrollEnd = request.requestType != ScrollRequestType::CancelAnimatedScroll && !isAnimatedUpdate(request.requestType);
-            webPageProxy->sendScrollUpdateForNode(frameID, ScrollUpdate {
-                .nodeID = scrollingNode->scrollingNodeID(),
-                .shouldFireScrollEnd = firesScrollEnd ? ShouldFireScrollEnd::Yes : ShouldFireScrollEnd::No,
-                .data = ScrollRequestResponseData {
-                    .requestType = request.requestType,
-                    .responseIdentifier = request.identifier,
-                    .wasDiscarded = true,
-                },
-            }, false);
-        }
-    }
+    return copyToVector(stateTree.nodeMap().values());
 }
 
-void RemoteScrollingCoordinatorProxy::establishLayerTreeScrollingRelations(IPC::Connection& connection)
+ScrollRequestData RemoteScrollingCoordinatorProxy::requestedScrollDataForSwift(const ScrollingStateScrollingNode& node)
 {
-    auto* remoteLayerTreeHost = this->layerTreeHost();
-    if (!remoteLayerTreeHost) {
-        ASSERT_NOT_REACHED();
-        return;
-    }
-
-    for (auto layerID : m_layersWithScrollingRelations) {
-        if (RefPtr layerNode = remoteLayerTreeHost->nodeForID(layerID)) {
-            layerNode->setActingScrollContainerID(std::nullopt);
-            layerNode->setStationaryScrollContainerIDs({ });
-        }
-    }
-    m_layersWithScrollingRelations.clear();
-
-    // Usually a scroll view scrolls its descendant layers. In some positioning cases it also controls non-descendants, or doesn't control a descendant.
-    // To do overlap hit testing correctly we tell layers about such relations.
-
-    for (auto& positionedNode : scrollingTree().activePositionedNodes()) {
-        Vector<PlatformLayerIdentifier> stationaryScrollContainerIDs;
-
-        for (auto overflowNodeID : positionedNode->relatedOverflowScrollingNodes()) {
-            RefPtr node = scrollingTree().nodeForID(overflowNodeID);
-            RefPtr overflowNode = dynamicDowncast<ScrollingTreeOverflowScrollingNode>(node.get());
-            ASSERT(overflowNode);
-            if (!overflowNode)
-                continue;
-            SUPPRESS_FORWARD_DECL_ARG RetainPtr scrollContainerLayer = static_cast<CALayer*>(overflowNode->scrollContainerLayer());
-            SUPPRESS_FORWARD_DECL_ARG auto layerID = RemoteLayerTreeNode::layerID(scrollContainerLayer.get());
-            MESSAGE_CHECK_BASE(layerID, connection);
-            stationaryScrollContainerIDs.append(*layerID);
-        }
-
-        SUPPRESS_FORWARD_DECL_ARG RetainPtr positionedLayer = positionedNode->layer();
-        SUPPRESS_FORWARD_DECL_ARG if (RefPtr layerNode = RemoteLayerTreeNode::forCALayer(positionedLayer.get())) {
-            layerNode->setStationaryScrollContainerIDs(WTF::move(stationaryScrollContainerIDs));
-            m_layersWithScrollingRelations.add(layerNode->layerID());
-        }
-    }
-
-    for (auto& scrollProxyNode : scrollingTree().activeOverflowScrollProxyNodes()) {
-        RefPtr node = scrollingTree().nodeForID(scrollProxyNode->overflowScrollingNodeID());
-        RefPtr overflowNode = dynamicDowncast<ScrollingTreeOverflowScrollingNode>(node.get());
-        ASSERT(overflowNode);
-        if (!overflowNode)
-            continue;
-
-        SUPPRESS_FORWARD_DECL_ARG RetainPtr scrollProxyLayer = scrollProxyNode->layer();
-        SUPPRESS_FORWARD_DECL_ARG if (RefPtr layerNode = RemoteLayerTreeNode::forCALayer(scrollProxyLayer.get())) {
-            SUPPRESS_FORWARD_DECL_ARG RetainPtr scrollContainerLayer = static_cast<CALayer*>(overflowNode->scrollContainerLayer());
-            SUPPRESS_FORWARD_DECL_ARG layerNode->setActingScrollContainerID(RemoteLayerTreeNode::layerID(scrollContainerLayer.get()));
-            m_layersWithScrollingRelations.add(layerNode->layerID());
-        }
-    }
-}
-
-
-void RemoteScrollingCoordinatorProxy::adjustMainFrameDelegatedScrollPosition(ScrollRequestData requestData)
-{
-    // Note that this comes from the scrolling tree, and is not updated live when -requestScroll is called below.
-    auto scrollPosition = currentMainFrameScrollPosition();
-
-    auto handleOneRequest = [&](const RequestedScrollData& request) {
-        switch (request.requestType) {
-        case ScrollRequestType::PositionUpdate:
-        case ScrollRequestType::AnimatedPositionUpdate:
-        case ScrollRequestType::DeltaUpdate:
-        case ScrollRequestType::AnimatedDeltaUpdate:
-        case ScrollRequestType::ImplicitDeltaUpdate: {
-            scrollPosition = request.destinationPosition(scrollPosition);
-            LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingCoordinatorProxy::adjustViewScrollPosition requesting scroll to " << scrollPosition << " animated " << isAnimatedUpdate(request.requestType));
-            protect(webPageProxy())->requestScroll(scrollPosition, scrollOrigin(), isAnimatedUpdate(request.requestType) ? ScrollIsAnimated::Yes : ScrollIsAnimated::No, InterruptScrollAnimation::No);
-            break;
-        }
-        case ScrollRequestType::CancelAnimatedScroll:
-            protect(webPageProxy())->requestScroll(scrollPosition, scrollOrigin(), ScrollIsAnimated::No, InterruptScrollAnimation::Yes);
-            break;
-        }
-
-        if (auto rootNodeID = rootScrollingNodeID()) {
-            auto shouldFireScrollEnd = remoteScrollRequestFiresScrollEnd(std::to_underlying(request.requestType)) ? ShouldFireScrollEnd::Yes : ShouldFireScrollEnd::No;
-
-            m_scrollingTree->didHandleScrollRequestForNode(*rootNodeID, request.requestType, scrollPosition, shouldFireScrollEnd, *request.identifier);
-        }
-    };
-
-    for (auto& request : borrow(requestData))
-        handleOneRequest(request);
-}
-
-void RemoteScrollingCoordinatorProxy::stickyScrollingTreeNodeBeganSticking(ScrollingNodeID)
-{
-    protect(webPageProxy())->stickyScrollingTreeNodeBeganSticking();
+    return node.requestedScrollData();
 }
 
 void RemoteScrollingCoordinatorProxy::handleWheelEvent(Ref<WebWheelEvent> wheelEvent, RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges)
@@ -296,99 +170,60 @@ void RemoteScrollingCoordinatorProxy::continueWheelEventHandling(Ref<WebWheelEve
     protect(webPageProxy())->continueWheelEventHandling(WTF::move(wheelEvent), result, willStartSwipe);
 }
 
-TrackingType RemoteScrollingCoordinatorProxy::eventTrackingTypeForPoint(WebCore::EventTrackingRegions::EventType eventType, IntPoint p) const
-{
-    return m_scrollingTree->eventTrackingTypeForPoint(eventType, p);
-}
-
-WebCore::RectEdges<bool> RemoteScrollingCoordinatorProxy::pinnedStateIncludingAncestorsAtPoint(FloatPoint p)
-{
-    return m_scrollingTree->pinnedStateIncludingAncestorsAtPoint(p);
-}
-
-bool RemoteScrollingCoordinatorProxy::isPointInScrollbar(FloatPoint p)
-{
-    return m_scrollingTree->isPointInScrollbar(p);
-}
-
-void RemoteScrollingCoordinatorProxy::viewportChangedViaDelegatedScrolling(FloatPoint scrollPosition, FloatRect layoutViewport, double scale)
-{
-    m_scrollingTree->mainFrameViewportChangedViaDelegatedScrolling(scrollPosition, layoutViewport, scale);
-}
-
-void RemoteScrollingCoordinatorProxy::applyScrollingTreeLayerPositionsAfterCommit()
-{
-    m_scrollingTree->applyLayerPositions();
-}
-
 void RemoteScrollingCoordinatorProxy::currentSnapPointIndicesDidChange(WebCore::ScrollingNodeID nodeID, std::optional<unsigned> horizontal, std::optional<unsigned> vertical)
 {
     protect(webPageProxy())->sendToProcessContainingFrame(m_scrollingTree->frameIDForScrollingNodeID(nodeID), Messages::RemoteScrollingCoordinator::CurrentSnapPointIndicesChangedForNode(nodeID, horizontal, vertical));
 }
 
-void RemoteScrollingCoordinatorProxy::sendScrollingTreeNodeUpdate()
+ScrollingTreePositionedNodeVector RemoteScrollingCoordinatorProxy::activePositionedNodesInScrollingTree()
 {
-    Ref webPageProxy = m_webPageProxy.get();
-    if (webPageProxy->scrollingUpdatesDisabledForTesting())
-        return;
+    return m_scrollingTree->activePositionedNodesForSwift();
+}
 
-    if (m_isInvalidated)
-        return;
+ScrollingTreeOverflowScrollProxyNodeVector RemoteScrollingCoordinatorProxy::activeOverflowScrollProxyNodesInScrollingTree()
+{
+    return m_scrollingTree->activeOverflowScrollProxyNodesForSwift();
+}
 
-    bool mainFrameScrollPositionChanged = false;
-    auto rootNodeID = rootScrollingNodeID();
+RefPtr<ScrollingTreeOverflowScrollingNode> RemoteScrollingCoordinatorProxy::overflowScrollingNodeInScrollingTree(std::optional<ScrollingNodeID> nodeID)
+{
+    return m_scrollingTree->overflowScrollingNodeForSwift(nodeID);
+}
 
-    const Vector scrollUpdates = m_scrollingTree->takePendingScrollUpdates();
-    for (unsigned i = 0; i < scrollUpdates.size(); ++i) {
-        const auto& update = scrollUpdates[i];
-        bool isLastUpdate = i == scrollUpdates.size() - 1;
+bool RemoteScrollingCoordinatorProxy::isPositionUpdateForSwift(const ScrollUpdate& update)
+{
+    auto* updateData = std::get_if<ScrollUpdateData>(&update.data);
+    return updateData && updateData->updateType == ScrollUpdateType::PositionUpdate;
+}
 
-        if (std::holds_alternative<ScrollUpdateData>(update.data)) {
-            const auto& updateData = std::get<ScrollUpdateData>(update.data);
-            if (updateData.updateType == ScrollUpdateType::PositionUpdate) {
-                webPageProxy->scrollingNodeScrollViewDidScroll(update.nodeID);
-                if (rootNodeID && update.nodeID == *rootNodeID)
-                    mainFrameScrollPositionChanged = true;
-                auto* scrollPerfData = webPageProxy->scrollingPerformanceData();
+bool RemoteScrollingCoordinatorProxy::recordScrollForPerformanceData(const ScrollUpdate& update)
+{
+    Ref webPageProxy = this->webPageProxy();
+    auto* scrollPerfData = webPageProxy->scrollingPerformanceData();
+    auto& updateData = std::get<ScrollUpdateData>(update.data);
+    if (!scrollPerfData || !updateData.layoutViewportOriginOrOverrideRect)
+        return true;
 
-                if (scrollPerfData && updateData.layoutViewportOriginOrOverrideRect) {
-                    // updateData.layoutViewportOriginOrOverrideRect is set for frame scrolls and is an origin (point)
-                    if (!std::holds_alternative<FloatPoint>(*updateData.layoutViewportOriginOrOverrideRect)) {
-                        ASSERT_NOT_REACHED();
-                        continue;
-                    }
-
-                    auto layoutViewport = m_scrollingTree->layoutViewport();
-                    layoutViewport.setLocation(std::get<FloatPoint>(*updateData.layoutViewportOriginOrOverrideRect));
-                    scrollPerfData->didScroll(layoutViewport);
-                }
-            }
-        }
-
-        LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingCoordinatorProxy::sendScrollingTreeNodeUpdate " << update << " isLastUpdate " << isLastUpdate);
-
-        webPageProxy->sendScrollUpdateForNode(m_scrollingTree->frameIDForScrollingNodeID(update.nodeID), update, isLastUpdate);
-        m_waitingForDidScrollReply = true;
+    // updateData.layoutViewportOriginOrOverrideRect is set for frame scrolls and is an origin (point)
+    if (!std::holds_alternative<FloatPoint>(*updateData.layoutViewportOriginOrOverrideRect)) {
+        ASSERT_NOT_REACHED();
+        return false;
     }
 
-    if (mainFrameScrollPositionChanged)
-        mainFrameScrollPositionDidChange();
-
-#if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
-    if (!scrollUpdates.isEmpty())
-        webPageProxy->scheduleAccessibilityFrameGeometryUpdate();
-#endif
+    auto layoutViewport = m_scrollingTree->layoutViewport();
+    layoutViewport.setLocation(std::get<FloatPoint>(*updateData.layoutViewportOriginOrOverrideRect));
+    scrollPerfData->didScroll(layoutViewport);
+    return true;
 }
 
-void RemoteScrollingCoordinatorProxy::scrollingThreadAddedPendingUpdate()
+#if !LOG_DISABLED
+String RemoteScrollingCoordinatorProxy::descriptionForSwift(const ScrollUpdate& update)
 {
-    LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingCoordinatorProxy::scrollingThreadAddedPendingUpdate - m_waitingForDidScrollReply " << m_waitingForDidScrollReply);
-
-    if (m_waitingForDidScrollReply)
-        return;
-
-    sendScrollingTreeNodeUpdate();
+    TextStream stream;
+    stream << update;
+    return stream.release();
 }
+#endif
 
 void RemoteScrollingCoordinatorProxy::receivedLastScrollingTreeNodeUpdateReply()
 {
@@ -404,162 +239,6 @@ void RemoteScrollingCoordinatorProxy::receivedLastScrollingTreeNodeUpdateReply()
     });
 }
 
-RequestsScrollHandling RemoteScrollingCoordinatorProxy::scrollingTreeNodeRequestsScroll(ScrollingNodeID scrolledNodeID, RequestedScrollData request)
-{
-    if (scrolledNodeID == rootScrollingNodeID()) {
-        m_scrollRequestData.append(request);
-        return RequestsScrollHandling::Delayed;
-    }
-
-    return RequestsScrollHandling::Unhandled;
-}
-
-bool RemoteScrollingCoordinatorProxy::scrollingTreeNodeRequestsKeyboardScroll(ScrollingNodeID scrolledNodeID, RequestedKeyboardScrollData)
-{
-    return false;
-}
-
-String RemoteScrollingCoordinatorProxy::scrollingTreeAsText() const
-{
-    return m_scrollingTree->scrollingTreeAsText();
-}
-
-String RemoteScrollingCoordinatorProxy::scrollingTreeIncludingNodeIDsAsText() const
-{
-    return m_scrollingTree->scrollingTreeAsText(ScrollingStateTreeAsTextBehavior::IncludeNodeIDs);
-}
-
-float RemoteScrollingCoordinatorProxy::rubberbandHyperbolicCoefficientForTesting() const
-{
-    return m_scrollingTree->rubberbandHyperbolicCoefficientForTesting();
-}
-
-bool RemoteScrollingCoordinatorProxy::hasScrollableMainFrame() const
-{
-    // FIXME: Locking
-    RefPtr rootNode = m_scrollingTree->rootNode();
-    return rootNode && rootNode->canHaveScrollbars();
-}
-
-WebCore::ScrollbarWidth RemoteScrollingCoordinatorProxy::mainFrameScrollbarWidth() const
-{
-    return m_scrollingTree->mainFrameScrollbarWidth();
-}
-
-std::optional<ScrollbarColor> RemoteScrollingCoordinatorProxy::mainFrameScrollbarColor() const
-{
-    return m_scrollingTree->mainFrameScrollbarColor();
-}
-
-OverscrollBehavior RemoteScrollingCoordinatorProxy::mainFrameHorizontalOverscrollBehavior() const
-{
-    return m_scrollingTree->mainFrameHorizontalOverscrollBehavior();
-}
-
-OverscrollBehavior RemoteScrollingCoordinatorProxy::mainFrameVerticalOverscrollBehavior() const
-{
-    return m_scrollingTree->mainFrameVerticalOverscrollBehavior();
-}
-
-WebCore::FloatRect RemoteScrollingCoordinatorProxy::computeVisibleContentRect()
-{
-    auto scrollPosition = currentMainFrameScrollPosition();
-    auto visibleContentRect = m_scrollingTree->layoutViewport();
-    visibleContentRect.setX(scrollPosition.x());
-    visibleContentRect.setY(scrollPosition.y());
-    return visibleContentRect;
-}
-
-WebCore::FloatBoxExtent RemoteScrollingCoordinatorProxy::obscuredContentInsets() const
-{
-    return m_scrollingTree->mainFrameObscuredContentInsets();
-}
-
-bool RemoteScrollingCoordinatorProxy::isCommittingScrollingTreeState() const
-{
-    return m_scrollingTree->inCommitTreeState();
-}
-
-#if HAVE(NSREFRESHCONTROLLER)
-
-void RemoteScrollingCoordinatorProxy::setTopScrollStretchForRefreshController(float offset)
-{
-    auto previousOffset = m_scrollingTree->topScrollStretchForRefreshController();
-    m_scrollingTree->setTopScrollStretchForRefreshController(offset);
-
-    if (offset < previousOffset)
-        m_scrollingTree->triggerMainFrameRubberBandSnapBack();
-    else if (offset > previousOffset)
-        m_scrollingTree->mainFrameRubberBandTargetOffsetDidChange();
-}
-
-void RemoteScrollingCoordinatorProxy::setRefreshControllerSnappingThreshold(float offset)
-{
-    m_scrollingTree->setRefreshControllerSnappingThreshold(offset);
-}
-
-void RemoteScrollingCoordinatorProxy::setHasRefreshController(bool hasBannerView)
-{
-    m_scrollingTree->setHasRefreshController(hasBannerView);
-}
-
-#endif
-
-WebCore::FloatPoint RemoteScrollingCoordinatorProxy::currentMainFrameScrollPosition() const
-{
-    return m_scrollingTree->mainFrameScrollPosition();
-}
-
-IntPoint RemoteScrollingCoordinatorProxy::scrollOrigin() const
-{
-    return m_scrollingTree->mainFrameScrollOrigin();
-}
-
-int RemoteScrollingCoordinatorProxy::headerHeight() const
-{
-    return m_scrollingTree->mainFrameHeaderHeight();
-}
-
-int RemoteScrollingCoordinatorProxy::footerHeight() const
-{
-    return m_scrollingTree->mainFrameFooterHeight();
-}
-
-float RemoteScrollingCoordinatorProxy::mainFrameScaleFactor() const
-{
-    return m_scrollingTree->mainFrameScaleFactor();
-}
-
-void RemoteScrollingCoordinatorProxy::setDelegatedPageScaleFactor(float scale)
-{
-    m_scrollingTree->setMainFrameDelegatedPageScaleFactor(scale);
-}
-
-FloatSize RemoteScrollingCoordinatorProxy::totalContentsSize() const
-{
-    return m_scrollingTree->totalContentsSize();
-}
-
-FloatSize RemoteScrollingCoordinatorProxy::sizeForVisibleContent() const
-{
-    return m_scrollingTree->mainFrameSizeForVisibleContent();
-}
-
-void RemoteScrollingCoordinatorProxy::displayDidRefresh(PlatformDisplayID displayID)
-{
-    m_scrollingTree->displayDidRefresh(displayID);
-}
-
-bool RemoteScrollingCoordinatorProxy::hasScrollableOrZoomedMainFrame() const
-{
-    // FIXME: Locking
-    RefPtr rootNode = m_scrollingTree->rootNode();
-    if (!rootNode)
-        return false;
-
-    return rootNode->canHaveScrollbars() || rootNode->visualViewportIsSmallerThanLayoutViewport();
-}
-
 void RemoteScrollingCoordinatorProxy::sendUIStateChangedIfNecessary()
 {
     if (!m_uiState.changes())
@@ -569,20 +248,6 @@ void RemoteScrollingCoordinatorProxy::sendUIStateChangedIfNecessary()
         process.send(Messages::RemoteScrollingCoordinator::ScrollingStateInUIProcessChanged(m_uiState), pageID);
     });
     m_uiState.clearChanges();
-}
-
-void RemoteScrollingCoordinatorProxy::resetStateAfterProcessExited()
-{
-    m_uiState.reset();
-}
-
-void RemoteScrollingCoordinatorProxy::reportFilledVisibleFreshTile(MonotonicTime timestamp, unsigned unfilledArea)
-{
-    protect(webPageProxy())->logScrollingEvent(static_cast<uint32_t>(PerformanceLoggingClient::ScrollingEvent::FilledTile), timestamp, unfilledArea);
-}
-
-void RemoteScrollingCoordinatorProxy::reportExposedUnfilledArea(MonotonicTime, unsigned)
-{
 }
 
 void RemoteScrollingCoordinatorProxy::reportSynchronousScrollingReasonsChanged(MonotonicTime timestamp, OptionSet<SynchronousScrollingReason> reasons)
@@ -608,40 +273,6 @@ void RemoteScrollingCoordinatorProxy::removeWheelEventTestCompletionDeferralForR
         protect(protect(webPageProxy())->legacyMainFrameProcess())->send(Messages::RemoteScrollingCoordinator::StopDeferringScrollingTestCompletionForNode(*nodeID, reason), m_webPageProxy->webPageIDInMainFrameProcess());
 }
 
-void RemoteScrollingCoordinatorProxy::viewWillStartLiveResize()
-{
-    m_scrollingTree->viewWillStartLiveResize();
-}
-
-void RemoteScrollingCoordinatorProxy::viewWillEndLiveResize()
-{
-    m_scrollingTree->viewWillEndLiveResize();
-}
-
-void RemoteScrollingCoordinatorProxy::viewSizeDidChange()
-{
-    m_scrollingTree->viewSizeDidChange();
-}
-
-bool RemoteScrollingCoordinatorProxy::overlayScrollbarsEnabled()
-{
-    return m_scrollingTree->overlayScrollbarsEnabled();
-}
-
-String RemoteScrollingCoordinatorProxy::scrollbarStateForScrollingNodeID(std::optional<WebCore::ScrollingNodeID> scrollingNodeID, bool isVertical)
-{
-    if (RefPtr node = m_scrollingTree->nodeForID(scrollingNodeID)) {
-        if (RefPtr scrollingNode = dynamicDowncast<ScrollingTreeScrollingNode>(node.releaseNonNull()))
-            return scrollingNode->scrollbarStateForOrientation(isVertical ? ScrollbarOrientation::Vertical : ScrollbarOrientation::Horizontal);
-    }
-    return ""_s;
-}
-
-bool RemoteScrollingCoordinatorProxy::scrollingPerformanceTestingEnabled() const
-{
-    return m_scrollingTree->scrollingPerformanceTestingEnabled();
-}
-
 void RemoteScrollingCoordinatorProxy::scrollingTreeNodeScrollbarVisibilityDidChange(WebCore::ScrollingNodeID nodeID, ScrollbarOrientation orientation, bool isVisible)
 {
     protect(webPageProxy())->sendToProcessContainingFrame(m_scrollingTree->frameIDForScrollingNodeID(nodeID), Messages::RemoteScrollingCoordinator::ScrollingTreeNodeScrollbarVisibilityDidChange(nodeID, orientation, isVisible));
@@ -659,14 +290,36 @@ void RemoteScrollingCoordinatorProxy::scrollingTreeNodeScrollbarMinimumThumbLeng
     protect(webPageProxy())->sendToProcessContainingFrame(m_scrollingTree->frameIDForScrollingNodeID(nodeID), Messages::RemoteScrollingCoordinator::ScrollingTreeNodeScrollbarMinimumThumbLengthDidChange(nodeID, orientation, minimumThumbLength));
 }
 
-bool RemoteScrollingCoordinatorProxy::isMonitoringWheelEvents()
+std::optional<PlatformLayerIdentifier> RemoteScrollingCoordinatorProxy::layerIDOfStateNode(const ScrollingStateNode& node, ScrollingStateNode::Property property)
 {
-    return m_scrollingTree->isMonitoringWheelEvents();
-}
-
-bool RemoteScrollingCoordinatorProxy::hasFixedOrSticky() const
-{
-    return m_scrollingTree->hasFixedOrSticky();
+    switch (property) {
+    case ScrollingStateNode::Property::Layer:
+        return node.layer().layerID();
+    case ScrollingStateNode::Property::ScrollContainerLayer:
+        return downcast<ScrollingStateScrollingNode>(node).scrollContainerLayer().layerID();
+    case ScrollingStateNode::Property::ScrolledContentsLayer:
+        return downcast<ScrollingStateScrollingNode>(node).scrolledContentsLayer().layerID();
+    case ScrollingStateNode::Property::VerticalScrollbarLayer:
+        return downcast<ScrollingStateScrollingNode>(node).verticalScrollbarLayer().layerID();
+    case ScrollingStateNode::Property::HorizontalScrollbarLayer:
+        return downcast<ScrollingStateScrollingNode>(node).horizontalScrollbarLayer().layerID();
+    case ScrollingStateNode::Property::CounterScrollingLayer:
+        return downcast<ScrollingStateFrameScrollingNode>(node).counterScrollingLayer().layerID();
+    case ScrollingStateNode::Property::InsetClipLayer:
+        return downcast<ScrollingStateFrameScrollingNode>(node).insetClipLayer().layerID();
+    case ScrollingStateNode::Property::ContentShadowLayer:
+        return downcast<ScrollingStateFrameScrollingNode>(node).contentShadowLayer().layerID();
+    case ScrollingStateNode::Property::HeaderLayer:
+        return downcast<ScrollingStateFrameScrollingNode>(node).headerLayer().layerID();
+    case ScrollingStateNode::Property::FooterLayer:
+        return downcast<ScrollingStateFrameScrollingNode>(node).footerLayer().layerID();
+    case ScrollingStateNode::Property::RootContentsLayer:
+        return downcast<ScrollingStateFrameScrollingNode>(node).rootContentsLayer().layerID();
+    case ScrollingStateNode::Property::ViewportAnchorLayer:
+        return downcast<ScrollingStateStickyNode>(node).viewportAnchorLayer().layerID();
+    default:
+        RELEASE_ASSERT_NOT_REACHED();
+    }
 }
 
 #undef MESSAGE_CHECK_WITH_RETURN_VALUE

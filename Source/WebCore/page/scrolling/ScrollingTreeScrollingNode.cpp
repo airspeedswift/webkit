@@ -257,6 +257,11 @@ const FloatScrollSnapOffsetsInfo& ScrollingTreeScrollingNode::snapOffsetsInfo() 
     return m_snapOffsetsInfo;
 }
 
+FloatScrollSnapOffsetsInfo ScrollingTreeScrollingNode::snapOffsetsInfoValue() const
+{
+    return m_snapOffsetsInfo;
+}
+
 PlatformWheelEvent ScrollingTreeScrollingNode::eventForPropagation(PlatformWheelEvent wheelEvent) const
 {
     auto filteredDelta = wheelEvent.delta();

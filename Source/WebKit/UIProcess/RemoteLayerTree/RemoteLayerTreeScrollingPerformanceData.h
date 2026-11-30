@@ -42,8 +42,8 @@ public:
     RemoteLayerTreeScrollingPerformanceData(RemoteLayerTreeDrawingAreaProxy&);
     ~RemoteLayerTreeScrollingPerformanceData();
 
-    void didCommitLayerTree(const WebCore::FloatRect& visibleRect);
-    void didScroll(const WebCore::FloatRect& visibleRect);
+    SWIFT_MAIN_ACTOR void didCommitLayerTree(WebCore::FloatRect visibleRect);
+    SWIFT_MAIN_ACTOR void didScroll(WebCore::FloatRect visibleRect);
     void didChangeSynchronousScrollingReasons(WTF::MonotonicTime, uint64_t scrollingChangeData);
 
     NSArray *data(); // Array of [ time, event type, unfilled pixel count ]
@@ -68,7 +68,7 @@ private:
         NODELETE bool canCoalesce(ScrollingLogEvent::EventType, uint64_t blankPixelCount) const;
     };
     
-    unsigned blankPixelCount(const WebCore::FloatRect& visibleRect) const;
+    SWIFT_MAIN_ACTOR unsigned blankPixelCount(WebCore::FloatRect visibleRect) const;
 
     void appendBlankPixelCount(ScrollingLogEvent::EventType, uint64_t blankPixelCount);
     void appendSynchronousScrollingChange(WTF::MonotonicTime, uint64_t);

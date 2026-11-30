@@ -34,8 +34,10 @@
 
 namespace WebKit {
 
+using RemoteMonotonicTimelineSet = HashSet<Ref<RemoteMonotonicTimeline>>;
+
 // The main thread and the scrolling thread use the registry, under its owner's lock.
-class RemoteMonotonicTimelineRegistry : public CanMakeThreadSafeCheckedPtr<RemoteMonotonicTimelineRegistry> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteAnimationTimelines.swift") RemoteMonotonicTimelineRegistry : public CanMakeThreadSafeCheckedPtr<RemoteMonotonicTimelineRegistry> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteMonotonicTimelineRegistry);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteMonotonicTimelineRegistry);
 public:
@@ -46,7 +48,7 @@ public:
     void remove(WebCore::ProcessIdentifier);
     NODELETE RemoteMonotonicTimeline* get(const TimelineID&) const;
     void advanceCurrentTime(MonotonicTime);
-    HashSet<Ref<RemoteMonotonicTimeline>> timelinesForProcessForTesting(WebCore::ProcessIdentifier) const;
+    RemoteMonotonicTimelineSet timelinesForProcessForTesting(WebCore::ProcessIdentifier) const;
 
 private:
     HashMap<WebCore::ProcessIdentifier, HashSet<Ref<RemoteMonotonicTimeline>>> m_timelines;

@@ -48,12 +48,14 @@ public:
 private:
     ScrollingTreeFrameScrollingNodeRemoteIOS(WebCore::ScrollingTree&, WebCore::ScrollingNodeType, WebCore::ScrollingNodeID);
 
-    ScrollingTreeScrollingNodeDelegateIOS* delegate() const LIFETIME_BOUND;
+    ScrollingTreeScrollingNodeDelegateIOS* delegate() const;
 
     bool isScrollingTreeFrameScrollingNodeIOS() const final { return true; }
 
     SWIFT_UNSAFE bool commitStateBeforeChildren(const WebCore::ScrollingStateNode&) override;
     SWIFT_UNSAFE bool commitStateAfterChildren(const WebCore::ScrollingStateNode&) override;
+    // Swift's super reaches only a member the direct base class declares first.
+    bool commitStateAfterChildrenFromSwift(const WebCore::ScrollingStateNode& stateNode) { return ScrollingTreeFrameScrollingNode::commitStateAfterChildren(stateNode); }
 
     WebCore::FloatPoint minimumScrollPosition() const override;
     WebCore::FloatPoint maximumScrollPosition() const override;

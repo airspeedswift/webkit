@@ -54,9 +54,6 @@
 namespace WebKit {
 
 static NSString *const WKRemoteLayerTreeNodePropertyKey = @"WKRemoteLayerTreeNode";
-#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-static NSString *const WKInteractionRegionContainerKey = @"WKInteractionRegionContainer";
-#endif
 #if ENABLE(OVERLAY_REGIONS_REMOTE_EFFECT)
 // FIXME: rdar://169697770
 static NSString *const WKOverlayRegionEffectKey = @"overlayRegion";
@@ -68,6 +65,11 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteLayerTreeNode);
 Ref<RemoteLayerTreeNode> RemoteLayerTreeNode::create(WebCore::PlatformLayerIdentifier layerID, Markable<WebCore::LayerHostingContextIdentifier> hostIdentifier, RetainPtr<CALayer> layer)
 {
     return adoptRef(*new RemoteLayerTreeNode(layerID, hostIdentifier, WTF::move(layer)));
+}
+
+Ref<RemoteLayerTreeNode> RemoteLayerTreeNode::createWithLayer(WebCore::PlatformLayerIdentifier layerID, Markable<WebCore::LayerHostingContextIdentifier> hostIdentifier, CALayer *layer)
+{
+    return create(layerID, hostIdentifier, RetainPtr { layer });
 }
 
 RemoteLayerTreeNode::RemoteLayerTreeNode(WebCore::PlatformLayerIdentifier layerID, Markable<WebCore::LayerHostingContextIdentifier> hostIdentifier, RetainPtr<CALayer> layer)
@@ -84,6 +86,11 @@ RemoteLayerTreeNode::RemoteLayerTreeNode(WebCore::PlatformLayerIdentifier layerI
 Ref<RemoteLayerTreeNode> RemoteLayerTreeNode::create(WebCore::PlatformLayerIdentifier layerID, Markable<WebCore::LayerHostingContextIdentifier> hostIdentifier, RetainPtr<UIView> uiView)
 {
     return adoptRef(*new RemoteLayerTreeNode(layerID, hostIdentifier, WTF::move(uiView)));
+}
+
+Ref<RemoteLayerTreeNode> RemoteLayerTreeNode::createWithView(WebCore::PlatformLayerIdentifier layerID, Markable<WebCore::LayerHostingContextIdentifier> hostIdentifier, UIView *view)
+{
+    return create(layerID, hostIdentifier, RetainPtr { view });
 }
 
 RemoteLayerTreeNode::RemoteLayerTreeNode(WebCore::PlatformLayerIdentifier layerID, Markable<WebCore::LayerHostingContextIdentifier> hostIdentifier, RetainPtr<UIView> uiView)
@@ -109,24 +116,22 @@ RemoteLayerTreeNode::~RemoteLayerTreeNode()
 #endif
 }
 
+CALayer *RemoteLayerTreeNode::layer() const
+{
+    return m_layer.get();
+}
+
+#if PLATFORM(IOS_FAMILY)
+UIView *RemoteLayerTreeNode::uiView() const
+{
+    return m_uiView.get();
+}
+#endif
+
 Ref<RemoteLayerTreeNode> RemoteLayerTreeNode::createWithPlainLayer(WebCore::PlatformLayerIdentifier layerID)
 {
     RetainPtr<CALayer> layer = adoptNS([[WKCompositingLayer alloc] init]);
     return RemoteLayerTreeNode::create(layerID, std::nullopt, WTF::move(layer));
-}
-
-void RemoteLayerTreeNode::detachFromParent()
-{
-#if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
-    removeInteractionRegionsContainer();
-#endif
-#if PLATFORM(IOS_FAMILY)
-    if (RetainPtr view = uiView()) {
-        [view removeFromSuperview];
-        return;
-    }
-#endif
-    [protect(layer()) removeFromSuperlayer];
 }
 
 void RemoteLayerTreeNode::setEventRegion(const WebCore::EventRegion& eventRegion)
@@ -168,117 +173,8 @@ void RemoteLayerTreeNode::applyBackingStore(RemoteLayerTreeHost* host, RemoteLay
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)
 CALayer* RemoteLayerTreeNode::ensureInteractionRegionsContainer()
 {
-    if (m_interactionRegionsContainer)
-        return [m_interactionRegionsContainer layer];
-
-    m_interactionRegionsContainer = adoptNS([[UIView alloc] init]);
-    [[m_interactionRegionsContainer layer] setName:@"InteractionRegions Container"];
-    [[m_interactionRegionsContainer layer] setValue:@YES forKey:WKInteractionRegionContainerKey];
-
-    repositionInteractionRegionsContainerIfNeeded();
-    propagateInteractionRegionsChangeInHierarchy(InteractionRegionsInSubtree::Yes);
-
+    createInteractionRegionsContainerIfNeeded();
     return [m_interactionRegionsContainer layer];
-}
-
-void RemoteLayerTreeNode::removeInteractionRegionsContainer()
-{
-    if (!m_interactionRegionsContainer)
-        return;
-
-    [m_interactionRegionsContainer removeFromSuperview];
-    m_interactionRegionsContainer = nullptr;
-
-    propagateInteractionRegionsChangeInHierarchy(InteractionRegionsInSubtree::Unknown);
-}
-
-void RemoteLayerTreeNode::updateInteractionRegionAfterHierarchyChange()
-{
-    repositionInteractionRegionsContainerIfNeeded();
-
-    bool hasInteractionRegionsDescendant = false;
-    for (CALayer *sublayer in layer().sublayers) {
-        if (auto *subnode = forCALayer(sublayer)) {
-            if (subnode->hasInteractionRegions()) {
-                hasInteractionRegionsDescendant = true;
-                break;
-            }
-        }
-    }
-
-    if (m_hasInteractionRegionsDescendant == hasInteractionRegionsDescendant)
-        return;
-
-    setHasInteractionRegionsDescendant(hasInteractionRegionsDescendant);
-    propagateInteractionRegionsChangeInHierarchy(hasInteractionRegionsDescendant ? InteractionRegionsInSubtree::Yes : InteractionRegionsInSubtree::Unknown);
-}
-
-bool RemoteLayerTreeNode::hasInteractionRegions() const
-{
-    return m_hasInteractionRegionsDescendant || m_interactionRegionsContainer;
-}
-
-void RemoteLayerTreeNode::repositionInteractionRegionsContainerIfNeeded()
-{
-    if (!m_interactionRegionsContainer)
-        return;
-    ASSERT(uiView());
-
-    NSUInteger insertionPoint = 0;
-    for (UIView *subview in uiView().subviews) {
-        if ([subview.layer valueForKey:WKInteractionRegionContainerKey])
-            continue;
-
-        if (auto *subnode = forCALayer(subview.layer)) {
-            if (subnode->hasInteractionRegions())
-                break;
-        } else
-            break; // Don't go above views we don't own.
-
-        insertionPoint++;
-    }
-
-    // We searched through the subviews, so insertionPoint is always <= subviews.count.
-    ASSERT(insertionPoint <= uiView().subviews.count);
-    bool shouldAppendView = insertionPoint == uiView().subviews.count;
-    if (shouldAppendView || [uiView().subviews objectAtIndex:insertionPoint] != m_interactionRegionsContainer) {
-        [m_interactionRegionsContainer removeFromSuperview];
-        [uiView() insertSubview:m_interactionRegionsContainer.get() atIndex:insertionPoint];
-    }
-}
-
-void RemoteLayerTreeNode::propagateInteractionRegionsChangeInHierarchy(InteractionRegionsInSubtree interactionRegionsInSubtree)
-{
-    for (auto* parentNode = forCALayer(layer().superlayer); parentNode; parentNode = forCALayer(parentNode->layer().superlayer)) {
-        parentNode->repositionInteractionRegionsContainerIfNeeded();
-
-        bool originalFlag = parentNode->hasInteractionRegionsDescendant();
-
-        if (originalFlag && interactionRegionsInSubtree == InteractionRegionsInSubtree::Yes)
-            break;
-
-        if (interactionRegionsInSubtree == InteractionRegionsInSubtree::Yes) {
-            parentNode->setHasInteractionRegionsDescendant(true);
-            continue;
-        }
-
-        bool hasInteractionRegionsDescendant = false;
-        for (CALayer *sublayer in parentNode->layer().sublayers) {
-            if (auto *subnode = forCALayer(sublayer)) {
-                if (subnode->hasInteractionRegions()) {
-                    hasInteractionRegionsDescendant = true;
-                    break;
-                }
-            }
-        }
-
-        if (originalFlag == hasInteractionRegionsDescendant)
-            break;
-
-        parentNode->setHasInteractionRegionsDescendant(hasInteractionRegionsDescendant);
-        if (hasInteractionRegionsDescendant)
-            interactionRegionsInSubtree = InteractionRegionsInSubtree::Yes;
-    }
 }
 #endif
 
@@ -395,33 +291,12 @@ NSString *RemoteLayerTreeNode::appendLayerDescription(NSString *description, CAL
     return [description stringByAppendingString:layerDescription.get()];
 }
 
-void RemoteLayerTreeNode::addToHostingNode(RemoteLayerTreeNode& hostingNode)
-{
-#if PLATFORM(IOS_FAMILY)
-    RetainPtr hostingView = hostingNode.uiView();
-    RetainPtr view = uiView();
-    if ([view superview] != hostingView.get())
-        [hostingView addSubview:view.get()];
-    ASSERT([hostingView subviews].count == 1);
-#else
-    RetainPtr hostingLayer = hostingNode.layer();
-    RetainPtr layer = this->layer();
-    if ([layer superlayer] != hostingLayer.get())
-        [hostingLayer addSublayer:layer.get()];
-    ASSERT([hostingLayer sublayers].count == 1);
-#endif
-}
-
-void RemoteLayerTreeNode::removeFromHostingNode()
-{
-#if PLATFORM(IOS_FAMILY)
-    [protect(uiView()) removeFromSuperview];
-#else
-    [protect(layer()) removeFromSuperlayer];
-#endif
-}
-
 #if ENABLE(THREADED_ANIMATIONS)
+void RemoteLayerTreeNode::clearAcceleratedEffectsAndBaseValues(RemoteLayerTreeHost& host)
+{
+    setAcceleratedEffectsAndBaseValues({ }, { }, host);
+}
+
 void RemoteLayerTreeNode::setAcceleratedEffectsAndBaseValues(const WebCore::AcceleratedEffects& effects, const WebCore::AcceleratedEffectValues& baseValues, RemoteLayerTreeHost& host)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isUIThread());
@@ -454,6 +329,7 @@ void RemoteLayerTreeNode::setAcceleratedEffectsAndBaseValues(const WebCore::Acce
     animationStack->initEffectsFromMainThread(layer.get());
 #endif
 
+    m_hadAnimationsAdded = true;
     host.animationsWereAddedToNode(*this);
 }
 #endif

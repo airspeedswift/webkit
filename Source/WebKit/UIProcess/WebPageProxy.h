@@ -1121,6 +1121,7 @@ public:
     String currentURL() const;
 
     NODELETE const WebCore::FloatBoxExtent& obscuredContentInsets() const LIFETIME_BOUND;
+    WebCore::FloatBoxExtent obscuredContentInsetsForSwift() const SWIFT_NAME(obscuredContentInsets()) { return obscuredContentInsets(); }
     void setObscuredContentInsets(const WebCore::FloatBoxExtent&);
 
 #if HAVE(NSREFRESHCONTROLLER)

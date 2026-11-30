@@ -35,7 +35,7 @@ namespace WebKit {
 
 class ScrollingTreeScrollingNodeDelegateIOS;
 
-class ScrollingTreePluginScrollingNodeIOS final : public WebCore::ScrollingTreePluginScrollingNode {
+class SWIFT_PRIVATE_FILEID("WebKit/ScrollingTreeScrollingNodesIOS.swift") ScrollingTreePluginScrollingNodeIOS final : public WebCore::ScrollingTreePluginScrollingNode {
 public:
     static Ref<ScrollingTreePluginScrollingNodeIOS> create(WebCore::ScrollingTree&, WebCore::ScrollingNodeID);
     virtual ~ScrollingTreePluginScrollingNodeIOS();
@@ -45,7 +45,7 @@ public:
 private:
     ScrollingTreePluginScrollingNodeIOS(WebCore::ScrollingTree&, WebCore::ScrollingNodeID);
 
-    ScrollingTreeScrollingNodeDelegateIOS& delegate() const LIFETIME_BOUND;
+    ScrollingTreeScrollingNodeDelegateIOS& delegate() const;
 
     bool isScrollingTreePluginScrollingNodeIOS() const final { return true; }
 
@@ -53,6 +53,10 @@ private:
     bool commitStateAfterChildren(const WebCore::ScrollingStateNode&) final;
 
     SWIFT_UNSAFE void repositionScrollingLayers() final;
+
+    // Swift's super reaches only a member the direct base class declares first.
+    bool commitStateBeforeChildrenFromSwift(const WebCore::ScrollingStateNode& stateNode) { return ScrollingTreePluginScrollingNode::commitStateBeforeChildren(stateNode); }
+    bool commitStateAfterChildrenFromSwift(const WebCore::ScrollingStateNode& stateNode) { return ScrollingTreePluginScrollingNode::commitStateAfterChildren(stateNode); }
 };
 
 } // namespace WebKit

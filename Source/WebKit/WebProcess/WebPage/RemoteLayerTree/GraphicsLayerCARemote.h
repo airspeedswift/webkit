@@ -40,7 +40,10 @@ namespace WebKit {
 
 class RemoteLayerTreeContext;
 
-class GraphicsLayerCARemote final : public WebCore::GraphicsLayerCA {
+// FIXME: Remove when Swift can spell a C++ class template specialization.
+using SRGBAUInt8 = WebCore::SRGBA<uint8_t>;
+
+class SWIFT_PRIVATE_FILEID("WebKit/GraphicsLayerCARemote.swift") GraphicsLayerCARemote final : public WebCore::GraphicsLayerCA {
     WTF_MAKE_TZONE_ALLOCATED(GraphicsLayerCARemote);
 public:
     GraphicsLayerCARemote(Type layerType, WebCore::GraphicsLayerClient&, RemoteLayerTreeContext&);

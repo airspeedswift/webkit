@@ -132,11 +132,6 @@ void RemoteProgressBasedTimelineRegistry::update(const RemoteScrollingTree& scro
         m_timelines.remove(processIdentifier);
 }
 
-void RemoteProgressBasedTimelineRegistry::remove(WebCore::ProcessIdentifier processIdentifier)
-{
-    m_timelines.remove(processIdentifier);
-}
-
 RemoteProgressBasedTimeline* RemoteProgressBasedTimelineRegistry::get(const TimelineID& timelineID) const
 {
     auto it = m_timelines.find(timelineID.processIdentifier());
@@ -165,18 +160,6 @@ void RemoteProgressBasedTimelineRegistry::updateTimelinesForNode(const WebCore::
         for (auto& timeline : sourceIterator->value)
             timeline->updateCurrentTime(node);
     }
-}
-
-HashSet<Ref<RemoteProgressBasedTimeline>> RemoteProgressBasedTimelineRegistry::timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID scrollingNodeID) const
-{
-    auto processIterator = m_timelines.find(scrollingNodeID.processIdentifier());
-    if (processIterator == m_timelines.end())
-        return { };
-    auto& processTimelines = processIterator->value;
-    auto sourceIterator = processTimelines.find(scrollingNodeID);
-    if (sourceIterator == processTimelines.end())
-        return { };
-    return sourceIterator->value;
 }
 
 } // namespace WebKit

@@ -29,6 +29,8 @@
 #import "ArgumentCoders.h"
 #import "LayerProperties.h"
 #import "PlatformCALayerRemote.h"
+#import "RemoteLayerBackingStore.h"
+#import "RemoteLayerTreeTextForSwift.h"
 #import <QuartzCore/QuartzCore.h>
 #import <WebCore/EventRegion.h>
 #import <WebCore/GraphicsLayer.h>
@@ -53,22 +55,6 @@ RemoteLayerTreeTransaction::RemoteLayerTreeTransaction() = default;
 
 RemoteLayerTreeTransaction::~RemoteLayerTreeTransaction() = default;
 
-void RemoteLayerTreeTransaction::setRootLayerID(WebCore::PlatformLayerIdentifier rootLayerID)
-{
-    m_rootLayerID = rootLayerID;
-}
-
-void RemoteLayerTreeTransaction::copyRootStateFrom(const RemoteLayerTreeTransaction& other)
-{
-    m_rootLayerID = other.m_rootLayerID;
-    m_remoteContextHostedIdentifier = other.m_remoteContextHostedIdentifier;
-    m_contentsSize = other.m_contentsSize;
-    m_scrollGeometryContentSize = other.m_scrollGeometryContentSize;
-    m_scrollOrigin = other.m_scrollOrigin;
-    m_scrollPosition = other.m_scrollPosition;
-    // No need to copy m_timelinesUpdate: timelines are registered with the page-wide drawing area, not per layer tree.
-}
-
 void RemoteLayerTreeTransaction::layerPropertiesChanged(PlatformCALayerRemote& remoteLayer)
 {
     ASSERT(isInWebProcess());
@@ -92,260 +78,30 @@ void RemoteLayerTreeTransaction::setLayerIDsWithNewlyUnreachableBackingStore(Vec
 
 #if !defined(NDEBUG) || !LOG_DISABLED
 
-static void dumpChangedLayers(TextStream& ts, const LayerPropertiesMap& changedLayerProperties)
-{
-    if (changedLayerProperties.isEmpty())
-        return;
-
-    TextStream::GroupScope group(ts);
-    ts << "changed-layers"_s;
-
-    // Dump the layer properties sorted by layer ID.
-    auto layerIDs = copyToVector(changedLayerProperties.keys());
-    std::ranges::sort(layerIDs, { }, &WebCore::PlatformLayerIdentifier::object);
-
-    for (auto& layerID : layerIDs) {
-        const auto& layerProperties = *changedLayerProperties.get(layerID);
-
-        TextStream::GroupScope group(ts);
-        ts << "layer "_s << layerID;
-
-        if (layerProperties.changedProperties & LayerChange::NameChanged)
-            ts.dumpProperty("name"_s, layerProperties.name);
-
-        if (layerProperties.changedProperties & LayerChange::ChildrenChanged)
-            ts.dumpProperty<Vector<WebCore::PlatformLayerIdentifier>>("children", layerProperties.children);
-
-        if (layerProperties.changedProperties & LayerChange::PositionChanged)
-            ts.dumpProperty("position"_s, layerProperties.position);
-
-        if (layerProperties.changedProperties & LayerChange::BoundsChanged)
-            ts.dumpProperty("bounds"_s, layerProperties.bounds);
-
-        if (layerProperties.changedProperties & LayerChange::AnchorPointChanged)
-            ts.dumpProperty("anchorPoint"_s, layerProperties.anchorPoint);
-
-        if (layerProperties.changedProperties & LayerChange::BackgroundColorChanged)
-            ts.dumpProperty("backgroundColor"_s, layerProperties.backgroundColor);
-
-        if (layerProperties.changedProperties & LayerChange::BorderColorChanged)
-            ts.dumpProperty("borderColor"_s, layerProperties.borderColor);
-
-        if (layerProperties.changedProperties & LayerChange::BorderWidthChanged)
-            ts.dumpProperty("borderWidth"_s, layerProperties.borderWidth);
-
-        if (layerProperties.changedProperties & LayerChange::OpacityChanged)
-            ts.dumpProperty("opacity"_s, layerProperties.opacity);
-
-        if (layerProperties.changedProperties & LayerChange::TransformChanged)
-            ts.dumpProperty("transform"_s, layerProperties.transform ? *layerProperties.transform : WebCore::TransformationMatrix());
-
-        if (layerProperties.changedProperties & LayerChange::SublayerTransformChanged)
-            ts.dumpProperty("sublayerTransform"_s, layerProperties.sublayerTransform ? *layerProperties.sublayerTransform : WebCore::TransformationMatrix());
-
-        if (layerProperties.changedProperties & LayerChange::HiddenChanged)
-            ts.dumpProperty("hidden"_s, layerProperties.hidden);
-
-        if (layerProperties.changedProperties & LayerChange::GeometryFlippedChanged)
-            ts.dumpProperty("geometryFlipped"_s, layerProperties.geometryFlipped);
-
-        if (layerProperties.changedProperties & LayerChange::DoubleSidedChanged)
-            ts.dumpProperty("doubleSided"_s, layerProperties.doubleSided);
-
-        if (layerProperties.changedProperties & LayerChange::MasksToBoundsChanged)
-            ts.dumpProperty("masksToBounds"_s, layerProperties.masksToBounds);
-
-        if (layerProperties.changedProperties & LayerChange::ContentsHiddenChanged)
-            ts.dumpProperty("contentsHidden"_s, layerProperties.contentsHidden);
-
-        if (layerProperties.changedProperties & LayerChange::MaskLayerChanged)
-            ts.dumpProperty("maskLayer"_s, layerProperties.maskLayerID);
-
-        if (layerProperties.changedProperties & LayerChange::ClonedContentsChanged)
-            ts.dumpProperty("clonedLayer"_s, layerProperties.clonedLayerID);
-
-#if ENABLE(SCROLLING_THREAD)
-        if (layerProperties.changedProperties & LayerChange::ScrollingNodeIDChanged)
-            ts.dumpProperty("scrollingNodeID"_s, layerProperties.scrollingNodeID);
-#endif
-
-        if (layerProperties.changedProperties & LayerChange::ContentsRectChanged)
-            ts.dumpProperty("contentsRect"_s, layerProperties.contentsRect);
-
-        if (layerProperties.changedProperties & LayerChange::ContentsScaleChanged)
-            ts.dumpProperty("contentsScale"_s, layerProperties.contentsScale);
-
-        if (layerProperties.changedProperties & LayerChange::CornerRadiusChanged)
-            ts.dumpProperty("cornerRadius"_s, layerProperties.cornerRadius);
-
-        if (layerProperties.changedProperties & LayerChange::ShapeRoundedRectChanged)
-            ts.dumpProperty("shapeRect"_s, layerProperties.shapeRoundedRect ? *layerProperties.shapeRoundedRect : WebCore::FloatRoundedRect());
-
-        if (layerProperties.changedProperties & LayerChange::MinificationFilterChanged)
-            ts.dumpProperty("minificationFilter"_s, layerProperties.minificationFilter);
-
-        if (layerProperties.changedProperties & LayerChange::MagnificationFilterChanged)
-            ts.dumpProperty("magnificationFilter"_s, layerProperties.magnificationFilter);
-
-        if (layerProperties.changedProperties & LayerChange::BlendModeChanged)
-            ts.dumpProperty("blendMode"_s, layerProperties.blendMode);
-
-        if (layerProperties.changedProperties & LayerChange::SpeedChanged)
-            ts.dumpProperty("speed"_s, layerProperties.speed);
-
-        if (layerProperties.changedProperties & LayerChange::TimeOffsetChanged)
-            ts.dumpProperty("timeOffset"_s, layerProperties.timeOffset);
-
-        if (layerProperties.changedProperties & LayerChange::BackingStoreChanged) {
-            if (auto* backingStoreProperties = layerProperties.backingStoreOrProperties.properties.get())
-                ts.dumpProperty("backingStore"_s, *backingStoreProperties);
-            else
-                ts.dumpProperty("backingStore"_s, "removed");
-        }
-
-        if (layerProperties.changedProperties & LayerChange::BackingStoreAttachmentChanged)
-            ts.dumpProperty("backingStoreAttached"_s, layerProperties.backingStoreAttached);
-
-        if (layerProperties.changedProperties & LayerChange::FiltersChanged)
-            ts.dumpProperty("filters"_s, layerProperties.filters ? *layerProperties.filters : WebCore::FilterOperations());
-
-        if (layerProperties.changedProperties & LayerChange::AnimationsChanged) {
-            for (const auto& keyAnimationPair : layerProperties.animationChanges.addedAnimations)
-                ts.dumpProperty(makeString("animation "_s, keyAnimationPair.first), keyAnimationPair.second);
-
-            for (const auto& name : layerProperties.animationChanges.keysOfAnimationsToRemove)
-                ts.dumpProperty("removed animation"_s, name);
-        }
-
-        if (layerProperties.changedProperties & LayerChange::AntialiasesEdgesChanged)
-            ts.dumpProperty("antialiasesEdges"_s, layerProperties.antialiasesEdges);
-
-        if (layerProperties.changedProperties & LayerChange::CustomAppearanceChanged)
-            ts.dumpProperty("customAppearance"_s, layerProperties.customAppearance);
-
-        if (layerProperties.changedProperties & LayerChange::UserInteractionEnabledChanged)
-            ts.dumpProperty("userInteractionEnabled"_s, layerProperties.userInteractionEnabled);
-
-        if (layerProperties.changedProperties & LayerChange::EventRegionChanged)
-            ts.dumpProperty("eventRegion"_s, layerProperties.eventRegion);
-
-#if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
-        if (layerProperties.changedProperties & LayerChange::VisibleRectChanged)
-            ts.dumpProperty("visibleRect"_s, layerProperties.visibleRect);
-#endif
-#if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
-        if (layerProperties.changedProperties & LayerChange::SeparatedChanged)
-            ts.dumpProperty("isSeparated"_s, layerProperties.isSeparated);
-
-#if HAVE(CORE_ANIMATION_SEPARATED_PORTALS)
-        if (layerProperties.changedProperties & LayerChange::SeparatedPortalChanged)
-            ts.dumpProperty("isSeparatedPortal"_s, layerProperties.isSeparatedPortal);
-
-        if (layerProperties.changedProperties & LayerChange::DescendentOfSeparatedPortalChanged)
-            ts.dumpProperty("isDescendentOfSeparatedPortal"_s, layerProperties.isDescendentOfSeparatedPortal);
-#endif
-#endif
-
-        if (layerProperties.changedProperties & LayerChange::VideoGravityChanged)
-            ts.dumpProperty("videoGravity"_s, layerProperties.videoGravity);
-
-#if HAVE(CORE_MATERIAL)
-        if (layerProperties.changedProperties & LayerChange::AppleVisualEffectChanged)
-            ts.dumpProperty("appleVisualEffectData"_s, layerProperties.appleVisualEffectData);
-#endif
-
-        if (layerProperties.changedProperties & LayerChange::ShadowPathChanged)
-            ts.dumpProperty("shadowPath"_s, layerProperties.shadowPath.isEmpty() ? "empty" : "set");
-
-        if (layerProperties.changedProperties & LayerChange::HidesFromScreenCaptureChanged)
-            ts.dumpProperty("hidesFromScreenCapture"_s, layerProperties.hidesFromScreenCapture);
-
-#if ENABLE(THREADED_ANIMATIONS)
-        if (layerProperties.changedProperties & LayerChange::AnimationExtentChanged) {
-            if (auto& animationExtent = layerProperties.animationExtent)
-                ts.dumpProperty("animationExtent"_s, *animationExtent);
-            else
-                ts.dumpProperty("animationExtent"_s, "unknown");
-        }
-#endif
-
-        if (auto displayOnlyImage = layerProperties.displayOnlyImage)
-            ts.dumpProperty("displayOnlyImage"_s, *displayOnlyImage);
-    }
-}
-
 void RemoteLayerTreeTransaction::dump() const
 {
     SAFE_WTFLOGALWAYS("%s", description().utf8());
 }
 
-String RemoteLayerTreeTransaction::description() const
-{
-    TextStream ts;
-
-    ts.startGroup();
-    ts << "layer tree"_s;
-
-    ts.dumpProperty("contentsSize"_s, m_contentsSize);
-    ts.dumpProperty("scrollGeometryContentSize"_s, m_scrollGeometryContentSize);
-    if (m_scrollOrigin != WebCore::IntPoint::zero())
-        ts.dumpProperty("scrollOrigin"_s, m_scrollOrigin);
-
-    ts.dumpProperty("root-layer"_s, m_rootLayerID);
-    if (remoteContextHostedIdentifier())
-        ts.dumpProperty("hosted-identifier"_s, *remoteContextHostedIdentifier());
-
-    if (!m_createdLayers.isEmpty()) {
-        TextStream::GroupScope group(ts);
-        ts << "created-layers"_s;
-        for (const auto& createdLayer : m_createdLayers) {
-            TextStream::GroupScope group(ts);
-            ts << createdLayer.type <<" " << createdLayer.layerID;
-            if (createdLayer.hostIdentifier())
-                ts << "(host " << *createdLayer.hostIdentifier() << ')';
-            switch (createdLayer.type) {
-            case WebCore::PlatformCALayer::LayerType::LayerTypeAVPlayerLayer:
-                ts << " (context-id "_s << createdLayer.hostingContextID() << ')';
-                break;
-            case WebCore::PlatformCALayer::LayerType::LayerTypeCustom:
-                ts << " (context-id "_s << createdLayer.hostingContextID() << ')';
-                break;
-#if ENABLE(MODEL_ELEMENT)
-            case WebCore::PlatformCALayer::LayerType::LayerTypeModelLayer:
-                if (auto* model = std::get_if<Ref<WebCore::Model>>(&createdLayer.additionalData))
-                    ts << " (model "_s << model->get() << ')';
-                break;
-#endif
-#if HAVE(CORE_ANIMATION_SEPARATED_LAYERS)
-            case WebCore::PlatformCALayer::LayerType::LayerTypeSeparatedImageLayer:
-                ts << " (separated image)"_s;
-                break;
-#endif
-            default:
-                break;
-            }
-        }
-    }
-
-    dumpChangedLayers(ts, m_changedLayers.changedLayerProperties);
-
-    if (!m_destroyedLayerIDs.isEmpty())
-        ts.dumpProperty<Vector<WebCore::PlatformLayerIdentifier>>("destroyed-layers", m_destroyedLayerIDs);
-
-    ts.endGroup();
-
-    return ts.release();
-}
-
 #endif // !defined(NDEBUG) || !LOG_DISABLED
 
-bool RemoteLayerTreeTransaction::hasAnyLayerChanges() const
+Vector<WebCore::PlatformLayerIdentifier> RemoteLayerTreeTransaction::sortedChangedLayerIDsForSwift() const
 {
-    return m_changedLayers.changedLayers.size()
-        || m_changedLayers.changedLayerProperties.size()
-        || m_createdLayers.size()
-        || m_destroyedLayerIDs.size()
-        || m_layerIDsWithNewlyUnreachableBackingStore.size();
+    auto layerIDs = copyToVector(m_changedLayers.changedLayerProperties.keys());
+    std::ranges::sort(layerIDs, { }, &WebCore::PlatformLayerIdentifier::object);
+    return layerIDs;
+}
+
+const LayerProperties& RemoteLayerTreeTransaction::changedLayerPropertiesForSwift(WebCore::PlatformLayerIdentifier layerID) const
+{
+    auto* properties = m_changedLayers.changedLayerProperties.get(layerID);
+    RELEASE_ASSERT(properties);
+    return *properties;
+}
+
+String LayerProperties::backingStorePropertiesTextForSwift(int indent) const
+{
+    return textForSwift(*backingStoreOrProperties.properties, indent);
 }
 
 HashSet<Ref<PlatformCALayerRemote>>& RemoteLayerTreeTransaction::changedLayers()
@@ -367,12 +123,12 @@ LayerPropertiesMap& RemoteLayerTreeTransaction::changedLayerProperties()
     return m_changedLayers.changedLayerProperties;
 }
 
-void RemoteLayerTreeTransaction::prepareChangedLayersForSwift()
+void RemoteLayerTreeTransaction::noteChangedLayerForSwift(WebCore::PlatformLayerIdentifier layerID, const LayerProperties& properties)
 {
     ASSERT(!isInAuxiliaryProcess());
-    m_changedLayersForSwift = WTF::map(m_changedLayers.changedLayerProperties, [](auto& entry) {
-        return std::pair<WebCore::PlatformLayerIdentifier, const LayerProperties*> { entry.key, entry.value.ptr() };
-    });
+    if (!m_changedLayersForSwift.capacity())
+        m_changedLayersForSwift.reserveCapacity(m_changedLayers.changedLayerProperties.size());
+    m_changedLayersForSwift.append({ layerID, &properties });
 }
 
 ChangedLayers::ChangedLayers() = default;
@@ -399,6 +155,15 @@ RemoteLayerTreeTransaction::LayerCreationProperties::LayerCreationProperties(Mar
     , type(type)
     , videoElementData(WTF::move(videoElementData))
     , additionalData(WTF::move(additionalData)) { }
+
+String RemoteLayerTreeTransaction::LayerCreationProperties::modelTextForSwift() const
+{
+#if ENABLE(MODEL_ELEMENT)
+    if (auto* model = std::get_if<Ref<WebCore::Model>>(&additionalData))
+        return textForSwift(model->get(), 0);
+#endif
+    return { };
+}
 
 std::optional<WebCore::LayerHostingContextIdentifier> RemoteLayerTreeTransaction::LayerCreationProperties::hostIdentifier() const
 {

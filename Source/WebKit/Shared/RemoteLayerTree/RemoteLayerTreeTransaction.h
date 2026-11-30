@@ -75,7 +75,7 @@ struct ChangedLayers {
     ~ChangedLayers();
 };
 
-class __attribute__((swift_attr("~Sendable"))) RemoteLayerTreeTransaction final : public CanMakeCheckedPtr<RemoteLayerTreeTransaction> {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeTransaction.swift") __attribute__((swift_attr("~Sendable"))) RemoteLayerTreeTransaction final : public CanMakeCheckedPtr<RemoteLayerTreeTransaction> {
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeTransaction);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeTransaction);
 public:
@@ -123,6 +123,7 @@ public:
 #endif
         bool preservesFlip() const;
         float hostingDeviceScaleFactor() const;
+        String modelTextForSwift() const;
 
 #if ENABLE(MODEL_PROCESS)
         RefPtr<WebCore::ModelContext> modelContext() const;
@@ -140,36 +141,57 @@ public:
     void setDestroyedLayerIDs(Vector<WebCore::PlatformLayerIdentifier>);
     void setLayerIDsWithNewlyUnreachableBackingStore(Vector<WebCore::PlatformLayerIdentifier>);
 
+    String description() const; // RemoteLayerTreeTransaction.swift
 #if !defined(NDEBUG) || !LOG_DISABLED
-    String description() const;
     void dump() const;
 #endif
     
     NODELETE bool hasAnyLayerChanges() const;
+    // FIXME: Remove when Swift can read a HashSet of Ref (not yet SWIFT_ESCAPABLE).
+    bool hasChangedLayers() const { return m_changedLayers.changedLayers.size() || m_changedLayers.changedLayerProperties.size(); }
 
     const Vector<LayerCreationProperties>& createdLayers() const LIFETIME_BOUND { return m_createdLayers; }
     const Vector<WebCore::PlatformLayerIdentifier>& destroyedLayers() const LIFETIME_BOUND { return m_destroyedLayerIDs; }
     const Vector<WebCore::PlatformLayerIdentifier>& layerIDsWithNewlyUnreachableBackingStore() const LIFETIME_BOUND { return m_layerIDsWithNewlyUnreachableBackingStore; }
+    // Swift reads these lists by index: it does not import the lifetime-bound references above.
+    size_t createdLayerCountForSwift() const { return m_createdLayers.size(); }
+    size_t destroyedLayerCountForSwift() const { return m_destroyedLayerIDs.size(); }
+    WebCore::PlatformLayerIdentifier destroyedLayerIDForSwift(size_t index) const { return m_destroyedLayerIDs[index]; }
+    Vector<WebCore::PlatformLayerIdentifier> destroyedLayerIDsForSwift() const { return m_destroyedLayerIDs; }
+    struct CreatedLayerIndex {
+        size_t value;
+    };
+    const LayerCreationProperties& operator[](CreatedLayerIndex index) const LIFETIME_BOUND { return m_createdLayers[index.value]; }
+    size_t newlyUnreachableLayerCountForSwift() const { return m_layerIDsWithNewlyUnreachableBackingStore.size(); }
+    WebCore::PlatformLayerIdentifier newlyUnreachableLayerIDForSwift(size_t index) const { return m_layerIDsWithNewlyUnreachableBackingStore[index]; }
 
     NODELETE HashSet<Ref<PlatformCALayerRemote>>& changedLayers() LIFETIME_BOUND;
 
     NODELETE const LayerPropertiesMap& changedLayerProperties() const LIFETIME_BOUND;
     NODELETE LayerPropertiesMap& changedLayerProperties() LIFETIME_BOUND;
 
-    // Swift reads the changed layers through these, in the map's order: the UI-process commit fills the list once
-    // with prepareChangedLayersForSwift() before Swift runs, and the non-const changedLayerProperties() empties it,
-    // so it never outlives a change to the map. FIXME: Delete when Swift can iterate LayerPropertiesMap.
+    // Swift reads the changed layers through these, in the map's order, as commitLayerTree() notes them before Swift runs.
+    // FIXME: Delete when Swift can iterate LayerPropertiesMap.
     struct ChangedLayerIndex {
         size_t value;
     };
-    void prepareChangedLayersForSwift();
-    size_t changedLayerCountForSwift() const { return m_changedLayersForSwift.size(); }
+    SWIFT_UNSAFE void noteChangedLayerForSwift(WebCore::PlatformLayerIdentifier, const LayerProperties&);
+    // description() reads the changed layers sorted by layer ID, and does not change the list above.
+    Vector<WebCore::PlatformLayerIdentifier> sortedChangedLayerIDsForSwift() const;
+    const LayerProperties& operator[](WebCore::PlatformLayerIdentifier layerID) const LIFETIME_BOUND { return changedLayerPropertiesForSwift(layerID); }
+    const LayerProperties& changedLayerPropertiesForSwift(WebCore::PlatformLayerIdentifier) const LIFETIME_BOUND;
+    size_t changedLayerCountForSwift() const
+    {
+        ASSERT(m_changedLayersForSwift.size() == m_changedLayers.changedLayerProperties.size());
+        return m_changedLayersForSwift.size();
+    }
     WebCore::PlatformLayerIdentifier changedLayerIDForSwift(ChangedLayerIndex index) const
     {
         RELEASE_ASSERT(index.value < m_changedLayersForSwift.size());
         return m_changedLayersForSwift[index.value].first;
     }
-    const LayerProperties& operator[](ChangedLayerIndex index) const LIFETIME_BOUND
+    const LayerProperties& operator[](ChangedLayerIndex index) const LIFETIME_BOUND { return changedLayerPropertiesForSwift(index); }
+    const LayerProperties& changedLayerPropertiesForSwift(ChangedLayerIndex index) const LIFETIME_BOUND
     {
         RELEASE_ASSERT(index.value < m_changedLayersForSwift.size());
         return *m_changedLayersForSwift[index.value].second;

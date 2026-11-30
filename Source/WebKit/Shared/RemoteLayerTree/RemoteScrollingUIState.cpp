@@ -49,61 +49,22 @@ void RemoteScrollingUIState::reset()
     m_nodesWithActiveRubberband.clear();
 }
 
-void RemoteScrollingUIState::addNodeWithActiveScrollSnap(WebCore::ScrollingNodeID nodeID)
+HashSet<WebCore::ScrollingNodeID>& RemoteScrollingUIState::nodes(RemoteScrollingUIStateChanges change)
 {
-    auto addResult = m_nodesWithActiveScrollSnap.add(nodeID);
-    if (addResult.isNewEntry)
-        m_changes.add(Changes::ScrollSnapNodes);
+    switch (change) {
+    case RemoteScrollingUIStateChanges::ScrollSnapNodes:
+        return m_nodesWithActiveScrollSnap;
+    case RemoteScrollingUIStateChanges::UserScrollNodes:
+        return m_nodesWithActiveUserScrolls;
+    case RemoteScrollingUIStateChanges::RubberbandingNodes:
+        return m_nodesWithActiveRubberband;
+    }
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
-void RemoteScrollingUIState::removeNodeWithActiveScrollSnap(WebCore::ScrollingNodeID nodeID)
+bool RemoteScrollingUIState::addNode(RemoteScrollingUIStateChanges change, WebCore::ScrollingNodeID nodeID)
 {
-    if (m_nodesWithActiveScrollSnap.remove(nodeID))
-        m_changes.add(Changes::ScrollSnapNodes);
-}
-
-void RemoteScrollingUIState::addNodeWithActiveUserScroll(WebCore::ScrollingNodeID nodeID)
-{
-    auto addResult = m_nodesWithActiveUserScrolls.add(nodeID);
-    if (addResult.isNewEntry)
-        m_changes.add(Changes::UserScrollNodes);
-}
-
-void RemoteScrollingUIState::removeNodeWithActiveUserScroll(WebCore::ScrollingNodeID nodeID)
-{
-    if (m_nodesWithActiveUserScrolls.remove(nodeID))
-        m_changes.add(Changes::UserScrollNodes);
-}
-
-void RemoteScrollingUIState::clearNodesWithActiveUserScroll()
-{
-    if (m_nodesWithActiveUserScrolls.isEmpty())
-        return;
-
-    m_nodesWithActiveUserScrolls.clear();
-    m_changes.add(Changes::UserScrollNodes);
-}
-
-void RemoteScrollingUIState::addNodeWithActiveRubberband(WebCore::ScrollingNodeID nodeID)
-{
-    auto addResult = m_nodesWithActiveRubberband.add(nodeID);
-    if (addResult.isNewEntry)
-        m_changes.add(Changes::RubberbandingNodes);
-}
-
-void RemoteScrollingUIState::removeNodeWithActiveRubberband(WebCore::ScrollingNodeID nodeID)
-{
-    if (m_nodesWithActiveRubberband.remove(nodeID))
-        m_changes.add(Changes::RubberbandingNodes);
-}
-
-void RemoteScrollingUIState::clearNodesWithActiveRubberband()
-{
-    if (m_nodesWithActiveRubberband.isEmpty())
-        return;
-
-    m_nodesWithActiveRubberband.clear();
-    m_changes.add(Changes::RubberbandingNodes);
+    return nodes(change).add(nodeID).isNewEntry;
 }
 
 } // namespace WebKit

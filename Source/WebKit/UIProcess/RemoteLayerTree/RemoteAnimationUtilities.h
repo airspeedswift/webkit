@@ -27,25 +27,41 @@
 
 #if ENABLE(THREADED_ANIMATIONS)
 
+#include <WebCore/AcceleratedEffectValues.h>
+#include <WebCore/Matrix3DTransformOperation.h>
+#include <WebCore/MatrixTransformOperation.h>
+#include <WebCore/PerspectiveTransformOperation.h>
+#include <WebCore/RotateTransformOperation.h>
+#include <WebCore/ScaleTransformOperation.h>
+#include <WebCore/SkewTransformOperation.h>
+#include <WebCore/TranslateTransformOperation.h>
 #include <wtf/JSONValues.h>
-
-namespace WebCore {
-enum class AcceleratedEffectProperty : uint16_t;
-enum class CompositeOperation : uint8_t;
-struct AcceleratedEffectValues;
-struct AnimationEffectTiming;
-class TimingFunction;
-class WebAnimationTime;
-}
 
 namespace WebKit {
 
-String toStringForTesting(WebCore::AcceleratedEffectProperty);
-Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::WebAnimationTime>);
-Ref<JSON::Value> toJSONForTesting(std::optional<WebCore::CompositeOperation>);
-Ref<JSON::Value> toJSONForTesting(const RefPtr<WebCore::TimingFunction>&);
-Ref<JSON::Object> toJSONForTesting(const WebCore::AcceleratedEffectValues&, const OptionSet<WebCore::AcceleratedEffectProperty>&);
-Ref<JSON::Object> toJSONForTesting(const WebCore::AnimationEffectTiming&);
+using AcceleratedEffectProperties = OptionSet<WebCore::AcceleratedEffectProperty>;
+
+// Swift cannot downcast a foreign reference type, nor switch over a Variant.
+inline RefPtr<WebCore::MatrixTransformOperation> matrixTransformOperationForSwift(WebCore::TransformOperation& operation) { return dynamicDowncast<WebCore::MatrixTransformOperation>(operation); }
+inline RefPtr<WebCore::Matrix3DTransformOperation> matrix3DTransformOperationForSwift(WebCore::TransformOperation& operation) { return dynamicDowncast<WebCore::Matrix3DTransformOperation>(operation); }
+inline RefPtr<WebCore::PerspectiveTransformOperation> perspectiveTransformOperationForSwift(WebCore::TransformOperation& operation) { return dynamicDowncast<WebCore::PerspectiveTransformOperation>(operation); }
+inline RefPtr<WebCore::RotateTransformOperation> rotateTransformOperationForSwift(WebCore::TransformOperation& operation) { return dynamicDowncast<WebCore::RotateTransformOperation>(operation); }
+inline RefPtr<WebCore::ScaleTransformOperation> scaleTransformOperationForSwift(WebCore::TransformOperation& operation) { return dynamicDowncast<WebCore::ScaleTransformOperation>(operation); }
+inline RefPtr<WebCore::SkewTransformOperation> skewTransformOperationForSwift(WebCore::TransformOperation& operation) { return dynamicDowncast<WebCore::SkewTransformOperation>(operation); }
+inline RefPtr<WebCore::TranslateTransformOperation> translateTransformOperationForSwift(WebCore::TransformOperation& operation) { return dynamicDowncast<WebCore::TranslateTransformOperation>(operation); }
+inline bool offsetPositionIsNormalForSwift(const WebCore::AcceleratedEffectOffsetPosition& position) { return WTF::holdsAlternative<WebCore::AcceleratedEffectOffsetPosition::Normal>(position.value); }
+inline std::optional<WebCore::FloatPoint> offsetPositionPointForSwift(const WebCore::AcceleratedEffectOffsetPosition& position)
+{
+    if (auto* point = std::get_if<WebCore::FloatPoint>(&position.value))
+        return *point;
+    return std::nullopt;
+}
+
+// Swift cannot convert a Ref<JSON::Object> or Ref<JSON::Array> to the Ref<JSON::ObjectBase> or Ref<JSON::ArrayBase>
+// these take.
+inline void setObjectForSwift(JSON::Object& object, const String& name, Ref<JSON::Object> value) { object.setObject(name, WTF::move(value)); }
+inline void setArrayForSwift(JSON::Object& object, const String& name, Ref<JSON::Array> value) { object.setArray(name, WTF::move(value)); }
+inline void pushObjectForSwift(JSON::Array& array, Ref<JSON::Object> value) { array.pushObject(WTF::move(value)); }
 
 }
 

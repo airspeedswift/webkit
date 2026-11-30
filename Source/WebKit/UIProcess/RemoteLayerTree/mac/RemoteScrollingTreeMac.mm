@@ -33,23 +33,19 @@
 #import "RemoteLayerTreeNode.h"
 #import "RemoteScrollingCoordinatorProxy.h"
 #import "RemoteScrollingTreeCocoa.h"
-#import "ScrollingTreeFrameScrollingNodeRemoteMac.h"
-#import "ScrollingTreeOverflowScrollingNodeRemoteMac.h"
-#import "ScrollingTreePluginScrollingNodeRemoteMac.h"
 #import <WebCore/EventRegion.h>
 #import <WebCore/FrameView.h>
 #import <WebCore/LocalFrameView.h>
 #import <WebCore/ScrollingThread.h>
-#import <WebCore/ScrollingTreeFixedNodeCocoa.h>
 #import <WebCore/ScrollingTreeFrameScrollingNodeMac.h>
 #import <WebCore/ScrollingTreeOverflowScrollProxyNode.h>
 #import <WebCore/ScrollingTreePositionedNode.h>
 #import <WebCore/WebCoreCALayerExtras.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
+#import <wtf/BlockPtr.h>
 #import <wtf/SetForScope.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/text/TextStream.h>
-#import <wtf/Scope.h>
 
 namespace WebKit {
 
@@ -76,266 +72,9 @@ RemoteScrollingTreeMac::RemoteScrollingTreeMac(RemoteScrollingCoordinatorProxy& 
 
 RemoteScrollingTreeMac::~RemoteScrollingTreeMac() = default;
 
-void RemoteScrollingTreeMac::handleWheelEventPhase(ScrollingNodeID nodeID, PlatformWheelEventPhase phase)
+void RemoteScrollingTreeMac::dispatchToScrollingThread(void (^block)(void))
 {
-    RefPtr targetNode = nodeForID(nodeID);
-    if (RefPtr node = dynamicDowncast<ScrollingTreeScrollingNode>(targetNode))
-        node->handleWheelEventPhase(phase);
-}
-
-void RemoteScrollingTreeMac::displayDidRefresh(PlatformDisplayID)
-{
-    ASSERT(ScrollingThread::isCurrentThread());
-
-    Locker locker { m_treeLock };
-    serviceScrollAnimations(MonotonicTime::now()); // FIXME: Share timestamp with the rest of the update.
-}
-
-void RemoteScrollingTreeMac::clearNodesWithUserScrollInProgress()
-{
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, this] {
-        RemoteScrollingTree::clearNodesWithUserScrollInProgress();
-    });
-}
-
-Ref<ScrollingTreeNode> RemoteScrollingTreeMac::createScrollingTreeNode(ScrollingNodeType nodeType, ScrollingNodeID nodeID)
-{
-    switch (nodeType) {
-    case ScrollingNodeType::MainFrame:
-    case ScrollingNodeType::Subframe:
-        return ScrollingTreeFrameScrollingNodeRemoteMac::create(*this, nodeType, nodeID);
-
-    case ScrollingNodeType::Overflow:
-        return ScrollingTreeOverflowScrollingNodeRemoteMac::create(*this, nodeID);
-
-    case ScrollingNodeType::PluginScrolling:
-        return ScrollingTreePluginScrollingNodeRemoteMac::create(*this, nodeID);
-
-    case ScrollingNodeType::FrameHosting:
-    case ScrollingNodeType::PluginHosting:
-    case ScrollingNodeType::OverflowProxy:
-    case ScrollingNodeType::Fixed:
-    case ScrollingNodeType::Sticky:
-    case ScrollingNodeType::Positioned:
-        return RemoteScrollingTree::createScrollingTreeNode(nodeType, nodeID);
-    }
-    ASSERT_NOT_REACHED();
-    return ScrollingTreeFixedNodeCocoa::create(*this, nodeID);
-}
-
-void RemoteScrollingTreeMac::didCommitTree()
-{
-    ASSERT(isMainRunLoop());
-
-    if (m_nodesWithPendingScrollAnimations.isEmpty() && m_nodesWithPendingKeyboardScrollAnimations.isEmpty())
-        return;
-
-    ScrollingThread::dispatch([protectedThis = Ref { *this }]() {
-        Locker treeLocker { protectedThis->m_treeLock };
-        protectedThis->startPendingScrollAnimations();
-    });
-}
-
-void RemoteScrollingTreeMac::startPendingScrollAnimations()
-{
-    ASSERT(ScrollingThread::isCurrentThread());
-    ASSERT_WITH_SECURITY_IMPLICATION(m_treeLock.isLocked());
-
-    auto nodesWithPendingScrollAnimations = std::exchange(m_nodesWithPendingScrollAnimations, { });
-    for (auto& [nodeID, data] : nodesWithPendingScrollAnimations) {
-        RefPtr targetNode = dynamicDowncast<ScrollingTreeScrollingNode>(nodeForID(nodeID));
-        if (!targetNode)
-            continue;
-
-        LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingTreeMac::startPendingScrollAnimations() for node " << nodeID << " with data " << data);
-
-        auto finalPosition = data.destinationPosition(targetNode->currentScrollPosition());
-        targetNode->startAnimatedScrollToPosition(finalPosition, data.animationCurve);
-    }
-
-    auto nodesWithPendingKeyboardScrollAnimations = std::exchange(m_nodesWithPendingKeyboardScrollAnimations, { });
-    for (const auto& [key, value] : nodesWithPendingKeyboardScrollAnimations) {
-        RefPtr targetNode = dynamicDowncast<ScrollingTreeScrollingNode>(nodeForID(key));
-        if (!targetNode)
-            continue;
-
-        targetNode->handleKeyboardScrollRequest(value);
-    }
-}
-
-void RemoteScrollingTreeMac::setRubberBandingInProgressForNode(ScrollingNodeID nodeID, bool isRubberBanding)
-{
-    ScrollingTree::setRubberBandingInProgressForNode(nodeID, isRubberBanding);
-
-    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, nodeID, isRubberBanding] {
-        if (RefPtr scrollingCoordinatorProxy = protectedThis->scrollingCoordinatorProxy())
-            scrollingCoordinatorProxy->setRubberBandingInProgressForNode(nodeID, isRubberBanding);
-    });
-}
-
-void RemoteScrollingTreeMac::scrollingTreeNodeDidScroll(ScrollingTreeScrollingNode& node, ScrollingLayerPositionAction action)
-{
-    ScrollingTree::scrollingTreeNodeDidScroll(node, action);
-
-#if ENABLE(THREADED_ANIMATIONS)
-    updateProgressBasedTimelinesForNode(node);
-#endif
-
-    std::optional<FloatPoint> layoutViewportOrigin;
-    if (auto* scrollingNode = dynamicDowncast<ScrollingTreeFrameScrollingNode>(node))
-        layoutViewportOrigin = scrollingNode->layoutViewport().location();
-
-    if (isHandlingProgrammaticScroll())
-        return;
-
-    auto scrollUpdate = ScrollUpdate {
-        .nodeID = node.scrollingNodeID(),
-        .scrollPosition = node.currentScrollPosition(),
-        .data = ScrollUpdateData {
-            .updateType = ScrollUpdateType::PositionUpdate,
-            .updateLayerPositionAction = action,
-            .layoutViewportOriginOrOverrideRect = layoutViewportOrigin,
-            .scrollRelativity = relativityForScrollUpdate(),
-        }
-    };
-    addPendingScrollUpdate(WTF::move(scrollUpdate));
-}
-
-void RemoteScrollingTreeMac::scrollingTreeNodeDidStopAnimatedScroll(ScrollingTreeScrollingNode& node)
-{
-    auto scrollUpdate = ScrollUpdate {
-        .nodeID = node.scrollingNodeID(),
-        .scrollPosition = { },
-        .data = ScrollUpdateData {
-            .updateType = ScrollUpdateType::AnimatedScrollDidEnd,
-        }
-    };
-    addPendingScrollUpdate(WTF::move(scrollUpdate));
-}
-
-void RemoteScrollingTreeMac::scrollingTreeNodeDidStopWheelEventScroll(WebCore::ScrollingTreeScrollingNode& node)
-{
-    ASSERT(ScrollingThread::isCurrentThread());
-
-    auto scrollUpdate = ScrollUpdate {
-        .nodeID = node.scrollingNodeID(),
-        .scrollPosition = { },
-        .data = ScrollUpdateData {
-            .updateType = ScrollUpdateType::WheelEventScrollDidEnd,
-        }
-    };
-    addPendingScrollUpdate(WTF::move(scrollUpdate));
-}
-
-RequestsScrollHandling RemoteScrollingTreeMac::scrollingTreeNodeRequestsScroll(ScrollingNodeID nodeID, RequestedScrollData request)
-{
-    if (isAnimatedUpdate(request.requestType)) {
-        ASSERT_WITH_SECURITY_IMPLICATION(m_treeLock.isLocked());
-        m_nodesWithPendingScrollAnimations.set(nodeID, request);
-        return RequestsScrollHandling::Handled;
-    }
-    return RequestsScrollHandling::Unhandled;
-}
-
-bool RemoteScrollingTreeMac::scrollingTreeNodeRequestsKeyboardScroll(ScrollingNodeID nodeID, RequestedKeyboardScrollData request)
-{
-    ASSERT_WITH_SECURITY_IMPLICATION(m_treeLock.isLocked());
-    m_nodesWithPendingKeyboardScrollAnimations.set(nodeID, request);
-    return true;
-}
-
-void RemoteScrollingTreeMac::willSendEventForDefaultHandling(const PlatformWheelEvent&)
-{
-    ASSERT(ScrollingThread::isCurrentThread());
-
-    Locker locker { m_treeLock };
-    m_receivedBeganEventFromMainThread = false;
-}
-
-void RemoteScrollingTreeMac::waitForEventDefaultHandlingCompletion(const PlatformWheelEvent& wheelEvent)
-{
-    ASSERT(ScrollingThread::isCurrentThread());
-
-    if (!wheelEvent.isGestureStart())
-        return;
-
-    Locker locker { m_treeLock };
-
-    static constexpr auto maxAllowableEventProcessingDelay = 50_ms;
-    auto startTime = MonotonicTime::now();
-    auto timeoutTime = startTime + maxAllowableEventProcessingDelay;
-
-    bool receivedEvent = m_waitingForBeganEventCondition.waitUntil(m_treeLock, timeoutTime, [&] {
-        assertIsHeld(m_treeLock);
-        return m_receivedBeganEventFromMainThread;
-    });
-    if (!receivedEvent) {
-        // Timed out, go asynchronous.
-        setGestureState(WheelScrollGestureState::NonBlocking);
-    }
-
-    LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingTreeMac::waitForEventDefaultHandlingCompletion took " << (MonotonicTime::now() - startTime).milliseconds() << "ms - timed out " << !receivedEvent << " gesture state is " << gestureState());
-}
-
-void RemoteScrollingTreeMac::receivedEventAfterDefaultHandling(const WebCore::PlatformWheelEvent& wheelEvent, std::optional<WheelScrollGestureState> gestureState)
-{
-    LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingTreeMac::receivedEventAfterDefaultHandling - " << wheelEvent << " gestureState " << gestureState);
-
-    ASSERT(isMainRunLoop());
-
-    if (!wheelEvent.isGestureStart())
-        return;
-
-    Locker locker { m_treeLock };
-
-    if (m_receivedBeganEventFromMainThread)
-        return;
-
-    setGestureState(gestureState);
-
-    m_receivedBeganEventFromMainThread = true;
-    m_waitingForBeganEventCondition.notifyOne();
-}
-
-WheelEventHandlingResult RemoteScrollingTreeMac::handleWheelEventAfterDefaultHandling(const PlatformWheelEvent& wheelEvent, std::optional<FrameIdentifier> defaultHandlingFrameID, std::optional<ScrollingNodeID> targetNodeID, std::optional<WheelScrollGestureState> gestureState, bool wasHandled)
-{
-    LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingTreeMac::handleWheelEventAfterDefaultHandling - defaultHandlingFrameID " << defaultHandlingFrameID << " targetNodeID " << targetNodeID << " gestureState " << gestureState << " wasHandled " << wasHandled);
-
-    ASSERT(ScrollingThread::isCurrentThread());
-
-    if (!targetNodeID && (wasHandled || !defaultHandlingFrameID))
-        return WheelEventHandlingResult::unhandled();
-
-    // handleWheelEventWithNode() hands Swift a ScrollingTreeLockedAccess.
-    Ref protectedThis { *this };
-    Locker locker { m_treeLock };
-
-    RefPtr hostedRootNode { defaultHandlingFrameID ? hostedRootNodeForFrame(*defaultHandlingFrameID) : nullptr };
-    if (!targetNodeID && !hostedRootNode)
-        return WheelEventHandlingResult::unhandled();
-
-    if (!targetNodeID && wheelEvent.isGestureStart())
-        gestureState = WheelScrollGestureState::NonBlocking;
-
-    bool allowLatching = false;
-    OptionSet<WheelEventProcessingSteps> processingSteps;
-    if (gestureState.value_or(WheelScrollGestureState::Blocking) == WheelScrollGestureState::NonBlocking) {
-        allowLatching = true;
-        processingSteps = { WheelEventProcessingSteps::AsyncScrolling, WheelEventProcessingSteps::NonBlockingDOMEventDispatch };
-    }
-
-    bool previousAllowLatching = m_allowLatching.exchange(allowLatching);
-    auto restoreAllowLatching = makeScopeExit([&] {
-        m_allowLatching = previousAllowLatching;
-    });
-    if (!targetNodeID) {
-        LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingTreeMac::handleWheelEventAfterDefaultHandling - the process of hosted root node " << hostedRootNode->scrollingNodeID() << " did not handle the event, propagating it to the parent frame");
-        return handleWheelEventWithNode(wheelEvent, processingSteps, hostedRootNode->parent().get(), EventTargeting::Propagate);
-    }
-
-    RefPtr<ScrollingTreeNode> targetNode = nodeForID(*targetNodeID);
-    bool hostedRootNodeCannotScroll { hostedRootNode && targetNodeID == hostedRootNode->scrollingNodeID() && !hostedRootNode->allowsHorizontalScrolling() && !hostedRootNode->allowsVerticalScrolling() };
-    return handleWheelEventWithNode(wheelEvent, processingSteps, targetNode.get(), hostedRootNodeCannotScroll ? EventTargeting::Propagate : EventTargeting::NodeOnly);
+    ScrollingThread::dispatch(makeBlockPtr(block));
 }
 
 void RemoteScrollingTreeMac::lockLayersForHitTesting()
@@ -357,14 +96,14 @@ static std::optional<ScrollingNodeID> scrollingNodeIDForLayer(CALayer *layer)
     return layerTreeNode->scrollingNodeID();
 }
 
-static bool isScrolledBy(const ScrollingTree& tree, ScrollingNodeID scrollingNodeID, CALayer *hitLayer)
+bool RemoteScrollingTreeMac::isScrolledBy(ScrollingNodeID scrollingNodeID, CALayer *hitLayer) const
 {
     for (RetainPtr layer = hitLayer; layer; layer = [layer superlayer]) {
         auto nodeID = scrollingNodeIDForLayer(layer.get());
         if (nodeID == scrollingNodeID)
             return true;
 
-        RefPtr scrollingNode = tree.nodeForID(nodeID);
+        RefPtr scrollingNode = nodeForID(nodeID);
         if (RefPtr scollProxyNode = dynamicDowncast<ScrollingTreeOverflowScrollProxyNode>(scrollingNode)) {
             auto actingOverflowScrollingNodeID = scollProxyNode->overflowScrollingNodeID();
             if (actingOverflowScrollingNodeID == scrollingNodeID)
@@ -380,11 +119,11 @@ static bool isScrolledBy(const ScrollingTree& tree, ScrollingNodeID scrollingNod
     return false;
 }
 
-RefPtr<ScrollingTreeNode> RemoteScrollingTreeMac::scrollingNodeForPoint(FloatPoint point)
+RemoteScrollingTreeMacLayersAtPoint RemoteScrollingTreeMac::layersAtPointToCheckForScrolling(FloatPoint point, bool& hasAnyNonInteractiveScrollingLayers)
 {
     RefPtr rootScrollingNode = rootNode();
     if (!rootScrollingNode)
-        return nullptr;
+        return { };
 
     ASSERT_WITH_SECURITY_IMPLICATION(m_layerHitTestMutex.isLocked());
 
@@ -394,8 +133,7 @@ RefPtr<ScrollingTreeNode> RemoteScrollingTreeMac::scrollingNodeForPoint(FloatPoi
     auto pointInContentsLayer = point;
     pointInContentsLayer.moveBy(rootContentsLayerPosition);
 
-    bool hasAnyNonInteractiveScrollingLayers = false;
-    const Vector layersAtPoint = layersAtPointToCheckForScrolling(layerEventRegionContainsPoint, scrollingNodeIDForLayer, scrolledContentsLayer.get(), pointInContentsLayer, hasAnyNonInteractiveScrollingLayers);
+    auto layersAtPoint = WebCore::layersAtPointToCheckForScrolling(layerEventRegionContainsPoint, scrollingNodeIDForLayer, scrolledContentsLayer.get(), pointInContentsLayer, hasAnyNonInteractiveScrollingLayers);
 
     LOG_WITH_STREAM(UIHitTesting, stream << "RemoteScrollingTreeMac " << this << " scrollingNodeForPoint " << point << " (converted to layer point " << pointInContentsLayer << ") found " << layersAtPoint.size() << " layers");
 #if !LOG_DISABLED
@@ -403,48 +141,7 @@ RefPtr<ScrollingTreeNode> RemoteScrollingTreeMac::scrollingNodeForPoint(FloatPoi
         LOG_WITH_STREAM(UIHitTesting, stream << " layer " << [layer description] << " scrolling node " << scrollingNodeIDForLayer(layer.get()));
 #endif
 
-    if (layersAtPoint.size()) {
-        RetainPtr<CALayer> frontmostInteractiveLayer;
-        for (size_t i = 0 ; i < layersAtPoint.size() ; i++) {
-            auto [layer, point] = layersAtPoint[i];
-
-            if (!layerEventRegionContainsPoint(layer.get(), point))
-                continue;
-
-            if (!frontmostInteractiveLayer)
-                frontmostInteractiveLayer = layer;
-
-            auto scrollingNodeForLayer = [&] (auto layer, auto point) -> RefPtr<ScrollingTreeNode> {
-                UNUSED_PARAM(point);
-                auto nodeID = scrollingNodeIDForLayer(layer.get());
-                RefPtr scrollingNode = nodeForID(nodeID);
-                if (!is<ScrollingTreeScrollingNode>(scrollingNode))
-                    return nullptr;
-                ASSERT(frontmostInteractiveLayer);
-                if (isScrolledBy(*this, *nodeID, frontmostInteractiveLayer.get())) {
-                    LOG_WITH_STREAM(UIHitTesting, stream << "RemoteScrollingTreeMac " << this << " scrollingNodeForPoint " << point << " found scrolling node " << nodeID);
-                    return scrollingNode;
-                }
-                return nullptr;
-            };
-
-            if (RefPtr scrollingNode = scrollingNodeForLayer(layer, point))
-                return scrollingNode;
-
-            // This layer may be scrolled by some other layer further back which may itself be non-interactive.
-            if (hasAnyNonInteractiveScrollingLayers) {
-                for (size_t j = i + 1; j < layersAtPoint.size() ; j++) {
-                    auto [behindLayer, behindPoint] = layersAtPoint[j];
-                    if (RefPtr scrollingNode = scrollingNodeForLayer(behindLayer, behindPoint))
-                        return scrollingNode;
-                }
-            }
-
-        }
-    }
-
-    LOG_WITH_STREAM(UIHitTesting, stream << "RemoteScrollingTreeMac " << this << " scrollingNodeForPoint " << point << " found no scrollable layers; using root node");
-    return rootScrollingNode;
+    return layersAtPoint;
 }
 
 static void collectHitTestableScrollbarLayers(const ScrollingTreeNode& node, HashSet<RetainPtr<CALayer>>& scrollbarLayers)
@@ -510,32 +207,6 @@ OptionSet<EventListenerRegionType> RemoteScrollingTreeMac::eventListenerRegionTy
     }).value_or(OptionSet<EventListenerRegionType> { });
 }
 #endif
-
-void RemoteScrollingTreeMac::triggerMainFrameRubberBandSnapBack()
-{
-    ASSERT(isMainRunLoop());
-    ScrollingThread::dispatch([protectedThis = Ref { *this }]() {
-        Locker locker { protectedThis->m_treeLock };
-        RefPtr rootScrollingNode = dynamicDowncast<ScrollingTreeFrameScrollingNodeMac>(protectedThis->rootNode());
-        if (!rootScrollingNode)
-            return;
-
-        rootScrollingNode->startRubberBandSnapBack();
-    });
-}
-
-void RemoteScrollingTreeMac::mainFrameRubberBandTargetOffsetDidChange()
-{
-    ASSERT(isMainRunLoop());
-    ScrollingThread::dispatch([protectedThis = Ref { *this }]() {
-        Locker locker { protectedThis->m_treeLock };
-        RefPtr rootScrollingNode = dynamicDowncast<ScrollingTreeFrameScrollingNodeMac>(protectedThis->rootNode());
-        if (!rootScrollingNode)
-            return;
-
-        rootScrollingNode->rubberBandTargetOffsetDidChange();
-    });
-}
 
 } // namespace WebKit
 

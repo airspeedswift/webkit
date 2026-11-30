@@ -48,11 +48,6 @@ RemoteMonotonicTimeline::RemoteMonotonicTimeline(TimelineID identifier, const Se
 {
 }
 
-void RemoteMonotonicTimeline::updateCurrentTime(MonotonicTime monotonicTime)
-{
-    m_currentTime = monotonicTime.secondsSinceEpoch() - m_originTime;
-}
-
 } // namespace WebKit
 
 #endif // ENABLE(THREADED_ANIMATIONS)

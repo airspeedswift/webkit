@@ -134,9 +134,9 @@ RemoteLayerBackingStoreCollection* RemoteLayerBackingStore::backingStoreCollecti
     return nullptr;
 }
 
-void RemoteLayerBackingStore::clearBackingStore()
+RemoteLayerBackingStoreCollection* RemoteLayerBackingStore::backingStoreCollectionForSwift() const
 {
-    m_cleared = true;
+    return backingStoreCollection();
 }
 
 void RemoteLayerBackingStore::ensureBackingStore(const Parameters& parameters)
@@ -168,38 +168,6 @@ void RemoteLayerBackingStore::ensureBackingStore(const Parameters& parameters)
     }
 }
 
-bool RemoteLayerBackingStore::hasFrontBuffer() const
-{
-    if (m_contentsBufferHandle)
-        return true;
-    return !m_cleared && !(m_bufferSet && m_bufferSet->remoteFrontBufferIsMissing());
-}
-
-bool RemoteLayerBackingStore::frontBufferMayBeVolatile() const
-{
-    if (!m_bufferSet)
-        return false;
-    return m_bufferSet->requestedVolatility().contains(BufferInSetType::Front);
-}
-
-void RemoteLayerBackingStore::prepareToDisplay()
-{
-    if (performDelegatedLayerDisplay())
-        return;
-
-    RefPtr bufferSet = this->bufferSet();
-    if (!bufferSet)
-        return;
-
-    if (!hasFrontBuffer() || !supportsPartialRepaint())
-        setNeedsDisplay();
-
-    dirtyRepaintCounterIfNecessary();
-
-    bufferSet->prepareToDisplay(dirtyRegion(), supportsPartialRepaint(), hasEmptyDirtyRegion(), drawingRequiresClearedPixels());
-    m_contentsBufferHandle = std::nullopt;
-}
-
 std::unique_ptr<ThreadSafeImageBufferSetFlusher> RemoteLayerBackingStore::createFlusher(ThreadSafeImageBufferSetFlusher::FlushType flushType)
 {
     if (!m_bufferSet)
@@ -207,11 +175,10 @@ std::unique_ptr<ThreadSafeImageBufferSetFlusher> RemoteLayerBackingStore::create
     return m_bufferSet->flushFrontBufferAsync(flushType);
 }
 
-void RemoteLayerBackingStore::submitDrawingCommands()
+void RemoteLayerBackingStore::appendFrontBufferFlusher()
 {
-    if (!m_bufferSet)
-        return;
-    return m_bufferSet->submitDrawingCommands();
+    if (auto flusher = createFlusher())
+        m_frontBufferFlushers.append(WTF::move(flusher));
 }
 
 void RemoteLayerBackingStore::createContextAndPaintContents()
@@ -248,16 +215,6 @@ std::optional<DynamicContentScalingDisplayList> RemoteLayerBackingStore::display
 }
 #endif
 
-void RemoteLayerBackingStore::dump(WTF::TextStream& ts) const
-{
-    ts.dumpProperty("buffer set"_s, m_bufferSet);
-    ts.dumpProperty("is opaque"_s, isOpaque());
-#if HAVE(SUPPORT_HDR_DISPLAY)
-    ts.dumpProperty("requested-headroom", m_maxRequestedEDRHeadroom);
-    ts.dumpProperty("painted-headroom", m_maxPaintedEDRHeadroom);
-#endif
-}
-
 void RemoteLayerBackingStore::encode(IPC::Encoder& encoder) const
 {
     // Only delegated contents encode their handle here. Buffer sets encode their handles
@@ -289,121 +246,20 @@ void RemoteLayerBackingStore::encode(IPC::Encoder& encoder) const
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteLayerBackingStoreProperties);
 
+// The dumps are in RemoteLayerBackingStore.swift.
+void RemoteLayerBackingStore::dump(WTF::TextStream& ts) const
+{
+    ts << dumpText(ts.indent());
+}
+
 void RemoteLayerBackingStoreProperties::dump(TextStream& ts) const
 {
-    auto dumpBuffer = [&](ASCIILiteral name, const std::optional<BufferAndBackendInfo>& bufferInfo) {
-        ts.startGroup();
-        ts << name << ' ';
-        if (bufferInfo)
-            ts << bufferInfo->resourceIdentifier << " backend generation "_s << bufferInfo->backendGeneration;
-        else
-            ts << "none"_s;
-        ts.endGroup();
-    };
-    dumpBuffer("front buffer"_s, m_frontBufferInfo);
-    dumpBuffer("back buffer"_s, m_backBufferInfo);
-    dumpBuffer("secondaryBack buffer"_s, m_secondaryBackBufferInfo);
-
-    ts.dumpProperty("has buffer handle"_s, !!bufferHandle());
 #if HAVE(SUPPORT_HDR_DISPLAY)
-    ts.dumpProperty("requested-headroom", m_maxRequestedEDRHeadroom);
+    float maxRequestedEDRHeadroom = m_maxRequestedEDRHeadroom;
+#else
+    float maxRequestedEDRHeadroom = 1;
 #endif
-}
-
-bool RemoteLayerBackingStore::layerWillBeDisplayed()
-{
-    RefPtr collection = backingStoreCollection();
-    if (!collection) {
-        ASSERT_NOT_REACHED();
-        return false;
-    }
-
-    return collection->backingStoreWillBeDisplayed(*this);
-}
-
-bool RemoteLayerBackingStore::layerWillBeDisplayedWithRenderingSuppression()
-{
-    RefPtr collection = backingStoreCollection();
-    if (!collection) {
-        ASSERT_NOT_REACHED();
-        return false;
-    }
-
-    return collection->backingStoreWillBeDisplayedWithRenderingSuppression(*this);
-}
-
-void RemoteLayerBackingStore::setNeedsDisplay(const IntRect rect)
-{
-    m_dirtyRegion.unite(intersection(layerBounds(), rect));
-}
-
-void RemoteLayerBackingStore::setNeedsDisplay()
-{
-    m_dirtyRegion.unite(layerBounds());
-#if HAVE(SUPPORT_HDR_DISPLAY)
-    m_maxPaintedEDRHeadroom = 1;
-    m_maxRequestedEDRHeadroom = 1;
-#endif
-}
-
-#if HAVE(SUPPORT_HDR_DISPLAY)
-bool RemoteLayerBackingStore::setNeedsDisplayIfEDRHeadroomExceeds(float headroom)
-{
-    if (m_maxPaintedEDRHeadroom > headroom) {
-        setNeedsDisplay();
-        return true;
-    }
-
-    bool wasTonemapped = m_maxRequestedEDRHeadroom > m_maxPaintedEDRHeadroom;
-    if (m_maxPaintedEDRHeadroom < headroom && wasTonemapped) {
-        setNeedsDisplay();
-        return true;
-    }
-    return false;
-}
-#endif
-
-WebCore::IntRect RemoteLayerBackingStore::layerBounds() const
-{
-    return IntRect { { }, expandedIntSize(m_parameters.size) };
-}
-
-PixelFormat RemoteLayerBackingStore::pixelFormat() const
-{
-    switch (contentsFormat()) {
-    case ContentsFormat::RGBA8:
-        return m_parameters.isOpaque ? PixelFormat::BGRX8 : PixelFormat::BGRA8;
-
-#if ENABLE(PIXEL_FORMAT_RGB10)
-    case ContentsFormat::RGBA10:
-        return m_parameters.isOpaque ? PixelFormat::RGB10 : PixelFormat::RGB10A8;
-#endif
-#if ENABLE(PIXEL_FORMAT_RGBA16F)
-    case ContentsFormat::RGBA16F:
-        return PixelFormat::RGBA16F;
-#endif
-    }
-}
-
-unsigned RemoteLayerBackingStore::bytesPerPixel() const
-{
-    return contentsFormatBytesPerPixel(contentsFormat(), m_parameters.isOpaque);
-}
-
-bool RemoteLayerBackingStore::supportsPartialRepaint() const
-{
-#if ENABLE(RE_DYNAMIC_CONTENT_SCALING)
-    // FIXME: Find a way to support partial repaint for backing store that
-    // includes a display list without allowing unbounded memory growth.
-    if (m_parameters.includeDisplayList == WebCore::IncludeDynamicContentScalingDisplayList::Yes)
-        return false;
-#endif
-
-    const unsigned maxSmallLayerBackingArea = 64u * 64u;
-    auto checkedArea = ImageBuffer::calculateBackendSize(m_parameters.size, m_parameters.scale).area<RecordOverflow>();
-    if (!checkedArea.hasOverflowed() && checkedArea <= maxSmallLayerBackingArea)
-        return false;
-    return true;
+    ts << describe(m_frontBufferInfo, m_backBufferInfo, m_secondaryBackBufferInfo, !!bufferHandle(), maxRequestedEDRHeadroom, ts.indent());
 }
 
 bool RemoteLayerBackingStore::drawingRequiresClearedPixels() const
@@ -577,18 +433,7 @@ void RemoteLayerBackingStore::drawInContext(GraphicsContext& context)
         return;
     }
 #endif
-    if (auto flusher = createFlusher())
-        m_frontBufferFlushers.append(WTF::move(flusher));
-
-}
-
-void RemoteLayerBackingStore::flush()
-{
-    if (m_needsFlush) {
-        if (auto flusher = createFlusher())
-            m_frontBufferFlushers.append(WTF::move(flusher));
-        m_needsFlush = false;
-    }
+    appendFrontBufferFlusher();
 }
 
 void RemoteLayerBackingStore::enumerateRectsBeingDrawn(GraphicsContext& context, void (^block)(FloatRect))
@@ -818,24 +663,6 @@ Vector<std::unique_ptr<ThreadSafeImageBufferSetFlusher>> RemoteLayerBackingStore
     return std::exchange(m_frontBufferFlushers, { });
 }
 
-void RemoteLayerBackingStore::purgeFrontBufferForTesting()
-{
-    if (RefPtr collection = backingStoreCollection())
-        collection->purgeFrontBufferForTesting(*this);
-}
-
-void RemoteLayerBackingStore::purgeBackBufferForTesting()
-{
-    if (RefPtr collection = backingStoreCollection())
-        collection->purgeBackBufferForTesting(*this);
-}
-
-void RemoteLayerBackingStore::markFrontBufferVolatileForTesting()
-{
-    if (RefPtr collection = backingStoreCollection())
-        collection->markFrontBufferVolatileForTesting(*this);
-}
-
 TextStream& operator<<(TextStream& ts, const RemoteLayerBackingStore& backingStore)
 {
     backingStore.dump(ts);
@@ -850,15 +677,7 @@ TextStream& operator<<(TextStream& ts, const RemoteLayerBackingStoreProperties& 
 
 TextStream& operator<<(TextStream& ts, BackingStoreNeedsDisplayReason reason)
 {
-    switch (reason) {
-    case BackingStoreNeedsDisplayReason::None: ts << "none"_s; break;
-    case BackingStoreNeedsDisplayReason::NoFrontBuffer: ts << "no front buffer"_s; break;
-    case BackingStoreNeedsDisplayReason::FrontBufferIsVolatile: ts << "volatile front buffer"_s; break;
-    case BackingStoreNeedsDisplayReason::FrontBufferHasNoSharingHandle: ts << "no front buffer sharing handle"_s; break;
-    case BackingStoreNeedsDisplayReason::HasDirtyRegion: ts << "has dirty region"_s; break;
-    }
-
-    return ts;
+    return ts << RemoteLayerBackingStore::needsDisplayReasonText(reason);
 }
 
 RemoteLayerBackingStoreOrProperties::RemoteLayerBackingStoreOrProperties(std::unique_ptr<RemoteLayerBackingStoreProperties>&& properties)

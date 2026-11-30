@@ -36,10 +36,15 @@ namespace WTF {
 // it captures, is released on whichever thread drops the last reference to it, which may be
 // the calling thread. The main run loop is the main thread's, so Swift also sees the blocks of callOnMainRunLoopWithBlock()
 // and ensureOnMainRunLoopWithBlock() as isolated to the main actor.
-WTF_EXPORT_PRIVATE void callOnMainThreadWithBlock(void (^ __attribute__((swift_attr("@Sendable"))) _Nonnull block)(void));
-WTF_EXPORT_PRIVATE void ensureOnMainThreadWithBlock(void (^ __attribute__((swift_attr("@Sendable"))) _Nonnull block)(void));
-WTF_EXPORT_PRIVATE void callOnMainRunLoopWithBlock(void (^ __attribute__((swift_attr("@Sendable"))) __attribute__((swift_attr("@MainActor"))) _Nonnull block)(void));
-WTF_EXPORT_PRIVATE void ensureOnMainRunLoopWithBlock(void (^ __attribute__((swift_attr("@Sendable"))) __attribute__((swift_attr("@MainActor"))) _Nonnull block)(void));
+#define WTF_SENDABLE_BLOCK __attribute__((swift_attr("@Sendable")))
+#define WTF_MAIN_RUN_LOOP_BLOCK WTF_SENDABLE_BLOCK __attribute__((swift_attr("@MainActor")))
+WTF_EXPORT_PRIVATE void callOnMainThreadWithBlock(void (^ WTF_SENDABLE_BLOCK _Nonnull block)(void));
+WTF_EXPORT_PRIVATE void ensureOnMainThreadWithBlock(void (^ WTF_SENDABLE_BLOCK _Nonnull block)(void));
+WTF_EXPORT_PRIVATE void callOnMainRunLoopWithBlock(void (^ WTF_MAIN_RUN_LOOP_BLOCK _Nonnull block)(void));
+WTF_EXPORT_PRIVATE void ensureOnMainRunLoopWithBlock(void (^ WTF_MAIN_RUN_LOOP_BLOCK _Nonnull block)(void));
+
+#undef WTF_MAIN_RUN_LOOP_BLOCK
+#undef WTF_SENDABLE_BLOCK
 
 } // namespace WTF
 

@@ -74,39 +74,6 @@ RemoteScrollingCoordinator::~RemoteScrollingCoordinator()
     WebProcess::singleton().removeMessageReceiver(Messages::RemoteScrollingCoordinator::messageReceiverName(), m_pageIdentifier);
 }
 
-void RemoteScrollingCoordinator::scheduleTreeStateCommit()
-{
-    if (RefPtr webPage = m_webPage.get())
-        protect(webPage->drawingArea())->triggerRenderingUpdate();
-}
-
-bool RemoteScrollingCoordinator::coordinatesScrollingForFrameView(const LocalFrameView& frameView) const
-{
-    auto* renderView = frameView.renderView();
-    return renderView && renderView->usesCompositing();
-}
-
-bool RemoteScrollingCoordinator::isRubberBandInProgress(std::optional<ScrollingNodeID> nodeID) const
-{
-    if (!nodeID)
-        return false;
-    return m_nodesWithActiveRubberBanding.contains(*nodeID);
-}
-
-bool RemoteScrollingCoordinator::isUserScrollInProgress(std::optional<ScrollingNodeID> nodeID) const
-{
-    if (!nodeID)
-        return false;
-    return m_nodesWithActiveUserScrolls.contains(*nodeID);
-}
-
-bool RemoteScrollingCoordinator::isScrollSnapInProgress(std::optional<ScrollingNodeID> nodeID) const
-{
-    if (!nodeID)
-        return false;
-    return m_nodesWithActiveScrollSnap.contains(*nodeID);
-}
-
 UniqueRef<RemoteScrollingCoordinatorTransaction> RemoteScrollingCoordinator::buildTransaction(FrameIdentifier rootFrameID)
 {
     willCommitTree(rootFrameID);
@@ -212,6 +179,17 @@ void RemoteScrollingCoordinator::scrollUpdateForNode(ScrollUpdate&& update, Comp
         applyScrollUpdate(WTF::move(update), ScrollType::User, ViewportRectStability::Stable);
 }
 
+WheelEventHandlingResult RemoteScrollingCoordinator::handleWheelEventForScrolling(const PlatformWheelEvent& wheelEvent, ScrollingNodeID targetNodeID, std::optional<WheelScrollGestureState> gestureState)
+{
+    LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingCoordinator::handleWheelEventForScrolling " << wheelEvent << " - node " << targetNodeID << " gestureState " << gestureState << " will start swipe " << (m_currentWheelEventWillStartSwipe && *m_currentWheelEventWillStartSwipe));
+
+    if (m_currentWheelEventWillStartSwipe && *m_currentWheelEventWillStartSwipe)
+        return WheelEventHandlingResult::unhandled();
+
+    m_currentWheelGestureInfo = NodeAndGestureState { targetNodeID, gestureState };
+    return WheelEventHandlingResult::handled();
+}
+
 void RemoteScrollingCoordinator::scrollingStateInUIProcessChanged(const RemoteScrollingUIState& uiState)
 {
     // FIXME: Also track m_nodesWithActiveRubberBanding.
@@ -223,45 +201,6 @@ void RemoteScrollingCoordinator::scrollingStateInUIProcessChanged(const RemoteSc
 
     if (uiState.changes().contains(RemoteScrollingUIStateChanges::RubberbandingNodes))
         m_nodesWithActiveRubberBanding = uiState.nodesWithActiveRubberband();
-}
-
-void RemoteScrollingCoordinator::addNodeWithActiveRubberBanding(ScrollingNodeID nodeID)
-{
-    m_nodesWithActiveRubberBanding.add(nodeID);
-}
-
-void RemoteScrollingCoordinator::removeNodeWithActiveRubberBanding(ScrollingNodeID nodeID)
-{
-    m_nodesWithActiveRubberBanding.remove(nodeID);
-}
-
-void RemoteScrollingCoordinator::receivedWheelEventWithPhases(WebCore::PlatformWheelEventPhase phase, WebCore::PlatformWheelEventPhase momentumPhase)
-{
-    if (auto monitor = page()->wheelEventTestMonitor())
-        monitor->receivedWheelEventWithPhases(phase, momentumPhase);
-}
-
-void RemoteScrollingCoordinator::startDeferringScrollingTestCompletionForNode(WebCore::ScrollingNodeID nodeID, OptionSet<WebCore::WheelEventTestMonitor::DeferReason> reason)
-{
-    if (auto monitor = page()->wheelEventTestMonitor())
-        monitor->deferForReason(nodeID, reason);
-}
-
-void RemoteScrollingCoordinator::stopDeferringScrollingTestCompletionForNode(WebCore::ScrollingNodeID nodeID, OptionSet<WebCore::WheelEventTestMonitor::DeferReason> reason)
-{
-    if (auto monitor = page()->wheelEventTestMonitor())
-        monitor->removeDeferralForReason(nodeID, reason);
-}
-
-WheelEventHandlingResult RemoteScrollingCoordinator::handleWheelEventForScrolling(const PlatformWheelEvent& wheelEvent, ScrollingNodeID targetNodeID, std::optional<WheelScrollGestureState> gestureState)
-{
-    LOG_WITH_STREAM(Scrolling, stream << "RemoteScrollingCoordinator::handleWheelEventForScrolling " << wheelEvent << " - node " << targetNodeID << " gestureState " << gestureState << " will start swipe " << (m_currentWheelEventWillStartSwipe && *m_currentWheelEventWillStartSwipe));
-
-    if (m_currentWheelEventWillStartSwipe && *m_currentWheelEventWillStartSwipe)
-        return WheelEventHandlingResult::unhandled();
-
-    m_currentWheelGestureInfo = NodeAndGestureState { targetNodeID, gestureState };
-    return WheelEventHandlingResult::handled();
 }
 
 void RemoteScrollingCoordinator::scrollingTreeNodeScrollbarVisibilityDidChange(ScrollingNodeID nodeID, ScrollbarOrientation orientation, bool isVisible)
@@ -282,14 +221,6 @@ void RemoteScrollingCoordinator::scrollingTreeNodeScrollbarMinimumThumbLengthDid
 
     if (CheckedPtr scrollableArea = frameView->scrollableAreaForScrollingNodeID(nodeID))
         scrollableArea->scrollbarsController().setScrollbarMinimumThumbLength(orientation, minimumThumbLength);
-}
-
-void RemoteScrollingCoordinator::requestFullScrollingTreeCommit(FrameIdentifier rootFrameID)
-{
-    // The UI process dropped the subtree we contributed to its scrolling tree, so the properties we
-    // would send in an ordinary incremental commit are no longer enough to rebuild it.
-    m_rootFramesNeedingFullCommit.add(rootFrameID);
-    setAllScrollingStatePropertiesChangedForRootFrameID(rootFrameID);
 }
 
 } // namespace WebKit

@@ -35,11 +35,9 @@
 #import "WKScrollView.h"
 
 #import <UIKit/UIScrollView.h>
-#import <WebCore/ColorCocoa.h>
 #import <WebCore/ScrollingStateFrameScrollingNode.h>
 #import <WebCore/ScrollingStateScrollingNode.h>
 #import <WebCore/ScrollingTree.h>
-#import <wtf/BlockObjCExceptions.h>
 #import <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -100,69 +98,6 @@ bool ScrollingTreeFrameScrollingNodeRemoteIOS::commitStateBeforeChildren(const S
 
     return true;
 }
-
-bool ScrollingTreeFrameScrollingNodeRemoteIOS::commitStateAfterChildren(const ScrollingStateNode& stateNode)
-{
-    if (m_delegate) {
-        auto* scrollingStateNode = dynamicDowncast<ScrollingStateFrameScrollingNode>(stateNode);
-        if (!scrollingStateNode)
-            return false;
-
-        protect(delegate())->commitStateAfterChildren(*scrollingStateNode);
-    }
-
-    return ScrollingTreeFrameScrollingNode::commitStateAfterChildren(stateNode);
-}
-
-void ScrollingTreeFrameScrollingNodeRemoteIOS::repositionScrollingLayers()
-{
-    if (m_delegate) {
-        protect(delegate())->repositionScrollingLayers();
-        return;
-    }
-
-    // Main frame scrolling is handled by the main UIScrollView.
-}
-
-void ScrollingTreeFrameScrollingNodeRemoteIOS::repositionRelatedLayers()
-{
-    BEGIN_BLOCK_OBJC_EXCEPTIONS
-    auto layoutViewport = this->layoutViewport();
-
-    [m_counterScrollingLayer setPosition:layoutViewport.location()];
-
-    // FIXME: I don' think we never have headers and footers on iOS.
-    if (m_headerLayer || m_footerLayer) {
-        // Generally the banners should have the same horizontal-position computation as a fixed element. However,
-        // the banners are not affected by the frameScaleFactor(), so if there is currently a non-1 frameScaleFactor()
-        // then we should recompute scrollPositionForFixedChildren for the banner with a scale factor of 1.
-        if (m_headerLayer)
-            [m_headerLayer setPosition:FloatPoint(layoutViewport.x(), 0)];
-
-        if (m_footerLayer)
-            [m_footerLayer setPosition:FloatPoint(layoutViewport.x(), totalContentsSize().height() - footerHeight())];
-    }
-    END_BLOCK_OBJC_EXCEPTIONS
-}
-
-String ScrollingTreeFrameScrollingNodeRemoteIOS::scrollbarStateForOrientation(ScrollbarOrientation orientation) const
-{
-    if (RetainPtr scrollView = this->scrollView()) {
-        TextStream ts(TextStream::LineMode::MultipleLine);
-
-        auto showsScrollbar = orientation == ScrollbarOrientation::Horizontal ?  [scrollView showsHorizontalScrollIndicator] :  [scrollView showsVerticalScrollIndicator];
-        ts << (showsScrollbar ? ""_s : "none"_s);
-#if HAVE(UIKIT_SCROLLBAR_COLOR_SPI)
-        if (orientation == ScrollbarOrientation::Horizontal)
-            ts << ([scrollView _horizontalScrollIndicatorColor] ? colorFromCocoaColor([scrollView _horizontalScrollIndicatorColor]).debugDescription() :  ""_s);
-        else
-            ts << ([scrollView _verticalScrollIndicatorColor] ? colorFromCocoaColor([scrollView _verticalScrollIndicatorColor]).debugDescription() :  ""_s);
-#endif
-        return ts.release();
-    }
-    return ""_s;
-}
-
 
 }
 #endif

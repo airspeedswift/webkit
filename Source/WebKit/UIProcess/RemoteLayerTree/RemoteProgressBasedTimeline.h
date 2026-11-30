@@ -31,6 +31,7 @@
 #include <WebCore/ProgressResolutionData.h>
 #include <WebCore/ScrollingNodeID.h>
 #include <wtf/Ref.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
@@ -40,7 +41,7 @@ class ScrollingTreeScrollingNode;
 
 namespace WebKit {
 
-class RemoteProgressBasedTimeline final : public RemoteAnimationTimeline {
+class SWIFT_PRIVATE_FILEID("WebKit/RemoteAnimationTimelines.swift") RemoteProgressBasedTimeline final : public RemoteAnimationTimeline {
     WTF_MAKE_TZONE_ALLOCATED(RemoteProgressBasedTimeline);
 public:
     static Ref<RemoteProgressBasedTimeline> create(TimelineID, const WebCore::ProgressResolutionData&);
@@ -55,6 +56,8 @@ private:
     RemoteProgressBasedTimeline(TimelineID, const WebCore::ProgressResolutionData&);
 
     void updateCurrentTime();
+    // Swift cannot reach the base class's protected members.
+    void setCurrentTime(WebCore::WebAnimationTime currentTime) { m_currentTime = currentTime; }
 
     WebCore::ProgressResolutionData m_resolutionData;
 };

@@ -161,6 +161,14 @@ list(APPEND WebKit_SOURCES
     UIProcess/API/Cocoa/_WKPublicKeyCredentialUserEntity.mm
     UIProcess/API/Cocoa/_WKResourceLoadStatisticsFirstParty.mm
     UIProcess/API/Cocoa/_WKResourceLoadStatisticsThirdParty.mm
+    ${WEBKIT_DIR}/Shared/RemoteLayerTree/RemoteLayerBackingStore.swift
+    ${WEBKIT_DIR}/Shared/RemoteLayerTree/RemoteLayerBackingStoreCollection.swift
+    ${WEBKIT_DIR}/Shared/RemoteLayerTree/RemoteLayerTreeCommitBundle.swift
+    ${WEBKIT_DIR}/Shared/RemoteLayerTree/RemoteLayerTreePropertyApplier.swift
+    ${WEBKIT_DIR}/Shared/RemoteLayerTree/RemoteLayerTreeTextStream.swift
+    ${WEBKIT_DIR}/Shared/RemoteLayerTree/RemoteLayerTreeTransaction.swift
+    ${WEBKIT_DIR}/Shared/RemoteLayerTree/RemoteScrollingCoordinatorTransaction.swift
+    ${WEBKIT_DIR}/WebProcess/WebPage/RemoteLayerTree/PlatformCAAnimationRemote.swift
     ${WEBKIT_DIR}/Shared/ScrollingAccelerationCurve.swift
     ${WEBKIT_DIR}/UIProcess/API/Cocoa/Logger+Extras.swift
     ${WEBKIT_DIR}/UIProcess/API/Cocoa/ObjectiveCBlockConversions.swift
@@ -182,14 +190,34 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/UIProcess/PhoneNumberPossession/Cocoa/MockPhoneNumberPossessionManager.swift
     ${WEBKIT_DIR}/UIProcess/PhoneNumberPossession/Cocoa/PhoneNumberPossessionController.swift
     ${WEBKIT_DIR}/UIProcess/PhoneNumberPossession/Cocoa/PhoneNumberPossessionManaging.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteAnimation.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteAnimationTimelines.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteLayerTreeDrawingAreaProxy.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteLayerTreeHost.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteLayerTreeInteractionRegionLayers.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteLayerTreeNode.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteLayerTreeScrollingPerformanceData.swift
     ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteScrollingCoordinatorProxy.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/RemoteScrollingTree.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/mac/RemoteLayerTreeDrawingAreaProxyMac.swift
     ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/mac/RemoteLayerTreeEventDispatcher.swift
     ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/mac/RemoteScrollingTreeMac.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/mac/ScrollingTreeFrameScrollingNodeRemoteMac.swift
     ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/ios/RemoteScrollingCoordinatorProxyIOS.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/ios/RemoteLayerTreeDrawingAreaProxyIOS.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/ios/RemoteLayerTreeViews.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/ios/RemoteScrollingTreeIOS.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/ios/ScrollingTreeScrollingNodeDelegateIOS.swift
     ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/ios/ScrollingTreeScrollingNodeRemoteIOS.swift
+    ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/ios/ScrollingTreeScrollingNodesIOS.swift
     ${WEBKIT_DIR}/UIProcess/RemoteLayerTree/mac/RemoteScrollingCoordinatorProxyMac.swift
     ${WEBKIT_DIR}/UIProcess/WebPageProxy.swift
     ${WEBKIT_DIR}/WebProcess/WebPage/MomentumEventDispatcher.swift
+    ${WEBKIT_DIR}/WebProcess/WebPage/RemoteLayerTree/PlatformCALayerRemote.swift
+    ${WEBKIT_DIR}/WebProcess/WebPage/RemoteLayerTree/PlatformCALayerRemoteTiledBacking.swift
+    ${WEBKIT_DIR}/WebProcess/WebPage/RemoteLayerTree/GraphicsLayerCARemote.swift
+    ${WEBKIT_DIR}/WebProcess/WebPage/RemoteLayerTree/RemoteLayerTreeContext.swift
+    ${WEBKIT_DIR}/WebProcess/WebPage/RemoteLayerTree/RemoteLayerTreeDrawingArea.swift
     ${WEBKIT_DIR}/WebProcess/WebPage/RemoteLayerTree/RemoteScrollingCoordinator.swift
 
     UIProcess/PDF/WKPDFPageNumberIndicator.mm

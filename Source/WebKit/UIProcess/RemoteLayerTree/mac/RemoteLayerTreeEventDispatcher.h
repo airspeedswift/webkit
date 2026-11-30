@@ -27,6 +27,7 @@
 
 #if PLATFORM(MAC)
 
+#include "DisplayLink.h"
 #include "DisplayLinkObserverID.h"
 #include "MomentumEventDispatcher.h"
 #include "NativeWebWheelEvent.h"
@@ -68,19 +69,19 @@ enum class WheelEventProcessingSteps : uint8_t;
 
 namespace WebKit {
 
-class DisplayLink;
 class NativeWebWheelEvent;
 #if ENABLE(THREADED_ANIMATIONS)
 class RemoteAnimationTimeline;
 class RemoteProgressBasedTimeline;
 #endif
 class RemoteScrollingCoordinatorProxyMac;
-class RemoteLayerTreeDrawingAreaProxyMac;
 class RemoteLayerTreeNode;
 class RemoteScrollingTree;
+class RemoteLayerTreeEventDispatcher;
 class RemoteLayerTreeEventDispatcherDisplayLinkClient;
 class RemoteLayerTreeEventDispatcherSignpostState;
 class RemoteLayerTreeEventDispatcherState;
+class RemoteLayerTreeEventDispatcherTreeLockAccess;
 #if ENABLE(THREADED_ANIMATIONS)
 class RemoteLayerTreeAnimationsAccess;
 #endif
@@ -88,6 +89,15 @@ class RemoteLayerTreeAnimationsAccess;
 class RemoteLayerTreeMomentumEventDispatcherAccess;
 #endif
 class WebProcessPool;
+
+// For Swift, which cannot name a template specialization.
+using RemoteLayerTreeEventDispatcherWheelEventProcessingSteps = OptionSet<WebCore::WheelEventProcessingSteps>;
+using RefPtrRemoteScrollingTree = RefPtr<RemoteScrollingTree>;
+using RefWebWheelEvent = Ref<WebWheelEvent>;
+using RefPtrConstRemoteAnimationTimeline = RefPtr<const RemoteAnimationTimeline>;
+using OptionalFrameIdentifier = std::optional<WebCore::FrameIdentifier>;
+using RefPtrRemoteScrollingCoordinatorProxyMac = RefPtr<RemoteScrollingCoordinatorProxyMac>;
+using RemoteLayerTreeEventDispatcherHandle = WebCore::MainRunLoopHandle<RemoteLayerTreeEventDispatcher>;
 
 // This class exists to act as a threadsafe DisplayLink::Client client, allowing RemoteScrollingCoordinatorProxyMac to
 // be main-thread only. It's the UI-process analogue of WebPage/EventDispatcher.
@@ -97,6 +107,7 @@ class SWIFT_PRIVATE_FILEID("WebKit/RemoteLayerTreeEventDispatcher.swift") Remote
     WTF_MAKE_TZONE_ALLOCATED(RemoteLayerTreeEventDispatcher);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RemoteLayerTreeEventDispatcher);
     friend class RemoteLayerTreeEventDispatcherDisplayLinkClient;
+    friend class RemoteLayerTreeEventDispatcherTreeLockAccess;
 #if ENABLE(THREADED_ANIMATIONS)
     friend class RemoteLayerTreeAnimationsAccess;
 #endif
@@ -112,11 +123,14 @@ public:
     void invalidate();
     
     void cacheWheelEventScrollingAccelerationCurve(const NativeWebWheelEvent&);
+    void cacheScrollingAccelerationCurveForMomentumBegan(const NativeWebWheelEvent&); // RemoteLayerTreeEventDispatcher.swift
 
     void handleWheelEvent(Ref<WebWheelEvent>, WebCore::RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges);
     void wheelEventHandlingCompleted(const WebCore::PlatformWheelEvent&, std::optional<WebCore::FrameIdentifier> defaultHandlingFrameID, std::optional<WebCore::ScrollingNodeID>, std::optional<WebCore::WheelScrollGestureState>, bool wasHandled);
+    // A Swift implementation of a member taking the event by reference is unsafe, so wheelEventHandlingCompleted() passes a copy.
+    void copiedWheelEventHandlingCompleted(WebCore::PlatformWheelEvent, OptionalFrameIdentifier defaultHandlingFrameID, std::optional<WebCore::ScrollingNodeID>, std::optional<WebCore::WheelScrollGestureState>, bool wasHandled);
 
-    void setScrollingTree(RefPtr<RemoteScrollingTree>&&);
+    void setScrollingTree(RefPtr<RemoteScrollingTree>);
 
     void didRefreshDisplay(WebCore::PlatformDisplayID);
     void mainThreadDisplayDidRefresh(WebCore::PlatformDisplayID);
@@ -129,54 +143,75 @@ public:
     void renderingUpdateComplete();
     void flushMainThreadTransactionIfNeeded();
 
+    void didStartRubberbanding();
+
 #if ENABLE(THREADED_ANIMATIONS)
     SWIFT_UNSAFE void lockForAnimationChanges() WTF_ACQUIRES_LOCK(m_animationLock);
     SWIFT_UNSAFE void unlockForAnimationChanges() WTF_RELEASES_LOCK(m_animationLock);
-    void animationsWereAddedToNode(RemoteLayerTreeNode&);
-    void animationsWereRemovedFromNode(RemoteLayerTreeNode&);
+    SWIFT_UNSAFE void animationsWereAddedToNode(RemoteLayerTreeNode&);
+    SWIFT_UNSAFE void animationsWereRemovedFromNode(RemoteLayerTreeNode&);
     void updateTimelinesRegistration(WebCore::ProcessIdentifier, const WebCore::AcceleratedTimelinesUpdate&, MonotonicTime);
-    void removeTimelines(WebCore::ProcessIdentifier);
-    RefPtr<const RemoteAnimationTimeline> timeline(const TimelineID&);
+    SWIFT_UNSAFE void removeTimelines(WebCore::ProcessIdentifier);
+    RefPtr<const RemoteAnimationTimeline> timeline(const TimelineID& timelineID) { return timelineForID(timelineID); }
+    // By value, for Swift: an implementation that takes a reference must be unsafe.
+    SWIFT_UNSAFE RefPtrConstRemoteAnimationTimeline timelineForID(TimelineID);
     RefPtr<const RemoteAnimationStack> animationStackForNodeWithIDForTesting(WebCore::PlatformLayerIdentifier) const;
     HashSet<Ref<RemoteProgressBasedTimeline>> timelinesForScrollingNodeIDForTesting(WebCore::ScrollingNodeID);
-    HashSet<Ref<RemoteMonotonicTimeline>> monotonicTimelinesForProcessForTesting(WebCore::ProcessIdentifier) const;
+    SWIFT_UNSAFE HashSet<Ref<RemoteMonotonicTimeline>> monotonicTimelinesForProcessForTesting(WebCore::ProcessIdentifier) const;
 #endif
 
 private:
-    // hitTest proves the tree's layers are held; handleSyntheticWheelEvent() passes none, its callers hold them.
-    OptionSet<WebCore::WheelEventProcessingSteps> determineWheelEventProcessing(const WebCore::ScrollingTree::HitTestLocker& hitTest, const WebCore::PlatformWheelEvent& wheelEvent, WebCore::RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges) { return determineWheelEventProcessing(wheelEvent, rubberBandableEdges, &hitTest); }
-    SWIFT_UNSAFE OptionSet<WebCore::WheelEventProcessingSteps> determineWheelEventProcessing(const WebCore::PlatformWheelEvent&, WebCore::RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges, const WebCore::ScrollingTree::HitTestLocker*);
+#if ENABLE(THREADED_ANIMATIONS)
+    // For Swift, whose callers hold m_animationLock.
+    SWIFT_UNSAFE void setAnimationStack(WebCore::PlatformLayerIdentifier layerID, RemoteAnimationStack& stack) WTF_REQUIRES_LOCK(m_animationLock) { m_animationStacks.set(layerID, stack); }
+    SWIFT_UNSAFE RefPtr<RemoteAnimationStack> takeAnimationStack(WebCore::PlatformLayerIdentifier layerID) WTF_REQUIRES_LOCK(m_animationLock) { return m_animationStacks.take(layerID); }
+    SWIFT_UNSAFE RemoteMonotonicTimelineRegistry* monotonicTimelineRegistry() const WTF_REQUIRES_LOCK(m_animationLock) { return m_monotonicTimelineRegistry.get(); }
+    SWIFT_UNSAFE void destroyMonotonicTimelineRegistry() WTF_REQUIRES_LOCK(m_animationLock) { m_monotonicTimelineRegistry = nullptr; }
+#endif
+
+    // For the blocks the dispatcher sends to the scrolling thread and the main run loop.
+    static RefPtr<RemoteLayerTreeEventDispatcher> dispatcherOnScrollingThread(const RemoteLayerTreeEventDispatcherHandle& handle) { return &handle.object(); }
+    SWIFT_MAIN_ACTOR static RefPtrRemoteScrollingCoordinatorProxyMac scrollingCoordinatorOnMainRunLoop(const RemoteLayerTreeEventDispatcherHandle&);
+    SWIFT_MAIN_ACTOR static RefPtr<RemoteLayerTreeEventDispatcher> dispatcherOnMainRunLoop(const RemoteLayerTreeEventDispatcherHandle& handle) { return &handle.object(); }
 
     void scrollingThreadHandleWheelEvent(const WebWheelEvent&, WebCore::RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges);
-    WebCore::WheelEventHandlingResult internalHandleWheelEvent(const WebCore::ScrollingTree::HitTestLocker& hitTest, const WebCore::PlatformWheelEvent& wheelEvent, OptionSet<WebCore::WheelEventProcessingSteps> processingSteps) { return internalHandleWheelEvent(wheelEvent, processingSteps, &hitTest); }
-    SWIFT_UNSAFE WebCore::WheelEventHandlingResult internalHandleWheelEvent(const WebCore::PlatformWheelEvent&, OptionSet<WebCore::WheelEventProcessingSteps>, const WebCore::ScrollingTree::HitTestLocker*);
 
     WebCore::PlatformWheelEvent filteredWheelEvent(const WebCore::PlatformWheelEvent&);
 
     void wheelEventHysteresisUpdated(PAL::HysteresisState);
     // For Swift: PAL::HysteresisActivity is an unsafe type in Swift.
-    bool wheelEventActivityStarted() const { return m_wheelEventActivityHysteresis.state() == PAL::HysteresisState::Started; }
+    void impulseWheelEventActivityHysteresis() { m_wheelEventActivityHysteresis.impulse(); }
+    void cancelWheelEventActivityHysteresis() { m_wheelEventActivityHysteresis.cancel(); }
 
-    void willHandleWheelEvent(Ref<WebWheelEvent>);
+    void willHandleWheelEvent(RefWebWheelEvent);
+    void appendWheelEventBeingProcessed(RefWebWheelEvent wheelEvent) { m_wheelEventsBeingProcessed.append(WTF::move(wheelEvent)); }
     void continueWheelEventHandling(WebCore::WheelEventHandlingResult);
-    // For Swift, which cannot pass a closure to callOnMainRunLoop() safely.
+    RefWebWheelEvent takeFirstWheelEventBeingProcessed() { return m_wheelEventsBeingProcessed.takeFirst(); }
     void wheelEventWasHandledByScrollingThread(WebCore::WheelEventHandlingResult);
 
-    DisplayLink* displayLink() const;
-    DisplayLink* existingDisplayLink() const;
-    NODELETE RemoteLayerTreeDrawingAreaProxyMac& drawingAreaMac() const;
-
-    void startDisplayLinkObserver();
-    void stopDisplayLinkObserver();
+    DisplayLink::Client& displayLinkClient() const;
+    // For invalidate(), which breaks the cycle between the client and this.
+    void invalidateDisplayLinkClient();
+    void destroyDisplayLinkClient();
+    // On the scrolling thread, where the timer fires.
+    void destroyDelayedRenderingUpdateDetectionTimer() { m_delayedRenderingUpdateDetectionTimer = nullptr; }
 
     void startOrStopDisplayLink();
+    // FIXME: Implement in Swift once a member implementation no longer retains self and its parameters across its C++ calls (rdar://191135319).
     void startOrStopDisplayLinkOnMainThread();
+    bool needsDisplayLink();
+    void startDisplayLinkObserver();
+    void stopDisplayLinkObserver();
     void removeDisplayLinkClient();
 
     void scheduleDelayedRenderingUpdateDetectionTimer(Seconds delay);
+    // On the main thread: returns once the scrolling thread holds m_scrollingTreeLock to wait for the rendering
+    // update, so any wheel events it has pending are processed first.
+    void waitForScrollingThreadToWaitForRenderingUpdate();
     void delayedRenderingUpdateDetectionTimerFired();
 
     bool scrollingThreadNeedsDisplayDidRefresh();
+    // FIXME: Implement scrollingTreeWasRecentlyActive() in Swift once a member implementation no longer retains self and its parameters across its C++ calls (rdar://191135319).
     bool scrollingTreeWasRecentlyActive();
     bool haveLayersWithAnimations();
 
@@ -186,13 +221,15 @@ private:
     void endFingerDownSignpostInterval();
     void startMomentumSignpostInterval();
     void endMomentumSignpostInterval();
-
-    void didStartRubberbanding();
+#if ENABLE(MOMENTUM_EVENT_DISPATCHER)
+    bool syntheticWheelEventEndsMomentumSignpostInterval(const WebWheelEvent&);
+#endif
 
     void updateLayerPositionsAndAnimations();
 #if ENABLE(THREADED_ANIMATIONS)
     enum class AnimationStacksToUpdate : bool { All, ProgressBasedOnly };
-    bool updateAnimations(AnimationStacksToUpdate = AnimationStacksToUpdate::All);
+    bool updateAnimations(AnimationStacksToUpdate stacks = AnimationStacksToUpdate::All) { return updateAnimationStacks(stacks == AnimationStacksToUpdate::ProgressBasedOnly); }
+    bool updateAnimationStacks(bool progressBasedOnly);
 #endif
 
 #if ENABLE(MOMENTUM_EVENT_DISPATCHER)
@@ -207,6 +244,7 @@ private:
     RefPtr<RemoteScrollingTree> scrollingTree();
 
     // For Swift: each takes its lock and holds it until the returned object goes out of scope.
+    SCROLLING_UNAVAILABLE_FROM_ASYNC inline RemoteLayerTreeEventDispatcherTreeLockAccess lockScrollingTree();
 #if ENABLE(THREADED_ANIMATIONS)
     SCROLLING_UNAVAILABLE_FROM_ASYNC inline RemoteLayerTreeAnimationsAccess lockAnimations();
 #endif
@@ -250,7 +288,27 @@ private:
 #endif
 };
 
+// Holds m_scrollingTreeLock for its lifetime, for Swift (WebCore/ScrollingLockedAccess.h): the synchronization state
+// with the main thread's rendering update, which the lock guards, by value.
+class SCROLLING_LOCK_HOLDER_ATTRIBUTES RemoteLayerTreeEventDispatcherTreeLockAccess {
+    SCROLLING_LOCK_HOLDER(RemoteLayerTreeEventDispatcherTreeLockAccess, RemoteLayerTreeEventDispatcher, &RemoteLayerTreeEventDispatcher::m_scrollingTreeLock, RefPtr<RemoteScrollingTree>, &RemoteLayerTreeEventDispatcher::m_scrollingTree, tree);
+public:
+    void setScrollingTree(RefPtr<RemoteScrollingTree> scrollingTree) const { tree() = WTF::move(scrollingTree); }
+    // Whether the main thread must flush its transaction; clears the request.
+    bool takeNeedsMainThreadFlush() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS;
+    // On the scrolling thread, after the tree saw the display refresh: whether the layer positions and animations need
+    // updating here; schedules the rendering update detection the synchronization state asks for.
+    bool displayDidRefresh(MonotonicTime now) const WTF_IGNORES_THREAD_SAFETY_ANALYSIS;
+    // On the main thread: whether its rendering update synchronizes with the scrolling thread.
+    bool mainThreadWillStartRenderingUpdate() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS;
+    void mainThreadDidStartRenderingUpdate() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS;
+};
+
+inline RemoteLayerTreeEventDispatcherTreeLockAccess RemoteLayerTreeEventDispatcher::lockScrollingTree() { return RemoteLayerTreeEventDispatcherTreeLockAccess { *this }; }
+
 #if ENABLE(THREADED_ANIMATIONS)
+using RemoteLayerTreeAnimationStacks = Vector<KeyValuePair<WebCore::PlatformLayerIdentifier, Ref<RemoteAnimationStack>>>;
+
 // Holds m_animationLock for its lifetime, for Swift
 // (WebCore/ScrollingLockedAccess.h): whether it has animations, by value.
 class SCROLLING_LOCK_HOLDER_ATTRIBUTES RemoteLayerTreeAnimationsAccess {
@@ -258,7 +316,15 @@ class SCROLLING_LOCK_HOLDER_ATTRIBUTES RemoteLayerTreeAnimationsAccess {
     SCROLLING_LOCK_HOLDER(RemoteLayerTreeAnimationsAccess, RemoteLayerTreeEventDispatcher, &RemoteLayerTreeEventDispatcher::m_animationLock, AnimationStacks, &RemoteLayerTreeEventDispatcher::m_animationStacks, stacks);
 public:
     bool hasAnimationStacks() const { return !stacks().isEmpty(); }
-    bool monotonicTimelinesNonEmpty() const { return registry() && !registry()->isEmpty(); }
+    size_t animationStackCount() const { return stacks().size(); }
+    void advanceMonotonicTimelines(MonotonicTime now) const
+    {
+        if (registry())
+            registry()->advanceCurrentTime(now);
+    }
+    // Empties the animation stacks; updateAnimationStacks() puts back the ones that are not empty.
+    RemoteLayerTreeAnimationStacks takeAnimationStacks() const { return copyToVector(std::exchange(stacks(), { })); }
+    void setAnimationStack(WebCore::PlatformLayerIdentifier layerID, RemoteAnimationStack& stack) const { stacks().set(layerID, stack); }
 
 private:
     std::unique_ptr<RemoteMonotonicTimelineRegistry>& registry() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { return m_owner->m_monotonicTimelineRegistry; }
@@ -282,11 +348,27 @@ public:
         RELEASE_ASSERT(!tree || hitTest.holdsLayersOf(*tree));
         return dispatcher() && dispatcher()->handleWheelEvent(m_owner->m_pageIdentifier, event, rubberBandableEdges);
     }
+    // Its synthetic events hit test the dispatcher's tree, so hitTest must hold that tree's layers.
+    void displayDidRefresh(const WebCore::ScrollingTree::HitTestLocker& hitTest, WebCore::PlatformDisplayID displayID) const
+    {
+        RefPtr tree = m_owner->scrollingTree();
+        RELEASE_ASSERT(!tree || hitTest.holdsLayersOf(*tree));
+        if (dispatcher())
+            dispatcher()->displayDidRefresh(displayID);
+    }
     void pageScreenDidChange(WebCore::PlatformDisplayID displayID, std::optional<WebCore::FramesPerSecond> nominalFramesPerSecond) const
     {
         if (dispatcher())
             dispatcher()->pageScreenDidChange(m_owner->m_pageIdentifier, displayID, nominalFramesPerSecond);
     }
+    // For cacheWheelEventScrollingAccelerationCurve.
+    void setScrollingAccelerationCurve(std::optional<ScrollingAccelerationCurve> curve) const
+    {
+        if (dispatcher())
+            dispatcher()->setScrollingAccelerationCurve(m_owner->m_pageIdentifier, WTF::move(curve));
+    }
+    // For invalidate().
+    void destroyDispatcher() const { dispatcher() = nullptr; }
 };
 
 inline RemoteLayerTreeMomentumEventDispatcherAccess RemoteLayerTreeEventDispatcher::lockMomentumEventDispatcher() { return RemoteLayerTreeMomentumEventDispatcherAccess { *this }; }
