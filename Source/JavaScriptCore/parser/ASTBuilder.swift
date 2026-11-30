@@ -161,16 +161,16 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     private(set) var codeFeatures: JSC.CodeFeatures = 0
     private(set) var evalCount: Int32 = 0
 
-    /// A builder for a parse of `sourceLength` characters, with a released parse's buffers when the table keeps some.
-    init(sourceLength: Int) {
-        let buffers = ParsedRootSwift.reserveParse(sourceLength: sourceLength)
+    /// A builder with the arena and the scratch of `buffers` (`ParsedRootSwift.reserveParse`), whose parser buffers
+    /// the parser took.
+    init(_ buffers: consuming ParseBuffers) {
         arena = buffers.arena
         scratch = buffers.scratch
     }
 
-    /// The end of a failed parse: the arena and the scratch go back to the table's spares.
-    consuming func recycleBuffers() {
-        ParsedRootSwift.recycle(arena, scratch)
+    /// The end of a failed parse: the arena, the scratch and the parser's buffers go back to the table's spares.
+    consuming func recycleBuffers(sparing parserBuffers: consuming ParserBuffers) {
+        ParsedRootSwift.recycle(arena, scratch, parserBuffers)
     }
 }
 

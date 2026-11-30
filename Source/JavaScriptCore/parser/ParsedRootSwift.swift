@@ -112,6 +112,8 @@ private struct ParsedRootSlots: ~Copyable {
     var spareArenas = UniqueArray<ASTArena>()
     /// A finished parse's builder scratch, emptied, for the next parse.
     var spareScratch: ASTBuilder.Scratch? = nil
+    /// A finished parse's parser stacks and lexer buffers, emptied, for the next parse.
+    var spareParserBuffers: ParserBuffers? = nil
 
     /// Room for the roots a process usually holds at once, so that the first parses do not grow the table one by one.
     init() {
@@ -133,12 +135,17 @@ extension ParsedRootSwift {
     /// the lock is given up: no reader holds the handle before this returns it.
     fileprivate static func install(
         _ root: consuming ParsedRootSwift,
-        sparing scratch: consuming ASTBuilder.Scratch
+        sparing scratch: consuming ASTBuilder.Scratch,
+        _ parserBuffers: consuming ParserBuffers
     ) -> JSC.ParsedRootHandle {
         var spare = Self.spare(scratch)
+        var spareParser = Self.spare(parserBuffers)
         let (handle, cell) = liveRoots.withLock { table in
             if table.spareScratch == nil {
                 swap(&table.spareScratch, &spare)
+            }
+            if table.spareParserBuffers == nil {
+                swap(&table.spareParserBuffers, &spareParser)
             }
             var handle = JSC.ParsedRootHandle()
             if let index = table.freeIndices.popLast() {
@@ -221,16 +228,19 @@ extension ParsedRootSwift {
     static let maximumSpareArenaBytes = 1 << 20
 
     /// The buffers for a parse of `sourceLength` characters: a released arena, emptied, when the table holds one,
-    /// and the kept builder scratch, both taken under one lock.
+    /// and the kept builder scratch and parser buffers, all taken under one lock.
     static func reserveParse(sourceLength: Int) -> ParseBuffers {
         var arena: ASTArena? = nil
         var scratch: ASTBuilder.Scratch? = nil
+        var parserBuffers: ParserBuffers? = nil
         liveRoots.withLock { table in
             if !table.spareArenas.isEmpty {
                 arena = table.spareArenas.removeLast()
             }
             swap(&table.spareScratch, &scratch)
+            swap(&table.spareParserBuffers, &parserBuffers)
         }
+        let reservedParser = parserBuffers.take() ?? ParserBuffers()
         let reservedArena: ASTArena
         if var spare = arena.take() {
             spare.removeAll(sourceLength: sourceLength)
@@ -239,9 +249,9 @@ extension ParsedRootSwift {
             reservedArena = ASTArena(sourceLength: sourceLength)
         }
         guard let reservedScratch = scratch.take() else {
-            return ParseBuffers(arena: reservedArena, scratch: ASTBuilder.Scratch())
+            return ParseBuffers(arena: reservedArena, scratch: ASTBuilder.Scratch(), parser: reservedParser)
         }
-        return ParseBuffers(arena: reservedArena, scratch: reservedScratch)
+        return ParseBuffers(arena: reservedArena, scratch: reservedScratch, parser: reservedParser)
     }
 
     /// Keeps a released parse's arena for a later parse, or frees it, after the table's lock is given up, when the
@@ -262,13 +272,18 @@ extension ParsedRootSwift {
         }
     }
 
-    /// A failed parse's `recycle`: its builder scratch is kept too, under the same lock.
-    static func recycle(_ arena: consuming ASTArena, _ scratch: consuming ASTBuilder.Scratch) {
+    /// A failed parse's `recycle`: its builder scratch and parser buffers are kept too, under the same lock.
+    static func recycle(
+        _ arena: consuming ASTArena,
+        _ scratch: consuming ASTBuilder.Scratch,
+        _ parserBuffers: consuming ParserBuffers
+    ) {
         var slot: ASTArena? = nil
         if arena.reservedBytes <= maximumSpareArenaBytes {
             slot = Optional(arena)
         }
         var spare = Self.spare(scratch)
+        var spareParser = Self.spare(parserBuffers)
         liveRoots.withLock { table in
             if table.spareArenas.count < maximumSpareArenaCount, let arena = slot.take() {
                 table.spareArenas.append(arena)
@@ -276,7 +291,19 @@ extension ParsedRootSwift {
             if table.spareScratch == nil {
                 swap(&table.spareScratch, &spare)
             }
+            if table.spareParserBuffers == nil {
+                swap(&table.spareParserBuffers, &spareParser)
+            }
         }
+    }
+
+    /// A parser's buffers emptied for the table, or nil (freed here) when they are larger than the table keeps.
+    private static func spare(_ buffers: consuming ParserBuffers) -> ParserBuffers? {
+        guard buffers.reservedBytes <= maximumSpareArenaBytes else {
+            return nil
+        }
+        buffers.removeAll()
+        return buffers
     }
 
     /// A builder scratch emptied for the table, or nil (freed here) when it is larger than the table keeps.
@@ -294,14 +321,17 @@ extension ParsedRootSwift {
     static func releaseSpareArenas() {
         var spares = UniqueArray<ASTArena>()
         var scratch: ASTBuilder.Scratch? = nil
+        var parserBuffers: ParserBuffers? = nil
         let cells = liveRoots.withLock { table in
             swap(&table.spareArenas, &spares)
             swap(&table.spareScratch, &scratch)
+            swap(&table.spareParserBuffers, &parserBuffers)
             return table.roots
         }
         // Freed here, after the table's lock is given up.
         spares.removeAll()
         scratch = nil
+        parserBuffers = nil
         for cell in cells {
             cell?.state
                 .withLock { state in
@@ -338,6 +368,7 @@ extension ParsedRootSwift {
 struct ParseBuffers: ~Copyable {
     var arena: ASTArena
     var scratch: ASTBuilder.Scratch
+    var parser = ParserBuffers()
 }
 
 /// What the parse knows of the root when it ends.
@@ -368,6 +399,7 @@ extension ASTBuilder {
     consuming func makeParsedRoot(
         _ facade: inout JSC.JSParseFacade,
         _ description: ParsedRootDescription,
+        sparing parserBuffers: consuming ParserBuffers,
         into result: inout JSC.JSParseResult
     ) {
         let rootScope = facade.adoptRootScope(description.rootScope)
@@ -419,7 +451,7 @@ extension ASTBuilder {
             result.singleFunctionDeclaration = .init(function.index)
         }
         let root = ParsedRootSwift(arena: arena, scope: scope)
-        result.rootHandle = ParsedRootSwift.install(root, sparing: buffers.scratch)
+        result.rootHandle = ParsedRootSwift.install(root, sparing: buffers.scratch, parserBuffers)
     }
 
     /// The root scope's function declarations, as the facade's table has them: the parsed root's storage takes the

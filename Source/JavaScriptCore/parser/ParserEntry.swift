@@ -52,7 +52,10 @@ private func parseSource<Unit: LexerCharacter>(
     _ facade: inout JSC.JSParseFacade
 ) -> JSC.JSParseResult {
     facade.clearErrorMessage()
-    var parser = Parser(source: characters, modes: modes, &facade)
+    var buffers = ParsedRootSwift.reserveParse(sourceLength: Int(modes.endOffset) - Int(min(modes.startOffset, modes.endOffset)))
+    var parserBuffers = ParserBuffers()
+    swap(&parserBuffers, &buffers.parser)
+    var parser = Parser(source: characters, modes: modes, &facade, &parserBuffers)
 
     // ParsedNode::scopeIsFunction: a FunctionNode reparses the body of a function the first pass checked.
     if modes.rootKind == .Function {
@@ -63,9 +66,10 @@ private func parseSource<Unit: LexerCharacter>(
     let parsingContext: ParsingContext = modes.isFunctionConstructor ? .functionConstructor : .normal
     let parametersEndPosition = Optional(fromCxx: modes.functionConstructorParametersEndPosition).map { Int($0) }
 
-    var context = ASTBuilder(sourceLength: Int(modes.endOffset) - Int(min(modes.startOffset, modes.endOffset)))
+    var context = ASTBuilder(buffers)
     let inner = parser.parseInner(&context, modes.calleeName, parsingContext, parametersEndPosition, &facade)
     var result = parser.finishParse(inner.result, startLocation, &facade)
+    parser.giveBackBuffers(&parserBuffers)
     if result.outcome == .Succeeded {
         var endLocation = JSC.JSTokenLocation()
         endLocation.startOffset = result.endOffset
@@ -92,9 +96,9 @@ private func parseSource<Unit: LexerCharacter>(
             innerArrowFunctionFeatures: result.innerArrowFunctionFeatures,
             usedPrivateNameCount: result.usedPrivateNameCount
         )
-        context.makeParsedRoot(&facade, description, into: &result)
+        context.makeParsedRoot(&facade, description, sparing: parserBuffers, into: &result)
     } else {
-        context.recycleBuffers()
+        context.recycleBuffers(sparing: parserBuffers)
     }
     return result
 }

@@ -110,6 +110,10 @@ struct Lexer<Unit: LexerCharacter>: ~Copyable, ~Escapable {
         scriptMode = modes.scriptMode
         code = Int(modes.startOffset)
         current = self.source.count > code && code >= 0 ? self.source[code] : 0
+    }
+
+    /// Room for the first tokens, which a kept parse's buffers already have (`Parser.init`).
+    mutating func reserveBuffers() {
         buffer8.reserveCapacity(Self.initialReadBufferCapacity)
         buffer16.reserveCapacity(Self.initialReadBufferCapacity)
         bufferForRawTemplateString16.reserveCapacity(Self.initialReadBufferCapacity)
@@ -190,10 +194,11 @@ struct Lexer<Unit: LexerCharacter>: ~Copyable, ~Escapable {
         buffer16.removeAll()
     }
 
+    /// Empties the buffers, keeping their room: the parse gives them to the next one (`Parser.giveBackBuffers`).
     mutating func clear() {
-        buffer8 = UniqueArray<UInt8>()
-        buffer16 = UniqueArray<UInt16>()
-        bufferForRawTemplateString16 = UniqueArray<UInt16>()
+        buffer8.removeAll()
+        buffer16.removeAll()
+        bufferForRawTemplateString16.removeAll()
         isReparsingFunction = false
     }
 
