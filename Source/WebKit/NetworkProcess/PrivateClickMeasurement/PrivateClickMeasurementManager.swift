@@ -254,7 +254,7 @@ extension WebKit.PrivateClickMeasurementManager {
         }
 
         let weakThis = weakPtrForSwift()
-        store()
+        unsafe store()
             .allAttributedPrivateClickMeasurement(
                 consuming: .init { (attributions: WebKit.PCM.Store.PrivateClickMeasurementVector) in
                     guard let protectedThis = weakThis.get() else {
@@ -713,7 +713,7 @@ extension WebKit.PrivateClickMeasurementManager {
 
         let weakThis = weakPtrForSwift()
         let isRunningLayoutTest: WebCore.PrivateClickMeasurement.IsRunningLayoutTest = m_isRunningTest ? .Yes : .No
-        store()
+        unsafe store()
             .attributePrivateClickMeasurement(
                 consuming: sourceSite,
                 consuming: destinationSite,
