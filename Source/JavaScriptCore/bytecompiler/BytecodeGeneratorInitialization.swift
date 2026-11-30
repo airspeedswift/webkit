@@ -65,6 +65,7 @@ extension BytecodeGenerator {
     // An arrow function's this (for this or super) and new.target, loaded from the lexical environment when the body
     // uses them. initializeFunction loads them before the default parameters when there are any (and for an async
     // arrow function's body), and after the parameters otherwise.
+    @inline(never)
     private mutating func emitLoadArrowFunctionThisAndNewTarget(in context: inout GeneratorContext) {
         if scopeNode.usesThis || scopeNode.usesSuperProperty {
             emitLoadThisFromArrowFunctionLexicalEnvironment(in: &context)
@@ -278,15 +279,7 @@ extension BytecodeGenerator {
         }
 
         if needsToUpdateArrowFunctionContext && !codeBlock.isArrowFunction {
-            let canReuseLexicalEnvironment = isSimpleParameterList
-            initializeArrowFunctionContextScopeIfNeeded(
-                functionSymbolTable,
-                canReuseLexicalEnvironment: canReuseLexicalEnvironment,
-                in: &context
-            )
-            emitPutThisToArrowFunctionContextScope(in: &context)
-            emitPutNewTargetToArrowFunctionContextScope(in: &context)
-            emitPutDerivedConstructorToArrowFunctionContextScope(in: &context)
+            initializeArrowFunctionContext(functionSymbolTable, canReuseLexicalEnvironment: isSimpleParameterList, in: &context)
         }
 
         if JSC.isAsyncFunctionWrapperParseMode(parseMode) && !isSimpleParameterList {
@@ -330,7 +323,11 @@ extension BytecodeGenerator {
             }
         }
 
-        setUpGeneratorFrameIfNeeded(functionSymbolTable, symbolTableConstantIndex: symbolTableConstantIndex, in: &context)
+        // Set up the lexical environment scope as the generator frame. We store the saved and resumed generator registers into this scope with the symbol keys.
+        // Since they are symbol keyed, these variables cannot be reached from the usual code.
+        if JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) {
+            setUpGeneratorFrame(functionSymbolTable, symbolTableConstantIndex: symbolTableConstantIndex, in: &context)
+        }
 
         let privateNameRegisterCount = min(Int(scopeNode.usedPrivateNameCount), Self.maxPrivateNameRegisters)
         for _ in 0..<privateNameRegisterCount {
@@ -611,6 +608,99 @@ extension BytecodeGenerator {
 
     /// The `this` phase of `initializeFunction`.
     ///
+    // The generator and promise registers of an async function (not its body), and its to_this.
+    @inline(never)
+    private mutating func emitAsyncFunctionRegisters(
+        _ parseMode: JSC.SourceParseMode,
+        shouldEmitToThis: Bool,
+        in context: inout GeneratorContext
+    ) {
+        assert(!isConstructor)
+        assert(constructorKind == .None)
+
+        let isAsyncFunctionWithoutAwait = scopeNode.isAsyncFunctionWithoutAwait
+        // Check if this async function body doesn't use await.
+        // If so, we can skip generator creation entirely.
+        if !isAsyncFunctionWithoutAwait {
+            generatorRegister = addVar(in: &context)
+            promiseRegister = addVar(in: &context)
+        }
+
+        var willEmitToThis = false
+        if parseMode != .AsyncArrowFunctionMode {
+            // FIXME: Emit to_this only when AsyncFunctionBody uses it.
+            // https://bugs.webkit.org/show_bug.cgi?id=151586
+            if isAsyncFunctionWithoutAwait {
+                willEmitToThis = shouldEmitToThis
+            } else {
+                willEmitToThis = true
+            }
+        }
+        if willEmitToThis {
+            emitToThis(thisRegister, in: &context)
+        }
+
+        if !isAsyncFunctionWithoutAwait, let generatorRegister, let promiseRegister {
+            _ = emitNewPromise(promiseRegister, in: &context)
+            _ = emitNewAsyncFunctionGenerator(generatorRegister, in: &context)
+            _ = emitPutInternalField(
+                generatorRegister,
+                index: context.internalFieldIndex(.AsyncFunctionGeneratorContext),
+                value: promiseRegister,
+                in: &context
+            )
+        }
+    }
+
+    // A constructor's this: created (with its private brand and instance fields), moved from new.target, or empty.
+    @inline(never)
+    private mutating func emitConstructorThis(in context: inout GeneratorContext) {
+        if let newTargetRegister {
+            move(newTargetRegister, thisRegister, in: &context)
+        }
+        switch constructorKind {
+        case .Naked:
+            // Naked constructor not create |this| automatically.
+            break
+        case .None, .Base:
+            _ = emitCreateThis(thisRegister, in: &context)
+            if privateBrandRequirement == .Needed {
+                emitInstallPrivateBrand(thisRegister, in: &context)
+            }
+
+            let position = scopeNode.header.position
+            _ = emitInstanceFieldInitializationIfNeeded(
+                thisRegister,
+                constructor: calleeRegister,
+                divot: position,
+                divotStart: position,
+                divotEnd: position,
+                in: &context
+            )
+        case .Extends:
+            _ = moveEmptyValue(thisRegister, in: &context)
+        @unknown default:
+            preconditionFailure("unknown constructor kind")
+        }
+    }
+
+    // The arrow function context scope of a function whose inner arrow functions use this, super or new.target.
+    @inline(never)
+    private mutating func initializeArrowFunctionContext(
+        _ functionSymbolTable: JSC.JSGenSymbolTable,
+        canReuseLexicalEnvironment: Bool,
+        in context: inout GeneratorContext
+    ) {
+        initializeArrowFunctionContextScopeIfNeeded(
+            functionSymbolTable,
+            canReuseLexicalEnvironment: canReuseLexicalEnvironment,
+            in: &context
+        )
+        emitPutThisToArrowFunctionContextScope(in: &context)
+        emitPutNewTargetToArrowFunctionContextScope(in: &context)
+        emitPutDerivedConstructorToArrowFunctionContextScope(in: &context)
+    }
+
     /// Per parse mode, the generator and promise registers, `to_this`, and a constructor's `this`.
     private mutating func emitThisAndGeneratorRegisters(in context: inout GeneratorContext) {
         let ecmaMode = self.ecmaMode
@@ -648,41 +738,7 @@ extension BytecodeGenerator {
             emitToThis(thisRegister, in: &context)
 
         case .AsyncArrowFunctionMode, .AsyncMethodMode, .AsyncFunctionMode:
-            assert(!isConstructor)
-            assert(constructorKind == .None)
-
-            let isAsyncFunctionWithoutAwait = scopeNode.isAsyncFunctionWithoutAwait
-            // Check if this async function body doesn't use await.
-            // If so, we can skip generator creation entirely.
-            if !isAsyncFunctionWithoutAwait {
-                generatorRegister = addVar(in: &context)
-                promiseRegister = addVar(in: &context)
-            }
-
-            var willEmitToThis = false
-            if parseMode != .AsyncArrowFunctionMode {
-                // FIXME: Emit to_this only when AsyncFunctionBody uses it.
-                // https://bugs.webkit.org/show_bug.cgi?id=151586
-                if isAsyncFunctionWithoutAwait {
-                    willEmitToThis = shouldEmitToThis()
-                } else {
-                    willEmitToThis = true
-                }
-            }
-            if willEmitToThis {
-                emitToThis(thisRegister, in: &context)
-            }
-
-            if !isAsyncFunctionWithoutAwait, let generatorRegister, let promiseRegister {
-                _ = emitNewPromise(promiseRegister, in: &context)
-                _ = emitNewAsyncFunctionGenerator(generatorRegister, in: &context)
-                _ = emitPutInternalField(
-                    generatorRegister,
-                    index: context.internalFieldIndex(.AsyncFunctionGeneratorContext),
-                    value: promiseRegister,
-                    in: &context
-                )
-            }
+            emitAsyncFunctionRegisters(parseMode, shouldEmitToThis: shouldEmitToThis(), in: &context)
 
         case .AsyncGeneratorBodyMode, .AsyncFunctionBodyMode, .AsyncArrowFunctionBodyMode, .GeneratorBodyMode:
             // |this| is already filled correctly before here.
@@ -695,33 +751,7 @@ extension BytecodeGenerator {
 
         default:
             if isConstructor {
-                if let newTargetRegister {
-                    move(newTargetRegister, thisRegister, in: &context)
-                }
-                switch constructorKind {
-                case .Naked:
-                    // Naked constructor not create |this| automatically.
-                    break
-                case .None, .Base:
-                    _ = emitCreateThis(thisRegister, in: &context)
-                    if privateBrandRequirement == .Needed {
-                        emitInstallPrivateBrand(thisRegister, in: &context)
-                    }
-
-                    let position = scopeNode.header.position
-                    _ = emitInstanceFieldInitializationIfNeeded(
-                        thisRegister,
-                        constructor: calleeRegister,
-                        divot: position,
-                        divotStart: position,
-                        divotEnd: position,
-                        in: &context
-                    )
-                case .Extends:
-                    _ = moveEmptyValue(thisRegister, in: &context)
-                @unknown default:
-                    preconditionFailure("unknown constructor kind")
-                }
+                emitConstructorThis(in: &context)
             } else {
                 switch constructorKind {
                 case .None:
@@ -735,46 +765,44 @@ extension BytecodeGenerator {
         }
     }
 
-    private mutating func setUpGeneratorFrameIfNeeded(
+    // The generator frame of a generator or async function body (initializeFunction tests the mode).
+    @inline(never)
+    private mutating func setUpGeneratorFrame(
         _ functionSymbolTable: JSC.JSGenSymbolTable,
         symbolTableConstantIndex: Int32,
         in context: inout GeneratorContext
     ) {
-        let parseMode = codeBlock.parseMode
-        // Set up the lexical environment scope as the generator frame. We store the saved and resumed generator registers into this scope with the symbol keys.
-        // Since they are symbol keyed, these variables cannot be reached from the usual code.
-        if JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) {
-            generatorFrameSymbolTable = functionSymbolTable
-            context.setGeneratorFrameSymbolTable(functionSymbolTable)
-            generatorFrameSymbolTableIndex = symbolTableConstantIndex
-            if let lexicalEnvironmentRegister {
-                move(generatorFrameRegister, lexicalEnvironmentRegister, in: &context)
-            } else {
-                // It would be possible that generator does not need to suspend and resume any registers.
-                // In this case, we would like to avoid creating a lexical environment as much as possible.
-                // op_create_generator_frame_environment is a marker, which is similar to op_yield.
-                // Generatorification inserts lexical environment creation if necessary. Otherwise, we convert it to op_mov frame, `undefined`.
-                let initialValue = addConstantValue(GeneratorContext.encodedUndefined(), in: &context)
-                OpCreateGeneratorFrameEnvironment.emit(
-                    into: &sink,
-                    context: &context,
-                    dst: generatorFrameRegister.virtualRegister,
-                    scope: requiredScopeRegister.virtualRegister,
-                    symbolTable: JSC.VirtualRegister(symbolTableConstantIndex),
-                    initialValue: initialValue.virtualRegister
-                )
-            }
-            guard let generatorRegister else { preconditionFailure("no generator register") }
-            _ = emitPutInternalField(
-                generatorRegister,
-                index: context.internalFieldIndex(.GeneratorFrame),
-                value: generatorFrameRegister,
-                in: &context
+        generatorFrameSymbolTable = functionSymbolTable
+        context.setGeneratorFrameSymbolTable(functionSymbolTable)
+        generatorFrameSymbolTableIndex = symbolTableConstantIndex
+        if let lexicalEnvironmentRegister {
+            move(generatorFrameRegister, lexicalEnvironmentRegister, in: &context)
+        } else {
+            // It would be possible that generator does not need to suspend and resume any registers.
+            // In this case, we would like to avoid creating a lexical environment as much as possible.
+            // op_create_generator_frame_environment is a marker, which is similar to op_yield.
+            // Generatorification inserts lexical environment creation if necessary. Otherwise, we convert it to op_mov frame, `undefined`.
+            let initialValue = addConstantValue(GeneratorContext.encodedUndefined(), in: &context)
+            OpCreateGeneratorFrameEnvironment.emit(
+                into: &sink,
+                context: &context,
+                dst: generatorFrameRegister.virtualRegister,
+                scope: requiredScopeRegister.virtualRegister,
+                symbolTable: JSC.VirtualRegister(symbolTableConstantIndex),
+                initialValue: initialValue.virtualRegister
             )
         }
+        guard let generatorRegister else { preconditionFailure("no generator register") }
+        _ = emitPutInternalField(
+            generatorRegister,
+            index: context.internalFieldIndex(.GeneratorFrame),
+            value: generatorFrameRegister,
+            in: &context
+        )
     }
 
     // A class constructor called without `new` throws; the message names the constructor when it has a name.
+    @inline(never)
     private mutating func emitConstructorCallError(
         _ functionNode: ScopeNode.FunctionData,
         isClassConstructor: Bool,
