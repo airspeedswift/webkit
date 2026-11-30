@@ -45,8 +45,8 @@ extension BytecodeGenerator {
     // The single spread argument of `f(...x)`, if the call has one.
     private func spreadArgument(of arguments: borrowing CallArguments) -> SpreadExpressionNode? {
         guard let list = arguments.argumentsNode?.listNode,
-            case .argumentList(let node) = arena[list].kind,
-            case .spread(let spread) = arena[node.expr].kind
+            case .argumentList(let node) = arena.value[list].kind,
+            case .spread(let spread) = arena.value[node.expr].kind
         else {
             return nil
         }
@@ -62,13 +62,13 @@ extension BytecodeGenerator {
         var spreadBits: [Bool] = []
         var node = elements
         while let current = node {
-            spreadBits.append(arena[arena[current].value].isSpreadExpression)
+            spreadBits.append(arena.value[arena.value[current].value].isSpreadExpression)
 
             let register = newRetainedTemporary(in: &context)
             argv.append(register)
             // The consuming opcodes require the values to be a sequential range of registers.
             precondition(argv.count == 1 || argv[argv.count - 1].index == argv[argv.count - 2].index - 1)
-            node = arena[current].next
+            node = arena.value[current].next
         }
 
         precondition(!argv.isEmpty)
@@ -77,11 +77,11 @@ extension BytecodeGenerator {
             var i = 0
             var node = elements
             while let current = node {
-                let value = arena[current].value
-                if case .spread(let spread) = arena[value].kind {
+                let value = arena.value[current].value
+                if case .spread(let spread) = arena.value[value].kind {
                     let expression = spread.expression
                     let tmp = newRetainedTemporary(in: &context)
-                    defer { scratch.registers.releaseUse(tmp) }
+                    defer { scratch.value.registers.releaseUse(tmp) }
                     emitNode(tmp, expression, in: &context)
 
                     emitExpressionInfo(
@@ -95,7 +95,7 @@ extension BytecodeGenerator {
                     emitNode(argv[i], value, in: &context)
                 }
                 i += 1
-                node = arena[current].next
+                node = arena.value[current].next
             }
         }
 
@@ -315,7 +315,7 @@ extension BytecodeGenerator {
             opcodeID == OpCall.opcodeID || opcodeID == OpCallDirectEval.opcodeID || opcodeID == OpTailCall.opcodeID
                 || opcodeID == OpCallIgnoreResult.opcodeID
         )
-        assert(scratch.registers.refCount(of: function) != 0)
+        assert(scratch.value.registers.refCount(of: function) != 0)
 
         // Generate code for arguments.
         var argument = 0
@@ -323,18 +323,18 @@ extension BytecodeGenerator {
             if let spread = spreadArgument(of: arguments) {
                 precondition(opcodeID != OpCallDirectEval.opcodeID)
                 let expression = spread.expression
-                if case .array(let arrayNode) = arena[expression].kind {
+                if case .array(let arrayNode) = arena.value[expression].kind {
                     let elements = arrayNode.elements
-                    if let elements, arena[elements].next == nil,
-                        case .spread(let innerSpread) = arena[arena[elements].value].kind
+                    if let elements, arena.value[elements].next == nil,
+                        case .spread(let innerSpread) = arena.value[arena.value[elements].value].kind
                     {
                         let expression = innerSpread.expression
                         let argumentRegister = tempDestination(
                             emitNode(arguments.argumentRegister(0), expression, in: &context),
                             in: &context
                         )
-                        scratch.registers.retainUse(argumentRegister)
-                        defer { scratch.registers.releaseUse(argumentRegister) }
+                        scratch.value.registers.retainUse(argumentRegister)
+                        defer { scratch.value.registers.releaseUse(argumentRegister) }
                         emitExpressionInfo(
                             divot: innerSpread.exceptionData.divot,
                             divotStart: innerSpread.exceptionData.divotStart,
@@ -369,7 +369,7 @@ extension BytecodeGenerator {
                         // This array literal is the one the parser synthesizes for f(a, ...b, c), so it
                         // never has holes: unlike a user-written literal, its elements come straight from
                         // the argument list. op_call_varargs_with_spread cannot express holes.
-                        assert(!arena.hasElision(arrayNode))
+                        assert(!arena.value.hasElision(arrayNode))
                         return emitCallVarargsWithSpread(
                             dst,
                             function,
@@ -384,8 +384,8 @@ extension BytecodeGenerator {
                     }
                 }
                 let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
-                if let argumentRegister { scratch.registers.retainUse(argumentRegister) }
-                defer { if let argumentRegister { scratch.registers.releaseUse(argumentRegister) } }
+                if let argumentRegister { scratch.value.registers.retainUse(argumentRegister) }
+                defer { if let argumentRegister { scratch.value.registers.releaseUse(argumentRegister) } }
                 let firstFree = newTemporary(in: &context)
                 return emitCallVarargs(
                     Self.varargsOpcode(for: opcodeID),
@@ -419,7 +419,7 @@ extension BytecodeGenerator {
         }
         defer {
             for register in callFrame {
-                scratch.registers.releaseUse(register)
+                scratch.value.registers.releaseUse(register)
             }
         }
 
@@ -513,14 +513,14 @@ extension BytecodeGenerator {
         var argv: [RegisterID] = []
         defer {
             for register in argv {
-                scratch.registers.releaseUse(register)
+                scratch.value.registers.releaseUse(register)
             }
         }
         let bitVectorIndex = emitSpreadElements(elements, argv: &argv, in: &context)
         // firstFree must be below every argv register so that numUsedStackSlots (= -firstFree) covers the
         // whole argument block and the callee frame is placed beneath it.
         let firstFreeRegister = newRetainedTemporary(in: &context)
-        defer { scratch.registers.releaseUse(firstFreeRegister) }
+        defer { scratch.value.registers.releaseUse(firstFreeRegister) }
 
         if shouldEmitDebugHooks && debuggableCall == .yes {
             emitDebugHook(JSC.WillExecuteExpression, divotStart, in: &context)
@@ -789,23 +789,23 @@ extension BytecodeGenerator {
         isDefaultDerivedConstructorCall: Bool,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        assert(scratch.registers.refCount(of: function) != 0)
+        assert(scratch.value.registers.refCount(of: function) != 0)
         // Generate code for arguments.
         var argument = 0
         if let argumentsNode = arguments.argumentsNode {
             if let spread = spreadArgument(of: arguments) {
                 let expression = spread.expression
-                if case .array(let arrayNode) = arena[expression].kind, let elements = arrayNode.elements,
-                    arena[elements].next == nil,
-                    case .spread(let innerSpread) = arena[arena[elements].value].kind
+                if case .array(let arrayNode) = arena.value[expression].kind, let elements = arrayNode.elements,
+                    arena.value[elements].next == nil,
+                    case .spread(let innerSpread) = arena.value[arena.value[elements].value].kind
                 {
                     let expression = innerSpread.expression
                     let argumentRegister = tempDestination(
                         emitNode(arguments.argumentRegister(0), expression, in: &context),
                         in: &context
                     )
-                    scratch.registers.retainUse(argumentRegister)
-                    defer { scratch.registers.releaseUse(argumentRegister) }
+                    scratch.value.registers.retainUse(argumentRegister)
+                    defer { scratch.value.registers.releaseUse(argumentRegister) }
                     if !isDefaultDerivedConstructorCall {
                         emitExpressionInfo(
                             divot: innerSpread.exceptionData.divot,
@@ -838,8 +838,8 @@ extension BytecodeGenerator {
                     )
                 }
                 let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
-                if let argumentRegister { scratch.registers.retainUse(argumentRegister) }
-                defer { if let argumentRegister { scratch.registers.releaseUse(argumentRegister) } }
+                if let argumentRegister { scratch.value.registers.retainUse(argumentRegister) }
+                defer { if let argumentRegister { scratch.value.registers.releaseUse(argumentRegister) } }
                 move(arguments.thisRegister, unwrap(lazyThis), in: &context)
                 let firstFree = newTemporary(in: &context)
                 return emitCallVarargs(
@@ -876,7 +876,7 @@ extension BytecodeGenerator {
         }
         defer {
             for register in callFrame {
-                scratch.registers.releaseUse(register)
+                scratch.value.registers.releaseUse(register)
             }
         }
 

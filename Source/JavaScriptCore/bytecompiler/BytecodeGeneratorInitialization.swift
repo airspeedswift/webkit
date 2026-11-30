@@ -40,8 +40,8 @@ extension BytecodeGenerator {
 
         allocateScope(in: &context)
 
-        for function in arena.functionStack(scopeNode.functionStack) {
-            scratch.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
+        for function in arena.value.functionStack(scopeNode.functionStack) {
+            scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
         }
 
         if options.validateBytecode {
@@ -244,8 +244,8 @@ extension BytecodeGenerator {
 
         // Need to know what our functions are called. Parameters have some goofy behaviors when it
         // comes to functions of the same name.
-        for function in arena.functionStack(scopeNode.functionStack) {
-            scratch.functions.insert(key(of: context.functionMetadataName(function.index), in: &context))
+        for function in arena.value.functionStack(scopeNode.functionStack) {
+            scratch.value.functions.insert(key(of: context.functionMetadataName(function.index), in: &context))
         }
 
         if !layOutParametersAndArguments(
@@ -337,8 +337,8 @@ extension BytecodeGenerator {
             // Held for the whole code block: unreferenced, the
             // register is reclaimed and a temporary (a field's value) overwrites the loaded private name.
             let privateNameRegister = newBlockScopeVariable(in: &context)
-            scratch.registers.retainUse(privateNameRegister)
-            scratch.privateNameRegisters.append(privateNameRegister)
+            scratch.value.registers.retainUse(privateNameRegister)
+            scratch.value.privateNameRegisters.append(privateNameRegister)
         }
 
         let shouldInitializeBlockScopedFunctions = false // We generate top-level function declarations in ::generate().
@@ -373,7 +373,7 @@ extension BytecodeGenerator {
             // DirectArguments.
             let arguments = addVar(in: &context)
             argumentsRegister = arguments
-            scratch.registers.retainUse(arguments)
+            scratch.value.registers.retainUse(arguments)
         }
 
         if needsArguments && !ecmaMode.isStrict() && isSimpleParameterList {
@@ -384,7 +384,7 @@ extension BytecodeGenerator {
             // Read again: shouldCaptureAllOfTheThings has marked every variable captured since the first read.
             if context.environmentHasCapturedVariables(scopeNode.varDeclarations.index) {
                 for index in 0..<Int(parameters.count) {
-                    let pattern = arena.parameter(at: index, of: parameters).pattern
+                    let pattern = arena.value.parameter(at: index, of: parameters).pattern
                     if captures(boundIdentifier(of: pattern, in: &context), &context) {
                         capturesAnyParameterByName = true
                         break
@@ -416,7 +416,7 @@ extension BytecodeGenerator {
 
                     var varOrAnonymous = UInt32.max
 
-                    let pattern = arena.parameter(at: Int(index), of: parameters).pattern
+                    let pattern = arena.value.parameter(at: Int(index), of: parameters).pattern
                     if let name = visibleNameForParameter(pattern, in: &context) {
                         context.symbolTableSet(functionSymbolTable, name, JSC.SymbolTableEntry(JSC.VarOffset(offset), 0))
                         varOrAnonymous = addConstant(name, in: &context)
@@ -451,7 +451,7 @@ extension BytecodeGenerator {
                 // We're going to put all parameters into the DirectArguments object. First ensure
                 // that the symbol table knows that this is happening.
                 for index in 0..<parameters.count {
-                    let pattern = arena.parameter(at: Int(index), of: parameters).pattern
+                    let pattern = arena.value.parameter(at: Int(index), of: parameters).pattern
                     if let name = visibleNameForParameter(pattern, in: &context) {
                         context.symbolTableSet(
                             functionSymbolTable,
@@ -470,7 +470,7 @@ extension BytecodeGenerator {
             // because when default parameter expressions exist, they belong in their own lexical environment
             // separate from the "var" lexical environment.
             for index in 0..<parameters.count {
-                let pattern = arena.parameter(at: Int(index), of: parameters).pattern
+                let pattern = arena.value.parameter(at: Int(index), of: parameters).pattern
                 guard let name = visibleNameForParameter(pattern, in: &context) else { continue }
 
                 if !captures(name, &context) {
@@ -559,7 +559,7 @@ extension BytecodeGenerator {
 
             var haveParameterNamedArguments = false
             for index in 0..<Int(parameters.count) {
-                let pattern = arena.parameter(at: index, of: parameters).pattern
+                let pattern = arena.value.parameter(at: index, of: parameters).pattern
                 if let name = visibleNameForParameter(pattern, in: &context), key(of: name, in: &context) == argumentsKey {
                     haveParameterNamedArguments = true
                     break
@@ -579,10 +579,10 @@ extension BytecodeGenerator {
             }
         }
 
-        for function in arena.functionStack(scopeNode.functionStack) {
+        for function in arena.value.functionStack(scopeNode.functionStack) {
             let ident = context.functionMetadataName(function.index)
             createVariable(ident, varKind(ident, &context), functionSymbolTable, in: &context)
-            scratch.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
+            scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
         }
         for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
             let bits = context.snapshotEnvironmentEntryBits(index)
@@ -803,13 +803,13 @@ extension BytecodeGenerator {
         allocateScope(in: &context)
         let topLevelScope = addVar(in: &context)
         topLevelScopeRegister = topLevelScope
-        scratch.registers.retainUse(topLevelScope)
+        scratch.value.registers.retainUse(topLevelScope)
         move(topLevelScope, requiredScopeRegister, in: &context)
 
-        for function in arena.functionStack(scopeNode.functionStack) {
+        for function in arena.value.functionStack(scopeNode.functionStack) {
             let executable = makeFunction(function, in: &context)
             _ = context.addFunctionDecl(executable)
-            scratch.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
+            scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
         }
 
         let varDeclarations = environmentEntries(scopeNode.varDeclarations, in: &context)
@@ -911,7 +911,7 @@ extension BytecodeGenerator {
         allocateScope(in: &context)
         let topLevelScope = addVar(in: &context)
         topLevelScopeRegister = topLevelScope
-        scratch.registers.retainUse(topLevelScope)
+        scratch.value.registers.retainUse(topLevelScope)
         move(topLevelScope, requiredScopeRegister, in: &context)
 
         // Allocate space for "this" + async module arguments.
@@ -982,7 +982,7 @@ extension BytecodeGenerator {
         pushTDZVariables(environmentEntries(lexicalVariables, in: &context), .optimize, .underTDZ, in: &context)
         let isWithScope = false
 
-        scratch.lexicalScopeStack.append(
+        scratch.value.lexicalScopeStack.append(
             LexicalScopeStackEntry(
                 symbolTable: moduleEnvironmentSymbolTable,
                 scope: topLevelScope,
@@ -995,7 +995,7 @@ extension BytecodeGenerator {
         // makeFunction assumes that there's correct TDZ stack entries.
         // So it should be called after putting our lexical environment to the TDZ stack correctly.
 
-        for function in arena.functionStack(scopeNode.functionStack) {
+        for function in arena.value.functionStack(scopeNode.functionStack) {
             let functionName = context.functionMetadataName(function.index)
             guard let found = Optional(fromCxx: context.environmentFind(lexicalVariables.index, functionName)) else {
                 preconditionFailure("a module's function is lexically declared")
@@ -1046,7 +1046,7 @@ extension BytecodeGenerator {
                 _ = context.addFunctionDecl(executable)
             } else {
                 // Stack allocated functions can be allocated when executing the module's body.
-                scratch.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
+                scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
             }
         }
 
@@ -1075,7 +1075,7 @@ extension BytecodeGenerator {
             let environment = context.createEnvironment()
             var allParameterNames: [JSC.Identifier] = []
             for index in 0..<Int(parameters.count) {
-                collectBoundIdentifiers(arena.parameter(at: index, of: parameters).pattern, into: &allParameterNames, in: &context)
+                collectBoundIdentifiers(arena.value.parameter(at: index, of: parameters).pattern, into: &allParameterNames, in: &context)
             }
             if shouldCreateArgumentsVariableInParameterScope {
                 allParameterNames.append(name(.Arguments, in: &context))
@@ -1110,14 +1110,14 @@ extension BytecodeGenerator {
 
             let temp = newRetainedTemporary(in: &context)
             for index in 0..<Int(parameters.count) {
-                let parameter = arena.parameter(at: index, of: parameters)
-                if arena[parameter.pattern].isRestParameter {
+                let parameter = arena.value.parameter(at: index, of: parameters)
+                if arena.value[parameter.pattern].isRestParameter {
                     continue
                 }
-                if index + 1 < scratch.registers.argumentCount {
+                if index + 1 < scratch.value.registers.argumentCount {
                     move(
                         temp,
-                        scratch.registers.argument(index + 1, JSC.virtualRegisterForArgumentIncludingThis(Int32(index + 1), 0)),
+                        scratch.value.registers.argument(index + 1, JSC.virtualRegisterForArgumentIncludingThis(Int32(index + 1), 0)),
                         in: &context
                     )
                 } else {
@@ -1156,7 +1156,7 @@ extension BytecodeGenerator {
                     let variable = variable(identifier, in: &context)
                     let scope = emitResolveScope(nil, variable, in: &context)
                     let value = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
-                    scratch.registers.retainUse(value)
+                    scratch.value.registers.retainUse(value)
                     valuesToMoveIntoVars.append((identifier, value))
                 }
             }
@@ -1172,7 +1172,7 @@ extension BytecodeGenerator {
                 hasCapturedVariables: hasCapturedVariables,
                 in: &context
             )
-            scratch.registers.releaseUse(temp)
+            scratch.value.registers.releaseUse(temp)
         }
 
         // This completes step 28 of section 9.2.12.
@@ -1183,16 +1183,16 @@ extension BytecodeGenerator {
             emitPutToScope(scope, variable, value: value, JSC.DoNotThrowIfNotFound, .NotInitialization, in: &context)
         }
         for (_, value) in valuesToMoveIntoVars {
-            scratch.registers.releaseUse(value)
+            scratch.value.registers.releaseUse(value)
         }
     }
 
     // The parameter registers follow the code block's parameter count, which only these set until the constructor
     // sets the module's.
     mutating func initializeNextParameter(in context: inout GeneratorContext) -> RegisterID {
-        let virtualRegister = JSC.virtualRegisterForArgumentIncludingThis(Int32(scratch.registers.argumentCount), 0)
-        let parameter = scratch.registers.newArgument(virtualRegister)
-        context.setNumParameters(UInt32(scratch.registers.argumentCount))
+        let virtualRegister = JSC.virtualRegisterForArgumentIncludingThis(Int32(scratch.value.registers.argumentCount), 0)
+        let parameter = scratch.value.registers.newArgument(virtualRegister)
+        context.setNumParameters(UInt32(scratch.value.registers.argumentCount))
         return parameter
     }
 
@@ -1204,8 +1204,8 @@ extension BytecodeGenerator {
 
         var nonSimpleArguments = false
         for index in 0..<Int(parameters.count) {
-            let parameter = arena.parameter(at: index, of: parameters)
-            if arena[parameter.pattern].isRestParameter {
+            let parameter = arena.value.parameter(at: index, of: parameters)
+            if arena.value[parameter.pattern].isRestParameter {
                 precondition(restParameter == nil)
                 restParameter = parameter.pattern
                 nonSimpleArguments = true
@@ -1223,29 +1223,29 @@ extension BytecodeGenerator {
 
     // The name a simple parameter binds, unless a function declaration of the same name overrides it.
     func visibleNameForParameter(_ pattern: PatternID, in context: inout GeneratorContext) -> JSC.Identifier? {
-        guard case .binding(let binding) = arena[pattern].kind else { return nil }
+        guard case .binding(let binding) = arena.value[pattern].kind else { return nil }
         let ident = identifier(binding.boundProperty, in: &context)
-        if scratch.functions.contains(key(of: ident, in: &context)) {
+        if scratch.value.functions.contains(key(of: ident, in: &context)) {
             return nil
         }
         return ident
     }
 
     private func boundIdentifier(of pattern: PatternID, in context: inout GeneratorContext) -> JSC.Identifier {
-        guard case .binding(let binding) = arena[pattern].kind else { preconditionFailure("a simple parameter is a binding") }
+        guard case .binding(let binding) = arena.value[pattern].kind else { preconditionFailure("a simple parameter is a binding") }
         return identifier(binding.boundProperty, in: &context)
     }
 
     private var generatorArgumentRegister: RegisterID {
         let index = Int(JSC.JSGenGeneratorArgument.Generator.rawValue)
-        return scratch.registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
+        return scratch.value.registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
     }
 
     func getParameterNames(in context: inout GeneratorContext) -> [JSC.Identifier] {
         guard case .function(let function) = scopeNode.kind else { preconditionFailure("not a function") }
         var parameterNames: [JSC.Identifier] = []
         for index in 0..<Int(function.parameters.count) {
-            collectBoundIdentifiers(arena.parameter(at: index, of: function.parameters).pattern, into: &parameterNames, in: &context)
+            collectBoundIdentifiers(arena.value.parameter(at: index, of: function.parameters).pattern, into: &parameterNames, in: &context)
         }
         return parameterNames
     }
@@ -1304,7 +1304,7 @@ extension BytecodeGenerator {
     }
 
     mutating func tryResolveVariable(_ expression: ExprID, in context: inout GeneratorContext) -> Variable? {
-        switch arena[expression].kind {
+        switch arena.value[expression].kind {
         case .resolve(let resolve):
             return variable(identifier(resolve.identifier, in: &context), in: &context)
         case .assignResolve(let assign):
@@ -1313,7 +1313,7 @@ extension BytecodeGenerator {
             // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
             return variable(name(.ThisPrivateName, in: &context), .local, in: &context)
         case .comma(var node):
-            while let next = node.next, case .comma(let nextNode) = arena[next].kind {
+            while let next = node.next, case .comma(let nextNode) = arena.value[next].kind {
                 node = nextNode
             }
             return tryResolveVariable(node.expr, in: &context)
