@@ -36,7 +36,20 @@ extension WebKit.RemoteMediaPlayerProxy.MediaTimeResult: CxxExpected {}
 extension WebKit.RemoteMediaPlayerProxy.VideoPlaybackQualityMetricsResult: CxxExpected {}
 
 // `MediaTimePromiseHandler` and `VideoPlaybackQualityMetricsPromiseHandler` conform to WTF's `CxxCompletionHandler`
-// through C++, with nothing to declare here.
+// through C++ on the Apple ports, with nothing to declare here. The others declare them as before WTF's protocol
+// (WTFCompletionHandlerNonApple+Extras.swift).
+#if compiler(>=6.4) && !canImport(Darwin)
+// This is safe because all conformances to the protocol are safe as long as they don't implement any of the
+// requirements themselves.
+extension WebKit.RemoteMediaPlayerProxy.MediaTimePromiseHandler: @unsafe CxxCompletionHandler {
+    typealias Argument = WebKit.RemoteMediaPlayerProxy.MediaTimeResult
+}
+
+// As above.
+extension WebKit.RemoteMediaPlayerProxy.VideoPlaybackQualityMetricsPromiseHandler: @unsafe CxxCompletionHandler {
+    typealias Argument = WebKit.RemoteMediaPlayerProxy.VideoPlaybackQualityMetricsResult
+}
+#endif
 
 extension WebKit.RemoteMediaPlayerProxy {
     // MARK: Loading and playback

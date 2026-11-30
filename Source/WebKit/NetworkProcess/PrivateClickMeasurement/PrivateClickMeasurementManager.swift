@@ -32,7 +32,21 @@ import wtf.Core.CryptographicallyRandomNumber
 
 // The completion handlers passed to the store and the network loader (`WebKit.PCM.NetworkLoader.Callback`,
 // `WebKit.PCM.Store.AttributionHandler`, `WebKit.PCM.Store.AllAttributedHandler`) conform to WTF's `CxxCompletionHandler`
-// through C++, with nothing to declare here.
+// through C++ on the Apple ports, with nothing to declare here. The others declare them as before WTF's protocol
+// (WTFCompletionHandlerNonApple+Extras.swift).
+#if !canImport(Darwin)
+extension WebKit.PCM.NetworkLoader.Callback: CxxCompletionHandler {
+    typealias Argument = WebKit.PCM.NetworkLoader.Response
+}
+
+extension WebKit.PCM.Store.AttributionHandler: CxxCompletionHandler {
+    typealias Argument = WebKit.PCM.AttributionResult
+}
+
+extension WebKit.PCM.Store.AllAttributedHandler: CxxCompletionHandler {
+    typealias Argument = WebKit.PCM.Store.PrivateClickMeasurementVector
+}
+#endif
 
 extension WebKit.PrivateClickMeasurementManager {
     // MARK: ManagerInterface overrides

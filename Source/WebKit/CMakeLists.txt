@@ -1803,7 +1803,8 @@ list(APPEND WebKit_SOURCES
 )
 
 if (NOT APPLE)
-    # WTF's Swift module, with the CxxCompletionHandler protocol, is built only for Apple (Source/WTF/wtf/CMakeLists.txt).
+    # WTF's Swift module, with its CxxCompletionHandler protocol, is built only for Apple (Source/WTF/wtf/CMakeLists.txt):
+    # the other ports use WebKit's own protocols, as before WTF's (the callers' conformances are under !canImport(Darwin)).
     list(APPEND WebKit_SOURCES
         ${WEBKIT_DIR}/Shared/WTFCompletionHandlerNonApple+Extras.swift
     )

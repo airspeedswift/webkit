@@ -3457,6 +3457,22 @@ extension WebKit.ResourceLoadStatisticsStore {
 // whose argument is not, declares an `@unsafe` initializer of the same shape on the type itself, which overload
 // resolution prefers over the protocol extension's, so that such a call does not compile without `unsafe`.
 
+#if !canImport(Darwin)
+// The other ports have no WTF protocol to conform to through C++ (WTFCompletionHandlerNonApple+Extras.swift): as the
+// line had it, with the argument type stated. `StatisticsStringCompletionHandler`'s is below with its initializer.
+extension WebKit.StorageAccessStatusCompletionHandler: @unsafe CxxCompletionHandler {
+    typealias Argument = WebKit.StorageAccessStatus
+}
+
+extension WebKit.StorageAccessWasGrantedCompletionHandler: @unsafe CxxCompletionHandler {
+    typealias Argument = WebCore.StorageAccessWasGranted
+}
+
+extension WebKit.StatisticsStringCompletionHandler: @unsafe CxxCompletionHandler {
+    typealias Argument = WTF.String
+}
+#endif
+
 extension WebKit.StatisticsStringCompletionHandler {
     /// Do not use: a `WTF.String` made on the statistics actor would reach the continuation's thread, and its reference
     /// count is not atomic.

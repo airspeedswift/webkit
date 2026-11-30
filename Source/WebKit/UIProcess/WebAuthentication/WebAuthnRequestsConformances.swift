@@ -36,11 +36,25 @@ import wtf
 // an unsafe expression.
 
 #if compiler(>=6.4) && !canImport(Darwin)
-extension WebKit.WebAuthnRespondHandler: CxxCompletionHandler {}
-extension WebKit.WebAuthnOptionalBoolCompletionHandler: CxxCompletionHandler {}
-extension WebKit.WebAuthnPanelResultCompletionHandler: CxxCompletionHandler {}
-extension WebKit.DataReceivedCallback: CxxCompletionHandler {}
-extension WebKit.LocalUserVerificationHandler: CxxCompletionHandler {}
+extension WebKit.WebAuthnRespondHandler: CxxCompletionHandler {
+    typealias Argument = WebKit.AuthenticatorManager.Respond
+}
+
+extension WebKit.WebAuthnOptionalBoolCompletionHandler: CxxCompletionHandler {
+    typealias Argument = WebCore.OptionalBool
+}
+
+extension WebKit.WebAuthnPanelResultCompletionHandler: CxxCompletionHandler {
+    typealias Argument = WebKit.WebAuthenticationPanelResult
+}
+
+extension WebKit.DataReceivedCallback: CxxCompletionHandler {
+    typealias Argument = WTF.VectorUInt8
+}
+
+extension WebKit.LocalUserVerificationHandler: CxxCompletionHandler {
+    typealias Argument = WebKit.LocalConnection.UserVerification
+}
 #endif
 
 #endif // ENABLE_WEB_AUTHN

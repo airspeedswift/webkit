@@ -34,7 +34,9 @@ private let webAuthnOriginsMember = "origins"
 // `CxxCompletionHandler` through C++ on the Apple ports; the others declare it here (see
 // WTFCompletionHandlerNonApple+Extras.swift).
 #if compiler(>=6.4) && !canImport(Darwin)
-extension WebKit.RelatedOriginsValidation.FetchCompletionHandler: CxxCompletionHandler {}
+extension WebKit.RelatedOriginsValidation.FetchCompletionHandler: CxxCompletionHandler {
+    typealias Argument = WebKit.WellKnownFetchResult
+}
 #endif
 
 extension WebKit.RelatedOriginsValidation {
