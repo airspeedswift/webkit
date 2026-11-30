@@ -70,11 +70,12 @@ protocol GeneratorMapKey: Equatable {
 
 // The generator's constant and name maps, kept in insertion order: a small map scans its entries, and a larger one
 // keeps an open-addressing index into them. Nothing is removed, so an entry's position is stable.
-struct GeneratorMap<Key: GeneratorMapKey, Value> {
-    private(set) var entries: [(key: Key, value: Value)] = []
+// Noncopyable, so its tables are owned alone: an append or a write checks no reference count (copy-on-write).
+struct GeneratorMap<Key: GeneratorMapKey, Value>: ~Copyable {
+    private(set) var entries = UniqueArray<(key: Key, value: Value)>()
     // Slot to entry position + 1, 0 when empty; a power of two in size, at most half full, or empty while the map
     // has at most `scanLimit` entries.
-    private var index: [Int32] = []
+    private var index = UniqueArray<Int32>()
 
     private static var scanLimit: Int { 8 }
 
@@ -85,8 +86,8 @@ struct GeneratorMap<Key: GeneratorMapKey, Value> {
     // Empties the map for the next generator, keeping its storage (GeneratorScratch): an empty index is the scan
     // the map starts with.
     mutating func removeAll() {
-        entries.removeAll(keepingCapacity: true)
-        index.removeAll(keepingCapacity: true)
+        entries.removeAll()
+        index.removeAll()
     }
 
     var retainedBytes: Int {
@@ -120,8 +121,11 @@ struct GeneratorMap<Key: GeneratorMapKey, Value> {
 
     private mutating func rebuildIndex(capacity: Int) {
         // In the storage the index has, which a reused map keeps (GeneratorScratch).
-        index.removeAll(keepingCapacity: true)
-        index.append(contentsOf: repeatElement(0, count: capacity))
+        index.removeAll()
+        index.reserveCapacity(capacity)
+        while index.count < capacity {
+            index.append(0)
+        }
         let mask = capacity - 1
         for position in entries.indices {
             var slot = Self.slot(of: entries[position].key, mask: mask)
@@ -748,7 +752,9 @@ struct GeneratorScratch: ~Copyable, Sendable {
     // The generator's stacks and lists, used in place: each is empty between generators and keeps its storage.
     var lexicalScopeStack: [BytecodeGenerator.LexicalScopeStackEntry] = []
     var functionsToInitialize: [BytecodeGenerator.FunctionToInitialize] = []
-    var tdzStack: [BytecodeGenerator.TDZStackEntry] = []
+    var tdzStack = UniqueArray<BytecodeGenerator.TDZStackEntry>()
+    // The maps of popped TDZ entries, emptied, as many as the deepest TDZ nesting so far (counted in retainedBytes).
+    var spareTDZMaps = UniqueArray<BytecodeGenerator.TDZMap>()
     var privateNamesStack: [JSC.JSGenPrivateNames] = []
     var finallyContexts: [FinallyContext] = []
     var switchContextStack: [SwitchInfo] = []
@@ -791,7 +797,12 @@ struct GeneratorScratch: ~Copyable, Sendable {
         GeneratorScratch.empty(&loadedPrivateNames)
         GeneratorScratch.empty(&lexicalScopeStack)
         GeneratorScratch.empty(&functionsToInitialize)
-        GeneratorScratch.empty(&tdzStack)
+        while !tdzStack.isEmpty {
+            let entry = tdzStack.removeLast()
+            var map = entry.map
+            map.removeAll()
+            spareTDZMaps.append(map)
+        }
         GeneratorScratch.empty(&privateNamesStack)
         GeneratorScratch.empty(&finallyContexts)
         GeneratorScratch.empty(&switchContextStack)
@@ -818,7 +829,15 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var retainedBytes: Int {
         labels.retainedBytes + registers.retainedBytes + labelScopes.retainedBytes + staticPropertyAnalyzer.retainedBytes
             + functions.retainedBytes + identifierMap.retainedBytes + jsValueMap.retainedBytes + stringMap.retainedBytes
-            + identifierKeys.retainedBytes
+            + identifierKeys.retainedBytes + spareTDZMapsRetainedBytes
+    }
+
+    private var spareTDZMapsRetainedBytes: Int {
+        var bytes = 0
+        for position in spareTDZMaps.indices {
+            bytes += spareTDZMaps[position].retainedBytes
+        }
+        return bytes
     }
 }
 
@@ -886,15 +905,19 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     }
     typealias TDZMap = GeneratorMap<IdentifierKey, TDZMapEntry>
 
-    struct TDZStackEntry {
+    // Noncopyable with its map; a popped entry's map is kept, emptied, for the next push (GeneratorScratch.spareTDZMaps).
+    struct TDZStackEntry: ~Copyable {
         var map: TDZMap
         // The scope's entries as pushed, shared with the caller's array rather than copied name by name.
         let names: [(identifier: JSC.Identifier, bits: VariableEnvironmentEntryBits)]
         var link: JSC.JSGenTDZLink
     }
 
+    // What a walk between preserveTDZStack and restoreTDZStack may change, which pushes and pops as many entries as it
+    // pushes: each entry's link and its map's levels, in stack order.
     struct PreservedTDZStack {
-        var preservedTDZStack: [TDZStackEntry] = []
+        var links: [JSC.JSGenTDZLink] = []
+        var levels: [TDZNecessityLevel] = []
     }
 
     struct LexicalScopeStackEntry {

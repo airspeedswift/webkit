@@ -635,11 +635,27 @@ extension BytecodeGenerator {
     }
 
     mutating func preserveTDZStack(_ preserved: inout PreservedTDZStack) {
-        preserved.preservedTDZStack = scratch.value.tdzStack
+        preserved.links.removeAll()
+        preserved.levels.removeAll()
+        for index in scratch.value.tdzStack.indices {
+            preserved.links.append(scratch.value.tdzStack[index].link)
+            for position in scratch.value.tdzStack[index].map.entries.indices {
+                preserved.levels.append(scratch.value.tdzStack[index].map.entries[position].value.level)
+            }
+        }
     }
 
     mutating func restoreTDZStack(_ preserved: PreservedTDZStack) {
-        scratch.value.tdzStack = preserved.preservedTDZStack
+        assert(preserved.links.count == scratch.value.tdzStack.count)
+        var levelIndex = 0
+        for index in scratch.value.tdzStack.indices {
+            scratch.value.tdzStack[index].link = preserved.links[index]
+            for position in scratch.value.tdzStack[index].map.entries.indices {
+                scratch.value.tdzStack[index].map.setLevel(preserved.levels[levelIndex], at: position)
+                levelIndex += 1
+            }
+        }
+        assert(levelIndex == preserved.levels.count)
     }
 
     // This should be called only with PrivateNames available.
@@ -912,7 +928,15 @@ extension BytecodeGenerator {
             scratch.value.registers.releaseUse(scope)
         }
 
-        scratch.value.tdzStack.removeLast()
+        popTDZVariables()
+    }
+
+    // The popped entry's map is kept, emptied, for the next push.
+    mutating func popTDZVariables() {
+        let entry = scratch.value.tdzStack.removeLast()
+        var map = entry.map
+        map.removeAll()
+        scratch.value.spareTDZMaps.append(map)
     }
 
     // Snapshots the environment for a walk by index, which reads context.snapshotName(i) and
@@ -1373,7 +1397,7 @@ extension BytecodeGenerator {
             level = .notNeeded
         }
 
-        var map = TDZMap()
+        var map = scratch.value.spareTDZMaps.isEmpty ? TDZMap() : scratch.value.spareTDZMaps.removeLast()
         map.reserveCapacity(entries.count)
         for namePosition in entries.indices {
             let identifierKey = key(of: entries[namePosition].identifier, in: &context)
