@@ -1300,6 +1300,7 @@
 				WebKit/WKWebView/mac/PageVisibilityStateWithWindowChanges.mm,
 				WebKit/WKWebView/mac/PasteboardFileTypeBlocklist.mm,
 				WebKit/WKWebView/mac/PopupMenuTests.mm,
+				WebKit/WKWebView/mac/RemoteLayerTreeBench.mm,
 				WebKit/WKWebView/mac/RenderedImageFromDOMNode.mm,
 				WebKit/WKWebView/mac/RenderedImageFromDOMRange.mm,
 				WebKit/WKWebView/mac/RunningBoardManagement.mm,
