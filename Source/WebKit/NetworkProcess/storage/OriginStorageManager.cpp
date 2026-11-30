@@ -241,10 +241,10 @@ SessionStorageManager& OriginStorageManager::StorageBucket::sessionStorageManage
     return *m_sessionStorageManager;
 }
 
-IDBStorageManager& OriginStorageManager::StorageBucket::idbStorageManager(WorkQueue& queue, IDBStorageRegistry& registry, IDBQuotaCheckHolder::QuotaCheckFunction&& quotaCheckFunction, bool useSQLiteMemoryBackingStore)
+IDBStorageManager& OriginStorageManager::StorageBucket::idbStorageManager(WorkQueue&, IDBStorageRegistry& registry, IDBQuotaCheckHolder::QuotaCheckFunction&& quotaCheckFunction, bool useSQLiteMemoryBackingStore)
 {
     if (!m_idbStorageManager)
-        lazyInitialize(m_idbStorageManager, makeUniqueWithoutFastMallocCheck<IDBStorageManager>(IDBStorageManager::init(queue, resolvedIDBStoragePath(), registry, IDBQuotaCheckHolder { WTF::move(quotaCheckFunction) }, useSQLiteMemoryBackingStore)));
+        lazyInitialize(m_idbStorageManager, makeUniqueWithoutFastMallocCheck<IDBStorageManager>(IDBStorageManager::init(resolvedIDBStoragePath(), registry, IDBQuotaCheckHolder { WTF::move(quotaCheckFunction) }, useSQLiteMemoryBackingStore)));
     return *m_idbStorageManager;
 }
 
