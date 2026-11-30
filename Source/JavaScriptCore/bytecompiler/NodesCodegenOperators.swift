@@ -1273,6 +1273,8 @@ extension BytecodeGenerator {
     // Since the minimum number of values being concatenated together is expected to be 3, if
     // a lhs to a concatenating assignment is not provided then the  root add should have at
     // least one left child that is also an add that can be determined to be operating on strings.
+    // Out of line: a string concatenation is rare beside the common binary op.
+    @inline(never)
     fileprivate mutating func emitStrcat(
         _ add: BinaryOpNode,
         _ dst: RegisterID?,
@@ -1630,11 +1632,7 @@ extension BytecodeGenerator {
 
         if opcodeID == .neq {
             if arena.value[binary.lhs].isNull || arena.value[binary.rhs].isNull {
-                let src = unwrap(
-                    retain(emitNode(arena.value[binary.lhs].isNull ? binary.rhs : binary.lhs, in: &context))
-                )
-                defer { scratch.value.registers.releaseUse(src) }
-                return emitUnaryOp(.neqNull, dst: finalDestination(dst, src, in: &context), src, in: &context)
+                return emitNotEqualNullBytecode(binary, dst, in: &context)
             }
         }
 
@@ -1662,17 +1660,7 @@ extension BytecodeGenerator {
         defer { scratch.value.registers.releaseUse(src2) }
         emitExpressionInfo(divot: position, divotStart: position, divotEnd: position, in: &context)
         if wasTypeof && (opcodeID == .neq || opcodeID == .nstricteq) {
-            let tmp = tempDestination(dst, in: &context)
-            scratch.value.registers.retainUse(tmp)
-            defer { scratch.value.registers.releaseUse(tmp) }
-            _ = emitEqualityOp(
-                opcodeID == .neq ? .eq : .stricteq,
-                dst: finalDestination(tmp, src1, in: &context),
-                src1,
-                src2,
-                in: &context
-            )
-            return emitUnaryOp(.not, dst: finalDestination(dst, tmp, in: &context), tmp, in: &context)
+            return emitNegatedTypeofComparison(opcodeID, dst, src1, src2, in: &context)
         }
         let result = emitBinaryOp(
             opcodeID,
@@ -1688,6 +1676,42 @@ extension BytecodeGenerator {
             }
         }
         return result
+    }
+
+    // `x != null`: one neq_null of the other operand (rare beside the common binary op).
+    @inline(never)
+    private mutating func emitNotEqualNullBytecode(
+        _ binary: BinaryOpNode,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
+        let src = unwrap(
+            retain(emitNode(arena.value[binary.lhs].isNull ? binary.rhs : binary.lhs, in: &context))
+        )
+        defer { scratch.value.registers.releaseUse(src) }
+        return emitUnaryOp(.neqNull, dst: finalDestination(dst, src, in: &context), src, in: &context)
+    }
+
+    // `typeof x != y` / `!==`: the equality op then a not (rare beside the common binary op).
+    @inline(never)
+    private mutating func emitNegatedTypeofComparison(
+        _ opcodeID: OpcodeID,
+        _ dst: RegisterID?,
+        _ src1: RegisterID,
+        _ src2: RegisterID,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
+        let tmp = tempDestination(dst, in: &context)
+        scratch.value.registers.retainUse(tmp)
+        defer { scratch.value.registers.releaseUse(tmp) }
+        _ = emitEqualityOp(
+            opcodeID == .neq ? .eq : .stricteq,
+            dst: finalDestination(tmp, src1, in: &context),
+            src1,
+            src2,
+            in: &context
+        )
+        return emitUnaryOp(.not, dst: finalDestination(dst, tmp, in: &context), tmp, in: &context)
     }
 
     // EqualNode::emitBytecode
