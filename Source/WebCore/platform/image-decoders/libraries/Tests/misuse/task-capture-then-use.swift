@@ -28,14 +28,15 @@
 
 import WebCoreImageCodecLibraries
 
-func touch(_ z: inout Inflater) {
-    let input: [UInt8] = []
-    var output = [UInt8](repeating: 0, count: 1)
-    var span = output.mutableSpan
-    _ = z.inflate(from: input.span, into: &span)
+extension Inflater {
+    mutating func reset() -> Bool {
+        guard let fresh = Inflater() else { return false }
+        self = fresh
+        return true
+    }
 }
 func f() {
     var z = Inflater()!
-    Task { touch(&z) }
-    touch(&z)
+    Task { _ = z.reset() }
+    _ = z.reset()
 }
