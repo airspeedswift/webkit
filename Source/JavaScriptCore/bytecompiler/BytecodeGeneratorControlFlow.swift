@@ -118,8 +118,10 @@ extension BytecodeGenerator {
 
     mutating func emitReturnViaFinallyIfNeeded(_ returnRegister: RegisterID, in context: inout GeneratorContext) -> Bool {
         var innermostFinallyContext: FinallyContextID?
-        for scope in scratch.value.controlFlowScopeStack.reversed() {
-            if case .finally(_, let finallyContext) = scope {
+        var index = scratch.value.controlFlowScopeStack.count
+        while index > 0 {
+            index -= 1
+            if case .finally(_, let finallyContext) = scratch.value.controlFlowScopeStack[index] {
                 if innermostFinallyContext == nil {
                     innermostFinallyContext = finallyContext
                 }

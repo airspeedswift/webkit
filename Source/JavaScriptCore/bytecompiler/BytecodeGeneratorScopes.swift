@@ -189,7 +189,13 @@ extension BytecodeGenerator {
         //         doSomethingWith(x);
         //     }
         // }
-        for stackEntry in scratch.value.lexicalScopeStack.reversed() {
+        //
+        // Walked by index, in place: a `for` over the stack would hold a copy of the array, a retain and a release a
+        // lookup.
+        var index = scratch.value.lexicalScopeStack.count
+        while index > 0 {
+            index -= 1
+            let stackEntry = scratch.value.lexicalScopeStack[index]
             if stackEntry.isWithScope {
                 return Variable(property, key: propertyKey)
             }
@@ -635,7 +641,11 @@ extension BytecodeGenerator {
 
     // This should be called only with PrivateNames available.
     func getPrivateTraits(_ name: JSC.Identifier, in context: inout GeneratorContext) -> JSC.PrivateNameEntry {
-        for names in scratch.value.privateNamesStack.reversed() {
+        // By index, in place, as `variable` walks the lexical scopes.
+        var index = scratch.value.privateNamesStack.count
+        while index > 0 {
+            index -= 1
+            let names = scratch.value.privateNamesStack[index]
             if let entry = Optional(fromCxx: context.privateNamesFind(names, name)) {
                 return entry
             }
@@ -1205,7 +1215,10 @@ extension BytecodeGenerator {
         let result = context.createPrivateNames(JSC.JSGenPrivateNames())
         var excludedNames = Set<IdentifierKey>()
         var size = 0
-        for names in scratch.value.privateNamesStack.reversed() {
+        var stackIndex = scratch.value.privateNamesStack.count
+        while stackIndex > 0 {
+            stackIndex -= 1
+            let names = scratch.value.privateNamesStack[stackIndex]
             var identifiers: [JSC.Identifier] = []
             let count = context.privateNamesSnapshot(names)
             for index in 0..<count {
