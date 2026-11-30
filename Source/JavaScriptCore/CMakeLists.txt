@@ -2131,15 +2131,20 @@ if (DEVELOPER_MODE)
         "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterRoundTripSupport.swift"
         "${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitters.swift"
         "${JavaScriptCore_DERIVED_SOURCES_DIR}/BytecodeEmitterRoundTripDriver.swift")
+    # The test module's own importer paths, read by its command alone: the module map of the fake context and the
+    # directories of the headers it names.
+    set(_jsc_emitter_test_resp "${_jsc_emitter_test_dir}/JSCEmitterRoundTripSwift.importer.resp")
+    file(GENERATE OUTPUT "${_jsc_emitter_test_resp}"
+        CONTENT "-Xcc\n\"-fmodule-map-file=${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterRoundTrip.modulemap\"\n-Xcc\n\"-I${JAVASCRIPTCORE_DIR}/API/tests\"\n-Xcc\n\"-I${JavaScriptCore_DERIVED_SOURCES_DIR}\"\n")
     add_custom_command(
         OUTPUT "${_jsc_emitter_test_obj}" "${_jsc_emitter_test_hdr}"
         COMMAND "${ORIGINAL_Swift_COMPILER}" ${_jsc_swift_flags} ${_jsc_swift_extra}
             -module-name JSCEmitterRoundTripSwift
-            -Xcc "-fmodule-map-file=${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterRoundTrip.modulemap"
-            -Xcc "-I${JAVASCRIPTCORE_DIR}/API/tests" -Xcc "-I${JavaScriptCore_DERIVED_SOURCES_DIR}"
+            "@${_jsc_emitter_test_resp}"
             -emit-clang-header-path "${_jsc_emitter_test_hdr}"
             -c ${_jsc_emitter_test_sources} -o "${_jsc_emitter_test_obj}"
         DEPENDS ${_jsc_emitter_test_sources} ${_jsc_swift_boundary_outputs} "${_jsc_swift_importer_resp}" "${_jsc_swift_platform_resp}"
+            "${_jsc_emitter_test_resp}"
             "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterRoundTrip.modulemap"
             "${JAVASCRIPTCORE_DIR}/API/tests/BytecodeEmitterFakeContext.h"
         COMMENT "Compiling JSCEmitterRoundTripSwift"
