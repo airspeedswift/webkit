@@ -43,14 +43,14 @@ extension BytecodeGenerator {
         )
         emitLoad(completionTypeRegister, .normal, in: &context)
         moveEmptyValue(completionValueRegister, in: &context)
-        finallyContexts.append(finallyContext)
-        return FinallyContextID(index: finallyContexts.count - 1)
+        scratch.finallyContexts.append(finallyContext)
+        return FinallyContextID(index: scratch.finallyContexts.count - 1)
     }
 
     // The FinallyContext destructor: its completion record's registers, then its jumps' labels.
     mutating func releaseFinallyContext(_ finallyContext: FinallyContextID) {
-        precondition(finallyContext.index == finallyContexts.count - 1)
-        let released = finallyContexts.removeLast()
+        precondition(finallyContext.index == scratch.finallyContexts.count - 1)
+        let released = scratch.finallyContexts.removeLast()
         scratch.registers.releaseUse(released.completionValueRegister)
         scratch.registers.releaseUse(released.completionTypeRegister)
         for jump in released.jumps {
@@ -69,7 +69,7 @@ extension BytecodeGenerator {
         assert(scratch.controlFlowScopeStack.last?.isFinallyScope == true)
         assert(finallyDepth > 0)
         guard let current = currentFinallyContext else { preconditionFailure("no finally context") }
-        currentFinallyContext = finallyContexts[current.index].outerContext
+        currentFinallyContext = scratch.finallyContexts[current.index].outerContext
         finallyDepth -= 1
         scratch.controlFlowScopeStack.removeLast()
     }
@@ -95,7 +95,7 @@ extension BytecodeGenerator {
                     innermostFinallyContext = finallyContext
                 }
                 outermostFinallyContext = finallyContext
-                finallyContexts[finallyContext.index].incNumberOfBreaksOrContinues()
+                scratch.finallyContexts[finallyContext.index].incNumberOfBreaksOrContinues()
             }
         }
         // No finallys to thread through.
@@ -106,9 +106,10 @@ extension BytecodeGenerator {
         let jumpID = CompletionType(jumpIDForBytecodeOffset: UInt32(instructionCount(in: &context)))
         let lexicalScopeIndex = labelScopeDepthToLexicalScopeIndex(targetLabelScopeDepth)
         sink.labels.retainUse(jumpTarget)
-        finallyContexts[outermostFinallyContext.index].registerJump(jumpID, lexicalScopeIndex: lexicalScopeIndex, targetLabel: jumpTarget)
+        scratch.finallyContexts[outermostFinallyContext.index]
+            .registerJump(jumpID, lexicalScopeIndex: lexicalScopeIndex, targetLabel: jumpTarget)
 
-        let innermost = finallyContexts[innermostFinallyContext.index]
+        let innermost = scratch.finallyContexts[innermostFinallyContext.index]
         emitLoad(innermost.completionTypeRegister, jumpID, in: &context)
         emitJump(innermost.finallyLabel, in: &context)
         // We'll be jumping to a finally block.
@@ -122,7 +123,7 @@ extension BytecodeGenerator {
                 if innermostFinallyContext == nil {
                     innermostFinallyContext = finallyContext
                 }
-                finallyContexts[finallyContext.index].setHandlesReturns()
+                scratch.finallyContexts[finallyContext.index].setHandlesReturns()
             }
         }
         // No finallys to thread through.
@@ -130,7 +131,7 @@ extension BytecodeGenerator {
             return false
         }
 
-        let innermost = finallyContexts[innermostFinallyContext.index]
+        let innermost = scratch.finallyContexts[innermostFinallyContext.index]
         emitLoad(innermost.completionTypeRegister, .return, in: &context)
         move(innermost.completionValueRegister, returnRegister, in: &context)
         emitJump(innermost.finallyLabel, in: &context)
@@ -164,13 +165,13 @@ extension BytecodeGenerator {
         normalCompletionLabel: Label,
         in context: inout GeneratorContext
     ) {
-        let finallyContext = finallyContexts[finallyContextID.index]
+        let finallyContext = scratch.finallyContexts[finallyContextID.index]
         let completionTypeRegister = finallyContext.completionTypeRegister
         let completionValueRegister = finallyContext.completionValueRegister
         if finallyContext.numberOfBreaksOrContinues > 0 || finallyContext.handlesReturns {
             emitJumpIfCompletionType(finallyContext, is: .normal, normalCompletionLabel, jumpIfEqual: true, in: &context)
 
-            let outerContext = finallyContext.outerContext.map { finallyContexts[$0.index] }
+            let outerContext = finallyContext.outerContext.map { scratch.finallyContexts[$0.index] }
             let numberOfJumps = finallyContext.jumps.count
             assert(outerContext != nil || numberOfJumps == Int(finallyContext.numberOfBreaksOrContinues))
 
@@ -329,11 +330,11 @@ extension BytecodeGenerator {
     // Start a try block. 'start' must have been emitted.
     mutating func pushTry(start: Label, handlerLabel: Label, _ handlerType: JSC.HandlerType) -> TryDataID {
         sink.labels.retainUse(handlerLabel)
-        tryData.append(TryData(target: handlerLabel, handlerType: handlerType))
-        let result = TryDataID(index: tryData.count - 1)
+        scratch.tryData.append(TryData(target: handlerLabel, handlerType: handlerType))
+        let result = TryDataID(index: scratch.tryData.count - 1)
 
         sink.labels.retainUse(start)
-        tryContextStack.append(TryContext(start: start, tryData: result))
+        scratch.tryContextStack.append(TryContext(start: start, tryData: result))
 
         return result
     }
@@ -342,7 +343,7 @@ extension BytecodeGenerator {
     mutating func popTry(_ tryData: TryDataID, end: Label) {
         usesExceptions = true
 
-        guard let tryContext = tryContextStack.popLast() else { preconditionFailure("no try context") }
+        guard let tryContext = scratch.tryContextStack.popLast() else { preconditionFailure("no try context") }
         assert(tryContext.tryData == tryData)
 
         // The range takes over the context's reference to its start.
@@ -386,7 +387,7 @@ extension BytecodeGenerator {
         completionTypeRegister: RegisterID?,
         _ tryData: TryDataID
     ) {
-        exceptionHandlersToEmit.append(
+        scratch.exceptionHandlersToEmit.append(
             CatchEntry(
                 tryData: tryData,
                 exceptionRegister: exceptionRegister.virtualRegister,
@@ -437,14 +438,14 @@ extension BytecodeGenerator {
     }
 
     private mutating func identifier(of message: StaticErrorMessage, in context: inout GeneratorContext) -> JSC.Identifier {
-        if staticErrorMessageIdentifiers.isEmpty {
-            staticErrorMessageIdentifiers = Array(repeating: nil, count: StaticErrorMessage.allCases.count)
+        if scratch.staticErrorMessageIdentifiers.isEmpty {
+            scratch.staticErrorMessageIdentifiers = Array(repeating: nil, count: StaticErrorMessage.allCases.count)
         }
-        if let identifier = staticErrorMessageIdentifiers[message.rawValue] {
+        if let identifier = scratch.staticErrorMessageIdentifiers[message.rawValue] {
             return identifier
         }
         let identifier = context.identifierFromASCII(std.string(message.text))
-        staticErrorMessageIdentifiers[message.rawValue] = identifier
+        scratch.staticErrorMessageIdentifiers[message.rawValue] = identifier
         return identifier
     }
 
@@ -488,7 +489,7 @@ extension BytecodeGenerator {
         emitFinally: Body,
         in context: inout GeneratorContext
     ) {
-        let finallyContext = finallyContexts[finallyContextID.index]
+        let finallyContext = scratch.finallyContexts[finallyContextID.index]
         let tryStartLabel = newEmittedLabel(in: &context)
         defer { sink.labels.releaseUse(tryStartLabel) }
         let tryData = pushTry(start: tryStartLabel, handlerLabel: finallyContext.finallyLabel, .SynthesizedFinally)
@@ -557,12 +558,12 @@ extension BytecodeGenerator {
         isAsync: Bool = false,
         in context: inout GeneratorContext
     ) {
-        guard let scopeIndex = usingScopeStack.indices.last else { preconditionFailure("no using scope") }
-        assert(Int(usingScopeStack[scopeIndex].nextSlot) < usingScopeStack[scopeIndex].slots.count)
-        let slotIndex = Int(usingScopeStack[scopeIndex].nextSlot)
-        usingScopeStack[scopeIndex].nextSlot += 1
-        usingScopeStack[scopeIndex].slots[slotIndex].isAsync = isAsync
-        let slot = usingScopeStack[scopeIndex].slots[slotIndex]
+        guard let scopeIndex = scratch.usingScopeStack.indices.last else { preconditionFailure("no using scope") }
+        assert(Int(scratch.usingScopeStack[scopeIndex].nextSlot) < scratch.usingScopeStack[scopeIndex].slots.count)
+        let slotIndex = Int(scratch.usingScopeStack[scopeIndex].nextSlot)
+        scratch.usingScopeStack[scopeIndex].nextSlot += 1
+        scratch.usingScopeStack[scopeIndex].slots[slotIndex].isAsync = isAsync
+        let slot = scratch.usingScopeStack[scopeIndex].slots[slotIndex]
         move(slot.value, value, in: &context)
 
         let getDisposeMethodFunc = moveLinkTimeConstant(
@@ -591,7 +592,7 @@ extension BytecodeGenerator {
         // Mark reached only after method lookup succeeds; if the above call threw, reached stays
         // false so the finally block skips this slot entirely (spec: no resource record is added).
         if isAsync {
-            assert(usingScopeStack[scopeIndex].hasAwaitUsing)
+            assert(scratch.usingScopeStack[scopeIndex].hasAwaitUsing)
             assert(slot.reached != nil)
             emitLoad(slot.reached, true, in: &context)
         }
@@ -603,8 +604,8 @@ extension BytecodeGenerator {
         // Pre-allocate slots and initialize method registers to undefined BEFORE the try block.
         // This ensures that if an initializer throws, the method register has a known value (undefined)
         // so the finally block can safely check it.
-        usingScopeStack.append(UsingScope(hasAwaitUsing: hasAwaitUsing))
-        let scopeIndex = usingScopeStack.count - 1
+        scratch.usingScopeStack.append(UsingScope(hasAwaitUsing: hasAwaitUsing))
+        let scopeIndex = scratch.usingScopeStack.count - 1
         for _ in 0..<usingCount {
             let valueCopy = newRetainedTemporary(in: &context)
             let method = newRetainedTemporary(in: &context)
@@ -616,7 +617,7 @@ extension BytecodeGenerator {
                 reached = register
                 emitLoad(register, false, in: &context)
             }
-            usingScopeStack[scopeIndex].slots.append(UsingSlot(value: valueCopy, method: method, reached: reached))
+            scratch.usingScopeStack[scopeIndex].slots.append(UsingSlot(value: valueCopy, method: method, reached: reached))
         }
 
         let thrownValue = newRetainedTemporary(in: &context)
@@ -627,7 +628,7 @@ extension BytecodeGenerator {
         defer { sink.labels.releaseUse(finallyLabel) }
         let finallyContextID = newFinallyContext(finallyLabel: finallyLabel, in: &context)
         defer { releaseFinallyContext(finallyContextID) }
-        let finallyContext = finallyContexts[finallyContextID.index]
+        let finallyContext = scratch.finallyContexts[finallyContextID.index]
         pushFinallyControlFlowScope(finallyContextID)
 
         let tryStartLabel = newEmittedLabel(in: &context)
@@ -756,7 +757,7 @@ extension BytecodeGenerator {
         // true after an async slot's null-value case, so Step 3.d before the first async
         // slot in disposal order is always dead and can be elided at compile time.
         var sawAsyncSlotInDisposalOrder = false
-        let slots = usingScopeStack[scopeIndex].slots
+        let slots = scratch.usingScopeStack[scopeIndex].slots
         for slot in slots.reversed() {
             let skipSlot = newLabel()
             defer { sink.labels.releaseUse(skipSlot) }
@@ -890,7 +891,7 @@ extension BytecodeGenerator {
         emitLabel(done, in: &context)
 
         popFinallyControlFlowScope()
-        for slot in usingScopeStack.removeLast().slots {
+        for slot in scratch.usingScopeStack.removeLast().slots {
             if let reached = slot.reached {
                 scratch.registers.releaseUse(reached)
             }
@@ -1309,7 +1310,7 @@ extension BytecodeGenerator {
             preconditionFailure("a switch has a type")
         }
 
-        switchContextStack.append(SwitchInfo(bytecodeOffset: UInt32(sink.lastInstruction.offset), switchType: switchType))
+        scratch.switchContextStack.append(SwitchInfo(bytecodeOffset: UInt32(sink.lastInstruction.offset), switchType: switchType))
     }
 
     // The jump offset of a clause label, relative to the switch instruction.
@@ -1345,7 +1346,7 @@ extension BytecodeGenerator {
         max: Int32,
         in context: inout GeneratorContext
     ) {
-        guard let switchInfo = switchContextStack.popLast() else { preconditionFailure("no switch") }
+        guard let switchInfo = scratch.switchContextStack.popLast() else { preconditionFailure("no switch") }
         let offset = Int(switchInfo.bytecodeOffset)
 
         switch switchInfo.switchType {
@@ -1852,21 +1853,21 @@ extension BytecodeGenerator {
         // Split the try range here.
         let savePoint = newEmittedLabel(in: &context)
         defer { sink.labels.releaseUse(savePoint) }
-        for index in tryContextStack.indices.reversed() {
-            let tryContext = tryContextStack[index]
+        for index in scratch.tryContextStack.indices.reversed() {
+            let tryContext = scratch.tryContextStack[index]
             // The range takes over the context's reference to its start.
             sink.labels.retainUse(savePoint)
             scratch.tryRanges.append(TryRange(start: tryContext.start, end: savePoint, tryData: tryContext.tryData))
             // Try range will be restared at the merge point.
             sink.labels.retainUse(mergePoint)
-            tryContextStack[index] = TryContext(start: mergePoint, tryData: tryContext.tryData)
+            scratch.tryContextStack[index] = TryContext(start: mergePoint, tryData: tryContext.tryData)
         }
 
-        let savedTryContextStack = exchange(&tryContextStack, with: [])
+        let savedTryContextStack = exchange(&scratch.tryContextStack, with: [])
         OpYield.emit(into: &sink, context: &context, yieldPoint: yieldPointIndex, argument: argument.virtualRegister)
 
         // Restore the try contexts, which start offset is updated to the merge point.
-        tryContextStack = savedTryContextStack
+        scratch.tryContextStack = savedTryContextStack
         emitLabel(mergePoint, in: &context)
 
         // The body is resumed with an undefined |this| because super() may not have run when the generator was created.

@@ -32,7 +32,7 @@ internal import JSCSwiftBoundary
 
 extension BytecodeGenerator {
     func resolveType(in context: inout GeneratorContext) -> JSC.ResolveType {
-        for entry in lexicalScopeStack.reversed() {
+        for entry in scratch.lexicalScopeStack.reversed() {
             if entry.isWithScope {
                 return JSC.Dynamic
             }
@@ -65,7 +65,7 @@ extension BytecodeGenerator {
             // don't do that already is that m_lexicalEnvironment is required by ConstDeclNode. ConstDeclNode
             // requires weird things because it is a shameful pile of nonsense, but block scoping would make
             // that code sensible and obviate the need for us to do bad things.
-            for entry in lexicalScopeStack.reversed() {
+            for entry in scratch.lexicalScopeStack.reversed() {
                 // We should not resolve a variable to VarKind::Scope if a "with" scope lies in between the current
                 // scope and the resolved scope.
                 precondition(!entry.isWithScope)

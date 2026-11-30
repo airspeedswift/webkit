@@ -41,7 +41,7 @@ extension BytecodeGenerator {
         allocateScope(in: &context)
 
         for function in arena.functionStack(scopeNode.functionStack) {
-            functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
+            scratch.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
         }
 
         if options.validateBytecode {
@@ -582,7 +582,7 @@ extension BytecodeGenerator {
         for function in arena.functionStack(scopeNode.functionStack) {
             let ident = context.functionMetadataName(function.index)
             createVariable(ident, varKind(ident, &context), functionSymbolTable, in: &context)
-            functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
+            scratch.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
         }
         for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
             let bits = context.snapshotEnvironmentEntryBits(index)
@@ -809,7 +809,7 @@ extension BytecodeGenerator {
         for function in arena.functionStack(scopeNode.functionStack) {
             let executable = makeFunction(function, in: &context)
             _ = context.addFunctionDecl(executable)
-            functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
+            scratch.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
         }
 
         let varDeclarations = environmentEntries(scopeNode.varDeclarations, in: &context)
@@ -982,7 +982,7 @@ extension BytecodeGenerator {
         pushTDZVariables(environmentEntries(lexicalVariables, in: &context), .optimize, .underTDZ, in: &context)
         let isWithScope = false
 
-        lexicalScopeStack.append(
+        scratch.lexicalScopeStack.append(
             LexicalScopeStackEntry(
                 symbolTable: moduleEnvironmentSymbolTable,
                 scope: topLevelScope,
@@ -1046,7 +1046,7 @@ extension BytecodeGenerator {
                 _ = context.addFunctionDecl(executable)
             } else {
                 // Stack allocated functions can be allocated when executing the module's body.
-                functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
+                scratch.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
             }
         }
 

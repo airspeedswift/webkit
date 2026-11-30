@@ -703,11 +703,11 @@ struct CodeBlockTraits {
 
 // MARK: BytecodeGenerator
 
-// The generator's growable tables whose elements are plain values (no reference count, no C++ object), in one
-// value. A generator that owned its tables would allocate a buffer per table it touches (about twenty for a small function) and free each at its
+// The generator's growable tables and stacks, in one value. A generator that owned its tables would allocate a buffer per table it touches (about twenty for a small function) and free each at its
 // end. The parse's root table keeps the last generator's scratch, emptied, for the next one: taking and giving it
 // back is a swap in place each (ParsedRootSwift.takeGeneratorScratch and recycleGeneratorScratch), and nothing in it
-// is read before it is written, so a reused scratch generates what a new one does.
+// is read before it is written, so a reused scratch generates what a new one does. Every stack and list is empty
+// when the generator ends, or emptied when the scratch is recycled.
 struct GeneratorScratch: ~Copyable, Sendable {
     // The sink's labels: the generator swaps them in at its start and back at its end.
     var labels = LabelPool()
@@ -727,10 +727,19 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var tryRanges: [TryRange] = []
     var privateNameRegisters: [RegisterID] = []
     var loadedPrivateNames: [IdentifierKey] = []
-    // The generator's lexical scope stack and the functions it queues, kept for their storage only: the generator
-    // swaps them in at its start and back at its end, as it does the labels.
+    // The generator's stacks and lists, used in place: each is empty between generators and keeps its storage.
     var lexicalScopeStack: [BytecodeGenerator.LexicalScopeStackEntry] = []
     var functionsToInitialize: [BytecodeGenerator.FunctionToInitialize] = []
+    var tdzStack: [BytecodeGenerator.TDZStackEntry] = []
+    var privateNamesStack: [JSC.JSGenPrivateNames] = []
+    var finallyContexts: [FinallyContext] = []
+    var switchContextStack: [SwitchInfo] = []
+    var tryContextStack: [TryContext] = []
+    var usingScopeStack: [UsingScope] = []
+    var tryData: [TryData] = []
+    // By StaticErrorMessage; empty until the generator's first static error.
+    var staticErrorMessageIdentifiers: [JSC.Identifier?] = []
+    var exceptionHandlersToEmit: [BytecodeGenerator.CatchEntry] = []
 
     static let maximumCallArgumentsBuffers = 8
 
@@ -747,17 +756,33 @@ struct GeneratorScratch: ~Copyable, Sendable {
         jsValueMap.removeAll()
         stringMap.removeAll()
         identifierKeys.removeAll()
-        controlFlowScopeStack.removeAll(keepingCapacity: true)
-        optionalChainTargetStack.removeAll(keepingCapacity: true)
-        tryRanges.removeAll(keepingCapacity: true)
-        privateNameRegisters.removeAll(keepingCapacity: true)
-        loadedPrivateNames.removeAll(keepingCapacity: true)
-        lexicalScopeStack.removeAll(keepingCapacity: true)
-        functionsToInitialize.removeAll(keepingCapacity: true)
+        // An array a generator left empty needs no uniqueness check: most generators use few of them.
+        GeneratorScratch.empty(&controlFlowScopeStack)
+        GeneratorScratch.empty(&optionalChainTargetStack)
+        GeneratorScratch.empty(&tryRanges)
+        GeneratorScratch.empty(&privateNameRegisters)
+        GeneratorScratch.empty(&loadedPrivateNames)
+        GeneratorScratch.empty(&lexicalScopeStack)
+        GeneratorScratch.empty(&functionsToInitialize)
+        GeneratorScratch.empty(&tdzStack)
+        GeneratorScratch.empty(&privateNamesStack)
+        GeneratorScratch.empty(&finallyContexts)
+        GeneratorScratch.empty(&switchContextStack)
+        GeneratorScratch.empty(&tryContextStack)
+        GeneratorScratch.empty(&usingScopeStack)
+        GeneratorScratch.empty(&tryData)
+        GeneratorScratch.empty(&staticErrorMessageIdentifiers)
+        GeneratorScratch.empty(&exceptionHandlersToEmit)
         // The buffers are empty (a released CallArguments empties its buffer before it returns it), one per call
         // nesting level a generator reached: past a few levels they are freed rather than kept.
         if callArgumentsBuffers.count > GeneratorScratch.maximumCallArgumentsBuffers {
             callArgumentsBuffers.removeAll()
+        }
+    }
+
+    private static func empty<Element>(_ array: inout [Element]) {
+        if !array.isEmpty {
+            array.removeAll(keepingCapacity: true)
         }
     }
 
@@ -903,13 +928,8 @@ struct BytecodeGenerator: ~Copyable {
 
     var outOfMemoryDuringConstruction = false
 
-    // Its storage, and functionsToInitialize's, comes from the scratch (swapped in by init, back by returnArena).
-    var lexicalScopeStack: [LexicalScopeStackEntry] = []
-
     var cachedParentTDZ = JSC.JSGenTDZLink()
     let generatorOrAsyncWrapperFunctionParameterNames: [JSC.Identifier]?
-    var tdzStack: [TDZStackEntry] = []
-    var privateNamesStack: [JSC.JSGenPrivateNames] = []
     var varScopeLexicalScopeStackIndex: Int?
 
     // Some of these objects keep pointers to one another. They are arranged
@@ -931,7 +951,6 @@ struct BytecodeGenerator: ~Copyable {
     var promiseRegister: RegisterID?
 
     var currentFinallyContext: FinallyContextID?
-    var finallyContexts: [FinallyContext] = []
 
     var finallyDepth: UInt32 = 0
     var localScopeDepthValue: UInt32 = 0
@@ -939,23 +958,18 @@ struct BytecodeGenerator: ~Copyable {
 
     // FIXME: Restore overflow checking with UnsafeVectorOverflow once SegmentVector supports it.
     // https://bugs.webkit.org/show_bug.cgi?id=165980
-    var switchContextStack: [SwitchInfo] = []
+    // Not in the scratch: a context's base variable holds an identifier, which is not Sendable.
     var forInContextStack: [ForInContext] = []
-    var tryContextStack: [TryContext] = []
-    var usingScopeStack: [UsingScope] = []
     var yieldPoints: UInt32 = 0
     var needsGeneratorification = false
 
     var generatorFrameSymbolTable = JSC.JSGenSymbolTable()
     var generatorFrameSymbolTableIndex: Int32 = 0
 
-    var functionsToInitialize: [FunctionToInitialize] = []
     var needToInitializeArguments = false
     var restParameter: PatternID?
 
     var asyncFuncParametersTryCatchInfo: AsyncFuncParametersTryCatchInfo?
-
-    var tryData: [TryData] = []
 
     var nextConstantOffset: Int32 = 0
     // The code block's numCalleeLocals, as newRegister last stored it.
@@ -965,8 +979,6 @@ struct BytecodeGenerator: ~Copyable {
     // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
     var lastIdentifierConstant: (key: IdentifierKey, index: UInt32)?
     var bigIntMap: [BigIntKey: JSC.JSGenValue] = [:]
-    // By StaticErrorMessage; empty until the first static error.
-    var staticErrorMessageIdentifiers: [JSC.Identifier?] = []
 
     var defaultAllowCallIgnoreResultOptimization = false
     var usesExceptions = false
@@ -980,8 +992,6 @@ struct BytecodeGenerator: ~Copyable {
     var needsArguments = false
     private(set) var ecmaMode: JSC.ECMAMode
     private(set) var derivedContextType = JSC.DerivedContextType.None
-
-    var exceptionHandlersToEmit: [CatchEntry] = []
 
     var lastDebugHook = (position: JSC.JSTextPosition(), type: JSC.DidExecuteProgram)
 
@@ -1046,8 +1056,6 @@ struct BytecodeGenerator: ~Copyable {
         swap(&self.arena, &arena)
         ParsedRootSwift.takeGeneratorScratch(into: &scratch)
         swap(&sink.labels, &scratch.labels)
-        swap(&lexicalScopeStack, &scratch.lexicalScopeStack)
-        swap(&functionsToInitialize, &scratch.functionsToInitialize)
         scratch.registers.reserveCapacity(locals: 32, constants: 16)
         sink.labels.reserveCapacity(labels: 16, jumps: 16)
         scratch.identifierMap.reserveCapacity(8)
@@ -1065,8 +1073,6 @@ struct BytecodeGenerator: ~Copyable {
     // the next generator.
     mutating func returnArena(to arena: inout ASTArena) {
         swap(&sink.labels, &scratch.labels)
-        swap(&lexicalScopeStack, &scratch.lexicalScopeStack)
-        swap(&functionsToInitialize, &scratch.functionsToInitialize)
         ParsedRootSwift.recycleGeneratorScratch(&scratch)
         swap(&self.arena, &arena)
     }
@@ -1726,7 +1732,7 @@ struct BytecodeGenerator: ~Copyable {
     // MARK: Lexical scopes
 
     var currentLexicalScopeIndex: Int32 {
-        lexicalScopeStack.isEmpty ? Self.outermostLexicalScopeIndex : Int32(lexicalScopeStack.count - 1)
+        scratch.lexicalScopeStack.isEmpty ? Self.outermostLexicalScopeIndex : Int32(scratch.lexicalScopeStack.count - 1)
     }
 
     mutating func invalidateLoadedPrivateNames() { scratch.loadedPrivateNames.removeAll(keepingCapacity: true) }

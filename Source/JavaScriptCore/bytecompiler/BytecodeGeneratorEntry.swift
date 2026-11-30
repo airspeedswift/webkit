@@ -179,7 +179,7 @@ extension BytecodeGenerator {
                 scratch.registers.releaseUse(topLevelScope)
             }
         }
-        for function in functionsToInitialize {
+        for function in scratch.functionsToInitialize {
             let metadata = function.metadata
             switch function.type {
             case .normalFunctionVariable:
@@ -256,7 +256,7 @@ extension BytecodeGenerator {
     // The catch handlers the try contexts queued (m_exceptionHandlersToEmit): each op_catch becomes its try data's
     // target, and jumps to the target the try was pushed with.
     private mutating func emitExceptionHandlers(in context: inout GeneratorContext) {
-        for handler in exceptionHandlersToEmit {
+        for handler in scratch.exceptionHandlersToEmit {
             let realCatchTarget = newLabel()
             let tryDataIndex = handler.tryData.index
 
@@ -269,17 +269,17 @@ extension BytecodeGenerator {
             sink.setLocation(of: realCatchTarget, to: UInt32(sink.lastInstruction.offset), context: &context)
             if handler.completionTypeRegister.isValid() {
                 let completionTypeRegister = RegisterID(.unpooled, handler.completionTypeRegister)
-                let handlerType = tryData[tryDataIndex].handlerType
+                let handlerType = scratch.tryData[tryDataIndex].handlerType
                 let completionType: CompletionType =
                     handlerType == .Finally || handlerType == .SynthesizedFinally ? .throw : .normal
                 _ = emitLoad(completionTypeRegister, completionType, in: &context)
             }
 
-            emitJump(tryData[tryDataIndex].target, in: &context)
+            emitJump(scratch.tryData[tryDataIndex].target, in: &context)
             // tryData->target = WTF::move(realCatchTarget): the try data takes the new label's reference and drops the
             // old one's.
-            let previousTarget = tryData[tryDataIndex].target
-            tryData[tryDataIndex].target = realCatchTarget
+            let previousTarget = scratch.tryData[tryDataIndex].target
+            scratch.tryData[tryDataIndex].target = realCatchTarget
             sink.labels.releaseUse(previousTarget)
         }
     }
@@ -375,7 +375,7 @@ extension BytecodeGenerator {
                 continue
             }
 
-            let data = tryData[range.tryData.index]
+            let data = scratch.tryData[range.tryData.index]
             let target = sink.labels.location(of: data.target)
             context.addExceptionHandler(JSC.UnlinkedHandlerInfo(start, end, target, data.handlerType))
         }
