@@ -811,9 +811,8 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     // A value the generator always has (a register, node, label or try range); a missing one is a generator bug
-    // and traps.
+    // and traps, naming the call site, since one helper serves every kind of value.
     @inline(always)
-    // The trap names the call site, since one helper serves every kind of value.
     func unwrap<Value>(_ value: Value?, file: StaticString = #fileID, line: UInt = #line) -> Value {
         guard let value else {
             preconditionFailure("a value the generator always has is missing", file: file, line: line)

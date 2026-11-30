@@ -430,9 +430,9 @@ extension ASTBuilder {
 // MARK: The module root
 
 extension ParsedRootSwift {
-    /// `ModuleProgramNode::analyzeModule` and the walk of `ModuleAnalyzer::analyze` (NodesAnalyzeModule.cpp,
-    /// ModuleAnalyzer.cpp): reports each of the module's declarations to the sink, in order, straight from the
-    /// arena's lists, then the root's environments.
+    /// The walk of `ModuleProgramNode::analyzeModule` and `ModuleAnalyzer::analyze` (ModuleAnalyzer.cpp): reports
+    /// each of the module's declarations to the sink, in order, straight from the arena's lists, then the root's
+    /// environments.
     ///
     /// False when a declaration's import attributes fail, with the sink holding the error. The module's variable
     /// environments and `ModuleScopeData` are C++ state the sink reads through the indices it is given.
@@ -450,7 +450,7 @@ extension ParsedRootSwift {
         return true
     }
 
-    // @cxx-comment: NodesAnalyzeModule.cpp, ImportDeclarationNode::analyzeModule and its siblings.
+    // @cxx-comment: ImportDeclarationNode::analyzeModule and its siblings.
     private static func analyze(
         _ kind: StatementKind,
         _ arena: borrowing ASTArena,
