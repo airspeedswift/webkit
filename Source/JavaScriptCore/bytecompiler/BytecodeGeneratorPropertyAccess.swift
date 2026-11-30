@@ -33,7 +33,7 @@ internal import JSCSwiftBoundary
 extension BytecodeGenerator {
     // The innermost for-in context enumerating into `property`, if any.
     private func forInContextIndex(enumerating property: RegisterID) -> Int? {
-        scratch.forInContextStack.lastIndex { $0.local == property }
+        scratch.value.forInContextStack.lastIndex { $0.local == property }
     }
 
     private mutating func assertNotIndex(_ property: JSC.Identifier, in context: inout GeneratorContext) {
@@ -42,7 +42,7 @@ extension BytecodeGenerator {
 
     mutating func emitInByVal(_ dst: RegisterID, property: RegisterID, base: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         if let index = forInContextIndex(enumerating: property) {
-            let forIn = scratch.forInContextStack[index]
+            let forIn = scratch.value.forInContextStack[index]
             OpEnumeratorInByVal.emit(
                 into: &sink,
                 context: &context,
@@ -54,7 +54,7 @@ extension BytecodeGenerator {
                 enumerator: forIn.enumerator.virtualRegister,
                 size: .wide32
             )
-            scratch.forInContextStack[index].addInInst(UInt32(sink.lastInstruction.offset), propertyRegIndex: property.index)
+            scratch.value.forInContextStack[index].addInInst(UInt32(sink.lastInstruction.offset), propertyRegIndex: property.index)
             return dst
         }
         OpInByVal.emit(
@@ -168,7 +168,7 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         assertNotIndex(property, in: &context)
         let propertyIndex = addConstant(property, in: &context)
-        scratch.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
+        scratch.value.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
         // is not direct
         OpPutById.emit(
             into: &sink,
@@ -212,7 +212,7 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         assertNotIndex(property, in: &context)
         let propertyIndex = addConstant(property, in: &context)
-        scratch.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
+        scratch.value.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
         OpPutById.emit(
             into: &sink,
             context: &context,
@@ -232,7 +232,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let propertyIndex = addConstant(property, in: &context)
-        scratch.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
+        scratch.value.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
         OpPutGetterById.emit(
             into: &sink,
             context: &context,
@@ -251,7 +251,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let propertyIndex = addConstant(property, in: &context)
-        scratch.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
+        scratch.value.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
         OpPutSetterById.emit(
             into: &sink,
             context: &context,
@@ -271,7 +271,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         let propertyIndex = addConstant(property, in: &context)
-        scratch.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
+        scratch.value.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
         OpPutGetterSetterById.emit(
             into: &sink,
             context: &context,
@@ -338,7 +338,7 @@ extension BytecodeGenerator {
     mutating func emitGetByVal(_ dst: RegisterID, base: RegisterID, property: RegisterID, in context: inout GeneratorContext) -> RegisterID
     {
         if let index = forInContextIndex(enumerating: property) {
-            let forIn = scratch.forInContextStack[index]
+            let forIn = scratch.value.forInContextStack[index]
             let killed = kill(dst, in: &context)
             let valueProfile = nextValueProfileIndex(in: &context)
             // FIXME: We should have a better bytecode rewriter that can resize chunks.
@@ -354,7 +354,7 @@ extension BytecodeGenerator {
                 valueProfile: valueProfile,
                 size: .wide32
             )
-            scratch.forInContextStack[index].addGetInst(UInt32(sink.lastInstruction.offset), propertyRegIndex: property.index)
+            scratch.value.forInContextStack[index].addGetInst(UInt32(sink.lastInstruction.offset), propertyRegIndex: property.index)
             return dst
         }
         let killed = kill(dst, in: &context)
@@ -465,7 +465,7 @@ extension BytecodeGenerator {
         value: RegisterID,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        let forIn = scratch.forInContextStack[forInContext]
+        let forIn = scratch.value.forInContextStack[forInContext]
         // FIXME: We should have a better bytecode rewriter that can resize chunks.
         OpEnumeratorPutByVal.emit(
             into: &sink,
@@ -479,7 +479,7 @@ extension BytecodeGenerator {
             ecmaMode: ecmaMode,
             size: .wide32
         )
-        scratch.forInContextStack[forInContext].addPutInst(UInt32(sink.lastInstruction.offset), propertyRegIndex: property.index)
+        scratch.value.forInContextStack[forInContext].addPutInst(UInt32(sink.lastInstruction.offset), propertyRegIndex: property.index)
         return value
     }
 

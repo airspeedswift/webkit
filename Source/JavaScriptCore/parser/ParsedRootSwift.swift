@@ -78,7 +78,26 @@ struct ParsedRootSwift: ~Copyable, Sendable {
 /// A slot keeps its cell, empty, when its root is released, and the next root to take the slot goes into that cell:
 /// a run of small parses (a failing eval, a function compiled at its first call) allocates no cell.
 private final class ParsedRootCell: Sendable {
-    let root = Mutex<ParsedRootSwift?>(nil)
+    let state = Mutex(ParsedRootCellState())
+}
+
+/// A cell's root, and the scratch the generators of its roots use in place (`withRootAndGeneratorScratch`).
+private struct ParsedRootCellState: ~Copyable, Sendable {
+    var root: ParsedRootSwift? = nil
+    var generatorScratch = GeneratorScratch()
+
+    /// The body of `withRootAndGeneratorScratch`, run under the cell's lock.
+    mutating func lend<Result>(_ body: (inout ParsedRootSwift, inout GeneratorScratch) -> Result) -> sending Result {
+        precondition(root != nil, "a parsed root is read after it is released")
+        // swift-format-ignore: NeverForceUnwrap
+        let result = body(&root!, &generatorScratch)
+        if generatorScratch.retainedBytes <= ParsedRootSwift.maximumSpareGeneratorScratchBytes {
+            generatorScratch.removeAll()
+        } else {
+            generatorScratch = GeneratorScratch()
+        }
+        return result
+    }
 }
 
 /// The live roots, by `ParsedRootHandle` index (0 is no root).
@@ -91,10 +110,6 @@ private struct ParsedRootSlots: ~Copyable {
     var freeIndices: [UInt32] = []
     /// Released parses' arenas, emptied, that the next parses take instead of allocating their buffers.
     var spareArenas = UniqueArray<ASTArena>()
-    /// The last generator's tables, emptied, that the next generator swaps with its own empty ones instead of
-    /// allocating them, and whether a generator holds them (the slot then holds that generator's empty tables).
-    var spareGeneratorScratch = GeneratorScratch()
-    var spareGeneratorScratchTaken = false
     /// A finished parse's builder scratch, emptied, for the next parse.
     var spareScratch: ASTBuilder.Scratch? = nil
 
@@ -141,9 +156,9 @@ extension ParsedRootSwift {
             return (handle, cell)
         }
         var pending = Optional(root)
-        cell.root.withLock { slot in
-            precondition(slot == nil, "a free slot's cell is empty")
-            swap(&slot, &pending)
+        cell.state.withLock { state in
+            precondition(state.root == nil, "a free slot's cell is empty")
+            swap(&state.root, &pending)
         }
         return handle
     }
@@ -168,11 +183,11 @@ extension ParsedRootSwift {
         _ body: (inout ParsedRootSwift) -> Result
     ) -> Result {
         let rootCell = cell(handle)
-        return rootCell.root.withLock { root in
-            precondition(root != nil, "a parsed root is read after it is released")
+        return rootCell.state.withLock { state in
+            precondition(state.root != nil, "a parsed root is read after it is released")
             // Unwrapped in place, so that the root is read where it lies rather than moved out of the cell and back.
             // swift-format-ignore: NeverForceUnwrap
-            return body(&root!)
+            return body(&state.root!)
         }
     }
 
@@ -188,7 +203,7 @@ extension ParsedRootSwift {
             table.generations[index] &+= 1
             return table.roots[index]
         }
-        guard let root = cell?.root.withLock({ $0.take() }) else {
+        guard let root = cell?.state.withLock({ $0.root.take() }) else {
             preconditionFailure("a parsed root is released once")
         }
         recycle(root.arena, freeing: handle.index)
@@ -273,61 +288,46 @@ extension ParsedRootSwift {
         return scratch
     }
 
-    /// Frees the kept arenas, builder scratch and generator scratch (`jscReleaseSpareParseArenas`, ParserEntry.swift).
+    /// Frees the kept arenas and scratch (`jscReleaseSpareParseArenas`, ParserEntry.swift).
+    ///
+    /// A cell's lock is taken after the table's is given up: a generator holds its cell's lock and takes no other.
     static func releaseSpareArenas() {
         var spares = UniqueArray<ASTArena>()
         var scratch: ASTBuilder.Scratch? = nil
-        var generatorScratch = GeneratorScratch()
-        liveRoots.withLock { table in
+        let cells = liveRoots.withLock { table in
             swap(&table.spareArenas, &spares)
             swap(&table.spareScratch, &scratch)
-            if !table.spareGeneratorScratchTaken {
-                swap(&table.spareGeneratorScratch, &generatorScratch)
-            }
+            return table.roots
         }
         // Freed here, after the table's lock is given up.
         spares.removeAll()
         scratch = nil
-        generatorScratch = GeneratorScratch()
+        for cell in cells {
+            cell?.state
+                .withLock { state in
+                    state.generatorScratch = GeneratorScratch()
+                }
+        }
     }
 
-    // MARK: Spare generator scratch
+    // MARK: The generator scratch
 
-    // A generator's tables of plain values (GeneratorScratch) are allocated per table it touches; the table keeps one
-    // generator's, emptied, for the next generator, as it keeps arenas for the next parses. A generator swaps its
-    // own empty scratch (no allocation) with the kept one in place, and back at its end. Generators that run at once
-    // (on other threads, for other VMs) take it in turn; one that finds it taken grows its own.
+    // A generator's tables of plain values (GeneratorScratch) are allocated per table it touches; a root's cell keeps
+    // the last generator's, emptied, for the next generator of a root in that cell, as the table keeps arenas for the
+    // next parses. It is lent to the generator in place with the root, under the cell's lock, so it is never moved.
 
-    /// The largest scratch the table keeps: a generator of a larger function frees its own.
+    /// The largest scratch a cell keeps: a generator of a larger function frees its own.
     static let maximumSpareGeneratorScratchBytes = 1 << 18
 
-    /// Swaps a generator's empty `scratch` with the kept one, unless another generator holds it.
-    static func takeGeneratorScratch(into scratch: inout GeneratorScratch) {
-        liveRoots.withLock { table in
-            if !table.spareGeneratorScratchTaken {
-                swap(&table.spareGeneratorScratch, &scratch)
-                table.spareGeneratorScratchTaken = true
-            }
-        }
-    }
-
-    /// Keeps a generator's `scratch`, emptied, for the next generator.
-    ///
-    /// It is swapped with the empty one the slot holds while a generator has the kept one, and `scratch` is then
-    /// that empty one. It stays (and its owner frees it) when
-    /// the slot holds a scratch already or the scratch is larger than the table keeps.
-    static func recycleGeneratorScratch(_ scratch: inout GeneratorScratch) {
-        let keep = scratch.retainedBytes <= maximumSpareGeneratorScratchBytes
-        if keep {
-            scratch.removeAll()
-        }
-        liveRoots.withLock { table in
-            if table.spareGeneratorScratchTaken {
-                if keep {
-                    swap(&table.spareGeneratorScratch, &scratch)
-                }
-                table.spareGeneratorScratchTaken = false
-            }
+    /// Lends the root a handle names and its cell's generator scratch to `body`, as `withRoot` lends the root; the
+    /// scratch is emptied after `body`, or freed when it is larger than a cell keeps.
+    static func withRootAndGeneratorScratch<Result>(
+        _ handle: JSC.ParsedRootHandle,
+        _ body: (inout ParsedRootSwift, inout GeneratorScratch) -> Result
+    ) -> Result {
+        let rootCell = cell(handle)
+        return rootCell.state.withLock { state in
+            state.lend(body)
         }
     }
 }

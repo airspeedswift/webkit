@@ -191,7 +191,7 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     private func intrinsicArgument(_ listNode: ExprID) -> ArgumentListNode {
-        guard case .argumentList(let argument) = arena[listNode].kind else {
+        guard case .argumentList(let argument) = arena.value[listNode].kind else {
             preconditionFailure("an intrinsic's argument is an argument list node")
         }
         return argument
@@ -223,7 +223,7 @@ extension BytecodeGenerator {
 
     // An argument that must be a string literal; another kind traps.
     private func intrinsicStringArgument(_ listNode: ExprID, in context: inout GeneratorContext) -> JSC.Identifier {
-        guard case .string(let value) = arena[intrinsicArgument(listNode).expr].kind else {
+        guard case .string(let value) = arena.value[intrinsicArgument(listNode).expr].kind else {
             preconditionFailure("an intrinsic argument that must be a string literal")
         }
         return identifier(value, in: &context)
@@ -239,13 +239,13 @@ extension BytecodeGenerator {
 
     private mutating func refIntrinsicOperand(_ register: RegisterID?) {
         if let register {
-            scratch.registers.retainUse(register)
+            scratch.value.registers.retainUse(register)
         }
     }
 
     private mutating func derefIntrinsicOperand(_ register: RegisterID?) {
         if let register {
-            scratch.registers.releaseUse(register)
+            scratch.value.registers.releaseUse(register)
         }
     }
 }
@@ -366,8 +366,8 @@ extension BytecodeGenerator {
         assert(isLastIntrinsicArgument(argument))
 
         let length = emitGetLength(newTemporary(in: &context), base: requireIntrinsicOperand(base), in: &context)
-        scratch.registers.retainUse(length)
-        defer { scratch.registers.releaseUse(length) }
+        scratch.value.registers.retainUse(length)
+        defer { scratch.value.registers.releaseUse(length) }
         let stored = emitDirectPutByVal(
             requireIntrinsicOperand(base),
             property: length,
@@ -506,7 +506,7 @@ extension BytecodeGenerator {
         _ field: (JSC.BytecodeIntrinsicID) -> JSC.JSGenInternalField,
         in context: inout GeneratorContext
     ) -> UInt32 {
-        guard case .bytecodeIntrinsic(let fieldNode) = arena[intrinsicArgument(listNode).expr].kind else {
+        guard case .bytecodeIntrinsic(let fieldNode) = arena.value[intrinsicArgument(listNode).expr].kind else {
             preconditionFailure("an internal field argument that is not an intrinsic")
         }
         assert(fieldNode.entry.type() == .Emitter)
@@ -563,7 +563,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let argument = firstIntrinsicArgument(node)
-        guard case .number(let number) = arena[intrinsicArgument(argument).expr].kind else {
+        guard case .number(let number) = arena.value[intrinsicArgument(argument).expr].kind else {
             preconditionFailure("an argument index that is not a number literal")
         }
         // An index out of the Int32 range traps.
@@ -621,7 +621,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         let argument = firstIntrinsicArgument(node)
         assert(isLastIntrinsicArgument(argument))
-        if arena[intrinsicArgument(argument).expr].isString {
+        if arena.value[intrinsicArgument(argument).expr].isString {
             let message = intrinsicStringArgument(argument, in: &context)
             if errorType == .TypeError {
                 emitThrowTypeError(message: message, in: &context)
@@ -681,8 +681,8 @@ extension BytecodeGenerator {
         let messageArgument = intrinsicArgument(argument).next
 
         let temporary = tempDestination(dst, in: &context)
-        scratch.registers.retainUse(temporary)
-        defer { scratch.registers.releaseUse(temporary) }
+        scratch.value.registers.retainUse(temporary)
+        defer { scratch.value.registers.releaseUse(temporary) }
         let message: JSC.Identifier
         if let messageArgument {
             message = intrinsicStringArgument(messageArgument, in: &context)
@@ -715,7 +715,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         var argument = firstIntrinsicArgument(node)
         let idValue = newRetainedTemporary(in: &context)
-        defer { scratch.registers.releaseUse(idValue) }
+        defer { scratch.value.registers.releaseUse(idValue) }
         emitNode(idValue, argument, in: &context)
         var speculation: JSC.SpeculatedType = 0
         while let next = intrinsicArgument(argument).next {
@@ -738,8 +738,8 @@ extension BytecodeGenerator {
         assert(isLastIntrinsicArgument(argument))
 
         let destination = finalDestination(dst, in: &context)
-        scratch.registers.retainUse(destination)
-        defer { scratch.registers.releaseUse(destination) }
+        scratch.value.registers.retainUse(destination)
+        defer { scratch.value.registers.releaseUse(destination) }
         _ = emitNewArrayWithSize(destination, length: requireIntrinsicOperand(size), in: &context)
         return destination
     }
@@ -760,8 +760,8 @@ extension BytecodeGenerator {
         assert(isLastIntrinsicArgument(argument))
 
         let destination = finalDestination(dst, in: &context)
-        scratch.registers.retainUse(destination)
-        defer { scratch.registers.releaseUse(destination) }
+        scratch.value.registers.retainUse(destination)
+        defer { scratch.value.registers.releaseUse(destination) }
         _ = emitNewArrayWithSpecies(destination, length: requireIntrinsicOperand(size), array: requireIntrinsicOperand(array), in: &context)
         return destination
     }
@@ -787,8 +787,8 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         assert(hasNoIntrinsicArguments(node))
         let destination = finalDestination(dst, in: &context)
-        scratch.registers.retainUse(destination)
-        defer { scratch.registers.releaseUse(destination) }
+        scratch.value.registers.retainUse(destination)
+        defer { scratch.value.registers.releaseUse(destination) }
         _ = emitNewPromise(destination, in: &context)
         return destination
     }

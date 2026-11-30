@@ -41,12 +41,12 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        guard case .destructuringAssignment(let assignment) = arena[node].kind else {
+        guard case .destructuringAssignment(let assignment) = arena.value[node].kind else {
             preconditionFailure("not a destructuring assignment")
         }
         let initializer = tempDestination(dst, in: &context)
-        scratch.registers.retainUse(initializer)
-        defer { scratch.registers.releaseUse(initializer) }
+        scratch.value.registers.retainUse(initializer)
+        defer { scratch.value.registers.releaseUse(initializer) }
         guard let initializerNode = assignment.initializer else {
             preconditionFailure("an assignment pattern always has an initializer")
         }
@@ -70,7 +70,7 @@ extension BytecodeGenerator {
 
     // DestructuringPatternNode::bindValue
     mutating func bindValue(_ pattern: PatternID, _ value: RegisterID, in context: inout GeneratorContext) {
-        switch arena[pattern].kind {
+        switch arena.value[pattern].kind {
         case .array(let array):
             bindArrayPattern(array, value, in: &context)
         case .object(let object):
@@ -90,11 +90,11 @@ extension BytecodeGenerator {
         into identifiers: inout [JSC.Identifier],
         in context: inout GeneratorContext
     ) {
-        switch arena[pattern].kind {
+        switch arena.value[pattern].kind {
         case .array(let array):
             var element = array.first
             while let current = element {
-                let entry = arena.statementLists.arrayPatternElements[current]
+                let entry = arena.value.statementLists.arrayPatternElements[current]
                 if let target = entry.pattern {
                     collectBoundIdentifiers(target, into: &identifiers, in: &context)
                 }
@@ -103,7 +103,7 @@ extension BytecodeGenerator {
         case .object(let object):
             var element = object.first
             while let current = element {
-                let entry = arena.statementLists.objectPatternElements[current]
+                let entry = arena.value.statementLists.objectPatternElements[current]
                 collectBoundIdentifiers(entry.pattern, into: &identifiers, in: &context)
                 element = entry.next
             }
@@ -118,7 +118,7 @@ extension BytecodeGenerator {
 
     // DestructuringPatternNode::bindValueCanThrow
     private mutating func bindValueCanThrow(_ pattern: PatternID, in context: inout GeneratorContext) -> Bool {
-        switch arena[pattern].kind {
+        switch arena.value[pattern].kind {
         case .binding(let binding):
             let variable = variable(identifier(binding.boundProperty, in: &context), in: &context)
             if variable.offset.isStack() || variable.offset.isScope() {
@@ -153,7 +153,7 @@ extension BytecodeGenerator {
     )
         -> RegisterID?
     {
-        switch arena[pattern].kind {
+        switch arena.value[pattern].kind {
         case .binding(let binding):
             let variable = variable(identifier(binding.boundProperty, in: &context), in: &context)
             let isReadOnly = variable.isReadOnly && binding.bindingContext != .constDeclarationStatement
@@ -192,7 +192,7 @@ extension BytecodeGenerator {
 
     // DestructuringPatternNode::finishDirectBindingAssignment
     private mutating func finishDirectBindingAssignment(_ pattern: PatternID, in context: inout GeneratorContext) {
-        switch arena[pattern].kind {
+        switch arena.value[pattern].kind {
         case .binding(let binding):
             assert(writableDirectBindingIfPossible(pattern, in: &context) != nil)
             let variable = variable(identifier(binding.boundProperty, in: &context), in: &context)
@@ -219,12 +219,12 @@ extension BytecodeGenerator {
     }
 
     private func resolveTarget(_ element: AssignmentElementPattern) -> ResolveNode? {
-        if case .resolve(let resolve) = arena[element.assignmentTarget].kind { return resolve }
+        if case .resolve(let resolve) = arena.value[element.assignmentTarget].kind { return resolve }
         return nil
     }
 
     private func assignmentElement(_ pattern: PatternID?) -> AssignmentElementPattern? {
-        guard let pattern, case .assignmentElement(let element) = arena[pattern].kind else { return nil }
+        guard let pattern, case .assignmentElement(let element) = arena.value[pattern].kind else { return nil }
         return element
     }
 
@@ -236,12 +236,12 @@ extension BytecodeGenerator {
         }
 
         let iterable = unwrap(move(tempDestination(rhs, in: &context), rhs, in: &context))
-        scratch.registers.retainUse(iterable)
-        defer { scratch.registers.releaseUse(iterable) }
+        scratch.value.registers.retainUse(iterable)
+        defer { scratch.value.registers.releaseUse(iterable) }
         let iterator = newRetainedTemporary(in: &context)
-        defer { scratch.registers.releaseUse(iterator) }
+        defer { scratch.value.registers.releaseUse(iterator) }
         let nextOrIndex = newRetainedTemporary(in: &context)
-        defer { scratch.registers.releaseUse(nextOrIndex) }
+        defer { scratch.value.registers.releaseUse(nextOrIndex) }
         let data = array.exceptionData
         do {
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
@@ -251,8 +251,8 @@ extension BytecodeGenerator {
                 property: context.commonIdentifier(.IteratorSymbol),
                 in: &context
             )
-            scratch.registers.retainUse(iteratorSymbol)
-            defer { scratch.registers.releaseUse(iteratorSymbol) }
+            scratch.value.registers.retainUse(iteratorSymbol)
+            defer { scratch.value.registers.releaseUse(iteratorSymbol) }
             var args = CallArguments(&self, nil, additionalArguments: 0, in: &context)
             move(args.thisRegister, iterable, in: &context)
             emitIteratorOpen(
@@ -275,7 +275,7 @@ extension BytecodeGenerator {
         var bindValueOrDefaultValueCanThrow = false
         var cursor: ArrayPatternElementID? = first
         while let current = cursor {
-            let target = arena.statementLists.arrayPatternElements[current]
+            let target = arena.value.statementLists.arrayPatternElements[current]
             cursor = target.next
             if let pattern = target.pattern, bindValueCanThrow(pattern, in: &context) {
                 bindValueOrDefaultValueCanThrow = true
@@ -283,10 +283,10 @@ extension BytecodeGenerator {
             }
 
             if let defaultValue = target.defaultValue {
-                if arena[defaultValue].isConstant {
+                if arena.value[defaultValue].isConstant {
                     continue
                 }
-                if case .resolve(let resolve) = arena[defaultValue].kind, !getFromScopeCanThrow(resolve, in: &context) {
+                if case .resolve(let resolve) = arena.value[defaultValue].kind, !getFromScopeCanThrow(resolve, in: &context) {
                     continue
                 }
                 bindValueOrDefaultValueCanThrow = true
@@ -295,7 +295,7 @@ extension BytecodeGenerator {
         }
 
         let done = newRetainedTemporary(in: &context)
-        defer { scratch.registers.releaseUse(done) }
+        defer { scratch.value.registers.releaseUse(done) }
 
         let state = ArrayBindingState(
             iterable: iterable,
@@ -372,7 +372,7 @@ extension BytecodeGenerator {
         var cursor: ArrayPatternElementID? = first
         var nextIndex = 0
         while let current = cursor {
-            let target = arena.statementLists.arrayPatternElements[current]
+            let target = arena.value.statementLists.arrayPatternElements[current]
             cursor = target.next
             let i = nextIndex
             nextIndex += 1
@@ -391,7 +391,7 @@ extension BytecodeGenerator {
                 }
 
                 let value = newRetainedTemporary(in: &context)
-                defer { scratch.registers.releaseUse(value) }
+                defer { scratch.value.registers.releaseUse(value) }
                 do {
                     let valueIsSet = newLabel()
                     defer { sink.labels.releaseUse(valueIsSet) }
@@ -423,8 +423,8 @@ extension BytecodeGenerator {
                     recommendedIndexingType: JSC.ArrayWithUndecided,
                     in: &context
                 )
-                scratch.registers.retainUse(array)
-                defer { scratch.registers.releaseUse(array) }
+                scratch.value.registers.retainUse(array)
+                defer { scratch.value.registers.releaseUse(array) }
 
                 let iterationDone = newLabel()
                 defer { sink.labels.releaseUse(iterationDone) }
@@ -433,7 +433,7 @@ extension BytecodeGenerator {
                 }
 
                 let index = newRetainedTemporary(in: &context)
-                defer { scratch.registers.releaseUse(index) }
+                defer { scratch.value.registers.releaseUse(index) }
                 _ = emitLoad(index, GeneratorContext.encodedNumber(Int32(0)), in: &context)
                 let loopStart = newLabel()
                 defer { sink.labels.releaseUse(loopStart) }
@@ -441,7 +441,7 @@ extension BytecodeGenerator {
                 emitLoopHint(in: &context)
 
                 let value = newRetainedTemporary(in: &context)
-                defer { scratch.registers.releaseUse(value) }
+                defer { scratch.value.registers.releaseUse(value) }
                 do {
                     var nextArgs = emitArrayPatternNext(value, state, in: &context)
                     emitJumpIfTrue(state.done, iterationDone, in: &context)
@@ -472,7 +472,7 @@ extension BytecodeGenerator {
         // The properties are walked in source order through the arena's list.
         var firstPropertyName: JSC.Identifier? = nil
         if let first = object.first {
-            let firstTarget = arena.statementLists.objectPatternElements[first]
+            let firstTarget = arena.value.statementLists.objectPatternElements[first]
             if firstTarget.propertyExpression == nil && !firstTarget.propertyName.isNull {
                 let name = identifier(firstTarget.propertyName, in: &context)
                 if !name.isPrivateName() {
@@ -490,9 +490,9 @@ extension BytecodeGenerator {
             var restElementPropertyName: RegisterID? = nil
             var newObject: RegisterID? = nil
             defer {
-                if let restElementBase { scratch.registers.releaseUse(restElementBase) }
-                if let restElementPropertyName { scratch.registers.releaseUse(restElementPropertyName) }
-                if let newObject { scratch.registers.releaseUse(newObject) }
+                if let restElementBase { scratch.value.registers.releaseUse(restElementBase) }
+                if let restElementPropertyName { scratch.value.registers.releaseUse(restElementPropertyName) }
+                if let newObject { scratch.value.registers.releaseUse(newObject) }
             }
             var excludedList: [JSC.Identifier] = []
             var args: CallArguments? = nil
@@ -504,7 +504,7 @@ extension BytecodeGenerator {
                 if object.containsComputedProperty {
                     var cursor = object.first
                     while let current = cursor {
-                        let target = arena.statementLists.objectPatternElements[current]
+                        let target = arena.value.statementLists.objectPatternElements[current]
                         cursor = target.next
                         if target.bindingType == .element && target.propertyExpression != nil {
                             numberOfComputedProperties += 1
@@ -526,7 +526,7 @@ extension BytecodeGenerator {
 
             var cursor = object.first
             while let current = cursor {
-                let target = arena.statementLists.objectPatternElements[current]
+                let target = arena.value.statementLists.objectPatternElements[current]
                 cursor = target.next
                 if target.bindingType == .element {
                     // If the destructuring becomes get_by_id and mov, then we should store results directly to the local's binding.
@@ -551,7 +551,7 @@ extension BytecodeGenerator {
                         // We give up fast path if default value includes non constant.
                         // For example,
                         //     ({ data = data } = object);
-                        if let defaultValue = target.defaultValue, !generator.arena[defaultValue].isConstant {
+                        if let defaultValue = target.defaultValue, !generator.arena.value[defaultValue].isConstant {
                             return nil
                         }
                         return generator.writableDirectBindingIfPossible(target.pattern, in: &context)
@@ -559,14 +559,14 @@ extension BytecodeGenerator {
 
                     let directBinding = directBindingIfPossible(&self, &context)
                     let temp = directBinding ?? newTemporary(in: &context)
-                    scratch.registers.retainUse(temp)
-                    defer { scratch.registers.releaseUse(temp) }
+                    scratch.value.registers.retainUse(temp)
+                    defer { scratch.value.registers.releaseUse(temp) }
 
                     var targetBaseAndPropertyName: BaseAndPropertyName? = nil
                     defer { releaseBaseAndPropertyName(targetBaseAndPropertyName) }
                     if let propertyExpression = target.propertyExpression {
                         var propertyName: RegisterID? = nil
-                        defer { if let propertyName { scratch.registers.releaseUse(propertyName) } }
+                        defer { if let propertyName { scratch.value.registers.releaseUse(propertyName) } }
                         if object.containsRestElement {
                             propertyName = emitNodeForProperty(
                                 restArgumentRegisters[indexInArguments + 1],
@@ -576,16 +576,16 @@ extension BytecodeGenerator {
                         } else {
                             propertyName = emitNodeForProperty(propertyExpression, in: &context)
                         }
-                        if let propertyName { scratch.registers.retainUse(propertyName) }
-                        if !arena[propertyExpression].isNumber && !arena[propertyExpression].isString {
+                        if let propertyName { scratch.value.registers.retainUse(propertyName) }
+                        if !arena.value[propertyExpression].isNumber && !arena.value[propertyExpression].isString {
                             // ToPropertyKey(Number | String) does not have side-effect.
                             // And for Number case, passing it to GetByVal is better for performance.
                             let keyDestination =
                                 object.containsRestElement
                                 ? restArgumentRegisters[indexInArguments + 1] : newTemporary(in: &context)
                             let key = emitToPropertyKeyOrNumber(keyDestination, unwrap(propertyName), in: &context)
-                            scratch.registers.retainUse(key)
-                            if let old = propertyName { scratch.registers.releaseUse(old) }
+                            scratch.value.registers.retainUse(key)
+                            if let old = propertyName { scratch.value.registers.releaseUse(old) }
                             propertyName = key
                         }
                         if object.containsRestElement {
@@ -604,8 +604,8 @@ extension BytecodeGenerator {
                             let propertyIndex = unwrap(
                                 emitLoad(nil, GeneratorContext.encodedNumber(optionalIndex), in: &context)
                             )
-                            scratch.registers.retainUse(propertyIndex)
-                            defer { scratch.registers.releaseUse(propertyIndex) }
+                            scratch.value.registers.retainUse(propertyIndex)
+                            defer { scratch.value.registers.releaseUse(propertyIndex) }
                             _ = emitGetByVal(temp, base: rhs, property: propertyIndex, in: &context)
                         } else {
                             _ = emitGetById(temp, base: rhs, property: propertyName, in: &context)
@@ -648,8 +648,8 @@ extension BytecodeGenerator {
 
                     // load and call @copyDataProperties
                     let copyDataProperties = moveLinkTimeConstant(nil, .copyDataProperties, in: &context)
-                    scratch.registers.retainUse(copyDataProperties)
-                    defer { scratch.registers.releaseUse(copyDataProperties) }
+                    scratch.value.registers.retainUse(copyDataProperties)
+                    defer { scratch.value.registers.releaseUse(copyDataProperties) }
 
                     // This must be non-tail-call because @copyDataProperties accesses caller-frame.
                     guard var callArguments = args.take() else {
@@ -720,8 +720,8 @@ extension BytecodeGenerator {
             emitExpressionInfo(divot: binding.divotEnd, divotStart: binding.divotStart, divotEnd: binding.divotEnd, in: &context)
         }
         let scope = emitResolveScope(nil, variable, in: &context)
-        if let scope { scratch.registers.retainUse(scope) }
-        defer { if let scope { scratch.registers.releaseUse(scope) } }
+        if let scope { scratch.value.registers.retainUse(scope) }
+        defer { if let scope { scratch.value.registers.releaseUse(scope) } }
         emitExpressionInfo(divot: binding.divotEnd, divotStart: binding.divotStart, divotEnd: binding.divotEnd, in: &context)
         if bindingContext == .assignmentExpression {
             emitTDZCheckIfNecessary(variable, nil, scope, in: &context)
@@ -759,10 +759,10 @@ extension BytecodeGenerator {
         propertyName suggestedPropertyName: RegisterID? = nil,
         in context: inout GeneratorContext
     ) -> BaseAndPropertyName? {
-        switch arena[element.assignmentTarget].kind {
+        switch arena.value[element.assignmentTarget].kind {
         case .dotAccessor(let node):
             let base = suggestedBase ?? newTemporary(in: &context)
-            scratch.registers.retainUse(base)
+            scratch.value.registers.retainUse(base)
             emitNode(base, node.base, in: &context)
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
 
@@ -770,9 +770,9 @@ extension BytecodeGenerator {
 
         case .bracketAccessor(let node):
             let base = suggestedBase ?? newTemporary(in: &context)
-            scratch.registers.retainUse(base)
+            scratch.value.registers.retainUse(base)
             let propertyName = suggestedPropertyName ?? newTemporary(in: &context)
-            scratch.registers.retainUse(propertyName)
+            scratch.value.registers.retainUse(propertyName)
 
             emitNode(base, node.base, in: &context)
             emitNodeForProperty(propertyName, node.subscript, in: &context)
@@ -787,8 +787,8 @@ extension BytecodeGenerator {
 
     private mutating func releaseBaseAndPropertyName(_ pair: BaseAndPropertyName?) {
         guard let pair else { return }
-        scratch.registers.releaseUse(pair.base)
-        if let propertyName = pair.propertyName { scratch.registers.releaseUse(propertyName) }
+        scratch.value.registers.releaseUse(pair.base)
+        if let propertyName = pair.propertyName { scratch.value.registers.releaseUse(propertyName) }
     }
 
     // AssignmentElementNode::bindValueWithEmittedNodes
@@ -798,15 +798,15 @@ extension BytecodeGenerator {
         _ value: RegisterID,
         in context: inout GeneratorContext
     ) {
-        switch arena[element.assignmentTarget].kind {
+        switch arena.value[element.assignmentTarget].kind {
         case .dotAccessor(let node):
-            _ = emitPutProperty(node, at: arena[element.assignmentTarget].position, base: pair.base, value: value, in: &context)
+            _ = emitPutProperty(node, at: arena.value[element.assignmentTarget].position, base: pair.base, value: value, in: &context)
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
         case .bracketAccessor(let node):
-            if arena[node.base].isSuperNode {
+            if arena.value[node.base].isSuperNode {
                 let thisValue = ensureThis(in: &context)
-                scratch.registers.retainUse(thisValue)
-                defer { scratch.registers.releaseUse(thisValue) }
+                scratch.value.registers.retainUse(thisValue)
+                defer { scratch.value.registers.releaseUse(thisValue) }
                 _ = emitPutByVal(
                     pair.base,
                     thisValue: thisValue,
@@ -829,7 +829,7 @@ extension BytecodeGenerator {
         _ value: RegisterID,
         in context: inout GeneratorContext
     ) {
-        switch arena[element.assignmentTarget].kind {
+        switch arena.value[element.assignmentTarget].kind {
         case .resolve(let lhs):
             let variable = variable(identifier(lhs.identifier, in: &context), in: &context)
             let isReadOnly = variable.isReadOnly
@@ -853,8 +853,8 @@ extension BytecodeGenerator {
                 )
             }
             let scope = emitResolveScope(nil, variable, in: &context)
-            if let scope { scratch.registers.retainUse(scope) }
-            defer { if let scope { scratch.registers.releaseUse(scope) } }
+            if let scope { scratch.value.registers.retainUse(scope) }
+            defer { if let scope { scratch.value.registers.releaseUse(scope) } }
             emitTDZCheckIfNecessary(variable, nil, scope, in: &context)
             if isReadOnly {
                 let threwException = emitReadOnlyExceptionIfNeeded(variable, in: &context)
@@ -878,24 +878,24 @@ extension BytecodeGenerator {
             let base = unwrap(
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
-            defer { scratch.registers.releaseUse(base) }
+            defer { scratch.value.registers.releaseUse(base) }
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
-            _ = emitPutProperty(lhs, at: arena[element.assignmentTarget].position, base: base, value: value, in: &context)
+            _ = emitPutProperty(lhs, at: arena.value[element.assignmentTarget].position, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
         case .bracketAccessor(let lhs):
             let base = unwrap(
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
-            defer { scratch.registers.releaseUse(base) }
+            defer { scratch.value.registers.releaseUse(base) }
             let property = unwrap(
                 emitNodeForLeftHandSideForProperty(lhs.subscript, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
-            defer { scratch.registers.releaseUse(property) }
+            defer { scratch.value.registers.releaseUse(property) }
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
-            if arena[lhs.base].isSuperNode {
+            if arena.value[lhs.base].isSuperNode {
                 let thisValue = ensureThis(in: &context)
-                scratch.registers.retainUse(thisValue)
-                defer { scratch.registers.releaseUse(thisValue) }
+                scratch.value.registers.retainUse(thisValue)
+                defer { scratch.value.registers.releaseUse(thisValue) }
                 _ = emitPutByVal(base, thisValue: thisValue, property: property, value: value, in: &context)
             } else {
                 _ = emitPutByVal(base, property: property, value: value, in: &context)
@@ -908,7 +908,7 @@ extension BytecodeGenerator {
 
     // RestParameterNode::emit
     mutating func emitRestParameter(_ pattern: PatternID, in context: inout GeneratorContext) {
-        guard case .rest(let rest) = arena[pattern].kind else {
+        guard case .rest(let rest) = arena.value[pattern].kind else {
             preconditionFailure("not a rest parameter")
         }
         if let directBinding = writableDirectBindingIfPossible(rest.pattern, in: &context) {
@@ -917,7 +917,7 @@ extension BytecodeGenerator {
             return
         }
         let temp = newRetainedTemporary(in: &context)
-        defer { scratch.registers.releaseUse(temp) }
+        defer { scratch.value.registers.releaseUse(temp) }
         _ = emitRestParameter(temp, numParametersToSkip: rest.numParametersToSkip, in: &context)
         bindValue(rest.pattern, temp, in: &context)
     }

@@ -722,10 +722,10 @@ struct CodeBlockTraits {
 // MARK: BytecodeGenerator
 
 // The generator's growable tables and stacks, in one value. A generator that owned its tables would allocate a buffer per table it touches (about twenty for a small function) and free each at its
-// end. The parse's root table keeps the last generator's scratch, emptied, for the next one: taking and giving it
-// back is a swap in place each (ParsedRootSwift.takeGeneratorScratch and recycleGeneratorScratch), and nothing in it
+// end. A parsed root's cell keeps the last generator's scratch, emptied, for the next one, and lends it to the
+// generator in place with the root (ParsedRootSwift.withRootAndGeneratorScratch), and nothing in it
 // is read before it is written, so a reused scratch generates what a new one does. Every stack and list is empty
-// when the generator ends, or emptied when the scratch is recycled.
+// when the generator ends, or emptied after it.
 struct GeneratorScratch: ~Copyable, Sendable {
     // The sink's labels: the generator swaps them in at its start and back at its end.
     var labels = LabelPool()
@@ -822,7 +822,9 @@ struct GeneratorScratch: ~Copyable, Sendable {
     }
 }
 
-struct BytecodeGenerator: ~Copyable {
+// The generator reads the parse's arena and its root cell's scratch where they lie (MutableRef), for no longer than
+// the generate entry lends them: neither is moved into the generator and back.
+struct BytecodeGenerator: ~Copyable, ~Escapable {
     typealias Body = (inout BytecodeGenerator, inout GeneratorContext) -> Void
 
     enum ExistingVariableMode: UInt8 {
@@ -951,11 +953,11 @@ struct BytecodeGenerator: ~Copyable {
     var sink = GeneratorInstructionSink()
     // The tables of plain values, kept from one generator to the next (GeneratorScratch): the callee locals,
     // parameters and constant pool registers, the label scopes, the constant maps. It holds the sink's labels only
-    // before init swaps them in and after returnArena swaps them back.
-    var scratch = GeneratorScratch()
+    // before init swaps them in and after `finish()` swaps them back.
+    var scratch: MutableRef<GeneratorScratch>
 
-    // The parse's nodes, swapped in from the root by init and back by `returnArena(to:)`.
-    var arena = ASTArena()
+    // The parse's nodes, in the root's cell.
+    var arena: MutableRef<ASTArena>
     let scopeNode: ScopeNode
     let codeBlock: CodeBlockTraits
     let codeType: JSC.CodeType
@@ -1025,8 +1027,10 @@ struct BytecodeGenerator: ~Copyable {
 
     var lastDebugHook = (position: JSC.JSTextPosition(), type: JSC.DidExecuteProgram)
 
+    @_lifetime(copy arenaRef, copy scratchRef)
     init(
-        arena: inout ASTArena,
+        arena arenaRef: consuming MutableRef<ASTArena>,
+        scratch scratchRef: consuming MutableRef<GeneratorScratch>,
         scopeNode: ScopeNode,
         codeBlock: CodeBlockTraits,
         codeType: JSC.CodeType,
@@ -1034,6 +1038,8 @@ struct BytecodeGenerator: ~Copyable {
         generatorOrAsyncWrapperFunctionParameterNames: [JSC.Identifier]?,
         in context: inout GeneratorContext
     ) {
+        self.arena = arenaRef
+        self.scratch = scratchRef
         self.scopeNode = scopeNode
         self.codeBlock = codeBlock
         self.codeType = codeType
@@ -1083,13 +1089,11 @@ struct BytecodeGenerator: ~Copyable {
         // Every function uses these from its first statements: start them with room instead of growing them from
         // empty (capacity 1, 2, 4, 8, a reallocation and a copy each). The callee-save space alone takes the first
         // locals. A reused scratch has the room already; its labels go to the sink first.
-        swap(&self.arena, &arena)
-        ParsedRootSwift.takeGeneratorScratch(into: &scratch)
-        swap(&sink.labels, &scratch.labels)
-        scratch.registers.reserveCapacity(locals: 32, constants: 16)
+        swap(&sink.labels, &self.scratch.value.labels)
+        scratch.value.registers.reserveCapacity(locals: 32, constants: 16)
         sink.labels.reserveCapacity(labels: 16, jumps: 16)
-        scratch.identifierMap.reserveCapacity(8)
-        scratch.jsValueMap.reserveCapacity(8)
+        scratch.value.identifierMap.reserveCapacity(8)
+        scratch.value.jsValueMap.reserveCapacity(8)
 
         switch scopeNode.kind {
         case .program: initializeProgram(in: &context)
@@ -1099,12 +1103,9 @@ struct BytecodeGenerator: ~Copyable {
         }
     }
 
-    // The parse's nodes go back to the root's `arena` (an empty one comes in), and the scratch to the root table for
-    // the next generator.
-    mutating func returnArena(to arena: inout ASTArena) {
-        swap(&sink.labels, &scratch.labels)
-        ParsedRootSwift.recycleGeneratorScratch(&scratch)
-        swap(&self.arena, &arena)
+    // The sink's labels go back to the scratch, which the root's cell keeps for its next generator.
+    mutating func finish() {
+        swap(&sink.labels, &scratch.value.labels)
     }
 
     // MARK: Code block and scope node traits
@@ -1148,7 +1149,7 @@ struct BytecodeGenerator: ~Copyable {
 
     func generatorArgument(_ argument: JSC.JSGenGeneratorArgument) -> RegisterID {
         let index = Int(argument.rawValue)
-        return scratch.registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
+        return scratch.value.registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
     }
 
     // Functions for handling of dst register
@@ -1162,9 +1163,9 @@ struct BytecodeGenerator: ~Copyable {
         retained: Bool = false,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        let result = scratch.registers.newLocal(isTemporary: isTemporary, retained: retained)
+        let result = scratch.value.registers.newLocal(isTemporary: isTemporary, retained: retained)
         let alignment = Int(JSC.stackAlignmentRegisters())
-        let needed = (max(numCalleeLocals, scratch.registers.localCount) + alignment - 1) / alignment * alignment
+        let needed = (max(numCalleeLocals, scratch.value.registers.localCount) + alignment - 1) / alignment * alignment
         if needed != numCalleeLocals {
             numCalleeLocals = needed
             context.setNumCalleeLocals(UInt32(needed))
@@ -1206,14 +1207,14 @@ struct BytecodeGenerator: ~Copyable {
         let result = newRegister(in: &context)
         assert(result.virtualRegister.toLocal() == Int32(numVars))
         // We should never free this slot.
-        scratch.registers.retainUse(result)
+        scratch.value.registers.retainUse(result)
         return result
     }
 
     // Returns a place to write intermediate values of an operation
     // which reuses dst if it is safe to do so.
     mutating func tempDestination(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID {
-        if let dst, !dst.isIgnoredResult, scratch.registers.isTemporary(dst) {
+        if let dst, !dst.isIgnoredResult, scratch.value.registers.isTemporary(dst) {
             return dst
         }
         return newTemporary(in: &context)
@@ -1229,7 +1230,7 @@ struct BytecodeGenerator: ~Copyable {
             return originalDst
         }
         assert(!tempDst.isIgnoredResult)
-        if let tempDst, scratch.registers.isTemporary(tempDst) {
+        if let tempDst, scratch.value.registers.isTemporary(tempDst) {
             return tempDst
         }
         return newTemporary(in: &context)
@@ -1239,7 +1240,7 @@ struct BytecodeGenerator: ~Copyable {
         guard let dst, !dst.isIgnoredResult else {
             return nil
         }
-        return scratch.registers.isTemporary(dst) ? dst : newTemporary(in: &context)
+        return scratch.value.registers.isTemporary(dst) ? dst : newTemporary(in: &context)
     }
 
     // Moves src to dst if dst is not null and is different from src, otherwise just returns src.
@@ -1257,25 +1258,25 @@ struct BytecodeGenerator: ~Copyable {
     // registerFor
     func register(for virtualRegister: JSC.VirtualRegister) -> RegisterID {
         if virtualRegister.isLocal() {
-            return scratch.registers.local(Int(virtualRegister.toLocal()))
+            return scratch.value.registers.local(Int(virtualRegister.toLocal()))
         }
 
         if virtualRegister.offset() == JSC.CallFrameSlot.callee.rawValue {
             return calleeRegister
         }
 
-        assert(scratch.registers.argumentCount > 0)
-        return scratch.registers.argument(Int(virtualRegister.toArgument()), virtualRegister)
+        assert(scratch.value.registers.argumentCount > 0)
+        return scratch.value.registers.argument(Int(virtualRegister.toArgument()), virtualRegister)
     }
 
     // Hands an ignored-result destination on unchanged after the static property analyzer forgets it.
     mutating func kill(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        scratch.staticPropertyAnalyzer.kill(dst, sink: &sink, context: &context)
+        scratch.value.staticPropertyAnalyzer.kill(dst, sink: &sink, context: &context)
         return dst
     }
 
     mutating func reclaimFreeRegisters() {
-        scratch.registers.reclaimFreeRegisters()
+        scratch.value.registers.reclaimFreeRegisters()
     }
 
     // MARK: Labels
@@ -1297,15 +1298,15 @@ struct BytecodeGenerator: ~Copyable {
     }
 
     mutating func newLabelScope(_ kind: LabelScope.Kind, name: IdentifierKey? = nil) -> LabelScope {
-        scratch.labelScopes.newLabelScope(kind, name: name, scopeDepth: Int32(labelScopeDepth), labels: &sink.labels)
+        scratch.value.labelScopes.newLabelScope(kind, name: name, scopeDepth: Int32(labelScopeDepth), labels: &sink.labels)
     }
 
     mutating func breakTarget(_ name: IdentifierKey?) -> LabelScope? {
-        scratch.labelScopes.breakTarget(named: name, labels: &sink.labels)
+        scratch.value.labelScopes.breakTarget(named: name, labels: &sink.labels)
     }
 
     mutating func continueTarget(_ name: IdentifierKey?) -> LabelScope? {
-        scratch.labelScopes.continueTarget(named: name, labels: &sink.labels)
+        scratch.value.labelScopes.continueTarget(named: name, labels: &sink.labels)
     }
 
     // MARK: The instruction stream
@@ -1387,12 +1388,15 @@ struct BytecodeGenerator: ~Copyable {
 
     mutating func emitNodeInTailPosition(_ dst: RegisterID?, _ node: StmtID, in context: inout GeneratorContext) {
         // Node::emitCode assumes that dst, if provided, is either a local or a referenced temporary.
-        assert(dst.map { $0 == ignoredResult || !scratch.registers.isTemporary($0) || scratch.registers.refCount(of: $0) != 0 } ?? true)
+        assert(
+            dst.map { $0 == ignoredResult || !scratch.value.registers.isTemporary($0) || scratch.value.registers.refCount(of: $0) != 0 }
+                ?? true
+        )
         guard context.isSafeToRecurse() else {
             emitThrowExpressionTooDeepException(in: &context)
             return
         }
-        if arena[node].header.needsDebugHook {
+        if arena.value[node].header.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
         emitBytecode(node, dst, in: &context)
@@ -1453,11 +1457,14 @@ struct BytecodeGenerator: ~Copyable {
     @discardableResult
     mutating func emitNodeInTailPosition(_ dst: RegisterID?, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
         // Node::emitCode assumes that dst, if provided, is either a local or a referenced temporary.
-        assert(dst.map { $0 == ignoredResult || !scratch.registers.isTemporary($0) || scratch.registers.refCount(of: $0) != 0 } ?? true)
+        assert(
+            dst.map { $0 == ignoredResult || !scratch.value.registers.isTemporary($0) || scratch.value.registers.refCount(of: $0) != 0 }
+                ?? true
+        )
         guard context.isSafeToRecurse() else {
             return emitThrowExpressionTooDeepException(in: &context)
         }
-        if arena[node].needsDebugHook {
+        if arena.value[node].needsDebugHook {
             emitDebugHook(node, in: &context)
         }
         return emitBytecode(node, dst, in: &context)
@@ -1476,11 +1483,11 @@ struct BytecodeGenerator: ~Copyable {
         staticElementDefinitions: inout [ClassElementDefinition],
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        assert(scratch.registers.refCount(of: constructor) != 0 && scratch.registers.refCount(of: prototype) != 0)
+        assert(scratch.value.registers.refCount(of: constructor) != 0 && scratch.value.registers.refCount(of: prototype) != 0)
         guard context.isSafeToRecurse() else {
             return emitThrowExpressionTooDeepException(in: &context)
         }
-        if arena[node].needsDebugHook {
+        if arena.value[node].needsDebugHook {
             emitDebugHook(node, in: &context)
         }
         return emitClassElementsBytecode(
@@ -1495,7 +1502,9 @@ struct BytecodeGenerator: ~Copyable {
 
     @discardableResult
     mutating func emitNodeForProperty(_ dst: RegisterID?, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
-        if case .string(let value) = arena[node].kind, let index = Optional(fromCxx: context.parseIndex(identifier(value, in: &context))) {
+        if case .string(let value) = arena.value[node].kind,
+            let index = Optional(fromCxx: context.parseIndex(identifier(value, in: &context)))
+        {
             return emitLoad(dst, GeneratorContext.encodedNumber(index), in: &context)
         }
         return emitNode(dst, node, in: &context)
@@ -1562,7 +1571,7 @@ struct BytecodeGenerator: ~Copyable {
 
     func leftHandSideNeedsCopy(_ leftHandSide: ExprID, rightHasAssignments: Bool, rightIsPure: Bool) -> Bool {
         // Reading |this| checks that it is bound, and super() throws instead of rebinding it, so it cannot change afterwards.
-        if arena[leftHandSide].isThisNode {
+        if arena.value[leftHandSide].isThisNode {
             return false
         }
         return leftHandSideNeedsCopy(rightHasAssignments: rightHasAssignments, rightIsPure: rightIsPure)
@@ -1582,7 +1591,7 @@ struct BytecodeGenerator: ~Copyable {
         }
 
         let result = emitNode(node, in: &context)
-        if let result { scratch.registers.retainUse(result) }
+        if let result { scratch.value.registers.retainUse(result) }
         return result
     }
 
@@ -1600,14 +1609,14 @@ struct BytecodeGenerator: ~Copyable {
         }
 
         let result = emitNodeForProperty(node, in: &context)
-        if let result { scratch.registers.retainUse(result) }
+        if let result { scratch.value.registers.retainUse(result) }
         return result
     }
 
     mutating func shouldGetArgumentsDotLengthFast(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
         // The node's shape and the generator's own state come first, so the common case (any dot access but
         // `name.length`, a program body, or a function that needs its arguments object) asks for no key.
-        guard let names = arena.argumentsLengthAccessNames(node),
+        guard let names = arena.value.argumentsLengthAccessNames(node),
             isFunctionNode,
             !needsArguments,
             !hasShadowsArgumentsCodeFeature,
@@ -1736,8 +1745,8 @@ struct BytecodeGenerator: ~Copyable {
         in context: inout GeneratorContext
     ) -> RegisterID {
         let setPrototypeDirect = moveLinkTimeConstant(nil, mode == .throw ? .setPrototypeDirectOrThrow : .setPrototypeDirect, in: &context)
-        scratch.registers.retainUse(setPrototypeDirect)
-        defer { scratch.registers.releaseUse(setPrototypeDirect) }
+        scratch.value.registers.retainUse(setPrototypeDirect)
+        defer { scratch.value.registers.releaseUse(setPrototypeDirect) }
 
         var args = CallArguments(&self, nil, additionalArguments: 1, in: &context)
         move(args.thisRegister, base, in: &context)
@@ -1762,10 +1771,10 @@ struct BytecodeGenerator: ~Copyable {
     // MARK: Lexical scopes
 
     var currentLexicalScopeIndex: Int32 {
-        scratch.lexicalScopeStack.isEmpty ? Self.outermostLexicalScopeIndex : Int32(scratch.lexicalScopeStack.count - 1)
+        scratch.value.lexicalScopeStack.isEmpty ? Self.outermostLexicalScopeIndex : Int32(scratch.value.lexicalScopeStack.count - 1)
     }
 
-    mutating func invalidateLoadedPrivateNames() { scratch.loadedPrivateNames.removeAll(keepingCapacity: true) }
+    mutating func invalidateLoadedPrivateNames() { scratch.value.loadedPrivateNames.removeAll(keepingCapacity: true) }
 
     // MARK: Strict mode and the super sampler
 

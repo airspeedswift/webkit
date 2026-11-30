@@ -59,19 +59,19 @@ extension CallArguments {
         // One more for the alignment register below.
         // A buffer an earlier, released CallArguments of this generator left, so a call allocates nothing once the
         // generator has seen a call as wide.
-        var slots = generator.scratch.callArgumentsBuffers.popLast() ?? []
+        var slots = generator.scratch.value.callArgumentsBuffers.popLast() ?? []
         slots.reserveCapacity(argvSize)
         // The slots are listed in allocation order and reversed once at the end; every one is retained before the
         // alignment register below is allocated, since that allocation reclaims temporaries nothing retains.
         generator.newTemporaries(argvSize - 1, in: &context) { slots.append($0) }
         for slot in slots {
-            generator.scratch.registers.retainUse(slot)
+            generator.scratch.value.registers.retainUse(slot)
         }
 
         // We initialize 0 based on offset. And adjust m_argv based on that.
         if (-slots[slots.count - 1].index + callFrameHeaderSizeInRegisters) % Int32(JSC.stackAlignmentRegisters()) != 0 {
             let first = generator.newTemporary(in: &context)
-            generator.scratch.registers.retainUse(first)
+            generator.scratch.value.registers.retainUse(first)
             slots.append(first)
         }
         slots.reverse()
@@ -84,10 +84,10 @@ extension CallArguments {
     // it (a defer may not consume a noncopyable value it captures).
     mutating func release(in generator: inout BytecodeGenerator) {
         for register in allocatedRegisters {
-            generator.scratch.registers.releaseUse(register)
+            generator.scratch.value.registers.releaseUse(register)
         }
         allocatedRegisters.removeAll(keepingCapacity: true)
-        generator.scratch.callArgumentsBuffers.append(allocatedRegisters)
+        generator.scratch.value.callArgumentsBuffers.append(allocatedRegisters)
         allocatedRegisters = []
     }
 }
@@ -98,12 +98,12 @@ extension BytecodeGenerator {
     // The register of constant pool entry `index`.
     @inline(always)
     private func constantRegister(_ index: UInt32) -> RegisterID {
-        scratch.registers.constant(Int(index), JSC.VirtualRegister(FirstConstantRegisterIndex + Int32(index)))
+        scratch.value.registers.constant(Int(index), JSC.VirtualRegister(FirstConstantRegisterIndex + Int32(index)))
     }
 
     mutating func addConstantIndex(in context: inout GeneratorContext) -> UInt32 {
         let index = UInt32(nextConstantOffset)
-        _ = scratch.registers.newConstant(JSC.VirtualRegister(FirstConstantRegisterIndex + nextConstantOffset))
+        _ = scratch.value.registers.newConstant(JSC.VirtualRegister(FirstConstantRegisterIndex + nextConstantOffset))
         nextConstantOffset += 1
         return index
     }
@@ -118,11 +118,11 @@ extension BytecodeGenerator {
             return lastIdentifierConstant.index
         }
         let index: UInt32
-        if let existing = scratch.identifierMap[key] {
+        if let existing = scratch.value.identifierMap[key] {
             index = existing
         } else {
             index = context.addIdentifier(identifier)
-            scratch.identifierMap.set(index, for: key)
+            scratch.value.identifierMap.set(index, for: key)
         }
         lastIdentifierConstant = (key: key, index: index)
         return index
@@ -152,11 +152,11 @@ extension BytecodeGenerator {
 
         let value = representation == .Double ? GeneratorContext.encodedAsDoubleIfInt32(value) : value
         let key = ConstantKey(encodedValue: UInt64(bitPattern: value.bits()), representation: representation)
-        if let index = scratch.jsValueMap[key] {
+        if let index = scratch.value.jsValueMap[key] {
             return constantRegister(index)
         }
         let index = addConstantIndex(in: &context)
-        scratch.jsValueMap.set(index, for: key)
+        scratch.value.jsValueMap.set(index, for: key)
         let added = context.addConstant(value, representation)
         assert(added == index)
         return constantRegister(index)
@@ -166,14 +166,14 @@ extension BytecodeGenerator {
     mutating func moveLinkTimeConstant(_ dst: RegisterID?, _ type: JSC.LinkTimeConstant, in context: inout GeneratorContext) -> RegisterID {
         let constant: RegisterID
         let key = LinkTimeConstantKey(rawValue: Int32(type.rawValue))
-        if let existing = scratch.linkTimeConstantRegisters[key] {
+        if let existing = scratch.value.linkTimeConstantRegisters[key] {
             constant = existing
         } else {
             let index = addConstantIndex(in: &context)
             let added = context.addLinkTimeConstant(type)
             assert(added == index)
             constant = constantRegister(index)
-            scratch.linkTimeConstantRegisters.append(key, constant)
+            scratch.value.linkTimeConstantRegisters.append(key, constant)
         }
         guard let dst else {
             return constant
@@ -184,19 +184,19 @@ extension BytecodeGenerator {
     @discardableResult
     mutating func moveEmptyValue(_ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID {
         let emptyValue = addConstantEmptyValue(in: &context)
-        scratch.registers.retainUse(emptyValue)
-        defer { scratch.registers.releaseUse(emptyValue) }
+        scratch.value.registers.retainUse(emptyValue)
+        defer { scratch.value.registers.releaseUse(emptyValue) }
         return move(dst, emptyValue, in: &context) ?? emptyValue
     }
 
     mutating func addStringConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> JSC.JSGenValue {
         let key = key(of: identifier, in: &context)
-        if let constant = scratch.stringMap[key] {
+        if let constant = scratch.value.stringMap[key] {
             return context.constantValue(constant.virtualRegister)
         }
         let string = context.makeString(identifier)
         let constant = addConstantValue(string, in: &context)
-        scratch.stringMap.set(constant, for: key)
+        scratch.value.stringMap.set(constant, for: key)
         return string
     }
 
@@ -207,12 +207,12 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> JSC.JSGenValue {
         let key = BigIntKey(identifier: key(of: identifier, in: &context), radix: radix, sign: sign)
-        if let constant = scratch.bigIntMap[key] {
+        if let constant = scratch.value.bigIntMap[key] {
             return context.constantValue(constant.virtualRegister)
         }
         let bigInt = context.makeBigInt(identifier, radix, sign)
         let constant = addConstantValue(bigInt, in: &context)
-        scratch.bigIntMap.append(key, constant)
+        scratch.value.bigIntMap.append(key, constant)
         return bigInt
     }
 
@@ -235,11 +235,11 @@ extension BytecodeGenerator {
     // The constant's own register in the pool, added on first use: a load with no destination.
     mutating func loadConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> RegisterID {
         let key = key(of: identifier, in: &context)
-        if let existing = scratch.stringMap[key] {
+        if let existing = scratch.value.stringMap[key] {
             return existing
         }
         let constant = addConstantValue(context.makeOwnedString(identifier), in: &context)
-        scratch.stringMap.set(constant, for: key)
+        scratch.value.stringMap.set(constant, for: key)
         return constant
     }
 
@@ -285,7 +285,7 @@ extension BytecodeGenerator {
 
     @discardableResult
     mutating func emitMove(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
-        scratch.staticPropertyAnalyzer.mov(dst, src, sink: &sink, context: &context)
+        scratch.value.staticPropertyAnalyzer.mov(dst, src, sink: &sink, context: &context)
         if canDoPeepholeOptimization && sink.lastOpcodeID == OpMov.opcodeID {
             let op = OpMov.decode(at: sink.lastInstruction.offset, of: &sink, context: &context)
             if op.dst == dst.virtualRegister {
@@ -508,7 +508,7 @@ extension BytecodeGenerator {
         }
 
         let op = OpTypeof.decode(at: sink.lastInstruction.offset, of: &sink, context: &context)
-        guard src1.virtualRegister == op.dst, scratch.registers.isTemporary(src1), src2.virtualRegister.isConstant(),
+        guard src1.virtualRegister == op.dst, scratch.value.registers.isTemporary(src1), src2.virtualRegister.isConstant(),
             context.constantStringKind(src2.virtualRegister) == .U
         else {
             return false
@@ -517,7 +517,7 @@ extension BytecodeGenerator {
         rewind(in: &context)
         if isNotTypeofUndefined {
             let temp = newRetainedTemporary(in: &context)
-            defer { scratch.registers.releaseUse(temp) }
+            defer { scratch.value.registers.releaseUse(temp) }
             OpTypeofIsUndefined.emit(into: &sink, context: &context, dst: temp.virtualRegister, operand: op.value)
             emitUnaryOp(OpNot.opcodeID, dst: dst, temp, in: &context)
         } else {
@@ -533,7 +533,7 @@ extension BytecodeGenerator {
         }
 
         let op = OpTypeof.decode(at: sink.lastInstruction.offset, of: &sink, context: &context)
-        guard src1.virtualRegister == op.dst, scratch.registers.isTemporary(src1), src2.virtualRegister.isConstant() else {
+        guard src1.virtualRegister == op.dst, scratch.value.registers.isTemporary(src1), src2.virtualRegister.isConstant() else {
             return false
         }
 
@@ -721,7 +721,7 @@ extension BytecodeGenerator {
 extension BytecodeGenerator {
     mutating func emitCreateThis(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         OpCreateThis.emit(into: &sink, context: &context, dst: dst.virtualRegister, callee: dst.virtualRegister, inlineCapacity: 0)
-        scratch.staticPropertyAnalyzer.createThis(dst, instructionAt: sink.lastInstruction.offset)
+        scratch.value.staticPropertyAnalyzer.createThis(dst, instructionAt: sink.lastInstruction.offset)
         return dst
     }
 
@@ -752,7 +752,7 @@ extension BytecodeGenerator {
 
     mutating func emitNewObject(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         OpNewObject.emit(into: &sink, context: &context, dst: dst.virtualRegister, inlineCapacity: 0)
-        scratch.staticPropertyAnalyzer.newObject(dst, instructionAt: sink.lastInstruction.offset, sink: &sink, context: &context)
+        scratch.value.staticPropertyAnalyzer.newObject(dst, instructionAt: sink.lastInstruction.offset, sink: &sink, context: &context)
         return dst
     }
 
@@ -823,7 +823,7 @@ extension BytecodeGenerator {
 
     // The argument list node an argument list's link names; a link to any other node is a generator bug and traps.
     func argumentListNode(_ node: ExprID) -> ArgumentListNode {
-        guard case .argumentList(let list) = arena[node].kind else {
+        guard case .argumentList(let list) = arena.value[node].kind else {
             preconditionFailure("an argument list holds only argument list nodes")
         }
         return list
@@ -833,14 +833,14 @@ extension BytecodeGenerator {
     @discardableResult
     mutating func retain(_ register: RegisterID?) -> RegisterID? {
         if let register {
-            scratch.registers.retainUse(register)
+            scratch.value.registers.retainUse(register)
         }
         return register
     }
 
     mutating func release(_ register: RegisterID?) {
         if let register {
-            scratch.registers.releaseUse(register)
+            scratch.value.registers.releaseUse(register)
         }
     }
 
@@ -970,8 +970,8 @@ extension BytecodeGenerator {
         guard let name = emitLoad(temporary, name, in: &context) else {
             preconditionFailure("emitLoad into a register returns it")
         }
-        scratch.registers.retainUse(name)
-        defer { scratch.registers.releaseUse(name) }
+        scratch.value.registers.retainUse(name)
+        defer { scratch.value.registers.releaseUse(name) }
 
         // FIXME: We should use an op_call to an internal function here instead.
         // https://bugs.webkit.org/show_bug.cgi?id=155547
@@ -1021,7 +1021,7 @@ extension BytecodeGenerator {
     func computeFeaturesForCallDirectEval() -> JSC.LexicallyScopedFeatures {
         var features = lexicallyScopedFeatures
 
-        for entry in scratch.lexicalScopeStack.reversed() where entry.isWithScope {
+        for entry in scratch.value.lexicalScopeStack.reversed() where entry.isWithScope {
             features |= JSC.TaintedByWithScopeLexicallyScopedFeature
             break
         }
@@ -1186,15 +1186,15 @@ extension BytecodeGenerator {
 
     mutating func emitDebugHook(_ node: StmtID, data: RegisterID? = nil, in context: inout GeneratorContext) {
         // DebuggerStatementNode will output its own special debug hook.
-        if case .debugger = arena[node].kind {
+        if case .debugger = arena.value[node].kind {
             return
         }
 
-        emitDebugHook(JSC.WillExecuteStatement, arena[node].header.position, data: data, in: &context)
+        emitDebugHook(JSC.WillExecuteStatement, arena.value[node].header.position, data: data, in: &context)
     }
 
     mutating func emitDebugHook(_ node: ExprID, data: RegisterID? = nil, in context: inout GeneratorContext) {
-        emitDebugHook(JSC.WillExecuteStatement, arena[node].position, data: data, in: &context)
+        emitDebugHook(JSC.WillExecuteStatement, arena.value[node].position, data: data, in: &context)
     }
 
     mutating func emitWillLeaveCallFrameDebugHook(in context: inout GeneratorContext) {

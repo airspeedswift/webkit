@@ -69,11 +69,12 @@ func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: J
         isArrowFunctionContext: traits.isArrowFunctionContext,
         derivedContextType: traits.derivedContextType
     )
-    // The root stays in its table cell for the call; the generator holds its arena until it swaps it back.
-    return ParsedRootSwift.withRoot(handle) { root in
+    // The root and its cell's generator scratch stay in the cell for the call, and the generator reads them there.
+    return ParsedRootSwift.withRootAndGeneratorScratch(handle) { root, scratch in
         let scope = root.scope
         var generator = BytecodeGenerator(
-            arena: &root.arena,
+            arena: MutableRef(&root.arena),
+            scratch: MutableRef(&scratch),
             scopeNode: scope,
             codeBlock: codeBlock,
             codeType: traits.codeType,
@@ -82,7 +83,7 @@ func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: J
             in: &context
         )
         let outcome = generator.generate(in: &context)
-        generator.returnArena(to: &root.arena)
+        generator.finish()
         return outcome
     }
 }
@@ -137,7 +138,7 @@ extension BytecodeGenerator {
             emitAsyncFuncParametersCatch(info, in: &context)
         }
 
-        scratch.staticPropertyAnalyzer.kill(sink: &sink, context: &context)
+        scratch.value.staticPropertyAnalyzer.kill(sink: &sink, context: &context)
 
         addExceptionHandlers(in: &context)
 
@@ -176,10 +177,10 @@ extension BytecodeGenerator {
         var topLevelScope: RegisterID?
         defer {
             if let topLevelScope {
-                scratch.registers.releaseUse(topLevelScope)
+                scratch.value.registers.releaseUse(topLevelScope)
             }
         }
-        for function in scratch.functionsToInitialize {
+        for function in scratch.value.functionsToInitialize {
             let metadata = function.metadata
             switch function.type {
             case .normalFunctionVariable:
@@ -188,13 +189,13 @@ extension BytecodeGenerator {
                     _ = emitNewFunction(local, metadata, in: &context)
                 } else {
                     let temp = newRetainedTemporary(in: &context)
-                    defer { scratch.registers.releaseUse(temp) }
+                    defer { scratch.value.registers.releaseUse(temp) }
                     _ = emitNewFunction(temp, metadata, in: &context)
                     _ = initializeVariable(variable, value: temp, in: &context)
                 }
             case .topLevelFunctionVariable:
                 let temp = newRetainedTemporary(in: &context)
-                defer { scratch.registers.releaseUse(temp) }
+                defer { scratch.value.registers.releaseUse(temp) }
                 _ = emitNewFunction(temp, metadata, in: &context)
                 let identifier = context.functionMetadataName(metadata.index)
                 if topLevelScope == nil {
@@ -221,11 +222,11 @@ extension BytecodeGenerator {
                     guard let topLevelObjectScope = resolvedScope else {
                         preconditionFailure("a top level function resolves to the global scope")
                     }
-                    scratch.registers.retainUse(topLevelObjectScope)
-                    defer { scratch.registers.releaseUse(topLevelObjectScope) }
+                    scratch.value.registers.retainUse(topLevelObjectScope)
+                    defer { scratch.value.registers.releaseUse(topLevelObjectScope) }
 
                     let scope = newBlockScopeVariable(in: &context)
-                    scratch.registers.retainUse(scope)
+                    scratch.value.registers.retainUse(scope)
                     topLevelScope = scope
                     move(scope, topLevelObjectScope, in: &context)
                 }
@@ -256,7 +257,7 @@ extension BytecodeGenerator {
     // The catch handlers the try contexts queued (m_exceptionHandlersToEmit): each op_catch becomes its try data's
     // target, and jumps to the target the try was pushed with.
     private mutating func emitExceptionHandlers(in context: inout GeneratorContext) {
-        for handler in scratch.exceptionHandlersToEmit {
+        for handler in scratch.value.exceptionHandlersToEmit {
             let realCatchTarget = newLabel()
             let tryDataIndex = handler.tryData.index
 
@@ -269,17 +270,17 @@ extension BytecodeGenerator {
             sink.setLocation(of: realCatchTarget, to: UInt32(sink.lastInstruction.offset), context: &context)
             if handler.completionTypeRegister.isValid() {
                 let completionTypeRegister = RegisterID(.unpooled, handler.completionTypeRegister)
-                let handlerType = scratch.tryData[tryDataIndex].handlerType
+                let handlerType = scratch.value.tryData[tryDataIndex].handlerType
                 let completionType: CompletionType =
                     handlerType == .Finally || handlerType == .SynthesizedFinally ? .throw : .normal
                 _ = emitLoad(completionTypeRegister, completionType, in: &context)
             }
 
-            emitJump(scratch.tryData[tryDataIndex].target, in: &context)
+            emitJump(scratch.value.tryData[tryDataIndex].target, in: &context)
             // tryData->target = WTF::move(realCatchTarget): the try data takes the new label's reference and drops the
             // old one's.
-            let previousTarget = scratch.tryData[tryDataIndex].target
-            scratch.tryData[tryDataIndex].target = realCatchTarget
+            let previousTarget = scratch.value.tryData[tryDataIndex].target
+            scratch.value.tryData[tryDataIndex].target = realCatchTarget
             sink.labels.releaseUse(previousTarget)
         }
     }
@@ -298,8 +299,8 @@ extension BytecodeGenerator {
                 .rejectPromiseWithFirstResolvingFunctionCallCheck,
                 in: &context
             )
-            scratch.registers.retainUse(rejectPromise)
-            defer { scratch.registers.releaseUse(rejectPromise) }
+            scratch.value.registers.retainUse(rejectPromise)
+            defer { scratch.value.registers.releaseUse(rejectPromise) }
             var args = CallArguments(&self, nil, additionalArguments: 2, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), promiseRegister, in: &context)
@@ -320,13 +321,13 @@ extension BytecodeGenerator {
         } else {
             // If we are not creating a promise yet, we can just do `return @newRejectedPromise(thrownValue)`.
             let newRejectedPromise = moveLinkTimeConstant(nil, .newRejectedPromise, in: &context)
-            scratch.registers.retainUse(newRejectedPromise)
-            defer { scratch.registers.releaseUse(newRejectedPromise) }
+            scratch.value.registers.retainUse(newRejectedPromise)
+            defer { scratch.value.registers.releaseUse(newRejectedPromise) }
             var args = CallArguments(&self, nil, additionalArguments: 1, in: &context)
             _ = emitLoad(args.thisRegister, GeneratorContext.encodedUndefined(), in: &context)
             move(args.argumentRegister(0), thrownValue, in: &context)
             let result = newRetainedTemporary(in: &context)
-            defer { scratch.registers.releaseUse(result) }
+            defer { scratch.value.registers.releaseUse(result) }
             _ = emitCall(
                 result,
                 newRejectedPromise,
@@ -345,7 +346,7 @@ extension BytecodeGenerator {
 
     // The try ranges as the code block's exception handlers (m_tryRanges), skipping the empty ones.
     private mutating func addExceptionHandlers(in context: inout GeneratorContext) {
-        for range in scratch.tryRanges {
+        for range in scratch.value.tryRanges {
             let start = sink.labels.location(of: range.start)
             let end = sink.labels.location(of: range.end)
 
@@ -375,7 +376,7 @@ extension BytecodeGenerator {
                 continue
             }
 
-            let data = scratch.tryData[range.tryData.index]
+            let data = scratch.value.tryData[range.tryData.index]
             let target = sink.labels.location(of: data.target)
             context.addExceptionHandler(JSC.UnlinkedHandlerInfo(start, end, target, data.handlerType))
         }
