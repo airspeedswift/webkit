@@ -114,7 +114,7 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
     /// The builder's buffers that no node points into: the operator stacks and the lists the parser appends to.
     ///
     /// A parse's end empties them, and the table keeps one set beside its spare arenas for the next parse
-    /// (`ParsedRootSwift.reserveParse`), so a run of small parses allocates none of them.
+    /// (`ASTBuilder(reservingFor:parser:)`), so a run of small parses allocates none of them.
     struct Scratch: ~Copyable {
         // The operator stacks are as deep as an expression nests, so a small fixed capacity holds most parses
         // without growing.
@@ -154,22 +154,11 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
 
     var arena: ASTArena
     var scratch: Scratch
-    /// The slot `reserveParse` reserved, whose cell the arena came from and the root goes into.
+    /// The slot the builder's init reserved, whose cell the arena came from and the root goes into.
     let slot: UInt32
 
-    /// The arena and the scratch, moved out when the parse ends: the parsed root takes the arena and the table's spares
-    /// the scratch.
-    consuming func takeBuffers() -> ParseBuffers { ParseBuffers(arena: arena, scratch: scratch, slot: slot) }
     private(set) var codeFeatures: JSC.CodeFeatures = 0
     private(set) var evalCount: Int32 = 0
-
-    /// A builder with the arena and the scratch of `buffers` (`ParsedRootSwift.reserveParse`), whose parser buffers
-    /// the parser took.
-    init(_ buffers: consuming ParseBuffers) {
-        arena = buffers.arena
-        scratch = buffers.scratch
-        slot = buffers.slot
-    }
 
     /// The end of a failed parse: the arena goes back to its cell, and the scratch and the parser's buffers to the
     /// table's spares.

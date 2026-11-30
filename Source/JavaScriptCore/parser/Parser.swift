@@ -149,7 +149,7 @@ struct Parser<Unit: LexerCharacter>: ~Copyable, ~Escapable {
 }
 
 /// The parser's stacks and its lexer's buffers, which a parse gives to the next one through the table of roots
-/// (`ParsedRootSwift.reserveParse`), so that a run of small parses allocates none of them.
+/// (`ASTBuilder(reservingFor:parser:)`), so that a run of small parses allocates none of them.
 struct ParserBuffers: ~Copyable {
     var scopes = UniqueArray<Scope>()
     var labelStack: [ScopeLabelInfo] = []

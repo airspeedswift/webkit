@@ -52,9 +52,11 @@ private func parseSource<Unit: LexerCharacter>(
     _ facade: inout JSC.JSParseFacade
 ) -> JSC.JSParseResult {
     facade.clearErrorMessage()
-    var buffers = ParsedRootSwift.reserveParse(sourceLength: Int(modes.endOffset) - Int(min(modes.startOffset, modes.endOffset)))
     var parserBuffers = ParserBuffers()
-    swap(&parserBuffers, &buffers.parser)
+    var context = ASTBuilder(
+        reservingFor: Int(modes.endOffset) - Int(min(modes.startOffset, modes.endOffset)),
+        parser: &parserBuffers
+    )
     var parser = Parser(source: characters, modes: modes, &facade, &parserBuffers)
 
     // ParsedNode::scopeIsFunction: a FunctionNode reparses the body of a function the first pass checked.
@@ -66,7 +68,6 @@ private func parseSource<Unit: LexerCharacter>(
     let parsingContext: ParsingContext = modes.isFunctionConstructor ? .functionConstructor : .normal
     let parametersEndPosition = Optional(fromCxx: modes.functionConstructorParametersEndPosition).map { Int($0) }
 
-    var context = ASTBuilder(buffers)
     let inner = parser.parseInner(&context, modes.calleeName, parsingContext, parametersEndPosition, &facade)
     var result = parser.finishParse(inner.result, startLocation, &facade)
     parser.giveBackBuffers(&parserBuffers)
