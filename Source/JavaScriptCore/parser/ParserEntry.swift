@@ -336,7 +336,7 @@ func jscReleaseSpareParseArenas() {
 /// False when a declaration's import attributes fail, with the sink holding the error.
 @_expose(Cxx)
 func jscAnalyzeModule(_ index: UInt32, _ generation: UInt32, _ sink: inout JSC.JSModuleAnalysisSink) -> Bool {
-    ParsedRootSwift.withRoot(JSC.ParsedRootHandle(index: index, generation: generation)) { root in
-        root.analyzeModule(&sink)
+    ParsedRootSwift.withRoot(JSC.ParsedRootHandle(index: index, generation: generation)) { arena, scope in
+        ParsedRootSwift.analyzeModule(arena, scope, &sink)
     }
 }
