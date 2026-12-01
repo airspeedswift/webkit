@@ -159,7 +159,23 @@ extension BytecodeGenerator {
         _ thisResolutionType: ThisResolutionType = .local,
         in context: inout GeneratorContext
     ) -> Variable {
-        let propertyKey = key(of: property, in: &context)
+        variable(key: key(of: property, in: &context), thisResolutionType, in: &context)
+    }
+
+    // A parse identifier's variable, by the key cached per identifier handle: no Identifier is made or looked up.
+    mutating func variable(
+        _ property: JSC.JSParseIdentifier,
+        _ thisResolutionType: ThisResolutionType = .local,
+        in context: inout GeneratorContext
+    ) -> Variable {
+        variable(key: key(of: property, in: &context), thisResolutionType, in: &context)
+    }
+
+    mutating func variable(
+        key propertyKey: IdentifierKey,
+        _ thisResolutionType: ThisResolutionType = .local,
+        in context: inout GeneratorContext
+    ) -> Variable {
         if propertyKey == key(.thisPrivateName, in: &context) && thisResolutionType == .local {
             return Variable(
                 key: propertyKey,

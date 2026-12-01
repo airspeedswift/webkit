@@ -120,7 +120,7 @@ extension BytecodeGenerator {
     private mutating func bindValueCanThrow(_ pattern: PatternID, in context: inout GeneratorContext) -> Bool {
         switch arena.value[pattern].kind {
         case .binding(let binding):
-            let variable = variable(identifier(binding.boundProperty, in: &context), in: &context)
+            let variable = variable(binding.boundProperty, in: &context)
             if variable.offset.isStack() || variable.offset.isScope() {
                 if binding.bindingContext != .constDeclarationStatement && variable.isReadOnly {
                     return true
@@ -134,7 +134,7 @@ extension BytecodeGenerator {
             return true
         case .assignmentElement(let element):
             if let resolve = resolveTarget(element) {
-                let variable = variable(identifier(resolve.identifier, in: &context), in: &context)
+                let variable = variable(resolve.identifier, in: &context)
                 if variable.offset.isStack() || variable.offset.isScope() {
                     return variable.isReadOnly || needsTDZCheck(variable, in: &context)
                 }
@@ -155,7 +155,7 @@ extension BytecodeGenerator {
     {
         switch arena.value[pattern].kind {
         case .binding(let binding):
-            let variable = variable(identifier(binding.boundProperty, in: &context), in: &context)
+            let variable = variable(binding.boundProperty, in: &context)
             let isReadOnly = variable.isReadOnly && binding.bindingContext != .constDeclarationStatement
             if let local = variable.local {
                 if binding.bindingContext == .assignmentExpression {
@@ -173,7 +173,7 @@ extension BytecodeGenerator {
             guard let resolve = resolveTarget(element) else {
                 return nil
             }
-            let variable = variable(identifier(resolve.identifier, in: &context), in: &context)
+            let variable = variable(resolve.identifier, in: &context)
             let isReadOnly = variable.isReadOnly
             if let local = variable.local {
                 if needsTDZCheck(variable, in: &context) {
@@ -195,7 +195,7 @@ extension BytecodeGenerator {
         switch arena.value[pattern].kind {
         case .binding(let binding):
             assert(writableDirectBindingIfPossible(pattern, in: &context) != nil)
-            let variable = variable(identifier(binding.boundProperty, in: &context), in: &context)
+            let variable = variable(binding.boundProperty, in: &context)
             emitProfileType(
                 variable.local,
                 variable,
@@ -211,7 +211,7 @@ extension BytecodeGenerator {
             guard let resolve = resolveTarget(element) else {
                 preconditionFailure("a direct binding is a resolve node")
             }
-            let variable = variable(identifier(resolve.identifier, in: &context), in: &context)
+            let variable = variable(resolve.identifier, in: &context)
             emitProfileType(variable.local, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
         default:
             break
@@ -692,7 +692,7 @@ extension BytecodeGenerator {
 
     // BindingNode::bindValue
     private mutating func bindBinding(_ binding: BindingPattern, _ value: RegisterID, in context: inout GeneratorContext) {
-        let variable = variable(identifier(binding.boundProperty, in: &context), in: &context)
+        let variable = variable(binding.boundProperty, in: &context)
         let bindingContext = binding.bindingContext
         let isReadOnly =
             variable.isReadOnly && bindingContext != .constDeclarationStatement && !bindingContext.isUsingOrAwaitUsing
@@ -834,7 +834,7 @@ extension BytecodeGenerator {
     ) {
         switch arena.value[element.assignmentTarget].kind {
         case .resolve(let lhs):
-            let variable = variable(identifier(lhs.identifier, in: &context), in: &context)
+            let variable = variable(lhs.identifier, in: &context)
             let isReadOnly = variable.isReadOnly
             if let local = variable.local {
                 emitTDZCheckIfNecessary(variable, local, nil, in: &context)

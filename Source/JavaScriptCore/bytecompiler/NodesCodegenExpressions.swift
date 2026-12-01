@@ -565,14 +565,14 @@ extension BytecodeGenerator {
         case .null, .boolean, .number, .string, .bigInt:
             return true
         case .resolve(let resolve):
-            return variable(identifier(resolve.identifier, in: &context), in: &context).offset.isStack()
+            return variable(resolve.identifier, in: &context).offset.isStack()
         default:
             return false
         }
     }
 
     mutating func getFromScopeCanThrow(_ resolve: ResolveNode, in context: inout GeneratorContext) -> Bool {
-        let variable = variable(identifier(resolve.identifier, in: &context), in: &context)
+        let variable = variable(resolve.identifier, in: &context)
         if variable.offset.isStack() || variable.offset.isScope() {
             return !needsTDZCheck(variable, in: &context)
         }
@@ -815,7 +815,7 @@ extension BytecodeGenerator {
             let name = identifier(resolve.identifier, in: &context)
             expectedFunction = expectedFunctionForIdentifier(name, in: &context)
 
-            let variable = variable(name, in: &context)
+            let variable = variable(resolve.identifier, in: &context)
             if let local = variable.local {
                 emitTDZCheckIfNecessary(variable, local, nil, in: &context)
                 assign(&tag, move(newTemporary(in: &context), local, in: &context), &self)
@@ -1339,7 +1339,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let name = identifier(resolve.identifier, in: &context)
-        let variable = variable(name, in: &context)
+        let variable = variable(resolve.identifier, in: &context)
         let divot = resolve.start + identifierLength(name)
         let position = arena.value[node].position
         if let local = variable.local {
@@ -1535,7 +1535,7 @@ extension BytecodeGenerator {
             let identifierName = identifier(dot.identifier, in: &context)
             let privateTraits = getPrivateTraits(identifierName, in: &context)
             if privateTraits.isMethod() {
-                let variable = variable(identifierName, in: &context)
+                let variable = variable(dot.identifier, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
                     variable,
                     base: base,
@@ -1550,7 +1550,7 @@ extension BytecodeGenerator {
             }
 
             if privateTraits.isGetter() {
-                let variable = variable(identifierName, in: &context)
+                let variable = variable(dot.identifier, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
                     variable,
                     base: base,
@@ -1597,7 +1597,7 @@ extension BytecodeGenerator {
 
             if privateTraits.isSetter() {
                 // We need to perform brand check to follow the spec
-                let variable = variable(identifierName, in: &context)
+                let variable = variable(dot.identifier, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
                     variable,
                     base: base,
@@ -1613,7 +1613,7 @@ extension BytecodeGenerator {
             }
 
             assert(privateTraits.isField())
-            let variable = variable(identifierName, in: &context)
+            let variable = variable(dot.identifier, in: &context)
             assert(variable.local == nil, "Private Field names must be stored in captured variables")
             let privateName = emitLoadPrivateName(variable, in: &context)
             scratch.value.registers.retainUse(privateName)
@@ -1659,7 +1659,7 @@ extension BytecodeGenerator {
             let identifierName = identifier(dot.identifier, in: &context)
             let privateTraits = getPrivateTraits(identifierName, in: &context)
             if privateTraits.isSetter() {
-                let variable = variable(identifierName, in: &context)
+                let variable = variable(dot.identifier, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
                     variable,
                     base: base,
@@ -1706,7 +1706,7 @@ extension BytecodeGenerator {
             }
 
             if privateTraits.isGetter() || privateTraits.isMethod() {
-                let variable = variable(identifierName, in: &context)
+                let variable = variable(dot.identifier, in: &context)
                 let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
                     variable,
                     base: base,
@@ -1722,7 +1722,7 @@ extension BytecodeGenerator {
             }
 
             assert(privateTraits.isField())
-            let variable = variable(identifierName, in: &context)
+            let variable = variable(dot.identifier, in: &context)
             assert(variable.local == nil, "Private Field names must be stored in captured variables")
             let privateName = emitLoadPrivateName(variable, in: &context)
             scratch.value.registers.retainUse(privateName)
@@ -2148,7 +2148,7 @@ extension BytecodeGenerator {
         }
 
         var expectedFunction = expectedFunctionForIdentifier(name, in: &context)
-        let variable = variable(name, in: &context)
+        let variable = variable(call.identifier, in: &context)
         let local = retain(variable.local)
         defer { release(local) }
         let function: RegisterID
@@ -2613,7 +2613,7 @@ extension BytecodeGenerator {
             preconditionFailure("hasOwnProperty's argument is a resolve node")
         }
         var forInContext: Int?
-        let argumentVariable = variable(identifier(argumentResolve.identifier, in: &context), in: &context)
+        let argumentVariable = variable(argumentResolve.identifier, in: &context)
         if argumentVariable.isLocal {
             let property = unwrap(argumentVariable.local)
             forInContext = findForInContext(property)
@@ -2623,7 +2623,7 @@ extension BytecodeGenerator {
         if let forInContext, let baseVariable = scratch.value.forInContextStack[forInContext].baseVariable {
             if case .resolve(let baseResolve) = arena.value[call.base].kind {
                 canUseFastHasOwnProperty =
-                    variable(identifier(baseResolve.identifier, in: &context), in: &context)
+                    variable(baseResolve.identifier, in: &context)
                     .identity == baseVariable
             } else if arena.value[call.base].isThisNode {
                 // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
@@ -3225,7 +3225,7 @@ extension BytecodeGenerator {
                 )
                 scratch.value.registers.retainUse(symbol)
 
-                let variable = variable(name, in: &context)
+                let variable = variable(unwrap(node.name), in: &context)
                 emitPutToScope(scope, variable, value: symbol, JSC.DoNotThrowIfNotFound, .ConstInitialization, in: &context)
                 scratch.value.registers.releaseUse(symbol)
                 arguments.release(in: &self)
@@ -3621,7 +3621,7 @@ extension BytecodeGenerator {
                 )
             }
 
-            let variable = variable(identifier(unwrap(arena.value[pair.first].name), in: &context), in: &context)
+            let variable = variable(unwrap(arena.value[pair.first].name), in: &context)
             emitPutToScope(
                 scopeRegister,
                 variable,
@@ -3713,7 +3713,7 @@ extension BytecodeGenerator {
             assert(!node.type.contains(.privateGetter))
 
             if node.type.contains(.privateMethod) {
-                let variable = variable(identifier(unwrap(node.name), in: &context), in: &context)
+                let variable = variable(unwrap(node.name), in: &context)
                 emitPutToScope(scopeRegister, variable, value: value, JSC.DoNotThrowIfNotFound, .ConstInitialization, in: &context)
                 return
             }

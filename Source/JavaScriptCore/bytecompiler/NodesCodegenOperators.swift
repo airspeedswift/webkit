@@ -2862,7 +2862,7 @@ extension BytecodeGenerator {
         }
         var forInContext: Int? = nil
         if let resolve = identifierKind(assign.subscript) {
-            let argumentVariable = variable(identifier(resolve.identifier, in: &context), in: &context)
+            let argumentVariable = variable(resolve.identifier, in: &context)
             if argumentVariable.isLocal, let property = argumentVariable.local {
                 forInContext = findForInContext(property)
             }
