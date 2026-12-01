@@ -202,9 +202,20 @@ struct RegisterPool: ~Copyable {
         return RegisterID(kind: .constant, slot: constant, virtualRegister: virtualRegister)
     }
 
+    // The free locals at the end are dropped in one step: the scan reads the span down from its count, so the
+    // index is in bounds by the loop's test.
     mutating func reclaimFreeRegisters() {
-        while !locals.isEmpty, locals[locals.count - 1].refCount == 0 {
-            _ = locals.removeLast()
+        let freed: Int
+        do {
+            let entries = locals.span
+            var kept = entries.count
+            while kept > 0, entries[kept - 1].refCount == 0 {
+                kept -= 1
+            }
+            freed = entries.count - kept
+        }
+        if freed > 0 {
+            locals.removeLast(freed)
         }
     }
 
@@ -270,7 +281,8 @@ struct RegisterPool: ~Copyable {
             releaseNonLocalUse(register)
             return
         }
-        locals[Int(register.slot)].refCount -= 1
+        // A release follows its retain, so the count is at least 1 and cannot wrap.
+        locals[Int(register.slot)].refCount &-= 1
         assert(locals[Int(register.slot)].refCount >= 0)
     }
 
