@@ -169,10 +169,16 @@ static unsigned wholeInstructionLength(JSInstructionStreamWriter& writer, unsign
 }
 
 // Every instruction in the stream is whole: what the readers after the generator decode, patched bytes included.
+// The same check as wholeInstructionLength at each start, over one span taken once: each step decodes the instruction
+// at the front and drops it, so the walk reloads no buffer and makes no subspan from an offset.
 static void validateInstructionStream(JSInstructionStreamWriter& writer)
 {
-    for (unsigned offset = 0, end = writer.size(); offset < end;)
-        offset += wholeInstructionLength(writer, offset, end);
+    std::span<const uint8_t> rest = writer.m_instructions.span();
+    while (!rest.empty()) {
+        size_t length = bytecodeGeneratorInstructionLength(rest);
+        RELEASE_ASSERT(length);
+        rest = rest.subspan(length);
+    }
 }
 
 void BytecodeGeneratorContext::setHasCheckpoints() { state().codeBlock().setHasCheckpoints(); }
