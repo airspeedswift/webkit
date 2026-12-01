@@ -61,6 +61,9 @@ struct IdentifierKey: Hashable, GeneratorMapKey {
     let rawValue: UInt
 
     var hashBits: UInt64 { UInt64(rawValue) }
+
+    // The context's number for the name: every key came from the context's 32-bit one, so nothing is truncated.
+    var contextKey: UInt32 { UInt32(truncatingIfNeeded: rawValue) }
 }
 
 // A key of a GeneratorMap: its bits are hashed with one multiply, as WTF's IntHash and PtrHash do.
@@ -326,8 +329,8 @@ struct Variable {
         case specialVariable
     }
 
-    let ident: JSC.Identifier
-    // The identifier's key, so the code that compares or looks up a variable's name does not ask the context again.
+    // The name's key, minted by the context: the code that compares a variable's name or hands it to the context
+    // (a constant, a symbol table or TDZ lookup) passes the key, so a variable copies no Identifier.
     let key: IdentifierKey
     let offset: JSC.VarOffset
     let local: RegisterID?
@@ -336,8 +339,7 @@ struct Variable {
     private let tableConstantIndex: Int32
     private let isLexicallyScoped: Bool
 
-    init(_ ident: JSC.Identifier, key: IdentifierKey) {
-        self.ident = ident
+    init(key: IdentifierKey) {
         self.key = key
         offset = JSC.VarOffset()
         local = nil
@@ -350,7 +352,6 @@ struct Variable {
     }
 
     init(
-        _ ident: JSC.Identifier,
         key: IdentifierKey,
         offset: JSC.VarOffset,
         local: RegisterID?,
@@ -359,7 +360,6 @@ struct Variable {
         symbolTableConstantIndex: Int32,
         isLexicallyScoped: Bool
     ) {
-        self.ident = ident
         self.key = key
         self.offset = offset
         self.local = local

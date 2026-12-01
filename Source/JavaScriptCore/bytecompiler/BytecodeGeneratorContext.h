@@ -222,7 +222,7 @@ public:
     unsigned addValueProfile();
     unsigned addUnaryArithProfile();
     unsigned addBinaryArithProfile();
-    unsigned addIdentifier(const Identifier&);
+    unsigned addIdentifier(uint32_t identifierKey);
     void setNumParameters(unsigned);
     // The values the generator loads as constants (JSGenValue: JSValue does not import as a safe type).
     static JSGenValue encodedNumber(int32_t);
@@ -291,6 +291,7 @@ public:
     void symbolTableAdd(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
     void symbolTableSet(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
     SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, const Identifier&);
+    SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, uint32_t identifierKey);
     JSGenScopeType symbolTableScopeType(JSGenSymbolTable);
     ScopeOffset takeNextScopeOffset(JSGenSymbolTable);
     void symbolTableAddPrivateName(JSGenSymbolTable, const Identifier&, PrivateNameEntry);
@@ -306,7 +307,9 @@ public:
     // The scope code (D1): the parse's identifiers and the names, the parse's environments by index, the function
     // metadata, and what the scope code asks of a symbol table and the code block. An identifier key is a small
     // number this context hands out for each uniqued string, 1 for the first it sees (0 for a null identifier), for
-    // comparing and hashing only; it is never turned back into a string.
+    // comparing and hashing, and naming the string to the members that take a key (addIdentifier, symbolTableGet,
+    // tdzLinkChainContains): the context keeps the strings it numbered in key order, so a key is an index, never an
+    // address, and the Swift keeps a variable's key instead of a copy of its Identifier.
     // parseIdentifierKey(i) is identifierKey(parseIdentifier(i)) without the Identifier copy: the generator asks it
     // once per parse identifier and keeps the number in a table indexed by the identifier's handle.
     Identifier parseIdentifier(JSParseIdentifier);
@@ -340,7 +343,7 @@ public:
     SuperBinding functionMetadataSuperBinding(uint32_t functionMetadata);
     static uint32_t propertyNameEnumeratorInitMode();
     void markIsNestedLexicalScope(JSGenSymbolTable);
-    bool tdzLinkChainContains(JSGenTDZLink, const Identifier&);
+    bool tdzLinkChainContains(JSGenTDZLink, uint32_t identifierKey);
     void setScopeRegister(VirtualRegister);
     bool environmentCaptures(uint32_t environment, const Identifier&);
     bool trySetArgumentsLength(JSGenSymbolTable, unsigned length);
@@ -415,7 +418,8 @@ protected:
     BytecodeGeneratorContext() = default;
 
 private:
-    uint32_t identifierKey(StringImpl*);
+    uint32_t identifierKey(UniquedStringImpl*);
+    UniquedStringImpl* identifierForKey(uint32_t);
 
 public:
     // The state, for the inline members and free functions; its class is defined in the .cpp, out of Swift's sight.
@@ -444,6 +448,7 @@ struct BytecodeGeneratorContextBuffers {
     Vector<UnlinkedFunctionExecutable*> functions;
     Vector<Identifier> snapshotNames;
     HashMap<RefPtr<StringImpl>, uint32_t, PtrHash<RefPtr<StringImpl>>> identifierKeys;
+    Vector<RefPtr<UniquedStringImpl>> identifierNames;
     Vector<uint16_t> snapshotBits;
 };
 
@@ -496,6 +501,8 @@ private:
     Vector<Identifier> m_snapshotNames;
     // Keyed by address: a private name and an identifier can have the same characters.
     HashMap<RefPtr<StringImpl>, uint32_t, PtrHash<RefPtr<StringImpl>>> m_identifierKeys;
+    // The string of key k at k - 1.
+    Vector<RefPtr<UniquedStringImpl>> m_identifierNames;
     Vector<uint16_t> m_snapshotBits;
     TemplateObjectDescriptor::StringVector m_templateRawStrings;
     TemplateObjectDescriptor::OptionalStringVector m_templateCookedStrings;

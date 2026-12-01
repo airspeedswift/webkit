@@ -162,7 +162,6 @@ extension BytecodeGenerator {
         let propertyKey = key(of: property, in: &context)
         if propertyKey == key(.thisPrivateName, in: &context) && thisResolutionType == .local {
             return Variable(
-                property,
                 key: propertyKey,
                 offset: JSC.VarOffset(thisRegister.virtualRegister),
                 local: thisRegister,
@@ -200,10 +199,10 @@ extension BytecodeGenerator {
             index -= 1
             let stackEntry = scratch.value.lexicalScopeStack[index]
             if stackEntry.isWithScope {
-                return Variable(property, key: propertyKey)
+                return Variable(key: propertyKey)
             }
             let symbolTable = stackEntry.symbolTable
-            let symbolTableEntry = context.symbolTableGet(symbolTable, property)
+            let symbolTableEntry = context.symbolTableGet(symbolTable, propertyKey.contextKey)
             if symbolTableEntry.isNull() {
                 continue
             }
@@ -213,12 +212,11 @@ extension BytecodeGenerator {
                 if usesSloppyEval {
                     // We don't know if an eval has introduced a "var" named the same thing as the function name scope variable name.
                     // We resort to dynamic lookup to answer this question.
-                    return Variable(property, key: propertyKey)
+                    return Variable(key: propertyKey)
                 }
                 resultIsCallee = true
             }
             var result = variableForLocalEntry(
-                property,
                 key: propertyKey,
                 symbolTableEntry,
                 symbolTableConstantIndex: stackEntry.symbolTableConstantIndex,
@@ -230,7 +228,7 @@ extension BytecodeGenerator {
             return result
         }
 
-        return Variable(property, key: propertyKey)
+        return Variable(key: propertyKey)
     }
 
     // Creates the variable, or asserts that the already-created variable is sufficiently compatible.
@@ -284,7 +282,7 @@ extension BytecodeGenerator {
             return level != .notNeeded
         }
 
-        return context.tdzLinkChainContains(cachedParentTDZ, variable.ident)
+        return context.tdzLinkChainContains(cachedParentTDZ, variable.key.contextKey)
     }
 
     mutating func emitTDZCheckIfNecessary(
@@ -367,7 +365,6 @@ extension BytecodeGenerator {
             emitPutToScope(
                 varScope.scope,
                 variableForLocalEntry(
-                    functionName,
                     key: key(of: functionName, in: &context),
                     entry,
                     symbolTableConstantIndex: varScope.symbolTableConstantIndex,
@@ -571,7 +568,6 @@ extension BytecodeGenerator {
                 transitionValue,
                 scope: loopScope,
                 variableForLocalEntry(
-                    identifier,
                     key: key(of: identifier, in: &context),
                     entry,
                     symbolTableConstantIndex: loopSymbolTableIndex,
@@ -606,7 +602,6 @@ extension BytecodeGenerator {
             emitPutToScope(
                 loopScope,
                 variableForLocalEntry(
-                    identifier,
                     key: key(of: identifier, in: &context),
                     entry,
                     symbolTableConstantIndex: loopSymbolTableIndex,
@@ -880,7 +875,6 @@ extension BytecodeGenerator {
             emitPutToScope(
                 scope,
                 variableForLocalEntry(
-                    name,
                     key: key(of: name, in: &context),
                     entry,
                     symbolTableConstantIndex: symbolTableIndex,
@@ -1132,7 +1126,6 @@ extension BytecodeGenerator {
         let shouldTreatAsLexicalVariable = ecmaMode.isStrict()
         let last = scratch.value.lexicalScopeStack[scratch.value.lexicalScopeStack.count - 1]
         let functionVar = variableForLocalEntry(
-            property,
             key: key(of: property, in: &context),
             context.symbolTableGet(last.symbolTable, property),
             symbolTableConstantIndex: last.symbolTableConstantIndex,
@@ -1157,7 +1150,6 @@ extension BytecodeGenerator {
     }
 
     private func variableForLocalEntry(
-        _ property: JSC.Identifier,
         key: IdentifierKey,
         _ entry: JSC.SymbolTableEntry.Fast,
         symbolTableConstantIndex: Int32,
@@ -1168,7 +1160,6 @@ extension BytecodeGenerator {
         let local: RegisterID? = offset.isStack() ? register(for: offset.stackOffset()) : nil
 
         return Variable(
-            property,
             key: key,
             offset: offset,
             local: local,

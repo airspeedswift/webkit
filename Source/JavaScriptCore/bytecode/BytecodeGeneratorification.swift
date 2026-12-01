@@ -89,7 +89,7 @@ extension BytecodeGenerator {
                 return storage
             }
             let identifier = context.identifierFromIndex(index)
-            let identifierIndex = context.addIdentifier(identifier)
+            let identifierIndex = context.addIdentifier(context.identifierKey(identifier))
             let scopeOffset = context.takeNextScopeOffset(generatorFrameSymbolTable)
             context.symbolTableAdd(generatorFrameSymbolTable, identifier, JSC.SymbolTableEntry(JSC.VarOffset(scopeOffset), 0))
             let storage = Storage(identifierIndex: identifierIndex, scopeOffset: scopeOffset.offset())
