@@ -762,6 +762,8 @@ final class VideoMediaSampleRendererCore: @unchecked Sendable, WebAVSampleBuffer
 
         pendingSamplesCountValue.wrappingAdd(1, ordering: .sequentiallyConsistent)
         let sampleFlushId = flushId
+        // CMSampleBuffer is not Sendable; DecodedSample is how the sample crosses to the queue.
+        let enqueuedSample = DecodedSample(sampleBuffer: sampleBuffer, presentationTime: RendererTime(time: info.presentationTime))
         queue.async { [weak self] in
             guard let self else {
                 return
@@ -772,7 +774,7 @@ final class VideoMediaSampleRendererCore: @unchecked Sendable, WebAVSampleBuffer
                 return
             }
             self.increment(self.totalVideoFramesValue)
-            let displayableSampleBuffer = self.sampleBufferWithCoreVideoPixelFormat(sampleBuffer)
+            let displayableSampleBuffer = self.sampleBufferWithCoreVideoPixelFormat(enqueuedSample.sampleBuffer)
             let decodedSample = DecodedSample(sampleBuffer: displayableSampleBuffer, presentationTime: RendererTime(time: info.presentationTime))
             let compressedSample = CompressedSample(sampleBuffer: displayableSampleBuffer, info: info, minimumUpcomingTime: nil, flushId: sampleFlushId, decompressionSessionBlocked: true)
             if self.hasDecompressionSession.withLock({ $0 }) && (!self.compressedSampleQueue.isEmpty || self.isDecodingSample) {

@@ -55,6 +55,7 @@ import Synchronization
 #endif
 public import WebGPU_Private.WebGPUCpp
 import simd
+import wtf
 
 // The writes of a GPUByteOwner's bytes may read at least this many of them in place, rather than copy them.
 private let largeBufferSize: UInt64 = 32 * 1024 * 1024
@@ -3047,7 +3048,6 @@ public final class QueueImpl: GPUObjectReference {
             return
         }
         setEncoderForBuffer(commandBuffer, renderCommandEncoder)
-import wtf
 
         let arguments = CopyExternalImageArguments(
             sourceOriginX: min(source.origin.x, sourceWidth &- 1),

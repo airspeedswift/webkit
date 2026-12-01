@@ -642,8 +642,8 @@ private struct Matcher<Unit: FixedWidthInteger & UnsignedInteger>: ~Copyable, ~E
         let base = context &- 40
         words[base &+ ParenthesesContext.next] = 0
         words[base &+ ParenthesesContext.numNestedSubpatterns] = UInt(numNestedSubpatterns)
-        var backup = words.extracting((base &+ ParenthesesContext.backup)..<(base &+ ParenthesesContext.backup &+ numNestedSubpatterns))
-        var entries = output.extracting(first..<(first + 2 * numNestedSubpatterns))
+        var backup = words._mutatingExtracting((base &+ ParenthesesContext.backup)..<(base &+ ParenthesesContext.backup &+ numNestedSubpatterns))
+        var entries = output._mutatingExtracting(first..<(first + 2 * numNestedSubpatterns))
         for i in 0..<numNestedSubpatterns {
             backup[i] = UInt(entries[2 &* i]) | UInt(entries[2 &* i &+ 1]) &<< 32
             entries[2 &* i] = yarrOffsetNoMatch
@@ -712,7 +712,7 @@ private struct Matcher<Unit: FixedWidthInteger & UnsignedInteger>: ~Copyable, ~E
             let words = heapWords.span
             let count = Int(words[base &+ ParenthesesContext.numNestedSubpatterns])
             let backup = words.extracting((base &+ ParenthesesContext.backup)..<(base &+ ParenthesesContext.backup &+ count))
-            var entries = output.extracting(first..<(first &+ 2 &* count))
+            var entries = output._mutatingExtracting(first..<(first &+ 2 &* count))
             for i in 0..<count {
                 let saved = backup[i]
                 entries[2 &* i] = UInt32(truncatingIfNeeded: saved)
@@ -2150,11 +2150,11 @@ private struct Matcher<Unit: FixedWidthInteger & UnsignedInteger>: ~Copyable, ~E
         }
 
         let numSubpatterns = Int(code[ByteCode.numSubpatterns])
-        var starts = output.extracting(0..<(2 &* numSubpatterns &+ 1))
+        var starts = output._mutatingExtracting(0..<(2 &* numSubpatterns &+ 1))
         for i in stride(from: 0, to: starts.count, by: 2) {
             starts[i] = yarrOffsetNoMatch
         }
-        var named = output.extracting(Int(offsetVectorBaseForNamedCaptures)..<Int(code[ByteCode.offsetsSize]))
+        var named = output._mutatingExtracting(Int(offsetVectorBaseForNamedCaptures)..<Int(code[ByteCode.offsetsSize]))
         for i in named.indices {
             named[i] = 0
         }

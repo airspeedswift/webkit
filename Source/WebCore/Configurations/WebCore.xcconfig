@@ -245,6 +245,12 @@ WK_AUDIT_SPI_ALLOWLISTS_YES = $(WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH)/AllowedS
 // Without it, a call to a generic function in another Swift file is never specialized.
 SWIFT_COMPILATION_MODE = wholemodule;
 
+// WTF's Swift module (BUILT_PRODUCTS_DIR/swift/wtf.swiftmodule) declares the CxxCompletionHandler protocol that every
+// WTF::CompletionHandler conforms to (SWIFT_CONFORMS_TO_PROTOCOL(wtf.CxxCompletionHandler)). WebCore's Swift imports
+// CompletionHandler specializations through C++ headers, so it has to find that module, as JavaScriptCore, WebGPU and
+// WebKit do; without it, "protocol 'CxxCompletionHandler' ... is not found in module 'wtf'".
+SWIFT_INCLUDE_PATHS = $(inherited) $(BUILT_PRODUCTS_DIR)/swift;
+
 SWIFT_INSTALL_OBJC_HEADER = NO;
 // FIXME: Set `BUILD_LIBRARY_FOR_DISTRIBUTION` to `NO` when possible.
 BUILD_LIBRARY_FOR_DISTRIBUTION = YES;

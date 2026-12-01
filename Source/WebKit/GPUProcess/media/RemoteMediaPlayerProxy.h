@@ -221,7 +221,6 @@ private:
     void currentTimeChanged(MediaTime);
 
 #if PLATFORM(COCOA)
-    WebCore::FloatSize mediaPlayerVideoLayerSize() const final;
     void colorSpace(ColorSpaceCompletionHandler* WTF_NONNULL);
 #endif
     void videoFrameForCurrentTimeIfChanged(RemoteVideoFrameReference, CompletionHandler<void(std::optional<RemoteVideoFrameProxy::Properties>&&, bool)>&&);
