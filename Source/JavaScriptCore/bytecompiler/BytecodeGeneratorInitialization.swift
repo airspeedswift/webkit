@@ -41,6 +41,7 @@ extension BytecodeGenerator {
         allocateScope(in: &context)
 
         for function in arena.value.functionStack(scopeNode.functionStack) {
+            scratch.value.usedTables.insert(.functionsToInitialize)
             scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
         }
 
@@ -355,6 +356,7 @@ extension BytecodeGenerator {
             // register is reclaimed and a temporary (a field's value) overwrites the loaded private name.
             let privateNameRegister = newBlockScopeVariable(in: &context)
             scratch.value.registers.retainUse(privateNameRegister)
+            scratch.value.usedTables.insert(.privateNameRegisters)
             scratch.value.privateNameRegisters.append(privateNameRegister)
         }
     }
@@ -635,6 +637,7 @@ extension BytecodeGenerator {
         for function in arena.value.functionStack(scopeNode.functionStack) {
             let ident = context.functionMetadataName(function.index)
             createVariable(ident, varKind(ident, &context), functionSymbolTable, in: &context)
+            scratch.value.usedTables.insert(.functionsToInitialize)
             scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
         }
         for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
@@ -893,6 +896,7 @@ extension BytecodeGenerator {
         for function in arena.value.functionStack(scopeNode.functionStack) {
             let executable = makeFunction(function, in: &context)
             _ = context.addFunctionDecl(executable)
+            scratch.value.usedTables.insert(.functionsToInitialize)
             scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
         }
 
@@ -1066,6 +1070,7 @@ extension BytecodeGenerator {
         pushTDZVariables(environmentEntries(lexicalVariables, in: &context), .optimize, .underTDZ, in: &context)
         let isWithScope = false
 
+        scratch.value.usedTables.insert(.lexicalScopeStack)
         scratch.value.lexicalScopeStack.append(
             LexicalScopeStackEntry(
                 symbolTable: moduleEnvironmentSymbolTable,
@@ -1130,6 +1135,7 @@ extension BytecodeGenerator {
                 _ = context.addFunctionDecl(executable)
             } else {
                 // Stack allocated functions can be allocated when executing the module's body.
+                scratch.value.usedTables.insert(.functionsToInitialize)
                 scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .normalFunctionVariable))
             }
         }

@@ -43,6 +43,7 @@ extension BytecodeGenerator {
         )
         emitLoad(completionTypeRegister, .normal, in: &context)
         moveEmptyValue(completionValueRegister, in: &context)
+        scratch.value.usedTables.insert(.finallyContexts)
         scratch.value.finallyContexts.append(finallyContext)
         return FinallyContextID(index: scratch.value.finallyContexts.count - 1)
     }
@@ -59,6 +60,7 @@ extension BytecodeGenerator {
     }
 
     mutating func pushFinallyControlFlowScope(_ finallyContext: FinallyContextID) {
+        scratch.value.usedTables.insert(.controlFlowScopeStack)
         scratch.value.controlFlowScopeStack.append(.finally(lexicalScopeIndex: currentLexicalScopeIndex, finallyContext))
 
         finallyDepth += 1
@@ -332,10 +334,12 @@ extension BytecodeGenerator {
     // Start a try block. 'start' must have been emitted.
     mutating func pushTry(start: Label, handlerLabel: Label, _ handlerType: JSC.HandlerType) -> TryDataID {
         sink.labels.retainUse(handlerLabel)
+        scratch.value.usedTables.insert(.tryData)
         scratch.value.tryData.append(TryData(target: handlerLabel, handlerType: handlerType))
         let result = TryDataID(index: scratch.value.tryData.count - 1)
 
         sink.labels.retainUse(start)
+        scratch.value.usedTables.insert(.tryContextStack)
         scratch.value.tryContextStack.append(TryContext(start: start, tryData: result))
 
         return result
@@ -350,6 +354,7 @@ extension BytecodeGenerator {
 
         // The range takes over the context's reference to its start.
         sink.labels.retainUse(end)
+        scratch.value.usedTables.insert(.tryRanges)
         scratch.value.tryRanges.append(TryRange(start: tryContext.start, end: end, tryData: tryContext.tryData))
     }
 
@@ -389,6 +394,7 @@ extension BytecodeGenerator {
         completionTypeRegister: RegisterID?,
         _ tryData: TryDataID
     ) {
+        scratch.value.usedTables.insert(.exceptionHandlersToEmit)
         scratch.value.exceptionHandlersToEmit.append(
             CatchEntry(
                 tryData: tryData,
@@ -441,6 +447,7 @@ extension BytecodeGenerator {
 
     private mutating func identifier(of message: StaticErrorMessage, in context: inout GeneratorContext) -> JSC.Identifier {
         if scratch.value.staticErrorMessageIdentifiers.isEmpty {
+            scratch.value.usedTables.insert(.staticErrorMessageIdentifiers)
             scratch.value.staticErrorMessageIdentifiers = Array(repeating: nil, count: StaticErrorMessage.allCases.count)
         }
         if let identifier = scratch.value.staticErrorMessageIdentifiers[message.rawValue] {
@@ -606,6 +613,7 @@ extension BytecodeGenerator {
         // Pre-allocate slots and initialize method registers to undefined BEFORE the try block.
         // This ensures that if an initializer throws, the method register has a known value (undefined)
         // so the finally block can safely check it.
+        scratch.value.usedTables.insert(.usingScopeStack)
         scratch.value.usingScopeStack.append(UsingScope(hasAwaitUsing: hasAwaitUsing))
         let scopeIndex = scratch.value.usingScopeStack.count - 1
         for _ in 0..<usingCount {
@@ -1256,11 +1264,13 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     mutating func pushOptionalChainTarget() {
+        scratch.value.usedTables.insert(.optionalChainTargetStack)
         scratch.value.optionalChainTargetStack.append(newLabel())
     }
 
     mutating func pushOptionalChainTarget(_ target: Label) {
         sink.labels.retainUse(target)
+        scratch.value.usedTables.insert(.optionalChainTargetStack)
         scratch.value.optionalChainTargetStack.append(target)
     }
 
@@ -1312,6 +1322,7 @@ extension BytecodeGenerator {
             preconditionFailure("a switch has a type")
         }
 
+        scratch.value.usedTables.insert(.switchContextStack)
         scratch.value.switchContextStack.append(SwitchInfo(bytecodeOffset: UInt32(sink.lastInstruction.offset), switchType: switchType))
     }
 
@@ -1464,6 +1475,7 @@ extension BytecodeGenerator {
         for register in [local, propertyName, propertyOffset, enumerator, mode] {
             scratch.value.registers.retainUse(register)
         }
+        scratch.value.usedTables.insert(.forInContextStack)
         scratch.value.forInContextStack.append(
             ForInContext(
                 local: local,
@@ -1844,6 +1856,7 @@ extension BytecodeGenerator {
             let tryContext = scratch.value.tryContextStack[index]
             // The range takes over the context's reference to its start.
             sink.labels.retainUse(savePoint)
+            scratch.value.usedTables.insert(.tryRanges)
             scratch.value.tryRanges.append(TryRange(start: tryContext.start, end: savePoint, tryData: tryContext.tryData))
             // Try range will be restared at the merge point.
             sink.labels.retainUse(mergePoint)
@@ -1854,6 +1867,7 @@ extension BytecodeGenerator {
         OpYield.emit(into: &sink, context: &context, yieldPoint: yieldPointIndex, argument: argument.virtualRegister)
 
         // Restore the try contexts, which start offset is updated to the merge point.
+        scratch.value.usedTables.insert(.tryContextStack)
         scratch.value.tryContextStack = savedTryContextStack
         emitLabel(mergePoint, in: &context)
 
