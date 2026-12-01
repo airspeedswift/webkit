@@ -1,9 +1,9 @@
---- a/AVIFDecoder.swift	2026-11-24 16:11:07
-+++ b/AVIFDecoder.swift	2026-11-24 16:11:07
-@@ -67,10 +67,10 @@
+--- a/AVIFDecoder.swift
++++ b/AVIFDecoder.swift
+@@ -73,10 +73,10 @@
+             unsafe decoder = fresh
          }
-         unsafe avifDecoderDestroy(decoder)
-         unsafe decoder = fresh
+         isFresh = false
 -        self.data = data
 +        self.data = []
          hasImage = false

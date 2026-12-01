@@ -39,7 +39,8 @@ the claim first.
   an owner stores and never mutates has one element address for as long as the owner lives: the owner's reference
   keeps the storage alive, and any other holder's mutation copies it first, since the storage is not uniquely
   referenced. So a pointer from `withUnsafeBufferPointer` on it stays valid after the closure, until the owner is
-  destroyed or replaces the array (only `AVIFDecoder.parse`, after destroying the handle).
+  destroyed or replaces the array (only `AVIFDecoder.parse`, after destroying any handle that was given the old
+  array).
 - **A2. The row closure.** `withoutActuallyEscaping` traps if the closure is still referenced when its body
   returns; `RowSink.row` is cleared by `defer` before then, so the closure is never called after `processInput`.
 - **A3. The callback's context.** `RowSink` is a class instance the `JXLDecoder` holds in a `let` for its whole
@@ -75,12 +76,17 @@ the claim first.
 - **W6.** `WebPDemuxPartial`'s state out-parameter is one of `WebPDemuxState`'s four values (demux.h). The layer
   does not rely on it: `WebPDemuxer.State.init` maps every value but the three it names, one the enum does not name
   included, to `parseError`, the state the C++'s only test (`!= WEBP_DEMUX_DONE`) treats as "not complete".
+- **W7.** `WebPDemuxGetFrame` reports the frame's width and height, which size the decoder's buffer and stride (W3).
+  The layer does not rely on them being non-negative: `WebPIncrementalDecoder.init` checks both at entry and gives nil
+  for a negative one (a negative width and height would make a positive size with a negative stride, which libwebp
+  writes backwards from). Zero is accepted: the demuxer reports a partial frame as 0x0 until its header arrives.
 
 ## libavif
 
 - **V1.** `avifDecoderSetIOMemory` keeps the pointer and reads through it (and keeps pointers into it, as a
   persistent memory IO) until the IO is replaced or the decoder destroyed. The layer never replaces the IO on a
-  live handle: `parse` destroys the handle, makes a new one, and then replaces the held array.
+  live handle: the first `parse` uses the handle `init` made (which has no IO and takes the first
+  bytes), and every later `parse` destroys the old handle before it replaces the held array.
 - **V2.** `avifImageYUVToRGB` writes `rowBytes` bytes a row for the image's `height` rows at `pixels`, and no more.
   The layer sets `rowBytes = width * 4` from the image's own width and checks `rowBytes * height` against the span,
   whose elements are `UInt8` or `UInt32` (O4).

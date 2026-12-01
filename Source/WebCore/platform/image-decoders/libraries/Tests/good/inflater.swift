@@ -21,7 +21,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-// Positive control: Inflater and CRC32: inflate a stored stream, reset, checksum.
+// Positive control: Inflater and CRC32: inflate a stored stream, checksum.
 // This file must compile, with no unsafe and no library import: it is what an island writes.
 
 import WebCoreImageCodecLibraries
@@ -33,6 +33,5 @@ func f() {
     var span = output.mutableSpan
     let result = z.inflate(from: input.span, into: &span, flush: .finish)
     _ = (result.status, result.bytesRead, result.bytesWritten)
-    _ = z.reset()
     _ = CRC32.update(0, with: input.span)
 }

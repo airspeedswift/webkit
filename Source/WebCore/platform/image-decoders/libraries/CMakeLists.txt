@@ -18,6 +18,10 @@ endif ()
 
 add_library(WebCoreImageCodecLibraries STATIC ${_image_codec_library_sources})
 set_target_properties(WebCoreImageCodecLibraries PROPERTIES Swift_MODULE_NAME WebCoreImageCodecLibraries)
+# The Swift objects that import the module auto-link it by name (-lWebCoreImageCodecLibraries, which
+# WEBKIT_LINK_SWIFT_RUNTIME extracts off the Apple ports), so every image that links them searches the archive's
+# directory.
+target_link_directories(WebCoreImageCodecLibraries INTERFACE "$<TARGET_LINKER_FILE_DIR:WebCoreImageCodecLibraries>")
 foreach (_library IN ITEMS ZLIB::ZLIB WebP::demux AVIF::AVIF JPEGXL::jxl LCMS2::LCMS2)
     if (TARGET ${_library})
         target_link_libraries(WebCoreImageCodecLibraries PRIVATE ${_library})
