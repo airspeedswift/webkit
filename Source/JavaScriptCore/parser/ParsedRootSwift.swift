@@ -99,11 +99,7 @@ private struct ParsedRootCellState: ~Copyable, Sendable {
         // Unwrapped in place, so that the arena is read where it lies rather than moved out of the cell and back.
         // swift-format-ignore: NeverForceUnwrap
         let result = body(&arena!, scope, &generatorScratch)
-        if generatorScratch.retainedBytes <= ParsedRootSwift.maximumSpareGeneratorScratchBytes {
-            generatorScratch.removeAll()
-        } else {
-            generatorScratch = GeneratorScratch()
-        }
+        generatorScratch.removeAll(keepingAtMost: ParsedRootSwift.maximumSpareGeneratorScratchBytes)
         return result
     }
 
