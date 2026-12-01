@@ -123,6 +123,7 @@ BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm, ParsedRootS
         m_functions = WTF::move(m_buffers->functions);
         m_snapshotNames = WTF::move(m_buffers->snapshotNames);
         m_identifierKeys = WTF::move(m_buffers->identifierKeys);
+        m_identifierNames = WTF::move(m_buffers->identifierNames);
         m_snapshotBits = WTF::move(m_buffers->snapshotBits);
     }
     m_symbolTables.append(nullptr);
@@ -146,6 +147,7 @@ BytecodeGeneratorContextState::~BytecodeGeneratorContextState()
     m_functions.shrink(0);
     m_snapshotNames.shrink(0);
     m_identifierKeys.removeIf([](auto&) { return true; });
+    m_identifierNames.shrink(0);
     m_snapshotBits.shrink(0);
     buffers->symbolTables = WTF::move(m_symbolTables);
     buffers->tdzLinks = WTF::move(m_tdzLinks);
@@ -153,6 +155,7 @@ BytecodeGeneratorContextState::~BytecodeGeneratorContextState()
     buffers->functions = WTF::move(m_functions);
     buffers->snapshotNames = WTF::move(m_snapshotNames);
     buffers->identifierKeys = WTF::move(m_identifierKeys);
+    buffers->identifierNames = WTF::move(m_identifierNames);
     buffers->snapshotBits = WTF::move(m_snapshotBits);
     m_vm.bytecodeGeneratorContextBuffers = WTF::move(buffers);
 }
@@ -220,11 +223,13 @@ unsigned BytecodeGeneratorContext::addBinaryArithProfile()
     return state().codeBlock().addBinaryArithProfile();
 }
 
-unsigned BytecodeGeneratorContext::addIdentifier(const Identifier& identifier)
+unsigned BytecodeGeneratorContext::addIdentifier(uint32_t identifierKey)
 {
-    auto& codeBlock = state().codeBlock();
+    auto& s = state();
+    auto& codeBlock = s.codeBlock();
     unsigned index = codeBlock.numberOfIdentifiers();
-    codeBlock.addIdentifier(identifier);
+    auto* impl = identifierForKey(identifierKey);
+    codeBlock.addIdentifier(impl ? Identifier::fromUid(s.vm(), impl) : Identifier());
     return index;
 }
 
@@ -541,6 +546,7 @@ void BytecodeGeneratorContext::setUsesSloppyEval(JSGenSymbolTable table, bool va
 void BytecodeGeneratorContext::symbolTableAdd(JSGenSymbolTable table, const Identifier& name, SymbolTableEntry entry) { state().symbolTable(table).add(NoLockingNecessary, name.impl(), WTF::move(entry)); }
 void BytecodeGeneratorContext::symbolTableSet(JSGenSymbolTable table, const Identifier& name, SymbolTableEntry entry) { state().symbolTable(table).set(NoLockingNecessary, name.impl(), WTF::move(entry)); }
 SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, const Identifier& name) { return state().symbolTable(table).get(NoLockingNecessary, name.impl()); }
+SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, uint32_t identifierKey) { return state().symbolTable(table).get(NoLockingNecessary, identifierForKey(identifierKey)); }
 JSGenScopeType BytecodeGeneratorContext::symbolTableScopeType(JSGenSymbolTable table) { return static_cast<JSGenScopeType>(state().symbolTable(table).scopeType()); }
 ScopeOffset BytecodeGeneratorContext::takeNextScopeOffset(JSGenSymbolTable table) { return state().symbolTable(table).takeNextScopeOffset(NoLockingNecessary); }
 void BytecodeGeneratorContext::symbolTableAddPrivateName(JSGenSymbolTable table, const Identifier& name, PrivateNameEntry entry) { state().symbolTable(table).addPrivateName(name.impl(), entry); }
@@ -597,27 +603,38 @@ uint16_t BytecodeGeneratorContext::snapshotBits(unsigned index) { return state()
 // one's address, and a number names one string. The Swift keeps the numbers (never the address) no longer than the
 // generator, which lives inside the context. The lookup comes first, on the raw pointer, so a string already numbered
 // (the common case) costs no reference count change; only a new one is referenced, by the add.
-uint32_t BytecodeGeneratorContext::identifierKey(StringImpl* impl)
+uint32_t BytecodeGeneratorContext::identifierKey(UniquedStringImpl* impl)
 {
     if (!impl)
         return 0;
-    auto& keys = state().m_identifierKeys;
+    auto& s = state();
+    auto& keys = s.m_identifierKeys;
     if (auto iterator = keys.find(impl); iterator != keys.end())
         return iterator->value;
-    uint32_t key = keys.size() + 1;
+    s.m_identifierNames.append(impl);
+    uint32_t key = s.m_identifierNames.size();
     keys.add(impl, key);
+    ASSERT(keys.size() == key);
     return key;
+}
+
+// A key this context handed out names the string at its index; the vector's own bounds check stays.
+UniquedStringImpl* BytecodeGeneratorContext::identifierForKey(uint32_t identifierKey)
+{
+    if (!identifierKey)
+        return nullptr;
+    return state().m_identifierNames[identifierKey - 1].get();
 }
 
 uint32_t BytecodeGeneratorContext::identifierKey(const Identifier& identifier)
 {
-    return identifierKey(static_cast<StringImpl*>(identifier.impl()));
+    return identifierKey(identifier.impl());
 }
 
 uint32_t BytecodeGeneratorContext::parseIdentifierKey(JSParseIdentifier identifier)
 {
     auto* result = state().m_root.identifierOrNull(identifier.index);
-    return identifierKey(result ? static_cast<StringImpl*>(result->impl()) : nullptr);
+    return identifierKey(result ? result->impl() : nullptr);
 }
 
 Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier)
@@ -795,10 +812,11 @@ uint32_t BytecodeGeneratorContext::propertyNameEnumeratorInitMode() { return JSP
 
 void BytecodeGeneratorContext::markIsNestedLexicalScope(JSGenSymbolTable table) { state().symbolTable(table).markIsNestedLexicalScope(); }
 
-bool BytecodeGeneratorContext::tdzLinkChainContains(JSGenTDZLink link, const Identifier& identifier)
+bool BytecodeGeneratorContext::tdzLinkChainContains(JSGenTDZLink link, uint32_t identifierKey)
 {
+    auto* impl = identifierForKey(identifierKey);
     for (auto* environment = state().tdzLink(link); environment; environment = environment->parent()) {
-        if (environment->contains(identifier.impl()))
+        if (environment->contains(impl))
             return true;
     }
     return false;

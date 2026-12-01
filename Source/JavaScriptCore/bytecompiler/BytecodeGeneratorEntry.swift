@@ -217,7 +217,7 @@ extension BytecodeGenerator {
                     let resolvedScope =
                         shouldHoistInEval
                         ? emitResolveScopeForHoistingFuncDeclInEval(nil, identifier, in: &context)
-                        : emitResolveScope(nil, Variable(identifier, key: key(of: identifier, in: &context)), in: &context)
+                        : emitResolveScope(nil, Variable(key: key(of: identifier, in: &context)), in: &context)
                     guard let topLevelObjectScope = resolvedScope else {
                         preconditionFailure("a top level function resolves to the global scope")
                     }
@@ -242,7 +242,7 @@ extension BytecodeGenerator {
                 } else {
                     _ = emitPutToScope(
                         scope,
-                        Variable(identifier, key: key(of: identifier, in: &context)),
+                        Variable(key: key(of: identifier, in: &context)),
                         value: temp,
                         JSC.ThrowIfNotFound,
                         .NotInitialization,

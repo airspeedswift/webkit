@@ -77,7 +77,7 @@ extension BytecodeGenerator {
                 // scope and the resolved scope.
                 precondition(!entry.isWithScope)
 
-                if context.symbolTableGet(entry.symbolTable, variable.ident).isNull() {
+                if context.symbolTableGet(entry.symbolTable, variable.key.contextKey).isNull() {
                     continue
                 }
 
@@ -95,7 +95,7 @@ extension BytecodeGenerator {
             let dst = tempDestination(dst, in: &context)
             let killed = kill(dst, in: &context)
             let scope = unwrap(scopeRegister)
-            let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
+            let variableIndex = addConstant(key: variable.key, in: &context)
             let type = resolveType(in: &context)
             OpResolveScope.emit(
                 into: &sink,
@@ -142,7 +142,7 @@ extension BytecodeGenerator {
         case .Scope, .Invalid:
             let killed = kill(dst, in: &context)
             let scope = unwrap(scope)
-            let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
+            let variableIndex = addConstant(key: variable.key, in: &context)
             let isScope = variable.offset.isScope()
             let type = isScope ? JSC.ResolvedClosureVar : resolveType(in: &context)
             let getPutInfo = JSC.GetPutInfo(resolveMode, type, JSC.InitializationMode.NotInitialization, ecmaMode)
@@ -207,7 +207,7 @@ extension BytecodeGenerator {
                 symbolTableOrScopeDepth = .scopeDepth(localScopeDepth)
             }
             let scope = unwrap(scope)
-            let variableIndex = addConstant(variable.ident, key: variable.key, in: &context)
+            let variableIndex = addConstant(key: variable.key, in: &context)
             OpPutToScope.emit(
                 into: &sink,
                 context: &context,

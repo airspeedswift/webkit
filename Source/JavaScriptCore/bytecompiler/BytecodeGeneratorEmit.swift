@@ -109,11 +109,11 @@ extension BytecodeGenerator {
     }
 
     mutating func addConstant(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> UInt32 {
-        addConstant(identifier, key: key(of: identifier, in: &context), in: &context)
+        addConstant(key: key(of: identifier, in: &context), in: &context)
     }
 
-    // The same, for an identifier whose key the caller has (a variable's).
-    mutating func addConstant(_ identifier: JSC.Identifier, key: IdentifierKey, in context: inout GeneratorContext) -> UInt32 {
+    // The same, for a name whose key the caller has (a variable's).
+    mutating func addConstant(key: IdentifierKey, in context: inout GeneratorContext) -> UInt32 {
         if let lastIdentifierConstant, lastIdentifierConstant.key == key {
             return lastIdentifierConstant.index
         }
@@ -121,7 +121,7 @@ extension BytecodeGenerator {
         if let existing = scratch.value.identifierMap[key] {
             index = existing
         } else {
-            index = context.addIdentifier(identifier)
+            index = context.addIdentifier(key.contextKey)
             scratch.value.identifierMap.set(index, for: key)
         }
         lastIdentifierConstant = (key: key, index: index)
@@ -1103,7 +1103,7 @@ extension BytecodeGenerator {
             symbolTableOrScopeDepth = .scopeDepth(localScopeDepth)
         }
 
-        let identifier = addConstant(variable.ident, key: variable.key, in: &context)
+        let identifier = addConstant(key: variable.key, in: &context)
         let type = resolveType(in: &context)
         OpProfileType.emit(
             into: &sink,
