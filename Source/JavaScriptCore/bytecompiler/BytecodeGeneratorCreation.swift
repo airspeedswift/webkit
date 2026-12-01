@@ -42,10 +42,15 @@ extension BytecodeGenerator {
         recommendedIndexingType: JSC.IndexingType,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        var argv: [RegisterID] = []
+        // op_new_array requires the initial values to be a sequential range of registers, so the range is its first
+        // register and its count, and a literal makes no array of them.
+        var first: RegisterID?
+        var count = 0
         defer {
-            for register in argv {
-                scratch.value.registers.releaseUse(register)
+            if let first {
+                for distance in 0..<count {
+                    scratch.value.registers.releaseUse(scratch.value.registers.local(distance, after: first))
+                }
             }
         }
         var length = length
@@ -58,9 +63,12 @@ extension BytecodeGenerator {
             let value = arena.value[current].value
             assert(!arena.value[value].isSpreadExpression)
             let register = newRetainedTemporary(in: &context)
-            argv.append(register)
-            // op_new_array requires the initial values to be a sequential range of registers
-            assert(argv.count == 1 || argv[argv.count - 1].index == argv[argv.count - 2].index - 1)
+            if let first {
+                assert(register == scratch.value.registers.local(count, after: first))
+            } else {
+                first = register
+            }
+            count += 1
             emitNode(register, value, in: &context)
             node = arena.value[current].next
         }
@@ -69,8 +77,8 @@ extension BytecodeGenerator {
             into: &sink,
             context: &context,
             dst: dst.virtualRegister,
-            argv: argv.first?.virtualRegister ?? JSC.VirtualRegister(0),
-            argc: UInt32(argv.count),
+            argv: first?.virtualRegister ?? JSC.VirtualRegister(0),
+            argc: UInt32(count),
             recommendedIndexingType: recommendedIndexingType
         )
         return dst

@@ -177,6 +177,13 @@ struct RegisterPool: ~Copyable {
         return RegisterID(kind: .local, slot: local, virtualRegister: JSC.virtualRegisterForLocal(Int32(local)))
     }
 
+    // The local `distance` slots after `first`, a local: the registers of a sequential range (an op_new_array's
+    // operands) are its first and its count.
+    func local(_ distance: Int, after first: RegisterID) -> RegisterID {
+        precondition(first.kind == .local)
+        return local(Int(first.slot) + distance)
+    }
+
     func argument(_ argument: Int, _ virtualRegister: JSC.VirtualRegister) -> RegisterID {
         precondition(argument < arguments.count)
         return RegisterID(kind: .argument, slot: argument, virtualRegister: virtualRegister)
