@@ -121,20 +121,27 @@ private struct ParsedRootCellState: ~Copyable, Sendable {
     mutating func release(keepingArena: Bool) {
         precondition(scope != nil, "a parsed root is released once")
         scope = nil
-        // Emptied through an inout unwrap, in the cell, not read out of it.
-        // swift-format-ignore: NeverForceUnwrap
-        if !keepingArena || !Self.emptyForReuse(&arena!) {
-            arena = nil
+        // Emptied through the optional, in the cell: a force unwrap passed inout read the arena out of the cell and back.
+        if keepingArena {
+            guard let kept = arena?.emptyForReuse() else {
+                preconditionFailure("a live cell holds an arena")
+            }
+            if kept {
+                return
+            }
         }
+        arena = nil
     }
+}
 
+extension ASTArena {
     /// Empties a released arena for the next parse and returns true, or returns false when it is larger than a cell
     /// keeps.
-    private static func emptyForReuse(_ arena: inout ASTArena) -> Bool {
-        guard arena.reservedBytes <= ParsedRootSwift.maximumSpareArenaBytes else {
+    fileprivate mutating func emptyForReuse() -> Bool {
+        guard reservedBytes <= ParsedRootSwift.maximumSpareArenaBytes else {
             return false
         }
-        arena.removeAll(sourceLength: 0)
+        removeAll(sourceLength: 0)
         return true
     }
 }
