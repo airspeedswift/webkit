@@ -2135,6 +2135,35 @@ extension BytecodeGenerator {
         return result
     }
 
+    // The end of a resolve, bracket or dot call: the call in tail position, the result's type profile and the
+    // release of the argument registers. Out of line, so that the three emitters share one copy.
+    @inline(never)
+    private mutating func emitCallExpressionEnd(
+        _ returnValue: RegisterID,
+        _ function: RegisterID,
+        _ expectedFunction: ExpectedFunction,
+        _ callArguments: inout CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let result = emitCallInTailPosition(
+            returnValue,
+            function,
+            expectedFunction,
+            &callArguments,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            .yes,
+            in: &context
+        )
+        emitProfileType(returnValue, startDivot: divotStart, endDivot: divotEnd, in: &context)
+        callArguments.release(in: &self)
+        return result
+    }
+
     fileprivate mutating func emitFunctionCallResolveBytecode(
         _ call: FunctionCallResolveNode,
         _ dst: RegisterID?,
@@ -2192,7 +2221,7 @@ extension BytecodeGenerator {
             emitOptionalCheck(function, in: &context)
         }
 
-        let result = emitCallInTailPosition(
+        return emitCallExpressionEnd(
             returnValue,
             function,
             expectedFunction,
@@ -2200,12 +2229,8 @@ extension BytecodeGenerator {
             divot: exceptionData.divot,
             divotStart: exceptionData.divotStart,
             divotEnd: exceptionData.divotEnd,
-            .yes,
             in: &context
         )
-        emitProfileType(returnValue, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
-        callArguments.release(in: &self)
-        return result
     }
 
     fileprivate mutating func emitFunctionCallBracketBytecode(
@@ -2302,7 +2327,7 @@ extension BytecodeGenerator {
         } else {
             move(callArguments.thisRegister, unwrap(base), in: &context)
         }
-        let result = emitCallInTailPosition(
+        return emitCallExpressionEnd(
             returnValue,
             function,
             .noExpectedFunction,
@@ -2310,12 +2335,8 @@ extension BytecodeGenerator {
             divot: exceptionData.divot,
             divotStart: exceptionData.divotStart,
             divotEnd: exceptionData.divotEnd,
-            .yes,
             in: &context
         )
-        emitProfileType(returnValue, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
-        callArguments.release(in: &self)
-        return result
     }
 
     fileprivate mutating func emitFunctionCallDotBytecode(
@@ -2364,7 +2385,7 @@ extension BytecodeGenerator {
         if call.isOptionalCall {
             emitOptionalCheck(function, in: &context)
         }
-        let result = emitCallInTailPosition(
+        return emitCallExpressionEnd(
             returnValue,
             function,
             .noExpectedFunction,
@@ -2372,12 +2393,8 @@ extension BytecodeGenerator {
             divot: exceptionData.divot,
             divotStart: exceptionData.divotStart,
             divotEnd: exceptionData.divotEnd,
-            .yes,
             in: &context
         )
-        emitProfileType(returnValue, startDivot: exceptionData.divotStart, endDivot: exceptionData.divotEnd, in: &context)
-        callArguments.release(in: &self)
-        return result
     }
 
     fileprivate static let maxDistanceToInnermostCallOrApply = 2
