@@ -406,7 +406,8 @@ final class RemoteDevice {
             guard rate.allowsAnotherError() else {
                 return
             }
-            RemoteGPUProxyMessages.didGenerateUncapturedError(
+            // The generated enum is nested in RemoteGPU, whose own extension finds it unqualified.
+            RemoteGPU.RemoteGPUProxyMessages.didGenerateUncapturedError(
                 on: owner,
                 to: gpuIdentifier,
                 deviceIdentifier: deviceIdentifier,

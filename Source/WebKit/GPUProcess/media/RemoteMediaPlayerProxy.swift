@@ -257,6 +257,8 @@ extension WebKit.RemoteMediaPlayerProxy {
         player().setPitchCorrectionAlgorithm(algorithm)
     }
 
+    // The String conversion is unsafe to Swift on Linux, and not on Cocoa.
+    @diagnose(UnnecessaryEffectMarker, as: ignored, reason: "unsafe on Linux only")
     func audioOutputDeviceChanged(connection _: IPC.Connection, deviceId: String?) {
         m_configuration.audioOutputDeviceId = unsafe WTF.String(deviceId)
         player().audioOutputDeviceChanged()

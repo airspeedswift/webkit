@@ -985,6 +985,10 @@ extension WebKit.RemoteRenderingBackend {
         }
     }
 
+    // OptionalShareableBitmapHandle is an unsafe type to Swift on Linux, and not on Cocoa, where the marks below would be
+    // "no unsafe operations occur within 'unsafe' expression": they stay for Linux, and this takes that diagnostic off for
+    // the function, which compiles on both without a platform #if.
+    @diagnose(UnnecessaryEffectMarker, as: ignored, reason: "unsafe on Linux only")
     @cxx
     @implementation
     func nativeImageBitmap(
@@ -1123,6 +1127,8 @@ extension WebKit.RemoteRenderingBackend {
 
     @cxx
     @implementation
+    // createFont's arguments are unsafe to Swift on Linux, and not on Cocoa: as nativeImageBitmap's handle is.
+    @diagnose(UnnecessaryEffectMarker, as: ignored, reason: "unsafe on Linux only")
     func cacheFont(
         _ fontAttributes: WebCore.FontInternalAttributes,
         _ platformData: WebCore.FontPlatformDataAttributes,

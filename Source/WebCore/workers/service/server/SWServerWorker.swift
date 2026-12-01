@@ -270,8 +270,10 @@ extension WebCore.SWServerWorker {
         _ httpMethod: WTF.String
     ) -> WebCore.OptionalRouterSource {
         let isRunning = isRunning()
-        for route in m_routes where route.condition.matches(mode, destination, url, httpMethod, isServiceWorkerRunning: isRunning) {
-            return WebCore.OptionalRouterSource(route.source)
+        // By index: a ServiceWorkerRoute can't be copied, and the iterator of a for-in over a member escapes the access.
+        for index in 0..<m_routes.size()
+        where m_routes[index].condition.matches(mode, destination, url, httpMethod, isServiceWorkerRunning: isRunning) {
+            return WebCore.OptionalRouterSource(m_routes[index].source)
         }
 
         return WebCore.OptionalRouterSource()

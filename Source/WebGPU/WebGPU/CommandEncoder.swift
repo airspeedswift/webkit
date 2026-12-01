@@ -2384,7 +2384,7 @@ extension CommandEncoderImpl {
                 return false
             }
             guard let buffer = querySet.counterSampleBuffer(), let destinationBuffer = destination.buffer() else {
-                return
+                return false
             }
             let counterSampleBufferOffset = querySet.counterSampleBufferOffset()
 

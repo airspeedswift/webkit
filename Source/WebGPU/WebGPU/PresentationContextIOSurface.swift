@@ -73,7 +73,10 @@ extension PresentationContextIOSurfaceImpl {
 
     // Replaces the IOSurface at index and rebuilds the Metal texture over it, so the next
     // getCurrentTexture(index) draws into the new surface.
-    public func replaceIOSurface(at index: UInt32, with surface: IOSurfaceRef) {
+    // Takes an IOSurface object, as addRenderBuffer does: IOSurfaceRef is CoreGraphics's, which this file imports
+    // internally, and a public declaration can't have its type.
+    public func replaceIOSurface(at index: UInt32, with surfaceObject: IOSurface) {
+        let surface = surfaceObject as IOSurfaceRef
         guard Int(index) < ioSurfaces.count else { return }
         ioSurfaces[Int(index)] = surface
         #if HAVE_IOSURFACE_SET_OWNERSHIP_IDENTITY && HAVE_TASK_IDENTITY_TOKEN

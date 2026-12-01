@@ -133,7 +133,7 @@ final class WebGPUCompositorCanvas {
     // Replaces the render buffer at index with a spare surface, so the presentation context creates a new
     // Metal texture over it for the next GetCurrentTexture call.
     func replaceRenderBuffer(at index: UInt32, with surface: IOSurfaceRef) {
-        presentationContext.replaceIOSurface(at: index, with: surface)
+        presentationContext.replaceIOSurface(at: index, with: surface as IOSurface)
     }
 
     func lastFrameGPUCost() -> Double {

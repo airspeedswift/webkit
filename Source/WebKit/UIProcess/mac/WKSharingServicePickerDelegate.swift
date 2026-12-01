@@ -58,11 +58,9 @@ extension WKSharingServicePickerDelegate {
     }
 
     func setMenuProxy(_ menuProxy: WebKit.WebContextMenuProxyMac) {
-        #if compiler(>=6.5)
-        self.menuProxy = WebKit.WeakPtrWebContextMenuProxyMac(menuProxy)
-        #else
+        // Not `WeakPtrWebContextMenuProxyMac(menuProxy)` under compiler(>=6.5): the Xcode compiler that reports it does not
+        // find WeakPtr's constructors either (its object constructor has a defaulted second parameter).
         self.menuProxy = WebKit.CxxInteropSupport.makeWeakPtr(menuProxy)
-        #endif
     }
 
     func removeBackground() {
@@ -173,11 +171,7 @@ extension WKSharingServicePickerDelegate {
 
         // Another services menu can replace the menu proxy and attachment before the data loads,
         // so hold on to the ones this item was shared from.
-        #if compiler(>=6.5)
-        let page = WebKit.WeakPtrWebPageProxy(menuProxy.get()?.page())
-        #else
         let page = WebKit.CxxInteropSupport.makeWeakPtr(menuProxy.get()?.page())
-        #endif
         let attachmentID = self.attachmentID
 
         Task.immediateOnMainActor {

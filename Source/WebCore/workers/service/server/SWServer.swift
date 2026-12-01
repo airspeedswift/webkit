@@ -389,8 +389,9 @@ extension WebCore.SWServer {
     @implementation
     public func markAllWorkersForRegistrableDomainAsTerminated(_ registrableDomain: WebCore.RegistrableDomain) {
         var terminatedWorkers: [WebCore.SWServerWorker] = []
-        for worker in runningOrTerminatingWorkerValues() where Self.workerTopRegistrableDomain(worker.get()) == registrableDomain {
-            terminatedWorkers.append(worker.get())
+        let workers = runningOrTerminatingWorkerValues()
+        for index in 0..<workers.size() where Self.workerTopRegistrableDomain(workers[index].get()) == registrableDomain {
+            terminatedWorkers.append(workers[index].get())
         }
         for terminatedWorker in terminatedWorkers {
             workerContextTerminated(terminatedWorker)
@@ -437,12 +438,14 @@ extension WebCore.SWServer {
         assert(self.connection(connectionIdentifier) != nil)
         m_connections.remove(connectionIdentifier)
 
-        for registration in registrationValues() {
-            registration.get().unregisterServerConnection(connectionIdentifier)
+        let registrations = registrationValues()
+        for index in 0..<registrations.size() {
+            registrations[index].get().unregisterServerConnection(connectionIdentifier)
         }
 
-        for jobQueue in jobQueueValues() {
-            jobQueue.get().cancelJobsFromConnection(connectionIdentifier)
+        let jobQueues = jobQueueValues()
+        for index in 0..<jobQueues.size() {
+            jobQueues[index].get().cancelJobsFromConnection(connectionIdentifier)
         }
     }
 
@@ -455,16 +458,18 @@ extension WebCore.SWServer {
 
         m_isInspectable = inspectable
 
-        for connection in contextConnectionValues() {
-            connection.get().setInspectable(inspectable)
+        let connections = contextConnectionValues()
+        for index in 0..<connections.size() {
+            connections[index].get().setInspectable(inspectable)
         }
     }
 
     @cxx
     @implementation
     func resolveRegistrationReadyRequests(_ registration: WebCore.SWServerRegistration) {
-        for connection in connectionValues() {
-            connection.get().resolveRegistrationReadyRequests(registration)
+        let connections = connectionValues()
+        for index in 0..<connections.size() {
+            connections[index].get().resolveRegistrationReadyRequests(registration)
         }
     }
 
@@ -497,7 +502,9 @@ extension WebCore.SWServer {
         _ clientOrigin: WebCore.ClientOrigin,
         _ pageIdentifier: WebCore.PageIdentifier
     ) -> WebCore.SWServer.OptionalServiceWorkerClientData {
-        for clientIdentifier in clientIdentifiersByOrigin(clientOrigin) {
+        let clientIdentifiers = clientIdentifiersByOrigin(clientOrigin)
+        for index in 0..<clientIdentifiers.size() {
+            let clientIdentifier = clientIdentifiers[index]
             guard let clientData = serviceWorkerClientDataByID(clientIdentifier).value else {
                 assertionFailure()
                 continue
@@ -518,9 +525,9 @@ extension WebCore.SWServer {
         _ lastNavigationWasAppInitiated: WebCore.LastNavigationWasAppInitiated
     ) {
         let clientRegistrableDomain = clientOrigin.clientRegistrableDomain()
-        for worker in runningOrTerminatingWorkerValues()
-        where Self.workerClientRegistrableDomain(worker.get()) == clientRegistrableDomain {
-            worker.get().updateAppInitiatedValue(lastNavigationWasAppInitiated)
+        let workers = runningOrTerminatingWorkerValues()
+        for index in 0..<workers.size() where Self.workerClientRegistrableDomain(workers[index].get()) == clientRegistrableDomain {
+            workers[index].get().updateAppInitiatedValue(lastNavigationWasAppInitiated)
         }
     }
 }
