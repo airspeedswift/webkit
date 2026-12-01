@@ -34,6 +34,7 @@
 #include "AggregateError.h"
 #include "ArgList.h"
 #include "BuiltinExecutables.h"
+#include "BytecodeGeneratorContext.h"
 #include "BytecodeIntrinsicRegistry.h"
 #include "CallMode.h"
 #include "CheckpointOSRExitSideState.h"

@@ -68,6 +68,7 @@
 #include "VariableEnvironmentInlines.h"
 #include "YarrFlags.h"
 #include "YarrInterpreterSwiftTypes.h"
+#include <wtf/TZoneMallocInlines.h>
 
 // JSCSwift-Swift.h declares the whole module's Swift: JSBigInt's, the parser's, Temporal's and the Yarr interpreter's too.
 #include "JSCSwift-Swift.h" // NOLINT(build/include_order)
@@ -102,6 +103,8 @@ static_assert(!std::is_move_assignable_v<BytecodeGeneratorContext>);
 static_assert(std::is_move_constructible_v<BytecodeGeneratorContext>);
 static_assert(!std::is_trivially_destructible_v<BytecodeGeneratorContext>);
 
+WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(BytecodeGeneratorContextBuffers);
+
 BytecodeGeneratorContext::BytecodeGeneratorContext(BytecodeGeneratorContext&&) { RELEASE_ASSERT_NOT_REACHED(); }
 BytecodeGeneratorContext::~BytecodeGeneratorContext() { }
 
@@ -110,14 +113,49 @@ BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm, ParsedRootS
     , m_root(root)
     , m_source(source)
     , m_codeBlock(makeUnique<UnlinkedCodeBlockGenerator>(vm, codeBlock))
+    , m_buffers(WTF::move(vm.bytecodeGeneratorContextBuffers))
     , m_generatorOrAsyncWrapperFunctionParameterNames(generatorOrAsyncWrapperFunctionParameterNames)
 {
+    if (m_buffers) {
+        m_symbolTables = WTF::move(m_buffers->symbolTables);
+        m_tdzLinks = WTF::move(m_buffers->tdzLinks);
+        m_privateNames = WTF::move(m_buffers->privateNames);
+        m_functions = WTF::move(m_buffers->functions);
+        m_snapshotNames = WTF::move(m_buffers->snapshotNames);
+        m_identifierKeys = WTF::move(m_buffers->identifierKeys);
+        m_snapshotBits = WTF::move(m_buffers->snapshotBits);
+    }
+    m_symbolTables.append(nullptr);
+    m_tdzLinks.append(nullptr);
     m_tdzLinks.append(parentScopeTDZVariables);
     m_privateNames.append(nullptr);
     m_privateNames.append(privateNameEnvironment ? makeUnique<PrivateNameEnvironment>(*privateNameEnvironment) : nullptr);
+    m_functions.append(nullptr);
 }
 
-BytecodeGeneratorContextState::~BytecodeGeneratorContextState() = default;
+// The containers go back to the VM empty, keeping their capacity. The key map keeps its table unless it outgrew the
+// smallest; emptying it drops its string references.
+BytecodeGeneratorContextState::~BytecodeGeneratorContextState()
+{
+    if (!m_buffers) [[unlikely]]
+        m_buffers = makeUnique<BytecodeGeneratorContextBuffers>();
+    auto& buffers = m_buffers;
+    m_symbolTables.shrink(0);
+    m_tdzLinks.shrink(0);
+    m_privateNames.shrink(0);
+    m_functions.shrink(0);
+    m_snapshotNames.shrink(0);
+    m_identifierKeys.removeIf([](auto&) { return true; });
+    m_snapshotBits.shrink(0);
+    buffers->symbolTables = WTF::move(m_symbolTables);
+    buffers->tdzLinks = WTF::move(m_tdzLinks);
+    buffers->privateNames = WTF::move(m_privateNames);
+    buffers->functions = WTF::move(m_functions);
+    buffers->snapshotNames = WTF::move(m_snapshotNames);
+    buffers->identifierKeys = WTF::move(m_identifierKeys);
+    buffers->snapshotBits = WTF::move(m_snapshotBits);
+    m_vm.bytecodeGeneratorContextBuffers = WTF::move(buffers);
+}
 
 // The length of the instruction at offset, which traps unless the instruction is whole and ends by end.
 static unsigned wholeInstructionLength(JSInstructionStreamWriter& writer, unsigned offset, unsigned end)

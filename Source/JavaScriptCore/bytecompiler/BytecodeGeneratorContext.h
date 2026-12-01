@@ -433,6 +433,20 @@ void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned offset, u
 // GA1's input: yield index -> the offset of its op_yield.
 void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned yield, unsigned instructionOffset);
 
+// The containers a context empties when it ends, kept by the VM so the next context takes them with their capacity
+// instead of allocating them again. They hold nothing between contexts: no cell, no string. A nested context finds
+// them taken and starts with empty ones.
+struct BytecodeGeneratorContextBuffers {
+    WTF_MAKE_STRUCT_TZONE_ALLOCATED(BytecodeGeneratorContextBuffers);
+    Vector<SymbolTable*> symbolTables;
+    Vector<RefPtr<TDZEnvironmentLink>> tdzLinks;
+    Vector<std::unique_ptr<PrivateNameEnvironment>> privateNames;
+    Vector<UnlinkedFunctionExecutable*> functions;
+    Vector<Identifier> snapshotNames;
+    HashMap<RefPtr<StringImpl>, uint32_t, PtrHash<RefPtr<StringImpl>>> identifierKeys;
+    Vector<uint16_t> snapshotBits;
+};
+
 class BytecodeGeneratorContextState final : public BytecodeGeneratorContext {
     WTF_MAKE_NONCOPYABLE(BytecodeGeneratorContextState);
     WTF_MAKE_NONMOVABLE(BytecodeGeneratorContextState);
@@ -469,10 +483,12 @@ private:
     JSInstructionStreamWriter m_writer;
     unsigned m_instructionCount { 0 };
     // Cells live until the code block holds them: the entry's DeferGC keeps them, as it did the C++ generator's.
-    Vector<SymbolTable*> m_symbolTables { nullptr };
-    Vector<RefPtr<TDZEnvironmentLink>> m_tdzLinks { nullptr };
+    // The VM's buffers while this context has them; made at the end of the VM's first context.
+    std::unique_ptr<BytecodeGeneratorContextBuffers> m_buffers;
+    Vector<SymbolTable*> m_symbolTables;
+    Vector<RefPtr<TDZEnvironmentLink>> m_tdzLinks;
     Vector<std::unique_ptr<PrivateNameEnvironment>> m_privateNames;
-    Vector<UnlinkedFunctionExecutable*> m_functions { nullptr };
+    Vector<UnlinkedFunctionExecutable*> m_functions;
     Vector<UnlinkedFunctionExecutable::ClassElementDefinition> m_classElementDefinitions;
     Strong<SymbolTable> m_generatorFrameSymbolTable;
     const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames;
