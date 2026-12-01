@@ -187,10 +187,7 @@ class Opcode
     end
 
     def swift_emitters
-        # Out of line: one body per opcode and sink, called by every emitter, instead of the three encodings inlined
-        # into each emitter that writes the opcode.
         <<-EOF.chomp
-    @inline(never)
     static func emit<Sink: BytecodeInstructionSink & ~Copyable>(#{swift_param_list}) {
 #{swift_metadata_local}        if #{swift_encode_call(".narrow")} {
             return
