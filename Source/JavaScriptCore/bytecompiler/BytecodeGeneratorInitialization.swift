@@ -292,20 +292,23 @@ extension BytecodeGenerator {
             )
         }
 
-        let tableIndex = symbolTableConstantIndex
-        let createArgumentsInParameterScope = shouldCreateArgumentsVariableInParameterScope
-        asyncFuncParametersTryCatchWrap(in: &context) { generator, context in
-            // All "addVar()"s needs to happen before "initializeDefaultParameterValuesAndSetupFunctionScopeStack()" is called
-            // because a function's default parameter ExpressionNodes will use temporary registers.
-            generator.initializeDefaultParameterValuesAndSetupFunctionScopeStack(
-                parameters,
-                isSimpleParameterList: isSimpleParameterList,
-                functionSymbolTable,
-                symbolTableConstantIndex: tableIndex,
-                captures: captures,
-                shouldCreateArgumentsVariableInParameterScope: createArgumentsInParameterScope,
-                in: &context
-            )
+        // A simple parameter list has no parameter scope and no parameters try/catch.
+        assert(!isSimpleParameterList || !shouldCreateArgumentsVariableInParameterScope)
+        if !isSimpleParameterList {
+            let tableIndex = symbolTableConstantIndex
+            let createArgumentsInParameterScope = shouldCreateArgumentsVariableInParameterScope
+            asyncFuncParametersTryCatchWrap(in: &context) { generator, context in
+                // All "addVar()"s needs to happen before "initializeDefaultParameterValuesAndSetupFunctionScopeStack()" is called
+                // because a function's default parameter ExpressionNodes will use temporary registers.
+                generator.initializeDefaultParameterValuesAndSetupFunctionScopeStack(
+                    parameters,
+                    functionSymbolTable,
+                    symbolTableConstantIndex: tableIndex,
+                    captures: captures,
+                    shouldCreateArgumentsVariableInParameterScope: createArgumentsInParameterScope,
+                    in: &context
+                )
+            }
         }
 
         // If we don't have  default parameter expression, then loading |this| inside an arrow function must be done
@@ -329,13 +332,8 @@ extension BytecodeGenerator {
             setUpGeneratorFrame(functionSymbolTable, symbolTableConstantIndex: symbolTableConstantIndex, in: &context)
         }
 
-        let privateNameRegisterCount = min(Int(scopeNode.usedPrivateNameCount), Self.maxPrivateNameRegisters)
-        for _ in 0..<privateNameRegisterCount {
-            // Held for the whole code block: unreferenced, the
-            // register is reclaimed and a temporary (a field's value) overwrites the loaded private name.
-            let privateNameRegister = newBlockScopeVariable(in: &context)
-            scratch.value.registers.retainUse(privateNameRegister)
-            scratch.value.privateNameRegisters.append(privateNameRegister)
+        if scopeNode.usedPrivateNameCount != 0 {
+            allocatePrivateNameRegisters(in: &context)
         }
 
         let shouldInitializeBlockScopedFunctions = false // We generate top-level function declarations in ::generate().
@@ -347,6 +345,18 @@ extension BytecodeGenerator {
             shouldInitializeBlockScopedFunctions: shouldInitializeBlockScopedFunctions,
             in: &context
         )
+    }
+
+    @inline(never)
+    private mutating func allocatePrivateNameRegisters(in context: inout GeneratorContext) {
+        let privateNameRegisterCount = min(Int(scopeNode.usedPrivateNameCount), Self.maxPrivateNameRegisters)
+        for _ in 0..<privateNameRegisterCount {
+            // Held for the whole code block: unreferenced, the
+            // register is reclaimed and a temporary (a field's value) overwrites the loaded private name.
+            let privateNameRegister = newBlockScopeVariable(in: &context)
+            scratch.value.registers.retainUse(privateNameRegister)
+            scratch.value.privateNameRegisters.append(privateNameRegister)
+        }
     }
 
     /// The parameter phase of `initializeFunction`.
@@ -374,92 +384,14 @@ extension BytecodeGenerator {
         }
 
         if needsArguments && !ecmaMode.isStrict() && isSimpleParameterList {
-            // If we captured any formal parameter by name, then we use ScopedArguments. Otherwise we
-            // use DirectArguments. With ScopedArguments, we lift all of our arguments into the
-            // activation.
-            var capturesAnyParameterByName = false
-            // Read again: shouldCaptureAllOfTheThings has marked every variable captured since the first read.
-            if context.environmentHasCapturedVariables(scopeNode.varDeclarations.index) {
-                for index in 0..<Int(parameters.count) {
-                    let pattern = arena.value.parameter(at: index, of: parameters).pattern
-                    if captures(boundIdentifier(of: pattern, in: &context), &context) {
-                        capturesAnyParameterByName = true
-                        break
-                    }
-                }
-            }
-
-            if capturesAnyParameterByName {
-                guard let lexicalEnvironmentRegister, let argumentsRegister else {
-                    preconditionFailure("scoped arguments need the lexical environment and arguments registers")
-                }
-                let success = context.trySetArgumentsLength(functionSymbolTable, parameters.count)
-                if !success {
-                    outOfMemoryDuringConstruction = true
-                    return false
-                }
-
-                // For each parameter, we have two possibilities:
-                // Either it's a binding node with no function overlap, in which case it gets a name
-                // in the symbol table - or it just gets space reserved in the symbol table. Either
-                // way we lift the value into the scope.
-                for index in 0..<parameters.count {
-                    let offset = context.takeNextScopeOffset(functionSymbolTable)
-                    let success = context.trySetArgumentOffset(functionSymbolTable, index, offset)
-                    if !success {
-                        outOfMemoryDuringConstruction = true
-                        return false
-                    }
-
-                    var varOrAnonymous = UInt32.max
-
-                    let pattern = arena.value.parameter(at: Int(index), of: parameters).pattern
-                    if let name = visibleNameForParameter(pattern, in: &context) {
-                        context.symbolTableSet(functionSymbolTable, name, JSC.SymbolTableEntry(JSC.VarOffset(offset), 0))
-                        varOrAnonymous = addConstant(name, in: &context)
-                    }
-
-                    OpPutToScope.emit(
-                        into: &sink,
-                        context: &context,
-                        scope: lexicalEnvironmentRegister.virtualRegister,
-                        var: varOrAnonymous,
-                        value: JSC.virtualRegisterForArgumentIncludingThis(Int32(1 + index), 0),
-                        getPutInfo: JSC.GetPutInfo(
-                            JSC.ThrowIfNotFound,
-                            JSC.ResolvedClosureVar,
-                            .ScopedArgumentInitialization,
-                            ecmaMode
-                        ),
-                        symbolTableOrScopeDepth: .symbolTable(JSC.VirtualRegister(symbolTableConstantIndex)),
-                        offset: offset.offset()
-                    )
-                }
-
-                // This creates a scoped arguments object and copies the overflow arguments into the
-                // scope. It's the equivalent of calling ScopedArguments::createByCopying().
-                OpCreateScopedArguments.emit(
-                    into: &sink,
-                    context: &context,
-                    dst: argumentsRegister.virtualRegister,
-                    scope: lexicalEnvironmentRegister.virtualRegister
-                )
-            } else {
-                // We're going to put all parameters into the DirectArguments object. First ensure
-                // that the symbol table knows that this is happening.
-                for index in 0..<parameters.count {
-                    let pattern = arena.value.parameter(at: Int(index), of: parameters).pattern
-                    if let name = visibleNameForParameter(pattern, in: &context) {
-                        context.symbolTableSet(
-                            functionSymbolTable,
-                            name,
-                            JSC.SymbolTableEntry(JSC.VarOffset(JSC.DirectArgumentsOffset(index)), 0)
-                        )
-                    }
-                }
-
-                guard let argumentsRegister else { preconditionFailure("no arguments register") }
-                OpCreateDirectArguments.emit(into: &sink, context: &context, dst: argumentsRegister.virtualRegister)
+            if !layOutParametersInArgumentsObject(
+                parameters,
+                functionSymbolTable,
+                symbolTableConstantIndex: symbolTableConstantIndex,
+                captures: captures,
+                in: &context
+            ) {
+                return false
             }
         } else if isSimpleParameterList {
             // Create the formal parameters the normal way. Any of them could be captured, or not. If
@@ -508,6 +440,151 @@ extension BytecodeGenerator {
         return true
     }
 
+    /// The parameters of a sloppy function with a simple parameter list that uses `arguments`.
+    ///
+    /// Each lives in the scoped or the direct arguments object. False when the symbol table runs out of memory.
+    @inline(never)
+    private mutating func layOutParametersInArgumentsObject(
+        _ parameters: ParameterRange,
+        _ functionSymbolTable: JSC.JSGenSymbolTable,
+        symbolTableConstantIndex: Int32,
+        captures: (JSC.Identifier, inout GeneratorContext) -> Bool,
+        in context: inout GeneratorContext
+    ) -> Bool {
+        let ecmaMode = self.ecmaMode
+        // If we captured any formal parameter by name, then we use ScopedArguments. Otherwise we
+        // use DirectArguments. With ScopedArguments, we lift all of our arguments into the
+        // activation.
+        var capturesAnyParameterByName = false
+        // Read again: shouldCaptureAllOfTheThings has marked every variable captured since the first read.
+        if context.environmentHasCapturedVariables(scopeNode.varDeclarations.index) {
+            for index in 0..<Int(parameters.count) {
+                let pattern = arena.value.parameter(at: index, of: parameters).pattern
+                if captures(boundIdentifier(of: pattern, in: &context), &context) {
+                    capturesAnyParameterByName = true
+                    break
+                }
+            }
+        }
+
+        if capturesAnyParameterByName {
+            guard let lexicalEnvironmentRegister, let argumentsRegister else {
+                preconditionFailure("scoped arguments need the lexical environment and arguments registers")
+            }
+            let success = context.trySetArgumentsLength(functionSymbolTable, parameters.count)
+            if !success {
+                outOfMemoryDuringConstruction = true
+                return false
+            }
+
+            // For each parameter, we have two possibilities:
+            // Either it's a binding node with no function overlap, in which case it gets a name
+            // in the symbol table - or it just gets space reserved in the symbol table. Either
+            // way we lift the value into the scope.
+            for index in 0..<parameters.count {
+                let offset = context.takeNextScopeOffset(functionSymbolTable)
+                let success = context.trySetArgumentOffset(functionSymbolTable, index, offset)
+                if !success {
+                    outOfMemoryDuringConstruction = true
+                    return false
+                }
+
+                var varOrAnonymous = UInt32.max
+
+                let pattern = arena.value.parameter(at: Int(index), of: parameters).pattern
+                if let name = visibleNameForParameter(pattern, in: &context) {
+                    context.symbolTableSet(functionSymbolTable, name, JSC.SymbolTableEntry(JSC.VarOffset(offset), 0))
+                    varOrAnonymous = addConstant(name, in: &context)
+                }
+
+                OpPutToScope.emit(
+                    into: &sink,
+                    context: &context,
+                    scope: lexicalEnvironmentRegister.virtualRegister,
+                    var: varOrAnonymous,
+                    value: JSC.virtualRegisterForArgumentIncludingThis(Int32(1 + index), 0),
+                    getPutInfo: JSC.GetPutInfo(
+                        JSC.ThrowIfNotFound,
+                        JSC.ResolvedClosureVar,
+                        .ScopedArgumentInitialization,
+                        ecmaMode
+                    ),
+                    symbolTableOrScopeDepth: .symbolTable(JSC.VirtualRegister(symbolTableConstantIndex)),
+                    offset: offset.offset()
+                )
+            }
+
+            // This creates a scoped arguments object and copies the overflow arguments into the
+            // scope. It's the equivalent of calling ScopedArguments::createByCopying().
+            OpCreateScopedArguments.emit(
+                into: &sink,
+                context: &context,
+                dst: argumentsRegister.virtualRegister,
+                scope: lexicalEnvironmentRegister.virtualRegister
+            )
+        } else {
+            // We're going to put all parameters into the DirectArguments object. First ensure
+            // that the symbol table knows that this is happening.
+            for index in 0..<parameters.count {
+                let pattern = arena.value.parameter(at: Int(index), of: parameters).pattern
+                if let name = visibleNameForParameter(pattern, in: &context) {
+                    context.symbolTableSet(
+                        functionSymbolTable,
+                        name,
+                        JSC.SymbolTableEntry(JSC.VarOffset(JSC.DirectArgumentsOffset(index)), 0)
+                    )
+                }
+            }
+
+            guard let argumentsRegister else { preconditionFailure("no arguments register") }
+            OpCreateDirectArguments.emit(into: &sink, context: &context, dst: argumentsRegister.virtualRegister)
+        }
+        return true
+    }
+
+    /// The `arguments` variable of a function that uses `arguments`.
+    ///
+    /// True when it is created in the parameter scope instead.
+    @inline(never)
+    private mutating func createArgumentsVariable(
+        _ parameters: ParameterRange,
+        isSimpleParameterList: Bool,
+        _ functionSymbolTable: JSC.JSGenSymbolTable,
+        argumentsKey: IdentifierKey,
+        captures: (JSC.Identifier, inout GeneratorContext) -> Bool,
+        in context: inout GeneratorContext
+    ) -> Bool {
+        // If "arguments" is overridden by a function or destructuring parameter name, then it's
+        // OK for us to call createVariable() because it won't change anything. It's also OK for
+        // us to them tell BytecodeGenerator::generate() to write to it because it will do so
+        // before it initializes functions and destructuring parameters. But if "arguments" is
+        // overridden by a "simple" function parameter, then we have to bail: createVariable()
+        // would assert and BytecodeGenerator::generate() would write the "arguments" after the
+        // argument value had already been properly initialized.
+
+        var haveParameterNamedArguments = false
+        for index in 0..<Int(parameters.count) {
+            let pattern = arena.value.parameter(at: index, of: parameters).pattern
+            if let name = visibleNameForParameter(pattern, in: &context), key(of: name, in: &context) == argumentsKey {
+                haveParameterNamedArguments = true
+                break
+            }
+        }
+
+        let shouldCreateArgumentsVariable =
+            !haveParameterNamedArguments
+            && ![.ArrowFunctionMode, .AsyncArrowFunctionMode, .ClassFieldInitializerMode].contains(codeBlock.parseMode)
+        let shouldCreateArgumentsVariableInParameterScope = shouldCreateArgumentsVariable && !isSimpleParameterList
+        // Do not create arguments variable in case of Arrow function. Value will be loaded from parent scope
+        if shouldCreateArgumentsVariable && !shouldCreateArgumentsVariableInParameterScope {
+            let arguments = name(.Arguments, in: &context)
+            createVariable(arguments, captures(arguments, &context) ? .Scope : .Stack, functionSymbolTable, in: &context)
+
+            needToInitializeArguments = true
+        }
+        return shouldCreateArgumentsVariableInParameterScope
+    }
+
     /// The variable phase of `initializeFunction`.
     ///
     /// The `arguments` variable, the hoisted functions, the `var`s and the new.target register. True when
@@ -544,37 +621,16 @@ extension BytecodeGenerator {
 
         // This is our final act of weirdness. "arguments" is overridden by everything except the
         // callee. We add it to the symbol table if it's not already there and it's not an argument.
-        var shouldCreateArgumentsVariableInParameterScope = false
-        if needsArguments {
-            // If "arguments" is overridden by a function or destructuring parameter name, then it's
-            // OK for us to call createVariable() because it won't change anything. It's also OK for
-            // us to them tell BytecodeGenerator::generate() to write to it because it will do so
-            // before it initializes functions and destructuring parameters. But if "arguments" is
-            // overridden by a "simple" function parameter, then we have to bail: createVariable()
-            // would assert and BytecodeGenerator::generate() would write the "arguments" after the
-            // argument value had already been properly initialized.
-
-            var haveParameterNamedArguments = false
-            for index in 0..<Int(parameters.count) {
-                let pattern = arena.value.parameter(at: index, of: parameters).pattern
-                if let name = visibleNameForParameter(pattern, in: &context), key(of: name, in: &context) == argumentsKey {
-                    haveParameterNamedArguments = true
-                    break
-                }
-            }
-
-            let shouldCreateArgumentsVariable =
-                !haveParameterNamedArguments
-                && ![.ArrowFunctionMode, .AsyncArrowFunctionMode, .ClassFieldInitializerMode].contains(codeBlock.parseMode)
-            shouldCreateArgumentsVariableInParameterScope = shouldCreateArgumentsVariable && !isSimpleParameterList
-            // Do not create arguments variable in case of Arrow function. Value will be loaded from parent scope
-            if shouldCreateArgumentsVariable && !shouldCreateArgumentsVariableInParameterScope {
-                let arguments = name(.Arguments, in: &context)
-                createVariable(arguments, varKind(arguments, &context), functionSymbolTable, in: &context)
-
-                needToInitializeArguments = true
-            }
-        }
+        let shouldCreateArgumentsVariableInParameterScope =
+            needsArguments
+            && createArgumentsVariable(
+                parameters,
+                isSimpleParameterList: isSimpleParameterList,
+                functionSymbolTable,
+                argumentsKey: argumentsKey,
+                captures: captures,
+                in: &context
+            )
 
         for function in arena.value.functionStack(scopeNode.functionStack) {
             let ident = context.functionMetadataName(function.index)
@@ -1086,9 +1142,13 @@ extension BytecodeGenerator {
 }
 
 extension BytecodeGenerator {
+    /// The parameter scope of a function whose parameter list is not simple.
+    ///
+    /// Default values, destructuring or a rest parameter need it; a plain function has none, so this stays out of
+    /// `initializeFunction`'s line.
+    @inline(never)
     mutating func initializeDefaultParameterValuesAndSetupFunctionScopeStack(
         _ parameters: ParameterRange,
-        isSimpleParameterList: Bool,
         _ functionSymbolTable: JSC.JSGenSymbolTable,
         symbolTableConstantIndex: Int32,
         captures: (JSC.Identifier, inout GeneratorContext) -> Bool,
@@ -1096,116 +1156,112 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) {
         var valuesToMoveIntoVars: [(identifier: JSC.Identifier, value: RegisterID)] = []
-        assert(!(isSimpleParameterList && shouldCreateArgumentsVariableInParameterScope))
-        if !isSimpleParameterList {
-            // Refer to the ES6 spec section 9.2.12: http://www.ecma-international.org/ecma-262/6.0/index.html#sec-functiondeclarationinstantiation
-            // This implements step 21.
-            let environment = context.createEnvironment()
-            var allParameterNames: [JSC.Identifier] = []
-            for index in 0..<Int(parameters.count) {
-                collectBoundIdentifiers(arena.value.parameter(at: index, of: parameters).pattern, into: &allParameterNames, in: &context)
-            }
-            if shouldCreateArgumentsVariableInParameterScope {
-                allParameterNames.append(name(.Arguments, in: &context))
-            }
-            var parameterSet = Set<IdentifierKey>()
-            for ident in allParameterNames {
-                parameterSet.insert(key(of: ident, in: &context))
-                // When we have default parameter expressions, parameters act like "let" variables.
-                var bits: VariableEnvironmentEntryBits = .isLet
-                if captures(ident, &context) {
-                    bits.insert(.isCaptured)
-                }
-                context.environmentAdd(environment, ident, bits.rawValue)
-            }
-            // This implements step 25 of section 9.2.12.
-            pushLexicalScopeInternal(
-                VariableEnvironmentHandle(index: environment),
-                .optimize,
-                .isNotNested,
-                .underTDZ,
-                .letConstScope,
-                .block,
-                in: &context
-            )
-
-            if shouldCreateArgumentsVariableInParameterScope {
-                guard let argumentsRegister else { preconditionFailure("no arguments register") }
-                let argumentsVariable = variable(name(.Arguments, in: &context), in: &context)
-                initializeVariable(argumentsVariable, value: argumentsRegister, in: &context)
-                liftTDZCheckIfPossible(argumentsVariable, in: &context)
-            }
-
-            let temp = newRetainedTemporary(in: &context)
-            for index in 0..<Int(parameters.count) {
-                let parameter = arena.value.parameter(at: index, of: parameters)
-                if arena.value[parameter.pattern].isRestParameter {
-                    continue
-                }
-                if index + 1 < scratch.value.registers.argumentCount {
-                    move(
-                        temp,
-                        scratch.value.registers.argument(index + 1, JSC.virtualRegisterForArgumentIncludingThis(Int32(index + 1), 0)),
-                        in: &context
-                    )
-                } else {
-                    _ = emitGetArgument(temp, index: Int32(index), in: &context)
-                }
-                if let defaultValue = parameter.defaultValue {
-                    let skipDefaultParameterBecauseNotUndefined = newLabel()
-                    emitJumpIfFalse(
-                        emitIsUndefined(newTemporary(in: &context), temp, in: &context),
-                        skipDefaultParameterBecauseNotUndefined,
-                        in: &context
-                    )
-                    _ = emitNode(temp, defaultValue, in: &context)
-                    emitLabel(skipDefaultParameterBecauseNotUndefined, in: &context)
-                }
-
-                bindValue(parameter.pattern, temp, in: &context)
-            }
-
-            if let restParameter {
-                emitRestParameter(restParameter, in: &context)
-            }
-
-            // Final act of weirdness for default parameters. If a "var" also
-            // has the same name as a parameter, it should start out as the
-            // value of that parameter. Note, though, that they will be distinct
-            // bindings.
-            // This is step 28 of section 9.2.12.
-            for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
-                if !context.snapshotEnvironmentEntryBits(index).contains(.isVar) { // This is either a parameter or callee.
-                    continue
-                }
-
-                let identifier = context.snapshotName(index)
-                if parameterSet.contains(key(of: identifier, in: &context)) {
-                    let variable = variable(identifier, in: &context)
-                    let scope = emitResolveScope(nil, variable, in: &context)
-                    let value = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
-                    scratch.value.registers.retainUse(value)
-                    valuesToMoveIntoVars.append((identifier, value))
-                }
-            }
-
-            // Functions with default parameter expressions must have a separate environment
-            // record for parameters and "var"s. The "var" environment record must have the
-            // parameter environment record as its parent.
-            // See step 28 of section 9.2.12.
-            let hasCapturedVariables = lexicalEnvironmentRegister != nil
-            initializeVarLexicalEnvironment(
-                symbolTableConstantIndex,
-                functionSymbolTable,
-                hasCapturedVariables: hasCapturedVariables,
-                in: &context
-            )
-            scratch.value.registers.releaseUse(temp)
+        // Refer to the ES6 spec section 9.2.12: http://www.ecma-international.org/ecma-262/6.0/index.html#sec-functiondeclarationinstantiation
+        // This implements step 21.
+        let environment = context.createEnvironment()
+        var allParameterNames: [JSC.Identifier] = []
+        for index in 0..<Int(parameters.count) {
+            collectBoundIdentifiers(arena.value.parameter(at: index, of: parameters).pattern, into: &allParameterNames, in: &context)
         }
+        if shouldCreateArgumentsVariableInParameterScope {
+            allParameterNames.append(name(.Arguments, in: &context))
+        }
+        var parameterSet = Set<IdentifierKey>()
+        for ident in allParameterNames {
+            parameterSet.insert(key(of: ident, in: &context))
+            // When we have default parameter expressions, parameters act like "let" variables.
+            var bits: VariableEnvironmentEntryBits = .isLet
+            if captures(ident, &context) {
+                bits.insert(.isCaptured)
+            }
+            context.environmentAdd(environment, ident, bits.rawValue)
+        }
+        // This implements step 25 of section 9.2.12.
+        pushLexicalScopeInternal(
+            VariableEnvironmentHandle(index: environment),
+            .optimize,
+            .isNotNested,
+            .underTDZ,
+            .letConstScope,
+            .block,
+            in: &context
+        )
+
+        if shouldCreateArgumentsVariableInParameterScope {
+            guard let argumentsRegister else { preconditionFailure("no arguments register") }
+            let argumentsVariable = variable(name(.Arguments, in: &context), in: &context)
+            initializeVariable(argumentsVariable, value: argumentsRegister, in: &context)
+            liftTDZCheckIfPossible(argumentsVariable, in: &context)
+        }
+
+        let temp = newRetainedTemporary(in: &context)
+        for index in 0..<Int(parameters.count) {
+            let parameter = arena.value.parameter(at: index, of: parameters)
+            if arena.value[parameter.pattern].isRestParameter {
+                continue
+            }
+            if index + 1 < scratch.value.registers.argumentCount {
+                move(
+                    temp,
+                    scratch.value.registers.argument(index + 1, JSC.virtualRegisterForArgumentIncludingThis(Int32(index + 1), 0)),
+                    in: &context
+                )
+            } else {
+                _ = emitGetArgument(temp, index: Int32(index), in: &context)
+            }
+            if let defaultValue = parameter.defaultValue {
+                let skipDefaultParameterBecauseNotUndefined = newLabel()
+                emitJumpIfFalse(
+                    emitIsUndefined(newTemporary(in: &context), temp, in: &context),
+                    skipDefaultParameterBecauseNotUndefined,
+                    in: &context
+                )
+                _ = emitNode(temp, defaultValue, in: &context)
+                emitLabel(skipDefaultParameterBecauseNotUndefined, in: &context)
+            }
+
+            bindValue(parameter.pattern, temp, in: &context)
+        }
+
+        if let restParameter {
+            emitRestParameter(restParameter, in: &context)
+        }
+
+        // Final act of weirdness for default parameters. If a "var" also
+        // has the same name as a parameter, it should start out as the
+        // value of that parameter. Note, though, that they will be distinct
+        // bindings.
+        // This is step 28 of section 9.2.12.
+        for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context) {
+            if !context.snapshotEnvironmentEntryBits(index).contains(.isVar) { // This is either a parameter or callee.
+                continue
+            }
+
+            let identifier = context.snapshotName(index)
+            if parameterSet.contains(key(of: identifier, in: &context)) {
+                let variable = variable(identifier, in: &context)
+                let scope = emitResolveScope(nil, variable, in: &context)
+                let value = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
+                scratch.value.registers.retainUse(value)
+                valuesToMoveIntoVars.append((identifier, value))
+            }
+        }
+
+        // Functions with default parameter expressions must have a separate environment
+        // record for parameters and "var"s. The "var" environment record must have the
+        // parameter environment record as its parent.
+        // See step 28 of section 9.2.12.
+        let hasCapturedVariables = lexicalEnvironmentRegister != nil
+        initializeVarLexicalEnvironment(
+            symbolTableConstantIndex,
+            functionSymbolTable,
+            hasCapturedVariables: hasCapturedVariables,
+            in: &context
+        )
+        scratch.value.registers.releaseUse(temp)
 
         // This completes step 28 of section 9.2.12.
         for (identifier, value) in valuesToMoveIntoVars {
-            assert(!isSimpleParameterList)
             let variable = variable(identifier, in: &context)
             let scope = emitResolveScope(nil, variable, in: &context)
             emitPutToScope(scope, variable, value: value, JSC.DoNotThrowIfNotFound, .NotInitialization, in: &context)
