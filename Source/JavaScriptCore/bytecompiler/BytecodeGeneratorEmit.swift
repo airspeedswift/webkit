@@ -54,41 +54,44 @@ extension CallArguments {
         // For stackOffset adjustment case.
         argvSize += 1
 
-        // Do not initialize index 0. The temporaries fill the slots from the last one down, so the first allocated
-        // is the highest index.
+        // Do not initialize index 0. The temporaries are consecutive locals, the first allocated the lowest, so the
+        // range is its highest register and its count, and a call makes no array of them.
         // One more for the alignment register below.
-        // A buffer an earlier, released CallArguments of this generator left, so a call allocates nothing once the
-        // generator has seen a call as wide.
-        var slots = generator.scratch.value.callArgumentsBuffers.popLast() ?? []
-        slots.reserveCapacity(argvSize)
-        // The slots are listed in allocation order and reversed once at the end; every one is retained before the
-        // alignment register below is allocated, since that allocation reclaims temporaries nothing retains.
-        generator.newTemporaries(argvSize - 1, in: &context) { slots.append($0) }
-        for slot in slots {
-            generator.scratch.value.registers.retainUse(slot)
+        var last: RegisterID?
+        var count = 0
+        generator.newTemporaries(argvSize - 1, in: &context) { register in
+            assert(last.map { register.index == $0.index - 1 } ?? true)
+            last = register
+            count += 1
+        }
+        var top = generator.unwrap(last)
+        // Every one is retained before the alignment register below is allocated, since that allocation reclaims
+        // temporaries nothing retains.
+        for distance in 0..<count {
+            generator.scratch.value.registers.retainUse(top.localBelow(distance))
         }
 
         // We initialize 0 based on offset. And adjust m_argv based on that.
-        if (-slots[slots.count - 1].index + callFrameHeaderSizeInRegisters) % Int32(JSC.stackAlignmentRegisters()) != 0 {
+        if (-top.index + callFrameHeaderSizeInRegisters) % Int32(JSC.stackAlignmentRegisters()) != 0 {
             let first = generator.newTemporary(in: &context)
+            assert(first.index == top.index - 1)
             generator.scratch.value.registers.retainUse(first)
-            slots.append(first)
+            top = first
+            count += 1
         }
-        slots.reverse()
-        precondition(argumentCountIncludingThis <= slots.count)
+        precondition(argumentCountIncludingThis <= count)
+        highest = top
+        registerCount = count
         argumentCount = argumentCountIncludingThis
-        allocatedRegisters = slots
     }
 
     // Releases every allocated register. Mutating rather than consuming so a `defer` can call
     // it (a defer may not consume a noncopyable value it captures).
     mutating func release(in generator: inout BytecodeGenerator) {
-        for register in allocatedRegisters {
-            generator.scratch.value.registers.releaseUse(register)
+        for distance in 0..<registerCount {
+            generator.scratch.value.registers.releaseUse(highest.localBelow(distance))
         }
-        allocatedRegisters.removeAll(keepingCapacity: true)
-        generator.scratch.value.callArgumentsBuffers.append(allocatedRegisters)
-        allocatedRegisters = []
+        registerCount = 0
     }
 }
 
