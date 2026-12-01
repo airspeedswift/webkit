@@ -854,6 +854,13 @@ struct GeneratorScratch: ~Copyable, Sendable {
             assert(array.isEmpty)
             return
         }
+        removeAllKeepingCapacity(&array)
+    }
+
+    // Out of line, one body per element type, so that emptying the scratch is a test and a call per table rather
+    // than every table's `removeAll` inlined into it.
+    @inline(never)
+    private static func removeAllKeepingCapacity<Element>(_ array: inout [Element]) {
         array.removeAll(keepingCapacity: true)
     }
 
