@@ -43,7 +43,8 @@ extension WebKit.WebSWServerConnection {
     @cxx
     @implementation
     func hasMatchingClient(_ domain: WebCore.RegistrableDomain) -> Bool {
-        for origin in clientOriginValues() where domain.matches(origin.clientOrigin) {
+        let origins = clientOriginValues()
+        for index in 0..<origins.size() where domain.matches(origins[index].clientOrigin) {
             return true
         }
         return false
