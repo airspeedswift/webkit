@@ -92,15 +92,20 @@ struct StaticPropertyAnalyzer: ~Copyable {
     // Every analysis's properties, as the analysis in the high half and the property index in the low: one set for
     // the generator, kept with its storage, where a set per analysis allocated for each object given a property.
     private var propertiesPut = Set<UInt64>()
+    // Whether `propertiesPut` was added to since the last `removeAll`, which then reads the set only if so.
+    private var hasPutProperties = false
 
     // Empties the analyzer for the next generator, keeping its tables' storage (GeneratorScratch).
     mutating func removeAll() {
         analyses.removeAll()
         analysisForRegister.removeAll()
         mappedCount = 0
-        if !propertiesPut.isEmpty {
-            propertiesPut.removeAll(keepingCapacity: true)
+        guard hasPutProperties else {
+            assert(propertiesPut.isEmpty)
+            return
         }
+        propertiesPut.removeAll(keepingCapacity: true)
+        hasPutProperties = false
     }
 
     var retainedBytes: Int {
@@ -178,6 +183,7 @@ struct StaticPropertyAnalyzer: ~Copyable {
         guard mappedCount != 0, let analysis = analysisIndex(for: dst.index) else {
             return
         }
+        hasPutProperties = true
         if propertiesPut.insert(UInt64(UInt32(analysis)) << 32 | UInt64(propertyIndex)).inserted {
             analyses[analysis].propertyCount += 1
         }

@@ -772,6 +772,30 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var staticErrorMessageIdentifiers: [JSC.Identifier?] = []
     var exceptionHandlersToEmit: [BytecodeGenerator.CatchEntry] = []
 
+    // The stacks and lists above that a generator added to, so that emptying the scratch reads only those (most
+    // functions use few): every place that adds to one inserts its table first. A table outside the set is empty.
+    struct Tables: OptionSet {
+        let rawValue: UInt32
+
+        static let controlFlowScopeStack = Tables(rawValue: 1 << 0)
+        static let optionalChainTargetStack = Tables(rawValue: 1 << 1)
+        static let tryRanges = Tables(rawValue: 1 << 2)
+        static let privateNameRegisters = Tables(rawValue: 1 << 3)
+        static let loadedPrivateNames = Tables(rawValue: 1 << 4)
+        static let lexicalScopeStack = Tables(rawValue: 1 << 5)
+        static let functionsToInitialize = Tables(rawValue: 1 << 6)
+        static let privateNamesStack = Tables(rawValue: 1 << 7)
+        static let finallyContexts = Tables(rawValue: 1 << 8)
+        static let switchContextStack = Tables(rawValue: 1 << 9)
+        static let tryContextStack = Tables(rawValue: 1 << 10)
+        static let usingScopeStack = Tables(rawValue: 1 << 11)
+        static let forInContextStack = Tables(rawValue: 1 << 12)
+        static let tryData = Tables(rawValue: 1 << 13)
+        static let staticErrorMessageIdentifiers = Tables(rawValue: 1 << 14)
+        static let exceptionHandlersToEmit = Tables(rawValue: 1 << 15)
+    }
+    var usedTables: Tables = []
+
     static let maximumCallArgumentsBuffers = 8
 
     init() {}
@@ -801,29 +825,31 @@ struct GeneratorScratch: ~Copyable, Sendable {
         bigIntMap.removeAll()
         linkTimeConstantRegisters.removeAll()
         identifierKeys.removeAll()
-        // An array a generator left empty needs no uniqueness check: most generators use few of them.
-        GeneratorScratch.empty(&controlFlowScopeStack)
-        GeneratorScratch.empty(&optionalChainTargetStack)
-        GeneratorScratch.empty(&tryRanges)
-        GeneratorScratch.empty(&privateNameRegisters)
-        GeneratorScratch.empty(&loadedPrivateNames)
-        GeneratorScratch.empty(&lexicalScopeStack)
-        GeneratorScratch.empty(&functionsToInitialize)
+        // Only the tables the generator used are read: an unused one's storage is not touched.
+        let used = usedTables
+        usedTables = []
+        GeneratorScratch.empty(&controlFlowScopeStack, used.contains(.controlFlowScopeStack))
+        GeneratorScratch.empty(&optionalChainTargetStack, used.contains(.optionalChainTargetStack))
+        GeneratorScratch.empty(&tryRanges, used.contains(.tryRanges))
+        GeneratorScratch.empty(&privateNameRegisters, used.contains(.privateNameRegisters))
+        GeneratorScratch.empty(&loadedPrivateNames, used.contains(.loadedPrivateNames))
+        GeneratorScratch.empty(&lexicalScopeStack, used.contains(.lexicalScopeStack))
+        GeneratorScratch.empty(&functionsToInitialize, used.contains(.functionsToInitialize))
         while !tdzStack.isEmpty {
             let entry = tdzStack.removeLast()
             var map = entry.map
             map.removeAll()
             spareTDZMaps.append(map)
         }
-        GeneratorScratch.empty(&privateNamesStack)
-        GeneratorScratch.empty(&finallyContexts)
-        GeneratorScratch.empty(&switchContextStack)
-        GeneratorScratch.empty(&tryContextStack)
-        GeneratorScratch.empty(&usingScopeStack)
-        GeneratorScratch.empty(&forInContextStack)
-        GeneratorScratch.empty(&tryData)
-        GeneratorScratch.empty(&staticErrorMessageIdentifiers)
-        GeneratorScratch.empty(&exceptionHandlersToEmit)
+        GeneratorScratch.empty(&privateNamesStack, used.contains(.privateNamesStack))
+        GeneratorScratch.empty(&finallyContexts, used.contains(.finallyContexts))
+        GeneratorScratch.empty(&switchContextStack, used.contains(.switchContextStack))
+        GeneratorScratch.empty(&tryContextStack, used.contains(.tryContextStack))
+        GeneratorScratch.empty(&usingScopeStack, used.contains(.usingScopeStack))
+        GeneratorScratch.empty(&forInContextStack, used.contains(.forInContextStack))
+        GeneratorScratch.empty(&tryData, used.contains(.tryData))
+        GeneratorScratch.empty(&staticErrorMessageIdentifiers, used.contains(.staticErrorMessageIdentifiers))
+        GeneratorScratch.empty(&exceptionHandlersToEmit, used.contains(.exceptionHandlersToEmit))
         // The buffers are empty (a released CallArguments empties its buffer before it returns it), one per call
         // nesting level a generator reached: past a few levels they are freed rather than kept.
         if callArgumentsBuffers.count > GeneratorScratch.maximumCallArgumentsBuffers {
@@ -831,10 +857,12 @@ struct GeneratorScratch: ~Copyable, Sendable {
         }
     }
 
-    private static func empty<Element>(_ array: inout [Element]) {
-        if !array.isEmpty {
-            array.removeAll(keepingCapacity: true)
+    private static func empty<Element>(_ array: inout [Element], _ wasUsed: Bool) {
+        guard wasUsed else {
+            assert(array.isEmpty)
+            return
         }
+        array.removeAll(keepingCapacity: true)
     }
 
     // What the scratch keeps allocated (the tables a large function grows; the small stacks are not counted).

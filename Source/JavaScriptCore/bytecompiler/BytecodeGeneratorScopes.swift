@@ -460,6 +460,7 @@ extension BytecodeGenerator {
         )
         move(scopeRegister, newScope, in: &context)
 
+        scratch.value.usedTables.insert(.lexicalScopeStack)
         scratch.value.lexicalScopeStack.append(
             LexicalScopeStackEntry(symbolTable: JSC.JSGenSymbolTable(), scope: newScope, isWithScope: true, symbolTableConstantIndex: 0)
         )
@@ -617,6 +618,7 @@ extension BytecodeGenerator {
     }
 
     mutating func pushLocalControlFlowScope() {
+        scratch.value.usedTables.insert(.controlFlowScopeStack)
         scratch.value.controlFlowScopeStack.append(.label(lexicalScopeIndex: currentLexicalScopeIndex))
         localScopeDepthValue += 1
         localScopeCount += 1
@@ -672,6 +674,7 @@ extension BytecodeGenerator {
             return
         }
 
+        scratch.value.usedTables.insert(.privateNamesStack)
         scratch.value.privateNamesStack.append(environment)
         invalidateLoadedPrivateNames()
     }
@@ -698,6 +701,7 @@ extension BytecodeGenerator {
             return emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
         }
 
+        scratch.value.usedTables.insert(.loadedPrivateNames)
         scratch.value.loadedPrivateNames.append(identifierKey)
         return emitGetFromScope(
             scratch.value.privateNameRegisters[scratch.value.loadedPrivateNames.count - 1],
@@ -799,6 +803,7 @@ extension BytecodeGenerator {
         }
 
         let isWithScope = false
+        scratch.value.usedTables.insert(.lexicalScopeStack)
         scratch.value.lexicalScopeStack.append(
             LexicalScopeStackEntry(
                 symbolTable: symbolTable,
@@ -1278,6 +1283,7 @@ extension BytecodeGenerator {
             pushLocalControlFlowScope()
         }
         let isWithScope = false
+        scratch.value.usedTables.insert(.lexicalScopeStack)
         scratch.value.lexicalScopeStack.append(
             LexicalScopeStackEntry(
                 symbolTable: functionSymbolTable,
