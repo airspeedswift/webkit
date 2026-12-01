@@ -134,8 +134,9 @@ BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm, ParsedRootS
     m_functions.append(nullptr);
 }
 
-// The containers go back to the VM empty, keeping their capacity. The key map keeps its table unless it outgrew the
-// smallest; emptying it drops its string references.
+// The containers go back to the VM empty, keeping their capacity. Emptying the key map drops its string references: a
+// map much larger than its keys is cleared whole, and any other loses each key the context numbered (the names), so
+// the teardown walks the keys used, not the table.
 BytecodeGeneratorContextState::~BytecodeGeneratorContextState()
 {
     if (!m_buffers) [[unlikely]]
@@ -146,7 +147,13 @@ BytecodeGeneratorContextState::~BytecodeGeneratorContextState()
     m_privateNames.shrink(0);
     m_functions.shrink(0);
     m_snapshotNames.shrink(0);
-    m_identifierKeys.removeIf([](auto&) { return true; });
+    if (m_identifierKeys.size() * 8 < m_identifierKeys.capacity())
+        m_identifierKeys.clear();
+    else {
+        for (auto& name : m_identifierNames)
+            m_identifierKeys.remove(m_identifierKeys.find(name.get()));
+    }
+    ASSERT(m_identifierKeys.isEmpty());
     m_identifierNames.shrink(0);
     m_snapshotBits.shrink(0);
     buffers->symbolTables = WTF::move(m_symbolTables);
