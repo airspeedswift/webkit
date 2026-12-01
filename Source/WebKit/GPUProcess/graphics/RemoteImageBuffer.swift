@@ -58,7 +58,7 @@ final class RemoteImageBuffer {
         self.identifier = identifier
         self.backend = backend
         self.context = context
-        backend.sharedResourceCache().didCreateImageBuffer(imageBuffer.renderingPurpose(), imageBuffer.renderingMode())
+        unsafe backend.sharedResourceCache().didCreateImageBuffer(imageBuffer.renderingPurpose(), imageBuffer.renderingMode())
     }
 
     deinit {
@@ -101,7 +101,7 @@ final class RemoteImageBuffer {
             return
         }
         countsImageBuffer = false
-        backend.sharedResourceCache().didReleaseImageBuffer(imageBuffer.renderingPurpose(), imageBuffer.renderingMode())
+        unsafe backend.sharedResourceCache().didReleaseImageBuffer(imageBuffer.renderingPurpose(), imageBuffer.renderingMode())
         renderingResourcesRequest = WebKit.ScopedRenderingResourcesRequest()
         // Volatile image buffers do not have contexts.
         guard imageBuffer.volatilityState() != .Volatile, imageBuffer.hasBackend() else {

@@ -168,7 +168,7 @@ final class RemoteImageBufferSet {
                     isSync || inputData.dirtyRegion.contains(layerBounds)
                 }
             } catch {
-                markMessageInvalid(error, on: backend.streamConnection())
+                unsafe markMessageInvalid(error, on: backend.streamConnection())
                 return displayRequirement
             }
             inputData.dirtyRegion = layerBounds

@@ -47,7 +47,7 @@ func copyMediaPlayerFrame(_ renderingBackend: WebKit.RemoteRenderingBackend, _ m
         var frame = MediaPlayerFrame()
     }
     let reader = Reader()
-    renderingBackend.gpuConnectionToWebProcess().performWithMediaPlayerOnMainThread(
+    unsafe renderingBackend.gpuConnectionToWebProcess().performWithMediaPlayerOnMainThread(
         WebCore.MediaPlayerIdentifier(mediaPlayerIdentifier),
         consuming: WebKit.MediaPlayerCallback { (player: WebCore.MediaPlayer) in
             let naturalSize = player.naturalSize()

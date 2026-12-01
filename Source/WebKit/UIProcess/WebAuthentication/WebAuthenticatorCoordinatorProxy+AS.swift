@@ -133,7 +133,7 @@ extension WebAuthenticatorCoordinatorProxySwift {
                 completionHandler(Self.notAllowed())
                 return
             }
-            if webPageProxy.configuration().backgroundTextExtractionEnabled() {
+            if unsafe webPageProxy.configuration().backgroundTextExtractionEnabled() {
                 completionHandler(Self.notAllowed())
                 return
             }

@@ -62,7 +62,7 @@ extension WebAuthenticatorCoordinatorProxySwift {
         guard let origin = extractWithMessageCheck(untrustedOrigin, speakingForDomainOn: connection) else {
             return false
         }
-        guard livePage?.configuration().backgroundTextExtractionEnabled() == false else {
+        guard unsafe livePage?.configuration().backgroundTextExtractionEnabled() == false else {
             return false
         }
         guard await canCurrentProcessAccessPasskeys(forRelyingParty: origin) else {

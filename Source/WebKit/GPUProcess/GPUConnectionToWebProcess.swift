@@ -909,7 +909,7 @@ extension WebKit.GPUConnectionToWebProcess {
         assert(owner != nil, "The GPU has not been added")
         owner?.stopListeningForIPC()
         if state.gpuOwners.isEmpty {
-            gpuProcess().tryExitIfUnusedAndUnderMemoryPressure()
+            unsafe gpuProcess().tryExitIfUnusedAndUnderMemoryPressure()
         }
     }
     #endif

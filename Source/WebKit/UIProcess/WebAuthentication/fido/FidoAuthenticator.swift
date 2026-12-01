@@ -44,7 +44,7 @@ extension WebKit.FidoAuthenticator {
 
     @cxx @implementation
     func transportForDebugging() -> WTF.String {
-        WebCore.toString(driver().transport())
+        unsafe WebCore.toString(driver().transport())
     }
 }
 
