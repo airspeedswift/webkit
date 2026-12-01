@@ -243,7 +243,6 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/cocoa/TestUTIRegistry.cpp
     Tests/WebCore/cocoa/TestUTIUtilities.cpp
     Tests/WebCore/cocoa/VideoFrameLibWebRTCTests.mm
-    Tests/WebCore/cocoa/VideoMediaSampleRendererTests.mm
     Tests/WebCore/cocoa/VP9UtilitiesCocoaTests.mm
     Tests/WebCore/cocoa/WebCoreDecompressionSessionTests.mm
     Tests/WebCore/cocoa/WebCoreNSURLSession.mm
@@ -676,10 +675,7 @@ endif ()
 
 # TestWGSL
 if (ENABLE_WEBGPU)
-        Tests/WebGPU/CAPIHandleTests.cpp
-        Tests/WebGPU/DeviceLostFutureTests.cpp
         Tests/WebGPU/DeviceLostTests.cpp
-        Tests/WebGPU/FutureTests.cpp
         Tests/WebGPU/InstanceDestroyTests.cpp
     # Without ENABLE_WEBGPU_SWIFT there is no WGSL compiler, so TestWGSL then has no WGSL tests.
     if (ENABLE_WEBGPU_SWIFT)

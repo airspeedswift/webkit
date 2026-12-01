@@ -674,7 +674,7 @@ private final class UncapturedErrorRate {
         }
         if errorsInWindow >= limit {
             if !loggedDroppedError {
-                WebKit.LogChannel.IPC().releaseLog.error("RemoteDevice: Dropping uncaptured errors, the device generates more than \(limit) per second")
+                WebKit.LogChannel.IPC().releaseLog.error("RemoteDevice: Dropping uncaptured errors, the device generates more than \(self.limit) per second")
                 loggedDroppedError = true
             }
             return false
