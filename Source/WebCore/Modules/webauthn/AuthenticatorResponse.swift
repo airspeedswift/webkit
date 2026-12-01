@@ -51,7 +51,7 @@ extension WebCore.AuthenticatorResponse {
     /// extension outputs are copied as stored, without the clone extensions() makes.
     fileprivate func baseResponseData() -> WebCore.AuthenticatorResponseData {
         var data = WebCore.AuthenticatorResponseData()
-        data.rawId = fido.ArrayBufferPtr(rawId())
+        data.rawId = unsafe fido.ArrayBufferPtr(rawId())
         data.extensionOutputs = fido.OptionalClientOutputs(m_extensions)
         data.clientDataJSON = fido.ArrayBufferPtr(clientDataJSON())
         return data
@@ -71,7 +71,7 @@ extension WebCore.AuthenticatorAttestationResponse {
     override func data() -> WebCore.AuthenticatorResponseData {
         var data = baseResponseData()
         data.isAuthenticatorAttestationResponse = true
-        data.attestationObject = fido.ArrayBufferPtr(attestationObject())
+        data.attestationObject = unsafe fido.ArrayBufferPtr(attestationObject())
         data.transports = m_transports
         return data
     }
@@ -95,7 +95,7 @@ extension WebCore.AuthenticatorAttestationResponse {
         if let publicKey = getPublicKey().get() {
             value.publicKey = publicKey.base64URLEncodedString
         }
-        value.attestationObject = attestationObject().base64URLEncodedString
+        value.attestationObject = unsafe attestationObject().base64URLEncodedString
         value.publicKeyAlgorithm = getPublicKeyAlgorithm()
         return value
     }
@@ -118,13 +118,13 @@ extension WebCore.AuthenticatorAssertionResponse {
     @implementation
     public func toJSON() -> WebCore.AuthenticationResponseJSON.AuthenticatorAssertionResponseJSON {
         var value = WebCore.AuthenticationResponseJSON.AuthenticatorAssertionResponseJSON()
-        if let authData = authenticatorData() {
+        if let authData = unsafe authenticatorData() {
             value.authenticatorData = authData.base64URLEncodedString
         }
-        if let signature = self.signature() {
+        if let signature = unsafe self.signature() {
             value.signature = signature.base64URLEncodedString
         }
-        if let handle = userHandle() {
+        if let handle = unsafe userHandle() {
             value.userHandle = handle.base64URLEncodedString
         }
         if let clientData = clientDataJSON() {

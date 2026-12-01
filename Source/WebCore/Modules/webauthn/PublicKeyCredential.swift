@@ -348,7 +348,7 @@ extension WebCore.PublicKeyCredential {
     @cxx
     @implementation
     public func toJSON() -> WebCore.PublicKeyCredentialJSON {
-        if let attestationResponse = fido.attestationResponse(response()).get() {
+        if let attestationResponse = unsafe fido.attestationResponse(response()).get() {
             let encodedId = rawId().base64URLEncodedString
             return fido.publicKeyCredentialJSON(
                 WebCore.RegistrationResponseJSON(
@@ -361,7 +361,7 @@ extension WebCore.PublicKeyCredential {
                 )
             )
         }
-        if let assertionResponse = fido.assertionResponse(response()).get() {
+        if let assertionResponse = unsafe fido.assertionResponse(response()).get() {
             let encodedId = rawId().base64URLEncodedString
             return fido.publicKeyCredentialJSON(
                 WebCore.AuthenticationResponseJSON(

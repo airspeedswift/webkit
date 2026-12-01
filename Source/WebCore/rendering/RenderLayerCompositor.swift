@@ -4116,7 +4116,7 @@ extension WebCore.RenderLayerCompositor {
 
         if layerForTopOverhangImage() == nil {
             createGraphicsLayer(.TopOverhangImage, .Normal)
-            scrolledContentsLayer()!.addChildBelowForSwift(layerForTopOverhangImage()!, rootContentsLayer())
+            unsafe scrolledContentsLayer()!.addChildBelowForSwift(layerForTopOverhangImage()!, rootContentsLayer())
         }
     }
 
@@ -4136,7 +4136,7 @@ extension WebCore.RenderLayerCompositor {
             createGraphicsLayer(.TopOverhangColorExtension, .Normal)
             let layer = layerForTopOverhangColorExtension()!
             layer.setDrawsContent(false)
-            scrolledContentsLayer()!.addChildBelowForSwift(layer, layerForTopOverhangImage() ?? rootContentsLayer())
+            unsafe scrolledContentsLayer()!.addChildBelowForSwift(layer, layerForTopOverhangImage() ?? rootContentsLayer())
         }
     }
 
@@ -4154,11 +4154,11 @@ extension WebCore.RenderLayerCompositor {
 
         if layerForBottomOverhangArea() == nil {
             createGraphicsLayer(.BottomOverhang, .Normal)
-            scrolledContentsLayer()!.addChildBelowForSwift(layerForBottomOverhangArea()!, rootContentsLayer())
+            unsafe scrolledContentsLayer()!.addChildBelowForSwift(layerForBottomOverhangArea()!, rootContentsLayer())
         }
 
         let frameView = m_renderView.get().frameView()
-        layerForBottomOverhangArea()!
+        unsafe layerForBottomOverhangArea()!
             .setPosition(
                 WebCore.FloatPoint(
                     0,
@@ -4176,7 +4176,7 @@ extension WebCore.RenderLayerCompositor {
         }
 
         if !wantsLayer {
-            if headerLayer() != nil {
+            if unsafe headerLayer() != nil {
                 unparentAndClearGraphicsLayer(.Header)
 
                 // The ScrollingTree knows about the header layer, and the position of the root layer is affected
@@ -4188,13 +4188,13 @@ extension WebCore.RenderLayerCompositor {
             return
         }
 
-        if headerLayer() == nil {
+        if unsafe headerLayer() == nil {
             createGraphicsLayer(.Header, .Normal)
-            scrolledContentsLayer()!.addChildAboveForSwift(headerLayer()!, rootContentsLayer())
+            unsafe scrolledContentsLayer()!.addChildAboveForSwift(headerLayer()!, rootContentsLayer())
         }
 
         let frameView = m_renderView.get().frameView()
-        let headerLayer = self.headerLayer()!
+        let headerLayer = unsafe self.headerLayer()!
         headerLayer.setPosition(
             WebCore.FloatPoint(
                 0,
@@ -4224,7 +4224,7 @@ extension WebCore.RenderLayerCompositor {
         let frameView = m_renderView.get().frameView()
 
         if !wantsLayer {
-            if footerLayer() != nil {
+            if unsafe footerLayer() != nil {
                 unparentAndClearGraphicsLayer(.Footer)
 
                 // The ScrollingTree knows about the footer layer, and the total scrollable size is affected
@@ -4236,14 +4236,14 @@ extension WebCore.RenderLayerCompositor {
             return
         }
 
-        if footerLayer() == nil {
+        if unsafe footerLayer() == nil {
             createGraphicsLayer(.Footer, .Normal)
-            scrolledContentsLayer()!.addChildAboveForSwift(footerLayer()!, rootContentsLayer())
+            unsafe scrolledContentsLayer()!.addChildAboveForSwift(footerLayer()!, rootContentsLayer())
         }
 
-        let footerLayer = self.footerLayer()!
+        let footerLayer = unsafe self.footerLayer()!
         let totalContentHeight =
-            rootContentsLayer()!.sizeForSwift().height() + Float(frameView.headerHeight()) + Float(frameView.footerHeight())
+            unsafe rootContentsLayer()!.sizeForSwift().height() + Float(frameView.headerHeight()) + Float(frameView.footerHeight())
         footerLayer.setPosition(
             WebCore.FloatPoint(
                 0,
@@ -4268,7 +4268,7 @@ extension WebCore.RenderLayerCompositor {
     @cxx
     @implementation
     public func updateLayerForOverhangAreasBackgroundColor() {
-        guard let layer = layerForOverhangAreas() else {
+        guard let layer = unsafe layerForOverhangAreas() else {
             return
         }
 
@@ -4283,7 +4283,7 @@ extension WebCore.RenderLayerCompositor {
     @cxx
     @implementation
     public func updateSizeAndPositionForOverhangAreaLayer() {
-        guard let layer = layerForOverhangAreas() else {
+        guard let layer = unsafe layerForOverhangAreas() else {
             return
         }
 
@@ -4327,7 +4327,7 @@ extension WebCore.RenderLayerCompositor {
         updateScrollLayerClipping()
 
         #if os(macOS) // HAVE(RUBBER_BANDING)
-        if let contentShadowLayer = layerForContentShadow(), let rootContentsLayer = rootContentsLayer() {
+        if let contentShadowLayer = unsafe layerForContentShadow(), let rootContentsLayer = unsafe rootContentsLayer() {
             contentShadowLayer.setPosition(rootContentsLayer.positionForSwift())
             contentShadowLayer.setSize(rootContentsLayer.sizeForSwift())
         }
@@ -4349,8 +4349,8 @@ extension WebCore.RenderLayerCompositor {
         updateSizeAndPositionForTopOverhangColorExtensionLayer()
         updateLayerForTopOverhangImage(layerForTopOverhangImage() != nil)
         updateLayerForBottomOverhangArea(layerForBottomOverhangArea() != nil)
-        updateLayerForHeader(headerLayer() != nil)
-        updateLayerForFooter(footerLayer() != nil)
+        unsafe updateLayerForHeader(headerLayer() != nil)
+        unsafe updateLayerForFooter(footerLayer() != nil)
         #endif
     }
 
@@ -4359,9 +4359,9 @@ extension WebCore.RenderLayerCompositor {
     public func updateOverflowControlsLayers() {
         #if os(macOS) // HAVE(RUBBER_BANDING)
         if requiresOverhangAreasLayer() {
-            if layerForOverhangAreas() == nil {
+            if unsafe layerForOverhangAreas() == nil {
                 createGraphicsLayer(.OverhangAreas, .Normal)
-                let layer = layerForOverhangAreas()!
+                let layer = unsafe layerForOverhangAreas()!
                 layer.setDrawsContent(false)
 
                 updateSizeAndPositionForOverhangAreaLayer()
@@ -4370,23 +4370,23 @@ extension WebCore.RenderLayerCompositor {
 
                 // We want the overhang areas layer to be positioned below the frame contents,
                 // so insert it below the clip layer.
-                overflowControlsHostLayer()!.addChildBelowForSwift(layer, layerForClipping())
+                unsafe overflowControlsHostLayer()!.addChildBelowForSwift(layer, layerForClipping())
             }
         } else {
             unparentAndClearGraphicsLayer(.OverhangAreas)
         }
 
         if requiresContentShadowLayer() {
-            if layerForContentShadow() == nil {
+            if unsafe layerForContentShadow() == nil {
                 createGraphicsLayer(.ContentShadow, .Normal)
-                let layer = layerForContentShadow()!
-                let rootContentsLayer = self.rootContentsLayer()!
+                let layer = unsafe layerForContentShadow()!
+                let rootContentsLayer = unsafe self.rootContentsLayer()!
                 layer.setSize(rootContentsLayer.sizeForSwift())
                 layer.setPosition(rootContentsLayer.positionForSwift())
                 layer.setAnchorPoint(WebCore.FloatPoint3D())
                 layer.setCustomAppearance(.ScrollingShadow)
 
-                scrolledContentsLayer()!.addChildBelowForSwift(layer, rootContentsLayer)
+                unsafe scrolledContentsLayer()!.addChildBelowForSwift(layer, rootContentsLayer)
             }
         } else {
             unparentAndClearGraphicsLayer(.ContentShadow)

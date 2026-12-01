@@ -74,7 +74,7 @@ extension WebCore.AuthenticatorAttestationResponse {
     @cxx
     @implementation
     public func getAuthenticatorData() -> fido.ArrayBufferPtr {
-        let objectBytes = attestationObject().toVector()
+        let objectBytes = unsafe attestationObject().toVector()
         let encoded: Span<UInt8> = objectBytes.span()
         guard let authData = authenticatorData(encoded) else {
             return fido.ArrayBufferPtr()
@@ -87,7 +87,7 @@ extension WebCore.AuthenticatorAttestationResponse {
     @cxx
     @implementation
     public func getPublicKeyAlgorithm() -> Int64 {
-        let objectBytes = attestationObject().toVector()
+        let objectBytes = unsafe attestationObject().toVector()
         let encoded: Span<UInt8> = objectBytes.span()
         guard let authData = authenticatorData(encoded), let key = cosePublicKey(authData), key.isMap else {
             return 0
@@ -104,7 +104,7 @@ extension WebCore.AuthenticatorAttestationResponse {
     @cxx
     @implementation
     public func getPublicKey() -> fido.ArrayBufferPtr {
-        let objectBytes = attestationObject().toVector()
+        let objectBytes = unsafe attestationObject().toVector()
         let encoded: Span<UInt8> = objectBytes.span()
         guard let authData = authenticatorData(encoded), let key = cosePublicKey(authData), key.isMap else {
             return fido.ArrayBufferPtr()
