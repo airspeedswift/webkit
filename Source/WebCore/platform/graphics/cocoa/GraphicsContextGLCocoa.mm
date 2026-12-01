@@ -120,11 +120,6 @@ IOSurface* GraphicsContextGLCocoa::displayBufferSurface()
     return displayBufferSurface.get();
 }
 
-void GraphicsContextGLCocoa::platformDidLoseDisplay()
-{
-    // The island's Cocoa platform (CocoaGLPlatform.swift) increments the display key of a lost display.
-}
-
 bool GraphicsContextGLCocoa::platformInitializeContext()
 {
     GraphicsContextGLAttributes attributes = contextAttributes();

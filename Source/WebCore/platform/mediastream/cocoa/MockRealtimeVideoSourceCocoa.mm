@@ -111,7 +111,7 @@ MockRealtimeVideoSourceMac::~MockRealtimeVideoSourceMac()
 
 void MockRealtimeVideoSourceMac::didGenerateFrame(CGImageRef image, double presentationTime)
 {
-    assertIsCurrent(runLoop());
+    // Runs on the loop of the Swift MockVideoSource (MockVideoSource.swift), which C++ has no handle to assert on.
 
     if (!m_imageTransferSession) {
         m_imageTransferSession = ImageTransferSessionVT::create(preferedPixelBufferFormat());

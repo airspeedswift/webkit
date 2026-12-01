@@ -41,9 +41,9 @@
 #include "WebKitMesh.h"
 #include <WebCore/IOSurface.h>
 #include <WebCore/ProcessIdentity.h>
-#include <wtf/BinarySemaphore.h>
 #include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/threads/BinarySemaphore.h>
 
 #define MESSAGE_CHECK(assertion) MESSAGE_CHECK_BASE(assertion, m_owner->streamConnection())
 
