@@ -117,9 +117,8 @@ struct IdentifierKeyCache: ~Copyable {
                 return IdentifierKey(rawValue: UInt(key))
             }
         } else {
-            while parse.count <= index {
-                parse.append(0)
-            }
+            // Grown to the index in one step, unset keys 0.
+            parse.append(copying: repeatElement(0, count: index + 1 - parse.count))
         }
         let key = context.parseIdentifierKey(name)
         parse[index] = key
