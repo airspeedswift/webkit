@@ -1671,8 +1671,6 @@
 		07C913DF2F820CCA003A09D8 /* Exceptions for "Tests" folder in "TestWGSL" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				WebGPU/DeviceLostTests.cpp,
-				WebGPU/InstanceDestroyTests.cpp,
 				WGSL/AliasAnalysisTests.swift,
 				WGSL/ASTStringDumperTests.swift,
 				WGSL/AttributeValidatorTests.swift,
