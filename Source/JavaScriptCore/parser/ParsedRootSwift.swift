@@ -128,6 +128,8 @@ private struct ParsedRootCellState: ~Copyable, Sendable {
         scope = nil
         // Emptied through the optional, in the cell: a force unwrap passed inout read the arena out of the cell and back.
         if keepingArena {
+            // `emptyForReuse` is out of line: inlined here, its size check read the arena's 400 bytes out of the cell
+            // into a copy to call `reservedBytes` on it.
             guard let kept = arena?.emptyForReuse() else {
                 preconditionFailure("a live cell holds an arena")
             }
@@ -142,6 +144,7 @@ private struct ParsedRootCellState: ~Copyable, Sendable {
 extension ASTArena {
     /// Empties a released arena for the next parse and returns true, or returns false when it is larger than a cell
     /// keeps.
+    @inline(never)
     fileprivate mutating func emptyForReuse() -> Bool {
         guard reservedBytes <= ParsedRootSwift.maximumSpareArenaBytes else {
             return false
