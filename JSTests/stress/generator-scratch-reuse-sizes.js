@@ -44,7 +44,7 @@ function controlFlowExpected(depth) {
     return s;
 }
 
-// A call as wide as `count` arguments, nested `nesting` deep (the CallArguments buffers the scratch keeps).
+// A call as wide as `count` arguments, nested `nesting` deep (several calls' register ranges live at once).
 function calls(count, nesting) {
     let args = [];
     for (let i = 0; i < count; ++i)

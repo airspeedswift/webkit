@@ -87,6 +87,14 @@ struct RegisterID: Equatable {
     // The generator makes one register of this kind, its ignored result, so the kind alone identifies it: one byte
     // compared, where `==` compares every field against the generator's stored register.
     var isIgnoredResult: Bool { kind == .ignoredResult }
+
+    // The local `distance` slots below this one, a local: a call's registers are a sequential range known by its
+    // highest register and its count (CallArguments).
+    func localBelow(_ distance: Int) -> RegisterID {
+        precondition(kind == .local && Int(slot) >= distance)
+        let local = Int(slot) - distance
+        return RegisterID(kind: .local, slot: local, virtualRegister: JSC.virtualRegisterForLocal(Int32(local)))
+    }
 }
 
 extension Optional where Wrapped == RegisterID {

@@ -496,8 +496,9 @@ extension BytecodeGenerator {
             }
             var excludedList: [JSC.Identifier] = []
             var args: CallArguments? = nil
-            // The registers of args, which the computed keys are written into.
-            var restArgumentRegisters: [RegisterID] = []
+            // The highest of args's registers and their count: the computed keys are written into the registers below it.
+            var restArgumentsHighest: RegisterID? = nil
+            var restArgumentsCount = 0
             var numberOfComputedProperties: UInt32 = 0
             var indexInArguments = 2
             if object.containsRestElement {
@@ -520,7 +521,8 @@ extension BytecodeGenerator {
                     additionalArguments: UInt32(indexInArguments) + numberOfComputedProperties,
                     in: &context
                 )
-                restArgumentRegisters = restArguments.argv
+                restArgumentsHighest = restArguments.highest
+                restArgumentsCount = restArguments.argumentCount
                 args = consume restArguments
             }
 
@@ -568,8 +570,9 @@ extension BytecodeGenerator {
                         var propertyName: RegisterID? = nil
                         defer { if let propertyName { scratch.value.registers.releaseUse(propertyName) } }
                         if object.containsRestElement {
+                            precondition(indexInArguments + 1 < restArgumentsCount)
                             propertyName = emitNodeForProperty(
-                                restArgumentRegisters[indexInArguments + 1],
+                                unwrap(restArgumentsHighest).localBelow(indexInArguments + 1),
                                 propertyExpression,
                                 in: &context
                             )
@@ -582,7 +585,7 @@ extension BytecodeGenerator {
                             // And for Number case, passing it to GetByVal is better for performance.
                             let keyDestination =
                                 object.containsRestElement
-                                ? restArgumentRegisters[indexInArguments + 1] : newTemporary(in: &context)
+                                ? unwrap(restArgumentsHighest).localBelow(indexInArguments + 1) : newTemporary(in: &context)
                             let key = emitToPropertyKeyOrNumber(keyDestination, unwrap(propertyName), in: &context)
                             scratch.value.registers.retainUse(key)
                             if let old = propertyName { scratch.value.registers.releaseUse(old) }

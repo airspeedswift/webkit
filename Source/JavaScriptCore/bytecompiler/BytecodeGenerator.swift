@@ -288,17 +288,18 @@ enum StaticErrorMessage: Int, CaseIterable {
 
 struct CallArguments: ~Copyable {
     let argumentsNode: ArgumentsNode?
-    // The registers, the arguments (`this` first) leading.
-    var allocatedRegisters: [RegisterID] = []
-    var argumentCount = 0
+    // The registers are a sequential range of locals: `this` is the highest, `highest`, each argument the next one
+    // down, then one or two for alignment; `registerCount` of them, none once released.
+    var highest: RegisterID
+    var registerCount: Int
+    var argumentCount: Int
 
-    var argv: [RegisterID] { Array(allocatedRegisters.prefix(argumentCount)) }
-    var thisRegister: RegisterID { allocatedRegisters[0] }
+    var thisRegister: RegisterID { highest }
     func argumentRegister(_ i: Int) -> RegisterID {
         precondition(i + 1 < argumentCount)
-        return allocatedRegisters[i + 1]
+        return highest.localBelow(i + 1)
     }
-    var stackOffset: UInt32 { UInt32(bitPattern: -allocatedRegisters[0].index + callFrameHeaderSizeInRegisters) }
+    var stackOffset: UInt32 { UInt32(bitPattern: -highest.index + callFrameHeaderSizeInRegisters) }
     var argumentCountIncludingThis: UInt32 { UInt32(argumentCount) }
 }
 
@@ -744,8 +745,6 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var identifierKeys = IdentifierKeyCache()
     var controlFlowScopeStack: [ControlFlowScope] = []
     var optionalChainTargetStack: [Label] = []
-    // Empty register buffers released CallArguments return, for the next CallArguments to reuse (one per nesting level).
-    var callArgumentsBuffers: [[RegisterID]] = []
     var tryRanges: [TryRange] = []
     var privateNameRegisters: [RegisterID] = []
     var loadedPrivateNames: [IdentifierKey] = []
@@ -795,8 +794,6 @@ struct GeneratorScratch: ~Copyable, Sendable {
         static let exceptionHandlersToEmit = Tables(rawValue: 1 << 15)
     }
     var usedTables: Tables = []
-
-    static let maximumCallArgumentsBuffers = 8
 
     init() {}
 
@@ -850,11 +847,6 @@ struct GeneratorScratch: ~Copyable, Sendable {
         GeneratorScratch.empty(&tryData, used.contains(.tryData))
         GeneratorScratch.empty(&staticErrorMessageIdentifiers, used.contains(.staticErrorMessageIdentifiers))
         GeneratorScratch.empty(&exceptionHandlersToEmit, used.contains(.exceptionHandlersToEmit))
-        // The buffers are empty (a released CallArguments empties its buffer before it returns it), one per call
-        // nesting level a generator reached: past a few levels they are freed rather than kept.
-        if callArgumentsBuffers.count > GeneratorScratch.maximumCallArgumentsBuffers {
-            callArgumentsBuffers.removeAll()
-        }
     }
 
     private static func empty<Element>(_ array: inout [Element], _ wasUsed: Bool) {
