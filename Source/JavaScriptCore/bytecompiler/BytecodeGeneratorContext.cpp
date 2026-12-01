@@ -203,7 +203,9 @@ unsigned BytecodeGeneratorContext::numCalleeLocals() { return state().codeBlock(
 void BytecodeGeneratorContext::setNumCalleeLocals(unsigned count) { state().codeBlock().setNumCalleeLocals(count); }
 unsigned BytecodeGeneratorContext::numVars() { return state().codeBlock().numVars(); }
 void BytecodeGeneratorContext::setNumVars(unsigned count) { state().codeBlock().setNumVars(count); }
-unsigned BytecodeGeneratorContext::addMetadata(OpcodeID opcodeID)
+// Out of line (here and at symbolTableGet, identifierKey and parseIdentifier): a link-time optimized build would
+// otherwise inline the body into every Swift emitter that calls it.
+NEVER_INLINE unsigned BytecodeGeneratorContext::addMetadata(OpcodeID opcodeID)
 {
     // Swift can make any OpcodeID (an unscoped enum imports with a raw-value initializer); addEntry indexes a table
     // of the opcodes that have metadata with it.
@@ -545,8 +547,8 @@ JSGenSymbolTable BytecodeGeneratorContext::cloneScopePart(JSGenSymbolTable table
 void BytecodeGeneratorContext::setUsesSloppyEval(JSGenSymbolTable table, bool value) { state().symbolTable(table).setUsesSloppyEval(value); }
 void BytecodeGeneratorContext::symbolTableAdd(JSGenSymbolTable table, const Identifier& name, SymbolTableEntry entry) { state().symbolTable(table).add(NoLockingNecessary, name.impl(), WTF::move(entry)); }
 void BytecodeGeneratorContext::symbolTableSet(JSGenSymbolTable table, const Identifier& name, SymbolTableEntry entry) { state().symbolTable(table).set(NoLockingNecessary, name.impl(), WTF::move(entry)); }
-SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, const Identifier& name) { return state().symbolTable(table).get(NoLockingNecessary, name.impl()); }
-SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, uint32_t identifierKey) { return state().symbolTable(table).get(NoLockingNecessary, identifierForKey(identifierKey)); }
+NEVER_INLINE SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, const Identifier& name) { return state().symbolTable(table).get(NoLockingNecessary, name.impl()); }
+NEVER_INLINE SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, uint32_t identifierKey) { return state().symbolTable(table).get(NoLockingNecessary, identifierForKey(identifierKey)); }
 JSGenScopeType BytecodeGeneratorContext::symbolTableScopeType(JSGenSymbolTable table) { return static_cast<JSGenScopeType>(state().symbolTable(table).scopeType()); }
 ScopeOffset BytecodeGeneratorContext::takeNextScopeOffset(JSGenSymbolTable table) { return state().symbolTable(table).takeNextScopeOffset(NoLockingNecessary); }
 void BytecodeGeneratorContext::symbolTableAddPrivateName(JSGenSymbolTable table, const Identifier& name, PrivateNameEntry entry) { state().symbolTable(table).addPrivateName(name.impl(), entry); }
@@ -603,7 +605,7 @@ uint16_t BytecodeGeneratorContext::snapshotBits(unsigned index) { return state()
 // one's address, and a number names one string. The Swift keeps the numbers (never the address) no longer than the
 // generator, which lives inside the context. The lookup comes first, on the raw pointer, so a string already numbered
 // (the common case) costs no reference count change; only a new one is referenced, by the add.
-uint32_t BytecodeGeneratorContext::identifierKey(UniquedStringImpl* impl)
+NEVER_INLINE uint32_t BytecodeGeneratorContext::identifierKey(UniquedStringImpl* impl)
 {
     if (!impl)
         return 0;
@@ -637,7 +639,7 @@ uint32_t BytecodeGeneratorContext::parseIdentifierKey(JSParseIdentifier identifi
     return identifierKey(result ? result->impl() : nullptr);
 }
 
-Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier)
+NEVER_INLINE Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier)
 {
     auto* result = state().m_root.identifierOrNull(identifier.index);
     return result ? *result : Identifier();
