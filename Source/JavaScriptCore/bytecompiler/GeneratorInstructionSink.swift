@@ -262,9 +262,8 @@ extension GeneratorInstructionSink: BytecodeInstructionSink {
         Int(context.position())
     }
 
-    // Inlined into each emitter, so what is left is the append's crossing. The append checks that the bytes are one
-    // whole instruction in every build; the assert repeats it in Debug, where the trap is in the emitter.
-    @inline(always)
+    // Called from each opcode's out-of-line emit. The append checks that the bytes are one whole instruction in every
+    // build; the assert repeats it in Debug, where the trap is in the opcode's emit.
     mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context) {
         assert(bytes.isOneInstruction)
         JSC.bytecodeGeneratorAppend(&context, bytes)
