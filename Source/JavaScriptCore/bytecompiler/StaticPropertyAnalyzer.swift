@@ -79,7 +79,8 @@ struct StaticPropertyAnalyzer: ~Copyable {
     // Reference count indicates number of live registers that alias this object.
     private struct Analysis {
         let instructionOffset: Int
-        var propertyIndexes = Set<UInt32>()
+        // How many distinct properties were put on the object (`propertiesPut` holds which), the C++ set's size.
+        var propertyCount: UInt32 = 0
         var refCount: Int32 = 0
     }
 
@@ -88,16 +89,23 @@ struct StaticPropertyAnalyzer: ~Copyable {
     // The analysis of each register, by `slot(of:)`, -1 for none; `mappedCount` of them are not -1.
     private var analysisForRegister = UniqueArray<Int32>()
     private var mappedCount = 0
+    // Every analysis's properties, as the analysis in the high half and the property index in the low: one set for
+    // the generator, kept with its storage, where a set per analysis allocated for each object given a property.
+    private var propertiesPut = Set<UInt64>()
 
     // Empties the analyzer for the next generator, keeping its tables' storage (GeneratorScratch).
     mutating func removeAll() {
         analyses.removeAll()
         analysisForRegister.removeAll()
         mappedCount = 0
+        if !propertiesPut.isEmpty {
+            propertiesPut.removeAll(keepingCapacity: true)
+        }
     }
 
     var retainedBytes: Int {
         analyses.capacity * MemoryLayout<Analysis>.stride + analysisForRegister.capacity * MemoryLayout<Int32>.stride
+            + propertiesPut.capacity * MemoryLayout<UInt64>.stride
     }
 
     // Locals (negative offsets) and arguments interleaved, so both stay dense. Constants have no analysis: their
@@ -170,7 +178,9 @@ struct StaticPropertyAnalyzer: ~Copyable {
         guard mappedCount != 0, let analysis = analysisIndex(for: dst.index) else {
             return
         }
-        analyses[analysis].propertyIndexes.insert(propertyIndex)
+        if propertiesPut.insert(UInt64(UInt32(analysis)) << 32 | UInt64(propertyIndex)).inserted {
+            analyses[analysis].propertyCount += 1
+        }
     }
 
     mutating func mov<Sink: BytecodeInstructionSink & ~Copyable>(
@@ -251,7 +261,7 @@ struct StaticPropertyAnalyzer: ~Copyable {
         guard mappedCount != 0, let analysis = analysisIndex(for: dst.index) else {
             return
         }
-        if analyses[analysis].propertyIndexes.isEmpty {
+        if analyses[analysis].propertyCount == 0 {
             return
         }
 
@@ -274,7 +284,7 @@ struct StaticPropertyAnalyzer: ~Copyable {
 
     private func record<Sink: BytecodeInstructionSink & ~Copyable>(_ analysis: Analysis, sink: inout Sink, context: inout Sink.Context) {
         let offset = analysis.instructionOffset
-        let size = UInt32(truncatingIfNeeded: analysis.propertyIndexes.count)
+        let size = analysis.propertyCount
         let opcodeSize = OpcodeSize(ofInstructionStartingWith: sink.instructionByte(at: offset, in: &context))
         let opcodeID = OpcodeID(rawValue: sink.instructionByte(at: offset + opcodeSize.firstOperandOffset - 1, in: &context))
         switch opcodeID {
