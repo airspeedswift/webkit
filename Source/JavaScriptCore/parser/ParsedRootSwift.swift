@@ -76,8 +76,13 @@ enum ParsedRootSwift {
 /// one of the few free cells that keep one (`ParsedRootSlots.freeCellsKeepingArenas`). The next parse to reserve the
 /// slot takes that arena and gives it back to the same cell with its root (`install`): a run of small parses
 /// allocates no cell and no arena buffer, and moves an arena only into its builder and back.
-private final class ParsedRootCell: Sendable {
-    let state = Mutex(ParsedRootCellState())
+///
+/// A slot's cell lives as long as the table: the parse that reserves a slot keeps its cell in its builder until the
+/// root is in it, so that the root goes in without looking the cell up again.
+final class ParsedRootCell: Sendable {
+    fileprivate let state = Mutex(ParsedRootCellState())
+
+    fileprivate init() {}
 }
 
 /// A cell's root, and the scratch the generators of its roots use in place (`withRootAndGeneratorScratch`).
@@ -146,16 +151,22 @@ extension ASTArena {
     }
 }
 
+/// A slot of the table of roots: its cell, the generation its handles carry, which counts its releases so that a
+/// handle names one parse's root only, and whether its cell, while the slot is free, keeps its released root's arena.
+private struct ParsedRootSlot {
+    let cell: ParsedRootCell
+    var generation: UInt32
+    var keepsArena = false
+}
+
 /// The live roots, by `ParsedRootHandle` index (0 is no root).
 ///
-/// A slot has no cell at index 0 and a cell at every other index. A slot's generation counts its releases, so that a
-/// handle names one parse's root only; a slot whose generation would wrap is retired, not reused.
+/// A slot's generation is 0 at index 0, whose cell holds no root, and when it would wrap: such a slot is retired, not
+/// reused. Each slot is one record, in a table held alone (no copy-on-write check per access).
 private struct ParsedRootSlots: ~Copyable {
-    var roots: [ParsedRootCell?] = []
-    var generations: [UInt32] = []
-    var freeIndices: [UInt32] = []
-    /// Whether a free slot's cell was given its released root's arena to keep, by index.
-    var keepsArena: [Bool] = []
+    /// Room for the roots a process usually holds at once, so that the first parses do not grow the table one by one.
+    var slots = UniqueArray<ParsedRootSlot>(capacity: 64)
+    var freeIndices = UniqueArray<UInt32>(capacity: 64)
     /// How many free cells keep an arena: at most `maximumSpareArenaCount`, so that what stays allocated between
     /// parses does not grow with the number of cells.
     var freeCellsKeepingArenas = 0
@@ -164,36 +175,24 @@ private struct ParsedRootSlots: ~Copyable {
     /// A finished parse's parser stacks and lexer buffers, emptied, for the next parse.
     var spareParserBuffers: ParserBuffers? = nil
 
-    /// Room for the roots a process usually holds at once, so that the first parses do not grow the table one by one.
+    /// Slot 0, which names no root.
     init() {
-        roots.reserveCapacity(64)
-        freeIndices.reserveCapacity(64)
-        generations.reserveCapacity(64)
-        keepsArena.reserveCapacity(64)
-        roots.append(nil)
-        generations.append(0)
-        keepsArena.append(false)
+        slots.append(ParsedRootSlot(cell: ParsedRootCell(), generation: 0))
     }
 
     /// A slot for a parse: a free one, or a new one with a new cell (the one place a cell is allocated).
     mutating func reserveSlot() -> (index: UInt32, cell: ParsedRootCell) {
-        let index: UInt32
-        if let free = freeIndices.popLast() {
-            index = free
-            if keepsArena[Int(index)] {
-                keepsArena[Int(index)] = false
-                freeCellsKeepingArenas -= 1
-            }
-        } else {
-            index = UInt32(roots.count)
-            roots.append(ParsedRootCell())
-            generations.append(1)
-            keepsArena.append(false)
+        guard !freeIndices.isEmpty else {
+            let cell = ParsedRootCell()
+            slots.append(ParsedRootSlot(cell: cell, generation: 1))
+            return (UInt32(slots.count - 1), cell)
         }
-        guard let cell = roots[Int(index)] else {
-            preconditionFailure("a slot keeps its cell")
+        let index = freeIndices.removeLast()
+        if slots[Int(index)].keepsArena {
+            slots[Int(index)].keepsArena = false
+            freeCellsKeepingArenas -= 1
         }
-        return (index, cell)
+        return (index, slots[Int(index)].cell)
     }
 
     /// Whether the cell of a slot being freed is to keep its arena, counted at once, under the lock that decides it,
@@ -208,9 +207,9 @@ private struct ParsedRootSlots: ~Copyable {
 
     /// Gives a slot back to the free list, marked as keeping the arena `claimArenaKeeping` counted for it.
     mutating func freeSlot(_ index: UInt32, keepingArena: Bool) {
-        precondition(generations[Int(index)] != 0, "a retired slot is not reused")
+        precondition(slots[Int(index)].generation != 0, "a retired slot is not reused")
         freeIndices.append(index)
-        keepsArena[Int(index)] = keepingArena
+        slots[Int(index)].keepsArena = keepingArena
     }
 }
 
@@ -226,23 +225,21 @@ extension ParsedRootSwift {
         _ arena: consuming ASTArena,
         _ scope: ScopeNode,
         slot: UInt32,
+        cell: ParsedRootCell,
         sparing scratch: consuming ASTBuilder.Scratch,
         _ parserBuffers: consuming ParserBuffers
     ) -> JSC.ParsedRootHandle {
         var spare = Self.spare(scratch)
         var spareParser = Self.spare(parserBuffers)
-        let (handle, cell) = liveRoots.withLock { table in
+        let handle = liveRoots.withLock { table in
             if table.spareScratch == nil {
                 swap(&table.spareScratch, &spare)
             }
             if table.spareParserBuffers == nil {
                 swap(&table.spareParserBuffers, &spareParser)
             }
-            let handle = JSC.ParsedRootHandle(index: slot, generation: table.generations[Int(slot)])
-            return (handle, table.roots[Int(slot)])
-        }
-        guard let cell else {
-            preconditionFailure("a slot keeps its cell")
+            assert(table.slots[Int(slot)].cell === cell)
+            return JSC.ParsedRootHandle(index: slot, generation: table.slots[Int(slot)].generation)
         }
         var pending = Optional(arena)
         cell.state.withLock { state in
@@ -255,15 +252,11 @@ extension ParsedRootSwift {
 
     /// The cell of the root a handle names; the root stays live until the handle is released.
     private static func cell(_ handle: JSC.ParsedRootHandle) -> ParsedRootCell {
-        let cell = liveRoots.withLock { table in
-            let generation = table.generations[Int(handle.index)]
-            precondition(generation == handle.generation, "a parsed root is read after it is released")
-            return table.roots[Int(handle.index)]
+        liveRoots.withLock { table in
+            let slot = Int(handle.index)
+            precondition(table.slots[slot].generation == handle.generation, "a parsed root is read after it is released")
+            return table.slots[slot].cell
         }
-        guard let cell else {
-            preconditionFailure("a parsed root is read after it is released")
-        }
-        return cell
     }
 
     /// Lends the arena and the scope node of the root a handle names to `body`, in its cell and under the cell's lock
@@ -293,13 +286,10 @@ extension ParsedRootSwift {
         precondition(handle.index != 0)
         let (cell, retired, keepingArena) = liveRoots.withLock { table in
             let index = Int(handle.index)
-            precondition(table.generations[index] == handle.generation, "a parsed root is released once")
-            table.generations[index] &+= 1
-            let retired = table.generations[index] == 0
-            return (table.roots[index], retired, !retired && table.claimArenaKeeping())
-        }
-        guard let cell else {
-            preconditionFailure("a parsed root is released once")
+            precondition(table.slots[index].generation == handle.generation, "a parsed root is released once")
+            table.slots[index].generation &+= 1
+            let retired = table.slots[index].generation == 0
+            return (table.slots[index].cell, retired, !retired && table.claimArenaKeeping())
         }
         cell.state.withLock { state in
             state.release(keepingArena: keepingArena)
@@ -329,22 +319,21 @@ extension ParsedRootSwift {
         _ arena: consuming ASTArena,
         _ scratch: consuming ASTBuilder.Scratch,
         _ parserBuffers: consuming ParserBuffers,
-        slot: UInt32
+        slot: UInt32,
+        cell: ParsedRootCell
     ) {
         let fits = arena.reservedBytes <= maximumSpareArenaBytes
         var spare = Self.spare(scratch)
         var spareParser = Self.spare(parserBuffers)
-        let (cell, keepingArena) = liveRoots.withLock { table in
+        let keepingArena = liveRoots.withLock { table in
             if table.spareScratch == nil {
                 swap(&table.spareScratch, &spare)
             }
             if table.spareParserBuffers == nil {
                 swap(&table.spareParserBuffers, &spareParser)
             }
-            return (table.roots[Int(slot)], fits && table.claimArenaKeeping())
-        }
-        guard let cell else {
-            preconditionFailure("a slot keeps its cell")
+            assert(table.slots[Int(slot)].cell === cell)
+            return fits && table.claimArenaKeeping()
         }
         if keepingArena {
             var pending = Optional(arena)
@@ -390,13 +379,18 @@ extension ParsedRootSwift {
             swap(&table.spareParserBuffers, &parserBuffers)
             // The free cells stay counted as keeping arenas until the next parses reserve them, so that releases
             // meanwhile keep no new ones.
-            return table.roots
+            var cells: [ParsedRootCell] = []
+            cells.reserveCapacity(table.slots.count)
+            for slot in table.slots.indices {
+                cells.append(table.slots[slot].cell)
+            }
+            return cells
         }
         // Freed here, after the table's lock is given up.
         scratch = nil
         parserBuffers = nil
         for cell in cells {
-            cell?.state
+            cell.state
                 .withLock { state in
                     // A free cell's arena; a live cell's is its root's, and a reserved cell's is in its builder.
                     if state.scope == nil {
@@ -451,6 +445,7 @@ extension ASTBuilder {
         arena = cell.state.withLock { $0.takeArena() }
         scratch = keptScratch.take() ?? Scratch()
         slot = reservedSlot
+        rootCell = cell
         arena.removeAll(sourceLength: sourceLength)
     }
 }
@@ -533,7 +528,7 @@ extension ASTBuilder {
         if let function = ParsedRootSwift.singleFunctionDeclaration(arena, scope) {
             result.singleFunctionDeclaration = .init(function.index)
         }
-        result.rootHandle = ParsedRootSwift.install(arena, scope, slot: slot, sparing: scratch, parserBuffers)
+        result.rootHandle = ParsedRootSwift.install(arena, scope, slot: slot, cell: rootCell, sparing: scratch, parserBuffers)
     }
 
     /// The root scope's function declarations, as the facade's table has them: the parsed root's storage takes the
