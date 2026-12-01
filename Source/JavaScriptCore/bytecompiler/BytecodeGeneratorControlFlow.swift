@@ -1383,7 +1383,8 @@ extension BytecodeGenerator {
                 : OpSwitchChar.decode(at: offset, of: &sink, context: &context).tableIndex
             var branchOffsets: [Int32] = []
             branchOffsets.reserveCapacity(labels.count * 2)
-            var alreadyHandled = Set<Int32>()
+            // Room for every clause's key up front: the set never grows while the clauses are listed.
+            var alreadyHandled = Set<Int32>(minimumCapacity: labels.count)
             for (label, node) in zip(labels, nodes) {
                 let key = switchKey(node, switchInfo.switchType, in: &context)
                 // There is a chance that we may list up duplicate keys. In this case, the first one wins.

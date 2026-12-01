@@ -125,10 +125,7 @@ struct GeneratorMap<Key: GeneratorMapKey, Value>: ~Copyable {
     private mutating func rebuildIndex(capacity: Int) {
         // In the storage the index has, which a reused map keeps (GeneratorScratch).
         index.removeAll()
-        index.reserveCapacity(capacity)
-        while index.count < capacity {
-            index.append(0)
-        }
+        index.append(copying: repeatElement(0, count: capacity))
         let mask = capacity - 1
         for position in entries.indices {
             var slot = Self.slot(of: entries[position].key, mask: mask)
