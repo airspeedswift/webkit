@@ -776,6 +776,18 @@ struct GeneratorScratch: ~Copyable, Sendable {
 
     init() {}
 
+    // Every table empty for the next generator, as `removeAll`, or the storage freed when it is more than
+    // `maximumBytes`. Out of line, so that the size is read where the scratch lies: inlined into the cell's lend
+    // (ParsedRootSwift.swift), the read was of a whole copy of the scratch.
+    @inline(never)
+    mutating func removeAll(keepingAtMost maximumBytes: Int) {
+        guard retainedBytes <= maximumBytes else {
+            self = GeneratorScratch()
+            return
+        }
+        removeAll()
+    }
+
     // Every table empty, as a new scratch's; the storage stays.
     mutating func removeAll() {
         labels.removeAll()
