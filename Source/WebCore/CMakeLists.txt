@@ -4228,6 +4228,10 @@ if (APPLE)
     webkit_target_add_swift_options(WebCore "-I ${CMAKE_CURRENT_BINARY_DIR}/PALSoftLinkTypes")
     # Apple CMake's JavaScriptCore.framework/Headers has headers that JavaScriptCore.h doesn't include.
     webkit_target_add_swift_options(WebCore "-Xcc -Wno-incomplete-umbrella")
+    # WTF's Swift module (its CxxCompletionHandler protocol, which CompletionHandler.h conforms to on Apple).
+    if (APPLE AND SWIFT_REQUIRED)
+        webkit_target_add_swift_options(WebCore "-I${CMAKE_BINARY_DIR}/Source/WTF/wtf")
+    endif ()
     # The internal SDK's TCC module warns that an attribute on libc++'s div() follows its definition.
     if (USE_APPLE_INTERNAL_SDK)
         webkit_target_add_swift_options(WebCore "-Xcc -Wno-ignored-attributes")

@@ -1184,6 +1184,10 @@ if (NOT APPLE)
         ${_webkit_swift_memory_safety_features})
 endif ()
 webkit_target_add_swift_options(WebKit "-Werror SendableClosureCaptures")
+# WTF's Swift module (its CxxCompletionHandler protocol, which CompletionHandler.h conforms to on Apple).
+if (APPLE AND SWIFT_REQUIRED)
+    webkit_target_add_swift_options(WebKit "-I${CMAKE_BINARY_DIR}/Source/WTF/wtf")
+endif ()
 
 if (WebKit_PUBLIC_FRAMEWORK_HEADERS)
     WEBKIT_COPY_FILES(WebKit_CopyHeaders
