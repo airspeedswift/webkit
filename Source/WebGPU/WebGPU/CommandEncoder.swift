@@ -1478,6 +1478,10 @@ extension CommandEncoderImpl {
             return makeInvalidRenderPass("GPUDevice was invalid, this will be an error submitting the command buffer")
         }
 
+        if let timestampWrites = optionalTimestampWrites {
+            recordTimestampWrites(timestampWrites)
+        }
+
         return createRenderPassEncoder(descriptor,
             visibilityResultBufferSize,
             depthReadOnly,
@@ -2395,10 +2399,78 @@ extension CommandEncoderImpl {
                     destinationBuffer: destinationBuffer,
                     destinationOffset: Int(destinationOffset)
                 )
+            clearUnusedTimestampSlots(
+                querySet,
+                firstQuery: firstQuery,
+                queryCount: queryCount,
+                destinationBuffer: destinationBuffer,
+                destinationOffset: destinationOffset
+            )
             return true
         }
 
         return false
+    }
+
+    // Records that a valid pass writes the timestamps of `timestampWrites`: for the resolves of this encoder at once, and for
+    // those of every later encoder once this one is committed.
+    private func recordTimestampWrites(_ timestampWrites: GPUPassTimestampWrites) {
+        let querySet = timestampWrites.querySet
+        let beginning = timestampWrites.beginningOfPassWriteIndex
+        let end = timestampWrites.endOfPassWriteIndex
+        let id = ObjectIdentifier(querySet)
+        var slots = writtenTimestampSlots[id]?.slots ?? []
+        if let beginning, beginning < querySet.count() {
+            slots.insert(beginning)
+        }
+        if let end, end < querySet.count() {
+            slots.insert(end)
+        }
+        writtenTimestampSlots[id] = (querySet, slots)
+        addCommitAction(.markTimestampSlotsWritten(querySet, beginning: beginning, end: end))
+    }
+
+    // Fills with zero the samples of a timestamp resolve that no pass of this encoder, and no committed pass, was given to write.
+    // The blit encoder is the one the resolve just used.
+    private func clearUnusedTimestampSlots(
+        _ querySet: QuerySetImpl,
+        firstQuery: UInt32,
+        queryCount: UInt32,
+        destinationBuffer: any MTLBuffer,
+        destinationOffset: UInt64
+    ) {
+        guard let blitCommandEncoder = blitCommandEncoder(), encoderIsCurrent(blitCommandEncoder) else {
+            return
+        }
+        let sampleSize = UInt64(MemoryLayout<UInt64>.size)
+        let (lastQuery, queryOverflow) = firstQuery.addingReportingOverflow(queryCount)
+        let (byteCount, byteCountOverflow) = UInt64(queryCount).multipliedReportingOverflow(by: sampleSize)
+        let (endByte, endByteOverflow) = destinationOffset.addingReportingOverflow(byteCount)
+        guard !queryOverflow, !byteCountOverflow, !endByteOverflow, lastQuery <= querySet.count(), endByte <= UInt64(destinationBuffer.length) else {
+            return
+        }
+        let encoderSlots = writtenTimestampSlots[ObjectIdentifier(querySet)]?.slots ?? []
+        func isWritten(_ query: UInt32) -> Bool {
+            querySet.isSlotWritten(query) || encoderSlots.contains(query)
+        }
+        var query = firstQuery
+        while query < lastQuery {
+            if isWritten(query) {
+                query += 1
+                continue
+            }
+            let runStart = query
+            while query < lastQuery && !isWritten(query) {
+                query += 1
+            }
+            guard
+                let offset = Int(exactly: destinationOffset + UInt64(runStart - firstQuery) * sampleSize),
+                let length = Int(exactly: UInt64(query - runStart) * sampleSize)
+            else {
+                return
+            }
+            blitCommandEncoder.fill(buffer: destinationBuffer, range: offset..<(offset + length), value: 0)
+        }
     }
 
     private func validateResolveQuerySet(
@@ -2720,6 +2792,9 @@ extension CommandEncoderImpl {
 
         self.setExistingEncoder(computeCommandEncoder)
         computeCommandEncoder.label = label?.isEmpty == false ? label : nil
+        if let timestampWrites = optionalTimestampWrites {
+            recordTimestampWrites(timestampWrites)
+        }
 
         return makeComputePassEncoderImpl(computeCommandEncoder, self)
     }
@@ -2859,6 +2934,7 @@ struct BufferAndEncoderLinks {
 enum CommitAction {
     case indirectBufferInvalidated(BufferAndEncoderLinks)
     case rebindBundleSamplers(RenderBundleImpl)
+    case markTimestampSlotsWritten(QuerySetImpl, beginning: UInt32?, end: UInt32?)
 }
 
 /// The skipped draw-indexed validations of one buffer.
@@ -2943,6 +3019,9 @@ public final class CommandEncoderImpl: GPUObjectReference, LinkedImpl {
     private var trackedTextures: [TextureImpl] = []
     private var trackedTextureViews: [TextureViewImpl] = []
     private var trackedQuerySets: [QuerySetImpl] = []
+    // The timestamp slots the passes of this encoder write, per query set (held, so that its identity is not reused), until
+    // clearTracking().
+    private var writtenTimestampSlots: [ObjectIdentifier: (querySet: QuerySetImpl, slots: Set<UInt32>)] = [:]
     // The external textures that recorded this encoder in pendingUsers, and the planes it used, until clearTracking().
     // Not held, so that an external texture's Impl, which holds its Device, dies when its callers let go of it.
     private var trackedExternalTextures = ImplLinkList<ExternalTextureImpl>()
@@ -3696,6 +3775,7 @@ public final class CommandEncoderImpl: GPUObjectReference, LinkedImpl {
         trackedTextures = []
         trackedTextureViews = []
         trackedQuerySets = []
+        writtenTimestampSlots = [:]
         trackedExternalTextures.removeAll()
         retainedExternalTexturePlanes = []
         for impl in buffers {
@@ -3787,6 +3867,13 @@ public final class CommandEncoderImpl: GPUObjectReference, LinkedImpl {
                 }
             case .rebindBundleSamplers(let bundleImpl):
                 result = bundleImpl.rebindSamplersIfNeeded() && result
+            case .markTimestampSlotsWritten(let querySet, let beginning, let end):
+                if let beginning {
+                    querySet.markSlotWritten(beginning)
+                }
+                if let end {
+                    querySet.markSlotWritten(end)
+                }
             }
         }
         withExtendedLifetime(actions) {}

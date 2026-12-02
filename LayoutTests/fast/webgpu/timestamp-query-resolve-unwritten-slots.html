@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>WebGPU: resolving a timestamp GPUQuerySet zeroes the slots no pass wrote</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+const slotCount = 8;
+
+async function getDevice()
+{
+    const adapter = await navigator.gpu.requestAdapter();
+    assert_true(adapter !== null, "Failed to get GPU adapter");
+    if (!adapter.features.has('timestamp-query'))
+        return null;
+    const device = await adapter.requestDevice({ requiredFeatures: ['timestamp-query'] });
+    assert_true(device !== null, "Failed to get GPU device");
+    return device;
+}
+
+function writeTimestamps(device, encoder, querySet, beginningOfPassWriteIndex, endOfPassWriteIndex)
+{
+    const pass = encoder.beginComputePass({ timestampWrites: { querySet, beginningOfPassWriteIndex, endOfPassWriteIndex } });
+    pass.end();
+}
+
+function resolve(device, encoder, querySet, firstQuery, queryCount)
+{
+    const resolveBuffer = device.createBuffer({ size: queryCount * 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    const readBuffer = device.createBuffer({ size: queryCount * 8, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    encoder.resolveQuerySet(querySet, firstQuery, queryCount, resolveBuffer, 0);
+    encoder.copyBufferToBuffer(resolveBuffer, 0, readBuffer, 0, queryCount * 8);
+    return readBuffer;
+}
+
+async function read(readBuffer)
+{
+    await readBuffer.mapAsync(GPUMapMode.READ);
+    const values = Array.from(new BigUint64Array(readBuffer.getMappedRange().slice(0)));
+    readBuffer.unmap();
+    return values;
+}
+
+// Leaves the pooled counter samples of a released query set range nonzero.
+async function dirtyPool(device)
+{
+    const querySet = device.createQuerySet({ type: 'timestamp', count: slotCount });
+    const encoder = device.createCommandEncoder();
+    for (let i = 0; i < slotCount; i += 2)
+        writeTimestamps(device, encoder, querySet, i, i + 1);
+    const readBuffer = resolve(device, encoder, querySet, 0, slotCount);
+    device.queue.submit([encoder.finish()]);
+    const values = await read(readBuffer);
+    querySet.destroy();
+    return values;
+}
+
+promise_test(async t => {
+    const device = await getDevice();
+    if (!device)
+        return;
+    const dirtied = await dirtyPool(device);
+    assert_true(dirtied.some(value => value != 0n), "the pool was dirtied");
+
+    const querySet = device.createQuerySet({ type: 'timestamp', count: slotCount });
+    const encoder = device.createCommandEncoder();
+    const readBuffer = resolve(device, encoder, querySet, 0, slotCount);
+    device.queue.submit([encoder.finish()]);
+    assert_array_equals(await read(readBuffer), new Array(slotCount).fill(0n));
+}, 'A timestamp query set that nothing wrote resolves to zeroes');
+
+promise_test(async t => {
+    const device = await getDevice();
+    if (!device)
+        return;
+    await dirtyPool(device);
+
+    const querySet = device.createQuerySet({ type: 'timestamp', count: slotCount });
+    const encoder = device.createCommandEncoder();
+    writeTimestamps(device, encoder, querySet, 2, 3);
+    const readBuffer = resolve(device, encoder, querySet, 0, slotCount);
+    device.queue.submit([encoder.finish()]);
+    const values = await read(readBuffer);
+    for (let i = 0; i < slotCount; ++i) {
+        if (i == 2 || i == 3)
+            assert_true(values[i] != 0n, "slot " + i + " was written");
+        else
+            assert_equals(values[i], 0n, "slot " + i + " was not written");
+    }
+}, 'Slots no pass wrote resolve to zero in the encoder that wrote the others');
+
+promise_test(async t => {
+    const device = await getDevice();
+    if (!device)
+        return;
+    await dirtyPool(device);
+
+    const querySet = device.createQuerySet({ type: 'timestamp', count: slotCount });
+    const first = device.createCommandEncoder();
+    writeTimestamps(device, first, querySet, 4, 5);
+    device.queue.submit([first.finish()]);
+
+    const second = device.createCommandEncoder();
+    const readBuffer = resolve(device, second, querySet, 3, 4);
+    device.queue.submit([second.finish()]);
+    const values = await read(readBuffer);
+    assert_equals(values[0], 0n, "slot 3 was not written");
+    assert_true(values[1] != 0n, "slot 4 was written by a submitted encoder");
+    assert_true(values[2] != 0n, "slot 5 was written by a submitted encoder");
+    assert_equals(values[3], 0n, "slot 6 was not written");
+}, 'A resolve in a later encoder keeps the slots a submitted pass wrote and zeroes the others');
+</script>
+</body>
+</html>

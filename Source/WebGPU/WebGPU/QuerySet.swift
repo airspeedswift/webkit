@@ -52,6 +52,9 @@ public final class QuerySetImpl: GPUObjectReference {
     // nil only for invalid query sets.
     let queryType: WebGPU.QueryType?
     private var destroyed = false
+    // The slots of a timestamp query set that a submitted pass was given to write. The leased range of the pooled counter sample
+    // buffer holds whatever an earlier lease left in the other slots, so a resolve zeroes them.
+    private var writtenSlots = Set<UInt32>()
     /// The encoders that used this query set: emptied only by destroy(), never by the encoders.
     var tracking = EncoderTracking()
     // Declared last, so that the device outlives the rest of the query set.
@@ -124,6 +127,16 @@ public final class QuerySetImpl: GPUObjectReference {
 
     func count() -> UInt32 {
         queryCount
+    }
+
+    func isSlotWritten(_ slot: UInt32) -> Bool {
+        writtenSlots.contains(slot)
+    }
+
+    func markSlotWritten(_ slot: UInt32) {
+        if slot < queryCount {
+            writtenSlots.insert(slot)
+        }
     }
 
     func hasType() -> Bool {
