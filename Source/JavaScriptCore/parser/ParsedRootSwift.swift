@@ -231,12 +231,13 @@ extension ParsedRootSwift {
     ) -> JSC.ParsedRootHandle {
         var spare = Self.spare(scratch)
         var spareParser = Self.spare(parserBuffers)
+        // Moved in with one take each: a swap with the table's empty spare copies each value three times.
         let handle = liveRoots.withLock { table in
             if table.spareScratch == nil {
-                swap(&table.spareScratch, &spare)
+                table.spareScratch = spare.take()
             }
             if table.spareParserBuffers == nil {
-                swap(&table.spareParserBuffers, &spareParser)
+                table.spareParserBuffers = spareParser.take()
             }
             assert(table.slots[Int(slot)].cell === cell)
             return JSC.ParsedRootHandle(index: slot, generation: table.slots[Int(slot)].generation)
@@ -429,21 +430,31 @@ extension ASTBuilder {
     /// A builder for a parse of `sourceLength` characters, with a slot for its root.
     ///
     /// The builder gets the arena the slot's cell keeps, emptied (or a new one), and the table's kept builder scratch;
-    /// `parserBuffers` gets the table's kept parser buffers, or new ones. What the table keeps is taken under its lock.
+    /// `parserBuffers`, which the caller makes empty, gets the table's kept parser buffers when it keeps some. What
+    /// the table keeps is taken under its lock.
     ///
     /// The arena and the scratch go into the builder where it is made, and the parser buffers where the caller
-    /// holds them, rather than through a value that holds all three.
+    /// holds them, rather than through a value that holds all three. Each is taken out of the table once: a swap
+    /// with an empty local copies each value three times.
     init(reservingFor sourceLength: Int, parser parserBuffers: inout ParserBuffers) {
         var keptScratch: Scratch? = nil
-        var keptParserBuffers: ParserBuffers? = nil
         let (reservedSlot, cell) = liveRoots.withLock { table in
-            swap(&table.spareScratch, &keptScratch)
-            swap(&table.spareParserBuffers, &keptParserBuffers)
+            keptScratch = table.spareScratch.take()
+            switch table.spareParserBuffers.take() {
+            case .some(let kept):
+                parserBuffers = kept
+            case .none:
+                break
+            }
             return table.reserveSlot()
         }
-        parserBuffers = keptParserBuffers.take() ?? ParserBuffers()
         arena = cell.state.withLock { $0.takeArena() }
-        scratch = keptScratch.take() ?? Scratch()
+        switch keptScratch.take() {
+        case .some(let kept):
+            scratch = kept
+        case .none:
+            scratch = Scratch()
+        }
         slot = reservedSlot
         rootCell = cell
         arena.removeAll(sourceLength: sourceLength)
