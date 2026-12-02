@@ -98,7 +98,7 @@ struct IdentifierKeyCache: ~Copyable {
         parse.removeAll()
     }
 
-    var retainedBytes: Int { parse.capacity * MemoryLayout<UInt32>.stride }
+    var retainedBytes: Int { parse.capacity &* MemoryLayout<UInt32>.stride }
 
     mutating func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
         var key = wellKnown[name.rawValue]
