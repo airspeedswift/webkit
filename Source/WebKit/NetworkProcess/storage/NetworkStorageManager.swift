@@ -52,10 +52,12 @@ private func takeName(_ argument: DecodedName) -> WTF.String? {
 }
 
 // The origin of a message's C++-decoded IPC::Untrusted<ClientOrigin> argument, opened without a validation procedure
-// (IPC::UnvalidatedReason::NeedsReview): the handlers keep their own site checks. Each argument is taken once, by the
-// handler it is passed to.
+// (IPC::UnvalidatedReason::NeedsReview). The C++ handlers this replaced opened the origin the same way and then checked
+// its site themselves, so the Swift handlers keep those site checks. Each argument is taken once, by the handler it is
+// passed to.
+// FIXME: Replace NeedsReview with a validation procedure when the C++ handlers' follow-up does.
 private func takeOrigin(_ argument: CxxDecodedArguments.NetworkStorageManager.FileSystemGetDirectoryOrigin) -> WebCore.ClientOrigin {
-    guard let origin = WebKit.takeUnvalidatedNeedsReview(argument).value else {
+    guard let origin = unsafe WebKit.takeUnvalidatedNeedsReview(argument).value else {
         fatalError("a C++-decoded argument is taken once")
     }
     return origin

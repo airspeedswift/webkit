@@ -24,10 +24,13 @@
 import WebKit_Internal
 
 // The domain of a message's C++-decoded IPC::Untrusted<RegistrableDomain> argument, opened without a validation procedure
-// (IPC::UnvalidatedReason::NeedsReview): the handlers keep their own checks. Each argument is taken once, by the handler it
-// is passed to.
+// (IPC::UnvalidatedReason::NeedsReview). The C++ handlers this replaced opened the domain the same way and then checked it
+// themselves (logUserInteraction: NetworkProcess::allowsFirstPartyForCookies; the others pass it to the statistics store
+// unchecked), so the Swift handlers keep those checks and add none. Each argument is taken once, by the handler it is
+// passed to.
+// FIXME: Replace NeedsReview with a validation procedure when the C++ handlers' follow-up does.
 private func takeDomain(_ argument: CxxDecodedArguments.NetworkConnectionToWebProcess.LogUserInteractionDomain) -> IPCTypes.RegistrableDomain {
-    guard let domain = WebKit.takeUnvalidatedNeedsReview(argument).value else {
+    guard let domain = unsafe WebKit.takeUnvalidatedNeedsReview(argument).value else {
         fatalError("a C++-decoded argument is taken once")
     }
     return IPCTypes.RegistrableDomain(string: IPCCoding.WTFString.swiftString(WebKit.ResourceLoadStatisticsStore.string(domain)))

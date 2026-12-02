@@ -297,7 +297,7 @@ public:
 
     ~WriteOperation()
     {
-        ASSERT_WITH_SECURITY_IMPLICATION(isMainRunLoop());
+        RELEASE_ASSERT(isMainRunLoop());
     }
 
     NODELETE Storage::WriteOperationIdentifier identifier() const { return m_identifier; }
