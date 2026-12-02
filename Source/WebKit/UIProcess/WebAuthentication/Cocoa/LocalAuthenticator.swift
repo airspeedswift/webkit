@@ -138,7 +138,7 @@ extension WebKit.LocalAuthenticator {
 
         let weakThis = WebKit.WeakPtrLocalAuthenticator(self, .Yes)
         let callback = WebKit.LocalUserVerificationHandler { (verification: WebKit.LocalConnection.UserVerification) in
-            assert(WTF.RunLoop.isMain())
+            precondition(WTF.RunLoop.isMain())
             if let this = WebKit.LocalAuthenticator.protectedAuthenticator(weakThis).get() {
                 this.continueMakeCredentialAfterUserVerification(accessControl, verification, context)
             }

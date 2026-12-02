@@ -129,7 +129,7 @@ extension WebKit.NetworkStorageManager {
         reply: consuming NetworkStorageManagerFileSystemGetDirectoryReply
     ) {
         let origin = takeOrigin(origin)
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
         guard storageSiteCheck(connection, origin) else {
             reply.send(.failure(IPCUnexpected(.unknown)))
             return
@@ -140,7 +140,7 @@ extension WebKit.NetworkStorageManager {
     }
 
     func closeHandle(connection: IPC.Connection, identifier: IPCTypes.FileSystemHandleIdentifier) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         accessibleFileSystemHandle(connection, identifier)?.close()
     }
@@ -151,7 +151,7 @@ extension WebKit.NetworkStorageManager {
         targetIdentifier: IPCTypes.FileSystemHandleIdentifier,
         reply: consuming NetworkStorageManagerIsSameEntryReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier) else {
             reply.send(false)
@@ -168,7 +168,7 @@ extension WebKit.NetworkStorageManager {
         createIfNecessary: Bool,
         reply: consuming NetworkStorageManagerGetFileHandleReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier), let name = takeName(name) else {
             reply.send(.failure(IPCUnexpected(.unknown)))
@@ -187,7 +187,7 @@ extension WebKit.NetworkStorageManager {
         createIfNecessary: Bool,
         reply: consuming NetworkStorageManagerGetDirectoryHandleReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier), let name = takeName(name) else {
             reply.send(.failure(IPCUnexpected(.unknown)))
@@ -208,7 +208,7 @@ extension WebKit.NetworkStorageManager {
         deleteRecursively: Bool,
         reply: consuming NetworkStorageManagerRemoveEntryReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier), let name = takeName(name) else {
             reply.send(.unknown)
@@ -224,7 +224,7 @@ extension WebKit.NetworkStorageManager {
         targetIdentifier: IPCTypes.FileSystemHandleIdentifier,
         reply: consuming NetworkStorageManagerResolveReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier) else {
             reply.send(.failure(IPCUnexpected(.unknown)))
@@ -241,7 +241,7 @@ extension WebKit.NetworkStorageManager {
         newName: CxxDecodedArguments.NetworkStorageManager.MoveNewName,
         reply: consuming NetworkStorageManagerMoveReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier), let newName = takeName(newName) else {
             reply.send(.unknown)
@@ -256,7 +256,7 @@ extension WebKit.NetworkStorageManager {
         identifier: IPCTypes.FileSystemHandleIdentifier,
         reply: consuming NetworkStorageManagerGetFileReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier) else {
             reply.send(.failure(IPCUnexpected(.unknown)))
@@ -287,7 +287,7 @@ extension WebKit.NetworkStorageManager {
         accessHandleIdentifier: IPCTypes.FileSystemSyncAccessHandleIdentifier,
         reply: consuming NetworkStorageManagerCloseSyncAccessHandleReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         if let handle = accessibleFileSystemHandle(connection, identifier) {
             _ = handle.closeSyncAccessHandle(accessHandleIdentifier)
@@ -302,7 +302,7 @@ extension WebKit.NetworkStorageManager {
         newCapacity: UInt64,
         reply: consuming NetworkStorageManagerRequestNewCapacityForSyncAccessHandleReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier) else {
             reply.send(nil)
@@ -324,7 +324,7 @@ extension WebKit.NetworkStorageManager {
         keepExistingData: Bool,
         reply: consuming NetworkStorageManagerCreateWritableReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier) else {
             reply.send(.failure(IPCUnexpected(.unknown)))
@@ -341,7 +341,7 @@ extension WebKit.NetworkStorageManager {
         reason: IPCTypes.FileSystemWriteCloseReason,
         reply: consuming NetworkStorageManagerCloseWritableReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier) else {
             reply.send(.unknown)
@@ -362,7 +362,7 @@ extension WebKit.NetworkStorageManager {
         hasDataError: Bool,
         reply: consuming NetworkStorageManagerExecuteCommandForWritableReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier) else {
             reply.send(.unknown)
@@ -389,7 +389,7 @@ extension WebKit.NetworkStorageManager {
         identifier: IPCTypes.FileSystemHandleIdentifier,
         reply: consuming NetworkStorageManagerGetHandleNamesReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier) else {
             reply.send(.failure(IPCUnexpected(.unknown)))
@@ -405,7 +405,7 @@ extension WebKit.NetworkStorageManager {
         name: CxxDecodedArguments.NetworkStorageManager.GetHandleName,
         reply: consuming NetworkStorageManagerGetHandleReply
     ) {
-        assert(!WTF.RunLoop.isMain())
+        precondition(!WTF.RunLoop.isMain())
 
         guard let handle = accessibleFileSystemHandle(connection, identifier), let name = takeName(name) else {
             reply.send(.failure(IPCUnexpected(.unknown)))
@@ -421,7 +421,7 @@ extension WebKit.NetworkStorageManager {
         globalIdentifier: FileSystemHandleGlobalIdentifier
     ) throws(InvalidMessage) {
         let origin = takeOrigin(origin)
-        assert(workQueue().isCurrent())
+        precondition(workQueue().isCurrent())
 
         try messageCheck("the connection may use the origin's site") {
             isSiteAllowed(for: connection, origin)
@@ -436,7 +436,7 @@ extension WebKit.NetworkStorageManager {
         globalIdentifiers: [FileSystemHandleGlobalIdentifier]
     ) throws(InvalidMessage) {
         let origin = takeOrigin(origin)
-        assert(workQueue().isCurrent())
+        precondition(workQueue().isCurrent())
 
         try messageCheck("the connection may use the origin's site") {
             isSiteAllowed(for: connection, origin)
@@ -452,7 +452,7 @@ extension WebKit.NetworkStorageManager {
         reply: consuming NetworkStorageManagerResolveGlobalIdentifierReply
     ) {
         let origin = takeOrigin(origin)
-        assert(workQueue().isCurrent())
+        precondition(workQueue().isCurrent())
 
         do throws(InvalidMessage) {
             try messageCheck("the connection may use the origin's site") {

@@ -287,7 +287,7 @@ static std::pair<LayoutType, std::optional<unsigned>> closestSnapOffsetWithInfoA
     auto distanceToPrevious = scrollDestinationOffset - (*previous).first;
     auto distanceToNext = (*next).first - scrollDestinationOffset;
     if (distanceToPrevious == distanceToNext)
-        return velocity < 0 ? *previous : *next;
+        return velocity <= 0 ? *previous : *next;
     return distanceToPrevious < distanceToNext ? *previous : *next;
 }
 #endif

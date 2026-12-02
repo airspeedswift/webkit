@@ -74,7 +74,7 @@ extension WebKit.AuthenticatorManager {
     @cxx
     @implementation
     func authenticatorAdded(_ authenticator: WebKit.RefAuthenticator) {
-        assert(WTF.RunLoop.isMain())
+        precondition(WTF.RunLoop.isMain())
         if !hasPendingCompletionHandler() {
             return
         }
