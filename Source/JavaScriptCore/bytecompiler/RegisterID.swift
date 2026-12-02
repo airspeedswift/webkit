@@ -156,7 +156,7 @@ struct RegisterPool: ~Copyable {
         fixed = InlineArray(repeating: Entry())
     }
 
-    var retainedBytes: Int { (locals.capacity + arguments.capacity + constants.capacity) * MemoryLayout<Entry>.stride }
+    var retainedBytes: Int { (locals.capacity &+ arguments.capacity &+ constants.capacity) &* MemoryLayout<Entry>.stride }
     var argumentCount: Int { arguments.count }
 
     // A temporary is marked as it is appended, so making one reads no slot back. A local made `retained` starts with

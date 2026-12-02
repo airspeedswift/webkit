@@ -93,8 +93,9 @@ struct GeneratorMap<Key: GeneratorMapKey, Value>: ~Copyable {
         index.removeAll()
     }
 
+    // Wrapping arithmetic: each product is the size of storage already allocated, so it cannot overflow.
     var retainedBytes: Int {
-        entries.capacity * MemoryLayout<(key: Key, value: Value)>.stride + index.capacity * MemoryLayout<Int32>.stride
+        entries.capacity &* MemoryLayout<(key: Key, value: Value)>.stride &+ index.capacity &* MemoryLayout<Int32>.stride
     }
 
     private static func slot(of key: Key, mask: Int) -> Int {
@@ -854,17 +855,18 @@ struct GeneratorScratch: ~Copyable, Sendable {
         array.removeAll(keepingCapacity: true)
     }
 
-    // What the scratch keeps allocated (the tables a large function grows; the small stacks are not counted).
+    // What the scratch keeps allocated (the tables a large function grows; the small stacks are not counted). Each
+    // term is the size of allocated storage, so the sum cannot overflow and wraps without a check.
     var retainedBytes: Int {
-        labels.retainedBytes + registers.retainedBytes + labelScopes.retainedBytes + staticPropertyAnalyzer.retainedBytes
-            + functions.retainedBytes + identifierMap.retainedBytes + jsValueMap.retainedBytes + stringMap.retainedBytes
-            + identifierKeys.retainedBytes + spareTDZMapsRetainedBytes
+        labels.retainedBytes &+ registers.retainedBytes &+ labelScopes.retainedBytes &+ staticPropertyAnalyzer.retainedBytes
+            &+ functions.retainedBytes &+ identifierMap.retainedBytes &+ jsValueMap.retainedBytes &+ stringMap.retainedBytes
+            &+ identifierKeys.retainedBytes &+ spareTDZMapsRetainedBytes
     }
 
     private var spareTDZMapsRetainedBytes: Int {
         var bytes = 0
         for position in spareTDZMaps.indices {
-            bytes += spareTDZMaps[position].retainedBytes
+            bytes &+= spareTDZMaps[position].retainedBytes
         }
         return bytes
     }

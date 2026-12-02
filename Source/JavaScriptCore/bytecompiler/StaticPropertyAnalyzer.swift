@@ -109,8 +109,8 @@ struct StaticPropertyAnalyzer: ~Copyable {
     }
 
     var retainedBytes: Int {
-        analyses.capacity * MemoryLayout<Analysis>.stride + analysisForRegister.capacity * MemoryLayout<Int32>.stride
-            + propertiesPut.capacity * MemoryLayout<UInt64>.stride
+        analyses.capacity &* MemoryLayout<Analysis>.stride &+ analysisForRegister.capacity &* MemoryLayout<Int32>.stride
+            &+ propertiesPut.capacity &* MemoryLayout<UInt64>.stride
     }
 
     // Locals (negative offsets) and arguments interleaved, so both stay dense. Constants have no analysis: their

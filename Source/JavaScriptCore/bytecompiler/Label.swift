@@ -148,7 +148,7 @@ struct LabelPool: ~Copyable {
     }
 
     var retainedBytes: Int {
-        entries.capacity * MemoryLayout<Entry>.stride + jumps.capacity * MemoryLayout<Jump>.stride
+        entries.capacity &* MemoryLayout<Entry>.stride &+ jumps.capacity &* MemoryLayout<Jump>.stride
     }
 
     private func checked(_ label: Label) -> Int {
@@ -294,7 +294,7 @@ struct LabelScopeStack<Name: Equatable>: ~Copyable {
         entries.removeAll()
     }
 
-    var retainedBytes: Int { entries.capacity * MemoryLayout<Entry>.stride }
+    var retainedBytes: Int { entries.capacity &* MemoryLayout<Entry>.stride }
 
     subscript(scope: LabelScope) -> Entry {
         entries[Int(scope.slot)]
