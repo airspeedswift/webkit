@@ -104,6 +104,14 @@ struct BytecodeOffsetRemap {
 // SymbolTable::ScopeType: SymbolTable is a cell class, which stays out of the Swift module (the .cpp checks the values).
 enum class JSGenScopeType : uint8_t { VarScope, GlobalLexicalScope, LexicalScope, CatchScope, CatchScopeWithSimpleParameter, FunctionNameScope };
 
+// What resolveVariable finds: the lexical scope stack level whose symbol table holds the name, its entry and the table's
+// scope type, or level -1 when a with scope or the bottom of the stack comes first (dynamic resolution).
+struct JSGenResolvedVariable {
+    int32_t level { -1 };
+    SymbolTableEntry::Fast entry;
+    JSGenScopeType scopeType { JSGenScopeType::VarScope };
+};
+
 // The cell-class constants the codegen needs.
 // FIXME: Use the cell classes' own constants when Swift imports JSC's cell classes, which it drops (not copyable or movable).
 enum class JSGenInternalField : uint8_t {
@@ -293,6 +301,12 @@ public:
     SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, const Identifier&);
     SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, uint32_t identifierKey);
     JSGenScopeType symbolTableScopeType(JSGenSymbolTable);
+    // The generator's lexical scope stack as resolution reads it, pushed and popped with the Swift stack, so that
+    // variable() looks a name up through every level in one call (a with scope's table is not read).
+    void pushResolutionScope(JSGenSymbolTable, bool isWithScope);
+    void popResolutionScope();
+    unsigned resolutionScopeCount();
+    JSGenResolvedVariable resolveVariable(uint32_t identifierKey);
     ScopeOffset takeNextScopeOffset(JSGenSymbolTable);
     void symbolTableAddPrivateName(JSGenSymbolTable, const Identifier&, PrivateNameEntry);
     // The table's names in its own (WTF hash) order, then read by index.
@@ -485,6 +499,11 @@ private:
     TDZEnvironmentLink* tdzLink(JSGenTDZLink handle) { return m_tdzLinks[handle.index].get(); }
     PrivateNameEnvironment* privateNames(JSGenPrivateNames handle) { return m_privateNames[handle.index].get(); }
 
+    struct ResolutionScope {
+        JSGenSymbolTable table;
+        bool isWithScope;
+    };
+
     VM& m_vm;
     ParsedRootStorage& m_root;
     const SourceCode& m_source;
@@ -495,6 +514,7 @@ private:
     // The VM's buffers while this context has them; made at the end of the VM's first context.
     std::unique_ptr<BytecodeGeneratorContextBuffers> m_buffers;
     Vector<SymbolTable*> m_symbolTables;
+    Vector<ResolutionScope> m_resolutionScopes;
     Vector<RefPtr<TDZEnvironmentLink>> m_tdzLinks;
     Vector<std::unique_ptr<PrivateNameEnvironment>> m_privateNames;
     Vector<UnlinkedFunctionExecutable*> m_functions;

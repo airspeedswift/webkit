@@ -552,6 +552,36 @@ void BytecodeGeneratorContext::symbolTableSet(JSGenSymbolTable table, const Iden
 SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, const Identifier& name) { return state().symbolTable(table).get(NoLockingNecessary, name.impl()); }
 SymbolTableEntry::Fast BytecodeGeneratorContext::symbolTableGet(JSGenSymbolTable table, uint32_t identifierKey) { return state().symbolTable(table).get(NoLockingNecessary, identifierForKey(identifierKey)); }
 JSGenScopeType BytecodeGeneratorContext::symbolTableScopeType(JSGenSymbolTable table) { return static_cast<JSGenScopeType>(state().symbolTable(table).scopeType()); }
+
+void BytecodeGeneratorContext::pushResolutionScope(JSGenSymbolTable table, bool isWithScope) { state().m_resolutionScopes.append({ table, isWithScope }); }
+
+void BytecodeGeneratorContext::popResolutionScope()
+{
+    auto& scopes = state().m_resolutionScopes;
+    RELEASE_ASSERT(!scopes.isEmpty());
+    scopes.removeLast();
+}
+
+unsigned BytecodeGeneratorContext::resolutionScopeCount() { return state().m_resolutionScopes.size(); }
+
+// The loop variable() ran in Swift, one symbolTableGet a level: from the top, a with scope ends it, and the first table
+// holding the name answers.
+JSGenResolvedVariable BytecodeGeneratorContext::resolveVariable(uint32_t identifierKey)
+{
+    auto& s = state();
+    auto* impl = identifierForKey(identifierKey);
+    for (size_t index = s.m_resolutionScopes.size(); index--;) {
+        auto scope = s.m_resolutionScopes[index];
+        if (scope.isWithScope)
+            return { };
+        auto& table = s.symbolTable(scope.table);
+        auto entry = table.get(NoLockingNecessary, impl);
+        if (entry.isNull())
+            continue;
+        return { static_cast<int32_t>(index), entry, static_cast<JSGenScopeType>(table.scopeType()) };
+    }
+    return { };
+}
 ScopeOffset BytecodeGeneratorContext::takeNextScopeOffset(JSGenSymbolTable table) { return state().symbolTable(table).takeNextScopeOffset(NoLockingNecessary); }
 void BytecodeGeneratorContext::symbolTableAddPrivateName(JSGenSymbolTable table, const Identifier& name, PrivateNameEntry entry) { state().symbolTable(table).addPrivateName(name.impl(), entry); }
 

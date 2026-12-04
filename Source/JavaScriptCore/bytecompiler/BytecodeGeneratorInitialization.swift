@@ -1074,14 +1074,14 @@ extension BytecodeGenerator {
         pushTDZVariables(environmentEntries(lexicalVariables, in: &context), .optimize, .underTDZ, in: &context)
         let isWithScope = false
 
-        scratch.value.usedTables.insert(.lexicalScopeStack)
-        scratch.value.lexicalScopeStack.append(
+        pushLexicalScope(
             LexicalScopeStackEntry(
                 symbolTable: moduleEnvironmentSymbolTable,
                 scope: topLevelScope,
                 isWithScope: isWithScope,
                 symbolTableConstantIndex: constantSymbolTable.index
-            )
+            ),
+            in: &context
         )
         emitPrefillStackTDZVariables(environmentEntries(lexicalVariables, in: &context), moduleEnvironmentSymbolTable, in: &context)
 

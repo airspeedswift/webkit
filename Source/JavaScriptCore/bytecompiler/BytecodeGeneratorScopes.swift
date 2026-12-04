@@ -192,43 +192,48 @@ extension BytecodeGenerator {
         //     }
         // }
         //
-        // Walked by index, in place: a `for` over the stack would hold a copy of the array, a retain and a release a
-        // lookup.
-        var index = scratch.value.lexicalScopeStack.count
-        while index > 0 {
-            index -= 1
-            let stackEntry = scratch.value.lexicalScopeStack[index]
-            if stackEntry.isWithScope {
+        // The context walks the stack's mirror from the top in one call (resolveVariable): a with scope or no table
+        // holding the name is level -1, else the level of the first table that holds it, with its entry and scope type.
+        assert(context.resolutionScopeCount() == UInt32(scratch.value.lexicalScopeStack.count))
+        let resolved = context.resolveVariable(propertyKey.contextKey)
+        guard resolved.level >= 0 else {
+            return Variable(key: propertyKey)
+        }
+        let stackEntry = scratch.value.lexicalScopeStack[Int(resolved.level)]
+        assert(!stackEntry.isWithScope)
+        var resultIsCallee = false
+        let scopeType = resolved.scopeType
+        if scopeType == .FunctionNameScope {
+            if usesSloppyEval {
+                // We don't know if an eval has introduced a "var" named the same thing as the function name scope variable name.
+                // We resort to dynamic lookup to answer this question.
                 return Variable(key: propertyKey)
             }
-            let symbolTable = stackEntry.symbolTable
-            let symbolTableEntry = context.symbolTableGet(symbolTable, propertyKey.contextKey)
-            if symbolTableEntry.isNull() {
-                continue
-            }
-            var resultIsCallee = false
-            let scopeType = context.symbolTableScopeType(symbolTable)
-            if scopeType == .FunctionNameScope {
-                if usesSloppyEval {
-                    // We don't know if an eval has introduced a "var" named the same thing as the function name scope variable name.
-                    // We resort to dynamic lookup to answer this question.
-                    return Variable(key: propertyKey)
-                }
-                resultIsCallee = true
-            }
-            var result = variableForLocalEntry(
-                key: propertyKey,
-                symbolTableEntry,
-                symbolTableConstantIndex: stackEntry.symbolTableConstantIndex,
-                isLexicallyScoped: scopeType == .LexicalScope
-            )
-            if resultIsCallee {
-                result.setIsReadOnly()
-            }
-            return result
+            resultIsCallee = true
         }
+        var result = variableForLocalEntry(
+            key: propertyKey,
+            resolved.entry,
+            symbolTableConstantIndex: stackEntry.symbolTableConstantIndex,
+            isLexicallyScoped: scopeType == .LexicalScope
+        )
+        if resultIsCallee {
+            result.setIsReadOnly()
+        }
+        return result
+    }
 
-        return Variable(key: propertyKey)
+    // Every push and pop of the lexical scope stack goes through these, so the context's mirror that variable() resolves
+    // against holds the same tables at the same levels.
+    mutating func pushLexicalScope(_ entry: LexicalScopeStackEntry, in context: inout GeneratorContext) {
+        scratch.value.usedTables.insert(.lexicalScopeStack)
+        scratch.value.lexicalScopeStack.append(entry)
+        context.pushResolutionScope(entry.symbolTable, entry.isWithScope)
+    }
+
+    mutating func popLexicalScope(in context: inout GeneratorContext) -> LexicalScopeStackEntry {
+        context.popResolutionScope()
+        return scratch.value.lexicalScopeStack.removeLast()
     }
 
     // Creates the variable, or asserts that the already-created variable is sufficiently compatible.
@@ -460,9 +465,9 @@ extension BytecodeGenerator {
         )
         move(scopeRegister, newScope, in: &context)
 
-        scratch.value.usedTables.insert(.lexicalScopeStack)
-        scratch.value.lexicalScopeStack.append(
-            LexicalScopeStackEntry(symbolTable: JSC.JSGenSymbolTable(), scope: newScope, isWithScope: true, symbolTableConstantIndex: 0)
+        pushLexicalScope(
+            LexicalScopeStackEntry(symbolTable: JSC.JSGenSymbolTable(), scope: newScope, isWithScope: true, symbolTableConstantIndex: 0),
+            in: &context
         )
         return newScope
     }
@@ -470,7 +475,7 @@ extension BytecodeGenerator {
     mutating func emitPopWithScope(in context: inout GeneratorContext) {
         _ = emitGetParentScope(requiredScopeRegister, requiredScopeRegister, in: &context)
         popLocalControlFlowScope()
-        let stackEntry = scratch.value.lexicalScopeStack.removeLast()
+        let stackEntry = popLexicalScope(in: &context)
         guard let scope = stackEntry.scope else { preconditionFailure("a with scope has a register") }
         scratch.value.registers.releaseUse(scope)
         precondition(stackEntry.isWithScope)
@@ -803,14 +808,14 @@ extension BytecodeGenerator {
         }
 
         let isWithScope = false
-        scratch.value.usedTables.insert(.lexicalScopeStack)
-        scratch.value.lexicalScopeStack.append(
+        pushLexicalScope(
             LexicalScopeStackEntry(
                 symbolTable: symbolTable,
                 scope: newScope,
                 isWithScope: isWithScope,
                 symbolTableConstantIndex: symbolTableConstantIndex
-            )
+            ),
+            in: &context
         )
         pushTDZVariables(entries, tdzCheckOptimization, tdzRequirement, in: &context)
 
@@ -905,7 +910,7 @@ extension BytecodeGenerator {
             context.environmentMarkAllVariablesAsCaptured(environment.index)
         }
 
-        let stackEntry = scratch.value.lexicalScopeStack.removeLast()
+        let stackEntry = popLexicalScope(in: &context)
         let symbolTable = stackEntry.symbolTable
         var hasCapturedVariables = false
         for index in snapshotEnvironment(environment, in: &context) {
@@ -1284,14 +1289,14 @@ extension BytecodeGenerator {
             pushLocalControlFlowScope()
         }
         let isWithScope = false
-        scratch.value.usedTables.insert(.lexicalScopeStack)
-        scratch.value.lexicalScopeStack.append(
+        pushLexicalScope(
             LexicalScopeStackEntry(
                 symbolTable: functionSymbolTable,
                 scope: lexicalEnvironmentRegister,
                 isWithScope: isWithScope,
                 symbolTableConstantIndex: symbolTableConstantIndex
-            )
+            ),
+            in: &context
         )
         varScopeLexicalScopeStackIndex = scratch.value.lexicalScopeStack.count - 1
     }
