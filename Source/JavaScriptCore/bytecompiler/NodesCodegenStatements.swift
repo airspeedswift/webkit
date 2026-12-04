@@ -1887,6 +1887,14 @@ extension BytecodeGenerator {
         return expr
     }
 
+    // The wrapped body's own super binding, not the wrapper's: a body that does not use super gets no [[HomeObject]].
+    private func wrappedFunctionSuperBinding(_ funcExpr: ExprID, in context: inout GeneratorContext) -> JSC.SuperBinding {
+        guard case .funcExpr(let function) = arena.value[funcExpr].kind else {
+            preconditionFailure("a wrapper function's body is a function expression")
+        }
+        return context.functionMetadataSuperBinding(function.metadata.index)
+    }
+
     /// `CallArguments` with `this` undefined and the given arguments, then the call; the result is a new temporary.
     private mutating func emitCallLinkTimeConstant(
         _ constant: JSC.LinkTimeConstant,
@@ -1971,7 +1979,7 @@ extension BytecodeGenerator {
             defer { scratch.value.registers.releaseUse(next) }
             emitNode(next, funcExpr, in: &context)
 
-            if superBinding == .Needed {
+            if wrappedFunctionSuperBinding(funcExpr, in: &context) == .Needed {
                 let homeObject = emitHomeObjectForCallee(in: &context)
                 scratch.value.registers.retainUse(homeObject)
                 defer { scratch.value.registers.releaseUse(homeObject) }
@@ -2228,7 +2236,9 @@ extension BytecodeGenerator {
         defer { scratch.value.registers.releaseUse(next) }
         emitNode(next, funcExpr, in: &context)
 
-        if superBinding == .Needed || (parseMode == .AsyncArrowFunctionMode && isSuperUsedInInnerArrowFunction()) {
+        if wrappedFunctionSuperBinding(funcExpr, in: &context) == .Needed
+            || (parseMode == .AsyncArrowFunctionMode && isSuperUsedInInnerArrowFunction())
+        {
             let homeObject = emitHomeObjectForCallee(in: &context)
             scratch.value.registers.retainUse(homeObject)
             defer { scratch.value.registers.releaseUse(homeObject) }
