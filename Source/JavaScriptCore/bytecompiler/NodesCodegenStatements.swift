@@ -1406,7 +1406,7 @@ extension BytecodeGenerator {
 
     private mutating func processClauseList(
         _ list: CaseClauseID?,
-        _ literalVector: inout [ExprID],
+        _ literalVector: inout UniqueArray<ExprID>,
         _ typeForTable: inout SwitchKind,
         _ singleCharacterSwitch: inout Bool,
         _ minNum: inout Int32,
@@ -1454,7 +1454,7 @@ extension BytecodeGenerator {
 
     private mutating func tryTableSwitch(
         _ node: SwitchStatement,
-        _ literalVector: inout [ExprID],
+        _ literalVector: inout UniqueArray<ExprID>,
         _ minNum: inout Int32,
         _ maxNum: inout Int32,
         in context: inout GeneratorContext
@@ -1525,15 +1525,41 @@ extension BytecodeGenerator {
         emitSourceElementsBytecode(statements, dst, in: &context)
     }
 
+    // The clause lists come from the scratch's pool of emptied ones and go back to it, keeping their storage: a switch
+    // in a clause takes another pair.
     private mutating func emitCaseBlockBytecode(
         _ node: SwitchStatement,
         switchExpression: RegisterID,
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) {
-        var labelVector: [Label] = []
-        defer { for label in labelVector { sink.labels.releaseUse(label) } }
-        var literalVector: [ExprID] = []
+        var clauses =
+            scratch.value.spareSwitchClauses.isEmpty ? SwitchClauses() : scratch.value.spareSwitchClauses.removeLast()
+        assert(clauses.labels.isEmpty && clauses.expressions.isEmpty)
+        emitCaseBlockBytecode(
+            node,
+            switchExpression: switchExpression,
+            dst,
+            labelVector: &clauses.labels,
+            literalVector: &clauses.expressions,
+            in: &context
+        )
+        for position in clauses.labels.indices {
+            sink.labels.releaseUse(clauses.labels[position])
+        }
+        clauses.labels.removeAll()
+        clauses.expressions.removeAll()
+        scratch.value.spareSwitchClauses.append(clauses)
+    }
+
+    private mutating func emitCaseBlockBytecode(
+        _ node: SwitchStatement,
+        switchExpression: RegisterID,
+        _ dst: RegisterID?,
+        labelVector: inout UniqueArray<Label>,
+        literalVector: inout UniqueArray<ExprID>,
+        in context: inout GeneratorContext
+    ) {
         var minNum = Int32.max
         var maxNum = Int32.min
         let switchType = tryTableSwitch(node, &literalVector, &minNum, &maxNum, in: &context)
@@ -1542,7 +1568,8 @@ extension BytecodeGenerator {
         defer { sink.labels.releaseUse(defaultLabel) }
         if switchType != .None {
             // Prepare the various labels
-            for _ in literalVector {
+            labelVector.reserveCapacity(literalVector.count)
+            for _ in 0..<literalVector.count {
                 labelVector.append(newLabel())
             }
             beginSwitch(switchExpression, switchType, in: &context)

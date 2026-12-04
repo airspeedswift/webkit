@@ -1352,8 +1352,8 @@ extension BytecodeGenerator {
     }
 
     mutating func endSwitch(
-        _ labels: [Label],
-        _ nodes: [ExprID],
+        _ labels: borrowing UniqueArray<Label>,
+        _ nodes: borrowing UniqueArray<ExprID>,
         defaultLabel: Label,
         min: Int32,
         max: Int32,
@@ -1369,7 +1369,8 @@ extension BytecodeGenerator {
                 ? OpSwitchImm.decode(at: offset, of: &sink, context: &context).tableIndex
                 : OpSwitchChar.decode(at: offset, of: &sink, context: &context).tableIndex
             context.initSimpleJumpTable(tableIndex, min, UInt32(bitPattern: max &- min &+ 1), false)
-            for (label, node) in zip(labels, nodes) {
+            for position in labels.indices {
+                let (label, node) = (labels[position], nodes[position])
                 let extracted = switchKey(node, switchInfo.switchType, in: &context)
                 assert(extracted >= min && extracted <= max)
                 context.simpleJumpTableAdd(tableIndex, extracted &- min, switchOffset(of: label, switchInfo))
@@ -1385,7 +1386,8 @@ extension BytecodeGenerator {
             branchOffsets.reserveCapacity(labels.count * 2)
             // Room for every clause's key up front: the set never grows while the clauses are listed.
             var alreadyHandled = Set<Int32>(minimumCapacity: labels.count)
-            for (label, node) in zip(labels, nodes) {
+            for position in labels.indices {
+                let (label, node) = (labels[position], nodes[position])
                 let key = switchKey(node, switchInfo.switchType, in: &context)
                 // There is a chance that we may list up duplicate keys. In this case, the first one wins.
                 guard alreadyHandled.insert(key).inserted else {
@@ -1402,7 +1404,8 @@ extension BytecodeGenerator {
             context.setSimpleJumpTableDefault(tableIndex, switchOffset(of: defaultLabel, switchInfo))
         case .String:
             let tableIndex = OpSwitchString.decode(at: offset, of: &sink, context: &context).tableIndex
-            for (label, node) in zip(labels, nodes) {
+            for position in labels.indices {
+                let (label, node) = (labels[position], nodes[position])
                 guard case .string(let clause) = arena.value[node].kind else { preconditionFailure("a string switch clause is a string") }
                 _ = context.addStringJumpTableEntry(tableIndex, identifier(clause, in: &context), switchOffset(of: label, switchInfo))
             }

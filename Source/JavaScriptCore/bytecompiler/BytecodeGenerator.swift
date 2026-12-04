@@ -755,6 +755,9 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var privateNamesStack: [JSC.JSGenPrivateNames] = []
     var finallyContexts: [FinallyContext] = []
     var switchContextStack: [SwitchInfo] = []
+    // The clause lists of switches no longer being emitted, emptied, as many as the deepest switch nesting so far
+    // (counted in retainedBytes).
+    var spareSwitchClauses = UniqueArray<SwitchClauses>()
     var tryContextStack: [TryContext] = []
     var usingScopeStack: [UsingScope] = []
     // FIXME: Restore overflow checking with UnsafeVectorOverflow once SegmentVector supports it.
@@ -860,7 +863,15 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var retainedBytes: Int {
         labels.retainedBytes &+ registers.retainedBytes &+ labelScopes.retainedBytes &+ staticPropertyAnalyzer.retainedBytes
             &+ functions.retainedBytes &+ identifierMap.retainedBytes &+ jsValueMap.retainedBytes &+ stringMap.retainedBytes
-            &+ identifierKeys.retainedBytes &+ spareTDZMapsRetainedBytes
+            &+ identifierKeys.retainedBytes &+ spareTDZMapsRetainedBytes &+ spareSwitchClausesRetainedBytes
+    }
+
+    private var spareSwitchClausesRetainedBytes: Int {
+        var bytes = 0
+        for position in spareSwitchClauses.indices {
+            bytes &+= spareSwitchClauses[position].retainedBytes
+        }
+        return bytes
     }
 
     private var spareTDZMapsRetainedBytes: Int {
@@ -869,6 +880,17 @@ struct GeneratorScratch: ~Copyable, Sendable {
             bytes &+= spareTDZMaps[position].retainedBytes
         }
         return bytes
+    }
+}
+
+// A switch's clause labels and clause expressions, in clause order, as the C++ CaseBlockNode's two Vectors.
+struct SwitchClauses: ~Copyable, Sendable {
+    var labels = UniqueArray<Label>()
+    var expressions = UniqueArray<ExprID>()
+
+    // Allocated storage, so the sum cannot overflow.
+    var retainedBytes: Int {
+        labels.capacity &* MemoryLayout<Label>.stride &+ expressions.capacity &* MemoryLayout<ExprID>.stride
     }
 }
 
