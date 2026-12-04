@@ -275,10 +275,11 @@ struct StatementListBuffers: ~Copyable {
         objectPatternElements.removeAll()
     }
 
+    // A sum of allocated sizes, which cannot overflow.
     var reservedBytes: Int {
-        caseClauses.reservedBytes + functionStacks.capacity * MemoryLayout<FunctionMetadataHandle>.stride
-            + parameters.reservedBytes + parameterTable.capacity * MemoryLayout<(PatternID, ExprID?)>.stride
-            + arrayPatternElements.reservedBytes + objectPatternElements.reservedBytes
+        caseClauses.reservedBytes &+ functionStacks.capacity &* MemoryLayout<FunctionMetadataHandle>.stride
+            &+ parameters.reservedBytes &+ parameterTable.capacity &* MemoryLayout<(PatternID, ExprID?)>.stride
+            &+ arrayPatternElements.reservedBytes &+ objectPatternElements.reservedBytes
     }
 }
 

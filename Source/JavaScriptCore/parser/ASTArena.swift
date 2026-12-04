@@ -174,7 +174,8 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
     var count: Int { nodes.count }
 
     /// The bytes the buffer holds room for, which a reused arena keeps.
-    var reservedBytes: Int { nodes.capacity * MemoryLayout<Node>.stride }
+    // The size of storage already allocated, so it cannot overflow.
+    var reservedBytes: Int { nodes.capacity &* MemoryLayout<Node>.stride }
 
     /// Empties the buffer for another parse, keeping its room: the nodes hold no reference, so nothing is visited.
     mutating func removeAll(initialCapacity: Int = 0) {
@@ -265,11 +266,11 @@ struct ASTArena: ~Copyable {
         statementLists.removeAll()
     }
 
-    /// The bytes the arena's buffers hold room for.
+    /// The bytes the arena's buffers hold room for: a sum of allocated sizes, which cannot overflow.
     var reservedBytes: Int {
-        expressions.reservedBytes + statements.reservedBytes + patterns.reservedBytes + sourceElements.reservedBytes
-            + classElements.reservedBytes + moduleItems.reservedBytes + elements.reservedBytes
-            + expressionLists.reservedBytes + statementLists.reservedBytes
+        expressions.reservedBytes &+ statements.reservedBytes &+ patterns.reservedBytes &+ sourceElements.reservedBytes
+            &+ classElements.reservedBytes &+ moduleItems.reservedBytes &+ elements.reservedBytes
+            &+ expressionLists.reservedBytes &+ statementLists.reservedBytes
     }
 
     // MARK: Expressions
