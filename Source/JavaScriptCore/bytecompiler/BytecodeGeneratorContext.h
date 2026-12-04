@@ -432,6 +432,7 @@ public:
 // Swift sees each as a function taking a Span (SafeInteropWrappers), with no unsafe.
 void bytecodeGeneratorAppend(BytecodeGeneratorContext&, std::span<const uint8_t> bytes NOESCAPE);
 void bytecodeGeneratorPatch(BytecodeGeneratorContext&, unsigned offset, std::span<const uint8_t> bytes NOESCAPE);
+void bytecodeGeneratorPatchOperand(BytecodeGeneratorContext&, unsigned offset, uint32_t bits, unsigned width);
 // GA2 and GA3: every stored jump target, the handlers, the control-flow and type-profiler offsets and the expression info
 // remapped by the steps, as UnlinkedCodeBlockGenerator::applyModification did with the rewriter.
 void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
@@ -583,6 +584,29 @@ ALWAYS_INLINE void bytecodeGeneratorPatch(BytecodeGeneratorContext& context, uns
     auto& writer = context.state().writer();
     RELEASE_ASSERT(bytes.size() <= writer.position() && offset <= writer.position() - bytes.size());
     memcpySpan(writer.m_instructions.mutableSpan().subspan(offset, bytes.size()), bytes);
+}
+
+// An operand of width bytes (1, 2 or 4), the low bytes of bits in little-endian order as the emitters encode one, written
+// over the stream at offset with the patch's check: each width is a fixed-width store, with no span copy.
+ALWAYS_INLINE void bytecodeGeneratorPatchOperand(BytecodeGeneratorContext& context, unsigned offset, uint32_t bits, unsigned width)
+{
+    auto& writer = context.state().writer();
+    RELEASE_ASSERT(width <= writer.position() && offset <= writer.position() - width);
+    auto destination = writer.m_instructions.mutableSpan().subspan(offset, width);
+    switch (width) {
+    case 4:
+        destination[3] = static_cast<uint8_t>(bits >> 24);
+        destination[2] = static_cast<uint8_t>(bits >> 16);
+        [[fallthrough]];
+    case 2:
+        destination[1] = static_cast<uint8_t>(bits >> 8);
+        [[fallthrough]];
+    case 1:
+        destination[0] = static_cast<uint8_t>(bits);
+        return;
+    default:
+        RELEASE_ASSERT_NOT_REACHED();
+    }
 }
 
 } // namespace JSC
