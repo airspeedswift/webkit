@@ -692,7 +692,7 @@ extension BytecodeGenerator {
 
     mutating func emitLoadPrivateName(_ variable: Variable, in context: inout GeneratorContext) -> RegisterID {
         let identifierKey = variable.key
-        if let index = scratch.value.loadedPrivateNames.firstIndex(of: identifierKey) {
+        for index in scratch.value.loadedPrivateNames.indices where scratch.value.loadedPrivateNames[index] == identifierKey {
             return scratch.value.privateNameRegisters[index]
         }
 

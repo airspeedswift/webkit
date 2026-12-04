@@ -33,7 +33,7 @@ internal import JSCSwiftBoundary
 extension BytecodeGenerator {
     // The innermost for-in context enumerating into `property`, if any.
     private func forInContextIndex(enumerating property: RegisterID) -> Int? {
-        scratch.value.forInContextStack.lastIndex { $0.local == property }
+        scratch.value.innermostForInContext(enumerating: property)
     }
 
     private mutating func assertNotIndex(_ property: JSC.Identifier, in context: inout GeneratorContext) {

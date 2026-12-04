@@ -350,7 +350,8 @@ extension BytecodeGenerator {
     mutating func popTry(_ tryData: TryDataID, end: Label) {
         usesExceptions = true
 
-        guard let tryContext = scratch.value.tryContextStack.popLast() else { preconditionFailure("no try context") }
+        precondition(!scratch.value.tryContextStack.isEmpty, "no try context")
+        let tryContext = scratch.value.tryContextStack.removeLast()
         assert(tryContext.tryData == tryData)
 
         // The range takes over the context's reference to its start.
@@ -449,7 +450,7 @@ extension BytecodeGenerator {
     private mutating func identifier(of message: StaticErrorMessage, in context: inout GeneratorContext) -> JSC.Identifier {
         if scratch.value.staticErrorMessageIdentifiers.isEmpty {
             scratch.value.usedTables.insert(.staticErrorMessageIdentifiers)
-            scratch.value.staticErrorMessageIdentifiers = Array(repeating: nil, count: StaticErrorMessage.allCases.count)
+            scratch.value.staticErrorMessageIdentifiers = UniqueArray(repeating: nil, count: StaticErrorMessage.allCases.count)
         }
         if let identifier = scratch.value.staticErrorMessageIdentifiers[message.rawValue] {
             return identifier
@@ -568,7 +569,8 @@ extension BytecodeGenerator {
         isAsync: Bool = false,
         in context: inout GeneratorContext
     ) {
-        guard let scopeIndex = scratch.value.usingScopeStack.indices.last else { preconditionFailure("no using scope") }
+        precondition(!scratch.value.usingScopeStack.isEmpty, "no using scope")
+        let scopeIndex = scratch.value.usingScopeStack.count - 1
         assert(Int(scratch.value.usingScopeStack[scopeIndex].nextSlot) < scratch.value.usingScopeStack[scopeIndex].slots.count)
         let slotIndex = Int(scratch.value.usingScopeStack[scopeIndex].nextSlot)
         scratch.value.usingScopeStack[scopeIndex].nextSlot += 1
@@ -1276,7 +1278,8 @@ extension BytecodeGenerator {
     }
 
     mutating func popOptionalChainTarget(in context: inout GeneratorContext) {
-        guard let target = scratch.value.optionalChainTargetStack.popLast() else { preconditionFailure("no optional chain target") }
+        precondition(!scratch.value.optionalChainTargetStack.isEmpty, "no optional chain target")
+        let target = scratch.value.optionalChainTargetStack.removeLast()
         defer { sink.labels.releaseUse(target) }
         emitLabel(target, in: &context)
     }
@@ -1295,12 +1298,14 @@ extension BytecodeGenerator {
     }
 
     mutating func discardOptionalChainTarget() {
-        guard let target = scratch.value.optionalChainTargetStack.popLast() else { preconditionFailure("no optional chain target") }
+        precondition(!scratch.value.optionalChainTargetStack.isEmpty, "no optional chain target")
+        let target = scratch.value.optionalChainTargetStack.removeLast()
         sink.labels.releaseUse(target)
     }
 
     mutating func emitOptionalCheck(_ src: RegisterID, in context: inout GeneratorContext) {
-        guard let target = scratch.value.optionalChainTargetStack.last else { preconditionFailure("no optional chain target") }
+        precondition(!scratch.value.optionalChainTargetStack.isEmpty, "no optional chain target")
+        let target = scratch.value.optionalChainTargetStack[scratch.value.optionalChainTargetStack.count - 1]
         emitJumpIfTrue(emitIsUndefinedOrNull(newTemporary(in: &context), src, in: &context), target, in: &context)
     }
 }
@@ -1360,7 +1365,8 @@ extension BytecodeGenerator {
         max: Int32,
         in context: inout GeneratorContext
     ) {
-        guard let switchInfo = scratch.value.switchContextStack.popLast() else { preconditionFailure("no switch") }
+        precondition(!scratch.value.switchContextStack.isEmpty, "no switch")
+        let switchInfo = scratch.value.switchContextStack.removeLast()
         let offset = Int(switchInfo.bytecodeOffset)
 
         switch switchInfo.switchType {
@@ -1497,7 +1503,8 @@ extension BytecodeGenerator {
 
     mutating func popForInScope(local: RegisterID, in context: inout GeneratorContext) {
         let bodyBytecodeEndOffset = UInt32(instructionCount(in: &context))
-        guard let forInContext = scratch.value.forInContextStack.popLast() else { preconditionFailure("no for-in context") }
+        precondition(!scratch.value.forInContextStack.isEmpty, "no for-in context")
+        let forInContext = scratch.value.forInContextStack.removeLast()
         forInContext.finalize(&self, bodyBytecodeEndOffset: bodyBytecodeEndOffset, in: &context)
         for register in [
             forInContext.mode, forInContext.enumerator, forInContext.propertyOffset, forInContext.propertyName, forInContext.local,
@@ -1507,7 +1514,7 @@ extension BytecodeGenerator {
     }
 
     func findForInContext(_ property: RegisterID) -> Int? {
-        scratch.value.forInContextStack.lastIndex { $0.local == property }
+        scratch.value.innermostForInContext(enumerating: property)
     }
 }
 
@@ -1868,7 +1875,7 @@ extension BytecodeGenerator {
             scratch.value.tryContextStack[index] = TryContext(start: mergePoint, tryData: tryContext.tryData)
         }
 
-        let savedTryContextStack = exchange(&scratch.value.tryContextStack, with: [])
+        let savedTryContextStack = exchange(&scratch.value.tryContextStack, with: UniqueArray())
         OpYield.emit(into: &sink, context: &context, yieldPoint: yieldPointIndex, argument: argument.virtualRegister)
 
         // Restore the try contexts, which start offset is updated to the merge point.

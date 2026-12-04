@@ -260,7 +260,9 @@ extension BytecodeGenerator {
     // The catch handlers the try contexts queued (m_exceptionHandlersToEmit): each op_catch becomes its try data's
     // target, and jumps to the target the try was pushed with.
     private mutating func emitExceptionHandlers(in context: inout GeneratorContext) {
-        for handler in scratch.value.exceptionHandlersToEmit {
+        // The handlers queued before the first is emitted, in order.
+        for handlerIndex in 0..<scratch.value.exceptionHandlersToEmit.count {
+            let handler = scratch.value.exceptionHandlersToEmit[handlerIndex]
             let realCatchTarget = newLabel()
             let tryDataIndex = handler.tryData.index
 
@@ -349,7 +351,8 @@ extension BytecodeGenerator {
 
     // The try ranges as the code block's exception handlers (m_tryRanges), skipping the empty ones.
     private mutating func addExceptionHandlers(in context: inout GeneratorContext) {
-        for range in scratch.value.tryRanges {
+        for rangeIndex in 0..<scratch.value.tryRanges.count {
+            let range = scratch.value.tryRanges[rangeIndex]
             let start = sink.labels.location(of: range.start)
             let end = sink.labels.location(of: range.end)
 

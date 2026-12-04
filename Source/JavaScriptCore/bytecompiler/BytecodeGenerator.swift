@@ -742,35 +742,35 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var stringMap = GeneratorMap<IdentifierKey, RegisterID>()
     var identifierKeys = IdentifierKeyCache()
     var controlFlowScopeStack = UniqueArray<ControlFlowScope>()
-    var optionalChainTargetStack: [Label] = []
-    var tryRanges: [TryRange] = []
-    var privateNameRegisters: [RegisterID] = []
-    var loadedPrivateNames: [IdentifierKey] = []
+    var optionalChainTargetStack = UniqueArray<Label>()
+    var tryRanges = UniqueArray<TryRange>()
+    var privateNameRegisters = UniqueArray<RegisterID>()
+    var loadedPrivateNames = UniqueArray<IdentifierKey>()
     // The generator's stacks and lists, used in place: each is empty between generators and keeps its storage.
     var lexicalScopeStack = UniqueArray<BytecodeGenerator.LexicalScopeStackEntry>()
     var functionsToInitialize = UniqueArray<BytecodeGenerator.FunctionToInitialize>()
     var tdzStack = UniqueArray<BytecodeGenerator.TDZStackEntry>()
     // The maps of popped TDZ entries, emptied, as many as the deepest TDZ nesting so far (counted in retainedBytes).
     var spareTDZMaps = UniqueArray<BytecodeGenerator.TDZMap>()
-    var privateNamesStack: [JSC.JSGenPrivateNames] = []
-    var finallyContexts: [FinallyContext] = []
-    var switchContextStack: [SwitchInfo] = []
+    var privateNamesStack = UniqueArray<JSC.JSGenPrivateNames>()
+    var finallyContexts = UniqueArray<FinallyContext>()
+    var switchContextStack = UniqueArray<SwitchInfo>()
     // The clause lists of switches no longer being emitted, emptied, as many as the deepest switch nesting so far
     // (counted in retainedBytes).
     var spareSwitchClauses = UniqueArray<SwitchClauses>()
-    var tryContextStack: [TryContext] = []
-    var usingScopeStack: [UsingScope] = []
+    var tryContextStack = UniqueArray<TryContext>()
+    var usingScopeStack = UniqueArray<UsingScope>()
     // FIXME: Restore overflow checking with UnsafeVectorOverflow once SegmentVector supports it.
     // https://bugs.webkit.org/show_bug.cgi?id=165980
-    var forInContextStack: [ForInContext] = []
-    var tryData: [TryData] = []
+    var forInContextStack = UniqueArray<ForInContext>()
+    var tryData = UniqueArray<TryData>()
     // A big integer's constant register, not its value (as stringMap).
     var bigIntMap = GeneratorMap<BytecodeGenerator.BigIntKey, RegisterID>()
     // By JSC.LinkTimeConstant's raw value; a function uses a few, so the map scans.
     var linkTimeConstantRegisters = GeneratorMap<BytecodeGenerator.LinkTimeConstantKey, RegisterID>()
     // By StaticErrorMessage; empty until the generator's first static error.
-    var staticErrorMessageIdentifiers: [JSC.Identifier?] = []
-    var exceptionHandlersToEmit: [BytecodeGenerator.CatchEntry] = []
+    var staticErrorMessageIdentifiers = UniqueArray<JSC.Identifier?>()
+    var exceptionHandlersToEmit = UniqueArray<BytecodeGenerator.CatchEntry>()
 
     // The stacks and lists above that a generator added to, so that emptying the scratch reads only those (most
     // functions use few): every place that adds to one inserts its table first. A table outside the set is empty.
@@ -850,21 +850,25 @@ struct GeneratorScratch: ~Copyable, Sendable {
         GeneratorScratch.empty(&exceptionHandlersToEmit, used.contains(.exceptionHandlersToEmit))
     }
 
-    private static func empty<Element>(_ array: inout [Element], _ wasUsed: Bool) {
-        guard wasUsed else {
-            assert(array.isEmpty)
-            return
-        }
-        array.removeAll(keepingCapacity: true)
-    }
-
-    // As above, for the stacks every function uses: a UniqueArray has one owner, so emptying it checks no uniqueness.
+    // A UniqueArray has one owner, so emptying it checks no uniqueness.
     private static func empty<Element>(_ array: inout UniqueArray<Element>, _ wasUsed: Bool) {
         guard wasUsed else {
             assert(array.isEmpty)
             return
         }
         array.removeAll()
+    }
+
+    // The innermost for-in context enumerating into `property`, as an index in forInContextStack, if any.
+    func innermostForInContext(enumerating property: RegisterID) -> Int? {
+        var index = forInContextStack.count
+        while index > 0 {
+            index -= 1
+            if forInContextStack[index].local == property {
+                return index
+            }
+        }
+        return nil
     }
 
     // What the scratch keeps allocated (the tables a large function grows; the small stacks are not counted). Each
@@ -1858,7 +1862,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         scratch.value.lexicalScopeStack.isEmpty ? Self.outermostLexicalScopeIndex : Int32(scratch.value.lexicalScopeStack.count - 1)
     }
 
-    mutating func invalidateLoadedPrivateNames() { scratch.value.loadedPrivateNames.removeAll(keepingCapacity: true) }
+    mutating func invalidateLoadedPrivateNames() { scratch.value.loadedPrivateNames.removeAll() }
 
     // MARK: Strict mode and the super sampler
 
