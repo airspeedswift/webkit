@@ -157,25 +157,26 @@ struct LabelPool: ~Copyable {
         return slot
     }
 
-    // The caller holds the one reference to the new label.
+    // The caller holds the one reference to the new label. The new entry is written with that reference, and its slot
+    // is below the live count by construction: one bound check for the slot, not a second through retainUse.
     mutating func newLabel() -> Label {
-        while count > 0, entries[count - 1].refCount == 0 {
-            count -= 1
+        var live = count
+        while live > 0, entries[live - 1].refCount == 0 {
+            live -= 1
         }
-        if count == 0 {
+        if live == 0 {
             jumps.removeAll()
         }
 
         // Allocate new label ID.
-        if count == entries.count {
-            entries.append(Entry())
+        if live == entries.count {
+            entries.append(Entry(refCount: 1))
         } else {
-            entries[count] = Entry()
+            entries[live] = Entry(refCount: 1)
         }
-        count += 1
-        let label = Label(slot: UInt32(count - 1))
-        retainUse(label)
-        return label
+        count = live &+ 1
+        assert(entries[live].refCount == 1)
+        return Label(slot: UInt32(live))
     }
 
     mutating func retainUse(_ label: Label) {
