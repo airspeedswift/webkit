@@ -675,7 +675,7 @@ void BytecodeGeneratorContext::environmentAdd(uint32_t environment, const Identi
     VariableEnvironmentEntry let;
     let.setIsLet();
     RELEASE_ASSERT(!(bits & ~(captured.bits() | constant.bits() | let.bits())));
-    auto& entry = state().m_root.environment(environment).add(identifier).iterator->value;
+    auto& entry = state().m_root.environment(environment).add(identifier.impl()).iterator->value;
     if (bits & captured.bits())
         entry.setIsCaptured();
     if (bits & constant.bits())
@@ -766,7 +766,7 @@ std::optional<PrivateNameEntry> BytecodeGeneratorContext::environmentPrivateName
     return iterator->value;
 }
 
-Identifier BytecodeGeneratorContext::functionMetadataName(uint32_t functionMetadata) { return state().m_root.functionMetadata(functionMetadata).ident(); }
+Identifier BytecodeGeneratorContext::functionMetadataName(uint32_t functionMetadata) { auto& s = state(); return Identifier::fromUid(s.vm(), s.m_root.functionMetadata(functionMetadata).ident()); }
 
 JSGenFunctionMetadataTraits BytecodeGeneratorContext::functionMetadataTraits(uint32_t functionMetadata)
 {
@@ -893,12 +893,12 @@ JSGenFunctionExecutable BytecodeGeneratorContext::createFunctionExecutable(uint3
     return { static_cast<uint32_t>(s.m_functions.size() - 1) };
 }
 
-Identifier BytecodeGeneratorContext::functionMetadataEcmaName(uint32_t functionMetadata) { return state().m_root.functionMetadata(functionMetadata).ecmaName(); }
+Identifier BytecodeGeneratorContext::functionMetadataEcmaName(uint32_t functionMetadata) { auto& s = state(); return Identifier::fromUid(s.vm(), s.m_root.functionMetadata(functionMetadata).ecmaName()); }
 
 JSGenFunctionExecutable BytecodeGeneratorContext::createDefaultConstructor(ConstructorKind constructorKind, const Identifier& name, const Identifier& ecmaName, JSParseExtent classSource, NeedsClassFieldInitializer needsClassFieldInitializer, PrivateBrandRequirement privateBrandRequirement)
 {
     auto& s = state();
-    UnlinkedFunctionExecutable* executable = s.vm().builtinExecutables()->createDefaultConstructor(constructorKind, name, needsClassFieldInitializer, privateBrandRequirement);
+    UnlinkedFunctionExecutable* executable = s.vm().builtinExecutables()->createDefaultConstructor(constructorKind, name.impl(), needsClassFieldInitializer, privateBrandRequirement);
     executable->setEcmaName(ecmaName);
     executable->setClassSource(bytecodeGeneratorClassSource(s.m_source, classSource));
     s.m_functions.append(executable);
@@ -927,7 +927,7 @@ JSGenFunctionExecutable BytecodeGeneratorContext::createClassFieldInitializerFun
     ConstructAbility constructAbility = ConstructAbility::CannotConstruct;
 
     FunctionMetadataNode metadata(s.m_root.arena(), JSTokenLocation(), JSTokenLocation(), 0, 0, 0, ImplementationVisibility::Private, StrictModeLexicallyScopedFeature, ConstructorKind::None, superBinding, 0, parseMode, false);
-    metadata.finishParsing(s.m_source, Identifier(), FunctionMode::MethodDefinition);
+    metadata.finishParsing(s.m_source, nullptr, FunctionMode::MethodDefinition);
     auto* initializer = UnlinkedFunctionExecutable::create(s.vm(), s.m_source, &metadata, kind, constructAbility, InlineAttribute::Always, scriptMode, s.tdzLink(tdz), { }, WTF::move(parentPrivateNameEnvironment), derivedContextType, EvalContextType::InstanceFieldEvalContext, NeedsClassFieldInitializer::No, PrivateBrandRequirement::None);
     initializer->setClassElementDefinitions(std::exchange(s.m_classElementDefinitions, { }));
     s.m_functions.append(initializer);
@@ -1195,7 +1195,7 @@ std::optional<JSGenValue> BytecodeGeneratorContext::makeRegExp(const Identifier&
         regExp->setIsComingFromLiteral();
         return JSGenValue(JSValue(regExp));
     }
-    errorMessage = s.m_root.arena().identifierArena().makeIdentifier(s.vm(), regExp->errorMessage().span8());
+    errorMessage = Identifier::fromUid(s.vm(), s.m_root.arena().identifierArena().makeIdentifier(s.vm(), regExp->errorMessage().span8()));
     return std::nullopt;
 }
 
@@ -1236,7 +1236,7 @@ Identifier BytecodeGeneratorContext::privateNameIdentifier(const Identifier& pub
 {
     auto& s = state();
     auto* symbol = s.vm().propertyNames->builtinNames().lookUpPrivateName(publicName);
-    return symbol ? s.m_root.arena().identifierArena().makeIdentifier(s.vm(), symbol) : s.vm().propertyNames->emptyIdentifier;
+    return symbol ? Identifier::fromUid(s.vm(), s.m_root.arena().identifierArena().makeIdentifier(s.vm(), symbol)) : s.vm().propertyNames->emptyIdentifier;
 }
 
 
