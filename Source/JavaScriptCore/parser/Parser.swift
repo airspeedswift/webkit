@@ -70,9 +70,9 @@ struct Parser<Unit: LexerCharacter>: ~Copyable, ~Escapable {
     /// The generation of the last Scope pushed: each Scope gets the next, so a ScopeRef to a popped one never matches.
     var scopeGeneration: UInt32 = 0
     /// The start positions of the `new` tokens of the member expressions being parsed, innermost last.
-    var newTokenStartPositions: [JSC.JSTextPosition] = []
+    var newTokenStartPositions = UniqueArray<JSC.JSTextPosition>()
     /// The labels of every scope on `scopes`, outermost first; a scope's are those from its `labelsBase`.
-    var labelStack: [ScopeLabelInfo] = []
+    var labelStack = UniqueArray<ScopeLabelInfo>()
     /// The first failure's message; nil until a production fails.
     var errorMessage: ErrorMessage?
     let hasDebuggerParseData: Bool
@@ -152,8 +152,8 @@ struct Parser<Unit: LexerCharacter>: ~Copyable, ~Escapable {
 /// (`ASTBuilder(reservingFor:parser:)`), so that a run of small parses allocates none of them.
 struct ParserBuffers: ~Copyable {
     var scopes = UniqueArray<Scope>()
-    var labelStack: [ScopeLabelInfo] = []
-    var newTokenStartPositions: [JSC.JSTextPosition] = []
+    var labelStack = UniqueArray<ScopeLabelInfo>()
+    var newTokenStartPositions = UniqueArray<JSC.JSTextPosition>()
     var callOrApplyDepthScopes = UniqueArray<CallOrApplyDepthScope>()
     var buffer8 = UniqueArray<UInt8>()
     var buffer16 = UniqueArray<UInt16>()
@@ -173,8 +173,8 @@ struct ParserBuffers: ~Copyable {
     /// Empties the buffers for another parse, keeping their room.
     mutating func removeAll() {
         scopes.removeAll()
-        labelStack.removeAll(keepingCapacity: true)
-        newTokenStartPositions.removeAll(keepingCapacity: true)
+        labelStack.removeAll()
+        newTokenStartPositions.removeAll()
         callOrApplyDepthScopes.removeAll()
         buffer8.removeAll()
         buffer16.removeAll()

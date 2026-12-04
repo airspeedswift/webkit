@@ -90,7 +90,9 @@ extension Parser {
         let newBase = newTokenStartPositions.count
         defer {
             if B.createsAST && newTokenStartPositions.count > newBase {
-                newTokenStartPositions.removeSubrange(newBase...)
+                while newTokenStartPositions.count > newBase {
+                    newTokenStartPositions.removeLast()
+                }
             }
         }
         var newCount = 0
