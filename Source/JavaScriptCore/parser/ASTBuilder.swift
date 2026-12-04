@@ -1632,7 +1632,14 @@ extension ASTBuilder {
     mutating func isAssignmentLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool {
         expressionNode(node).isAssignmentLocation
     }
-    mutating func isPrivateLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionNode(node).isPrivateLocation }
+    mutating func isPrivateLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool {
+        // An optional chain is a private location when its expression is (OptionalChainNode::isPrivateLocation).
+        var expression = expressionNode(node)
+        while case .optionalChain(let chain) = expression.kind {
+            expression = arena[chain.expr]
+        }
+        return expression.isPrivateLocation
+    }
     mutating func isObjectOrArrayLiteral(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool {
         let expression = expressionNode(node)
         return expression.isObjectLiteral || expression.isArrayLiteral
