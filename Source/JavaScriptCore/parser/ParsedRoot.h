@@ -82,15 +82,15 @@ public:
     }
     ModuleScopeData& moduleScopeData(uint32_t index) { return *m_moduleScopeData[index]; }
     // The parse's identifier table (JSParseIdentifier indices), which the generator reads names through; the
-    // identifiers live in the arena.
-    void adoptIdentifiers(Vector<const Identifier*>&& identifiers) { m_identifiers = WTF::move(identifiers); }
+    // identifiers' strings are held by the arena.
+    void adoptIdentifiers(Vector<UniquedStringImpl*>&& identifiers) { m_identifiers = WTF::move(identifiers); }
     // Index 0, the null handle, is nullptr.
-    const Identifier* identifierOrNull(uint32_t index) { return m_identifiers[index]; }
-    // A copy of an identifier the caller of the parse owns (the callee name), which the table may then point to.
-    const Identifier& keepIdentifier(const Identifier& identifier)
+    UniquedStringImpl* identifierOrNull(uint32_t index) { return m_identifiers[index]; }
+    // A reference to the string of an identifier the caller of the parse owns (the callee name), which the table may then point to.
+    UniquedStringImpl* keepIdentifier(const Identifier& identifier)
     {
-        m_keptIdentifiers.append(identifier);
-        return m_keptIdentifiers.last();
+        m_keptIdentifiers.append(*identifier.impl());
+        return m_keptIdentifiers.last().ptr();
     }
 
 private:
@@ -98,8 +98,8 @@ private:
     Vector<FunctionMetadataNode*> m_functionMetadata;
     Vector<VariableEnvironment> m_environments;
     Vector<RefPtr<ModuleScopeData>> m_moduleScopeData;
-    Vector<const Identifier*> m_identifiers;
-    SegmentedVector<Identifier, 1> m_keptIdentifiers; // Never moves an element, which the table points to.
+    Vector<UniquedStringImpl*> m_identifiers;
+    Vector<Ref<UniquedStringImpl>, 1> m_keptIdentifiers; // Holds the strings the table points to.
 };
 
 // The result of parse<Root>, in place of std::unique_ptr<Root>: Root is one of the four root types, which name what

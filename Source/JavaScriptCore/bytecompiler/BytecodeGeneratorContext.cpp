@@ -633,14 +633,13 @@ uint32_t BytecodeGeneratorContext::identifierKey(const Identifier& identifier)
 
 uint32_t BytecodeGeneratorContext::parseIdentifierKey(JSParseIdentifier identifier)
 {
-    auto* result = state().m_root.identifierOrNull(identifier.index);
-    return identifierKey(result ? result->impl() : nullptr);
+    return identifierKey(state().m_root.identifierOrNull(identifier.index));
 }
 
 Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier)
 {
     auto* result = state().m_root.identifierOrNull(identifier.index);
-    return result ? *result : Identifier();
+    return result ? Identifier::fromUid(state().vm(), result) : Identifier();
 }
 
 Identifier BytecodeGeneratorContext::wellKnownName(JSGenName name)
@@ -788,7 +787,7 @@ JSGenPrivateNames BytecodeGeneratorContext::environmentPrivateNames(uint32_t env
     return { static_cast<uint32_t>(s.m_privateNames.size() - 1) };
 }
 
-void BytecodeGeneratorContext::setFunctionMetadataEcmaName(uint32_t functionMetadata, const Identifier& name) { state().m_root.functionMetadata(functionMetadata).setEcmaName(name); }
+void BytecodeGeneratorContext::setFunctionMetadataEcmaName(uint32_t functionMetadata, const Identifier& name) { state().m_root.functionMetadata(functionMetadata).setEcmaName(name.impl()); }
 
 // A class's source: the extent's last character is its closing brace, as the parser's subExpression takes it.
 static SourceCode bytecodeGeneratorClassSource(const SourceCode& source, JSParseExtent classSource)

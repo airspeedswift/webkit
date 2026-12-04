@@ -30,6 +30,7 @@
 #include "ModuleMap.h"
 #include "ParsedRoot.h"
 #include <wtf/EnumeratedArray.h>
+#include <wtf/SegmentedVector.h>
 
 namespace JSC {
 
@@ -65,6 +66,8 @@ private:
     // The declaration being reported: its attributes, then its module name, phase and request type.
     Vector<std::pair<const Identifier*, const Identifier*>> m_attributes;
     const Identifier* m_moduleName { nullptr };
+    // The declarations' names as Identifiers, which m_attributes and m_moduleName point to.
+    SegmentedVector<Identifier, 8> m_identifiers;
     AbstractModuleRecord::ModulePhase m_phase { AbstractModuleRecord::ModulePhase::Evaluation };
     ScriptFetchParameters::Type m_moduleRequestType { ScriptFetchParameters::Type::JavaScript };
     uint32_t m_varDeclarations { 0 };

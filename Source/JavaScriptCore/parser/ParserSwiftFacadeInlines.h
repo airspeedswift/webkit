@@ -342,9 +342,9 @@ public:
     ALWAYS_INLINE int functionMetadataEndOffset(uint32_t metadata) { return state().rootFunctionMetadata(metadata).endOffset(); }
     ALWAYS_INLINE void setFunctionMetadataEcmaName(uint32_t metadata, JSParseIdentifier name) { auto& s = state(); s.rootFunctionMetadata(metadata).setEcmaName(s.identifier(name)); }
     ALWAYS_INLINE bool functionMetadataIsArrowFunctionBodyExpression(uint32_t metadata) { return state().rootFunctionMetadata(metadata).isArrowFunctionBodyExpression(); }
-    ALWAYS_INLINE bool isSymbol(JSParseIdentifier identifier) { return state().identifier(identifier).isSymbol(); }
+    ALWAYS_INLINE bool isSymbol(JSParseIdentifier identifier) { return state().identifier(identifier)->isSymbol(); }
     ALWAYS_INLINE std::optional<BytecodeIntrinsicEntry> lookUpBytecodeIntrinsic(JSParseIdentifier identifier) { auto& s = state(); return s.vm().bytecodeIntrinsicRegistry().lookup(s.identifier(identifier)); }
-    ALWAYS_INLINE unsigned identifierLength(JSParseIdentifier identifier) { return state().identifier(identifier).length(); }
+    ALWAYS_INLINE unsigned identifierLength(JSParseIdentifier identifier) { return state().identifier(identifier)->length(); }
     ALWAYS_INLINE bool identifierIsArguments(JSParseIdentifier identifier) { return identifierKey(identifier) == wellKnownKey(JSParseWellKnownName::arguments); }
     // The null handle is the empty environment, at storage index 0.
     ALWAYS_INLINE uint32_t adoptEnvironment(JSParseEnvironment environment) { auto& s = state(); return s.rootStorage().addEnvironment(s.takeEnvironment(environment)); }
@@ -654,7 +654,7 @@ private:
     VM& m_vm;
     ParserArena& m_arena;
     IdentifierArena& m_identifierArena;
-    Vector<const Identifier*> m_identifiers;
+    Vector<UniquedStringImpl*> m_identifiers;
     std::array<uintptr_t, static_cast<size_t>(JSParseWellKnownName::Count)> m_wellKnownKeys { }; // Each one's impl pointer.
     // The private names BuiltinNames returns by value, held here so that their well-known handles point at storage.
     Identifier m_callPrivateName;

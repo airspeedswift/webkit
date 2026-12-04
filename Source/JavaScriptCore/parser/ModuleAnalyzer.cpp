@@ -62,7 +62,8 @@ const Identifier& ModuleAnalyzer::identifier(JSParseIdentifier handle)
     RELEASE_ASSERT(m_storage);
     auto* result = m_storage->identifierOrNull(handle.index);
     RELEASE_ASSERT(result);
-    return *result;
+    m_identifiers.append(Identifier::fromUid(m_vm, result));
+    return m_identifiers.last();
 }
 
 static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, String>> tryCreateAttributes(VM& vm, std::span<const std::pair<const Identifier*, const Identifier*>> attributes)
