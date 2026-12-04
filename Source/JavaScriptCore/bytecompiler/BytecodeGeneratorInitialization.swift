@@ -327,8 +327,9 @@ extension BytecodeGenerator {
             }
         }
 
-        // Set up the lexical environment scope as the generator frame. We store the saved and resumed generator registers into this scope with the symbol keys.
-        // Since they are symbol keyed, these variables cannot be reached from the usual code.
+        // Set up the lexical environment scope as the generator frame. We store the saved and resumed generator registers into
+        // scope slots that have no symbol table entries, so these variables cannot be reached from the usual code.
+        // FIXME: The saved registers no longer need a symbol table, so the generator frame can be a JSCellButterfly.
         if JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) {
             setUpGeneratorFrame(functionSymbolTable, symbolTableConstantIndex: symbolTableConstantIndex, in: &context)
         }
@@ -833,7 +834,6 @@ extension BytecodeGenerator {
     ) {
         generatorFrameSymbolTable = functionSymbolTable
         context.setGeneratorFrameSymbolTable(functionSymbolTable)
-        generatorFrameSymbolTableIndex = symbolTableConstantIndex
         if let lexicalEnvironmentRegister {
             move(generatorFrameRegister, lexicalEnvironmentRegister, in: &context)
         } else {
@@ -1057,7 +1057,6 @@ extension BytecodeGenerator {
         if scopeNode.usesAwait {
             generatorFrameSymbolTable = moduleEnvironmentSymbolTable
             context.setGeneratorFrameSymbolTable(moduleEnvironmentSymbolTable)
-            generatorFrameSymbolTableIndex = constantSymbolTable.index
             guard let generatorRegister else { preconditionFailure("no generator register") }
             _ = emitPutInternalField(
                 generatorRegister,

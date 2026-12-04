@@ -25,17 +25,13 @@
 internal import JSCSwiftBoundary
 
 // performGeneratorification: the generator function's body becomes a state machine. The liveness at each yield stays
-// C++ (GA1, GeneratorLivenessAnalysis), read back by value.
+// C++ (GA1, GeneratorLivenessAnalysis), with the forward pass that bounds the slots each save writes, read back by value.
 extension BytecodeGenerator {
     private struct YieldData {
         var point = 0
         var argument = JSC.VirtualRegister()
-        var liveness: [UInt32] = []
-    }
-
-    private struct Storage {
-        var identifierIndex: UInt32
-        var scopeOffset: UInt32
+        var liveLocals: UInt32 = 0
+        var numberOfSlots: UInt32 = 0
     }
 
     mutating func performGeneratorification(in context: inout GeneratorContext) {
@@ -72,33 +68,11 @@ extension BytecodeGenerator {
         }
         context.computeGeneratorLiveness(UInt32(yields.count))
         for index in yields.indices {
-            let count = context.liveLocalCount(UInt32(index))
-            yields[index].liveness = (0..<count).map { context.liveLocalAt(UInt32(index), $0) }
-        }
-
-        var storages: [Storage?] = []
-        func storageForGeneratorLocal(_ index: UInt32, _ context: inout GeneratorContext) -> Storage {
-            // We assign a symbol to a register. There is one-on-one corresponding between a register and a symbol.
-            // By doing so, we allocate the specific storage to save the given register.
-            // This allow us not to save all the live registers even if the registers are not overwritten from the previous resuming time.
-            // It means that, the register can be retrieved even if the immediate previous op_save does not save it.
-            if storages.count <= Int(index) {
-                storages.append(contentsOf: repeatElement(nil, count: Int(index) + 1 - storages.count))
-            }
-            if let storage = storages[Int(index)] {
-                return storage
-            }
-            let identifier = context.identifierFromIndex(index)
-            let identifierIndex = context.addIdentifier(context.identifierKey(identifier))
-            let scopeOffset = context.takeNextScopeOffset(generatorFrameSymbolTable)
-            context.symbolTableAdd(generatorFrameSymbolTable, identifier, JSC.SymbolTableEntry(JSC.VarOffset(scopeOffset), 0))
-            let storage = Storage(identifierIndex: identifierIndex, scopeOffset: scopeOffset.offset())
-            storages[Int(index)] = storage
-            return storage
+            yields[index].liveLocals = context.liveLocalCount(UInt32(index))
+            yields[index].numberOfSlots = context.generatorSlotCount(UInt32(index))
         }
 
         var rewriter = BytecodeRewriter()
-        let getPutInfo = JSC.GetPutInfo(JSC.DoNotThrowIfNotFound, JSC.ResolvedClosureVar, .NotInitialization, ecmaMode)
 
         // Setup the global switch for the generator.
         let nextToEnterPoint = enterPoint + Int(context.instructionLength(UInt32(enterPoint)))
@@ -109,45 +83,49 @@ extension BytecodeGenerator {
             OpSwitchImm.emit(into: &fragment, context: &context, tableIndex: switchTableIndex, scrutinee: state)
         }
 
+        let firstScopeOffset = context.symbolTableScopeSize(generatorFrameSymbolTable)
+        let maxLiveLocals = yields.map(\.liveLocals).max() ?? 0
+        if maxLiveLocals != 0 {
+            context.symbolTableDidUseScopeOffset(generatorFrameSymbolTable, firstScopeOffset + maxLiveLocals - 1)
+        }
+
         let scope = generatorArgument(.Frame).virtualRegister
-        for data in yields {
-            // Emit save sequence.
+        for (yieldIndex, data) in yields.enumerated() {
+            var liveLocalsIndex: UInt32 = 0
+            var firstValueProfile: UInt32 = 0
+            if data.numberOfSlots != 0 {
+                liveLocalsIndex = context.addLiveLocalsBitVector(UInt32(yieldIndex))
+            }
+            if data.liveLocals != 0 {
+                firstValueProfile = nextValueProfileIndex(in: &context)
+                for _ in 1..<data.liveLocals {
+                    _ = nextValueProfileIndex(in: &context)
+                }
+            }
+
             rewriter.insertFragmentBefore(data.point, in: &context) { fragment, context in
-                for index in data.liveness {
-                    let storage = storageForGeneratorLocal(index, &context)
-                    OpPutToScope.emit(
+                if data.numberOfSlots != 0 {
+                    OpSaveGeneratorLocals.emit(
                         into: &fragment,
                         context: &context,
                         scope: scope,
-                        var: storage.identifierIndex,
-                        value: JSC.virtualRegisterForLocal(Int32(index)),
-                        getPutInfo: getPutInfo,
-                        symbolTableOrScopeDepth: .symbolTable(JSC.VirtualRegister(generatorFrameSymbolTableIndex)),
-                        offset: storage.scopeOffset
+                        liveLocals: liveLocalsIndex,
+                        firstScopeOffset: firstScopeOffset,
+                        numberOfSlots: data.numberOfSlots
                     )
                 }
-                // Insert op_ret just after save sequence.
                 OpRet.emit(into: &fragment, context: &context, value: data.argument)
             }
 
-            // Emit resume sequence.
-            var valueProfiles: [UInt32] = []
-            for _ in data.liveness {
-                valueProfiles.append(nextValueProfileIndex(in: &context))
-            }
             rewriter.replaceBytecodeWithFragment(data.point, in: &context) { fragment, context in
-                for (position, index) in data.liveness.enumerated() {
-                    let storage = storageForGeneratorLocal(index, &context)
-                    OpGetFromScope.emit(
+                if data.liveLocals != 0 {
+                    OpRestoreGeneratorLocals.emit(
                         into: &fragment,
                         context: &context,
-                        dst: JSC.virtualRegisterForLocal(Int32(index)),
                         scope: scope,
-                        var: storage.identifierIndex,
-                        getPutInfo: getPutInfo,
-                        localScopeDepth: 0,
-                        offset: storage.scopeOffset,
-                        valueProfile: valueProfiles[position]
+                        liveLocals: liveLocalsIndex,
+                        firstScopeOffset: firstScopeOffset,
+                        valueProfile: firstValueProfile
                     )
                 }
             }

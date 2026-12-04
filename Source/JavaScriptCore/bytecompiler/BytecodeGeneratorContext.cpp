@@ -981,26 +981,69 @@ void BytecodeGeneratorContext::computeGeneratorLiveness(unsigned yieldCount)
     s.m_yieldLiveness.clear();
     for (unsigned point : s.m_yieldPoints)
         s.m_yieldLiveness.append(propagation.getLivenessInfoAtInstruction(&s.codeBlock(), s.writer(), graph, BytecodeIndex(s.writer().at(point).next().offset())));
+
+    // The slots each save writes: its live locals, and the slots an earlier save may have filled beyond them, bounded by
+    // a forward pass over the bytecode CFG, including exception edges.
+    s.m_yieldSlotCounts.clear();
+    s.m_yieldSlotCounts.fill(0, yieldCount);
+    s.m_liveLocalsBitVectorIndices.clear();
+    Vector<unsigned> slotsInUseAtHead;
+    slotsInUseAtHead.fill(0, graph.size());
+
+    Vector<unsigned> worklist;
+    FastBitVector inWorklist(graph.size());
+    auto enqueue = [&](unsigned blockIndex) {
+        if (inWorklist[blockIndex])
+            return;
+        inWorklist[blockIndex] = true;
+        worklist.append(blockIndex);
+    };
+    auto merge = [&](unsigned blockIndex, unsigned slotsInUse) {
+        if (slotsInUseAtHead[blockIndex] >= slotsInUse)
+            return;
+        slotsInUseAtHead[blockIndex] = slotsInUse;
+        enqueue(blockIndex);
+    };
+
+    // Only a yield puts slots in use, so nothing changes until we propagate from the blocks that have one.
+    for (unsigned point : s.m_yieldPoints)
+        enqueue(graph.findBasicBlockForBytecodeOffset(point)->index());
+
+    while (!worklist.isEmpty()) {
+        unsigned blockIndex = worklist.takeLast();
+        inWorklist[blockIndex] = false;
+
+        JSBytecodeBasicBlock& block = graph[blockIndex];
+        unsigned slotsInUse = slotsInUseAtHead[blockIndex];
+        unsigned cursor = 0;
+        for (uint8_t delta : block.delta()) {
+            auto instruction = s.writer().at(block.leaderOffset() + cursor);
+            cursor += delta;
+            if (auto* handler = s.codeBlock().handlerForBytecodeIndex(BytecodeIndex(instruction.offset())))
+                merge(graph.findBasicBlockWithLeaderOffset(handler->target)->index(), slotsInUse);
+            if (instruction->is<OpYield>()) {
+                unsigned yield = instruction->as<OpYield>().m_yieldPoint;
+                unsigned liveLocals = s.m_yieldLiveness[yield].bitCount();
+                s.m_yieldSlotCounts[yield] = std::max(slotsInUse, liveLocals);
+                slotsInUse = liveLocals;
+            }
+        }
+        for (unsigned successor : block.successors())
+            merge(successor, slotsInUse);
+    }
 }
 
-// The count lists the yield's live locals once; each liveLocalAt of that yield then reads the list, rather than walking
-// the bit vector up to its index (quadratic in the live locals of a yield).
-unsigned BytecodeGeneratorContext::liveLocalCount(unsigned yield)
-{
-    auto& s = state();
-    s.m_liveLocals.shrink(0);
-    s.m_yieldLiveness[yield].forEachSetBit([&](size_t local) {
-        s.m_liveLocals.append(local);
-    });
-    s.m_liveLocalsYield = yield;
-    return s.m_liveLocals.size();
-}
+unsigned BytecodeGeneratorContext::liveLocalCount(unsigned yield) { return state().m_yieldLiveness[yield].bitCount(); }
 
-unsigned BytecodeGeneratorContext::liveLocalAt(unsigned yield, unsigned index)
+unsigned BytecodeGeneratorContext::generatorSlotCount(unsigned yield) { return state().m_yieldSlotCounts[yield]; }
+
+unsigned BytecodeGeneratorContext::addLiveLocalsBitVector(unsigned yield)
 {
     auto& s = state();
-    RELEASE_ASSERT(s.m_liveLocalsYield == yield);
-    return s.m_liveLocals[index];
+    BitVector liveness(s.m_yieldLiveness[yield]);
+    return s.m_liveLocalsBitVectorIndices.ensure(liveness, [&] {
+        return s.codeBlock().addBitVector(BitVector(liveness));
+    }).iterator->value;
 }
 
 unsigned BytecodeGeneratorContext::instructionLength(unsigned offset)
@@ -1012,7 +1055,7 @@ unsigned BytecodeGeneratorContext::instructionLength(unsigned offset)
 
 unsigned BytecodeGeneratorContext::symbolTableScopeSize(JSGenSymbolTable handle) { return state().symbolTable(handle).scopeSize(); }
 
-Identifier BytecodeGeneratorContext::identifierFromIndex(unsigned index) { return Identifier::from(state().vm(), index); }
+void BytecodeGeneratorContext::symbolTableDidUseScopeOffset(JSGenSymbolTable handle, unsigned offset) { state().symbolTable(handle).didUseScopeOffset(ScopeOffset(offset)); }
 
 JSGenCodeBlockTraits BytecodeGeneratorContext::codeBlockTraits()
 {

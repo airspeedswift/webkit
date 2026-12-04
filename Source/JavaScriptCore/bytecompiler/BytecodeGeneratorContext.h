@@ -376,13 +376,16 @@ public:
     unsigned takeTemplateStringsAsConstant(int endOffset);
 
     // Liveness at yield points (GA1), computed over the whole stream, then read by index.
+    // Then each yield's live local count, the frame slots its save writes, and its live set's index in the code block's
+    // bit vector table (one entry per distinct set).
     void computeGeneratorLiveness(unsigned yieldCount);
     unsigned liveLocalCount(unsigned yield);
-    unsigned liveLocalAt(unsigned yield, unsigned index);
+    unsigned generatorSlotCount(unsigned yield);
+    unsigned addLiveLocalsBitVector(unsigned yield);
     // The rewrite passes' reads (E1): an instruction's length in bytes, and the generator frame's scope size.
     unsigned instructionLength(unsigned offset);
     unsigned symbolTableScopeSize(JSGenSymbolTable);
-    Identifier identifierFromIndex(unsigned);
+    void symbolTableDidUseScopeOffset(JSGenSymbolTable, unsigned offset);
     // The generate entry's reads (E1): the code block's traits; the wrapper function's parameter names, as a snapshot
     // (snapshotName), or nullopt when there are none.
     JSGenCodeBlockTraits codeBlockTraits();
@@ -512,9 +515,8 @@ private:
     Vector<bool> m_bitVectorList;
     Vector<unsigned> m_yieldPoints;
     Vector<FastBitVector> m_yieldLiveness;
-    // The live locals of yield m_liveLocalsYield, listed by liveLocalCount for liveLocalAt.
-    Vector<unsigned> m_liveLocals;
-    std::optional<unsigned> m_liveLocalsYield;
+    Vector<unsigned> m_yieldSlotCounts;
+    HashMap<BitVector, unsigned> m_liveLocalsBitVectorIndices;
     // The offsets bytecodeGeneratorRemapOffsets checked to be instruction starts (or the end), ascending, which
     // bytecodeGeneratorReplaceRange takes from the last down: the rewrite goes from the end of the stream, so the bytes
     // before an offset are unchanged when it is taken.

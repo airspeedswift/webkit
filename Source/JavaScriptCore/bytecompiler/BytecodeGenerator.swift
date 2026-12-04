@@ -1051,7 +1051,6 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     var needsGeneratorification = false
 
     var generatorFrameSymbolTable = JSC.JSGenSymbolTable()
-    var generatorFrameSymbolTableIndex: Int32 = 0
 
     var needToInitializeArguments = false
     var restParameter: PatternID?
