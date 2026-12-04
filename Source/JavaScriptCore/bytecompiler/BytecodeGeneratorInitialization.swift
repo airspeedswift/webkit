@@ -215,7 +215,8 @@ extension BytecodeGenerator {
         }
 
         let functionName = identifier(functionNode.identifier, in: &context)
-        if JSC.functionNameIsInScope(functionName, functionNode.functionMode) {
+        // functionNameIsInScope's test, on the Identifier: the helper takes a UniquedStringImpl*.
+        if !functionName.isNull() && functionNode.functionMode == .FunctionExpression {
             assert(parseMode != .GeneratorBodyMode)
             assert(!JSC.isAsyncFunctionBodyParseMode(parseMode))
             let isDynamicScope = JSC.functionNameScopeIsDynamic(usesEval, ecmaMode.isStrict())

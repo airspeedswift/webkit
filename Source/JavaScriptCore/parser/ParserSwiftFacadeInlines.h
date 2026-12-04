@@ -336,7 +336,7 @@ public:
         return storage.addFunctionMetadata(*new (arena) FunctionMetadataNode(arena, startLocation, endLocation, functionStart, functionNameStart, parametersStart, implementationVisibility, lexicallyScopedFeatures, constructorKind, superBinding, parameterCount, mode, isArrowFunctionBodyExpression));
     }
     // The offsets reach SourceCode::subExpression: they must be ordered and inside the source.
-    ALWAYS_INLINE void finishParsingFunctionMetadata(uint32_t metadata, unsigned openBrace, unsigned closeBrace, JSParseIdentifier name, FunctionMode mode) { auto& s = state(); s.rootFunctionMetadata(metadata).finishParsing(s.subExpression(openBrace, closeBrace), s.identifierOrNullIdentifier(name), mode); }
+    ALWAYS_INLINE void finishParsingFunctionMetadata(uint32_t metadata, unsigned openBrace, unsigned closeBrace, JSParseIdentifier name, FunctionMode mode) { auto& s = state(); s.rootFunctionMetadata(metadata).finishParsing(s.subExpression(openBrace, closeBrace), s.identifierOrNull(name), mode); }
     ALWAYS_INLINE void setFunctionMetadataStartOffset(uint32_t metadata, int offset) { state().rootFunctionMetadata(metadata).setStartOffset(offset); }
     ALWAYS_INLINE void setFunctionMetadataEndOffset(uint32_t metadata, int offset) { state().rootFunctionMetadata(metadata).setEndOffset(offset); }
     ALWAYS_INLINE int functionMetadataEndOffset(uint32_t metadata) { return state().rootFunctionMetadata(metadata).endOffset(); }
