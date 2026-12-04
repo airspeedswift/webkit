@@ -179,7 +179,11 @@ extension BytecodeGenerator {
                 scratch.value.registers.releaseUse(topLevelScope)
             }
         }
-        for function in scratch.value.functionsToInitialize {
+        // Nothing below queues a function, so the count read once is the list's (as the C++ loop over the Vector).
+        let functionCount = scratch.value.functionsToInitialize.count
+        defer { assert(scratch.value.functionsToInitialize.count == functionCount) }
+        for position in 0..<functionCount {
+            let function = scratch.value.functionsToInitialize[position]
             let metadata = function.metadata
             switch function.type {
             case .normalFunctionVariable:

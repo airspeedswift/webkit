@@ -865,7 +865,8 @@ extension BytecodeGenerator {
         let temp = newRetainedTemporary(in: &context)
         defer { scratch.value.registers.releaseUse(temp) }
         let symbolTableIndex = constantSymbolTable?.virtualRegister.offset() ?? 0
-        for function in arena.value.functionStack(functionStack) {
+        for position in 0..<functionStack.count {
+            let function = arena.value.functionStackEntry(functionStack, position)
             let name = context.functionMetadataName(function.index)
             guard let bits = Optional(fromCxx: context.environmentFind(environment.index, name)) else {
                 preconditionFailure("a block function is declared")

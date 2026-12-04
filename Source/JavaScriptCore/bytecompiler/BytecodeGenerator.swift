@@ -741,14 +741,14 @@ struct GeneratorScratch: ~Copyable, Sendable {
     // A string's constant register, not its value: the scratch outlives the generate call, and the value does not.
     var stringMap = GeneratorMap<IdentifierKey, RegisterID>()
     var identifierKeys = IdentifierKeyCache()
-    var controlFlowScopeStack: [ControlFlowScope] = []
+    var controlFlowScopeStack = UniqueArray<ControlFlowScope>()
     var optionalChainTargetStack: [Label] = []
     var tryRanges: [TryRange] = []
     var privateNameRegisters: [RegisterID] = []
     var loadedPrivateNames: [IdentifierKey] = []
     // The generator's stacks and lists, used in place: each is empty between generators and keeps its storage.
-    var lexicalScopeStack: [BytecodeGenerator.LexicalScopeStackEntry] = []
-    var functionsToInitialize: [BytecodeGenerator.FunctionToInitialize] = []
+    var lexicalScopeStack = UniqueArray<BytecodeGenerator.LexicalScopeStackEntry>()
+    var functionsToInitialize = UniqueArray<BytecodeGenerator.FunctionToInitialize>()
     var tdzStack = UniqueArray<BytecodeGenerator.TDZStackEntry>()
     // The maps of popped TDZ entries, emptied, as many as the deepest TDZ nesting so far (counted in retainedBytes).
     var spareTDZMaps = UniqueArray<BytecodeGenerator.TDZMap>()
@@ -856,6 +856,15 @@ struct GeneratorScratch: ~Copyable, Sendable {
             return
         }
         array.removeAll(keepingCapacity: true)
+    }
+
+    // As above, for the stacks every function uses: a UniqueArray has one owner, so emptying it checks no uniqueness.
+    private static func empty<Element>(_ array: inout UniqueArray<Element>, _ wasUsed: Bool) {
+        guard wasUsed else {
+            assert(array.isEmpty)
+            return
+        }
+        array.removeAll()
     }
 
     // What the scratch keeps allocated (the tables a large function grows; the small stacks are not counted). Each

@@ -1034,9 +1034,13 @@ extension BytecodeGenerator {
     func computeFeaturesForCallDirectEval() -> JSC.LexicallyScopedFeatures {
         var features = lexicallyScopedFeatures
 
-        for entry in scratch.value.lexicalScopeStack.reversed() where entry.isWithScope {
-            features |= JSC.TaintedByWithScopeLexicallyScopedFeature
-            break
+        var index = scratch.value.lexicalScopeStack.count
+        while index > 0 {
+            index -= 1
+            if scratch.value.lexicalScopeStack[index].isWithScope {
+                features |= JSC.TaintedByWithScopeLexicallyScopedFeature
+                break
+            }
         }
 
         return features

@@ -256,11 +256,14 @@ struct ExportNamedDeclaration {
 // MARK: Storage
 
 /// The statement half's lists that are not nodes of a family.
+///
+/// The plain lists have one owner, so appending and
+/// emptying check no uniqueness.
 struct StatementListBuffers: ~Copyable {
     var caseClauses = ASTNodeBuffer<CaseClauseID, CaseClauseNode>()
-    var functionStacks: [FunctionMetadataHandle] = []
+    var functionStacks = UniqueArray<FunctionMetadataHandle>()
     var parameters = ASTNodeBuffer<ParameterID, ParameterNode>()
-    var parameterTable: [(PatternID, ExprID?)] = []
+    var parameterTable = UniqueArray<(PatternID, ExprID?)>()
     var arrayPatternElements = ASTNodeBuffer<ArrayPatternElementID, ArrayPatternElement>()
     var objectPatternElements = ASTNodeBuffer<ObjectPatternElementID, ObjectPatternElement>()
 
@@ -268,9 +271,9 @@ struct StatementListBuffers: ~Copyable {
 
     mutating func removeAll() {
         caseClauses.removeAll()
-        functionStacks.removeAll(keepingCapacity: true)
+        functionStacks.removeAll()
         parameters.removeAll()
-        parameterTable.removeAll(keepingCapacity: true)
+        parameterTable.removeAll()
         arrayPatternElements.removeAll()
         objectPatternElements.removeAll()
     }
@@ -304,8 +307,10 @@ extension ASTArena {
         return range
     }
 
-    func functionStack(_ range: FunctionStackRange) -> ArraySlice<FunctionMetadataHandle> {
-        statementLists.functionStacks[Int(range.start)..<Int(range.start + range.count)]
+    // The function at `index` of the run `range` (index below range.count).
+    func functionStackEntry(_ range: FunctionStackRange, _ index: UInt32) -> FunctionMetadataHandle {
+        assert(index < range.count)
+        return statementLists.functionStacks[Int(range.start) + Int(index)]
     }
 
     // MARK: Source elements

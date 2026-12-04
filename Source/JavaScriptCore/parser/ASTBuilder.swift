@@ -122,10 +122,11 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
         fileprivate var assignmentInfoStack = UniqueArray<AssignmentInfo>(capacity: 16)
         fileprivate var binaryOperatorStack = UniqueArray<BinaryOperator>(capacity: 16)
         fileprivate var unaryTokenStack = UniqueArray<UnaryToken>(capacity: 16)
-        // The lists the parser appends to after making them; a node holds the index of its list.
-        var parameterLists: [FunctionParameters] = []
-        var clauseLists: [CaseClauseList] = []
-        var moduleItemLists: [ModuleItemList] = []
+        // The lists the parser appends to after making them; a node holds the index of its list. Each has one owner, so
+        // appending and emptying check no uniqueness.
+        var parameterLists = UniqueArray<FunctionParameters>()
+        var clauseLists = UniqueArray<CaseClauseList>()
+        var moduleItemLists = UniqueArray<ModuleItemList>()
 
         init() {}
 
@@ -146,9 +147,9 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
             assignmentInfoStack.removeAll()
             binaryOperatorStack.removeAll()
             unaryTokenStack.removeAll()
-            parameterLists.removeAll(keepingCapacity: true)
-            clauseLists.removeAll(keepingCapacity: true)
-            moduleItemLists.removeAll(keepingCapacity: true)
+            parameterLists.removeAll()
+            clauseLists.removeAll()
+            moduleItemLists.removeAll()
         }
     }
 

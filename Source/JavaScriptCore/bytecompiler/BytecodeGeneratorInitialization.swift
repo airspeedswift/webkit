@@ -40,7 +40,8 @@ extension BytecodeGenerator {
 
         allocateScope(in: &context)
 
-        for function in arena.value.functionStack(scopeNode.functionStack) {
+        for position in 0..<scopeNode.functionStack.count {
+            let function = arena.value.functionStackEntry(scopeNode.functionStack, position)
             scratch.value.usedTables.insert(.functionsToInitialize)
             scratch.value.functionsToInitialize.append(FunctionToInitialize(metadata: function, type: .topLevelFunctionVariable))
         }
@@ -247,7 +248,8 @@ extension BytecodeGenerator {
 
         // Need to know what our functions are called. Parameters have some goofy behaviors when it
         // comes to functions of the same name.
-        for function in arena.value.functionStack(scopeNode.functionStack) {
+        for position in 0..<scopeNode.functionStack.count {
+            let function = arena.value.functionStackEntry(scopeNode.functionStack, position)
             scratch.value.functions.insert(key(of: context.functionMetadataName(function.index), in: &context))
         }
 
@@ -636,7 +638,8 @@ extension BytecodeGenerator {
                 in: &context
             )
 
-        for function in arena.value.functionStack(scopeNode.functionStack) {
+        for position in 0..<scopeNode.functionStack.count {
+            let function = arena.value.functionStackEntry(scopeNode.functionStack, position)
             let ident = context.functionMetadataName(function.index)
             createVariable(ident, varKind(ident, &context), functionSymbolTable, in: &context)
             scratch.value.usedTables.insert(.functionsToInitialize)
@@ -894,7 +897,8 @@ extension BytecodeGenerator {
         scratch.value.registers.retainUse(topLevelScope)
         move(topLevelScope, requiredScopeRegister, in: &context)
 
-        for function in arena.value.functionStack(scopeNode.functionStack) {
+        for position in 0..<scopeNode.functionStack.count {
+            let function = arena.value.functionStackEntry(scopeNode.functionStack, position)
             let executable = makeFunction(function, in: &context)
             _ = context.addFunctionDecl(executable)
             scratch.value.usedTables.insert(.functionsToInitialize)
@@ -1084,7 +1088,8 @@ extension BytecodeGenerator {
         // makeFunction assumes that there's correct TDZ stack entries.
         // So it should be called after putting our lexical environment to the TDZ stack correctly.
 
-        for function in arena.value.functionStack(scopeNode.functionStack) {
+        for position in 0..<scopeNode.functionStack.count {
+            let function = arena.value.functionStackEntry(scopeNode.functionStack, position)
             let functionName = context.functionMetadataName(function.index)
             guard let found = Optional(fromCxx: context.environmentFind(lexicalVariables.index, functionName)) else {
                 preconditionFailure("a module's function is lexically declared")

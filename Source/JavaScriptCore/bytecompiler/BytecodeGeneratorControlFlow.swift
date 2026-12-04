@@ -68,7 +68,8 @@ extension BytecodeGenerator {
     }
 
     mutating func popFinallyControlFlowScope() {
-        assert(scratch.value.controlFlowScopeStack.last?.isFinallyScope == true)
+        assert(!scratch.value.controlFlowScopeStack.isEmpty)
+        assert(scratch.value.controlFlowScopeStack[scratch.value.controlFlowScopeStack.count - 1].isFinallyScope)
         assert(finallyDepth > 0)
         guard let current = currentFinallyContext else { preconditionFailure("no finally context") }
         currentFinallyContext = scratch.value.finallyContexts[current.index].outerContext
