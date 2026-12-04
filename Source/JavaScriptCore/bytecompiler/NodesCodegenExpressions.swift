@@ -950,15 +950,19 @@ extension BytecodeGenerator {
                 break
             }
             let value = arena.value[element].value
-            if arena.value[value].isConstant {
+            if case .string = arena.value[value].kind {
+                // Filled in by newArray(), so that a literal emitted element by element does not allocate the string twice.
+                recommendedIndexingType = JSC.leastUpperBoundOfIndexingTypes(recommendedIndexingType, JSC.ArrayWithContiguous)
+                if !hadVariableExpression {
+                    constants.append(GeneratorContext.encodedEmpty())
+                }
+            } else if arena.value[value].isConstant {
                 let constant = constantValue(value, in: &context)
                 if constant.isEmpty() {
                     hadVariableExpression = true
                 } else {
                     recommendedIndexingType = context.leastUpperBoundOfIndexingTypeAndValue(recommendedIndexingType, constant)
-                    if !context.isAtomString(constant) {
-                        allDenseStrings = false
-                    }
+                    allDenseStrings = false
                     if !hadVariableExpression {
                         constants.append(constant)
                     }
@@ -988,8 +992,18 @@ extension BytecodeGenerator {
                 recommendedIndexingType |= JSC.CopyOnWrite
                 assert(elements == array.elements)
                 assert(constants.count == Int(length))
+                var element = elements
                 for constant in constants {
-                    context.constantArrayAppend(constant)
+                    guard let current = element else {
+                        preconditionFailure("fewer elements than constants")
+                    }
+                    if case .string(let name) = generator.arena.value[generator.arena.value[current].value].kind {
+                        let string = generator.identifier(name, in: &context)
+                        context.constantArrayAppend(generator.stringForArrayBufferElement(string, in: &context))
+                    } else {
+                        context.constantArrayAppend(constant)
+                    }
+                    element = generator.arena.value[current].next
                 }
                 let constantArray = context.takeConstantArrayAsConstant(recommendedIndexingType, allDenseStrings)
                 return generator.emitNewArrayBuffer(

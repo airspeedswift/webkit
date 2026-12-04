@@ -244,6 +244,7 @@ public:
     unsigned addConstant(JSGenValue, SourceCodeRepresentation);
     unsigned addLinkTimeConstant(LinkTimeConstant);
     JSGenValue makeString(const Identifier&);
+    JSGenValue stringForArrayBufferElement(const Identifier&, JSGenValue existing);
     JSGenValue makeOwnedString(const Identifier&);
     JSGenValue makeBigInt(const Identifier&, uint8_t radix, bool sign);
     unsigned addSymbolTableConstant(JSGenSymbolTable);
@@ -263,7 +264,6 @@ public:
     Identifier commonIdentifier(JSGenCommonIdentifier);
     Identifier readonlyPropertyWriteErrorMessage();
     std::optional<Identifier> destructuringErrorMessage(const Identifier& propertyName);
-    bool isAtomString(JSGenValue);
     IndexingType leastUpperBoundOfIndexingTypeAndValue(IndexingType, JSGenValue);
     // Lists built one entry at a time, then taken whole: identifier sets, eval variables, hoisting candidates (G4).
     void identifierListAppend(const Identifier&);

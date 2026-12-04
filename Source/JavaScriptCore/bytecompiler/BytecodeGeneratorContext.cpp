@@ -267,6 +267,19 @@ unsigned BytecodeGeneratorContext::addLinkTimeConstant(LinkTimeConstant constant
     return state().codeBlock().addConstant(constant);
 }
 JSGenValue BytecodeGeneratorContext::makeString(const Identifier& identifier) { return JSGenValue(jsString(state().vm(), identifier.string())); }
+
+// BytecodeGenerator::stringForArrayBufferElement: the VM's canonical string for the atom, adding no constant; `existing` is
+// the generator's string constant for it, or empty. Bytecode generation runs under DeferGC, so the string stays alive until
+// the butterfly holds it.
+JSGenValue BytecodeGeneratorContext::stringForArrayBufferElement(const Identifier& identifier, JSGenValue existing)
+{
+    VM& vm = state().vm();
+    return JSGenValue(JSValue(vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] -> JSString* {
+        if (!existing.isEmpty())
+            return asString(existing.value());
+        return jsString(vm, identifier.string());
+    })));
+}
 JSGenValue BytecodeGeneratorContext::makeOwnedString(const Identifier& identifier) { return JSGenValue(jsOwnedString(state().vm(), identifier.string())); }
 
 JSGenValue BytecodeGeneratorContext::makeBigInt(const Identifier& identifier, uint8_t radix, bool sign)
@@ -417,15 +430,6 @@ std::optional<Identifier> BytecodeGeneratorContext::destructuringErrorMessage(co
     if (!errorMessageStr) [[unlikely]]
         return std::nullopt;
     return Identifier::fromString(state().vm(), errorMessageStr);
-}
-
-bool BytecodeGeneratorContext::isAtomString(JSGenValue encoded)
-{
-    JSValue value = encoded.value();
-    if (!value.isString())
-        return false;
-    auto* impl = asString(value)->tryGetValueImpl();
-    return impl && impl->isAtom();
 }
 
 IndexingType BytecodeGeneratorContext::leastUpperBoundOfIndexingTypeAndValue(IndexingType type, JSGenValue value) { return JSC::leastUpperBoundOfIndexingTypeAndValue(type, value.value()); }
@@ -1154,35 +1158,31 @@ std::optional<JSGenValue> BytecodeGeneratorContext::makeRegExp(const Identifier&
 
 void BytecodeGeneratorContext::constantArrayAppend(JSGenValue value) { state().m_constantArray.append(value.value()); }
 
-// H2: ArrayNode::emitBytecode's copy-on-write array; the constants are the values Swift appended.
+// H2: ArrayNode::emitBytecode's copy-on-write array (emitNewArrayBufferWithConstants); the constants are the values Swift
+// appended, strings already the VM's canonical ones.
 unsigned BytecodeGeneratorContext::takeConstantArrayAsConstant(IndexingType recommendedIndexingType, bool allDenseStrings)
 {
     auto& s = state();
     VM& vm = s.vm();
-    auto constants = std::exchange(s.m_constantArray, { });
-    unsigned length = constants.size();
-    Structure* structure = allDenseStrings ? vm.cellButterflyOnlyAtomStringsStructure.get() : vm.cellButterflyStructure(recommendedIndexingType);
-    auto* array = JSCellButterfly::tryCreate(vm, structure, length);
+    ASSERT(vm.heap.isDeferred());
+    auto constantArray = std::exchange(s.m_constantArray, { });
+    std::span<const JSValue> constants = constantArray.span();
+
+    Structure* cellButterflyStructure = allDenseStrings ? vm.cellButterflyOnlyAtomStringsStructure.get() : vm.cellButterflyStructure(recommendedIndexingType);
+    auto* array = JSCellButterfly::tryCreate(vm, cellButterflyStructure, constants.size());
     RELEASE_ASSERT(array);
-    if (allDenseStrings) {
-        for (auto& slot : constants) {
-            JSString* string = asString(slot);
-            StringImpl* stringImpl = const_cast<StringImpl*>(string->getValueImpl());
-            slot = vm.atomStringToJSStringMap.ensureValue(stringImpl, [&] {
-                return string;
-            });
+
+    if (hasInt32(array->indexingType()) || hasContiguous(array->indexingType())) {
+        auto elements = unsafeMakeSpan(std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), constants.size());
+        auto encodedConstants = spanReinterpretCast<const EncodedJSValue>(constants);
+        if (hasInt32(array->indexingType()))
+            memcpySpan(elements, encodedConstants);
+        else {
+            gcSafeMemcpySpan(elements, encodedConstants);
+            vm.writeBarrier(array);
         }
-    }
-    if (hasInt32(array->indexingType())) {
-        // An int32 holds no cell, so it needs no write barrier.
-        auto values = array->toButterfly()->contiguous();
-        for (unsigned index = 0; index < length; ++index)
-            values.atUnsafe(index).setWithoutWriteBarrier(constants[index]);
-    } else if (hasContiguous(array->indexingType())) {
-        gcSafeMemcpy(std::bit_cast<EncodedJSValue*>(array->toButterfly()->contiguous().data()), std::bit_cast<const EncodedJSValue*>(constants.span().data()), length * sizeof(EncodedJSValue));
-        vm.writeBarrier(array);
     } else {
-        for (unsigned index = 0; index < length; ++index)
+        for (unsigned index = 0; index < constants.size(); ++index)
             array->setIndex(vm, index, constants[index]);
     }
     return s.codeBlock().addConstant(array);

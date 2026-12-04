@@ -203,6 +203,16 @@ extension BytecodeGenerator {
         return string
     }
 
+    // The JSCellButterfly holding the elements of a constant array literal keeps them alive, so they do not need constant
+    // registers: the VM's string for the name, which is the string constant where the generator already has one.
+    mutating func stringForArrayBufferElement(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> JSC.JSGenValue {
+        var existing = GeneratorContext.encodedEmpty()
+        if let constant = scratch.value.stringMap[key(of: identifier, in: &context)] {
+            existing = context.constantValue(constant.virtualRegister)
+        }
+        return context.stringForArrayBufferElement(identifier, existing)
+    }
+
     mutating func addBigIntConstant(
         _ identifier: JSC.Identifier,
         radix: UInt8,
