@@ -1717,7 +1717,8 @@ extension BytecodeGenerator {
         return emitUnaryOp(.not, dst: finalDestination(dst, tmp, in: &context), tmp, in: &context)
     }
 
-    // EqualNode::emitBytecode
+    // EqualNode::emitBytecode. Out of line: `==` as a value (not a condition) is rare beside the other binary ops.
+    @inline(never)
     private mutating func emitEqualBytecode(
         _ binary: BinaryOpNode,
         _ dst: RegisterID?,
@@ -1753,7 +1754,8 @@ extension BytecodeGenerator {
         return emitEqualityOp(.eq, dst: finalDestination(dst, src1, in: &context), src1, src2, in: &context)
     }
 
-    // StrictEqualNode::emitBytecode
+    // StrictEqualNode::emitBytecode. Out of line, as `==`.
+    @inline(never)
     private mutating func emitStrictEqualBytecode(
         _ binary: BinaryOpNode,
         _ dst: RegisterID?,
