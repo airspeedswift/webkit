@@ -655,8 +655,8 @@ extension BytecodeGenerator {
             if shouldCreateArgumentsVariableInParameterScope && key(of: identifier, in: &context) == argumentsKey {
                 continue
             }
-            if let names = generatorOrAsyncWrapperFunctionParameterNames,
-                names.contains(where: { key(of: $0, in: &context) == key(of: identifier, in: &context) })
+            if !generatorOrAsyncWrapperFunctionParameterNames.isEmpty
+                && isGeneratorOrAsyncWrapperFunctionParameterName(key(of: identifier, in: &context), in: &context)
             {
                 continue
             }

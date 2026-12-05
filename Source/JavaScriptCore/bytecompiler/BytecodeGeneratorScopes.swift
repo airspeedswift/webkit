@@ -139,6 +139,15 @@ extension BytecodeGenerator {
         IdentifierKey(rawValue: UInt(context.identifierKey(identifier)))
     }
 
+    // Whether a wrapper function's parameter has the name, in the names' order (the C++ contains()).
+    func isGeneratorOrAsyncWrapperFunctionParameterName(_ name: IdentifierKey, in context: inout GeneratorContext) -> Bool {
+        for index in generatorOrAsyncWrapperFunctionParameterNames.indices
+        where key(of: generatorOrAsyncWrapperFunctionParameterNames[index], in: &context) == name {
+            return true
+        }
+        return false
+    }
+
     // The key of a well-known name, asked of the context once per generator.
     mutating func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
         scratch.value.identifierKeys.key(name, in: &context)
@@ -324,9 +333,7 @@ extension BytecodeGenerator {
         guard context.functionMetadataTraits(metadata.index).isSloppyModeHoistedFunction else { return }
         let functionName = context.functionMetadataName(metadata.index)
         let functionNameKey = key(of: functionName, in: &context)
-        if let names = generatorOrAsyncWrapperFunctionParameterNames,
-            names.contains(where: { key(of: $0, in: &context) == functionNameKey })
-        {
+        if isGeneratorOrAsyncWrapperFunctionParameterName(functionNameKey, in: &context) {
             return
         }
         let currentFunctionVariable = variable(functionName, in: &context)

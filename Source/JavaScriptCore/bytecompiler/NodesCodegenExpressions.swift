@@ -942,7 +942,7 @@ extension BytecodeGenerator {
         var allDenseStrings = true
         var length: UInt32 = 0
 
-        var constants: [JSC.JSGenValue] = []
+        var constants = UniqueArray<JSC.JSGenValue>()
 
         var recommendedIndexingType = JSC.ArrayWithUndecided
         var firstPutElement = array.elements
@@ -987,6 +987,7 @@ extension BytecodeGenerator {
             _ dst: RegisterID,
             _ elements: ElementID?,
             _ length: UInt32,
+            _ constants: borrowing UniqueArray<JSC.JSGenValue>,
             in context: inout GeneratorContext
         ) -> RegisterID {
             if length != 0 && !hadVariableExpression {
@@ -994,7 +995,8 @@ extension BytecodeGenerator {
                 assert(elements == array.elements)
                 assert(constants.count == Int(length))
                 var element = elements
-                for constant in constants {
+                for index in constants.indices {
+                    let constant = constants[index]
                     guard let current = element else {
                         preconditionFailure("fewer elements than constants")
                     }
@@ -1018,7 +1020,7 @@ extension BytecodeGenerator {
         }
 
         if firstPutElement == nil && array.elision == 0 {
-            return newArray(&self, finalDestination(dst, in: &context), array.elements, length, in: &context)
+            return newArray(&self, finalDestination(dst, in: &context), array.elements, length, constants, in: &context)
         }
 
         if array.elements == nil {
@@ -1034,7 +1036,7 @@ extension BytecodeGenerator {
             }
         }
 
-        let arrayRegister = newArray(&self, tempDestination(dst, in: &context), array.elements, length, in: &context)
+        let arrayRegister = newArray(&self, tempDestination(dst, in: &context), array.elements, length, constants, in: &context)
         scratch.value.registers.retainUse(arrayRegister)
         defer { scratch.value.registers.releaseUse(arrayRegister) }
         var n = firstPutElement
