@@ -84,13 +84,17 @@ extension BytecodeGenerator {
         }
 
         let firstScopeOffset = context.symbolTableScopeSize(generatorFrameSymbolTable)
-        let maxLiveLocals = yields.map(\.liveLocals).max() ?? 0
+        var maxLiveLocals: UInt32 = 0
+        for index in yields.indices {
+            maxLiveLocals = max(maxLiveLocals, yields[index].liveLocals)
+        }
         if maxLiveLocals != 0 {
             context.symbolTableDidUseScopeOffset(generatorFrameSymbolTable, firstScopeOffset + maxLiveLocals - 1)
         }
 
         let scope = generatorArgument(.Frame).virtualRegister
-        for (yieldIndex, data) in yields.enumerated() {
+        for yieldIndex in yields.indices {
+            let data = yields[yieldIndex]
             var liveLocalsIndex: UInt32 = 0
             var firstValueProfile: UInt32 = 0
             if data.numberOfSlots != 0 {
@@ -152,12 +156,13 @@ extension BytecodeGenerator {
         }
 
         // The switch's table: original offsets (jumpTable.add), then adjustJumpTargetsInFragment's relative targets.
-        let targets = [nextToEnterPoint] + yields.map(\.point)
+        // Key 0 is the entry, key n + 1 the nth yield.
         rewriter.execute(in: &context) { rewriter, context in
             let point = BytecodeRewriter.InsertionPoint(bytecodeOffset: Int32(nextToEnterPoint), position: .before)
-            for insertion in rewriter.insertionsIncludingBranch(at: point) {
+            for insertion in 0..<rewriter.insertionCount where rewriter.insertionIncludesBranch(insertion, at: point) {
                 let switchOffset = rewriter.finalOffset(ofInsertion: insertion)
-                for (key, target) in targets.enumerated() {
+                for key in 0...yields.count {
+                    let target = key == 0 ? nextToEnterPoint : yields[key - 1].point
                     context.setSimpleJumpTableOffset(
                         switchTableIndex,
                         UInt32(key),

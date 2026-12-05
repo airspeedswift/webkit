@@ -69,14 +69,25 @@ internal import JSCSwiftBoundary
 
 // A fragment's instructions, emitted by the generated emitters into a buffer of its own (the C++ fragment's writer):
 // metadata goes to the code block, as the generator's own instructions' does. A fragment holds no jump to a label.
+// The fragment is appended to the rewriter's buffer of every fragment's bytes, lent to the sink while the fragment is
+// emitted; its offsets are from its own start.
 struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
     typealias Label = Never
     typealias Context = JSC.BytecodeGeneratorContext
 
-    private(set) var bytes: [UInt8] = []
+    private var bytes: UniqueArray<UInt8>
+    let start: Int
     private(set) var includeBranch = false
 
-    func instructionPosition(in context: inout Context) -> Int { bytes.count }
+    init(appendingTo bytes: consuming UniqueArray<UInt8>) {
+        start = bytes.count
+        self.bytes = bytes
+    }
+
+    // The buffer, with this fragment at its end.
+    consuming func takeBytes() -> UniqueArray<UInt8> { bytes }
+
+    func instructionPosition(in context: inout Context) -> Int { bytes.count - start }
 
     mutating func appendInstruction(_ instruction: Span<UInt8>, to context: inout Context) {
         precondition(instruction.isOneInstruction)
@@ -87,11 +98,11 @@ struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
 
     mutating func patchInstruction(at offset: Int, _ instruction: Span<UInt8>, in context: inout Context) {
         for index in instruction.indices {
-            bytes[offset + index] = instruction[index]
+            bytes[start + offset + index] = instruction[index]
         }
     }
 
-    func instructionByte(at offset: Int, in context: inout Context) -> UInt8 { bytes[offset] }
+    func instructionByte(at offset: Int, in context: inout Context) -> UInt8 { bytes[start + offset] }
 
     mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
         // isBranch(Op::opcodeID): the only branch a rewrite pass inserts is a switch, whose table the pass fills.
@@ -111,7 +122,8 @@ struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
     mutating func addUnresolvedJump(to label: Never, at instructionOffset: Int, in context: inout Context) {}
 }
 
-struct BytecodeRewriter {
+// Noncopyable: its lists have one owner, so an append checks no reference count.
+struct BytecodeRewriter: ~Copyable {
     enum Position: Int8, Comparable {
         case entrypoint = -2
         case before = -1
@@ -136,7 +148,8 @@ struct BytecodeRewriter {
 
     private struct Insertion {
         enum Kind {
-            case insert([UInt8])
+            // The fragment's bytes in `fragmentBytes`.
+            case insert(start: Int, count: Int)
             case remove(Int)
         }
 
@@ -146,14 +159,20 @@ struct BytecodeRewriter {
 
         var signedLength: Int32 {
             switch kind {
-            case .insert(let bytes): Int32(bytes.count)
+            case .insert(_, let count): Int32(count)
             case .remove(let length): -Int32(length)
             }
         }
     }
 
-    private var insertions: [Insertion] = []
+    private var insertions = UniqueArray<Insertion>()
+    // Every inserted fragment's bytes, in the order they were emitted.
+    private var fragmentBytes = UniqueArray<UInt8>()
     private var sorted = false
+
+    init() {}
+
+    var insertionCount: Int { insertions.count }
 
     mutating func insertFragmentBefore(
         _ instructionOffset: Int,
@@ -193,25 +212,42 @@ struct BytecodeRewriter {
         _ body: (inout BytecodeFragmentSink, inout JSC.BytecodeGeneratorContext) -> Void
     ) {
         assert(point.position == .before || point.position == .after)
-        var fragment = BytecodeFragmentSink()
+        var bytes = UniqueArray<UInt8>()
+        swap(&bytes, &fragmentBytes)
+        var fragment = BytecodeFragmentSink(appendingTo: bytes)
         body(&fragment, &context)
-        insertions.append(Insertion(index: point, kind: .insert(fragment.bytes), includeBranch: fragment.includeBranch))
+        let start = fragment.start
+        let includeBranch = fragment.includeBranch
+        fragmentBytes = fragment.takeBytes()
+        insertions.append(
+            Insertion(index: point, kind: .insert(start: start, count: fragmentBytes.count - start), includeBranch: includeBranch)
+        )
     }
 
-    // WTF::bubbleSort: stable, so insertions at one point keep the order they were made in.
+    // WTF::bubbleSort: stable, so insertions at one point keep the order they were made in. An insertion sort in
+    // place, which is stable too: an insertion moves only past those whose point is after its own.
     private mutating func sortInsertions() {
         guard !sorted else {
             return
         }
-        let order = insertions.indices.sorted { lhs, rhs in
-            insertions[lhs].index < insertions[rhs].index || (insertions[lhs].index == insertions[rhs].index && lhs < rhs)
+        for position in insertions.indices.dropFirst() {
+            let insertion = insertions[position]
+            var target = position
+            while target > 0 && insertion.index < insertions[target - 1].index {
+                insertions[target] = insertions[target - 1]
+                target -= 1
+            }
+            insertions[target] = insertion
         }
-        insertions = order.map { insertions[$0] }
         sorted = true
     }
 
     private func difference(_ range: Range<Int>) -> Int32 {
-        insertions[range].reduce(0) { $0 + $1.signedLength }
+        var difference: Int32 = 0
+        for position in range {
+            difference += insertions[position].signedLength
+        }
+        return difference
     }
 
     // std::lower_bound over the sorted insertions: the first whose point is not before `point`.
@@ -256,18 +292,19 @@ struct BytecodeRewriter {
         insertions[index].index.bytecodeOffset + difference(0..<index)
     }
 
-    // The fragments with a branch, by their insertion index, for the pass to adjust their targets (the switch table).
-    func insertionsIncludingBranch(at point: InsertionPoint) -> [Int] {
-        insertions.indices.filter { insertions[$0].includeBranch && insertions[$0].index == point }
+    // Whether the insertion is a fragment with a branch at the point, for the pass to adjust its targets (the switch
+    // table).
+    func insertionIncludesBranch(_ index: Int, at point: InsertionPoint) -> Bool {
+        insertions[index].includeBranch && insertions[index].index == point
     }
 
     // forEachLabelPoint as steps (GA2/GA3): each distinct insertion offset, what an original offset there and an
     // original offset past it (to the next one) move by.
-    private func offsetRemap() -> [JSC.BytecodeOffsetRemap] {
-        var steps: [JSC.BytecodeOffsetRemap] = []
+    private func offsetRemap() -> UniqueArray<JSC.BytecodeOffsetRemap> {
+        var steps = UniqueArray<JSC.BytecodeOffsetRemap>()
         var previousBytecodeOffset: Int32 = -1
-        for insertion in insertions where insertion.index.bytecodeOffset != previousBytecodeOffset {
-            let offset = insertion.index.bytecodeOffset
+        for position in insertions.indices where insertions[position].index.bytecodeOffset != previousBytecodeOffset {
+            let offset = insertions[position].index.bytecodeOffset
             previousBytecodeOffset = offset
             steps.append(
                 JSC.BytecodeOffsetRemap(
@@ -297,11 +334,12 @@ struct BytecodeRewriter {
             let offset = UInt32(insertion.index.bytecodeOffset)
             switch insertion.kind {
             case .remove(let length):
-                JSC.bytecodeGeneratorReplaceRange(&context, offset, UInt32(length), [UInt8]().span)
-            case .insert(let bytes):
-                JSC.bytecodeGeneratorReplaceRange(&context, offset, 0, bytes.span)
+                JSC.bytecodeGeneratorReplaceRange(&context, offset, UInt32(length), fragmentBytes.span.extracting(0..<0))
+            case .insert(let start, let count):
+                JSC.bytecodeGeneratorReplaceRange(&context, offset, 0, fragmentBytes.span.extracting(start..<start + count))
             }
         }
         insertions.removeAll()
+        fragmentBytes.removeAll()
     }
 }
