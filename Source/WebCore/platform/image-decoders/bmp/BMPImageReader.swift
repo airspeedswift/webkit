@@ -29,11 +29,11 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// BMPImageReader (BMPImageReader.{h,cpp}) and BMPImageDecoder::processFileHeader.
+// BMPImageReader (BMPImageReader.{h,cpp}) and processFileHeader.
 //
 // The reader holds no data: each decodeBMP() call takes the current data as a
 // Span. It does not call setFailed() on its owner; where the C++ returns
-// m_parent->setFailed() it returns .failed, and the owner fails and drops the
+// parent.setFailed() it returns .failed, and the owner fails and drops the
 // reader. The owner and its frame cache are reached through BMPPixelSink.
 // Coordinates are bounded by isInfoHeaderValid (sides < 65536), so Int gives
 // the C++ int results.
@@ -49,65 +49,63 @@ struct BMPIntSize: Equatable, Sendable {
     }
 }
 
-/// The parent decoder plus its frame cache, as seen by the reader. C++:
-/// `ScalableImageDecoder* m_parent`, and `ScalableImageDecoderFrame* m_buffer`
-/// as frame `index` of the cache. The decoders' frame cache
-/// (ScalableImageDecoderFrames) conforms, so the requirements are named apart
-/// from its members and read `mutating`.
+/// The decoder and its frame cache, as the reader writes into them.
+///
+/// ImageDecoderFrameCache conforms, so the requirements are named apart from
+/// its members.
 protocol BMPPixelSink: ~Copyable {
-    /// m_parent->ScalableImageDecoder::size().
+    /// The size of the image, as the decoder has it.
     var decoderSize: BMPIntSize { mutating get }
-    /// m_parent->ScalableImageDecoder::setSize(). Returns false if the parent
-    /// rejected the size (the parent has then already marked itself failed).
+    /// Sets the size of the image. Returns false if the decoder rejected the
+    /// size, in which case it has already marked itself failed.
     mutating func setDecoderSize(_ size: BMPIntSize) -> Bool
-    /// m_parent->setFailed().
+    /// Marks the decoder failed. Returns false.
     mutating func setFailed() -> Bool
 
-    /// m_buffer->isInvalid().
+    /// Whether frame `index` is invalid.
     mutating func frameIsInvalid(_ index: Int) -> Bool
-    /// m_buffer->initialize(size, premultiplyAlpha). False if allocation failed.
+    /// Gives frame `index` a store of `size`. False if allocation failed.
     mutating func initializeFrame(_ index: Int, size: BMPIntSize, premultiplyAlpha: Bool) -> Bool
-    /// m_buffer->setDecodingStatus(DecodingStatus::Partial).
+    /// Marks frame `index` partially decoded.
     mutating func setStatusPartial(_ index: Int)
-    /// m_buffer->setDecodingStatus(DecodingStatus::Complete).
+    /// Marks frame `index` completely decoded.
     mutating func setStatusComplete(_ index: Int)
-    /// m_buffer->hasAlpha() / setHasAlpha().
+    /// Whether frame `index` has alpha, and setting it.
     mutating func frameHasAlpha(_ index: Int) -> Bool
     mutating func setFrameHasAlpha(_ index: Int, _ hasAlpha: Bool)
-    /// The indices of row `y` of m_buffer's backing store in framePixels().
+    /// The indices of row `y` of frame `index`'s store in withFramePixels().
     /// Traps unless `y` is a row of the store.
     mutating func frameRow(_ index: Int, _ y: Int) -> Range<Int>
-    /// m_buffer->backingStore()'s pixels, row by row: the reader writes a row
-    /// through it (only in-bounds pixels, same invariants as the C++), where
-    /// the C++ calls setPixel(x, y, r, g, b, a) and clear().
-    @_lifetime(&self)
-    mutating func framePixels(_ index: Int) -> MutableSpan<UInt32>
-    /// m_buffer->backingStore()->fillRect(IntRect(x, y, width, height), r, g, b, a).
+    /// Runs `body` on frame `index`'s pixels: the reader writes a row through
+    /// it, in-bounds pixels only.
+    mutating func withFramePixels<Result>(
+        _ index: Int,
+        _ body: (inout MutableSpan<UInt32>) -> Result
+    ) -> Result
+    /// Fills the rect (x, y, width, height) of frame `index` with the colour (r, g, b, a).
     mutating func fillRect(
         _ index: Int, x: Int, y: Int, width: Int, height: Int, r: UInt8, g: UInt8, b: UInt8,
         a: UInt8, premultiplyAlpha: Bool)
 }
 
-/// Outcome of one decodeBMP() call. C++ returns bool; `false` is split by
-/// whether the C++ would have called m_parent->setFailed().
+/// Outcome of one decodeBMP() call.
 enum BMPDecodeResult: Equatable, Sendable {
-    /// C++ `return true`.
+    /// The image is decoded.
     case success
-    /// C++ `return false` without setFailed(): more data needed.
+    /// More data is needed.
     case insufficientData
-    /// C++ `return m_parent->setFailed()`: the owner must mark itself failed
-    /// and must not call this reader again.
+    /// The owner must mark itself failed and must not call this reader again.
     case failed
-    /// C++ `if (!m_parent->setSize(...)) return false;`: the sink's setSize
-    /// returned false (and the parent has already handled the failure).
+    /// The sink's setDecoderSize returned false (and the decoder has already
+    /// handled the failure).
     case sizeRejected
 }
 
 /// Outcome of BMPImageReader.bmpFileHeader().
 enum BMPFileHeaderResult: Equatable, Sendable {
-    /// Fewer than 14 bytes (C++ `return false` without setFailed()).
+    /// Fewer than 14 bytes.
     case needMoreData
-    /// Not "BM" (C++ `setFailed()`).
+    /// Not "BM".
     case notBMP
     /// The file header was read; the info header starts at offset 14.
     case ok(imgDataOffset: Int)
@@ -116,13 +114,14 @@ enum BMPFileHeaderResult: Equatable, Sendable {
 struct BMPImageReader {
     // MARK: Little-endian reads (byte composition)
 
-    /// BMPImageReader::readUint16(const SharedBuffer&, int), little-endian.
+    /// readUint16(const SharedBuffer&, int), little-endian.
+    ///
     /// Out-of-range offsets trap.
     static func readUint16(_ data: Span<UInt8>, _ offset: Int) -> UInt16 {
         return UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
     }
 
-    /// C++ BMPImageReader::readUint32(const SharedBuffer&, int).
+    /// C++ readUint32(const SharedBuffer&, int).
     static func readUint32(_ data: Span<UInt8>, _ offset: Int) -> UInt32 {
         return UInt32(data[offset]) | (UInt32(data[offset + 1]) << 8)
             | (UInt32(data[offset + 2]) << 16) | (UInt32(data[offset + 3]) << 24)
@@ -131,7 +130,7 @@ struct BMPImageReader {
     // Number of bytes in a .BMP file header (BMPImageDecoder.cpp sizeOfFileHeader).
     static let sizeOfFileHeader = 14
 
-    /// BMPImageDecoder::processFileHeader(), for the BMP decoder, which then
+    /// processFileHeader(), for the BMP decoder, which then
     /// creates a reader with decodedAndHeaderOffset = sizeOfFileHeader.
     static func bmpFileHeader(_ data: Span<UInt8>) -> BMPFileHeaderResult {
         // Read file header.
@@ -195,7 +194,7 @@ struct BMPImageReader {
     }
 
     // Based on the Windows BITMAPINFOHEADER, with unnecessary entries removed.
-    // biSize == 0 means "not yet read" (C++ zeroBytes(m_infoHeader)).
+    // biSize == 0 means "not yet read" (C++ zeroBytes(infoHeader)).
     struct BitmapInfoHeader {
         var biSize: UInt32 = 0
         var biWidth: Int32 = 0
@@ -221,13 +220,13 @@ struct BMPImageReader {
     // the image data immediately follows the header and color table.
     private let imgDataOffset: Int
 
-    // The index of m_buffer in the parent's frame cache: 0 for BMP, the
+    // The index of buffer in the parent's frame cache: 0 for BMP, the
     // entry's index for ICO.
     var frameIndex = 0
-    // For an ICO entry, the entry's size, which ICOImageDecoder::size() and
-    // setSize() answer while the entry is decoded (m_frameSize); nil for BMP.
+    // For an ICO entry, the entry's size, which size() and
+    // setSize() answer while the entry is decoded (frameSize); nil for BMP.
     var entrySize: BMPIntSize?
-    // m_parent->premultiplyAlpha(), which the parent's constructor sets.
+    // parent.premultiplyAlpha(), which the parent's constructor sets.
     private let premultiplyAlpha: Bool
 
     private var infoHeader = BitmapInfoHeader()
@@ -250,7 +249,7 @@ struct BMPImageReader {
     // The color palette, for paletted formats.
     private var colorTable: [RGBTriple] = []
 
-    // The coordinate to which we've decoded the image (C++ IntPoint m_coord).
+    // The coordinate to which we've decoded the image (C++ IntPoint coord).
     private var coordX = 0
     private var coordY = 0
 
@@ -279,7 +278,7 @@ struct BMPImageReader {
 
     // MARK: Helpers
 
-    // `(m_data->size() - m_decodedOffset) < n` with size_t operands, which is
+    // `(data.size() - decodedOffset) < n` with size_t operands, which is
     // false when the data has shrunk below decodedOffset; the read that
     // follows then traps.
     private func remainingIsLessThan(_ data: Span<UInt8>, _ n: Int) -> Bool {
@@ -302,7 +301,7 @@ struct BMPImageReader {
         return infoHeader.biSize == 108 || infoHeader.biSize == 124
     }
 
-    // m_parent->size().
+    // parent.size().
     private func parentSize(_ sink: inout some BMPPixelSink & ~Copyable) -> BMPIntSize {
         if let entrySize {
             return entrySize
@@ -310,7 +309,7 @@ struct BMPImageReader {
         return sink.decoderSize
     }
 
-    // m_parent->setSize(). ICOImageDecoder::setSize while an entry is decoded:
+    // parent.setSize(). setSize while an entry is decoded:
     // the size calculated inside the BMPImageReader had better match the one
     // in the icon directory.
     private func setParentSize(_ size: BMPIntSize, _ sink: inout some BMPPixelSink & ~Copyable)
@@ -330,14 +329,6 @@ struct BMPImageReader {
             ? ((coordY + numRows) >= Int(parentSize(&sink).height)) : ((coordY - numRows) < 0)
     }
 
-    // Returns the value of the desired component (0, 1, 2, 3 == R, G, B, A),
-    // which is <= 255: the shifts processBitmasks() sets keep at most 8 bits of each mask.
-    // The shifts are in 0...31, where the masking shifts equal the C++ shifts.
-    private func getComponent(_ pixel: UInt32, _ component: Int) -> UInt32 {
-        return ((pixel & bitMasks[component]) &>> bitShiftsRight[component])
-            &<< bitShiftsLeft[component]
-    }
-
     // Whether the masks are the ones processBitmasks() synthesizes for 24-bit
     // pixels: R, G and B in the low three bytes, and no alpha.
     private func hasDefaultMasksWithoutAlpha() -> Bool {
@@ -347,17 +338,14 @@ struct BMPImageReader {
             && bitShiftsLeft[0] == 0 && bitShiftsLeft[1] == 0 && bitShiftsLeft[2] == 0
     }
 
-    private func getAlpha(_ pixel: UInt32) -> UInt32 {
-        // For images without alpha, return alpha of 0xff.
-        return bitMasks[3] != 0 ? getComponent(pixel, 3) : 0xff
-    }
-
     // The pixel value of the color given by |colorIndex| (the C++ setI()).
-    private func colorValue(_ colorIndex: Int, premultiplyAlpha: Bool) -> UInt32 {
+    // Its alpha is 0xff, which premultiplies to the colour itself, so there is no premultiply here.
+    @inline(always)
+    private func colorValue(_ colorIndex: Int) -> UInt32 {
         let entry = colorTable[colorIndex]
-        return ImageBackingStorePixels.pixelValue(
-            premultiplyAlpha: premultiplyAlpha, r: entry.rgbRed, g: entry.rgbGreen,
-            b: entry.rgbBlue, a: 0xff)
+        return ImageBackingStoreColor.packARGB(
+            SRGBA8(red: entry.rgbRed, green: entry.rgbGreen, blue: entry.rgbBlue, alpha: 0xff)
+        )
     }
 
     // Fills pixels from the current x up to, but not including, |endCoord|.
@@ -383,7 +371,9 @@ struct BMPImageReader {
 
     // MARK: Decoding
 
-    /// Does the actual decoding. If `onlySize` is true, decoding only
+    /// Does the actual decoding.
+    ///
+    /// If `onlySize` is true, decoding only
     /// progresses as far as necessary to get the image size.
     mutating func decodeBMP(
         _ data: Span<UInt8>, onlySize: Bool, sink: inout some BMPPixelSink & ~Copyable
@@ -881,6 +871,11 @@ struct BMPImageReader {
             return .insufficientData
         }
 
+        // The indices of row runRowY in withFramePixels(), computed once per row
+        // the runs below write.
+        var runRowY = Int.min
+        var runRow = 0..<0
+
         // Impossible to decode row-at-a-time, so just do things as a stream of bytes.
         while true {
             // Every entry takes at least two bytes.
@@ -985,18 +980,28 @@ struct BMPImageReader {
                     }
                     if coordX < endX {
                         // The run is written through one view of the frame's pixels.
-                        let row = sink.frameRow(frameIndex, coordY)
+                        if runRowY != coordY {
+                            runRow = sink.frameRow(frameIndex, coordY)
+                            runRowY = coordY
+                        }
+                        let row = runRow
                         precondition(endX <= row.count)
-                        let firstValue = colorValue(
-                            firstColorIndex, premultiplyAlpha: premultiplyAlpha)
-                        let secondValue = colorValue(
-                            secondColorIndex, premultiplyAlpha: premultiplyAlpha)
-                        var pixels = sink.framePixels(frameIndex)
-                        var useFirst = true
-                        while coordX < endX {
-                            pixels[row.lowerBound + coordX] = useFirst ? firstValue : secondValue
-                            coordX += 1
-                            useFirst.toggle()
+                        let firstValue = colorValue(firstColorIndex)
+                        let secondValue = colorValue(secondColorIndex)
+                        sink.withFramePixels(frameIndex) { pixels in
+                            // Two pixels per iteration, the first colour then the second.
+                            let base = row.lowerBound
+                            var x = coordX
+                            while x + 2 <= endX {
+                                pixels[base + x] = firstValue
+                                pixels[base + x + 1] = secondValue
+                                x += 2
+                            }
+                            if x < endX {
+                                pixels[base + x] = firstValue
+                                x += 1
+                            }
+                            coordX = x
                         }
                     }
 
@@ -1011,6 +1016,9 @@ struct BMPImageReader {
     // when the frame gets alpha. Returns false on a color index outside the table.
     // rowStart + coordX cannot overflow: coordX < endX, and the caller checks endX
     // against the row.
+    // The paletted loop is its own small function, inlined into processNonRLEData (and with it, into the RLE
+    // runs' callers, where bitCount and pixelsPerByte are constants); the 16 and 32-bit part is out of line.
+    @inline(always)
     private mutating func decodeRowPixels(
         _ data: Span<UInt8>, startX: Int, endX: Int, bitCount: Int, pixelsPerByte: Int,
         bytesPerPixel: Int, unpaddedNumBytes: Int,
@@ -1018,51 +1026,133 @@ struct BMPImageReader {
         sawAlpha: inout Bool
     ) -> Bool {
         if bitCount < 16 {
-            // Paletted data, most significant bits first within each byte.
-            // bitCount is 1, 4 or 8, so the mask is 1, 15 or 255.
-            let mask = UInt8((1 << bitCount) - 1)
-            for byte in 0..<unpaddedNumBytes {
-                var pixelData = data[decodedOffset + byte]
-                var pixel = 0
-                while pixel < pixelsPerByte && coordX < endX {
-                    // bitCount is 1, 4 or 8, so the shift is in 0...7.
-                    let colorIndex = Int((pixelData &>> (8 - bitCount)) & mask)
-                    if andMaskState == .decoding {
-                        // AND mask: where the AND value is 1, make the
-                        // pixel fully transparent.
-                        if colorIndex != 0 {
-                            pixels[rowStart &+ coordX] = ImageBackingStorePixels.pixelValue(
-                                premultiplyAlpha: premultiplyAlpha, r: 0, g: 0, b: 0, a: 0)
-                            coordX += 1
-                            sawAlpha = true
-                        } else {
-                            coordX += 1
-                        }
+            return decodePalettedRowPixels(
+                data,
+                endX: endX,
+                bitCount: bitCount,
+                pixelsPerByte: pixelsPerByte,
+                unpaddedNumBytes: unpaddedNumBytes,
+                &pixels,
+                rowStart: rowStart,
+                premultiplyAlpha: premultiplyAlpha,
+                sawAlpha: &sawAlpha
+            )
+        }
+        decodeRGBRowPixels(
+            data,
+            startX: startX,
+            endX: endX,
+            bytesPerPixel: bytesPerPixel,
+            &pixels,
+            rowStart: rowStart,
+            premultiplyAlpha: premultiplyAlpha,
+            sawAlpha: &sawAlpha
+        )
+        return true
+    }
+
+    // decodeRowPixels() for 1, 4 and 8-bit paletted data.
+    @inline(always)
+    private mutating func decodePalettedRowPixels(
+        _ data: Span<UInt8>,
+        endX: Int,
+        bitCount: Int,
+        pixelsPerByte: Int,
+        unpaddedNumBytes: Int,
+        _ pixels: inout MutableSpan<UInt32>,
+        rowStart: Int,
+        premultiplyAlpha: Bool,
+        sawAlpha: inout Bool
+    ) -> Bool {
+        // Paletted data, most significant bits first within each byte.
+        // bitCount is 1, 4 or 8, so the mask is 1, 15 or 255.
+        let mask = UInt8((1 << bitCount) - 1)
+        for byte in 0..<unpaddedNumBytes {
+            var pixelData = data[decodedOffset + byte]
+            var pixel = 0
+            while pixel < pixelsPerByte && coordX < endX {
+                // bitCount is 1, 4 or 8, so the shift is in 0...7.
+                let colorIndex = Int((pixelData &>> (8 - bitCount)) & mask)
+                if andMaskState == .decoding {
+                    // AND mask: where the AND value is 1, make the
+                    // pixel fully transparent.
+                    if colorIndex != 0 {
+                        pixels[rowStart &+ coordX] = ImageBackingStorePixels.pixelValue(
+                            premultiplyAlpha: premultiplyAlpha,
+                            r: 0,
+                            g: 0,
+                            b: 0,
+                            a: 0
+                        )
+                        coordX += 1
+                        sawAlpha = true
                     } else {
-                        if colorIndex >= Int(infoHeader.biClrUsed) {
-                            return false
-                        }
-                        pixels[rowStart &+ coordX] = colorValue(
-                            colorIndex, premultiplyAlpha: premultiplyAlpha)
                         coordX += 1
                     }
-                    // Smart shift: bits shifted out are discarded, as in
-                    // the C++ uint8_t <<= (promote, shift, truncate).
-                    pixelData <<= bitCount
-                    pixel += 1
+                } else {
+                    if colorIndex >= Int(infoHeader.biClrUsed) {
+                        return false
+                    }
+                    pixels[rowStart &+ coordX] = colorValue(colorIndex)
+                    coordX += 1
                 }
+                // Smart shift: bits shifted out are discarded, as in
+                // the C++ uint8_t <<= (promote, shift, truncate).
+                pixelData <<= bitCount
+                pixel += 1
             }
-        } else if bytesPerPixel == 3 {
+        }
+        return true
+    }
+
+    // decodeRowPixels() for 16, 24 and 32-bit data. Out of line: its size would keep the paletted loop from
+    // being inlined, and the pixel arithmetic is inlined into its loops.
+    @inline(never)
+    private mutating func decodeRGBRowPixels(
+        _ data: Span<UInt8>,
+        startX: Int,
+        endX: Int,
+        bytesPerPixel: Int,
+        _ pixels: inout MutableSpan<UInt32>,
+        rowStart: Int,
+        premultiplyAlpha: Bool,
+        sawAlpha: inout Bool
+    ) {
+        if bytesPerPixel == 3 {
             // 24-bit images have the default masks (BITFIELDS needs 16 or 32 bits), so no alpha.
             assert(hasDefaultMasksWithoutAlpha() && !seenZeroAlphaPixel)
             decodeOpaqueBGRRowPixels(data, startX: startX, endX: endX, &pixels, rowStart: rowStart)
         } else {
             // RGB data. Decode pixels one at a time, left to right. decodedOffset
             // is at startX, which an RLE absolute-mode run may put mid-row.
-            while coordX < endX {
-                // Cannot overflow: (coordX - startX) * bytesPerPixel < unpaddedNumBytes,
-                // and decodedOffset is an offset into the data.
-                let offset = decodedOffset &+ (coordX &- startX) &* bytesPerPixel
+            // The column and the alpha state live in locals for the row and are written back once.
+            let alphaMask = bitMasks[3]
+            var seenNonZero = seenNonZeroAlphaPixel
+            var seenZero = seenZeroAlphaPixel
+            var x = coordX
+            // Cannot overflow: (coordX - startX) * bytesPerPixel < unpaddedNumBytes,
+            // and decodedOffset is an offset into the data.
+            var offset = decodedOffset &+ (x &- startX) &* bytesPerPixel
+            let redMask = bitMasks[0]
+            let greenMask = bitMasks[1]
+            let blueMask = bitMasks[2]
+            let redRight = bitShiftsRight[0]
+            let greenRight = bitShiftsRight[1]
+            let blueRight = bitShiftsRight[2]
+            let alphaRight = bitShiftsRight[3]
+            let redLeft = bitShiftsLeft[0]
+            let greenLeft = bitShiftsLeft[1]
+            let blueLeft = bitShiftsLeft[2]
+            let alphaLeft = bitShiftsLeft[3]
+
+            // Some BMPs specify an alpha channel but don't use it (all
+            // 0s). Decode as opaque until a non-zero alpha is seen;
+            // then clear previously-decoded pixels to transparent and
+            // use the real alpha. Avoid hasAlpha for all-255 images.
+            // Until a non-zero alpha has been seen (and the pixels cleared if zero alphas came first) each pixel
+            // updates the state. Once seenNonZero && !seenZero, which nothing undoes, the rest of the row has no
+            // state but whether an alpha differs from 255.
+            while x < endX && !(seenNonZero && !seenZero) {
                 let pixel: UInt32
                 switch bytesPerPixel {
                 case 2:
@@ -1073,37 +1163,220 @@ struct BMPImageReader {
                     // Unreachable: bitCount is 16 or 32 here.
                     pixel = 0
                 }
-
-                // Some BMPs specify an alpha channel but don't use it (all
-                // 0s). Decode as opaque until a non-zero alpha is seen;
-                // then clear previously-decoded pixels to transparent and
-                // use the real alpha. Avoid hasAlpha for all-255 images.
-                var alpha = getAlpha(pixel)
-                if !seenNonZeroAlphaPixel && alpha == 0 {
-                    seenZeroAlphaPixel = true
+                var alpha = alphaMask != 0 ? ((pixel & alphaMask) &>> alphaRight) &<< alphaLeft : 0xff
+                if !seenNonZero && alpha == 0 {
+                    seenZero = true
                     alpha = 255
                 } else {
-                    seenNonZeroAlphaPixel = true
-                    if seenZeroAlphaPixel {
+                    seenNonZero = true
+                    if seenZero {
                         ImageBackingStorePixels.clear(&pixels)
                         sawAlpha = true
-                        seenZeroAlphaPixel = false
+                        seenZero = false
                     } else if alpha != 255 {
                         sawAlpha = true
                     }
                 }
-
-                // getComponent() and getAlpha() are <= 255.
-                pixels[rowStart &+ coordX] = ImageBackingStorePixels.pixelValue(
+                // The components and the alpha are <= 255.
+                pixels[rowStart &+ x] = ImageBackingStorePixels.pixelValue(
                     premultiplyAlpha: premultiplyAlpha,
-                    r: UInt8(truncatingIfNeeded: getComponent(pixel, 0)),
-                    g: UInt8(truncatingIfNeeded: getComponent(pixel, 1)),
-                    b: UInt8(truncatingIfNeeded: getComponent(pixel, 2)),
+                    r: UInt8(truncatingIfNeeded: ((pixel & redMask) &>> redRight) &<< redLeft),
+                    g: UInt8(truncatingIfNeeded: ((pixel & greenMask) &>> greenRight) &<< greenLeft),
+                    b: UInt8(truncatingIfNeeded: ((pixel & blueMask) &>> blueRight) &<< blueLeft),
                     a: UInt8(truncatingIfNeeded: alpha))
-                coordX += 1
+                x += 1
+                offset &+= bytesPerPixel
             }
+            if x < endX {
+                // The common layouts have their channel extraction as constants (the generic loop's twelve masks and
+                // shifts do not fit in the registers and are reloaded from the stack for every pixel).
+                var notOpaque: UInt32 = 0
+                // The generic layout's masks and shifts as one vector each (red, green, blue, alpha).
+                let masks = SIMD4<UInt32>(redMask, greenMask, blueMask, alphaMask)
+                let rights = SIMD4<UInt32>(redRight, greenRight, blueRight, alphaRight)
+                let lefts = SIMD4<UInt32>(redLeft, greenLeft, blueLeft, alphaLeft)
+                let opaqueFill: UInt32 = alphaMask != 0 ? 0 : 0xff
+                let layoutMasks = (redMask, greenMask, blueMask, alphaMask)
+                let layoutRights = (redRight, greenRight, blueRight, alphaRight)
+                let layoutLefts = (redLeft, greenLeft, blueLeft, alphaLeft)
+                if bytesPerPixel == 4 && layoutMasks == (0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0xff00_0000)
+                    && layoutRights == (16, 8, 0, 24) && layoutLefts == (0, 0, 0, 0)
+                {
+                    // BGRA.
+                    Self.decodeOpaqueStateRow(
+                        data,
+                        &offset,
+                        &x,
+                        endX,
+                        4,
+                        &pixels,
+                        rowStart,
+                        premultiplyAlpha,
+                        &notOpaque,
+                        read: { Self.readUint32($0, $1) },
+                        channels: { ($0 &>> 16, $0 &>> 8, $0, $0 &>> 24) }
+                    )
+                } else if bytesPerPixel == 4 && layoutMasks == (0x0000_00ff, 0x0000_ff00, 0x00ff_0000, 0xff00_0000)
+                    && layoutRights == (0, 8, 16, 24) && layoutLefts == (0, 0, 0, 0)
+                {
+                    // RGBA.
+                    Self.decodeOpaqueStateRow(
+                        data,
+                        &offset,
+                        &x,
+                        endX,
+                        4,
+                        &pixels,
+                        rowStart,
+                        premultiplyAlpha,
+                        &notOpaque,
+                        read: { Self.readUint32($0, $1) },
+                        channels: { ($0, $0 &>> 8, $0 &>> 16, $0 &>> 24) }
+                    )
+                } else if bytesPerPixel == 4
+                    && layoutMasks == (0x00ff_0000, 0x0000_ff00, 0x0000_00ff, 0)
+                    && layoutRights == (16, 8, 0, 0) && layoutLefts == (0, 0, 0, 0)
+                {
+                    // BGRX.
+                    Self.decodeOpaqueStateRow(
+                        data,
+                        &offset,
+                        &x,
+                        endX,
+                        4,
+                        &pixels,
+                        rowStart,
+                        premultiplyAlpha,
+                        &notOpaque,
+                        read: { Self.readUint32($0, $1) },
+                        channels: { ($0 &>> 16, $0 &>> 8, $0, 0xff) }
+                    )
+                } else if bytesPerPixel == 2 && layoutMasks == (0x7c00, 0x03e0, 0x001f, 0)
+                    && layoutRights == (10, 5, 0, 0) && layoutLefts == (3, 3, 3, 0)
+                {
+                    // RGB555.
+                    Self.decodeOpaqueStateRow(
+                        data,
+                        &offset,
+                        &x,
+                        endX,
+                        2,
+                        &pixels,
+                        rowStart,
+                        premultiplyAlpha,
+                        &notOpaque,
+                        read: { UInt32(Self.readUint16($0, $1)) },
+                        channels: { ((($0 &>> 10) & 0x1f) &<< 3, (($0 &>> 5) & 0x1f) &<< 3, ($0 & 0x1f) &<< 3, 0xff) }
+                    )
+                } else if bytesPerPixel == 2 && layoutMasks == (0xf800, 0x07e0, 0x001f, 0)
+                    && layoutRights == (11, 5, 0, 0) && layoutLefts == (3, 2, 3, 0)
+                {
+                    // RGB565.
+                    Self.decodeOpaqueStateRow(
+                        data,
+                        &offset,
+                        &x,
+                        endX,
+                        2,
+                        &pixels,
+                        rowStart,
+                        premultiplyAlpha,
+                        &notOpaque,
+                        read: { UInt32(Self.readUint16($0, $1)) },
+                        channels: { ((($0 &>> 11) & 0x1f) &<< 3, (($0 &>> 5) & 0x3f) &<< 2, ($0 & 0x1f) &<< 3, 0xff) }
+                    )
+                } else if bytesPerPixel == 4 {
+                    Self.decodeOpaqueStateRow(
+                        data,
+                        &offset,
+                        &x,
+                        endX,
+                        4,
+                        &pixels,
+                        rowStart,
+                        premultiplyAlpha,
+                        &notOpaque,
+                        read: { Self.readUint32($0, $1) },
+                        channels: { Self.channels($0, masks, rights, lefts, opaqueFill) }
+                    )
+                } else {
+                    Self.decodeOpaqueStateRow(
+                        data,
+                        &offset,
+                        &x,
+                        endX,
+                        2,
+                        &pixels,
+                        rowStart,
+                        premultiplyAlpha,
+                        &notOpaque,
+                        read: { UInt32(Self.readUint16($0, $1)) },
+                        channels: { Self.channels($0, masks, rights, lefts, opaqueFill) }
+                    )
+                }
+                if notOpaque != 0 {
+                    sawAlpha = true
+                }
+            }
+            coordX = x
+            seenNonZeroAlphaPixel = seenNonZero
+            seenZeroAlphaPixel = seenZero
         }
-        return true
+    }
+
+    // The channels (r, g, b, a) of `pixel` under any masks: (pixel & mask) >> right << left for each, with
+    // `opaqueFill` (0xff when the format has no alpha mask) or'd into the alpha.
+    @inline(always)
+    private static func channels(
+        _ pixel: UInt32,
+        _ masks: SIMD4<UInt32>,
+        _ rights: SIMD4<UInt32>,
+        _ lefts: SIMD4<UInt32>,
+        _ opaqueFill: UInt32
+    ) -> (UInt32, UInt32, UInt32, UInt32) {
+        let c = ((SIMD4<UInt32>(repeating: pixel) & masks) &>> rights) &<< lefts
+        return (c[0], c[1], c[2], c[3] | opaqueFill)
+    }
+
+    // The pixels of a row from column x on, once the alpha state is settled (a non-zero alpha was seen and
+    // no zero alpha is pending): writes them and leaves in `notOpaque` non-zero if any alpha was not 255.
+    // `read` and `channels` (r, g, b, a, each <= 255) are inlined, so each layout is its own loop.
+    @inline(always)
+    private static func decodeOpaqueStateRow(
+        _ data: Span<UInt8>,
+        _ offset: inout Int,
+        _ x: inout Int,
+        _ endX: Int,
+        _ bytesPerPixel: Int,
+        _ pixels: inout MutableSpan<UInt32>,
+        _ rowStart: Int,
+        _ premultiplyAlpha: Bool,
+        _ notOpaque: inout UInt32,
+        read: (Span<UInt8>, Int) -> UInt32,
+        channels: (UInt32) -> (UInt32, UInt32, UInt32, UInt32)
+    ) {
+        var column = x
+        // The row's bytes once, so that the reads below are checked against this span (the caller's counts keep
+        // (endX - x) * bytesPerPixel within data).
+        let bytes = data.extracting(offset..<(offset &+ (endX &- x) &* bytesPerPixel))
+        var position = 0
+        var diff: UInt32 = 0
+        while column < endX {
+            let (r, g, b, a) = channels(read(bytes, position))
+            diff |= a ^ 255
+            pixels[rowStart &+ column] = ImageBackingStorePixels.pixelValue(
+                premultiplyAlpha: premultiplyAlpha,
+                r: UInt8(truncatingIfNeeded: r),
+                g: UInt8(truncatingIfNeeded: g),
+                b: UInt8(truncatingIfNeeded: b),
+                a: UInt8(truncatingIfNeeded: a)
+            )
+            column += 1
+            position &+= bytesPerPixel
+        }
+        x = column
+        offset &+= position
+        notOpaque |= diff
     }
 
     // decodeRowPixels() for 24-bit pixels, which have no alpha mask: each pixel
@@ -1182,10 +1455,8 @@ struct BMPImageReader {
             let row = sink.frameRow(frameIndex, coordY)
             precondition(endX <= row.count)
             var sawAlpha = false
-            let rowDecoded: Bool
-            do {
-                var pixels = sink.framePixels(frameIndex)
-                rowDecoded = decodeRowPixels(
+            let rowDecoded = sink.withFramePixels(frameIndex) { pixels in
+                decodeRowPixels(
                     data, startX: startX, endX: endX, bitCount: bitCount,
                     pixelsPerByte: pixelsPerByte, bytesPerPixel: bytesPerPixel,
                     unpaddedNumBytes: unpaddedNumBytes,

@@ -69,7 +69,7 @@ list(APPEND TestWebCore_SYSTEM_INCLUDE_DIRECTORIES
 )
 
 # ImageDecoderBench makes its PNG, JPEG, WebP, AVIF and JPEG XL inputs with the libraries' own encoders, which the
-# image decoders' own link does not carry into the test (the targets are the ones WebCore's ImageDecoders.cmake uses).
+# image decoders' own link does not carry into the test.
 list(APPEND TestWebCore_LIBRARIES
     GLib::GLib
     JPEG::JPEG

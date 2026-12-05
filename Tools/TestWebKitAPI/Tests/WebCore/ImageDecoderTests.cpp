@@ -830,6 +830,21 @@ TEST(ImageDecoder, JPEGXLClearFrameBufferCachePastEnd)
     decoder->clearFrameBufferCache(1 << 28);
 }
 
+// A codestream whose header gives 2^31 x 2^30: the width truncated to int is negative, and ImageBackingStore::isOverSize
+// multiplies the two as unsigned long long (the negative width sign-extends), so the size is refused.
+TEST(ImageDecoder, JPEGXLNegativeTruncatedWidthIsOverSize)
+{
+    static constexpr std::array<uint8_t, 23> bytes { {
+        0xff, 0x0a, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x13, 0x3c, 0xdc, 0xfe, 0x22, 0x00, 0xfa, 0xf3, 0x39, 0x1c, 0xb5, 0xc3, 0x58
+    } };
+    auto buffer = SharedBuffer::create(std::span<const uint8_t> { bytes });
+    RefPtr decoder = ImageDecoder::create(buffer.get(), "image/jxl"_s, AlphaOption::Premultiplied, GammaAndColorProfileOption::Applied);
+    ASSERT_TRUE(decoder);
+    decoder->setData(buffer.get(), true);
+    EXPECT_FALSE(decoder->isSizeAvailable());
+    EXPECT_EQ(IntSize(), decoder->size());
+}
+
 #endif // USE(JPEGXL)
 
 static Vector<uint8_t> makeThreeFrameAPNGWithDisposePrevious(size_t& cutAfterSecondFrame)
@@ -906,6 +921,189 @@ TEST(ImageDecoder, EvictRestoreToPreviousFrameMidStream)
 
     decoder->setData(full.get(), true);
     decoder->createFrameImageAtIndex(2);
+}
+
+// A PNG header of |width| x |height| (8-bit RGB) and the start of its image data.
+static Ref<SharedBuffer> makePNGHeaderOnly(uint32_t width, uint32_t height)
+{
+    Vector<uint8_t> data { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+    Vector<uint8_t> ihdr;
+    append32(ihdr, width);
+    append32(ihdr, height);
+    ihdr.appendList({ 8, 2, 0, 0, 0 });
+    appendChunk(data, "IHDR", ihdr.span());
+    // The size is reported when the first IDAT chunk starts, so one follows; its data is not the image's.
+    appendChunk(data, "IDAT", storedZlibStream(redScanlines().span()).span());
+    return SharedBuffer::create(WTF::move(data));
+}
+
+// ImageBackingStore::isOverSize: the size limit is a pixel count of 2^29 - 1, and a dimension over 32768 is no limit
+// on the ports that do not use Cairo, so the rows with one are not run on those that do.
+TEST(ImageDecoder, PNGSizeLimitIsPixelCount)
+{
+    struct Case {
+        uint32_t width;
+        uint32_t height;
+        bool accepted;
+    };
+    static constexpr Case cases[] = {
+        { 7, 32768, true }, { 16384, 32767, true }, { 16384, 32768, false }, { 23170, 23170, true },
+        { 23171, 23171, false }, { 1000000, 537, false },
+#if !USE(CAIRO)
+        { 7, 32769, true }, { 32769, 7, true }, { 7, 262149, true }, { 65536, 7, true }, { 1000000, 536, true },
+#endif
+    };
+    for (auto& testCase : cases) {
+        auto buffer = makePNGHeaderOnly(testCase.width, testCase.height);
+        RefPtr decoder = createDecoder(buffer.get(), false);
+        ASSERT_TRUE(decoder);
+        EXPECT_EQ(testCase.accepted, decoder->isSizeAvailable()) << testCase.width << "x" << testCase.height;
+        if (testCase.accepted)
+            EXPECT_EQ(IntSize(testCase.width, testCase.height), decoder->size());
+        else
+            EXPECT_EQ(IntSize(), decoder->size());
+    }
+}
+
+// The decoder tests an IHDR chunk's length once it has the chunk's header and one byte more, also for the header that
+// follows the image data (as libpng's push reader does): decoding the frame fails the decoder then, and not with the
+// 8 header bytes alone. The size is known before (it is reported at the first IDAT), and decoding is what reaches
+// the header.
+TEST(ImageDecoder, PNGIHDRWithWrongLengthAfterImageData)
+{
+    Vector<uint8_t> data { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+    Vector<uint8_t> ihdr;
+    append32(ihdr, 4);
+    append32(ihdr, 4);
+    ihdr.appendList({ 8, 2, 0, 0, 0 });
+    appendChunk(data, "IHDR", ihdr.span());
+    appendChunk(data, "IDAT", storedZlibStream(redScanlines().span()).span());
+    // An IHDR chunk header that claims 1224736781 bytes, none of which are there.
+    append32(data, 1224736781);
+    data.appendList({ 'I', 'H', 'D', 'R' });
+
+    {
+        auto buffer = SharedBuffer::create(Vector<uint8_t> { data });
+        RefPtr decoder = createDecoder(buffer.get(), false);
+        ASSERT_TRUE(decoder);
+        EXPECT_TRUE(!!decoder->createFrameImageAtIndex(0));
+        EXPECT_EQ(EncodedDataStatus::SizeAvailable, decoder->encodedDataStatus());
+    }
+
+    data.append(0);
+    auto buffer = SharedBuffer::create(WTF::move(data));
+    RefPtr decoder = createDecoder(buffer.get(), false);
+    ASSERT_TRUE(decoder);
+    EXPECT_EQ(EncodedDataStatus::SizeAvailable, decoder->encodedDataStatus());
+    EXPECT_EQ(IntSize(4, 4), decoder->size());
+    decoder->createFrameImageAtIndex(0);
+    EXPECT_EQ(EncodedDataStatus::Error, decoder->encodedDataStatus());
+}
+
+// PNGImageDecoderState.maxDecodedPixels is 1000000 * 1000000 in UInt32, which wraps to 3567587328: an fcTL on a 589828 x 62980 canvas
+// (3.7e10 pixels) is over it, and the animation is dropped (repetition count none) although the count of frames is kept.
+TEST(ImageDecoder, APNGFrameControlOnCanvasOverTheWrappedPixelLimit)
+{
+    Vector<uint8_t> data { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+    Vector<uint8_t> ihdr;
+    append32(ihdr, 589828);
+    append32(ihdr, 62980);
+    ihdr.appendList({ 8, 2, 0, 0, 0 });
+    appendChunk(data, "IHDR", ihdr.span());
+    Vector<uint8_t> actl;
+    append32(actl, 4);
+    append32(actl, 0);
+    appendChunk(data, "acTL", actl.span());
+    Vector<uint8_t> fctl;
+    append32(fctl, 0);
+    append32(fctl, 4);
+    append32(fctl, 4);
+    append32(fctl, 0);
+    append32(fctl, 0);
+    fctl.appendList({ 0, 1, 0, 10, 0, 0 });
+    appendChunk(data, "fcTL", fctl.span());
+
+    auto buffer = SharedBuffer::create(WTF::move(data));
+    RefPtr decoder = createDecoder(buffer.get());
+    ASSERT_TRUE(decoder);
+    EXPECT_EQ(EncodedDataStatus::Error, decoder->encodedDataStatus());
+    EXPECT_EQ(RepetitionCountNone, decoder->repetitionCount());
+}
+
+// A lossless JPEG of 50188 x 6 pixels, four components of 10 bits and no scan data to speak of. The decoder starts the
+// decompression, and the first row read refuses a precision over 8; the frame has been allocated by then, so the
+// image of the partial frame is returned although the decoding fails.
+TEST(ImageDecoder, JPEGLosslessPrecisionOverEightFailsAtFirstScanline)
+{
+    static constexpr uint8_t bytes[] = {
+    0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x00, 0xff, 0xd8, 0xff, 0xee, 0x00, 0x0e, 0x41, 0x64, 0x6f,
+    0x62, 0x65, 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xc3, 0x00, 0x14, 0x0a, 0x00, 0x06,
+    0xc4, 0x0c, 0x04, 0x43, 0x11, 0x00, 0x4d, 0x11, 0x00, 0x59, 0x11, 0x00, 0x4b, 0x11, 0x00, 0xff,
+    0xc4, 0x00, 0x1c, 0x00, 0x00, 0x02, 0x03, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x05, 0x06, 0x03, 0x04, 0x08, 0x07, 0x02, 0x00, 0x01, 0xff, 0xda, 0x00,
+    0x0e, 0x04, 0x43, 0x00, 0x4d, 0x00, 0x59, 0x00, 0x4b, 0x00, 0x01, 0x00, 0x00, 0xef, 0x3d, 0xff,
+    0x00, 0xbe, 0xf7, 0x9f, 0xd0, 0x60, 0x32, 0x89, 0x16, 0x0c, 0x50, 0xdd, 0x29, 0x63, 0x2e, 0x57,
+    0xf0, 0xab, 0x33, 0xe3, 0x33, 0x06, 0x4f, 0x33, 0x23, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x01, 0x01,
+    0x00, 0x00, 0x3f, 0x00, 0xfd, 0x1f, 0xa3, 0xa6, 0x85, 0x0b, 0xbd, 0x57, 0x3e, 0xae, 0x8f, 0xfb,
+    0xce, 0x06, 0x43, 0x04, 0x27, 0xf5, 0x7e, 0xa9, 0xdd, 0x49, 0x1e, 0x0a, 0x77, 0xf1, 0x17, 0xa3,
+    0x8d, 0xbc, 0x7e, 0x37, 0xb7, 0x44, 0x10, 0x44, 0xe4, 0xc6, 0x38, 0x5e, 0xc2, 0x23, 0xa5, 0xa3,
+    0x43, 0x41, 0x72, 0x3b, 0xb4, 0x73, 0x66, 0x13, 0x49, 0x9a, 0x35, 0x38, 0xa1, 0x60, 0xdc, 0x6d,
+    0x9e, 0xae, 0xe1, 0x9f, 0xa4, 0x10, 0xb3, 0xfc, 0x69, 0xff, 0xd9,
+    };
+    auto buffer = SharedBuffer::create(std::span<const uint8_t> { bytes });
+    RefPtr decoder = createDecoder(buffer.get());
+    ASSERT_TRUE(decoder);
+    EXPECT_TRUE(decoder->isSizeAvailable());
+    EXPECT_EQ(IntSize(50188, 6), decoder->size());
+    EXPECT_TRUE(!!decoder->createFrameImageAtIndex(0));
+    EXPECT_EQ(EncodedDataStatus::Error, decoder->encodedDataStatus());
+}
+
+// A 5 x 5 lossless JPEG of three components, one scan each, with only the first scan present. The decoder allocates the
+// whole-image samples of a multi-scan lossless file without zeroing them, so reading the rows of a component no scan has
+// begun is an error and the decoding fails, leaving the frame without a size.
+TEST(ImageDecoder, JPEGLosslessMultiScanWithMissingScansFailsAtFirstScanline)
+{
+    static constexpr uint8_t bytes[] = {
+    0xff, 0xd8, 0xff, 0xc4, 0x00, 0x1c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
+    0xff, 0xc3, 0x00, 0x11, 0x08, 0x00, 0x05, 0x00, 0x05, 0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00,
+    0x03, 0x11, 0x00, 0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x05, 0x00, 0x00, 0x38, 0x81, 0x24,
+    0xa1, 0x04, 0x91, 0xf1, 0x63, 0x62, 0x07, 0x83, 0x43, 0xc3, 0xc2, 0x45, 0x0f, 0x8d, 0x8b, 0x1e,
+    0x1b, 0x1d, 0x16, 0x4c, 0x0c, 0x64, 0x92, 0x2c, 0x7c, 0x6c, 0x50, 0x05, 0x7f, 0xff, 0xd9,
+    };
+    auto buffer = SharedBuffer::create(std::span<const uint8_t> { bytes });
+    RefPtr decoder = createDecoder(buffer.get());
+    ASSERT_TRUE(decoder);
+    EXPECT_TRUE(decoder->isSizeAvailable());
+    EXPECT_EQ(IntSize(5, 5), decoder->size());
+    decoder->createFrameImageAtIndex(0);
+    EXPECT_EQ(EncodedDataStatus::Error, decoder->encodedDataStatus());
+    EXPECT_EQ(IntSize(), decoder->frameSizeAtIndex(0));
+}
+
+// A 1 x 1 lossless JPEG of three components whose second scan's header ends right after its Ss byte, which is 0. The
+// decoder stores Ss as it is read, and the output pass of the first scan checks the scan parameters when it starts:
+// Ss 0 is outside the predictor range, so the decoding fails before any row is output and there is no image.
+TEST(ImageDecoder, JPEGLosslessOutputPassChecksScanParameters)
+{
+    static constexpr uint8_t bytes[] = {
+    0xff, 0xd8, 0xff, 0xc4, 0x00, 0x14, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xc3, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00,
+    0x01, 0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00, 0xff, 0xda, 0x00, 0x08, 0x01,
+    0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xda, 0x00, 0x08, 0x01, 0x02, 0x00, 0x00,
+    };
+    auto buffer = SharedBuffer::create(std::span<const uint8_t> { bytes });
+    RefPtr decoder = createDecoder(buffer.get());
+    ASSERT_TRUE(decoder);
+    EXPECT_TRUE(decoder->isSizeAvailable());
+    EXPECT_EQ(IntSize(1, 1), decoder->size());
+    EXPECT_FALSE(decoder->createFrameImageAtIndex(0));
+    EXPECT_EQ(EncodedDataStatus::Error, decoder->encodedDataStatus());
 }
 
 } // namespace TestWebKitAPI
