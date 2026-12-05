@@ -68,6 +68,7 @@
 #include "VariableEnvironmentInlines.h"
 #include "YarrFlags.h"
 #include "YarrInterpreterSwiftTypes.h"
+#include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 
 // JSCSwift-Swift.h declares the whole module's Swift: JSBigInt's, the parser's, Temporal's and the Yarr interpreter's too.
@@ -103,29 +104,24 @@ static_assert(!std::is_move_assignable_v<BytecodeGeneratorContext>);
 static_assert(std::is_move_constructible_v<BytecodeGeneratorContext>);
 static_assert(!std::is_trivially_destructible_v<BytecodeGeneratorContext>);
 
-WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(BytecodeGeneratorContextBuffers);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(BytecodeGeneratorContextState);
 
 BytecodeGeneratorContext::BytecodeGeneratorContext(BytecodeGeneratorContext&&) { RELEASE_ASSERT_NOT_REACHED(); }
 BytecodeGeneratorContext::~BytecodeGeneratorContext() { }
 
-BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm, ParsedRootStorage& root, const SourceCode& source, UnlinkedCodeBlock* codeBlock, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment* privateNameEnvironment)
+BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm)
     : m_vm(vm)
-    , m_root(root)
-    , m_source(source)
-    , m_codeBlock(makeUnique<UnlinkedCodeBlockGenerator>(vm, codeBlock))
-    , m_buffers(WTF::move(vm.bytecodeGeneratorContextBuffers))
-    , m_generatorOrAsyncWrapperFunctionParameterNames(generatorOrAsyncWrapperFunctionParameterNames)
 {
-    if (m_buffers) {
-        m_symbolTables = WTF::move(m_buffers->symbolTables);
-        m_tdzLinks = WTF::move(m_buffers->tdzLinks);
-        m_privateNames = WTF::move(m_buffers->privateNames);
-        m_functions = WTF::move(m_buffers->functions);
-        m_snapshotNames = WTF::move(m_buffers->snapshotNames);
-        m_identifierKeys = WTF::move(m_buffers->identifierKeys);
-        m_identifierNames = WTF::move(m_buffers->identifierNames);
-        m_snapshotBits = WTF::move(m_buffers->snapshotBits);
-    }
+}
+
+void BytecodeGeneratorContextState::begin(ParsedRootStorage& root, const SourceCode& source, UnlinkedCodeBlock* codeBlock, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment* privateNameEnvironment)
+{
+    RELEASE_ASSERT(!m_inUse);
+    m_inUse = true;
+    m_root = &root;
+    m_source = &source;
+    m_codeBlock = makeUnique<UnlinkedCodeBlockGenerator>(m_vm, codeBlock);
+    m_generatorOrAsyncWrapperFunctionParameterNames = generatorOrAsyncWrapperFunctionParameterNames;
     m_symbolTables.append(nullptr);
     m_tdzLinks.append(nullptr);
     m_tdzLinks.append(parentScopeTDZVariables);
@@ -134,30 +130,45 @@ BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm, ParsedRootS
     m_functions.append(nullptr);
 }
 
-// The containers go back to the VM empty, keeping their capacity. The key map keeps its table unless it outgrew the
-// smallest; emptying it drops its string references.
-BytecodeGeneratorContextState::~BytecodeGeneratorContextState()
+// Back to the state a new context starts in, under the entry's DeferGC. The handle tables, the name tables and the
+// resolution scopes keep their capacity for the next function; the key map keeps its table unless it outgrew the
+// smallest, and emptying it drops its string references. Every other container is freed, as the state's destruction
+// freed it: a large function leaves no large table behind.
+void BytecodeGeneratorContextState::clear()
 {
-    if (!m_buffers) [[unlikely]]
-        m_buffers = makeUnique<BytecodeGeneratorContextBuffers>();
-    auto& buffers = m_buffers;
+    m_root = nullptr;
+    m_source = nullptr;
+    m_codeBlock = nullptr;
+    JSInstructionStreamWriter emptyWriter;
+    m_writer.swap(emptyWriter);
+    m_instructionCount = 0;
+    codeGenerationMode = { };
     m_symbolTables.shrink(0);
+    m_resolutionScopes.shrink(0);
     m_tdzLinks.shrink(0);
     m_privateNames.shrink(0);
     m_functions.shrink(0);
+    m_classElementDefinitions.clear();
+    m_generatorFrameSymbolTable.clear();
+    m_generatorOrAsyncWrapperFunctionParameterNames = nullptr;
+    m_identifierList.clear();
     m_snapshotNames.shrink(0);
     m_identifierKeys.removeIf([](auto&) { return true; });
     m_identifierNames.shrink(0);
     m_snapshotBits.shrink(0);
-    buffers->symbolTables = WTF::move(m_symbolTables);
-    buffers->tdzLinks = WTF::move(m_tdzLinks);
-    buffers->privateNames = WTF::move(m_privateNames);
-    buffers->functions = WTF::move(m_functions);
-    buffers->snapshotNames = WTF::move(m_snapshotNames);
-    buffers->identifierKeys = WTF::move(m_identifierKeys);
-    buffers->identifierNames = WTF::move(m_identifierNames);
-    buffers->snapshotBits = WTF::move(m_snapshotBits);
-    m_vm.bytecodeGeneratorContextBuffers = WTF::move(buffers);
+    m_templateRawStrings.clear();
+    m_templateCookedStrings.clear();
+    m_templateObjectDescriptors.clear();
+    m_templateDescriptors.clear();
+    m_constantArray.clear();
+    m_bitVectorList.clear();
+    m_yieldPoints.clear();
+    m_yieldLiveness.clear();
+    m_yieldSlotCounts.clear();
+    m_liveLocalsBitVectorIndices.clear();
+    m_rewriteOffsets.clear();
+    m_rewriteOffsetsLeft = 0;
+    m_inUse = false;
 }
 
 // The length of the instruction at offset, which traps unless the instruction is whole and ends by end.
@@ -624,7 +635,7 @@ unsigned BytecodeGeneratorContext::environmentSnapshot(uint32_t environment)
     auto& s = state();
     s.m_snapshotNames.clear();
     s.m_snapshotBits.clear();
-    for (auto& entry : s.m_root.environment(environment)) {
+    for (auto& entry : s.root().environment(environment)) {
         s.m_snapshotNames.append(Identifier::fromUid(s.vm(), entry.key.get()));
         s.m_snapshotBits.append(entry.value.bits());
     }
@@ -667,12 +678,12 @@ uint32_t BytecodeGeneratorContext::identifierKey(const Identifier& identifier)
 
 uint32_t BytecodeGeneratorContext::parseIdentifierKey(JSParseIdentifier identifier)
 {
-    return identifierKey(state().m_root.identifierOrNull(identifier.index));
+    return identifierKey(state().root().identifierOrNull(identifier.index));
 }
 
 Identifier BytecodeGeneratorContext::parseIdentifier(JSParseIdentifier identifier)
 {
-    auto* result = state().m_root.identifierOrNull(identifier.index);
+    auto* result = state().root().identifierOrNull(identifier.index);
     return result ? Identifier::fromUid(state().vm(), result) : Identifier();
 }
 
@@ -692,7 +703,7 @@ Identifier BytecodeGeneratorContext::wellKnownName(JSGenName name)
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-uint32_t BytecodeGeneratorContext::createEnvironment() { return state().m_root.addEnvironment({ }); }
+uint32_t BytecodeGeneratorContext::createEnvironment() { return state().root().addEnvironment({ }); }
 
 void BytecodeGeneratorContext::environmentAdd(uint32_t environment, const Identifier& identifier, uint16_t bits)
 {
@@ -705,7 +716,7 @@ void BytecodeGeneratorContext::environmentAdd(uint32_t environment, const Identi
     VariableEnvironmentEntry let;
     let.setIsLet();
     RELEASE_ASSERT(!(bits & ~(captured.bits() | constant.bits() | let.bits())));
-    auto& entry = state().m_root.environment(environment).add(identifier.impl()).iterator->value;
+    auto& entry = state().root().environment(environment).add(identifier.impl()).iterator->value;
     if (bits & captured.bits())
         entry.setIsCaptured();
     if (bits & constant.bits())
@@ -714,10 +725,10 @@ void BytecodeGeneratorContext::environmentAdd(uint32_t environment, const Identi
         entry.setIsLet();
 }
 
-unsigned BytecodeGeneratorContext::environmentSize(uint32_t environment) { return state().m_root.environment(environment).size(); }
-void BytecodeGeneratorContext::environmentMarkAllVariablesAsCaptured(uint32_t environment) { state().m_root.environment(environment).markAllVariablesAsCaptured(); }
-bool BytecodeGeneratorContext::environmentIsEverythingCaptured(uint32_t environment) { return state().m_root.environment(environment).isEverythingCaptured(); }
-bool BytecodeGeneratorContext::environmentCaptures(uint32_t environment, const Identifier& identifier) { return state().m_root.environment(environment).captures(identifier.impl()); }
+unsigned BytecodeGeneratorContext::environmentSize(uint32_t environment) { return state().root().environment(environment).size(); }
+void BytecodeGeneratorContext::environmentMarkAllVariablesAsCaptured(uint32_t environment) { state().root().environment(environment).markAllVariablesAsCaptured(); }
+bool BytecodeGeneratorContext::environmentIsEverythingCaptured(uint32_t environment) { return state().root().environment(environment).isEverythingCaptured(); }
+bool BytecodeGeneratorContext::environmentCaptures(uint32_t environment, const Identifier& identifier) { return state().root().environment(environment).captures(identifier.impl()); }
 bool BytecodeGeneratorContext::trySetArgumentsLength(JSGenSymbolTable table, unsigned length)
 {
     auto& s = state();
@@ -734,11 +745,11 @@ void BytecodeGeneratorContext::setVariableDeclarations(uint32_t environment)
     auto& s = state();
     auto* codeBlock = s.codeBlock().codeBlock();
     if (codeBlock->codeType() == ModuleCode) {
-        static_cast<UnlinkedModuleProgramCodeBlock*>(codeBlock)->setVariableDeclarations(s.m_root.environment(environment));
+        static_cast<UnlinkedModuleProgramCodeBlock*>(codeBlock)->setVariableDeclarations(s.root().environment(environment));
         return;
     }
     RELEASE_ASSERT(codeBlock->codeType() == GlobalCode);
-    static_cast<UnlinkedProgramCodeBlock*>(codeBlock)->setVariableDeclarations(s.m_root.environment(environment));
+    static_cast<UnlinkedProgramCodeBlock*>(codeBlock)->setVariableDeclarations(s.root().environment(environment));
 }
 
 void BytecodeGeneratorContext::setLexicalDeclarations(uint32_t environment)
@@ -746,7 +757,7 @@ void BytecodeGeneratorContext::setLexicalDeclarations(uint32_t environment)
     auto& s = state();
     auto* codeBlock = s.codeBlock().codeBlock();
     RELEASE_ASSERT(codeBlock->codeType() == GlobalCode);
-    static_cast<UnlinkedProgramCodeBlock*>(codeBlock)->setLexicalDeclarations(s.m_root.environment(environment));
+    static_cast<UnlinkedProgramCodeBlock*>(codeBlock)->setLexicalDeclarations(s.root().environment(environment));
 }
 
 void BytecodeGeneratorContext::setModuleEnvironmentSymbolTableConstantRegisterOffset(int offset)
@@ -772,22 +783,22 @@ bool BytecodeGeneratorContext::constructorCallErrorMessage(const Identifier& con
     return true;
 }
 
-bool BytecodeGeneratorContext::environmentHasCapturedVariables(uint32_t environment) { return state().m_root.environment(environment).hasCapturedVariables(); }
+bool BytecodeGeneratorContext::environmentHasCapturedVariables(uint32_t environment) { return state().root().environment(environment).hasCapturedVariables(); }
 
 std::optional<uint16_t> BytecodeGeneratorContext::environmentFind(uint32_t environment, const Identifier& identifier)
 {
-    auto& variables = state().m_root.environment(environment);
+    auto& variables = state().root().environment(environment);
     auto iterator = variables.find(identifier.impl());
     if (iterator == variables.end())
         return std::nullopt;
     return iterator->value.bits();
 }
 
-unsigned BytecodeGeneratorContext::environmentPrivateNamesSize(uint32_t environment) { return state().m_root.environment(environment).privateNamesSize(); }
+unsigned BytecodeGeneratorContext::environmentPrivateNamesSize(uint32_t environment) { return state().root().environment(environment).privateNamesSize(); }
 
 std::optional<PrivateNameEntry> BytecodeGeneratorContext::environmentPrivateNameFind(uint32_t environment, const Identifier& identifier)
 {
-    auto* privateEnvironment = state().m_root.environment(environment).privateNameEnvironment();
+    auto* privateEnvironment = state().root().environment(environment).privateNameEnvironment();
     if (!privateEnvironment)
         return std::nullopt;
     auto iterator = privateEnvironment->find(identifier.impl());
@@ -796,32 +807,32 @@ std::optional<PrivateNameEntry> BytecodeGeneratorContext::environmentPrivateName
     return iterator->value;
 }
 
-Identifier BytecodeGeneratorContext::functionMetadataName(uint32_t functionMetadata) { auto& s = state(); return Identifier::fromUid(s.vm(), s.m_root.functionMetadata(functionMetadata).ident()); }
+Identifier BytecodeGeneratorContext::functionMetadataName(uint32_t functionMetadata) { auto& s = state(); return Identifier::fromUid(s.vm(), s.root().functionMetadata(functionMetadata).ident()); }
 
 JSGenFunctionMetadataTraits BytecodeGeneratorContext::functionMetadataTraits(uint32_t functionMetadata)
 {
-    auto& metadata = state().m_root.functionMetadata(functionMetadata);
+    auto& metadata = state().root().functionMetadata(functionMetadata);
     return { metadata.parseMode(), metadata.constructorKind(), metadata.privateBrandRequirement(), metadata.isConstructorAndNeedsClassFieldInitializer(), metadata.isSloppyModeHoistedFunction() };
 }
 
-unsigned BytecodeGeneratorContext::environmentUsingDeclarationCount(uint32_t environment) { return state().m_root.environment(environment).usingDeclarationCount(); }
-bool BytecodeGeneratorContext::environmentHasUsingDeclaration(uint32_t environment) { return state().m_root.environment(environment).hasUsingDeclaration(); }
-bool BytecodeGeneratorContext::environmentHasAwaitUsingDeclaration(uint32_t environment) { return state().m_root.environment(environment).hasAwaitUsingDeclaration(); }
-bool BytecodeGeneratorContext::environmentHasPrivateNames(uint32_t environment) { return state().m_root.environment(environment).privateNamesSize(); }
-bool BytecodeGeneratorContext::environmentHasInstancePrivateMethodOrAccessor(uint32_t environment) { return state().m_root.environment(environment).hasInstancePrivateMethodOrAccessor(); }
-bool BytecodeGeneratorContext::environmentHasStaticPrivateMethodOrAccessor(uint32_t environment) { return state().m_root.environment(environment).hasStaticPrivateMethodOrAccessor(); }
+unsigned BytecodeGeneratorContext::environmentUsingDeclarationCount(uint32_t environment) { return state().root().environment(environment).usingDeclarationCount(); }
+bool BytecodeGeneratorContext::environmentHasUsingDeclaration(uint32_t environment) { return state().root().environment(environment).hasUsingDeclaration(); }
+bool BytecodeGeneratorContext::environmentHasAwaitUsingDeclaration(uint32_t environment) { return state().root().environment(environment).hasAwaitUsingDeclaration(); }
+bool BytecodeGeneratorContext::environmentHasPrivateNames(uint32_t environment) { return state().root().environment(environment).privateNamesSize(); }
+bool BytecodeGeneratorContext::environmentHasInstancePrivateMethodOrAccessor(uint32_t environment) { return state().root().environment(environment).hasInstancePrivateMethodOrAccessor(); }
+bool BytecodeGeneratorContext::environmentHasStaticPrivateMethodOrAccessor(uint32_t environment) { return state().root().environment(environment).hasStaticPrivateMethodOrAccessor(); }
 
 JSGenPrivateNames BytecodeGeneratorContext::environmentPrivateNames(uint32_t environment)
 {
     auto& s = state();
-    auto* privateEnvironment = s.m_root.environment(environment).privateNameEnvironment();
+    auto* privateEnvironment = s.root().environment(environment).privateNameEnvironment();
     if (!privateEnvironment)
         return { 0 };
     s.m_privateNames.append(makeUnique<PrivateNameEnvironment>(*privateEnvironment));
     return { static_cast<uint32_t>(s.m_privateNames.size() - 1) };
 }
 
-void BytecodeGeneratorContext::setFunctionMetadataEcmaName(uint32_t functionMetadata, const Identifier& name) { state().m_root.functionMetadata(functionMetadata).setEcmaName(name.impl()); }
+void BytecodeGeneratorContext::setFunctionMetadataEcmaName(uint32_t functionMetadata, const Identifier& name) { state().root().functionMetadata(functionMetadata).setEcmaName(name.impl()); }
 
 // A class's source: the extent's last character is its closing brace, as the parser's subExpression takes it.
 static SourceCode bytecodeGeneratorClassSource(const SourceCode& source, JSParseExtent classSource)
@@ -835,12 +846,12 @@ static SourceCode bytecodeGeneratorClassSource(const SourceCode& source, JSParse
 void BytecodeGeneratorContext::setFunctionMetadataClassSource(uint32_t functionMetadata, JSParseExtent classSource)
 {
     auto& s = state();
-    s.m_root.functionMetadata(functionMetadata).setClassSource(bytecodeGeneratorClassSource(s.m_source, classSource));
+    s.root().functionMetadata(functionMetadata).setClassSource(bytecodeGeneratorClassSource(s.source(), classSource));
 }
 
-void BytecodeGeneratorContext::setFunctionMetadataNeedsClassFieldInitializer(uint32_t functionMetadata, bool value) { state().m_root.functionMetadata(functionMetadata).setNeedsClassFieldInitializer(value); }
-void BytecodeGeneratorContext::setFunctionMetadataPrivateBrandRequirement(uint32_t functionMetadata, PrivateBrandRequirement requirement) { state().m_root.functionMetadata(functionMetadata).setPrivateBrandRequirement(requirement); }
-SuperBinding BytecodeGeneratorContext::functionMetadataSuperBinding(uint32_t functionMetadata) { return state().m_root.functionMetadata(functionMetadata).superBinding(); }
+void BytecodeGeneratorContext::setFunctionMetadataNeedsClassFieldInitializer(uint32_t functionMetadata, bool value) { state().root().functionMetadata(functionMetadata).setNeedsClassFieldInitializer(value); }
+void BytecodeGeneratorContext::setFunctionMetadataPrivateBrandRequirement(uint32_t functionMetadata, PrivateBrandRequirement requirement) { state().root().functionMetadata(functionMetadata).setPrivateBrandRequirement(requirement); }
+SuperBinding BytecodeGeneratorContext::functionMetadataSuperBinding(uint32_t functionMetadata) { return state().root().functionMetadata(functionMetadata).superBinding(); }
 uint32_t BytecodeGeneratorContext::propertyNameEnumeratorInitMode() { return JSPropertyNameEnumerator::InitMode; }
 
 void BytecodeGeneratorContext::markIsNestedLexicalScope(JSGenSymbolTable table) { state().symbolTable(table).markIsNestedLexicalScope(); }
@@ -918,19 +929,19 @@ JSGenFunctionExecutable BytecodeGeneratorContext::createFunctionExecutable(uint3
     std::optional<PrivateNameEnvironment> parentPrivateNames;
     if (auto* environment = s.privateNames(privateNames))
         parentPrivateNames = *environment;
-    auto* function = UnlinkedFunctionExecutable::create(s.vm(), s.m_source, &s.m_root.functionMetadata(functionMetadata), kind, constructAbility, InlineAttribute::None, scriptMode, s.tdzLink(tdz), WTF::move(parameterNames), WTF::move(parentPrivateNames), derivedContextType, evalContextType, needsClassFieldInitializer, privateBrandRequirement, isBuiltinDefaultClassConstructor);
+    auto* function = UnlinkedFunctionExecutable::create(s.vm(), s.source(), &s.root().functionMetadata(functionMetadata), kind, constructAbility, InlineAttribute::None, scriptMode, s.tdzLink(tdz), WTF::move(parameterNames), WTF::move(parentPrivateNames), derivedContextType, evalContextType, needsClassFieldInitializer, privateBrandRequirement, isBuiltinDefaultClassConstructor);
     s.m_functions.append(function);
     return { static_cast<uint32_t>(s.m_functions.size() - 1) };
 }
 
-Identifier BytecodeGeneratorContext::functionMetadataEcmaName(uint32_t functionMetadata) { auto& s = state(); return Identifier::fromUid(s.vm(), s.m_root.functionMetadata(functionMetadata).ecmaName()); }
+Identifier BytecodeGeneratorContext::functionMetadataEcmaName(uint32_t functionMetadata) { auto& s = state(); return Identifier::fromUid(s.vm(), s.root().functionMetadata(functionMetadata).ecmaName()); }
 
 JSGenFunctionExecutable BytecodeGeneratorContext::createDefaultConstructor(ConstructorKind constructorKind, const Identifier& name, const Identifier& ecmaName, JSParseExtent classSource, NeedsClassFieldInitializer needsClassFieldInitializer, PrivateBrandRequirement privateBrandRequirement)
 {
     auto& s = state();
     UnlinkedFunctionExecutable* executable = s.vm().builtinExecutables()->createDefaultConstructor(constructorKind, name.impl(), needsClassFieldInitializer, privateBrandRequirement);
     executable->setEcmaName(ecmaName);
-    executable->setClassSource(bytecodeGeneratorClassSource(s.m_source, classSource));
+    executable->setClassSource(bytecodeGeneratorClassSource(s.source(), classSource));
     s.m_functions.append(executable);
     return { static_cast<uint32_t>(s.m_functions.size() - 1) };
 }
@@ -956,9 +967,9 @@ JSGenFunctionExecutable BytecodeGeneratorContext::createClassFieldInitializerFun
     SourceParseMode parseMode = SourceParseMode::ClassFieldInitializerMode;
     ConstructAbility constructAbility = ConstructAbility::CannotConstruct;
 
-    FunctionMetadataNode metadata(s.m_root.arena(), JSTokenLocation(), JSTokenLocation(), 0, 0, 0, ImplementationVisibility::Private, StrictModeLexicallyScopedFeature, ConstructorKind::None, superBinding, 0, parseMode, false);
-    metadata.finishParsing(s.m_source, nullptr, FunctionMode::MethodDefinition);
-    auto* initializer = UnlinkedFunctionExecutable::create(s.vm(), s.m_source, &metadata, kind, constructAbility, InlineAttribute::Always, scriptMode, s.tdzLink(tdz), { }, WTF::move(parentPrivateNameEnvironment), derivedContextType, EvalContextType::InstanceFieldEvalContext, NeedsClassFieldInitializer::No, PrivateBrandRequirement::None);
+    FunctionMetadataNode metadata(s.root().arena(), JSTokenLocation(), JSTokenLocation(), 0, 0, 0, ImplementationVisibility::Private, StrictModeLexicallyScopedFeature, ConstructorKind::None, superBinding, 0, parseMode, false);
+    metadata.finishParsing(s.source(), nullptr, FunctionMode::MethodDefinition);
+    auto* initializer = UnlinkedFunctionExecutable::create(s.vm(), s.source(), &metadata, kind, constructAbility, InlineAttribute::Always, scriptMode, s.tdzLink(tdz), { }, WTF::move(parentPrivateNameEnvironment), derivedContextType, EvalContextType::InstanceFieldEvalContext, NeedsClassFieldInitializer::No, PrivateBrandRequirement::None);
     initializer->setClassElementDefinitions(std::exchange(s.m_classElementDefinitions, { }));
     s.m_functions.append(initializer);
     return { static_cast<uint32_t>(s.m_functions.size() - 1) };
@@ -1225,7 +1236,7 @@ std::optional<JSGenValue> BytecodeGeneratorContext::makeRegExp(const Identifier&
         regExp->setIsComingFromLiteral();
         return JSGenValue(JSValue(regExp));
     }
-    errorMessage = Identifier::fromUid(s.vm(), s.m_root.arena().identifierArena().makeIdentifier(s.vm(), regExp->errorMessage().span8()));
+    errorMessage = Identifier::fromUid(s.vm(), s.root().arena().identifierArena().makeIdentifier(s.vm(), regExp->errorMessage().span8()));
     return std::nullopt;
 }
 
@@ -1266,7 +1277,7 @@ Identifier BytecodeGeneratorContext::privateNameIdentifier(const Identifier& pub
 {
     auto& s = state();
     auto* symbol = s.vm().propertyNames->builtinNames().lookUpPrivateName(publicName);
-    return symbol ? Identifier::fromUid(s.vm(), s.m_root.arena().identifierArena().makeIdentifier(s.vm(), symbol)) : s.vm().propertyNames->emptyIdentifier;
+    return symbol ? Identifier::fromUid(s.vm(), s.root().arena().identifierArena().makeIdentifier(s.vm(), symbol)) : s.vm().propertyNames->emptyIdentifier;
 }
 
 
@@ -1355,8 +1366,9 @@ std::optional<Identifier> BytecodeGeneratorContext::derivedConstructorReturnType
     return Identifier::fromString(state().vm(), message);
 }
 
-// The generate entries: the state on the stack under DeferGC, the Swift generator over it, and its outcome as a
-// ParserError. The Swift finalizes the code block before it returns, so an OutOfMemory outcome leaves the block finalized.
+// The generate entries: the VM's state under DeferGC, the Swift generator over it, and its outcome as a ParserError.
+// A generation nested in another (the VM's state in use) gets a state of its own. The state is cleared before DeferGC
+// ends, so the cells it held are the code block's by then, as when the state was destroyed there. The Swift finalizes the code block before it returns, so an OutOfMemory outcome leaves the block finalized.
 template<typename Root, typename CodeBlock>
 static ParserError generateBytecode(VM& vm, ParsedRoot<Root>& root, const SourceCode& source, CodeBlock* codeBlock, OptionSet<CodeGenerationMode> codeGenerationMode, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment* privateNameEnvironment)
 {
@@ -1365,7 +1377,19 @@ static ParserError generateBytecode(VM& vm, ParsedRoot<Root>& root, const Source
         before = MonotonicTime::now();
 
     DeferGC deferGC(vm);
-    BytecodeGeneratorContextState state(vm, root.storage(), source, codeBlock, parentScopeTDZVariables, generatorOrAsyncWrapperFunctionParameterNames, privateNameEnvironment);
+    if (!vm.bytecodeGeneratorContextState) [[unlikely]]
+        vm.bytecodeGeneratorContextState = makeUnique<BytecodeGeneratorContextState>(vm);
+    std::unique_ptr<BytecodeGeneratorContextState> nestedState;
+    auto* statePointer = vm.bytecodeGeneratorContextState.get();
+    if (statePointer->isInUse()) [[unlikely]] {
+        nestedState = makeUnique<BytecodeGeneratorContextState>(vm);
+        statePointer = nestedState.get();
+    }
+    auto& state = *statePointer;
+    state.begin(root.storage(), source, codeBlock, parentScopeTDZVariables, generatorOrAsyncWrapperFunctionParameterNames, privateNameEnvironment);
+    auto clearState = makeScopeExit([&] {
+        state.clear();
+    });
     state.codeGenerationMode = codeGenerationMode;
     JSGenOutcome outcome = JSCSwift::generateBytecode(static_cast<BytecodeGeneratorContext&>(state), root.handle());
     ParserError result = outcome == JSGenOutcome::Generated ? ParserError(ParserError::ErrorNone) : ParserError(ParserError::OutOfMemory);

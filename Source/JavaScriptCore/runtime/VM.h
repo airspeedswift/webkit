@@ -98,7 +98,7 @@ namespace JSC {
 
 class ArgList;
 class BuiltinExecutables;
-struct BytecodeGeneratorContextBuffers;
+class BytecodeGeneratorContextState;
 class BytecodeIntrinsicRegistry;
 class CallFrame;
 enum class CallMode;
@@ -1246,8 +1246,9 @@ private:
 
 public:
     SentinelLinkedList<MicrotaskQueue, BasicRawSentinelNode<MicrotaskQueue>> m_microtaskQueues;
-    // The empty buffers of the last bytecode generator context, which the next one takes with their capacity.
-    std::unique_ptr<BytecodeGeneratorContextBuffers> bytecodeGeneratorContextBuffers;
+    // The bytecode generator's state, cleared after each function, so the next one takes its containers with their
+    // capacity (made by the VM's first generation).
+    std::unique_ptr<BytecodeGeneratorContextState> bytecodeGeneratorContextState;
 private:
     bool m_failNextNewCodeBlock { false };
     bool m_globalConstRedeclarationShouldThrow { true };

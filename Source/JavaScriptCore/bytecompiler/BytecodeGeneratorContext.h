@@ -455,28 +455,18 @@ void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned offset, u
 // GA1's input: yield index -> the offset of its op_yield.
 void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned yield, unsigned instructionOffset);
 
-// The containers a context empties when it ends, kept by the VM so the next context takes them with their capacity
-// instead of allocating them again. They hold nothing between contexts: no cell, no string. A nested context finds
-// them taken and starts with empty ones.
-struct BytecodeGeneratorContextBuffers {
-    WTF_MAKE_STRUCT_TZONE_ALLOCATED(BytecodeGeneratorContextBuffers);
-    Vector<SymbolTable*> symbolTables;
-    Vector<RefPtr<TDZEnvironmentLink>> tdzLinks;
-    Vector<std::unique_ptr<PrivateNameEnvironment>> privateNames;
-    Vector<UnlinkedFunctionExecutable*> functions;
-    Vector<Identifier> snapshotNames;
-    HashMap<RefPtr<StringImpl>, uint32_t, PtrHash<RefPtr<StringImpl>>> identifierKeys;
-    Vector<RefPtr<UniquedStringImpl>> identifierNames;
-    Vector<uint16_t> snapshotBits;
-};
-
+// One per VM (VM::bytecodeGeneratorContextState), begun for a function and cleared after it, so that its containers
+// keep their capacity from one function to the next; a generation nested in another gets one of its own.
 class BytecodeGeneratorContextState final : public BytecodeGeneratorContext {
     WTF_MAKE_NONCOPYABLE(BytecodeGeneratorContextState);
     WTF_MAKE_NONMOVABLE(BytecodeGeneratorContextState);
-    WTF_FORBID_HEAP_ALLOCATION;
+    WTF_MAKE_TZONE_ALLOCATED(BytecodeGeneratorContextState);
 public:
-    BytecodeGeneratorContextState(VM&, ParsedRootStorage&, const SourceCode&, UnlinkedCodeBlock*, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment*);
-    ~BytecodeGeneratorContextState();
+    explicit BytecodeGeneratorContextState(VM&);
+
+    void begin(ParsedRootStorage&, const SourceCode&, UnlinkedCodeBlock*, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment*);
+    void clear();
+    bool isInUse() const { return m_inUse; }
 
     VM& vm() { return m_vm; }
     UnlinkedCodeBlockGenerator& codeBlock() { return *m_codeBlock; }
@@ -504,15 +494,18 @@ private:
         bool isWithScope;
     };
 
+    // Set by begin() for one function; null while the state is cleared.
+    ParsedRootStorage& root() { return *m_root; }
+    const SourceCode& source() { return *m_source; }
+
     VM& m_vm;
-    ParsedRootStorage& m_root;
-    const SourceCode& m_source;
+    ParsedRootStorage* m_root { nullptr };
+    const SourceCode* m_source { nullptr };
+    bool m_inUse { false };
     std::unique_ptr<UnlinkedCodeBlockGenerator> m_codeBlock;
     JSInstructionStreamWriter m_writer;
     unsigned m_instructionCount { 0 };
     // Cells live until the code block holds them: the entry's DeferGC keeps them, as it did the C++ generator's.
-    // The VM's buffers while this context has them; made at the end of the VM's first context.
-    std::unique_ptr<BytecodeGeneratorContextBuffers> m_buffers;
     Vector<SymbolTable*> m_symbolTables;
     Vector<ResolutionScope> m_resolutionScopes;
     Vector<RefPtr<TDZEnvironmentLink>> m_tdzLinks;
@@ -520,7 +513,7 @@ private:
     Vector<UnlinkedFunctionExecutable*> m_functions;
     Vector<UnlinkedFunctionExecutable::ClassElementDefinition> m_classElementDefinitions;
     Strong<SymbolTable> m_generatorFrameSymbolTable;
-    const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames;
+    const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames { nullptr };
     Vector<Identifier, 0, UnsafeVectorOverflow> m_identifierList;
     Vector<Identifier> m_snapshotNames;
     // Keyed by address: a private name and an identifier can have the same characters.
