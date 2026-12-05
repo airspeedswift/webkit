@@ -606,8 +606,10 @@ ALWAYS_INLINE size_t bytecodeGeneratorInstructionLength(std::span<const uint8_t>
 ALWAYS_INLINE void BytecodeGeneratorContextState::recordInstructionStart(unsigned offset)
 {
     size_t word = offset / 64;
-    if (word >= m_instructionStarts.size())
-        m_instructionStarts.grow(word + 1);
+    // grow() leaves new words of a scalar Vector uninitialized, and clear() keeps the capacity, so a new word is appended
+    // as zero: otherwise it would hold an earlier function's starts.
+    while (word >= m_instructionStarts.size())
+        m_instructionStarts.append(0);
     m_instructionStarts[word] |= uint64_t { 1 } << (offset % 64);
 }
 
