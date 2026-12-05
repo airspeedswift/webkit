@@ -43,6 +43,9 @@ struct IDBGetAllRecordsData {
     IDBObjectStoreIdentifier objectStoreIdentifier;
     std::optional<IDBIndexIdentifier> indexIdentifier { };
 
+    // For Swift, which on Windows must not use std::optional<uint32_t> through CxxOptional.
+    uint32_t countOrZero() const { return count.value_or(0); }
+
     WEBCORE_EXPORT IDBGetAllRecordsData isolatedCopy() const;
 
 #if !LOG_DISABLED

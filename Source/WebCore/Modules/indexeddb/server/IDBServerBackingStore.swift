@@ -367,7 +367,7 @@ extension IDBServerBackingStore {
         let indexIdentifier = data.indexIdentifier.value
         let hasIndex = indexIdentifier != nil
         let indexNumber = indexIdentifier?.toUInt64() ?? 0
-        let count = data.count.value ?? 0
+        let count = data.countOrZero()
         switch self {
         case .memory(let store):
             let error = store.getAllRecordsError(transactionIdentifier, data.objectStoreIdentifier, hasIndex, indexNumber)
