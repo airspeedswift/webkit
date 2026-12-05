@@ -1711,7 +1711,6 @@ extension ASTBuilder {
     ) -> Property {
         assert(!name.isNull)
         let metadata = functionMetadata(functionInfo.body)
-        facade.setFunctionMetadataStartOffset(metadata.index, Int32(bitPattern: location.startOffset))
         facade.setFunctionMetadataEcmaName(metadata.index, name)
         let method = makeAccessorMethod(&facade, location, functionInfo)
         return makeProperty(
@@ -1733,8 +1732,6 @@ extension ASTBuilder {
         _ functionInfo: FunctionInfo<Self>,
         _ tag: JSC.ClassElementTag
     ) -> Property {
-        let metadata = functionMetadata(functionInfo.body)
-        facade.setFunctionMetadataStartOffset(metadata.index, Int32(bitPattern: location.startOffset))
         let method = makeAccessorMethod(&facade, location, functionInfo)
         let property = PropertyNode(
             expressionName: expression(name),
@@ -1755,7 +1752,6 @@ extension ASTBuilder {
         _ tag: JSC.ClassElementTag
     ) -> Property {
         let metadata = functionMetadata(functionInfo.body)
-        facade.setFunctionMetadataStartOffset(metadata.index, Int32(bitPattern: location.startOffset))
         let identifier = facade.makeNumericIdentifier(name)
         facade.setFunctionMetadataEcmaName(metadata.index, identifier)
         let method = makeAccessorMethod(&facade, location, functionInfo)
@@ -1783,7 +1779,8 @@ extension ASTBuilder {
             functionInfo.startOffset,
             functionInfo.endOffset,
             nullIdentifier,
-            .MethodDefinition
+            .MethodDefinition,
+            Int32(bitPattern: location.startOffset)
         )
         return arena.make(ExpressionNode(location, .methodDefinition(BaseFuncExprNode(metadata: metadata))))
     }
@@ -1965,10 +1962,15 @@ extension ASTBuilder {
         _ kind: (BaseFuncExprNode) -> ExpressionNode.Kind
     ) -> ExprID {
         let metadata = functionMetadata(functionInfo.body)
-        facade.finishParsingFunctionMetadata(metadata.index, functionInfo.startOffset, endOffset, functionInfo.name, mode)
-        let result = arena.make(ExpressionNode(location, kind(BaseFuncExprNode(metadata: metadata))))
-        facade.setFunctionMetadataStartOffset(metadata.index, Int32(bitPattern: location.startOffset))
-        return result
+        facade.finishParsingFunctionMetadata(
+            metadata.index,
+            functionInfo.startOffset,
+            endOffset,
+            functionInfo.name,
+            mode,
+            Int32(bitPattern: location.startOffset)
+        )
+        return arena.make(ExpressionNode(location, kind(BaseFuncExprNode(metadata: metadata))))
     }
 
     /// The end of an arrow function's source, which leaves out the token after an expression body.

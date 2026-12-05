@@ -335,8 +335,15 @@ public:
         auto& arena = storage.arena();
         return storage.addFunctionMetadata(*new (arena) FunctionMetadataNode(arena, startLocation, endLocation, functionStart, functionNameStart, parametersStart, implementationVisibility, lexicallyScopedFeatures, constructorKind, superBinding, parameterCount, mode, isArrowFunctionBodyExpression));
     }
-    // The offsets reach SourceCode::subExpression: they must be ordered and inside the source.
-    ALWAYS_INLINE void finishParsingFunctionMetadata(uint32_t metadata, unsigned openBrace, unsigned closeBrace, JSParseIdentifier name, FunctionMode mode) { auto& s = state(); s.rootFunctionMetadata(metadata).finishParsing(s.subExpression(openBrace, closeBrace), s.identifierOrNull(name), mode); }
+    // The offsets reach SourceCode::subExpression: they must be ordered and inside the source. The node's start offset
+    // is set in the same call: every node the Swift tree finishes is given one, from the token the node starts at.
+    ALWAYS_INLINE void finishParsingFunctionMetadata(uint32_t metadata, unsigned openBrace, unsigned closeBrace, JSParseIdentifier name, FunctionMode mode, int startOffset)
+    {
+        auto& s = state();
+        auto& node = s.rootFunctionMetadata(metadata);
+        node.finishParsing(s.subExpression(openBrace, closeBrace), s.identifierOrNull(name), mode);
+        node.setStartOffset(startOffset);
+    }
     ALWAYS_INLINE void setFunctionMetadataStartOffset(uint32_t metadata, int offset) { state().rootFunctionMetadata(metadata).setStartOffset(offset); }
     ALWAYS_INLINE void setFunctionMetadataEndOffset(uint32_t metadata, int offset) { state().rootFunctionMetadata(metadata).setEndOffset(offset); }
     ALWAYS_INLINE int functionMetadataEndOffset(uint32_t metadata) { return state().rootFunctionMetadata(metadata).endOffset(); }
@@ -529,13 +536,17 @@ public:
         RELEASE_ASSERT(slot);
         return *slot;
     }
-    ParsedRootStorage& rootStorage()
+    // Inline in every facade member that reads the storage; only its creation, once per parse, is a call.
+    ALWAYS_INLINE ParsedRootStorage& rootStorage()
     {
-        if (!m_rootStorage) [[unlikely]] {
-            m_rootStorage = makeUnique<ParsedRootStorage>();
-            m_rootStorage->addEnvironment({ }); // Index 0: the null handle's empty environment.
-        }
+        if (!m_rootStorage) [[unlikely]]
+            createRootStorage();
         return *m_rootStorage;
+    }
+    NEVER_INLINE void createRootStorage()
+    {
+        m_rootStorage = makeUnique<ParsedRootStorage>();
+        m_rootStorage->addEnvironment({ }); // Index 0: the null handle's empty environment.
     }
     // A Swift tree's parse gives the state the storage whose arena it was made with.
     void adoptRootStorage(std::unique_ptr<ParsedRootStorage> storage)

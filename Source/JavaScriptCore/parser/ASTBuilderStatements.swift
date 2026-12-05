@@ -525,17 +525,17 @@ extension ASTBuilder {
         _ function: FunctionParts,
         closeBrace: UInt32,
         name: JSC.JSParseIdentifier,
-        _ mode: JSC.FunctionMode
+        _ mode: JSC.FunctionMode,
+        startingAt location: JSC.JSTokenLocation
     ) {
-        facade.finishParsingFunctionMetadata(function.body.index, function.startOffset, closeBrace, name, mode)
-    }
-
-    private mutating func setStartOffset(
-        _ facade: inout JSC.JSParseFacade,
-        of body: FunctionMetadataHandle,
-        _ location: JSC.JSTokenLocation
-    ) {
-        facade.setFunctionMetadataStartOffset(body.index, Int32(bitPattern: location.startOffset))
+        facade.finishParsingFunctionMetadata(
+            function.body.index,
+            function.startOffset,
+            closeBrace,
+            name,
+            mode,
+            Int32(bitPattern: location.startOffset)
+        )
     }
 
     mutating func createFuncDeclStatement(
@@ -543,11 +543,10 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ function: FunctionParts
     ) -> StmtID {
-        finishParsing(&facade, function, closeBrace: function.endOffset, name: function.name, .FunctionDeclaration)
+        finishParsing(&facade, function, closeBrace: function.endOffset, name: function.name, .FunctionDeclaration, startingAt: location)
         if facade.identifierIsArguments(function.name) {
             usesArguments()
         }
-        setStartOffset(&facade, of: function.body, location)
         return arena.makeStatement(.functionDeclaration(function.body), at: location)
     }
 }
