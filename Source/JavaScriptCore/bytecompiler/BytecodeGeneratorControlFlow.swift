@@ -54,8 +54,8 @@ extension BytecodeGenerator {
         let released = scratch.value.finallyContexts.removeLast()
         scratch.value.registers.releaseUse(released.completionValueRegister)
         scratch.value.registers.releaseUse(released.completionTypeRegister)
-        for jump in released.jumps {
-            sink.labels.releaseUse(jump.targetLabel)
+        for position in released.jumps.indices {
+            sink.labels.releaseUse(released.jumps[position].targetLabel)
         }
     }
 
@@ -112,7 +112,7 @@ extension BytecodeGenerator {
         scratch.value.finallyContexts[outermostFinallyContext.index]
             .registerJump(jumpID, lexicalScopeIndex: lexicalScopeIndex, targetLabel: jumpTarget)
 
-        let innermost = scratch.value.finallyContexts[innermostFinallyContext.index]
+        let innermost = scratch.value.finallyContexts[innermostFinallyContext.index].completion
         emitLoad(innermost.completionTypeRegister, jumpID, in: &context)
         emitJump(innermost.finallyLabel, in: &context)
         // We'll be jumping to a finally block.
@@ -136,7 +136,7 @@ extension BytecodeGenerator {
             return false
         }
 
-        let innermost = scratch.value.finallyContexts[innermostFinallyContext.index]
+        let innermost = scratch.value.finallyContexts[innermostFinallyContext.index].completion
         emitLoad(innermost.completionTypeRegister, .return, in: &context)
         move(innermost.completionValueRegister, returnRegister, in: &context)
         emitJump(innermost.finallyLabel, in: &context)
@@ -145,7 +145,7 @@ extension BytecodeGenerator {
     }
 
     private mutating func emitJumpIfCompletionType(
-        _ finallyContext: FinallyContext,
+        _ finallyContext: FinallyCompletion,
         is type: CompletionType,
         _ target: Label,
         jumpIfEqual: Bool,
@@ -170,18 +170,22 @@ extension BytecodeGenerator {
         normalCompletionLabel: Label,
         in context: inout GeneratorContext
     ) {
-        let finallyContext = scratch.value.finallyContexts[finallyContextID.index]
+        let finallyContext = scratch.value.finallyContexts[finallyContextID.index].completion
+        let numberOfBreaksOrContinues = scratch.value.finallyContexts[finallyContextID.index].numberOfBreaksOrContinues
+        let handlesReturns = scratch.value.finallyContexts[finallyContextID.index].handlesReturns
         let completionTypeRegister = finallyContext.completionTypeRegister
         let completionValueRegister = finallyContext.completionValueRegister
-        if finallyContext.numberOfBreaksOrContinues > 0 || finallyContext.handlesReturns {
+        if numberOfBreaksOrContinues > 0 || handlesReturns {
             emitJumpIfCompletionType(finallyContext, is: .normal, normalCompletionLabel, jumpIfEqual: true, in: &context)
 
-            let outerContext = finallyContext.outerContext.map { scratch.value.finallyContexts[$0.index] }
-            let numberOfJumps = finallyContext.jumps.count
-            assert(outerContext != nil || numberOfJumps == Int(finallyContext.numberOfBreaksOrContinues))
+            let outerContext = finallyContext.outerContext.map { scratch.value.finallyContexts[$0.index].completion }
+            let numberOfJumps = scratch.value.finallyContexts[finallyContextID.index].jumps.count
+            assert(outerContext != nil || numberOfJumps == Int(numberOfBreaksOrContinues))
 
-            // Handle Break or Continue completions that jumps into this FinallyContext.
-            for jump in finallyContext.jumps {
+            // Handle Break or Continue completions that jumps into this FinallyContext, read in place: the loop
+            // registers no jump in this context.
+            for jumpPosition in 0..<numberOfJumps {
+                let jump = scratch.value.finallyContexts[finallyContextID.index].jumps[jumpPosition]
                 let nextLabel = newLabel()
                 defer { sink.labels.releaseUse(nextLabel) }
                 emitJumpIfCompletionType(finallyContext, is: jump.jumpID, nextLabel, jumpIfEqual: false, in: &context)
@@ -214,7 +218,7 @@ extension BytecodeGenerator {
 
             // Handle completions that take us out of this FinallyContext.
             if let outerContext {
-                if finallyContext.handlesReturns {
+                if handlesReturns {
                     let isNotReturnLabel = newLabel()
                     defer { sink.labels.releaseUse(isNotReturnLabel) }
                     emitJumpIfCompletionType(finallyContext, is: .return, isNotReturnLabel, jumpIfEqual: false, in: &context)
@@ -241,7 +245,7 @@ extension BytecodeGenerator {
                     emitLabel(isNotReturnLabel, in: &context)
                 }
 
-                let hasBreaksOrContinuesThatEscapeCurrentFinally = Int(finallyContext.numberOfBreaksOrContinues) > numberOfJumps
+                let hasBreaksOrContinuesThatEscapeCurrentFinally = Int(numberOfBreaksOrContinues) > numberOfJumps
                 if hasBreaksOrContinuesThatEscapeCurrentFinally {
                     let isThrowOrNormalLabel = newLabel()
                     defer { sink.labels.releaseUse(isThrowOrNormalLabel) }
@@ -289,7 +293,7 @@ extension BytecodeGenerator {
                 }
             } else {
                 // We are the outermost finally.
-                if finallyContext.handlesReturns {
+                if handlesReturns {
                     let notReturnLabel = newLabel()
                     defer { sink.labels.releaseUse(notReturnLabel) }
                     emitJumpIfCompletionType(finallyContext, is: .return, notReturnLabel, jumpIfEqual: false, in: &context)
@@ -500,7 +504,7 @@ extension BytecodeGenerator {
         emitFinally: Body,
         in context: inout GeneratorContext
     ) {
-        let finallyContext = scratch.value.finallyContexts[finallyContextID.index]
+        let finallyContext = scratch.value.finallyContexts[finallyContextID.index].completion
         let tryStartLabel = newEmittedLabel(in: &context)
         defer { sink.labels.releaseUse(tryStartLabel) }
         let tryData = pushTry(start: tryStartLabel, handlerLabel: finallyContext.finallyLabel, .SynthesizedFinally)
@@ -641,7 +645,7 @@ extension BytecodeGenerator {
         defer { sink.labels.releaseUse(finallyLabel) }
         let finallyContextID = newFinallyContext(finallyLabel: finallyLabel, in: &context)
         defer { releaseFinallyContext(finallyContextID) }
-        let finallyContext = scratch.value.finallyContexts[finallyContextID.index]
+        let finallyContext = scratch.value.finallyContexts[finallyContextID.index].completion
         pushFinallyControlFlowScope(finallyContextID)
 
         let tryStartLabel = newEmittedLabel(in: &context)
@@ -770,8 +774,11 @@ extension BytecodeGenerator {
         // true after an async slot's null-value case, so Step 3.d before the first async
         // slot in disposal order is always dead and can be elided at compile time.
         var sawAsyncSlotInDisposalOrder = false
-        let slots = scratch.value.usingScopeStack[scopeIndex].slots
-        for slot in slots.reversed() {
+        // The slots are read in place, last first: disposing adds no slot to this scope.
+        var slotPosition = scratch.value.usingScopeStack[scopeIndex].slots.count
+        while slotPosition > 0 {
+            slotPosition -= 1
+            let slot = scratch.value.usingScopeStack[scopeIndex].slots[slotPosition]
             let skipSlot = newLabel()
             defer { sink.labels.releaseUse(skipSlot) }
 
@@ -880,7 +887,7 @@ extension BytecodeGenerator {
         // Per DisposeResources step 6: trailing Await(undefined) if needsAwait && !hasAwaited.
         // If the first-declared slot is sync, its Step 3.d (above) already consumed any pending
         // needsAwait, so this trailing check is provably dead and elided.
-        if hasAwaitUsing && slots[0].isAsync {
+        if hasAwaitUsing && scratch.value.usingScopeStack[scopeIndex].slots[0].isAsync {
             let (needsAwait, hasAwaited) = requireAwaitState()
             let skipFinalAwait = newLabel()
             defer { sink.labels.releaseUse(skipFinalAwait) }
@@ -904,7 +911,9 @@ extension BytecodeGenerator {
         emitLabel(done, in: &context)
 
         popFinallyControlFlowScope()
-        for slot in scratch.value.usingScopeStack.removeLast().slots {
+        let scope = scratch.value.usingScopeStack.removeLast()
+        for position in scope.slots.indices {
+            let slot = scope.slots[position]
             if let reached = slot.reached {
                 scratch.value.registers.releaseUse(reached)
             }
@@ -1506,11 +1515,12 @@ extension BytecodeGenerator {
         precondition(!scratch.value.forInContextStack.isEmpty, "no for-in context")
         let forInContext = scratch.value.forInContextStack.removeLast()
         forInContext.finalize(&self, bodyBytecodeEndOffset: bodyBytecodeEndOffset, in: &context)
-        for register in [
-            forInContext.mode, forInContext.enumerator, forInContext.propertyOffset, forInContext.propertyName, forInContext.local,
-        ] {
-            scratch.value.registers.releaseUse(register)
-        }
+        // In the C++ destructor's order.
+        scratch.value.registers.releaseUse(forInContext.mode)
+        scratch.value.registers.releaseUse(forInContext.enumerator)
+        scratch.value.registers.releaseUse(forInContext.propertyOffset)
+        scratch.value.registers.releaseUse(forInContext.propertyName)
+        scratch.value.registers.releaseUse(forInContext.local)
     }
 
     func findForInContext(_ property: RegisterID) -> Int? {

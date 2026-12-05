@@ -647,7 +647,7 @@ extension BytecodeGenerator {
         }
     }
 
-    mutating func restoreTDZStack(_ preserved: PreservedTDZStack) {
+    mutating func restoreTDZStack(_ preserved: borrowing PreservedTDZStack) {
         assert(preserved.links.count == scratch.value.tdzStack.count)
         var levelIndex = 0
         for index in scratch.value.tdzStack.indices {

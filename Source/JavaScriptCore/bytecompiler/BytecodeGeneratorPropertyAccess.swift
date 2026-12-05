@@ -42,7 +42,7 @@ extension BytecodeGenerator {
 
     mutating func emitInByVal(_ dst: RegisterID, property: RegisterID, base: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         if let index = forInContextIndex(enumerating: property) {
-            let forIn = scratch.value.forInContextStack[index]
+            let forIn = scratch.value.forInContextStack[index].enumeration
             OpEnumeratorInByVal.emit(
                 into: &sink,
                 context: &context,
@@ -338,7 +338,7 @@ extension BytecodeGenerator {
     mutating func emitGetByVal(_ dst: RegisterID, base: RegisterID, property: RegisterID, in context: inout GeneratorContext) -> RegisterID
     {
         if let index = forInContextIndex(enumerating: property) {
-            let forIn = scratch.value.forInContextStack[index]
+            let forIn = scratch.value.forInContextStack[index].enumeration
             let killed = kill(dst, in: &context)
             let valueProfile = nextValueProfileIndex(in: &context)
             // FIXME: We should have a better bytecode rewriter that can resize chunks.
@@ -465,7 +465,7 @@ extension BytecodeGenerator {
         value: RegisterID,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        let forIn = scratch.value.forInContextStack[forInContext]
+        let forIn = scratch.value.forInContextStack[forInContext].enumeration
         // FIXME: We should have a better bytecode rewriter that can resize chunks.
         OpEnumeratorPutByVal.emit(
             into: &sink,

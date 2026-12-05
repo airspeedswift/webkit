@@ -1809,7 +1809,7 @@ extension BytecodeGenerator {
             popFinallyControlFlowScope()
 
             // Entry to the finally block for CompletionType::Throw to be generated later.
-            let completion = scratch.value.finallyContexts[finallyContext.index]
+            let completion = scratch.value.finallyContexts[finallyContext.index].completion
             emitOutOfLineFinallyHandler(
                 exceptionRegister: unwrap(completion.completionValueRegister),
                 completionTypeRegister: unwrap(completion.completionTypeRegister),
@@ -2183,7 +2183,7 @@ extension BytecodeGenerator {
         defer { sink.labels.releaseUse(finallyLabel) }
         let finallyContextID = newFinallyContext(finallyLabel: finallyLabel, in: &context)
         defer { releaseFinallyContext(finallyContextID) }
-        let finallyContext = scratch.value.finallyContexts[finallyContextID.index]
+        let finallyContext = scratch.value.finallyContexts[finallyContextID.index].completion
         let completionValueRegister = unwrap(finallyContext.completionValueRegister)
         let completionTypeRegister = unwrap(finallyContext.completionTypeRegister)
         pushFinallyControlFlowScope(finallyContextID)

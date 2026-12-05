@@ -455,12 +455,23 @@ struct FinallyContextID: Equatable {
     let index: Int
 }
 
-struct FinallyContext {
+// A finally context's links and completion record, read out of the context where a jump or a return goes through it:
+// the context's jumps stay where they lie.
+struct FinallyCompletion {
+    let outerContext: FinallyContextID?
+    let finallyLabel: Label
+    let completionTypeRegister: RegisterID
+    let completionValueRegister: RegisterID
+}
+
+// Noncopyable, as the C++ FinallyContext in its Vector: its jumps have one owner, so a registered jump checks no
+// reference count.
+struct FinallyContext: ~Copyable {
     let outerContext: FinallyContextID?
     let finallyLabel: Label
     private(set) var numberOfBreaksOrContinues: UInt32 = 0
     private(set) var handlesReturns = false
-    private(set) var jumps: [FinallyJump] = []
+    private(set) var jumps = UniqueArray<FinallyJump>()
     let completionTypeRegister: RegisterID
     let completionValueRegister: RegisterID
 
@@ -470,6 +481,15 @@ struct FinallyContext {
         self.finallyLabel = finallyLabel
         self.completionTypeRegister = completionTypeRegister
         self.completionValueRegister = completionValueRegister
+    }
+
+    var completion: FinallyCompletion {
+        FinallyCompletion(
+            outerContext: outerContext,
+            finallyLabel: finallyLabel,
+            completionTypeRegister: completionTypeRegister,
+            completionValueRegister: completionValueRegister
+        )
     }
 
     mutating func incNumberOfBreaksOrContinues() {
@@ -499,7 +519,15 @@ enum ControlFlowScope {
 
 // MARK: ForInContext
 
-struct ForInContext {
+// Noncopyable, as the C++ ForInContext on its stack: its instruction lists have one owner.
+struct ForInContext: ~Copyable {
+    // The registers an enumerator instruction reads, read out of the context where it lies.
+    struct Enumeration {
+        let mode: RegisterID
+        let propertyOffset: RegisterID
+        let enumerator: RegisterID
+    }
+
     struct GetInst {
         let instIndex: UInt32
         let propertyRegIndex: Int32
@@ -520,10 +548,10 @@ struct ForInContext {
     let baseVariable: Variable.Identity?
     private(set) var isValid = true
     let bodyBytecodeStartOffset: UInt32
-    private(set) var inInsts: [InInst] = []
-    private(set) var getInsts: [GetInst] = []
-    private(set) var putInsts: [PutInst] = []
-    private(set) var hasOwnPropertyJumpInsts: [HasOwnPropertyJumpInst] = []
+    private(set) var inInsts = UniqueArray<InInst>()
+    private(set) var getInsts = UniqueArray<GetInst>()
+    private(set) var putInsts = UniqueArray<PutInst>()
+    private(set) var hasOwnPropertyJumpInsts = UniqueArray<HasOwnPropertyJumpInst>()
 
     init(
         local: RegisterID,
@@ -542,6 +570,8 @@ struct ForInContext {
         self.baseVariable = baseVariable
         self.bodyBytecodeStartOffset = bodyBytecodeStartOffset
     }
+
+    var enumeration: Enumeration { Enumeration(mode: mode, propertyOffset: propertyOffset, enumerator: enumerator) }
 
     mutating func addGetInst(_ instIndex: UInt32, propertyRegIndex: Int32) {
         getInsts.append(GetInst(instIndex: instIndex, propertyRegIndex: propertyRegIndex))
@@ -577,7 +607,8 @@ struct ForInContext {
             return
         }
 
-        for inst in getInsts {
+        for position in getInsts.indices {
+            let inst = getInsts[position]
             let bytecode = OpEnumeratorGetByVal.decode(at: Int(inst.instIndex), of: &generator.sink, context: &context)
             let valueProfile = generator.nextValueProfileIndex(in: &context)
             // Change the opcode to get_by_val.
@@ -601,7 +632,8 @@ struct ForInContext {
             }
         }
 
-        for inst in inInsts {
+        for position in inInsts.indices {
+            let inst = inInsts[position]
             let bytecode = OpEnumeratorInByVal.decode(at: Int(inst.instIndex), of: &generator.sink, context: &context)
             generator.overwriteInstruction(
                 at: inst.instIndex,
@@ -619,7 +651,8 @@ struct ForInContext {
             }
         }
 
-        for inst in putInsts {
+        for position in putInsts.indices {
+            let inst = putInsts[position]
             let bytecode = OpEnumeratorPutByVal.decode(at: Int(inst.instIndex), of: &generator.sink, context: &context)
             generator.overwriteInstruction(
                 at: inst.instIndex,
@@ -638,7 +671,8 @@ struct ForInContext {
             }
         }
 
-        for jump in hasOwnPropertyJumpInsts {
+        for position in hasOwnPropertyJumpInsts.indices {
+            let jump = hasOwnPropertyJumpInsts[position]
             let branchOffset = Int(jump.branchInstIndex)
             let size = OpcodeSize(ofInstructionStartingWith: generator.sink.instructionByte(at: branchOffset, in: &context))
             precondition(
@@ -693,8 +727,9 @@ struct UsingSlot {
     var isAsync = false
 }
 
-struct UsingScope {
-    var slots: [UsingSlot] = []
+// Noncopyable, as the C++ scope on its stack: its slots have one owner.
+struct UsingScope: ~Copyable {
+    var slots = UniqueArray<UsingSlot>()
     var nextSlot: UInt32 = 0
     var hasAwaitUsing = false
 }
@@ -851,7 +886,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
     }
 
     // A UniqueArray has one owner, so emptying it checks no uniqueness.
-    private static func empty<Element>(_ array: inout UniqueArray<Element>, _ wasUsed: Bool) {
+    private static func empty<Element: ~Copyable>(_ array: inout UniqueArray<Element>, _ wasUsed: Bool) {
         guard wasUsed else {
             assert(array.isEmpty)
             return
@@ -981,9 +1016,10 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
 
     // What a walk between preserveTDZStack and restoreTDZStack may change, which pushes and pops as many entries as it
     // pushes: each entry's link and its map's levels, in stack order.
-    struct PreservedTDZStack {
-        var links: [JSC.JSGenTDZLink] = []
-        var levels: [TDZNecessityLevel] = []
+    // Noncopyable: its lists have one owner.
+    struct PreservedTDZStack: ~Copyable {
+        var links = UniqueArray<JSC.JSGenTDZLink>()
+        var levels = UniqueArray<TDZNecessityLevel>()
     }
 
     struct LexicalScopeStackEntry {
