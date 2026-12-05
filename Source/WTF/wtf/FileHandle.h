@@ -30,6 +30,7 @@
 #include <wtf/Forward.h>
 #include <wtf/Markable.h>
 #include <wtf/OptionSet.h>
+#include <wtf/SwiftBridging.h>
 
 #if OS(WINDOWS)
 #include <wtf/win/Win32Handle.h>
@@ -67,7 +68,8 @@ enum class FileSeekOrigin {
     End,
 };
 
-class FileHandle {
+// On Windows the handle is a HANDLE (void*), which Swift treats as unsafe; Swift never dereferences it.
+class SWIFT_SAFE FileHandle {
 public:
     NODELETE WTF_EXPORT_PRIVATE FileHandle();
 
