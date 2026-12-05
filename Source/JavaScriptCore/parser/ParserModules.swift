@@ -23,13 +23,13 @@ internal import JSCSwiftBoundary
 
 /// What the specifiers of an export clause name: their local and exported names, whether a local name is a keyword and
 /// whether one is a module export name string.
-private struct ExportClauseNames {
+private struct ExportClauseNames: ~Copyable {
     typealias LocalName = (local: JSC.JSParseIdentifier, exported: JSC.JSParseIdentifier)
 
     /// The first eight local names are inline, as the C++'s Vector<, 8>; a ninth goes to `spill`, which allocates
     /// only then.
     private var inline = InlineArray<8, LocalName>(repeating: (JSC.JSParseIdentifier(), JSC.JSParseIdentifier()))
-    private var spill: [LocalName] = []
+    private var spill = UniqueArray<LocalName>()
     private(set) var count = 0
 
     mutating func append(_ name: LocalName) {
