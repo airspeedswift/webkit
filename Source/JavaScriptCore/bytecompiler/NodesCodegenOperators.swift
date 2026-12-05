@@ -2346,37 +2346,14 @@ extension BytecodeGenerator {
         if let local = variable.local {
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
             if variable.isReadOnly {
-                let result = emitReadModifyAssignment(
-                    finalDestination(dst, in: &context),
-                    local,
-                    right,
-                    readModify.operator,
-                    readModifyTypes(right),
-                    emitReadOnlyExceptionIfNeededForMe: variable,
-                    in: &context
-                )
-                emitProfileType(result, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
-                return result
+                return emitReadModifyReadOnlyLocal(readModify, variable, local, dst, in: &context)
             }
 
             if leftHandSideNeedsCopy(
                 rightHasAssignments: readModify.rightHasAssignments,
                 rightIsPure: isPure(right, in: &context)
             ) {
-                let result = newRetainedTemporary(in: &context)
-                defer { scratch.value.registers.releaseUse(result) }
-                move(result, local, in: &context)
-                _ = emitReadModifyAssignment(
-                    result,
-                    result,
-                    right,
-                    readModify.operator,
-                    readModifyTypes(right),
-                    in: &context
-                )
-                move(local, result, in: &context)
-                emitProfileType(local, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
-                return move(dst, result, in: &context)
+                return emitReadModifyCopiedLocal(readModify, local, dst, in: &context)
             }
 
             let result = emitReadModifyAssignment(
@@ -2416,6 +2393,58 @@ extension BytecodeGenerator {
             emitProfileType(result, variable, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
         }
         return returnResult
+    }
+
+    // `x op= y` on a read-only local (a `const`): the operation, then the read-only error. Out of line: rare beside a
+    // read-modify of a writable local.
+    @inline(never)
+    private mutating func emitReadModifyReadOnlyLocal(
+        _ readModify: ReadModifyResolveNode,
+        _ variable: Variable,
+        _ local: RegisterID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
+        let data = readModify.exceptionData
+        let right = readModify.right
+        let result = emitReadModifyAssignment(
+            finalDestination(dst, in: &context),
+            local,
+            right,
+            readModify.operator,
+            readModifyTypes(right),
+            emitReadOnlyExceptionIfNeededForMe: variable,
+            in: &context
+        )
+        emitProfileType(result, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
+        return result
+    }
+
+    // `x op= y` on a local whose right side may assign it: the operation on a copy, then the copy stored back. Out of
+    // line: rare beside the in-place read-modify.
+    @inline(never)
+    private mutating func emitReadModifyCopiedLocal(
+        _ readModify: ReadModifyResolveNode,
+        _ local: RegisterID,
+        _ dst: RegisterID?,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
+        let data = readModify.exceptionData
+        let right = readModify.right
+        let result = newRetainedTemporary(in: &context)
+        defer { scratch.value.registers.releaseUse(result) }
+        move(result, local, in: &context)
+        _ = emitReadModifyAssignment(
+            result,
+            result,
+            right,
+            readModify.operator,
+            readModifyTypes(right),
+            in: &context
+        )
+        move(local, result, in: &context)
+        emitProfileType(local, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
+        return move(dst, result, in: &context)
     }
 
     // emitShortCircuitAssignment
