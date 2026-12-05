@@ -1401,13 +1401,16 @@ extension BytecodeGenerator {
             var branchOffsets = scratch.value.jumpTableLists.take()
             defer { scratch.value.jumpTableLists.give(&branchOffsets) }
             branchOffsets.reserveCapacity(labels.count * 2)
-            // Room for every clause's key up front: the set never grows while the clauses are listed.
-            var alreadyHandled = Set<Int32>(minimumCapacity: labels.count)
+            // The keys listed so far, sorted, from the same pool and with room for every clause's key up front: a
+            // binary search finds a duplicate without hashing, and the list never grows while the clauses are listed.
+            var alreadyHandled = scratch.value.jumpTableLists.take()
+            defer { scratch.value.jumpTableLists.give(&alreadyHandled) }
+            alreadyHandled.reserveCapacity(labels.count)
             for position in labels.indices {
                 let (label, node) = (labels[position], nodes[position])
                 let key = switchKey(node, switchInfo.switchType, in: &context)
                 // There is a chance that we may list up duplicate keys. In this case, the first one wins.
-                guard alreadyHandled.insert(key).inserted else {
+                guard Self.insertIfAbsent(key, intoSorted: &alreadyHandled) else {
                     continue
                 }
                 branchOffsets.append(key)
@@ -1431,6 +1434,32 @@ extension BytecodeGenerator {
         default:
             preconditionFailure("a switch has a type")
         }
+    }
+
+    // Inserts `key` into the ascending `keys` where it is absent, and says whether it was: HashSet<int32_t>::add's
+    // isNewEntry for the C++'s alreadyHandled, by a binary search.
+    private static func insertIfAbsent(_ key: Int32, intoSorted keys: inout UniqueArray<Int32>) -> Bool {
+        var low = 0
+        var high = keys.count
+        while low < high {
+            let middle = low + (high - low) / 2
+            if keys[middle] < key {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        if low < keys.count && keys[low] == key {
+            return false
+        }
+        keys.append(key)
+        var position = keys.count - 1
+        while position > low {
+            keys[position] = keys[position - 1]
+            position -= 1
+        }
+        keys[low] = key
+        return true
     }
 }
 
