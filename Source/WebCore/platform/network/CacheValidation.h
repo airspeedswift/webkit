@@ -60,6 +60,14 @@ WEBCORE_EXPORT void updateResponseHeadersAfterRevalidation(ResourceResponse&, co
 WEBCORE_EXPORT void updateRedirectChainStatus(RedirectChainCacheStatus&, const ResourceResponse&, const ResourceLoaderOptions&);
 bool cacheResponseHasExpiresHeader(const ResourceResponse&);
 
+// For Swift, which on Windows must not use std::optional<Seconds> or std::optional<WallTime> through CxxOptional.
+// Each sets its out argument and returns true when the response has the value, and otherwise returns false.
+bool cacheResponseMaxAge(const ResourceResponse&, Seconds&);
+bool cacheResponseDate(const ResourceResponse&, WallTime&);
+bool cacheResponseExpires(const ResourceResponse&, WallTime&);
+bool cacheResponseLastModified(const ResourceResponse&, WallTime&);
+Seconds cacheResponseAgeOrZero(const ResourceResponse&);
+
 enum ReuseExpiredRedirectionOrNot { DoNotReuseExpiredRedirection, ReuseExpiredRedirection };
 WEBCORE_EXPORT bool redirectChainAllowsReuse(RedirectChainCacheStatus, ReuseExpiredRedirectionOrNot);
 

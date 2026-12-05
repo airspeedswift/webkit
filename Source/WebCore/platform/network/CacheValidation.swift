@@ -110,12 +110,16 @@ func cacheFreshnessLifetime(_ response: borrowing WebCore.ResourceResponse, _ re
         return WTF.Seconds(0)
     }
 
-    if let maxAge = Optional(fromCxx: response.cacheControlMaxAge()) {
+    var maxAge = WTF.Seconds()
+    if WebCore.cacheResponseMaxAge(response, &maxAge) {
         return maxAge
     }
 
-    let effectiveDate = (Optional(fromCxx: response.date()) ?? responseTimestamp).secondsSinceEpoch().value()
-    if let expires = Optional(fromCxx: response.expires()) {
+    var date = responseTimestamp
+    _ = WebCore.cacheResponseDate(response, &date)
+    let effectiveDate = date.secondsSinceEpoch().value()
+    var expires = WTF.WallTime()
+    if WebCore.cacheResponseExpires(response, &expires) {
         return WTF.Seconds(expires.secondsSinceEpoch().value() - effectiveDate)
     }
 
@@ -132,7 +136,8 @@ func cacheFreshnessLifetime(_ response: borrowing WebCore.ResourceResponse, _ re
         return WTF.Seconds(24 * 60 * 60 * 365)
     default:
         // Heuristic freshness: http://tools.ietf.org/html/rfc7234#section-4.2.2
-        if let lastModified = Optional(fromCxx: response.lastModified()) {
+        var lastModified = WTF.WallTime()
+        if WebCore.cacheResponseLastModified(response, &lastModified) {
             return WTF.Seconds((effectiveDate - lastModified.secondsSinceEpoch().value()) * 0.1)
         }
         return WTF.Seconds(0)
@@ -141,24 +146,27 @@ func cacheFreshnessLifetime(_ response: borrowing WebCore.ResourceResponse, _ re
 
 /// `computeCurrentAge()` (http://tools.ietf.org/html/rfc7234#section-4.2.3), with no compensation for latency, from
 /// the response's `date()` and `age()`.
+/// The date comes as `hasDate` and its value, and a missing age as 0: on Windows Swift must not use
+/// `std::optional<WallTime>` or `std::optional<Seconds>` through `CxxOptional`.
 @_expose(Cxx)
-func cacheCurrentAge(
-    _ date: WebCore.SecurityPoliciesOptionalWallTime,
-    _ age: WebCore.SecurityPoliciesOptionalSeconds,
-    _ responseTimestamp: WTF.WallTime
-) -> WTF.Seconds {
-    cacheCurrentAgeValue(Optional(fromCxx: date), Optional(fromCxx: age), responseTimestamp)
+func cacheCurrentAge(_ hasDate: Bool, _ date: WTF.WallTime, _ age: WTF.Seconds, _ responseTimestamp: WTF.WallTime) -> WTF.Seconds {
+    cacheCurrentAgeValue(hasDate, date, age, responseTimestamp)
 }
 
-private func cacheCurrentAgeValue(_ date: WTF.WallTime?, _ age: WTF.Seconds?, _ responseTimestamp: WTF.WallTime) -> WTF.Seconds {
+private func cacheCurrentAgeValue(
+    _ hasDate: Bool,
+    _ date: WTF.WallTime,
+    _ age: WTF.Seconds,
+    _ responseTimestamp: WTF.WallTime
+) -> WTF.Seconds {
     let responseTime = responseTimestamp.secondsSinceEpoch().value()
     // std::max(a, b) is (a < b) ? b : a, which keeps the first of two zeros.
     var apparentAge = 0.0
-    if let date {
+    if hasDate {
         let sinceDate = responseTime - date.secondsSinceEpoch().value()
         apparentAge = 0.0 < sinceDate ? sinceDate : 0.0
     }
-    let ageValue = age?.value() ?? 0.0
+    let ageValue = age.value()
     let correctedInitialAge = apparentAge < ageValue ? ageValue : apparentAge
     let residentTime = WTF.WallTime.now().secondsSinceEpoch().value() - responseTime
     return WTF.Seconds(correctedInitialAge + residentTime)
@@ -193,7 +201,9 @@ func updateCacheRedirectChainStatus(
     let responseTimestamp = WTF.WallTime.now()
     // Store the nearest end of cache validity date.
     let freshnessLifetime = cacheFreshnessLifetime(response, responseTimestamp).value()
-    let currentAge = cacheCurrentAgeValue(Optional(fromCxx: response.date()), Optional(fromCxx: response.age()), responseTimestamp).value()
+    var date = WTF.WallTime()
+    let hasDate = WebCore.cacheResponseDate(response, &date)
+    let currentAge = cacheCurrentAgeValue(hasDate, date, WebCore.cacheResponseAgeOrZero(response), responseTimestamp).value()
     let endOfValidity = responseTimestamp.secondsSinceEpoch().value() + freshnessLifetime - currentAge
     // std::min(a, b) is (b < a) ? b : a.
     if endOfValidity < status.endOfValidity.secondsSinceEpoch().value() {

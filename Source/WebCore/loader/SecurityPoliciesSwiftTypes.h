@@ -63,8 +63,6 @@ using SecurityPoliciesExceptionOrString = ExceptionOr<String>;
 using SecurityPoliciesExceptionOrBool = ExceptionOr<bool>;
 using SecurityPoliciesMarkableWallTime = Markable<WallTime>;
 using SecurityPoliciesMarkableSeconds = Markable<Seconds>;
-using SecurityPoliciesOptionalWallTime = std::optional<WallTime>;
-using SecurityPoliciesOptionalSeconds = std::optional<Seconds>;
 using SecurityPoliciesVaryingHeaders = Vector<std::pair<String, String>>;
 using SecurityPoliciesHeaderValueFunction = Function<String(const String&)>;
 

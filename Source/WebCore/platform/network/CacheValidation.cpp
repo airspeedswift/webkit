@@ -63,7 +63,8 @@ void updateResponseHeadersAfterRevalidation(ResourceResponse& response, const Re
 
 Seconds computeCurrentAge(const ResourceResponse& response, WallTime responseTime)
 {
-    return cacheCurrentAge(response.date(), response.age(), responseTime);
+    auto date = response.date();
+    return cacheCurrentAge(!!date, date.value_or(WallTime()), response.age().value_or(0_s), responseTime);
 }
 
 Seconds computeFreshnessLifetimeForHTTPFamily(const ResourceResponse& response, WallTime responseTime)
@@ -74,6 +75,39 @@ Seconds computeFreshnessLifetimeForHTTPFamily(const ResourceResponse& response, 
 bool cacheResponseHasExpiresHeader(const ResourceResponse& response)
 {
     return response.httpHeaderFields().contains(HTTPHeaderName::Expires);
+}
+
+template<typename T> static bool assignIfPresent(const std::optional<T>& value, T& result)
+{
+    if (!value)
+        return false;
+    result = *value;
+    return true;
+}
+
+bool cacheResponseMaxAge(const ResourceResponse& response, Seconds& result)
+{
+    return assignIfPresent(response.cacheControlMaxAge(), result);
+}
+
+bool cacheResponseDate(const ResourceResponse& response, WallTime& result)
+{
+    return assignIfPresent(response.date(), result);
+}
+
+bool cacheResponseExpires(const ResourceResponse& response, WallTime& result)
+{
+    return assignIfPresent(response.expires(), result);
+}
+
+bool cacheResponseLastModified(const ResourceResponse& response, WallTime& result)
+{
+    return assignIfPresent(response.lastModified(), result);
+}
+
+Seconds cacheResponseAgeOrZero(const ResourceResponse& response)
+{
+    return response.age().value_or(0_s);
 }
 
 void updateRedirectChainStatus(RedirectChainCacheStatus& redirectChainCacheStatus, const ResourceResponse& response, const ResourceLoaderOptions& options)
