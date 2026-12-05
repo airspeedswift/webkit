@@ -1325,22 +1325,25 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     mutating func beginSwitch(_ scrutinee: RegisterID, _ switchType: JSC.SwitchInfo.SwitchType, in context: inout GeneratorContext) {
+        let tableIndex: UInt32
         switch switchType {
         case .Immediate, .ImmediateList:
-            let tableIndex = context.addSwitchJumpTable()
+            tableIndex = context.addSwitchJumpTable()
             OpSwitchImm.emit(into: &sink, context: &context, tableIndex: tableIndex, scrutinee: scrutinee.virtualRegister)
         case .Character, .CharacterList:
-            let tableIndex = context.addSwitchJumpTable()
+            tableIndex = context.addSwitchJumpTable()
             OpSwitchChar.emit(into: &sink, context: &context, tableIndex: tableIndex, scrutinee: scrutinee.virtualRegister)
         case .String:
-            let tableIndex = context.addStringSwitchJumpTable()
+            tableIndex = context.addStringSwitchJumpTable()
             OpSwitchString.emit(into: &sink, context: &context, tableIndex: tableIndex, scrutinee: scrutinee.virtualRegister)
         default:
             preconditionFailure("a switch has a type")
         }
 
         scratch.value.usedTables.insert(.switchContextStack)
-        scratch.value.switchContextStack.append(SwitchInfo(bytecodeOffset: UInt32(sink.lastInstruction.offset), switchType: switchType))
+        scratch.value.switchContextStack.append(
+            SwitchInfo(bytecodeOffset: UInt32(sink.lastInstruction.offset), switchType: switchType, tableIndex: tableIndex)
+        )
     }
 
     // The jump offset of a clause label, relative to the switch instruction.
@@ -1378,14 +1381,11 @@ extension BytecodeGenerator {
     ) {
         precondition(!scratch.value.switchContextStack.isEmpty, "no switch")
         let switchInfo = scratch.value.switchContextStack.removeLast()
-        let offset = Int(switchInfo.bytecodeOffset)
+        let tableIndex = switchInfo.tableIndex
+        assert(tableIndex == switchTableIndexInStream(switchInfo, in: &context))
 
         switch switchInfo.switchType {
         case .Immediate, .Character:
-            let tableIndex =
-                switchInfo.switchType == .Immediate
-                ? OpSwitchImm.decode(at: offset, of: &sink, context: &context).tableIndex
-                : OpSwitchChar.decode(at: offset, of: &sink, context: &context).tableIndex
             context.initSimpleJumpTable(tableIndex, min, UInt32(bitPattern: max &- min &+ 1), false)
             for position in labels.indices {
                 let (label, node) = (labels[position], nodes[position])
@@ -1396,10 +1396,6 @@ extension BytecodeGenerator {
             assert(!sink.labels.isForward(defaultLabel))
             context.setSimpleJumpTableDefault(tableIndex, switchOffset(of: defaultLabel, switchInfo))
         case .ImmediateList, .CharacterList:
-            let tableIndex =
-                switchInfo.switchType == .ImmediateList
-                ? OpSwitchImm.decode(at: offset, of: &sink, context: &context).tableIndex
-                : OpSwitchChar.decode(at: offset, of: &sink, context: &context).tableIndex
             var branchOffsets = scratch.value.jumpTableLists.take()
             defer { scratch.value.jumpTableLists.give(&branchOffsets) }
             branchOffsets.reserveCapacity(labels.count * 2)
@@ -1425,7 +1421,6 @@ extension BytecodeGenerator {
             assert(!sink.labels.isForward(defaultLabel))
             context.setSimpleJumpTableDefault(tableIndex, switchOffset(of: defaultLabel, switchInfo))
         case .String:
-            let tableIndex = OpSwitchString.decode(at: offset, of: &sink, context: &context).tableIndex
             for position in labels.indices {
                 let (label, node) = (labels[position], nodes[position])
                 guard case .string(let clause) = arena.value[node].kind else { preconditionFailure("a string switch clause is a string") }
@@ -1435,6 +1430,19 @@ extension BytecodeGenerator {
             context.finishStringJumpTable(tableIndex, switchOffset(of: defaultLabel, switchInfo))
         default:
             preconditionFailure("a switch has a type")
+        }
+    }
+
+    // The table index the switch instruction was emitted with, read back from the stream (Debug check of SwitchInfo).
+    private mutating func switchTableIndexInStream(_ switchInfo: SwitchInfo, in context: inout GeneratorContext) -> UInt32 {
+        let offset = Int(switchInfo.bytecodeOffset)
+        switch switchInfo.switchType {
+        case .Immediate, .ImmediateList:
+            return OpSwitchImm.decode(at: offset, of: &sink, context: &context).tableIndex
+        case .Character, .CharacterList:
+            return OpSwitchChar.decode(at: offset, of: &sink, context: &context).tableIndex
+        default:
+            return OpSwitchString.decode(at: offset, of: &sink, context: &context).tableIndex
         }
     }
 

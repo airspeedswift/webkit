@@ -741,6 +741,8 @@ struct UsingScope: ~Copyable {
 struct SwitchInfo {
     let bytecodeOffset: UInt32
     let switchType: JSC.SwitchInfo.SwitchType
+    // The jump table the switch instruction names, kept here so that endSwitch does not read it back from the stream.
+    let tableIndex: UInt32
 }
 
 // The code block's traits the generator reads, fixed when the generate entry made the code block.
