@@ -115,11 +115,12 @@ extension BytecodeGenerator {
     // FIXME: new_array_with_spread should use an array allocation profile and take a recommendedIndexingType
     @discardableResult
     mutating func emitNewArrayWithSpread(_ dst: RegisterID, _ elements: ElementID?, in context: inout GeneratorContext) -> RegisterID {
-        var argv: [RegisterID] = []
+        var argv = scratch.value.registerLists.take()
         defer {
-            for register in argv {
-                scratch.value.registers.releaseUse(register)
+            for position in argv.indices {
+                scratch.value.registers.releaseUse(argv[position])
             }
+            scratch.value.registerLists.give(&argv)
         }
         let bitVectorIndex = emitSpreadElements(elements, argv: &argv, in: &context)
         OpNewArrayWithSpread.emit(

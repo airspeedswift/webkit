@@ -1398,7 +1398,8 @@ extension BytecodeGenerator {
                 switchInfo.switchType == .ImmediateList
                 ? OpSwitchImm.decode(at: offset, of: &sink, context: &context).tableIndex
                 : OpSwitchChar.decode(at: offset, of: &sink, context: &context).tableIndex
-            var branchOffsets: [Int32] = []
+            var branchOffsets = scratch.value.jumpTableLists.take()
+            defer { scratch.value.jumpTableLists.give(&branchOffsets) }
             branchOffsets.reserveCapacity(labels.count * 2)
             // Room for every clause's key up front: the set never grows while the clauses are listed.
             var alreadyHandled = Set<Int32>(minimumCapacity: labels.count)
@@ -1413,8 +1414,8 @@ extension BytecodeGenerator {
                 branchOffsets.append(switchOffset(of: label, switchInfo))
             }
             context.initSimpleJumpTable(tableIndex, .max, UInt32(branchOffsets.count), true)
-            for (index, branchOffset) in branchOffsets.enumerated() {
-                context.setSimpleJumpTableOffset(tableIndex, UInt32(index), branchOffset)
+            for index in branchOffsets.indices {
+                context.setSimpleJumpTableOffset(tableIndex, UInt32(index), branchOffsets[index])
             }
             assert(!sink.labels.isForward(defaultLabel))
             context.setSimpleJumpTableDefault(tableIndex, switchOffset(of: defaultLabel, switchInfo))

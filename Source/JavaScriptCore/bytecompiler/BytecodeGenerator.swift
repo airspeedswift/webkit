@@ -806,6 +806,13 @@ struct GeneratorScratch: ~Copyable, Sendable {
     // By StaticErrorMessage; empty until the generator's first static error.
     var staticErrorMessageIdentifiers = UniqueArray<JSC.Identifier?>()
     var exceptionHandlersToEmit = UniqueArray<BytecodeGenerator.CatchEntry>()
+    // The lists a construct's emission holds while it runs (counted in retainedBytes): a call's or a spread array's
+    // argument registers and a string concatenation's temporaries, a spread's element bits, a concatenation's
+    // operands, a switch's jump table.
+    var registerLists = GeneratorListPool<RegisterID>()
+    var spreadBitLists = GeneratorListPool<Bool>()
+    var expressionLists = GeneratorListPool<ExprID>()
+    var jumpTableLists = GeneratorListPool<Int32>()
 
     // The stacks and lists above that a generator added to, so that emptying the scratch reads only those (most
     // functions use few): every place that adds to one inserts its table first. A table outside the set is empty.
@@ -912,6 +919,8 @@ struct GeneratorScratch: ~Copyable, Sendable {
         labels.retainedBytes &+ registers.retainedBytes &+ labelScopes.retainedBytes &+ staticPropertyAnalyzer.retainedBytes
             &+ functions.retainedBytes &+ identifierMap.retainedBytes &+ jsValueMap.retainedBytes &+ stringMap.retainedBytes
             &+ identifierKeys.retainedBytes &+ spareTDZMapsRetainedBytes &+ spareSwitchClausesRetainedBytes
+            &+ registerLists.retainedBytes &+ spreadBitLists.retainedBytes &+ expressionLists.retainedBytes
+            &+ jumpTableLists.retainedBytes
     }
 
     private var spareSwitchClausesRetainedBytes: Int {
@@ -930,6 +939,38 @@ struct GeneratorScratch: ~Copyable, Sendable {
         return bytes
     }
 }
+
+// Emptied lists of one element type, lent to a construct's locals and taken back, as spareSwitchClauses: a construct
+// nested in another (a call in a call's arguments) takes a list of its own, so the pool holds as many as the deepest
+// nesting so far, and a generator after the first allocates none (the C++ locals' inline capacity, without a tier).
+struct GeneratorListPool<Element>: ~Copyable {
+    private var spare = UniqueArray<UniqueArray<Element>>()
+
+    init() {}
+
+    mutating func take() -> UniqueArray<Element> {
+        spare.isEmpty ? UniqueArray() : spare.removeLast()
+    }
+
+    // Empties the list, keeping its storage, and leaves an empty unallocated list in its place.
+    mutating func give(_ list: inout UniqueArray<Element>) {
+        list.removeAll()
+        var given = UniqueArray<Element>()
+        swap(&given, &list)
+        spare.append(given)
+    }
+
+    // Allocated storage, so the sum cannot overflow.
+    var retainedBytes: Int {
+        var bytes = spare.capacity &* MemoryLayout<UniqueArray<Element>>.stride
+        for position in spare.indices {
+            bytes &+= spare[position].capacity &* MemoryLayout<Element>.stride
+        }
+        return bytes
+    }
+}
+
+extension GeneratorListPool: Sendable where Element: Sendable {}
 
 // A switch's clause labels and clause expressions, in clause order, as the C++ CaseBlockNode's two Vectors.
 struct SwitchClauses: ~Copyable, Sendable {

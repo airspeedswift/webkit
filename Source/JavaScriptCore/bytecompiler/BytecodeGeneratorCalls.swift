@@ -73,10 +73,15 @@ extension BytecodeGenerator {
 
     // Evaluates elements into a fresh descending range of registers, spreading where marked, and
     // returns the index of the bit vector that says which elements were spread.
-    mutating func emitSpreadElements(_ elements: ElementID?, argv: inout [RegisterID], in context: inout GeneratorContext) -> UInt32 {
+    mutating func emitSpreadElements(
+        _ elements: ElementID?,
+        argv: inout UniqueArray<RegisterID>,
+        in context: inout GeneratorContext
+    ) -> UInt32 {
         // The bits are the context's only once the elements are emitted: an element's own spread call or array
         // (`[...a, ...f(...b)]`) takes a bit vector of its own in between, so this one is kept apart until then.
-        var spreadBits: [Bool] = []
+        var spreadBits = scratch.value.spreadBitLists.take()
+        defer { scratch.value.spreadBitLists.give(&spreadBits) }
         var node = elements
         while let current = node {
             spreadBits.append(arena.value[arena.value[current].value].isSpreadExpression)
@@ -116,8 +121,8 @@ extension BytecodeGenerator {
             }
         }
 
-        for bit in spreadBits {
-            context.bitVectorListAppend(bit)
+        for position in spreadBits.indices {
+            context.bitVectorListAppend(spreadBits[position])
         }
         return context.takeBitVectorListAsBitVector()
     }
@@ -517,11 +522,12 @@ extension BytecodeGenerator {
         _ debuggableCall: DebuggableCall,
         in context: inout GeneratorContext
     ) -> RegisterID {
-        var argv: [RegisterID] = []
+        var argv = scratch.value.registerLists.take()
         defer {
-            for register in argv {
-                scratch.value.registers.releaseUse(register)
+            for position in argv.indices {
+                scratch.value.registers.releaseUse(argv[position])
             }
+            scratch.value.registerLists.give(&argv)
         }
         let bitVectorIndex = emitSpreadElements(elements, argv: &argv, in: &context)
         // firstFree must be below every argv register so that numUsedStackSlots (= -firstFree) covers the

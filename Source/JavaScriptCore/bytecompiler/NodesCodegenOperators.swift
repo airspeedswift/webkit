@@ -1286,7 +1286,8 @@ extension BytecodeGenerator {
         // a string concatenation.  The rightmost node (c) is added first.  The rightmost node is
         // added first, and the leftmost child is never added, so the vector produced for the
         // example above will be [ c, b ].
-        var reverseExpressionList: [ExprID] = []
+        var reverseExpressionList = scratch.value.expressionLists.take()
+        defer { scratch.value.expressionLists.give(&reverseExpressionList) }
         reverseExpressionList.reserveCapacity(16)
         reverseExpressionList.append(add.rhs)
 
@@ -1298,10 +1299,11 @@ extension BytecodeGenerator {
             leftMostAddChild = leftAdd.lhs
         }
 
-        var temporaryRegisters: [RegisterID] = []
+        var temporaryRegisters = scratch.value.registerLists.take()
         temporaryRegisters.reserveCapacity(16)
         defer {
-            for register in temporaryRegisters { scratch.value.registers.releaseUse(register) }
+            for position in temporaryRegisters.indices { scratch.value.registers.releaseUse(temporaryRegisters[position]) }
+            scratch.value.registerLists.give(&temporaryRegisters)
         }
         func appendTemporary(_ generator: inout BytecodeGenerator, _ context: inout GeneratorContext) {
             let temporary = generator.newTemporary(in: &context)
@@ -1346,7 +1348,8 @@ extension BytecodeGenerator {
             leftMostAddChildTempRegister = nil
         }
 
-        while let node = reverseExpressionList.popLast() {
+        while !reverseExpressionList.isEmpty {
+            let node = reverseExpressionList.removeLast()
             // Emit the code for the current node.
             appendTemporary(&self, &context)
             let current = temporaryRegisters[temporaryRegisters.count - 1]

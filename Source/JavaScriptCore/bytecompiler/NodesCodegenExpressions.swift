@@ -735,11 +735,12 @@ extension BytecodeGenerator {
             return emitNode(dst, templateString.value, in: &context)
         }
 
-        var temporaryRegisters: [RegisterID] = []
+        var temporaryRegisters = scratch.value.registerLists.take()
         defer {
-            for register in temporaryRegisters {
-                scratch.value.registers.releaseUse(register)
+            for position in temporaryRegisters.indices {
+                scratch.value.registers.releaseUse(temporaryRegisters[position])
             }
+            scratch.value.registerLists.give(&temporaryRegisters)
         }
         func appendTemporary(_ generator: inout BytecodeGenerator, in context: inout GeneratorContext) -> RegisterID {
             let register = generator.newTemporary(in: &context)
