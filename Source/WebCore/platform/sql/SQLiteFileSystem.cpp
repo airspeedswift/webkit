@@ -57,6 +57,11 @@ String SQLiteFileSystem::appendDatabaseFileNameToPath(StringView path, StringVie
     return FileSystem::pathByAppendingComponent(path, fileName);
 }
 
+uint64_t SQLiteFileSystem::fileSizeOrZero(const String& path)
+{
+    return FileSystem::fileSize(path).value_or(0);
+}
+
 #if PLATFORM(COCOA)
 static constexpr std::array<ASCIILiteral, 3> databaseFileSuffixes { ""_s, "-shm"_s, "-wal"_s };
 

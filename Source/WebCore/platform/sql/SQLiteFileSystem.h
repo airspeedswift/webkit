@@ -100,6 +100,9 @@ public:
     WEBCORE_EXPORT static std::optional<WallTime> databaseCreationTime(const String& fileName);
     WEBCORE_EXPORT static std::optional<WallTime> databaseModificationTime(const String& fileName);
 
+    // For Swift, which on Windows must not use std::optional<uint64_t> through CxxOptional.
+    static uint64_t fileSizeOrZero(const String& path);
+
 private:
     // do not instantiate this class
     NODELETE SQLiteFileSystem();

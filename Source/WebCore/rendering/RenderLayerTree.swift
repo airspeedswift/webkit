@@ -3043,8 +3043,8 @@ extension WebCore.RenderLayer {
         }
 
         // Subtract our parent's scroll offset.
-        let oldBoxScrollingScope = boxScrollingScope().value
-        let oldContentsScrollingScope = contentsScrollingScope().value
+        let oldBoxScrollingScope = boxScrollingScopeOrZero()
+        let oldContentsScrollingScope = contentsScrollingScopeOrZero()
         if rendererObject.isOutOfFlowPositioned(), let positionedParent = enclosingAncestorForPosition(layerRenderer[.Style].position()) {
             // For positioned layers, we subtract out the enclosing positioned layer's scroll offset.
             let positionedParentRenderer = positionedParent.renderer()
@@ -3056,19 +3056,19 @@ extension WebCore.RenderLayer {
                 localPoint = locationInInlineBoxContainingBlock(positionedParentRenderer)
             }
 
-            assert(positionedParent.contentsScrollingScope().value != nil)
+            assert(positionedParent.contentsScrollingScopeOrZero() != 0)
             m_boxScrollingScope = type(of: m_boxScrollingScope).init(positionedParent.contentsScrollingScope())
         } else if let parentLayer = self.parent() {
             if parentLayer.renderer().hasNonVisibleOverflow(), let parentLayerScrollableArea = parentLayer.scrollableArea() {
                 localPoint -= WebCore.toLayoutSize(WebCore.LayoutPoint(parentLayerScrollableArea.scrollPosition()))
             }
 
-            assert(parentLayer.contentsScrollingScope().value != nil)
+            assert(parentLayer.contentsScrollingScopeOrZero() != 0)
             m_boxScrollingScope = type(of: m_boxScrollingScope).init(parentLayer.contentsScrollingScope())
         }
 
         if hasCompositedScrollableOverflow() {
-            if contentsScrollingScope().value == nil || contentsScrollingScope().value == boxScrollingScope().value {
+            if contentsScrollingScopeOrZero() == 0 || contentsScrollingScopeOrZero() == boxScrollingScopeOrZero() {
                 // FIXME: Pass the scope directly once the importer maps uint64_t to UInt64 inside template arguments
                 // too (KIT docs/interop-limitations.md, "uint64_t in a template argument"): Markable<ScrollingScope>
                 // takes a UInt on LP64 Linux.
@@ -3077,7 +3077,7 @@ extension WebCore.RenderLayer {
                         numericCast(WebCore.RenderLayer.nextScrollingScope())
                     )
             }
-        } else if contentsScrollingScope().value == nil || contentsScrollingScope().value != boxScrollingScope().value {
+        } else if contentsScrollingScopeOrZero() == 0 || contentsScrollingScopeOrZero() != boxScrollingScopeOrZero() {
             m_contentsScrollingScope = type(of: m_boxScrollingScope).init(boxScrollingScope())
         }
 
@@ -3094,8 +3094,8 @@ extension WebCore.RenderLayer {
 
         geometryChanged = geometryChanged || !(m_topLeft == localPoint)
         layerPositionsAssert(!verifyOnly || !geometryChanged)
-        layerPositionsAssert(!verifyOnly || oldBoxScrollingScope == boxScrollingScope().value)
-        layerPositionsAssert(!verifyOnly || oldContentsScrollingScope == contentsScrollingScope().value)
+        layerPositionsAssert(!verifyOnly || oldBoxScrollingScope == boxScrollingScopeOrZero())
+        layerPositionsAssert(!verifyOnly || oldContentsScrollingScope == contentsScrollingScopeOrZero())
         m_topLeft = localPoint
 
         if geometryChanged && compositor().hasContentCompositingLayers() {

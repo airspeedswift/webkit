@@ -3910,7 +3910,7 @@ extension WebCore.RenderLayerCompositor {
             return .Moves
         }
 
-        if Optional(fromCxx: layer.boxScrollingScope()) != Optional(fromCxx: compositedAncestor.contentsScrollingScope()) {
+        if layer.boxScrollingScopeOrZero() != compositedAncestor.contentsScrollingScopeOrZero() {
             return .Stationary
         }
 
@@ -6082,8 +6082,9 @@ extension WebCore.RenderLayerCompositor {
             }
 
             let scrollingScope =
-                WebCore.RenderObject.isSameRenderer(layer.renderer(), renderer) ? layer.boxScrollingScope() : layer.contentsScrollingScope()
-            if scrollingScope.value == nil {
+                WebCore.RenderObject.isSameRenderer(layer.renderer(), renderer)
+                ? layer.boxScrollingScopeOrZero() : layer.contentsScrollingScopeOrZero()
+            if scrollingScope == 0 {
                 continue
             }
 

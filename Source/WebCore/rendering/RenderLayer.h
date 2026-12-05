@@ -1179,6 +1179,10 @@ public:
     // Layers with the same ScrollingScope are scrolled by some common ancestor scroller. Used for async scrolling.
     std::optional<ScrollingScope> boxScrollingScope() const { return m_boxScrollingScope; }
     std::optional<ScrollingScope> contentsScrollingScope() const { return m_contentsScrollingScope; }
+    // For Swift, which on Windows must not use std::optional<uint64_t> through CxxOptional: the scope, or 0 for none.
+    // No scope is 0: nextScrollingScope() starts at 1, and the members' Markable stores none as 0.
+    ScrollingScope boxScrollingScopeOrZero() const { return boxScrollingScope().value_or(0); }
+    ScrollingScope contentsScrollingScopeOrZero() const { return contentsScrollingScope().value_or(0); }
 
     bool paintsWithTransform(OptionSet<PaintBehavior>) const;
     bool shouldPaintMask(OptionSet<PaintBehavior>, OptionSet<PaintLayerFlag>) const;
