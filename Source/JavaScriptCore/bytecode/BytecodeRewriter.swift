@@ -104,7 +104,7 @@ struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
 
     func instructionByte(at offset: Int, in context: inout Context) -> UInt8 { bytes[start + offset] }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+    mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context) {
         // isBranch(Op::opcodeID): the only branch a rewrite pass inserts is a switch, whose table the pass fills.
         if opcodeID == .switchImm {
             includeBranch = true

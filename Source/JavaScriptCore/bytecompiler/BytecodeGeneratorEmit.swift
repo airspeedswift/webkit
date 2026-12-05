@@ -304,7 +304,7 @@ extension BytecodeGenerator {
     mutating func emitMove(_ dst: RegisterID, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         scratch.value.staticPropertyAnalyzer.mov(dst, src, sink: &sink, context: &context)
         if canDoPeepholeOptimization && sink.lastOpcodeID == OpMov.opcodeID {
-            let op = OpMov.decode(at: sink.lastInstruction.offset, of: &sink, context: &context)
+            let op = OpMov.decode(at: sink.lastInstruction.offset, size: sink.lastInstruction.size, of: &sink, context: &context)
             if op.dst == dst.virtualRegister {
                 rewind(in: &context)
             }
@@ -524,7 +524,7 @@ extension BytecodeGenerator {
             return false
         }
 
-        let op = OpTypeof.decode(at: sink.lastInstruction.offset, of: &sink, context: &context)
+        let op = OpTypeof.decode(at: sink.lastInstruction.offset, size: sink.lastInstruction.size, of: &sink, context: &context)
         guard src1.virtualRegister == op.dst, scratch.value.registers.isTemporary(src1), src2.virtualRegister.isConstant(),
             context.constantStringKind(src2.virtualRegister) == .U
         else {
@@ -549,7 +549,7 @@ extension BytecodeGenerator {
             return false
         }
 
-        let op = OpTypeof.decode(at: sink.lastInstruction.offset, of: &sink, context: &context)
+        let op = OpTypeof.decode(at: sink.lastInstruction.offset, size: sink.lastInstruction.size, of: &sink, context: &context)
         guard src1.virtualRegister == op.dst, scratch.value.registers.isTemporary(src1), src2.virtualRegister.isConstant() else {
             return false
         }

@@ -63,7 +63,7 @@ struct BufferSink: BytecodeInstructionSink {
         bytes[offset]
     }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+    mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context) {
         lastOpcode = UInt32(opcodeID.rawValue)
     }
 
@@ -163,7 +163,7 @@ struct FakeEmitterGeneratorSink: BytecodeInstructionSink {
         context.instructionByte(UInt32(offset))
     }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+    mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context) {
         context.recordOpcodeID(UInt32(opcodeID.rawValue))
     }
 
@@ -201,7 +201,7 @@ struct FakeEmitterProdSink: BytecodeInstructionSink {
         context.instructionByte(UInt32(offset))
     }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+    mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context) {
         context.recordOpcodeID(UInt32(opcodeID.rawValue))
     }
 
@@ -254,7 +254,7 @@ struct FakeEmitterOwnedSink: BytecodeInstructionSink {
         buffer[offset]
     }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
+    mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context) {
         context.recordOpcodeID(UInt32(opcodeID.rawValue))
     }
 

@@ -971,36 +971,37 @@ extension BytecodeGenerator {
         dst: Int32, lhs: JSC.VirtualRegister, rhs: JSC.VirtualRegister
     ) {
         let offset = sink.lastInstruction.offset
+        let size = sink.lastInstruction.size
         switch binaryOp {
         case .less:
-            let op = OpLess.decode(at: offset, of: &sink, context: &context)
+            let op = OpLess.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .lesseq:
-            let op = OpLesseq.decode(at: offset, of: &sink, context: &context)
+            let op = OpLesseq.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .greater:
-            let op = OpGreater.decode(at: offset, of: &sink, context: &context)
+            let op = OpGreater.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .greatereq:
-            let op = OpGreatereq.decode(at: offset, of: &sink, context: &context)
+            let op = OpGreatereq.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .eq:
-            let op = OpEq.decode(at: offset, of: &sink, context: &context)
+            let op = OpEq.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .stricteq:
-            let op = OpStricteq.decode(at: offset, of: &sink, context: &context)
+            let op = OpStricteq.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .neq:
-            let op = OpNeq.decode(at: offset, of: &sink, context: &context)
+            let op = OpNeq.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .nstricteq:
-            let op = OpNstricteq.decode(at: offset, of: &sink, context: &context)
+            let op = OpNstricteq.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .below:
-            let op = OpBelow.decode(at: offset, of: &sink, context: &context)
+            let op = OpBelow.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         case .beloweq:
-            let op = OpBeloweq.decode(at: offset, of: &sink, context: &context)
+            let op = OpBeloweq.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.lhs, op.rhs)
         default: preconditionFailure("not a compare op")
         }
@@ -1011,18 +1012,19 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> (dst: Int32, operand: JSC.VirtualRegister) {
         let offset = sink.lastInstruction.offset
+        let size = sink.lastInstruction.size
         switch unaryOp {
         case .not:
-            let op = OpNot.decode(at: offset, of: &sink, context: &context)
+            let op = OpNot.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.operand)
         case .eqNull:
-            let op = OpEqNull.decode(at: offset, of: &sink, context: &context)
+            let op = OpEqNull.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.operand)
         case .neqNull:
-            let op = OpNeqNull.decode(at: offset, of: &sink, context: &context)
+            let op = OpNeqNull.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.operand)
         case .isUndefinedOrNull:
-            let op = OpIsUndefinedOrNull.decode(at: offset, of: &sink, context: &context)
+            let op = OpIsUndefinedOrNull.decode(at: offset, size: size, of: &sink, context: &context)
             return (op.dst.offset(), op.operand)
         default: preconditionFailure("not a test op")
         }

@@ -86,7 +86,7 @@ protocol BytecodeInstructionSink: ~Copyable {
     mutating func patchOperand(at offset: Int, bits: UInt32, size: OpcodeSize, in context: inout Context)
     func instructionByte(at offset: Int, in context: inout Context) -> UInt8
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context)
+    mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context)
     mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32
     mutating func setUsesCheckpoints(in context: inout Context)
 

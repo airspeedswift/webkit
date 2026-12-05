@@ -160,12 +160,12 @@ class Opcode
         lines << "        let position = sink.instructionPosition(in: &context)" unless label_targets.empty?
         lines += label_targets
         if checks.empty?
-            lines << "        sink.recordOpcode(opcodeID, in: &context)"
+            lines << "        sink.recordOpcode(opcodeID, size: size, in: &context)"
         else
             lines << "        guard #{checks.join(",\n            ")} else {"
             lines << "            return false"
             lines << "        }"
-            lines << "        sink.recordOpcode(opcodeID, in: &context)"
+            lines << "        sink.recordOpcode(opcodeID, size: size, in: &context)"
         end
         lines += forward_jumps
         lines << "        switch size {"
@@ -235,7 +235,12 @@ EOF
     }
 
     static func decode<Sink: BytecodeInstructionSink & ~Copyable>(at offset: Int, of sink: inout Sink, context: inout Sink.Context) -> Operands {
-        #{fields.empty? ? "_" : "let size"} = sink.instructionSize(at: offset, ofInstruction: opcodeID, in: &context)
+        decode(at: offset, size: sink.instructionSize(at: offset, ofInstruction: opcodeID, in: &context), of: &sink, context: &context)
+    }
+
+    // The operands of the instruction at `offset`, emitted in `size`: a sink that recorded the size reads no prefix.
+    static func decode<Sink: BytecodeInstructionSink & ~Copyable>(at offset: Int, size: OpcodeSize, of sink: inout Sink, context: inout Sink.Context) -> Operands {
+        assert(sink.instructionSize(at: offset, ofInstruction: opcodeID, in: &context) == size)
 #{decoded}
     }
 EOF

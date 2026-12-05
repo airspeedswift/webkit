@@ -85,6 +85,8 @@ struct GeneratorInstructionSink: ~Copyable {
     struct LastInstruction {
         var opcodeID = OpcodeID.debug
         var offset = 0
+        // The size it was emitted in, so the peephole optimizations read its operands with no read of its prefix.
+        var size = OpcodeSize.narrow
     }
 
     var labels = LabelPool()
@@ -286,8 +288,8 @@ extension GeneratorInstructionSink: BytecodeInstructionSink {
         return context.instructionByte(UInt32(offset))
     }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
-        lastInstruction = LastInstruction(opcodeID: opcodeID, offset: instructionPosition(in: &context))
+    mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context) {
+        lastInstruction = LastInstruction(opcodeID: opcodeID, offset: instructionPosition(in: &context), size: size)
     }
 
     mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32 {
@@ -350,8 +352,8 @@ extension OverwritingInstructionSink: BytecodeInstructionSink {
         base.instructionByte(at: offset, in: &context)
     }
 
-    mutating func recordOpcode(_ opcodeID: OpcodeID, in context: inout Context) {
-        base.lastInstruction = GeneratorInstructionSink.LastInstruction(opcodeID: opcodeID, offset: cursor)
+    mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context) {
+        base.lastInstruction = GeneratorInstructionSink.LastInstruction(opcodeID: opcodeID, offset: cursor, size: size)
     }
 
     mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32 {
