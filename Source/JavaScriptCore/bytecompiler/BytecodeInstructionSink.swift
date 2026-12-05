@@ -82,8 +82,15 @@ protocol BytecodeInstructionSink: ~Copyable {
 
     mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context)
     mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context)
-    // Writes the low `size` bytes of `bits`, little-endian, at `offset`: one operand, as patchInstruction writes it.
-    mutating func patchOperand(at offset: Int, bits: UInt32, size: OpcodeSize, in context: inout Context)
+    // Writes the low `size` bytes of `bits`, little-endian, at `offset`: one operand of the instruction starting at
+    // `instructionOffset`, as patchInstruction writes it.
+    mutating func patchOperand(
+        at offset: Int,
+        ofInstructionAt instructionOffset: Int,
+        bits: UInt32,
+        size: OpcodeSize,
+        in context: inout Context
+    )
     func instructionByte(at offset: Int, in context: inout Context) -> UInt8
 
     mutating func recordOpcode(_ opcodeID: OpcodeID, size: OpcodeSize, in context: inout Context)
@@ -136,13 +143,20 @@ extension BytecodeInstructionSink where Self: ~Copyable {
         let operand = value.fits(in: size) ? value : fallback()
         patchOperand(
             at: offset + size.firstOperandOffset + index * size.rawValue,
+            ofInstructionAt: offset,
             bits: operand.encoded(for: size),
             size: size,
             in: &context
         )
     }
 
-    mutating func patchOperand(at offset: Int, bits: UInt32, size: OpcodeSize, in context: inout Context) {
+    mutating func patchOperand(
+        at offset: Int,
+        ofInstructionAt instructionOffset: Int,
+        bits: UInt32,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
         var bytes = InlineArray<4, UInt8>(repeating: 0)
         for byte in 0..<size.rawValue {
             bytes[byte] = UInt8(truncatingIfNeeded: bits >> (byte * 8))
