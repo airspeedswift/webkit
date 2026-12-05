@@ -208,10 +208,14 @@ extension GeneratorMap where Value == Void {
         position(of: key) != nil
     }
 
-    mutating func insert(_ key: Key) {
-        if position(of: key) == nil {
-            append(key, ())
+    // Whether the key was absent, as HashSet::add's isNewEntry: a key already present stays where it is.
+    @discardableResult
+    mutating func insert(_ key: Key) -> Bool {
+        guard position(of: key) == nil else {
+            return false
         }
+        append(key, ())
+        return true
     }
 }
 

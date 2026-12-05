@@ -1254,7 +1254,7 @@ extension BytecodeGenerator {
     // A private name environment is a map: the order its names are added in does not reach the output.
     mutating func getAvailablePrivateAccessNames(in context: inout GeneratorContext) -> JSC.JSGenPrivateNames? {
         let result = context.createPrivateNames(JSC.JSGenPrivateNames())
-        var excludedNames = Set<IdentifierKey>()
+        var excludedNames = GeneratorMap<IdentifierKey, Void>()
         var size = 0
         var stackIndex = scratch.value.privateNamesStack.count
         var identifiers = scratch.value.identifierLists.take()
@@ -1269,7 +1269,7 @@ extension BytecodeGenerator {
             }
             for position in identifiers.indices {
                 let identifier = identifiers[position]
-                guard excludedNames.insert(key(of: identifier, in: &context)).inserted else {
+                guard excludedNames.insert(key(of: identifier, in: &context)) else {
                     continue
                 }
                 guard let entry = Optional(fromCxx: context.privateNamesFind(names, identifier)) else {

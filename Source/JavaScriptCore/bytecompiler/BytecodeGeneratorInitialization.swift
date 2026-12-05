@@ -962,11 +962,7 @@ extension BytecodeGenerator {
         // Read once: instantiateLexicalVariables holds the context while it asks. VariableEnvironment::captures answers
         // true for every name once everything is captured (debug hooks or eval), the lexical names included.
         let everythingCaptured = context.environmentIsEverythingCaptured(scopeNode.varDeclarations.index)
-        var capturedVariables = Set<IdentifierKey>()
-        for index in snapshotEnvironment(scopeNode.varDeclarations, in: &context)
-        where context.snapshotEnvironmentEntryBits(index).contains(.isCaptured) {
-            capturedVariables.insert(key(of: context.snapshotName(index), in: &context))
-        }
+        let varDeclarations = scopeNode.varDeclarations.index
         let lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> JSC.VarKind = {
             identifier,
             bits,
@@ -988,7 +984,8 @@ extension BytecodeGenerator {
             if everythingCaptured {
                 return .Scope
             }
-            return capturedVariables.contains(IdentifierKey(rawValue: UInt(context.identifierKey(identifier)))) ? .Scope : .Stack
+            // ScopeNode::captures, as the C++ asks it: whether the var declarations capture the name.
+            return context.environmentCaptures(varDeclarations, identifier) ? .Scope : .Stack
         }
 
         if scopeNode.usesAwait {
@@ -1179,7 +1176,9 @@ extension BytecodeGenerator {
         if shouldCreateArgumentsVariableInParameterScope {
             allParameterNames.append(name(.Arguments, in: &context))
         }
-        var parameterSet = Set<IdentifierKey>()
+        // The C++ HashSet of the names' impls: a name bound twice is in it once.
+        var parameterSet = GeneratorMap<IdentifierKey, Void>()
+        parameterSet.reserveCapacity(allParameterNames.count)
         for position in allParameterNames.indices {
             let ident = allParameterNames[position]
             parameterSet.insert(key(of: ident, in: &context))

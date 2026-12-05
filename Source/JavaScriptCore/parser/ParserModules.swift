@@ -171,7 +171,8 @@ extension Parser {
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade
     ) -> B.ImportAttributesList {
-        var keys = Set<UInt>()
+        // The C++ HashSet of the keys' impls.
+        var keys = GeneratorMap<IdentifierKey, Void>()
         let attributesList = context.createImportAttributesList(&facade)
         if !consumeOrFail(.openBrace, "Expected opening '{' at the start of import attribute", &facade) {
             return .null
@@ -181,7 +182,7 @@ extension Parser {
                 return fail("Expected an attribute key")
             }
             let key = token.data.ident
-            if !keys.insert(UInt(facade.identifierKey(key))).inserted {
+            if !keys.insert(IdentifierKey(rawValue: UInt(facade.identifierKey(key)))) {
                 return fail(ErrorMessage(.text("A duplicate key for import attributes '"), .identifier(key), .text("'")))
             }
             next([], &facade)

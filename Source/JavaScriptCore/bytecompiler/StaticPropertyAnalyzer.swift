@@ -77,6 +77,12 @@
 // is understood to be lossy, and it's OK if it turns out to be wrong sometimes.
 struct StaticPropertyAnalyzer: ~Copyable {
     // Reference count indicates number of live registers that alias this object.
+    private struct PropertyPut: GeneratorMapKey {
+        let rawValue: UInt64
+
+        var hashBits: UInt64 { rawValue }
+    }
+
     private struct Analysis {
         let instructionOffset: Int
         // How many distinct properties were put on the object (`propertiesPut` holds which), the C++ set's size.
@@ -91,7 +97,7 @@ struct StaticPropertyAnalyzer: ~Copyable {
     private var mappedCount = 0
     // Every analysis's properties, as the analysis in the high half and the property index in the low: one set for
     // the generator, kept with its storage, where a set per analysis allocated for each object given a property.
-    private var propertiesPut = Set<UInt64>()
+    private var propertiesPut = GeneratorMap<PropertyPut, Void>()
     // Whether `propertiesPut` was added to since the last `removeAll`, which then reads the set only if so.
     private var hasPutProperties = false
 
@@ -101,16 +107,16 @@ struct StaticPropertyAnalyzer: ~Copyable {
         analysisForRegister.removeAll()
         mappedCount = 0
         guard hasPutProperties else {
-            assert(propertiesPut.isEmpty)
+            assert(propertiesPut.count == 0)
             return
         }
-        propertiesPut.removeAll(keepingCapacity: true)
+        propertiesPut.removeAll()
         hasPutProperties = false
     }
 
     var retainedBytes: Int {
         analyses.capacity &* MemoryLayout<Analysis>.stride &+ analysisForRegister.capacity &* MemoryLayout<Int32>.stride
-            &+ propertiesPut.capacity &* MemoryLayout<UInt64>.stride
+            &+ propertiesPut.retainedBytes
     }
 
     // Locals (negative offsets) and arguments interleaved, so both stay dense. Constants have no analysis: their
@@ -184,7 +190,7 @@ struct StaticPropertyAnalyzer: ~Copyable {
             return
         }
         hasPutProperties = true
-        if propertiesPut.insert(UInt64(UInt32(analysis)) << 32 | UInt64(propertyIndex)).inserted {
+        if propertiesPut.insert(PropertyPut(rawValue: UInt64(UInt32(analysis)) << 32 | UInt64(propertyIndex))) {
             analyses[analysis].propertyCount += 1
         }
     }
