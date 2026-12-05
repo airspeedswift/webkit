@@ -24,7 +24,8 @@
 
 import WebKit_Internal
 
-private struct FileSystemStorageHandleState {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct FileSystemStorageHandleState {
     final class WritableFile {
         var handle: WTF.FileSystemImpl.FileHandle
         let temporaryPath: [UInt16]

@@ -52,7 +52,9 @@ extension SwiftDispatch.TestWithMainThreadSwiftState {
         return true
     }
 
-    private final class SendToReceiverInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SendToReceiverInvocation {
         private let target: WebKit.TestWithMainThreadSwiftState
         private let connection: IPC.Connection
         private let value: UInt32
@@ -126,7 +128,9 @@ final class TestWithMainThreadSwiftStateStateDispatch: Sendable {
         return true
     }
 
-    private final class SendStringInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SendStringInvocation {
         private let target: TestWithMainThreadSwiftStateState
         private let connection: IPC.Connection
         private let url: String?
@@ -183,7 +187,9 @@ final class TestWithMainThreadSwiftStateStateDispatch: Sendable {
         return true
     }
 
-    private final class SendStringSyncInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SendStringSyncInvocation {
         private let target: TestWithMainThreadSwiftStateState
         private let connection: IPC.Connection
         private let url: String?
@@ -247,7 +253,9 @@ final class TestWithMainThreadSwiftStateStateDispatch: Sendable {
         return true
     }
 
-    private final class SendStringAsyncInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SendStringAsyncInvocation {
         private let target: TestWithMainThreadSwiftStateState
         private let connection: IPC.Connection
         private let url: String?

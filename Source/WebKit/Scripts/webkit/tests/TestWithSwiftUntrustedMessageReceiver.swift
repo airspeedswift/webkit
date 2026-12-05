@@ -72,7 +72,9 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class UntrustedOriginInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class UntrustedOriginInvocation {
         private let target: TestWithSwiftUntrustedTarget
         private let connection: IPC.Connection
         private let origin: WebCore.UntrustedSecurityOriginData
@@ -135,7 +137,9 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class UntrustedOptionalOriginInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class UntrustedOptionalOriginInvocation {
         private let target: TestWithSwiftUntrustedTarget
         private let connection: IPC.Connection
         private let frameID: WebCore.FrameIdentifier
@@ -198,7 +202,9 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class UntrustedOriginWithoutReplyInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class UntrustedOriginWithoutReplyInvocation {
         private let target: TestWithSwiftUntrustedTarget
         private let connection: IPC.Connection
         private let origin: WebCore.UntrustedSecurityOriginData
@@ -250,7 +256,9 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class UntrustedOriginWithRepliesInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class UntrustedOriginWithRepliesInvocation {
         private let target: TestWithSwiftUntrustedTarget
         private let connection: IPC.Connection
         private let origin: WebCore.UntrustedSecurityOriginData
@@ -311,7 +319,9 @@ final class TestWithSwiftUntrustedWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class UntrustedOriginWithUnnamedReplyInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class UntrustedOriginWithUnnamedReplyInvocation {
         private let target: TestWithSwiftUntrustedTarget
         private let connection: IPC.Connection
         private let origin: WebCore.UntrustedSecurityOriginData

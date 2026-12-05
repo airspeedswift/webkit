@@ -72,6 +72,9 @@ attributes_to_generate_validators = {
     "messageAllowedWhenWaitingForUnboundedSyncReply": [ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE],
 }
 
+
+FIX_PRIVATE_INVOCATION = 'FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").'
+
 def receiver_enumerator_order_key(receiver_name):
     if receiver_name == 'IPC':
         return 1
@@ -3929,7 +3932,9 @@ def generate_swift_message_handler(receiver):
         result.append('    }\n')
 
         result.append('\n')
-        result.append('    private final class %s {\n' % invocation_class)
+        result.append('    // %s\n' % FIX_PRIVATE_INVOCATION)
+        result.append('    @_expose(!Cxx)\n')
+        result.append('    final class %s {\n' % invocation_class)
         for parameter in stored:
             result.append('        private let %s\n' % parameter)
         result.append('\n')

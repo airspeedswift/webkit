@@ -74,7 +74,9 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class CxxTypedMessageInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class CxxTypedMessageInvocation {
         private let target: TestWithSwiftTypesOptIn
         private let connection: IPC.Connection
         private let param: UInt32
@@ -145,7 +147,9 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class SwiftTypedMessageInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SwiftTypedMessageInvocation {
         private let target: TestWithSwiftTypesOptIn
         private let connection: IPC.Connection
         private let url: String?
@@ -212,7 +216,9 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class SwiftTypedMessageWithoutReplyInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SwiftTypedMessageWithoutReplyInvocation {
         private let target: TestWithSwiftTypesOptIn
         private let connection: IPC.Connection
         private let value: UInt64?
@@ -271,7 +277,9 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class SwiftTypedSynchronousMessageInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SwiftTypedSynchronousMessageInvocation {
         private let target: TestWithSwiftTypesOptIn
         private let connection: IPC.Connection
         private let payload: IPCTypes.TestSwiftStruct
@@ -329,7 +337,9 @@ final class TestWithSwiftTypesOptInWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class CxxTypedSynchronousMessageInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class CxxTypedSynchronousMessageInvocation {
         private let target: TestWithSwiftTypesOptIn
         private let connection: IPC.Connection
         private let param: UInt32

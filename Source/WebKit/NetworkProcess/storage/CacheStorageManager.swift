@@ -28,7 +28,8 @@ import WebKit_Internal
 private let cacheStorageUpdateNumber = Atomic<UInt64>(0)
 
 // DOMCacheIdentifier is not Hashable in Swift.
-private struct CacheKey: Hashable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CacheKey: Hashable {
     let object: UInt64
     let process: UInt64
 
@@ -38,7 +39,8 @@ private struct CacheKey: Hashable {
     }
 }
 
-private struct CacheStorageManagerState {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CacheStorageManagerState {
     enum Size {
         case unknown
         case computing(total: UInt64, remaining: Set<CacheKey>)
@@ -216,7 +218,8 @@ extension WebKit.CacheStorageCache {
     }
 }
 
-private final class CacheStorageOpensAggregator {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class CacheStorageOpensAggregator {
     private let completion: () -> Void
 
     init(_ completion: @escaping () -> Void) {

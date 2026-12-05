@@ -103,7 +103,8 @@ private func canRevalidate(_ info: NetworkCacheSubresourceInfo, _ entry: Network
 }
 
 /// An entry that runs `expirationHandler` once its lifetime ends, unless it is destroyed first.
-private class ExpiringEntry {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+class ExpiringEntry {
     private static let lifetime = 10.0
 
     private let lifetimeTimer = WebKit.NetworkCache.OneShotTimer.create().get()
@@ -120,7 +121,8 @@ private class ExpiringEntry {
     }
 }
 
-private final class PreloadedEntry: ExpiringEntry {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class PreloadedEntry: ExpiringEntry {
     private var entry: NetworkCacheEntry?
     let revalidationRequest: WebCore.ResourceRequest?
 
@@ -155,13 +157,15 @@ private final class PreloadedEntry: ExpiringEntry {
 }
 
 /// What the speculative loads started for one main resource load share.
-private struct SpeculativeLoadContext {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct SpeculativeLoadContext {
     let isAppInitiated: Bool
     let frameID: WebKit.NetworkCache.GlobalFrameID
     let loadOptions: NetworkCacheLoadOptions
 }
 
-private enum PendingPreload {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum PendingPreload {
     case lookingInStorage
     case revalidating(NetworkCacheSpeculativeLoad)
 

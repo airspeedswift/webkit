@@ -73,7 +73,8 @@ private let groupedCopies: [(table: Fragment, sql: StaticString)] = [
     ),
 ]
 
-private struct Fragment: ExpressibleByStringLiteral {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct Fragment: ExpressibleByStringLiteral {
     let literal: StaticString
     private let codeUnits: [UInt8]
 

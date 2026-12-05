@@ -806,7 +806,8 @@ actor StatisticsActor {
 
     nonisolated let inbox = StatisticsInbox.shared
 
-    private struct Session {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct Session {
         let store: WebKit.ResourceLoadStatisticsStore
         let mainSide: StatisticsMainSide
         let generation: UInt64
@@ -848,7 +849,8 @@ actor StatisticsActor {
 
     /// A round trip's store side: run by its second part, with the store when the generation still matches, and with
     /// `nil` when it does not.
-    private struct RoundTrip {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct RoundTrip {
         let sessionID: UInt64
         let generation: UInt64
         let continuation: (WebKit.ResourceLoadStatisticsStore?, Outcome) -> Void
@@ -1167,7 +1169,8 @@ final class StatisticsMainPosts: Sendable {
 
     private init() {}
 
-    private struct State: ~Copyable {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct State: ~Copyable {
         var lastIdentifier: UInt64 = 0
         var posts: [UInt64: @MainActor @Sendable () -> Void] = [:]
     }

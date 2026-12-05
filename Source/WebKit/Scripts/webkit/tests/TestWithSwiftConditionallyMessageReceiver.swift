@@ -74,7 +74,9 @@ final class TestWithSwiftConditionallyWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class TestAsyncMessageInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class TestAsyncMessageInvocation {
         private let target: TestWithSwiftConditionally
         private let connection: IPC.Connection
         private let param: UInt32
@@ -135,7 +137,9 @@ final class TestWithSwiftConditionallyWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class TestSyncMessageInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class TestSyncMessageInvocation {
         private let target: TestWithSwiftConditionally
         private let connection: IPC.Connection
         private let param: UInt32

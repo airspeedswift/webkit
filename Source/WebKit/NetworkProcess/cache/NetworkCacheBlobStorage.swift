@@ -176,7 +176,8 @@ final class NetworkCacheBlobStorage: Sendable {
 // The memory cache is Cocoa's only; its entries are ~Copyable over dispatch_data_t, so the other platforms get an empty stand-in.
 #if canImport(Darwin)
 /// Main resource blobs kept in memory, up to a number of files; a random one is dropped past the limit.
-private struct NetworkCacheBlobMemoryCache: ~Copyable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct NetworkCacheBlobMemoryCache: ~Copyable, Sendable {
     // The stored blob's dispatch data and whether it maps a file, which `Data::copyData` keeps.
     private struct Entry {
         let dispatchData: dispatch_data_t?
@@ -223,7 +224,8 @@ private struct NetworkCacheBlobMemoryCache: ~Copyable, Sendable {
     }
 }
 #else
-private struct NetworkCacheBlobMemoryCache: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct NetworkCacheBlobMemoryCache: Sendable {
     init(fileLimit: Int) {
     }
 

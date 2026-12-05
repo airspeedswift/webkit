@@ -33,7 +33,8 @@ typealias FileSystemStorageHandleCreated = (
 )
 typealias FileSystemStorageResult<Success> = Result<Success, IPCUnexpected<IPCTypes.FileSystemStorageError>>
 
-private struct FileSystemStorageManagerState {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct FileSystemStorageManagerState {
     enum Lock {
         case exclusive
         case shared(count: Int)

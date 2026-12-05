@@ -278,7 +278,8 @@ extension CxxVoidCompletionHandler where Self: ~Copyable {
     }
 }
 
-private class SwiftClosureBoxBase {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+class SwiftClosureBoxBase {
     private let isolation: (any Actor)?
 
     init(isolation: (any Actor)?) {
@@ -302,7 +303,8 @@ private class SwiftClosureBoxBase {
     }
 }
 
-private final class SwiftVoidClosureBox: SwiftClosureBoxBase {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class SwiftVoidClosureBox: SwiftClosureBoxBase {
     private let body: () -> Void
 
     init(isolation: (any Actor)?, _ body: @escaping () -> Void) {
@@ -319,7 +321,8 @@ private final class SwiftVoidClosureBox: SwiftClosureBoxBase {
 }
 
 /// Copies the argument out of the pointer C++ supplied, leaving C++ to destroy its own object.
-private final class SwiftCopyingClosureBox<Argument>: SwiftClosureBoxBase {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class SwiftCopyingClosureBox<Argument>: SwiftClosureBoxBase {
     private let body: (Argument) -> Void
 
     init(isolation: (any Actor)?, _ body: @escaping (Argument) -> Void) {
@@ -356,7 +359,8 @@ private final class SwiftCopyingClosureBox<Argument>: SwiftClosureBoxBase {
 }
 
 /// Takes the argument out of the pointer C++ supplied.
-private final class SwiftTakingClosureBox<Argument: ~Copyable>: SwiftClosureBoxBase {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class SwiftTakingClosureBox<Argument: ~Copyable>: SwiftClosureBoxBase {
     private let body: (consuming Argument) -> Void
 
     init(isolation: (any Actor)?, _ body: @escaping (consuming Argument) -> Void) {

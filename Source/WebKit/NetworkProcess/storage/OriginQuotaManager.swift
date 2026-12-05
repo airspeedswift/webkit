@@ -24,7 +24,8 @@
 
 import WebKit_Internal
 
-private struct OriginQuotaManagerState {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct OriginQuotaManagerState {
     struct Request {
         let spaceRequested: UInt64
         let callbackBox: WebKit.OriginQuotaManager.RequestCallbackBox

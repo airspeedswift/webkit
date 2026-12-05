@@ -38,7 +38,8 @@ final class NetworkCacheTraverseOperation: @unchecked Sendable {
     ///
     /// Only the thread that holds the lock finds its own ID in owner, so a nested withLock on that thread runs its
     /// body directly.
-    private struct RecursiveLock: ~Copyable, Sendable {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct RecursiveLock: ~Copyable, Sendable {
         private let mutex = Mutex<Void>(())
         private let owner = Atomic<UInt32>(0)
 

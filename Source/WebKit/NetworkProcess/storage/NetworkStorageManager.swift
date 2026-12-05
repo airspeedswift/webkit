@@ -65,7 +65,9 @@ private func takeOrigin(_ argument: CxxDecodedArguments.NetworkStorageManager.Fi
 }
 
 // A reply that a completion handler sends later, taken out of it once.
-private final class NetworkStoragePendingReply<Reply: ~Copyable> {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external"),
+// and name it PendingReply again (LibWebRTCCodecsProxy.swift has a private one).
+final class NetworkStoragePendingReply<Reply: ~Copyable> {
     private var reply: Reply?
 
     init(_ reply: consuming Reply) {

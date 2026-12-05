@@ -82,7 +82,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class MessageWithoutReplyInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithoutReplyInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let value: UInt32
@@ -140,7 +142,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class MessageWithoutParametersInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithoutParametersInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
 
@@ -198,7 +202,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class MessageWithReplyInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithReplyInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let payload: IPCTypes.TestSwiftStruct
@@ -270,7 +276,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class MessageWithMultipleRepliesInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithMultipleRepliesInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let names: [String?]
@@ -341,7 +349,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class MessageWithEmptyReplyInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithEmptyReplyInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let frameID: IPCTypes.FrameIdentifier
@@ -411,7 +421,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class MessageWithRefsInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithRefsInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let object: IPCTypes.TestSwiftRefCountedClass
@@ -487,7 +499,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class SynchronousMessageInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SynchronousMessageInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let kind: IPCTypes.TestSwiftEnum
@@ -549,7 +563,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class SynchronousMessageWithoutParametersInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SynchronousMessageWithoutParametersInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let replyEncoder: IPC.SwiftReplyEncoder
@@ -606,7 +622,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         }
     }
 
-    private final class MessageWithCxxTypesInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithCxxTypesInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let frameState: WebKit.RefFrameState
@@ -805,7 +823,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class MessageWithBuffersAndPairsInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithBuffersAndPairsInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let buffer: WebCore.SharedBuffer?
@@ -877,7 +897,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class MessageWithTimesAndExpectedInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class MessageWithTimesAndExpectedInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let time: IPCTypes.MediaTime
@@ -949,7 +971,9 @@ final class TestWithSwiftTypesWeakRef: @unchecked Sendable {
         return true
     }
 
-    private final class ConditionalMessageInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class ConditionalMessageInvocation {
         private let target: TestWithSwiftTypes
         private let connection: IPC.Connection
         private let name: String?

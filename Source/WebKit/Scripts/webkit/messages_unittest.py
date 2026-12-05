@@ -184,7 +184,7 @@ class SwiftReceiverTest(unittest.TestCase):
 """)
         swift = messages.generate_swift_message_handler(receiver)
         self.assertRegex(swift, r'\n    #if WTF_PLATFORM_COCOA && ENABLE_FEATURE\n    @used\n    func dispatchConditionalMessage\(')
-        self.assertRegex(swift, r'private final class ConditionalMessageInvocation \{(.|\n)*\n    \}\n    #endif\n\}\n')
+        self.assertRegex(swift, r'final class ConditionalMessageInvocation \{(.|\n)*\n    \}\n    #endif\n\}\n')
         self.assertNotRegex(swift, r'#if[^\n]*\n    @used\n    func dispatchMessage\(')
 
     def test_only_cxx_decoded_arguments_have_no_do_block(self):
@@ -362,7 +362,7 @@ messages -> TestReceiver WorkQueue {
         self.assertNotIn('await', sync_dispatch)
         self.assertNotIn('Task', sync_dispatch)
         self.assertNotIn('SyncMessageInvocation', swift)
-        self.assertIn('private final class AsyncMessageInvocation', swift)
+        self.assertIn('final class AsyncMessageInvocation', swift)
 
         with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Message has 'SwiftSyncHandler', which is for messages a Swift receiver handles"):
             parse_swift_receiver(['ExceptionForEnabledBy'], '    Message(uint32_t value) SwiftSyncHandler')

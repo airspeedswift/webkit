@@ -52,7 +52,8 @@ struct NetworkCacheCompressionDictionaryIndex {
     }
 
     /// What changed while the startup scan ran, so records it delivers late can be skipped.
-    private struct Population {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct Population {
         // One time per key, the last one set.
         var removedKeys: [NetworkCacheHashableKey: Double] = [:]
         var clearedSince = Double.infinity

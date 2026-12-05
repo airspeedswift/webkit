@@ -56,7 +56,9 @@ extension SwiftDispatch.TestWithSwiftImplementationAndSuperclass {
         return true
     }
 
-    private final class SendStringInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SendStringInvocation {
         private let target: WebKit.TestWithSwiftImplementationAndSuperclass
         private let connection: IPC.Connection
         private let url: String?
@@ -115,7 +117,9 @@ extension SwiftDispatch.TestWithSwiftImplementationAndSuperclass {
         return true
     }
 
-    private final class SendStringAsyncInvocation {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    final class SendStringAsyncInvocation {
         private let target: WebKit.TestWithSwiftImplementationAndSuperclass
         private let connection: IPC.Connection
         private let url: String?

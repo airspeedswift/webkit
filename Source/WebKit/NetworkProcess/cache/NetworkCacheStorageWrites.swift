@@ -48,7 +48,8 @@ final class NetworkCacheWriteOperation {
 /// A record on its way to an IO queue to be written: the key's Swift copy and the record's bytes.
 ///
 /// The IO queue rebuilds the record from it.
-private struct NetworkCacheWritePayload: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct NetworkCacheWritePayload: Sendable {
     let key: NetworkCacheIsolatedKey
     let timeStamp: Double
     let header: [UInt8]

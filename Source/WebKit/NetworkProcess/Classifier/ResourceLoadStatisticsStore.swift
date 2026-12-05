@@ -727,7 +727,8 @@ extension WebKit.ResourceLoadStatisticsStore {
 }
 
 // The reason ensureResourceStatisticsForRegistrableDomain logs: Swift callers pass a literal, so they build no String.
-private enum EnsureResourceStatisticsReason {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum EnsureResourceStatisticsReason {
     case literal(StaticString)
     case string(WTF.String)
 
@@ -1290,7 +1291,8 @@ extension WebKit.ResourceLoadStatisticsStore {
     }
 
     /// A statistic as the merge reads it, its relationship sets as Vectors in the C++ sets' order.
-    private struct MergedStatistic {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct MergedStatistic {
         var domain: WebCore.RegistrableDomain
         var lastSeen: Double
         var hadUserInteraction: Bool
@@ -1540,7 +1542,8 @@ private func integerList(_ values: some Sequence<UInt32>) -> Swift.String {
     return list
 }
 
-private struct NotVeryPrevalentResources {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct NotVeryPrevalentResources {
     let registrableDomain: WebCore.RegistrableDomain
     let prevalence: WebKit.ResourceLoadPrevalence
     var subresourceUnderTopFrameDomainsCount: UInt32 = 0
@@ -2733,7 +2736,8 @@ private func hasHadRecentUserInteraction(_ interactionTimeSeconds: Double, _ now
 
 // The dump's related-domain tables, in the order the dump prints them, with the query each reads (none for
 // TopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement, which prints nothing).
-private enum SubStatisticTable: Int, CaseIterable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum SubStatisticTable: Int, CaseIterable {
     case storageAccessUnderTopFrameDomains
     case topFrameUniqueRedirectsTo
     case topFrameUniqueRedirectsToSinceSameSiteStrictEnforcement
@@ -2787,7 +2791,8 @@ private enum SubStatisticTable: Int, CaseIterable {
 }
 
 // The dump's fixed text as WTF::Strings, made once per dump.
-private struct DumpPieces {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct DumpPieces {
     let header = WTF.String("Resource load statistics:\n\n")
     let registrableDomain = WTF.String("Registrable domain: ")
     let newline = WTF.String("\n")
@@ -3517,7 +3522,8 @@ extension WebKit.StatisticsStringCompletionHandler {
 // MARK: Main posts and round trips, on the statistics actor
 
 /// A completion run once every holder has let go of it: `CallbackAggregator`, on the statistics actor.
-private final class StatisticsCallbackAggregator {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class StatisticsCallbackAggregator {
     private let completion: () -> Void
 
     init(_ completion: @escaping () -> Void) {

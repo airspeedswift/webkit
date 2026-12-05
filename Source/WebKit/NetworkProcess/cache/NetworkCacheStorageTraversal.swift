@@ -65,7 +65,8 @@ private final class TraversalSlots: @unchecked Sendable {
 private typealias TraversalSlots = DispatchSemaphore
 #endif
 
-private struct PartitionEntry {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PartitionEntry {
     let recordPath: WTF.String
     let lastAccessTime: WTF.WallTime
 }
@@ -152,7 +153,8 @@ extension NetworkCacheStorageIO {
 
     /// What a traversal reports of a record beside its header: its worth and body share count, or the last access time
     /// of its partition's most recently accessed record.
-    fileprivate enum TraverseRecordDetail: Sendable {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum TraverseRecordDetail: Sendable {
         case sizing(worth: Double, bodyShareCount: UInt32)
         case lastAccess(seconds: Double)
     }

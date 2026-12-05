@@ -148,7 +148,8 @@ struct NullLogger {
 
 /// Stands in for `os.Logger` where os_log is not available, e.g. journald or Android.
 struct PortableLogger {
-    fileprivate enum Destination {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum Destination {
         case disabled
         case log
         #if !RELEASE_LOG_DISABLED

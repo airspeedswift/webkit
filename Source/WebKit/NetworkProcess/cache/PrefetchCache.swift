@@ -29,7 +29,8 @@ import wtf
 /// A prefetched response with its body, or a redirect response with its redirect request.
 @_expose(Cxx)
 final class PrefetchCacheEntry {
-    private enum Kind {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum Kind {
         case response(privateRelayed: WebKit.PrivateRelayed, buffer: WebKit.NetworkCache.FragmentedBufferPtr)
         case redirect(WebCore.ResourceRequest)
     }

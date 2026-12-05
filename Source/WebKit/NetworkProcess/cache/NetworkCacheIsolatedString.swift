@@ -27,7 +27,8 @@ import wtf
 /// A string's code units, owned by Swift, so a path or a key can move to another thread. `string` makes a new
 /// `WTF::String` each time, as `isolatedCopy()` does; the null string stays null.
 struct NetworkCacheIsolatedString: Sendable, Hashable {
-    private enum Storage: Sendable, Hashable {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum Storage: Sendable, Hashable {
         case null
         case latin1([UInt8])
         case utf16([UInt16])

@@ -47,7 +47,8 @@ private let readFromCacheFailureSuffix = "{public}s"
 private let readFromCacheFailureSuffix = "s"
 #endif
 
-private enum Statement: UInt32, SQLiteStatementKey {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum Statement: UInt32, SQLiteStatementKey {
     case countItems
     case deleteItem
     case deleteAllItems
@@ -73,7 +74,8 @@ private enum Statement: UInt32, SQLiteStatementKey {
     }
 }
 
-private enum ItemLookup {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum ItemLookup {
     case found(WTF.String)
     case failed(WebKit.StorageError)
 }

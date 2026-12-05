@@ -29,7 +29,8 @@ import WebKit_Internal
 
 // MARK: State
 
-private struct CacheStorageCacheState {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CacheStorageCacheState {
     struct VaryHeader {
         var name: [UInt16]
         var value: [UInt16]?
@@ -71,7 +72,8 @@ private func computeKeyURL(_ url: WTF.URL) -> [UInt16] {
 // MARK: Matching
 
 // DOMCacheEngine's queryCacheMatch, for the records of one key URL.
-private struct CacheStorageRecordMatcher {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CacheStorageRecordMatcher {
     let requestURL: WTF.URL
     let ignoreSearch: Bool
     let ignoreMethod: Bool
@@ -369,7 +371,8 @@ extension WebKit.CacheStorageCache {
 
 typealias CacheStorageRecordIdentifiersResult = CacheStorageResult<[UInt64]>
 
-private final class CacheStoragePutRecords {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class CacheStoragePutRecords {
     var records: WebKit.CacheStorageRecordVector
     let completion: (CacheStorageRecordIdentifiersResult) -> Void
 

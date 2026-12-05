@@ -30,7 +30,8 @@ final class NetworkCachePendingFrameLoad {
     private static let loadHysteresisSeconds = 5.0
 
     // The frame's stored subresources entry: not retrieved yet, retrieved and absent, or retrieved.
-    private enum ExistingEntry {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum ExistingEntry {
         case pending
         case absent
         case loaded(NetworkCacheSubresourcesEntry)

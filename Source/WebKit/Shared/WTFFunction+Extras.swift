@@ -208,8 +208,9 @@ private func releaseSwiftSendableClosureBox(_ context: UnsafeMutableRawPointer) 
     unsafe Unmanaged<SwiftSendableClosureBox>.fromOpaque(context).release()
 }
 
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
 @safe
-private final class SwiftSendableClosureBox: Sendable {
+final class SwiftSendableClosureBox: Sendable {
     @safe
     let body: @Sendable (UnsafeMutableRawPointer?) -> Void
 

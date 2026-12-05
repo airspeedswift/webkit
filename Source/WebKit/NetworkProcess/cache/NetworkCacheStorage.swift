@@ -44,7 +44,9 @@ typealias NetworkCacheStorageTraverseHandler = (consuming WebKit.NetworkCache.St
 @_expose(Cxx)
 final class NetworkCacheStorage {
     /// A synchronization or a shrink in progress, never both.
-    private enum Activity {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    @_expose(!Cxx)
+    enum Activity {
         case idle
         // The hashes added to the filters while the synchronization runs, added to its new filters when it ends.
         case synchronizing(AddedHashes)
