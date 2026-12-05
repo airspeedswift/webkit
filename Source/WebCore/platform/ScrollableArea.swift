@@ -315,9 +315,10 @@ private func correctedSnapOffset(
     if c.hasScrollbar(orientation) && c.scrollbarPressedPart(orientation) != WebCore.NoPart {
         return nil
     }
-    guard let index = c.activeScrollSnapIndex(axis).value else {
+    guard c.hasActiveScrollSnapIndex(axis) else {
         return nil
     }
+    let index = c.activeScrollSnapIndexValue(axis)
     let axisOffset = WebCore.LayoutUnit(currentOffset).rawValue()
     let visibleSize = c.visibleSize()
     let length = WebCore.LayoutUnit(axis == .Horizontal ? visibleSize.width() : visibleSize.height()).rawValue()

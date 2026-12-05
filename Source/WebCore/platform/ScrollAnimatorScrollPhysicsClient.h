@@ -147,6 +147,14 @@ public:
     bool hasScrollAnimator() { return !!area().existingScrollAnimator(); }
     ScrollbarPart scrollbarPressedPart(ScrollbarOrientation orientation) { return existingScrollbar(orientation).pressedPart(); }
     OptionalSnapPointIndex activeScrollSnapIndex(ScrollEventAxis axis) { return axis == ScrollEventAxis::Horizontal ? area().currentHorizontalSnapPointIndex() : area().currentVerticalSnapPointIndex(); }
+    // For Swift, which on Windows must not use std::optional<unsigned> through CxxOptional.
+    bool hasActiveScrollSnapIndex(ScrollEventAxis axis) { return !!activeScrollSnapIndex(axis); }
+    unsigned activeScrollSnapIndexValue(ScrollEventAxis axis)
+    {
+        auto index = activeScrollSnapIndex(axis);
+        RELEASE_ASSERT(index);
+        return *index;
+    }
     void notifyContentAreaScrolledFrom(IntPoint oldPosition) { mutableArea().scrollbarsController().notifyContentAreaScrolled(area().scrollPosition() - oldPosition); }
     void setCurrentScrollRelativity(ScrollRelativity relativity) { mutableArea().setCurrentScrollRelativity(relativity); }
     bool shouldTrackScrolledDirections() { return area().shouldTrackScrolledDirections(); }
