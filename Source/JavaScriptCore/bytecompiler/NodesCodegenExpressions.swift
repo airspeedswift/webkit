@@ -583,15 +583,18 @@ extension BytecodeGenerator {
 // MARK: Registers held for the extent of a node's code
 
 extension BytecodeGenerator {
+    // An identifier's length fits: a WTF string is at most Int32.max characters (StringImpl::MaxLength).
     fileprivate func identifierLength(_ identifier: JSC.Identifier) -> Int32 {
-        Int32(identifier.length())
+        Int32(truncatingIfNeeded: identifier.length())
     }
 }
 
 extension JSC.JSTextPosition {
-    // JSTextPosition's operator+(int).
+    // JSTextPosition's operator+(int). Every use adds the length of the token that starts at or after `position`
+    // (an identifier's name, which an escape makes shorter than its token, never longer; `this`), so the sum is at
+    // most the token's end, a source offset; it wraps as the C++ int addition does on any other input.
     fileprivate static func + (position: JSC.JSTextPosition, adjustment: Int32) -> JSC.JSTextPosition {
-        JSC.JSTextPosition(position.offset + adjustment)
+        JSC.JSTextPosition(position.offset &+ adjustment)
     }
 }
 

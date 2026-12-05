@@ -45,9 +45,12 @@ extension JSC.JSTokenType {
 }
 
 extension JSC.JSTextPosition {
+    // JSTextPosition's operator+(int). Every use moves across one token from its start or end (`++`/`--`, an
+    // identifier's name, which an escape makes shorter than its token, never longer), so the result is a source offset
+    // inside the token; it wraps as the C++ int addition does on any other input.
     func advanced(by adjustment: Int32) -> JSC.JSTextPosition {
         var result = self
-        result.offset += adjustment
+        result.offset &+= adjustment
         return result
     }
 }
