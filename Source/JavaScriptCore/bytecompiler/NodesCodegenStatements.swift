@@ -436,16 +436,8 @@ extension BytecodeGenerator {
     ) {
         guard let elements else { return }
         let head = arena.value[elements].head
-        var lastStatementWithCompletionValue: StmtID?
-        if shouldBeConcernedWithCompletionValue {
-            var statement = head
-            while let id = statement {
-                if arena.value.hasCompletionValue(id) {
-                    lastStatementWithCompletionValue = id
-                }
-                statement = arena.value[id].next
-            }
-        }
+        let lastStatementWithCompletionValue =
+            shouldBeConcernedWithCompletionValue ? arena.value.lastStatementWithCompletionValue(elements) : nil
 
         var statement = head
         while let id = statement {

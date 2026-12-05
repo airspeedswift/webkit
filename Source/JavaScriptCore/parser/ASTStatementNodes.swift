@@ -356,6 +356,21 @@ extension ASTArena {
         return false
     }
 
+    // Out of line: only code whose completion value is observed (program and eval code) asks, so the scan stays out of
+    // the statement walk of every function body.
+    @inline(never)
+    func lastStatementWithCompletionValue(_ elements: SourceElementsID) -> StmtID? {
+        var result: StmtID?
+        var statement = self[elements].head
+        while let id = statement {
+            if hasCompletionValue(id) {
+                result = id
+            }
+            statement = self[id].next
+        }
+        return result
+    }
+
     func hasEarlyBreakOrContinue(_ elements: SourceElementsID?) -> Bool {
         guard let elements else { return false }
         var statement = self[elements].head
