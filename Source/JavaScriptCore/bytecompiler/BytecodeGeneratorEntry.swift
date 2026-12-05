@@ -81,7 +81,7 @@ func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: J
             codeBlock: codeBlock,
             codeType: traits.codeType,
             codeGenerationMode: codeGenerationMode,
-            generatorOrAsyncWrapperFunctionParameterNames: parameterNames,
+            generatorOrAsyncWrapperFunctionParameterNames: exchange(&parameterNames, with: UniqueArray()),
             in: &context
         )
         let outcome = generator.generate(in: &context)
