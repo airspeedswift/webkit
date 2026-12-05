@@ -1540,6 +1540,189 @@ extension BytecodeGenerator {
         return (scope, privateBrandSymbol)
     }
 
+    // `base.#name` read: a private method, getter, setter (an error) or field. Out of line, and not generic over the
+    // node: rare beside a named property read, and one copy for every kind of dot node.
+    @inline(never)
+    private mutating func emitGetPrivateMember(
+        _ member: JSC.JSParseIdentifier,
+        at position: JSC.JSTextPosition,
+        _ dst: RegisterID,
+        base: RegisterID,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let identifierName = identifier(member, in: &context)
+        let privateTraits = getPrivateTraits(identifierName, in: &context)
+        if privateTraits.isMethod() {
+            let variable = variable(identifierName, in: &context)
+            let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                variable,
+                base: base,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
+            defer {
+                scratch.value.registers.releaseUse(scope)
+                scratch.value.registers.releaseUse(privateBrandSymbol)
+            }
+            return emitGetFromScope(dst, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
+        }
+
+        if privateTraits.isGetter() {
+            let variable = variable(identifierName, in: &context)
+            let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                variable,
+                base: base,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
+            defer {
+                scratch.value.registers.releaseUse(scope)
+                scratch.value.registers.releaseUse(privateBrandSymbol)
+            }
+            let getterSetterObj = emitGetFromScope(
+                newTemporary(in: &context),
+                scope: scope,
+                variable,
+                JSC.ThrowIfNotFound,
+                in: &context
+            )
+            scratch.value.registers.retainUse(getterSetterObj)
+            defer { scratch.value.registers.releaseUse(getterSetterObj) }
+            let getterFunction = emitDirectGetById(
+                newTemporary(in: &context),
+                base: getterSetterObj,
+                property: context.commonIdentifier(.GetPrivateName),
+                in: &context
+            )
+            scratch.value.registers.retainUse(getterFunction)
+            defer { scratch.value.registers.releaseUse(getterFunction) }
+            var arguments = CallArguments(&self, nil, in: &context)
+            move(arguments.thisRegister, base, in: &context)
+            let result = emitCall(
+                dst,
+                getterFunction,
+                .noExpectedFunction,
+                &arguments,
+                divot: position,
+                divotStart: position,
+                divotEnd: position,
+                .yes,
+                in: &context
+            )
+            arguments.release(in: &self)
+            return result
+        }
+
+        if privateTraits.isSetter() {
+            // We need to perform brand check to follow the spec
+            let variable = variable(identifierName, in: &context)
+            let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                variable,
+                base: base,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
+            defer {
+                scratch.value.registers.releaseUse(scope)
+                scratch.value.registers.releaseUse(privateBrandSymbol)
+            }
+            emitThrowTypeError(.undefinedPrivateGetter, in: &context)
+            return dst
+        }
+
+        assert(privateTraits.isField())
+        let variable = variable(identifierName, in: &context)
+        assert(variable.local == nil, "Private Field names must be stored in captured variables")
+        let privateName = emitLoadPrivateName(variable, in: &context)
+        scratch.value.registers.retainUse(privateName)
+        defer { scratch.value.registers.releaseUse(privateName) }
+        return emitGetPrivateName(dst, base: base, property: privateName, in: &context)
+    }
+
+    // `base.#name = value`: a private setter, getter or method (an error) or field. Out of line and not generic, as
+    // emitGetPrivateMember.
+    @inline(never)
+    private mutating func emitPutPrivateMember(
+        _ member: JSC.JSParseIdentifier,
+        at position: JSC.JSTextPosition,
+        base: RegisterID,
+        value: RegisterID,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let identifierName = identifier(member, in: &context)
+        let privateTraits = getPrivateTraits(identifierName, in: &context)
+        if privateTraits.isSetter() {
+            let variable = variable(identifierName, in: &context)
+            let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                variable,
+                base: base,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
+            defer {
+                scratch.value.registers.releaseUse(scope)
+                scratch.value.registers.releaseUse(privateBrandSymbol)
+            }
+            let getterSetterObj = emitGetFromScope(
+                newTemporary(in: &context),
+                scope: scope,
+                variable,
+                JSC.ThrowIfNotFound,
+                in: &context
+            )
+            scratch.value.registers.retainUse(getterSetterObj)
+            defer { scratch.value.registers.releaseUse(getterSetterObj) }
+            let setterFunction = emitDirectGetById(
+                newTemporary(in: &context),
+                base: getterSetterObj,
+                property: context.commonIdentifier(.SetPrivateName),
+                in: &context
+            )
+            scratch.value.registers.retainUse(setterFunction)
+            defer { scratch.value.registers.releaseUse(setterFunction) }
+            var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
+            move(arguments.thisRegister, base, in: &context)
+            move(arguments.argumentRegister(0), value, in: &context)
+            emitCallIgnoreResult(
+                newTemporary(in: &context),
+                setterFunction,
+                .noExpectedFunction,
+                &arguments,
+                divot: position,
+                divotStart: position,
+                divotEnd: position,
+                .yes,
+                in: &context
+            )
+            arguments.release(in: &self)
+            return value
+        }
+
+        if privateTraits.isGetter() || privateTraits.isMethod() {
+            let variable = variable(identifierName, in: &context)
+            let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
+                variable,
+                base: base,
+                isStatic: privateTraits.isStatic(),
+                in: &context
+            )
+            defer {
+                scratch.value.registers.releaseUse(scope)
+                scratch.value.registers.releaseUse(privateBrandSymbol)
+            }
+            emitThrowTypeError(.undefinedPrivateSetter, in: &context)
+            return value
+        }
+
+        assert(privateTraits.isField())
+        let variable = variable(identifierName, in: &context)
+        assert(variable.local == nil, "Private Field names must be stored in captured variables")
+        let privateName = emitLoadPrivateName(variable, in: &context)
+        scratch.value.registers.retainUse(privateName)
+        defer { scratch.value.registers.releaseUse(privateName) }
+        return emitPrivateFieldPut(base, property: privateName, value: value, in: &context)
+    }
+
     // BaseDotNode::emitGetPropertyValue. `thisValue` is the RefPtr the caller holds: when this sets it, the caller
     // owns its reference.
     @discardableResult
@@ -1552,93 +1735,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID {
         if dot.isPrivateMember {
-            let identifierName = identifier(dot.identifier, in: &context)
-            let privateTraits = getPrivateTraits(identifierName, in: &context)
-            if privateTraits.isMethod() {
-                let variable = variable(identifierName, in: &context)
-                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable,
-                    base: base,
-                    isStatic: privateTraits.isStatic(),
-                    in: &context
-                )
-                defer {
-                    scratch.value.registers.releaseUse(scope)
-                    scratch.value.registers.releaseUse(privateBrandSymbol)
-                }
-                return emitGetFromScope(dst, scope: scope, variable, JSC.ThrowIfNotFound, in: &context)
-            }
-
-            if privateTraits.isGetter() {
-                let variable = variable(identifierName, in: &context)
-                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable,
-                    base: base,
-                    isStatic: privateTraits.isStatic(),
-                    in: &context
-                )
-                defer {
-                    scratch.value.registers.releaseUse(scope)
-                    scratch.value.registers.releaseUse(privateBrandSymbol)
-                }
-                let getterSetterObj = emitGetFromScope(
-                    newTemporary(in: &context),
-                    scope: scope,
-                    variable,
-                    JSC.ThrowIfNotFound,
-                    in: &context
-                )
-                scratch.value.registers.retainUse(getterSetterObj)
-                defer { scratch.value.registers.releaseUse(getterSetterObj) }
-                let getterFunction = emitDirectGetById(
-                    newTemporary(in: &context),
-                    base: getterSetterObj,
-                    property: context.commonIdentifier(.GetPrivateName),
-                    in: &context
-                )
-                scratch.value.registers.retainUse(getterFunction)
-                defer { scratch.value.registers.releaseUse(getterFunction) }
-                var arguments = CallArguments(&self, nil, in: &context)
-                move(arguments.thisRegister, base, in: &context)
-                let result = emitCall(
-                    dst,
-                    getterFunction,
-                    .noExpectedFunction,
-                    &arguments,
-                    divot: position,
-                    divotStart: position,
-                    divotEnd: position,
-                    .yes,
-                    in: &context
-                )
-                arguments.release(in: &self)
-                return result
-            }
-
-            if privateTraits.isSetter() {
-                // We need to perform brand check to follow the spec
-                let variable = variable(identifierName, in: &context)
-                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable,
-                    base: base,
-                    isStatic: privateTraits.isStatic(),
-                    in: &context
-                )
-                defer {
-                    scratch.value.registers.releaseUse(scope)
-                    scratch.value.registers.releaseUse(privateBrandSymbol)
-                }
-                emitThrowTypeError(.undefinedPrivateGetter, in: &context)
-                return dst
-            }
-
-            assert(privateTraits.isField())
-            let variable = variable(identifierName, in: &context)
-            assert(variable.local == nil, "Private Field names must be stored in captured variables")
-            let privateName = emitLoadPrivateName(variable, in: &context)
-            scratch.value.registers.retainUse(privateName)
-            defer { scratch.value.registers.releaseUse(privateName) }
-            return emitGetPrivateName(dst, base: base, property: privateName, in: &context)
+            return emitGetPrivateMember(dot.identifier, at: position, dst, base: base, in: &context)
         }
 
         let name = identifier(dot.identifier, in: &context)
@@ -1676,78 +1773,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID {
         if dot.isPrivateMember {
-            let identifierName = identifier(dot.identifier, in: &context)
-            let privateTraits = getPrivateTraits(identifierName, in: &context)
-            if privateTraits.isSetter() {
-                let variable = variable(identifierName, in: &context)
-                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable,
-                    base: base,
-                    isStatic: privateTraits.isStatic(),
-                    in: &context
-                )
-                defer {
-                    scratch.value.registers.releaseUse(scope)
-                    scratch.value.registers.releaseUse(privateBrandSymbol)
-                }
-                let getterSetterObj = emitGetFromScope(
-                    newTemporary(in: &context),
-                    scope: scope,
-                    variable,
-                    JSC.ThrowIfNotFound,
-                    in: &context
-                )
-                scratch.value.registers.retainUse(getterSetterObj)
-                defer { scratch.value.registers.releaseUse(getterSetterObj) }
-                let setterFunction = emitDirectGetById(
-                    newTemporary(in: &context),
-                    base: getterSetterObj,
-                    property: context.commonIdentifier(.SetPrivateName),
-                    in: &context
-                )
-                scratch.value.registers.retainUse(setterFunction)
-                defer { scratch.value.registers.releaseUse(setterFunction) }
-                var arguments = CallArguments(&self, nil, additionalArguments: 1, in: &context)
-                move(arguments.thisRegister, base, in: &context)
-                move(arguments.argumentRegister(0), value, in: &context)
-                emitCallIgnoreResult(
-                    newTemporary(in: &context),
-                    setterFunction,
-                    .noExpectedFunction,
-                    &arguments,
-                    divot: position,
-                    divotStart: position,
-                    divotEnd: position,
-                    .yes,
-                    in: &context
-                )
-                arguments.release(in: &self)
-                return value
-            }
-
-            if privateTraits.isGetter() || privateTraits.isMethod() {
-                let variable = variable(identifierName, in: &context)
-                let (scope, privateBrandSymbol) = emitPrivateBrandCheck(
-                    variable,
-                    base: base,
-                    isStatic: privateTraits.isStatic(),
-                    in: &context
-                )
-                defer {
-                    scratch.value.registers.releaseUse(scope)
-                    scratch.value.registers.releaseUse(privateBrandSymbol)
-                }
-                emitThrowTypeError(.undefinedPrivateSetter, in: &context)
-                return value
-            }
-
-            assert(privateTraits.isField())
-            let variable = variable(identifierName, in: &context)
-            assert(variable.local == nil, "Private Field names must be stored in captured variables")
-            let privateName = emitLoadPrivateName(variable, in: &context)
-            scratch.value.registers.retainUse(privateName)
-            defer { scratch.value.registers.releaseUse(privateName) }
-            return emitPrivateFieldPut(base, property: privateName, value: value, in: &context)
+            return emitPutPrivateMember(dot.identifier, at: position, base: base, value: value, in: &context)
         }
 
         let name = identifier(dot.identifier, in: &context)
