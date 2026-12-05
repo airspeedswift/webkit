@@ -168,6 +168,8 @@ void BytecodeGeneratorContextState::clear()
     m_liveLocalsBitVectorIndices.clear();
     m_rewriteOffsets.clear();
     m_rewriteOffsetsLeft = 0;
+    m_instructionStarts.shrink(0);
+    m_instructionStartsMoved = false;
     m_inUse = false;
 }
 
@@ -179,21 +181,30 @@ static unsigned wholeInstructionLength(JSInstructionStreamWriter& writer, unsign
     return length;
 }
 
-// Every instruction in the stream is whole: what the readers after the generator decode, patched bytes included.
-static void validateInstructionStream(JSInstructionStreamWriter& writer)
+// The starts a walk of the stream finds, every instruction checked whole as it is reached.
+void BytecodeGeneratorContextState::recordInstructionStartsAfterRewrite()
 {
-    for (unsigned offset = 0, end = writer.size(); offset < end;)
-        offset += wholeInstructionLength(writer, offset, end);
+    m_instructionStarts.shrink(0);
+    for (unsigned offset = 0, end = m_writer.size(); offset < end;) {
+        recordInstructionStart(offset);
+        offset += wholeInstructionLength(m_writer, offset, end);
+    }
+    m_instructionStartsMoved = false;
 }
 
 void BytecodeGeneratorContext::setHasCheckpoints() { state().codeBlock().setHasCheckpoints(); }
 
 void BytecodeGeneratorContext::rewind(unsigned offset)
 {
-    auto& writer = state().writer();
-    RELEASE_ASSERT(offset < writer.size() && offset <= writer.position());
+    auto& s = state();
+    auto& writer = s.writer();
+    s.recordInstructionStartsIfMoved();
+    RELEASE_ASSERT(offset < writer.size() && offset <= writer.position() && s.isInstructionStart(offset));
     auto ref = writer.ref(offset);
     writer.rewind(ref);
+    size_t word = offset / 64;
+    s.m_instructionStarts.shrink(word + 1);
+    s.m_instructionStarts[word] &= (uint64_t { 1 } << (offset % 64)) - 1;
 }
 
 void BytecodeGeneratorContext::addOutOfLineJumpTarget(unsigned instructionOffset, int target)
@@ -205,7 +216,25 @@ void BytecodeGeneratorContext::addOutOfLineJumpTarget(unsigned instructionOffset
 bool BytecodeGeneratorContext::finalizeCodeBlock()
 {
     auto& s = state();
-    validateInstructionStream(s.writer());
+    // Every instruction in the stream is whole, patched bytes included, which is what the readers after the generator
+    // decode: each recorded start is that of a whole instruction, and the last one ends the stream.
+    s.recordInstructionStartsIfMoved();
+    unsigned end = s.writer().size();
+    if (end) {
+        unsigned last = s.instructionStartAtOrBefore(end - 1);
+        RELEASE_ASSERT(last + wholeInstructionLength(s.writer(), last, end) == end);
+    }
+#if ASSERT_ENABLED
+    size_t walkedStarts = 0;
+    for (unsigned offset = 0; offset < end; ++walkedStarts) {
+        ASSERT(s.isInstructionStart(offset));
+        offset += wholeInstructionLength(s.writer(), offset, end);
+    }
+    size_t recordedStarts = 0;
+    for (uint64_t word : s.m_instructionStarts)
+        recordedStarts += std::popcount(word);
+    ASSERT(walkedStarts == recordedStarts);
+#endif
     s.m_instructionCount = s.writer().size();
     return s.codeBlock().finalize(s.writer().finalize());
 }
@@ -1223,6 +1252,24 @@ void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext& context, unsigned o
     writer.m_instructions.removeAt(offset, removeLength);
     writer.m_instructions.insertSpan(offset, bytes);
     writer.seek(writer.m_instructions.size());
+    s.m_instructionStartsMoved = true;
+}
+
+void bytecodeGeneratorOverwriteInstruction(BytecodeGeneratorContext& context, unsigned offset, std::span<const uint8_t> bytes NOESCAPE)
+{
+    auto& s = context.state();
+    auto& writer = s.writer();
+    s.recordInstructionStartsIfMoved();
+    RELEASE_ASSERT(offset < writer.size() && s.isInstructionStart(offset));
+    RELEASE_ASSERT(wholeInstructionLength(writer, offset, writer.size()) == bytes.size());
+    // The instruction's bytes hold no other start; the new ones are the starts of whole instructions that end with it.
+    for (size_t start = 0; start < bytes.size();) {
+        size_t length = bytecodeGeneratorInstructionLength(bytes.subspan(start));
+        RELEASE_ASSERT(length);
+        s.recordInstructionStart(offset + start);
+        start += length;
+    }
+    memcpySpan(writer.m_instructions.mutableSpan().subspan(offset, bytes.size()), bytes);
 }
 
 // H1: RegExpNode::emitBytecode's literal.

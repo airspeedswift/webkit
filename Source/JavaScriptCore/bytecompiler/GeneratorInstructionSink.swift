@@ -303,19 +303,24 @@ extension GeneratorInstructionSink: BytecodeInstructionSink {
     }
 }
 
-// The generator's sink, writing each instruction over the stream at a cursor instead of appending it: how
-// ForInContext.finalize re-emits instructions in place.
+// The generator's sink, writing each instruction into a buffer at a cursor in the stream instead of appending it: how
+// ForInContext.finalize re-emits an instruction in place, written over it in one step when the buffer holds all of it.
 struct OverwritingInstructionSink: ~Copyable {
     var base: GeneratorInstructionSink
-    private(set) var cursor: Int
+    let start: Int
+    private var replacement = UniqueArray<UInt8>()
 
-    init(base: consuming GeneratorInstructionSink, cursor: Int) {
+    var cursor: Int { start + replacement.count }
+
+    init(base: consuming GeneratorInstructionSink, at start: Int) {
         self.base = base
-        self.cursor = cursor
+        self.start = start
     }
 
-    consuming func finish() -> GeneratorInstructionSink {
-        base
+    // Writes the buffer over the stream, which checks it once, and gives back the generator's sink.
+    consuming func finish(in context: inout Context) -> GeneratorInstructionSink {
+        JSC.bytecodeGeneratorOverwriteInstruction(&context, UInt32(start), replacement.span)
+        return base
     }
 }
 
@@ -328,8 +333,9 @@ extension OverwritingInstructionSink: BytecodeInstructionSink {
 
     mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context) {
         precondition(bytes.isOneInstruction)
-        base.patchInstruction(at: cursor, bytes, in: &context)
-        cursor += bytes.count
+        for index in bytes.indices {
+            replacement.append(bytes[index])
+        }
     }
 
     mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {

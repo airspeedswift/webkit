@@ -1523,14 +1523,14 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         let end = Int(offset) + size.firstOperandOffset + length * size.rawValue
 
         disablePeepholeOptimization()
-        var overwritingSink = OverwritingInstructionSink(base: exchange(&sink, with: GeneratorInstructionSink()), cursor: Int(offset))
+        var overwritingSink = OverwritingInstructionSink(base: exchange(&sink, with: GeneratorInstructionSink()), at: Int(offset))
         emit(&overwritingSink, &context)
 
         // 4. nop out the remaining bytes
         while overwritingSink.cursor < end {
             OpNop.emit(into: &overwritingSink, context: &context, size: .narrow)
         }
-        sink = overwritingSink.finish()
+        sink = overwritingSink.finish(in: &context)
     }
 
     // MARK: Emitting nodes

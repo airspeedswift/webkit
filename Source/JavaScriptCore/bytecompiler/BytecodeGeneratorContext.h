@@ -447,6 +447,9 @@ public:
 void bytecodeGeneratorAppend(BytecodeGeneratorContext&, std::span<const uint8_t> bytes NOESCAPE);
 void bytecodeGeneratorPatch(BytecodeGeneratorContext&, unsigned offset, std::span<const uint8_t> bytes NOESCAPE);
 void bytecodeGeneratorPatchOperand(BytecodeGeneratorContext&, unsigned offset, uint32_t bits, unsigned width);
+// ForInContext.finalize's rewrite of the instruction at offset: bytes, whole instructions of its length together, written
+// over it in one step and checked once.
+void bytecodeGeneratorOverwriteInstruction(BytecodeGeneratorContext&, unsigned offset, std::span<const uint8_t> bytes NOESCAPE);
 // GA2 and GA3: every stored jump target, the handlers, the control-flow and type-profiler offsets and the expression info
 // remapped by the steps, as UnlinkedCodeBlockGenerator::applyModification did with the rewriter.
 void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
@@ -474,11 +477,27 @@ public:
     unsigned instructionCount() const { return m_instructionCount; }
     OptionSet<CodeGenerationMode> codeGenerationMode;
 
+    // Every byte of the stream is in exactly one whole instruction, which starts at a recorded start: each append
+    // records the start of the instruction it checked, a patch writes only operand bytes of one instruction, a rewind
+    // goes back to a start, and an overwrite replaces one instruction with whole ones of its length. So the starts are
+    // those a walk of the stream finds, and finalizeCodeBlock does not walk it.
+    void recordInstructionStart(unsigned offset);
+    bool isInstructionStart(unsigned offset);
+    unsigned instructionStartAtOrBefore(unsigned offset);
+    void checkPatch(unsigned offset, size_t size, bool isOneOperand);
+    void recordInstructionStartsIfMoved()
+    {
+        if (m_instructionStartsMoved) [[unlikely]]
+            recordInstructionStartsAfterRewrite();
+    }
+
 private:
     friend class BytecodeGeneratorContext;
     friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
     friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
     friend void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned, unsigned, std::span<const uint8_t> bytes NOESCAPE);
+
+    void recordInstructionStartsAfterRewrite();
 
     // Entry 0 is null, and Swift can make the handle of index 0 (JSGenSymbolTable()).
     SymbolTable& symbolTable(JSGenSymbolTable handle)
@@ -536,6 +555,11 @@ private:
     // before an offset are unchanged when it is taken.
     Vector<unsigned> m_rewriteOffsets;
     size_t m_rewriteOffsetsLeft { 0 };
+    // Bit k % 64 of word k / 64 is set when an instruction starts at offset k.
+    Vector<uint64_t> m_instructionStarts;
+    // A rewrite moved the instructions after each range it replaced: the next reader of the starts records them again
+    // with a walk of the stream.
+    bool m_instructionStartsMoved { false };
 };
 
 ALWAYS_INLINE BytecodeGeneratorContextState& BytecodeGeneratorContext::state() { return static_cast<BytecodeGeneratorContextState&>(*this); }
@@ -579,33 +603,80 @@ ALWAYS_INLINE size_t bytecodeGeneratorInstructionLength(std::span<const uint8_t>
     return length <= bytes.size() ? length : 0;
 }
 
-// The bytes are one whole instruction, so that every instruction in the stream is (with the walks' checks for patches):
-// on the emitters' constant encodings the check folds to a few compares.
+ALWAYS_INLINE void BytecodeGeneratorContextState::recordInstructionStart(unsigned offset)
+{
+    size_t word = offset / 64;
+    if (word >= m_instructionStarts.size())
+        m_instructionStarts.grow(word + 1);
+    m_instructionStarts[word] |= uint64_t { 1 } << (offset % 64);
+}
+
+ALWAYS_INLINE bool BytecodeGeneratorContextState::isInstructionStart(unsigned offset)
+{
+    size_t word = offset / 64;
+    return word < m_instructionStarts.size() && ((m_instructionStarts[word] >> (offset % 64)) & 1);
+}
+
+// The last start at or before offset: the start of the instruction holding the byte at offset, in a stream that has one.
+ALWAYS_INLINE unsigned BytecodeGeneratorContextState::instructionStartAtOrBefore(unsigned offset)
+{
+    size_t word = offset / 64;
+    uint64_t bits = 0;
+    if (word < m_instructionStarts.size())
+        bits = m_instructionStarts[word] & (~uint64_t { 0 } >> (63 - offset % 64));
+    else
+        word = m_instructionStarts.size();
+    while (!bits) {
+        RELEASE_ASSERT(word);
+        bits = m_instructionStarts[--word];
+    }
+    return word * 64 + 63 - std::countl_zero(bits);
+}
+
+// The bytes [offset, offset + size) are operands of one instruction (one whole operand at its width, if isOneOperand):
+// its prefix and opcode, which its length is read from, are not written, so every start stays one of a whole instruction.
+ALWAYS_INLINE void BytecodeGeneratorContextState::checkPatch(unsigned offset, size_t size, bool isOneOperand)
+{
+    recordInstructionStartsIfMoved();
+    RELEASE_ASSERT(size <= m_writer.size() && offset <= m_writer.size() - size);
+    unsigned start = instructionStartAtOrBefore(offset);
+    auto instruction = m_writer.m_instructions.span().subspan(start);
+    size_t length = bytecodeGeneratorInstructionLength(instruction);
+    size_t operandShift = instruction[0] == op_wide32 ? 2 : (instruction[0] == op_wide16 ? 1 : 0);
+    size_t firstOperand = start + 1 + !!operandShift;
+    RELEASE_ASSERT(offset >= firstOperand && offset + size <= start + length);
+    if (isOneOperand)
+        RELEASE_ASSERT(size == size_t { 1 } << operandShift && !((offset - firstOperand) & (size - 1)));
+}
+
+// The bytes are one whole instruction, recorded as the next start: on the emitters' constant encodings the check folds to
+// a few compares. The stream ends at the position (a rewind and a rewrite leave the writer at its end), where it goes.
 ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, std::span<const uint8_t> bytes NOESCAPE)
 {
     RELEASE_ASSERT(bytecodeGeneratorInstructionLength(bytes) == bytes.size());
-    auto& writer = context.state().writer();
-    size_t position = writer.position();
-    if (position + bytes.size() > writer.m_instructions.size())
-        writer.m_instructions.grow(position + bytes.size());
+    auto& state = context.state();
+    auto& writer = state.writer();
+    size_t position = writer.m_instructions.size();
+    writer.m_instructions.grow(position + bytes.size());
     memcpySpan(writer.m_instructions.mutableSpan().subspan(position, bytes.size()), bytes);
     writer.seek(position + bytes.size());
+    state.recordInstructionStart(position);
 }
 
 ALWAYS_INLINE void bytecodeGeneratorPatch(BytecodeGeneratorContext& context, unsigned offset, std::span<const uint8_t> bytes NOESCAPE)
 {
-    auto& writer = context.state().writer();
-    RELEASE_ASSERT(bytes.size() <= writer.position() && offset <= writer.position() - bytes.size());
-    memcpySpan(writer.m_instructions.mutableSpan().subspan(offset, bytes.size()), bytes);
+    auto& state = context.state();
+    state.checkPatch(offset, bytes.size(), false);
+    memcpySpan(state.writer().m_instructions.mutableSpan().subspan(offset, bytes.size()), bytes);
 }
 
 // An operand of width bytes (1, 2 or 4), the low bytes of bits in little-endian order as the emitters encode one, written
 // over the stream at offset with the patch's check: each width is a fixed-width store, with no span copy.
 ALWAYS_INLINE void bytecodeGeneratorPatchOperand(BytecodeGeneratorContext& context, unsigned offset, uint32_t bits, unsigned width)
 {
-    auto& writer = context.state().writer();
-    RELEASE_ASSERT(width <= writer.position() && offset <= writer.position() - width);
-    auto destination = writer.m_instructions.mutableSpan().subspan(offset, width);
+    auto& state = context.state();
+    state.checkPatch(offset, width, true);
+    auto destination = state.writer().m_instructions.mutableSpan().subspan(offset, width);
     switch (width) {
     case 4:
         destination[3] = static_cast<uint8_t>(bits >> 24);
