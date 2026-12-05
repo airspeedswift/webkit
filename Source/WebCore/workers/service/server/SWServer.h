@@ -409,6 +409,9 @@ private:
     Vector<Ref<SWServerJobQueue>> jobQueueValues() const;
     Vector<Ref<SWServerWorker>> runningOrTerminatingWorkerValues() const;
     Vector<Ref<SWServerToContextConnection>> contextConnectionValues() const;
+    // Instantiates Ref<SWServerToContextConnection>: SWServer holds context connections only by WeakRef, so otherwise
+    // Swift's importer sees contextConnectionValues()'s element type as incomplete and imports it as an unsafe type.
+    static_assert(sizeof(Ref<SWServerToContextConnection>));
     // Swift copies a stored HashMap or HashSet before calling a const member function on it; these look up in place.
     SWServerJobQueue* jobQueue(const ServiceWorkerRegistrationKey&) const;
     SWServerWorker* runningOrTerminatingWorker(ServiceWorkerIdentifier identifier) const { return m_runningOrTerminatingWorkers.get(identifier); }
