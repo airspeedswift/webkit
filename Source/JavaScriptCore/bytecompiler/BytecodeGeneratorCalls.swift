@@ -343,80 +343,12 @@ extension BytecodeGenerator {
         var argument = 0
         if let argumentsNode = arguments.argumentsNode {
             if let spread = spreadArgument(of: arguments) {
-                precondition(opcodeID != OpCallDirectEval.opcodeID)
-                let expression = spread.expression
-                if case .array(let arrayNode) = arena.value[expression].kind {
-                    let elements = arrayNode.elements
-                    if let elements, arena.value[elements].next == nil,
-                        case .spread(let innerSpread) = arena.value[arena.value[elements].value].kind
-                    {
-                        let expression = innerSpread.expression
-                        let argumentRegister = tempDestination(
-                            emitNode(arguments.argumentRegister(0), expression, in: &context),
-                            in: &context
-                        )
-                        scratch.value.registers.retainUse(argumentRegister)
-                        defer { scratch.value.registers.releaseUse(argumentRegister) }
-                        emitExpressionInfo(
-                            divot: innerSpread.exceptionData.divot,
-                            divotStart: innerSpread.exceptionData.divotStart,
-                            divotEnd: innerSpread.exceptionData.divotEnd,
-                            in: &context
-                        )
-                        OpSpread.emit(
-                            into: &sink,
-                            context: &context,
-                            dst: argumentRegister.virtualRegister,
-                            argument: argumentRegister.virtualRegister
-                        )
-
-                        let firstFree = newTemporary(in: &context)
-                        return emitCallVarargs(
-                            Self.varargsOpcode(for: opcodeID),
-                            dst,
-                            function,
-                            thisRegister: arguments.thisRegister,
-                            arguments: argumentRegister,
-                            firstFreeRegister: firstFree,
-                            firstVarArgOffset: 0,
-                            divot: divot,
-                            divotStart: divotStart,
-                            divotEnd: divotEnd,
-                            debuggableCall,
-                            in: &context
-                        )
-                    }
-
-                    if Self.varargsOpcode(for: opcodeID) == OpCallVarargs.opcodeID, elements != nil {
-                        // This array literal is the one the parser synthesizes for f(a, ...b, c), so it
-                        // never has holes: unlike a user-written literal, its elements come straight from
-                        // the argument list. op_call_varargs_with_spread cannot express holes.
-                        assert(!arena.value.hasElision(arrayNode))
-                        return emitCallVarargsWithSpread(
-                            dst,
-                            function,
-                            thisRegister: arguments.thisRegister,
-                            elements,
-                            divot: divot,
-                            divotStart: divotStart,
-                            divotEnd: divotEnd,
-                            debuggableCall,
-                            in: &context
-                        )
-                    }
-                }
-                let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
-                if let argumentRegister { scratch.value.registers.retainUse(argumentRegister) }
-                defer { if let argumentRegister { scratch.value.registers.releaseUse(argumentRegister) } }
-                let firstFree = newTemporary(in: &context)
-                return emitCallVarargs(
-                    Self.varargsOpcode(for: opcodeID),
+                return emitSpreadCall(
+                    spread,
+                    opcodeID,
                     dst,
                     function,
-                    thisRegister: arguments.thisRegister,
-                    arguments: argumentRegister,
-                    firstFreeRegister: firstFree,
-                    firstVarArgOffset: 0,
+                    arguments,
                     divot: divot,
                     divotStart: divotStart,
                     divotEnd: divotEnd,
@@ -508,6 +440,103 @@ extension BytecodeGenerator {
         }
 
         return dst
+    }
+
+    // `f(...x)`: the spread argument's call, as a varargs call. Out of line: rare beside a call with a plain
+    // argument list, and inlined it would be copied into every call emitter.
+    @inline(never)
+    private mutating func emitSpreadCall(
+        _ spread: SpreadExpressionNode,
+        _ opcodeID: OpcodeID,
+        _ dst: RegisterID,
+        _ function: RegisterID,
+        _ arguments: borrowing CallArguments,
+        divot: JSC.JSTextPosition,
+        divotStart: JSC.JSTextPosition,
+        divotEnd: JSC.JSTextPosition,
+        _ debuggableCall: DebuggableCall,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        precondition(opcodeID != OpCallDirectEval.opcodeID)
+        let expression = spread.expression
+        if case .array(let arrayNode) = arena.value[expression].kind {
+            let elements = arrayNode.elements
+            if let elements, arena.value[elements].next == nil,
+                case .spread(let innerSpread) = arena.value[arena.value[elements].value].kind
+            {
+                let expression = innerSpread.expression
+                let argumentRegister = tempDestination(
+                    emitNode(arguments.argumentRegister(0), expression, in: &context),
+                    in: &context
+                )
+                scratch.value.registers.retainUse(argumentRegister)
+                defer { scratch.value.registers.releaseUse(argumentRegister) }
+                emitExpressionInfo(
+                    divot: innerSpread.exceptionData.divot,
+                    divotStart: innerSpread.exceptionData.divotStart,
+                    divotEnd: innerSpread.exceptionData.divotEnd,
+                    in: &context
+                )
+                OpSpread.emit(
+                    into: &sink,
+                    context: &context,
+                    dst: argumentRegister.virtualRegister,
+                    argument: argumentRegister.virtualRegister
+                )
+
+                let firstFree = newTemporary(in: &context)
+                return emitCallVarargs(
+                    Self.varargsOpcode(for: opcodeID),
+                    dst,
+                    function,
+                    thisRegister: arguments.thisRegister,
+                    arguments: argumentRegister,
+                    firstFreeRegister: firstFree,
+                    firstVarArgOffset: 0,
+                    divot: divot,
+                    divotStart: divotStart,
+                    divotEnd: divotEnd,
+                    debuggableCall,
+                    in: &context
+                )
+            }
+
+            if Self.varargsOpcode(for: opcodeID) == OpCallVarargs.opcodeID, elements != nil {
+                // This array literal is the one the parser synthesizes for f(a, ...b, c), so it
+                // never has holes: unlike a user-written literal, its elements come straight from
+                // the argument list. op_call_varargs_with_spread cannot express holes.
+                assert(!arena.value.hasElision(arrayNode))
+                return emitCallVarargsWithSpread(
+                    dst,
+                    function,
+                    thisRegister: arguments.thisRegister,
+                    elements,
+                    divot: divot,
+                    divotStart: divotStart,
+                    divotEnd: divotEnd,
+                    debuggableCall,
+                    in: &context
+                )
+            }
+        }
+        let argumentRegister = emitBytecode(expression, arguments.argumentRegister(0), in: &context)
+        if let argumentRegister { scratch.value.registers.retainUse(argumentRegister) }
+        defer { if let argumentRegister { scratch.value.registers.releaseUse(argumentRegister) } }
+        let firstFree = newTemporary(in: &context)
+        return emitCallVarargs(
+            Self.varargsOpcode(for: opcodeID),
+            dst,
+            function,
+            thisRegister: arguments.thisRegister,
+            arguments: argumentRegister,
+            firstFreeRegister: firstFree,
+            firstVarArgOffset: 0,
+            divot: divot,
+            divotStart: divotStart,
+            divotEnd: divotEnd,
+            debuggableCall,
+            in: &context
+        )
     }
 
     @discardableResult
