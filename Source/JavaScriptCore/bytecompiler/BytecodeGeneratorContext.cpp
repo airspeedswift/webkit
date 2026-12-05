@@ -581,6 +581,14 @@ void BytecodeGeneratorContext::finishStringJumpTable(unsigned table, int32_t def
     }
 }
 
+void bytecodeGeneratorFillStringJumpTable(BytecodeGeneratorContext& context, unsigned table, std::span<const int32_t> clauses NOESCAPE, int32_t defaultOffset)
+{
+    RELEASE_ASSERT(!(clauses.size() % 2));
+    for (size_t i = 0; i < clauses.size(); i += 2)
+        context.addStringJumpTableEntry(table, context.parseIdentifier(JSParseIdentifier { static_cast<uint32_t>(clauses[i]) }), clauses[i + 1]);
+    context.finishStringJumpTable(table, defaultOffset);
+}
+
 #define JSC_CHECK_SCOPE_TYPE(name) static_assert(static_cast<unsigned>(JSGenScopeType::name) == static_cast<unsigned>(SymbolTable::name));
 JSC_CHECK_SCOPE_TYPE(VarScope)
 JSC_CHECK_SCOPE_TYPE(GlobalLexicalScope)

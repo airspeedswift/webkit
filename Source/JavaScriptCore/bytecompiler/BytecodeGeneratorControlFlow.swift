@@ -1421,13 +1421,19 @@ extension BytecodeGenerator {
             assert(!sink.labels.isForward(defaultLabel))
             context.setSimpleJumpTableDefault(tableIndex, switchOffset(of: defaultLabel, switchInfo))
         case .String:
+            // Each clause's name and offset, then one context call that adds them in this order: the names stay parse
+            // handles, so no Identifier crosses to Swift and back per clause.
+            var clauses = scratch.value.jumpTableLists.take()
+            defer { scratch.value.jumpTableLists.give(&clauses) }
+            clauses.reserveCapacity(labels.count * 2)
             for position in labels.indices {
                 let (label, node) = (labels[position], nodes[position])
                 guard case .string(let clause) = arena.value[node].kind else { preconditionFailure("a string switch clause is a string") }
-                _ = context.addStringJumpTableEntry(tableIndex, identifier(clause, in: &context), switchOffset(of: label, switchInfo))
+                clauses.append(Int32(bitPattern: clause.index))
+                clauses.append(switchOffset(of: label, switchInfo))
             }
             assert(!sink.labels.isForward(defaultLabel))
-            context.finishStringJumpTable(tableIndex, switchOffset(of: defaultLabel, switchInfo))
+            JSC.bytecodeGeneratorFillStringJumpTable(&context, tableIndex, clauses.span, switchOffset(of: defaultLabel, switchInfo))
         default:
             preconditionFailure("a switch has a type")
         }

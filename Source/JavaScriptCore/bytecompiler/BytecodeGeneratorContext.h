@@ -457,6 +457,9 @@ void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const By
 void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned offset, unsigned removeLength, std::span<const uint8_t> bytes NOESCAPE);
 // GA1's input: yield index -> the offset of its op_yield.
 void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned yield, unsigned instructionOffset);
+// A string switch's jump table in one call: clauses holds, per clause in source order, the JSParseIdentifier index of
+// its name and its jump offset; each is added in turn (the first of a duplicate name wins), then the default offset.
+void bytecodeGeneratorFillStringJumpTable(BytecodeGeneratorContext&, unsigned table, std::span<const int32_t> clauses NOESCAPE, int32_t defaultOffset);
 
 // One per VM (VM::bytecodeGeneratorContextState), begun for a function and cleared after it, so that its containers
 // keep their capacity from one function to the next; a generation nested in another gets one of its own.
