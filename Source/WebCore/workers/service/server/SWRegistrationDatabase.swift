@@ -59,7 +59,8 @@ private var createRecordsTable: SQLText {
     "CREATE TABLE Records(\(SQLText(stringLiteral: recordsColumns)))"
 }
 
-private enum SWRegistrationStatement: UInt32, SQLiteStatementKey {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum SWRegistrationStatement: UInt32, SQLiteStatementKey {
     case getAllRecords
     case getRecordsByTopOrigin
     case getAllTopOrigins
