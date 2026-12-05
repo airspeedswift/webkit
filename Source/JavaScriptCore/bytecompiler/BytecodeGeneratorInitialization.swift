@@ -1166,11 +1166,13 @@ extension BytecodeGenerator {
         shouldCreateArgumentsVariableInParameterScope: Bool,
         in context: inout GeneratorContext
     ) {
-        var valuesToMoveIntoVars: [(identifier: JSC.Identifier, value: RegisterID)] = []
+        var valuesToMoveIntoVars = scratch.value.identifierRegisterLists.take()
+        defer { scratch.value.identifierRegisterLists.give(&valuesToMoveIntoVars) }
         // Refer to the ES6 spec section 9.2.12: http://www.ecma-international.org/ecma-262/6.0/index.html#sec-functiondeclarationinstantiation
         // This implements step 21.
         let environment = context.createEnvironment()
-        var allParameterNames: [JSC.Identifier] = []
+        var allParameterNames = scratch.value.identifierLists.take()
+        defer { scratch.value.identifierLists.give(&allParameterNames) }
         for index in 0..<Int(parameters.count) {
             collectBoundIdentifiers(arena.value.parameter(at: index, of: parameters).pattern, into: &allParameterNames, in: &context)
         }
@@ -1178,7 +1180,8 @@ extension BytecodeGenerator {
             allParameterNames.append(name(.Arguments, in: &context))
         }
         var parameterSet = Set<IdentifierKey>()
-        for ident in allParameterNames {
+        for position in allParameterNames.indices {
+            let ident = allParameterNames[position]
             parameterSet.insert(key(of: ident, in: &context))
             // When we have default parameter expressions, parameters act like "let" variables.
             var bits: VariableEnvironmentEntryBits = .isLet
@@ -1254,7 +1257,7 @@ extension BytecodeGenerator {
                 let scope = emitResolveScope(nil, variable, in: &context)
                 let value = emitGetFromScope(newTemporary(in: &context), scope: scope, variable, JSC.DoNotThrowIfNotFound, in: &context)
                 scratch.value.registers.retainUse(value)
-                valuesToMoveIntoVars.append((identifier, value))
+                valuesToMoveIntoVars.append((identifier: identifier, register: value))
             }
         }
 
@@ -1272,13 +1275,15 @@ extension BytecodeGenerator {
         scratch.value.registers.releaseUse(temp)
 
         // This completes step 28 of section 9.2.12.
-        for (identifier, value) in valuesToMoveIntoVars {
+        for position in valuesToMoveIntoVars.indices {
+            let identifier = valuesToMoveIntoVars[position].identifier
+            let value = valuesToMoveIntoVars[position].register
             let variable = variable(identifier, in: &context)
             let scope = emitResolveScope(nil, variable, in: &context)
             emitPutToScope(scope, variable, value: value, JSC.DoNotThrowIfNotFound, .NotInitialization, in: &context)
         }
-        for (_, value) in valuesToMoveIntoVars {
-            scratch.value.registers.releaseUse(value)
+        for position in valuesToMoveIntoVars.indices {
+            scratch.value.registers.releaseUse(valuesToMoveIntoVars[position].register)
         }
     }
 
@@ -1336,13 +1341,12 @@ extension BytecodeGenerator {
         return scratch.value.registers.argument(index, JSC.virtualRegisterForArgumentIncludingThis(Int32(index), 0))
     }
 
-    func getParameterNames(in context: inout GeneratorContext) -> [JSC.Identifier] {
+    // The function's bound parameter names, appended to `parameterNames` in the C++'s order.
+    func collectParameterNames(into parameterNames: inout UniqueArray<JSC.Identifier>, in context: inout GeneratorContext) {
         guard case .function(let function) = scopeNode.kind else { preconditionFailure("not a function") }
-        var parameterNames: [JSC.Identifier] = []
         for index in 0..<Int(function.parameters.count) {
             collectBoundIdentifiers(arena.value.parameter(at: index, of: function.parameters).pattern, into: &parameterNames, in: &context)
         }
-        return parameterNames
     }
 
     mutating func makeFunction(_ metadata: FunctionMetadataHandle, in context: inout GeneratorContext) -> JSC.JSGenFunctionExecutable {
@@ -1376,9 +1380,12 @@ extension BytecodeGenerator {
 
         var hasParameterNames = false
         if JSC.isGeneratorOrAsyncFunctionWrapperParseMode(codeBlock.parseMode) && JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode) {
-            for name in getParameterNames(in: &context) {
-                context.identifierListAppend(name)
+            var parameterNames = scratch.value.identifierLists.take()
+            collectParameterNames(into: &parameterNames, in: &context)
+            for position in parameterNames.indices {
+                context.identifierListAppend(parameterNames[position])
             }
+            scratch.value.identifierLists.give(&parameterNames)
             hasParameterNames = true
         }
 

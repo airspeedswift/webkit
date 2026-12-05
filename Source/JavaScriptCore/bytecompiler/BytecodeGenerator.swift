@@ -808,8 +808,11 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var exceptionHandlersToEmit = UniqueArray<BytecodeGenerator.CatchEntry>()
     // The lists a construct's emission holds while it runs (counted in retainedBytes): a call's or a spread array's
     // argument registers and a string concatenation's temporaries, a spread's element bits, a concatenation's
-    // operands, a switch's jump table.
+    // operands, a switch's jump table; a function's or a pattern's bound names and an object rest's excluded names,
+    // and the names paired with their registers while a function's parameters or a loop's scope move.
     var registerLists = GeneratorListPool<RegisterID>()
+    var identifierLists = GeneratorListPool<JSC.Identifier>()
+    var identifierRegisterLists = GeneratorListPool<(identifier: JSC.Identifier, register: RegisterID)>()
     var spreadBitLists = GeneratorListPool<Bool>()
     var expressionLists = GeneratorListPool<ExprID>()
     var jumpTableLists = GeneratorListPool<Int32>()
@@ -920,7 +923,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
             &+ functions.retainedBytes &+ identifierMap.retainedBytes &+ jsValueMap.retainedBytes &+ stringMap.retainedBytes
             &+ identifierKeys.retainedBytes &+ spareTDZMapsRetainedBytes &+ spareSwitchClausesRetainedBytes
             &+ registerLists.retainedBytes &+ spreadBitLists.retainedBytes &+ expressionLists.retainedBytes
-            &+ jumpTableLists.retainedBytes
+            &+ jumpTableLists.retainedBytes &+ identifierLists.retainedBytes &+ identifierRegisterLists.retainedBytes
     }
 
     private var spareSwitchClausesRetainedBytes: Int {

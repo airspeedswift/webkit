@@ -288,9 +288,13 @@ extension BytecodeGenerator {
     }
 
     @discardableResult
-    mutating func emitLoad(_ dst: RegisterID?, excludedList: [JSC.Identifier], in context: inout GeneratorContext) -> RegisterID? {
-        for identifier in excludedList {
-            context.identifierListAppend(identifier)
+    mutating func emitLoad(
+        _ dst: RegisterID?,
+        excludedList: borrowing UniqueArray<JSC.Identifier>,
+        in context: inout GeneratorContext
+    ) -> RegisterID? {
+        for position in excludedList.indices {
+            context.identifierListAppend(excludedList[position])
         }
         let setIndex = context.takeIdentifierListAsSetConstant()
         return emitLoad(dst, GeneratorContext.encodedNumber(setIndex), in: &context)

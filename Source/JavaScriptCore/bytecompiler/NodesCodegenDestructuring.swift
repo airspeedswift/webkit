@@ -87,7 +87,7 @@ extension BytecodeGenerator {
     // DestructuringPatternNode::collectBoundIdentifiers
     func collectBoundIdentifiers(
         _ pattern: PatternID,
-        into identifiers: inout [JSC.Identifier],
+        into identifiers: inout UniqueArray<JSC.Identifier>,
         in context: inout GeneratorContext
     ) {
         switch arena.value[pattern].kind {
@@ -494,7 +494,8 @@ extension BytecodeGenerator {
                 if let restElementPropertyName { scratch.value.registers.releaseUse(restElementPropertyName) }
                 if let newObject { scratch.value.registers.releaseUse(newObject) }
             }
-            var excludedList: [JSC.Identifier] = []
+            var excludedList = scratch.value.identifierLists.take()
+            defer { scratch.value.identifierLists.give(&excludedList) }
             var args: CallArguments? = nil
             // The highest of args's registers and their count: the computed keys are written into the registers below it.
             var restArgumentsHighest: RegisterID? = nil

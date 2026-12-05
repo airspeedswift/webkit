@@ -557,13 +557,16 @@ extension BytecodeGenerator {
         let loopSymbolTableIndex = loopSymbolTable.virtualRegister.offset()
 
         // The symbol table's entries in its own (WTF hash) order, which the bytecode follows.
-        var names: [JSC.Identifier] = []
+        var names = scratch.value.identifierLists.take()
+        defer { scratch.value.identifierLists.give(&names) }
         let count = context.symbolTableSnapshot(symbolTable)
         for index in 0..<count {
             names.append(context.snapshotName(index))
         }
-        var activationValuesToCopyOver: [(transitionValue: RegisterID, identifier: JSC.Identifier)] = []
-        for identifier in names {
+        var activationValuesToCopyOver = scratch.value.identifierRegisterLists.take()
+        defer { scratch.value.identifierRegisterLists.give(&activationValuesToCopyOver) }
+        for position in names.indices {
+            let identifier = names[position]
             let entry = context.symbolTableGet(symbolTable, identifier)
             if !entry.varOffset().isScope() {
                 continue
@@ -582,7 +585,7 @@ extension BytecodeGenerator {
                 JSC.DoNotThrowIfNotFound,
                 in: &context
             )
-            activationValuesToCopyOver.append((transitionValue, identifier))
+            activationValuesToCopyOver.append((identifier: identifier, register: transitionValue))
         }
 
         // We need this dynamic behavior of the executing code to ensure
@@ -602,7 +605,9 @@ extension BytecodeGenerator {
         )
         move(scopeRegister, loopScope, in: &context)
 
-        for (transitionValue, identifier) in activationValuesToCopyOver {
+        for position in activationValuesToCopyOver.indices {
+            let identifier = activationValuesToCopyOver[position].identifier
+            let transitionValue = activationValuesToCopyOver[position].register
             let entry = context.symbolTableGet(symbolTable, identifier)
             precondition(!entry.isNull())
             emitPutToScope(
@@ -1245,15 +1250,21 @@ extension BytecodeGenerator {
         var excludedNames = Set<IdentifierKey>()
         var size = 0
         var stackIndex = scratch.value.privateNamesStack.count
+        var identifiers = scratch.value.identifierLists.take()
+        defer { scratch.value.identifierLists.give(&identifiers) }
         while stackIndex > 0 {
             stackIndex -= 1
             let names = scratch.value.privateNamesStack[stackIndex]
-            var identifiers: [JSC.Identifier] = []
+            identifiers.removeAll()
             let count = context.privateNamesSnapshot(names)
             for index in 0..<count {
                 identifiers.append(context.snapshotName(index))
             }
-            for identifier in identifiers where excludedNames.insert(key(of: identifier, in: &context)).inserted {
+            for position in identifiers.indices {
+                let identifier = identifiers[position]
+                guard excludedNames.insert(key(of: identifier, in: &context)).inserted else {
+                    continue
+                }
                 guard let entry = Optional(fromCxx: context.privateNamesFind(names, identifier)) else {
                     preconditionFailure("a snapshot name is present")
                 }
