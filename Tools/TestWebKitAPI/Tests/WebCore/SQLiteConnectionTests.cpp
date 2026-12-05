@@ -30,12 +30,15 @@
 #include <WebCore/SQLiteDatabaseTracker.h>
 #include <WebCore/SQLiteFileSystem.h>
 #include <sqlite3.h>
-#include <unistd.h>
 #include <wtf/FileSystem.h>
 #include <wtf/text/WTFString.h>
 
 #if PLATFORM(COCOA)
 #include <dlfcn.h>
+#endif
+
+#if !OS(WINDOWS)
+#include <unistd.h>
 #endif
 
 namespace TestWebKitAPI {
@@ -48,7 +51,11 @@ class Harness final : public SQLiteDatabaseTrackerClient {
 public:
     Harness()
     {
+#if USE(GLIB) || PLATFORM(COCOA)
         m_directory = FileSystem::createTemporaryDirectory("SQLiteConnectionTests"_s);
+#else
+        m_directory = FileSystem::createTemporaryDirectory();
+#endif
         m_connection = SQLiteConnection::create();
         EXPECT_EQ(SQLITE_OK, m_connection->open(SQLiteFileSystem::appendDatabaseFileNameToPath(m_directory, "test.db"_s), SQLiteConnectionOpenMode::ReadWriteCreate, SQLiteCanSuspendWhileLocked::No, SQLiteFileProtectionCompleteUntilFirstUserAuthentication::No));
         SQLiteDatabaseTracker::setClient(this);

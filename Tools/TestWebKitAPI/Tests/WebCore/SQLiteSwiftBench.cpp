@@ -95,7 +95,11 @@ private:
 class TemporaryDirectory {
 public:
     TemporaryDirectory()
+#if USE(GLIB) || PLATFORM(COCOA)
         : m_path(FileSystem::createTemporaryDirectory("SQLiteSwiftBench"_s))
+#else
+        : m_path(FileSystem::createTemporaryDirectory())
+#endif
     {
     }
     ~TemporaryDirectory() { FileSystem::deleteNonEmptyDirectory(m_path); }
