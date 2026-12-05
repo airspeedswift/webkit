@@ -380,7 +380,7 @@ extension ParsedRootSwift {
             swap(&table.spareParserBuffers, &parserBuffers)
             // The free cells stay counted as keeping arenas until the next parses reserve them, so that releases
             // meanwhile keep no new ones.
-            var cells: [ParsedRootCell] = []
+            var cells = UniqueArray<ParsedRootCell>()
             cells.reserveCapacity(table.slots.count)
             for slot in table.slots.indices {
                 cells.append(table.slots[slot].cell)
@@ -390,8 +390,8 @@ extension ParsedRootSwift {
         // Freed here, after the table's lock is given up.
         scratch = nil
         parserBuffers = nil
-        for cell in cells {
-            cell.state
+        for index in cells.indices {
+            cells[index].state
                 .withLock { state in
                     // A free cell's arena; a live cell's is its root's, and a reserved cell's is in its builder.
                     if state.scope == nil {
