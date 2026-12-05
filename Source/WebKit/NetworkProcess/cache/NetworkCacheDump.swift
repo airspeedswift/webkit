@@ -112,7 +112,10 @@ final class NetworkCacheDumpJSON {
     private func appendQuotedHex(_ hash: WebKit.NetworkCache.CompressionDictionaryHash) {
         var characters: [WTF.Latin1Character] = []
         characters.reserveCapacity(2 * Int(hash.size()))
-        for byte in hash {
+        // FIXME: Iterate over the bytes once a std::array used as a Swift collection links under ThinLTO on Windows
+        // (undefined "_TC" symbol): they are read through operator[] until then.
+        for index in 0..<Int(hash.size()) {
+            let byte = hash[index]
             characters.append(asciiHexDigit(byte >> 4))
             characters.append(asciiHexDigit(byte & 0xF))
         }

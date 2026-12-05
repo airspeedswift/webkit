@@ -56,21 +56,25 @@ struct FileSystemStorageManagerState {
     var lockMap: [[UInt16]: Lock] = [:]
     var globalIdentifierRegistry: [FileSystemHandleGlobalIdentifier: GlobalIdentifierEntry] = [:]
 
+    // FIXME: Mutate the entry in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC" symbol).
     mutating func addReference(_ globalIdentifier: FileSystemHandleGlobalIdentifier) {
-        guard case .count(let count) = globalIdentifierRegistry[globalIdentifier]?.refcount else {
+        guard var entry = globalIdentifierRegistry[globalIdentifier], case .count(let count) = entry.refcount else {
             return
         }
-        globalIdentifierRegistry[globalIdentifier]?.refcount = count == UInt32.max ? .overflowed : .count(count + 1)
+        entry.refcount = count == UInt32.max ? .overflowed : .count(count + 1)
+        globalIdentifierRegistry[globalIdentifier] = entry
     }
 
+    // FIXME: Mutate the entry in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC" symbol).
     mutating func removeReference(_ globalIdentifier: FileSystemHandleGlobalIdentifier) {
-        guard case .count(let count) = globalIdentifierRegistry[globalIdentifier]?.refcount, count != 0 else {
+        guard var entry = globalIdentifierRegistry[globalIdentifier], case .count(let count) = entry.refcount, count != 0 else {
             return
         }
         if count == 1 {
             globalIdentifierRegistry[globalIdentifier] = nil
         } else {
-            globalIdentifierRegistry[globalIdentifier]?.refcount = .count(count - 1)
+            entry.refcount = .count(count - 1)
+            globalIdentifierRegistry[globalIdentifier] = entry
         }
     }
 }
@@ -225,8 +229,13 @@ extension WebKit.FileSystemStorageManager {
         // Swift cannot compare C++ objects' identities, and a handle's identifier is its own.
         assert(takenHandle?.ipcIdentifier == identifier)
         fileSystemStorageManagerStates.withState(for: swiftKey()) { state in
-            if let connection = state.handlesByConnection.first(where: { $0.value.contains(identifier) })?.key {
-                _ = state.handlesByConnection[connection]?.remove(identifier)
+            // FIXME: Mutate the set in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol). Until then the set is swapped out, so that it is not copied, and put back in its own place.
+            if let connection = state.handlesByConnection.first(where: { $0.value.contains(identifier) })?.key,
+                var handles = state.handlesByConnection.updateValue([], forKey: connection)
+            {
+                handles.remove(identifier)
+                state.handlesByConnection[connection] = handles
             }
         }
     }

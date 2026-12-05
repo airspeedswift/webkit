@@ -172,10 +172,17 @@ extension WebKit.CacheStorageManager {
             state.activeConnections.remove(connectionKey)
             var unusedCacheIdentifiers: [WebCore.DOMCacheIdentifier] = []
             for cacheKey in Array(state.cacheRefConnections.keys) {
-                state.cacheRefConnections[cacheKey]?.connections.removeAll { $0 == connectionKey }
-                if let references = state.cacheRefConnections[cacheKey], references.connections.isEmpty {
+                // FIXME: Mutate the references in place once a Dictionary _modify links under ThinLTO on Windows
+                // (undefined "_TC" symbol).
+                guard var references = state.cacheRefConnections[cacheKey] else {
+                    continue
+                }
+                references.connections.removeAll { $0 == connectionKey }
+                if references.connections.isEmpty {
                     state.cacheRefConnections[cacheKey] = nil
                     unusedCacheIdentifiers.append(references.identifier)
+                } else {
+                    state.cacheRefConnections[cacheKey] = references
                 }
             }
             return unusedCacheIdentifiers

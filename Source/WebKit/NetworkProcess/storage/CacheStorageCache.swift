@@ -315,10 +315,15 @@ extension WebKit.CacheStorageCache {
         setRecordInformation(recordInfo, identifier)
         let record = CacheStorageCacheState.Record(recordInfo, identifier: identifier)
         cacheStorageCacheStates.withState(for: swiftKey()) { state in
-            guard let position = state.records[keyURL]?.firstIndex(where: { $0.identifier == identifier }) else {
+            // FIXME: Mutate the records in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol). Until then the records are swapped out, so that they are not copied, and put back in their own place.
+            guard let position = state.records[keyURL]?.firstIndex(where: { $0.identifier == identifier }),
+                var records = state.records.updateValue([], forKey: keyURL)
+            else {
                 preconditionFailure("The record to replace is in the cache")
             }
-            state.records[keyURL]?[position] = record
+            records[position] = record
+            state.records[keyURL] = records
         }
     }
 
