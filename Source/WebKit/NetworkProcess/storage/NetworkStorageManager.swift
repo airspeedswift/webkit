@@ -65,7 +65,7 @@ private func takeOrigin(_ argument: CxxDecodedArguments.NetworkStorageManager.Fi
 }
 
 // A reply that a completion handler sends later, taken out of it once.
-private final class PendingReply<Reply: ~Copyable> {
+private final class NetworkStoragePendingReply<Reply: ~Copyable> {
     private var reply: Reply?
 
     init(_ reply: consuming Reply) {
@@ -272,7 +272,7 @@ extension WebKit.NetworkStorageManager {
             return
         }
 
-        let pending = PendingReply(reply)
+        let pending = NetworkStoragePendingReply(reply)
         allowAccessToFile(
             connection,
             consuming: path,
@@ -312,7 +312,7 @@ extension WebKit.NetworkStorageManager {
             return
         }
 
-        let pending = PendingReply(reply)
+        let pending = NetworkStoragePendingReply(reply)
         handle.requestNewCapacityForSyncAccessHandle(accessHandleIdentifier, newCapacity: newCapacity) {
             capacity in
             if let reply = pending.take() {
@@ -372,7 +372,7 @@ extension WebKit.NetworkStorageManager {
             return
         }
 
-        let pending = PendingReply(reply)
+        let pending = NetworkStoragePendingReply(reply)
         handle.executeCommandForWritable(
             streamIdentifier,
             type: type,
@@ -522,7 +522,7 @@ extension WebKit.NetworkStorageManager {
         }
 
         let manager = cacheStorageManager(origin, .Yes).get()
-        let pending = PendingReply(reply)
+        let pending = NetworkStoragePendingReply(reply)
         manager.openCache(name) { result in
             if let reply = pending.take() {
                 reply.send(result.map { IPCTypes.CacheIdentifierOperationResult(identifier: $0, hadStorageError: false) })
@@ -543,7 +543,7 @@ extension WebKit.NetworkStorageManager {
         }
 
         let manager = cacheStorageManager(origin, .No).get()
-        let pending = PendingReply(reply)
+        let pending = NetworkStoragePendingReply(reply)
         manager.allCaches { result in
             if let reply = pending.take() {
                 reply.send(result)
@@ -597,7 +597,7 @@ extension WebKit.NetworkStorageManager {
         queryOptions.ignoreSearch = options.ignoreSearch
         queryOptions.ignoreMethod = options.ignoreMethod
         queryOptions.ignoreVary = options.ignoreVary
-        let pending = PendingReply(reply)
+        let pending = NetworkStoragePendingReply(reply)
         cache.removeRecords(WebKit.cacheStorageTakeRequest(request), queryOptions) { result in
             if let reply = pending.take() {
                 reply.send(result)
@@ -625,7 +625,7 @@ extension WebKit.NetworkStorageManager {
             return
         }
 
-        let pending = PendingReply(reply)
+        let pending = NetworkStoragePendingReply(reply)
         cache.putRecords(cacheStorageRecords) { result in
             if let reply = pending.take() {
                 reply.send(result)
