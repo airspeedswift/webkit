@@ -57,7 +57,7 @@ extension WebCore.SWServer {
     @cxx
     @implementation
     func maxRegistrationCount() -> UInt32 {
-        m_overrideServiceWorkerRegistrationCountTestingValue.value ?? Self.defaultMaxRegistrationCount()
+        overrideServiceWorkerRegistrationCountTestingValueOr(Self.defaultMaxRegistrationCount())
     }
 
     /// Whether the registrations of topOrigin have been read from disk.

@@ -345,6 +345,8 @@ private:
 
     NODELETE unsigned maxRegistrationCount();
     static constexpr unsigned defaultMaxRegistrationCount() { return 3; }
+    // For Swift, which on Windows must not use std::optional<unsigned> through CxxOptional.
+    unsigned overrideServiceWorkerRegistrationCountTestingValueOr(unsigned defaultValue) const { return m_overrideServiceWorkerRegistrationCountTestingValue.value_or(defaultValue); }
     bool allowLoopbackIPAddress(const String&);
     void validateRegistrationDomain(RegistrableDomain, ServiceWorkerJobType, bool, CompletionHandler<void(bool)>&&);
 
