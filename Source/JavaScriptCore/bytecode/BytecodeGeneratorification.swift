@@ -37,7 +37,7 @@ extension BytecodeGenerator {
     mutating func performGeneratorification(in context: inout GeneratorContext) {
         // The constructor's scan, over the stream as the generator left it.
         var enterPoint = 0
-        var yields: [YieldData] = []
+        var yields = UniqueArray<YieldData>()
         var frameData: (point: Int, operands: OpCreateGeneratorFrameEnvironment.Operands)?
         var offset = 0
         let end = sink.instructionPosition(in: &context)
@@ -63,8 +63,8 @@ extension BytecodeGenerator {
         }
 
         // We calculate the liveness at each merge point. This gives us the information which registers should be saved and resumed conservatively.
-        for (index, data) in yields.enumerated() {
-            JSC.bytecodeGeneratorSetYieldPoint(&context, UInt32(index), UInt32(data.point))
+        for index in yields.indices {
+            JSC.bytecodeGeneratorSetYieldPoint(&context, UInt32(index), UInt32(yields[index].point))
         }
         context.computeGeneratorLiveness(UInt32(yields.count))
         for index in yields.indices {

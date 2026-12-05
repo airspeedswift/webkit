@@ -1367,7 +1367,7 @@ extension Parser {
         allowFunctionDeclarationAsStatement: Bool,
         _ facade: inout JSC.JSParseFacade
     ) -> B.Statement {
-        var labels: [LabelInfo] = []
+        var labels = UniqueArray<LabelInfo>()
         var location = JSC.JSTokenLocation()
         var isFirstLabel = true
         repeat {
@@ -1399,7 +1399,7 @@ extension Parser {
 
             // This is O(N^2) over the current list of consecutive labels, but I have never seen more than one label
             // in a row in the real world.
-            if labels.contains(where: { facade.sameIdentifier(ident, $0.ident) }) {
+            for position in labels.indices where facade.sameIdentifier(ident, labels[position].ident) {
                 return fail(ErrorMessage(.text("Attempted to redeclare the label '"), .identifier(ident), .text("'")))
             }
             if label(ident, &facade) != nil {
@@ -1415,8 +1415,8 @@ extension Parser {
             isLoop = false
         }
         let labelScope = current
-        for info in labels {
-            pushLabel(info.ident, isLoop: isLoop)
+        for position in labels.indices {
+            pushLabel(labels[position].ident, isLoop: isLoop)
         }
         var statement = B.Statement.null
         if allowFunctionDeclarationAsStatement && match(.functionKeyword) && !strictMode {
@@ -1431,13 +1431,16 @@ extension Parser {
         } else {
             statement = parseStatement(&context, &facade)
         }
-        for _ in labels {
+        for _ in labels.indices {
             popLabel(labelScope)
         }
         if statement.isNull {
             return fail("Cannot parse statement")
         }
-        for info in labels.reversed() {
+        var position = labels.count
+        while position > 0 {
+            position -= 1
+            let info = labels[position]
             statement = context.createLabelStatement(&facade, location, info.ident, statement, info.start, info.end)
         }
         return statement
@@ -1521,7 +1524,7 @@ extension Parser {
             return context.createIfStatement(&facade, ifLocation, condition, trueBlock, block)
         }
 
-        var chain: [(condition: B.Expression, location: JSC.JSTokenLocation, trueBlock: B.Statement)] = []
+        var chain = UniqueArray<(condition: B.Expression, location: JSC.JSTokenLocation, trueBlock: B.Statement)>()
         var elseBlock: B.Statement?
         while true {
             next([], &facade)
@@ -1568,7 +1571,8 @@ extension Parser {
             context.setEndOffset(&facade, falseBlock, context.endOffset(&facade, last.trueBlock))
         }
 
-        while let link = chain.popLast() {
+        while !chain.isEmpty {
+            let link = chain.removeLast()
             let ifStatement = context.createIfStatement(&facade, link.location, link.condition, link.trueBlock, falseBlock)
             context.setEndOffset(&facade, ifStatement, context.endOffset(&facade, falseBlock))
             falseBlock = ifStatement
