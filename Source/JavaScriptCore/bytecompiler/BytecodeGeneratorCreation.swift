@@ -223,7 +223,7 @@ extension BytecodeGenerator {
     @discardableResult
     mutating func emitNewClassFieldInitializerFunction(
         _ dst: RegisterID,
-        _ classElementDefinitions: consuming [ClassElementDefinition],
+        _ classElementDefinitions: borrowing UniqueArray<ClassElementDefinition>,
         isDerived: Bool,
         in context: inout GeneratorContext
     ) -> RegisterID {
@@ -240,7 +240,8 @@ extension BytecodeGenerator {
         let variablesUnderTDZ = getVariablesUnderTDZ(in: &context)
         let parentPrivateNameEnvironment = getAvailablePrivateAccessNames(in: &context)
 
-        for definition in classElementDefinitions {
+        for position in classElementDefinitions.indices {
+            let definition = classElementDefinitions[position]
             context.classElementDefinitionAppend(
                 definition.ident,
                 definition.position,

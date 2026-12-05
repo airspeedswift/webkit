@@ -2779,11 +2779,11 @@ extension BytecodeGenerator {
             in: &context
         )
 
-        var staticElementDefinitions: [ClassElementDefinition] = []
+        var staticElementDefinitions = UniqueArray<ClassElementDefinition>()
         if let classElements = node.classElements {
             emitDeclarePrivateFieldNames(classElements, scope: unwrap(scopeRegister), in: &context)
 
-            var instanceElementDefinitions: [ClassElementDefinition] = []
+            var instanceElementDefinitions = UniqueArray<ClassElementDefinition>()
             _ = emitDefineClassElements(
                 classElements,
                 constructor: constructor,

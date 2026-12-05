@@ -3251,8 +3251,8 @@ extension BytecodeGenerator {
     // PropertyListNode::emitBytecode(generator, dst): an object literal's properties.
     @inline(never)
     mutating func emitPropertyListBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
-        var instanceElementDefinitions: [ClassElementDefinition] = []
-        var staticElementDefinitions: [ClassElementDefinition] = []
+        var instanceElementDefinitions = UniqueArray<ClassElementDefinition>()
+        var staticElementDefinitions = UniqueArray<ClassElementDefinition>()
         let result = emitPropertyList(
             node,
             dstOrConstructor: dst,
@@ -3271,8 +3271,8 @@ extension BytecodeGenerator {
         _ node: ExprID,
         constructor: RegisterID,
         prototype: RegisterID,
-        instanceElementDefinitions: inout [ClassElementDefinition],
-        staticElementDefinitions: inout [ClassElementDefinition],
+        instanceElementDefinitions: inout UniqueArray<ClassElementDefinition>,
+        staticElementDefinitions: inout UniqueArray<ClassElementDefinition>,
         in context: inout GeneratorContext
     ) -> RegisterID? {
         emitPropertyList(
@@ -3319,8 +3319,8 @@ extension BytecodeGenerator {
         _ list: ExprID,
         dstOrConstructor: RegisterID?,
         prototype: RegisterID?,
-        instanceElementDefinitions: inout [ClassElementDefinition],
-        staticElementDefinitions: inout [ClassElementDefinition],
+        instanceElementDefinitions: inout UniqueArray<ClassElementDefinition>,
+        staticElementDefinitions: inout UniqueArray<ClassElementDefinition>,
         in context: inout GeneratorContext
     ) -> RegisterID? {
         if propertyListNode(list).hasPrivateAccessors {
@@ -3365,9 +3365,10 @@ extension BytecodeGenerator {
             // just emit everything as that may override previous values.
             var canOverrideProperties = false
 
-            // Looked up by name only, never iterated: their order does not reach the bytecode.
-            var instanceMap: [IdentifierKey: GetterSetterPair] = [:]
-            var staticMap: [IdentifierKey: GetterSetterPair] = [:]
+            // Looked up by name only, never iterated: their order does not reach the bytecode. A map scans its few
+            // entries and indexes only past GeneratorMap's scan limit, as the scratch's maps.
+            var instanceMap = GeneratorMap<IdentifierKey, GetterSetterPair>()
+            var staticMap = GeneratorMap<IdentifierKey, GetterSetterPair>()
 
             // Build a map, pairing get/set values together.
             var q: ExprID? = remaining
@@ -3405,9 +3406,9 @@ extension BytecodeGenerator {
                     pair = resultPair
                 }
                 if node.isStaticClassProperty {
-                    staticMap[name] = pair
+                    staticMap.set(pair, for: name)
                 } else {
-                    instanceMap[name] = pair
+                    instanceMap.set(pair, for: name)
                 }
             }
 
@@ -3580,8 +3581,8 @@ extension BytecodeGenerator {
         // The accessors are declared in the order of a hash table keyed by the private names, which their symbol
         // hashes decide. The context builds that table from the names in list order and returns its order; the
         // pairs are looked up by name.
-        var pairs: [GetterSetterPair] = []
-        var pairIndex: [IdentifierKey: Int] = [:]
+        var pairs = UniqueArray<GetterSetterPair>()
+        var pairIndex = GeneratorMap<IdentifierKey, Int>()
         var p: ExprID? = list
         while let current = p {
             let item = propertyListNode(current)
@@ -3599,15 +3600,20 @@ extension BytecodeGenerator {
             if let index = pairIndex[key(of: name, in: &context)] {
                 pairs[index].second = item.node
             } else {
-                pairIndex[key(of: name, in: &context)] = pairs.count
+                pairIndex.append(key(of: name, in: &context), pairs.count)
                 pairs.append(GetterSetterPair(first: item.node, second: nil))
             }
         }
         let count = context.takeIdentifierListAsPrivateAccessorOrder()
-        let order = (0..<count).map { key(of: context.snapshotName($0), in: &context) }
+        var order = UniqueArray<IdentifierKey>()
+        order.reserveCapacity(Int(count))
+        for position in 0..<count {
+            order.append(key(of: context.snapshotName(position), in: &context))
+        }
 
         // Then we declare private accessors
-        for name in order {
+        for position in order.indices {
+            let name = order[position]
             guard let index = pairIndex[name] else {
                 preconditionFailure("the private accessor order holds only the list's names")
             }
