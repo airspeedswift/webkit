@@ -477,11 +477,19 @@ public:
     unsigned instructionCount() const { return m_instructionCount; }
     OptionSet<CodeGenerationMode> codeGenerationMode;
 
-    // Every byte of the stream is in exactly one whole instruction, which starts at a recorded start: each append
-    // records the start of the instruction it checked, a patch writes only operand bytes of one instruction, a rewind
-    // goes back to a start, and an overwrite replaces one instruction with whole ones of its length. So the starts are
-    // those a walk of the stream finds, and finalizeCodeBlock does not walk it.
-    void recordInstructionStart(unsigned offset);
+    // Every byte of the stream is in exactly one whole instruction: each append checks that its bytes are one, a patch
+    // writes only operand bytes of an instruction at a recorded start, a rewind goes back to the start of the last
+    // instruction, and an overwrite replaces one instruction at a recorded start with whole ones of its length. So
+    // finalizeCodeBlock does not walk the stream. The recorded starts are those of the instructions a patch or an
+    // overwrite can name (bytecodeGeneratorIsPatchedInPlace), each a start a walk of the stream finds; the rest are not recorded, so that
+    // the append of any other instruction stores only its start as the last one.
+    NEVER_INLINE void recordInstructionStart(unsigned offset);
+    void didAppendInstruction(unsigned offset, bool isPatchedInPlace)
+    {
+        m_lastInstructionStart = offset;
+        if (isPatchedInPlace)
+            recordInstructionStart(offset);
+    }
     bool isInstructionStart(unsigned offset);
     unsigned instructionStartAtOrBefore(unsigned offset);
     void checkPatch(unsigned offset, size_t size, bool isOneOperand);
@@ -496,6 +504,7 @@ private:
     friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
     friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
     friend void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned, unsigned, std::span<const uint8_t> bytes NOESCAPE);
+    friend void bytecodeGeneratorOverwriteInstruction(BytecodeGeneratorContext&, unsigned, std::span<const uint8_t> bytes NOESCAPE);
 
     void recordInstructionStartsAfterRewrite();
 
@@ -555,8 +564,11 @@ private:
     // before an offset are unchanged when it is taken.
     Vector<unsigned> m_rewriteOffsets;
     size_t m_rewriteOffsetsLeft { 0 };
-    // Bit k % 64 of word k / 64 is set when an instruction starts at offset k.
+    // Bit k % 64 of word k / 64 is set when a recorded instruction starts at offset k.
     Vector<uint64_t> m_instructionStarts;
+    // The start of the last instruction appended, none after a rewind.
+    static constexpr unsigned noInstructionStart = std::numeric_limits<unsigned>::max();
+    unsigned m_lastInstructionStart { noInstructionStart };
     // A rewrite moved the instructions after each range it replaced: the next reader of the starts records them again
     // with a walk of the stream.
     bool m_instructionStartsMoved { false };
@@ -603,14 +615,22 @@ ALWAYS_INLINE size_t bytecodeGeneratorInstructionLength(std::span<const uint8_t>
     return length <= bytes.size() ? length : 0;
 }
 
-ALWAYS_INLINE void BytecodeGeneratorContextState::recordInstructionStart(unsigned offset)
+// The instructions written over after they are appended: the jumps setJumpTarget points at a label, the inline capacity
+// StaticPropertyAnalyzer sets, and the ones ForInContext.finalize rewrites. On an emitter's constant encoding this folds,
+// so the other emitters record nothing.
+ALWAYS_INLINE bool bytecodeGeneratorIsPatchedInPlace(std::span<const uint8_t> bytes)
 {
-    size_t word = offset / 64;
-    // grow() leaves new words of a scalar Vector uninitialized, and clear() keeps the capacity, so a new word is appended
-    // as zero: otherwise it would hold an earlier function's starts.
-    while (word >= m_instructionStarts.size())
-        m_instructionStarts.append(0);
-    m_instructionStarts[word] |= uint64_t { 1 } << (offset % 64);
+    auto opcodeID = static_cast<OpcodeID>(bytes[bytes[0] == op_wide16 || bytes[0] == op_wide32]);
+    switch (opcodeID) {
+    case op_create_this:
+    case op_new_object:
+    case op_enumerator_get_by_val:
+    case op_enumerator_in_by_val:
+    case op_enumerator_put_by_val:
+        return true;
+    default:
+        return isBranch(opcodeID);
+    }
 }
 
 ALWAYS_INLINE bool BytecodeGeneratorContextState::isInstructionStart(unsigned offset)
@@ -651,8 +671,9 @@ ALWAYS_INLINE void BytecodeGeneratorContextState::checkPatch(unsigned offset, si
         RELEASE_ASSERT(size == size_t { 1 } << operandShift && !((offset - firstOperand) & (size - 1)));
 }
 
-// The bytes are one whole instruction, recorded as the next start: on the emitters' constant encodings the check folds to
-// a few compares. The stream ends at the position (a rewind and a rewrite leave the writer at its end), where it goes.
+// The bytes are one whole instruction, the last one, recorded as a start if it can be patched: on the emitters' constant
+// encodings the check and the choice fold to a few compares. The stream ends at the position (a rewind and a rewrite leave
+// the writer at its end), where it goes.
 ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, std::span<const uint8_t> bytes NOESCAPE)
 {
     RELEASE_ASSERT(bytecodeGeneratorInstructionLength(bytes) == bytes.size());
@@ -662,7 +683,7 @@ ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, st
     writer.m_instructions.grow(position + bytes.size());
     memcpySpan(writer.m_instructions.mutableSpan().subspan(position, bytes.size()), bytes);
     writer.seek(position + bytes.size());
-    state.recordInstructionStart(position);
+    state.didAppendInstruction(static_cast<unsigned>(position), bytecodeGeneratorIsPatchedInPlace(bytes));
 }
 
 ALWAYS_INLINE void bytecodeGeneratorPatch(BytecodeGeneratorContext& context, unsigned offset, std::span<const uint8_t> bytes NOESCAPE)
