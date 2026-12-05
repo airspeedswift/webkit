@@ -1653,8 +1653,8 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         _ node: ExprID,
         constructor: RegisterID,
         prototype: RegisterID,
-        instanceElementDefinitions: inout [ClassElementDefinition],
-        staticElementDefinitions: inout [ClassElementDefinition],
+        instanceElementDefinitions: inout UniqueArray<ClassElementDefinition>,
+        staticElementDefinitions: inout UniqueArray<ClassElementDefinition>,
         in context: inout GeneratorContext
     ) -> RegisterID? {
         assert(scratch.value.registers.refCount(of: constructor) != 0 && scratch.value.registers.refCount(of: prototype) != 0)
