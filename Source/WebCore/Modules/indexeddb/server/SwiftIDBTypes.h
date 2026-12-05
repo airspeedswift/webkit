@@ -618,7 +618,6 @@ ALWAYS_INLINE ClientOrigin idbMakeClientOrigin(const SecurityOriginData& topOrig
 }
 
 // The file operations of IDBServer's and IDBStorageManager's directory walks, one call each.
-using IDBOptionalSecurityOriginData = std::optional<SecurityOriginData>;
 
 ALWAYS_INLINE size_t idbStringLength(const String& string)
 {
@@ -635,9 +634,15 @@ ALWAYS_INLINE bool idbStringHasASCIIDigitAt(const String& string, size_t index)
     return isASCIIDigit(string[index]);
 }
 
-ALWAYS_INLINE IDBOptionalSecurityOriginData idbSecurityOriginFromDatabaseIdentifier(const String& identifier)
+// Sets origin and returns true when the identifier encodes one. An out argument, since on Windows Swift must not use
+// std::optional<SecurityOriginData> through CxxOptional.
+ALWAYS_INLINE bool idbSecurityOriginFromDatabaseIdentifier(const String& identifier, SecurityOriginData& origin)
 {
-    return SecurityOriginData::fromDatabaseIdentifier(identifier);
+    auto result = SecurityOriginData::fromDatabaseIdentifier(identifier);
+    if (!result)
+        return false;
+    origin = WTF::move(*result);
+    return true;
 }
 
 ALWAYS_INLINE bool idbMakeAllDirectories(const String& path)

@@ -181,6 +181,8 @@ private:
     // FIXME: (rdar://130765784) Swift takes a foreign reference's address only through unsafeBitCast, which is not
     // memory safe, so it logs it as "%p" through this.
     String logAddress() const { return WTF::toString(RawPointer(this)); } // RELEASE_LOG's "%p" of this.
+    // For Swift, which on Windows must not use std::optional<WebCore::SWServerConnectionIdentifier> through CxxOptional.
+    uint64_t serverConnectionIdentifierValue() const { return m_serverConnectionIdentifier.value().toUInt64(); }
 
     WeakPtr<WebSWServerConnection> m_swServerConnection;
     WeakPtr<NetworkResourceLoader> m_loader;

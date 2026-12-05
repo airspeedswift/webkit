@@ -445,7 +445,7 @@ final class IDBStorageRegistry {
     @used
     func transaction(_ identifier: consuming WebCore.IDBResourceIdentifier, ipc ipcConnection: UInt64) -> IDBTransactionLookup {
         precondition(queue.isCurrent())
-        if Optional(fromCxx: identifier.connectionIdentifier()) == nil {
+        if !identifier.hasConnectionIdentifier() {
             return .invalidMessage
         }
         if identifier.isEmpty() {

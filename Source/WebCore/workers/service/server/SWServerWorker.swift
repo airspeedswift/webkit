@@ -233,11 +233,7 @@ extension WebCore.SWServerWorker {
         guard let server = m_server.get() else {
             return false
         }
-        let registrationIdentifier = server.clientIdentifierToControllingRegistration(clientIdentifier)
-        guard let registrationIdentifier = registrationIdentifier.value else {
-            return false
-        }
-        return registrationIdentifier.isEqual(m_data.registrationIdentifier)
+        return server.isClientControlledByRegistration(clientIdentifier, m_data.registrationIdentifier)
     }
 
     @cxx

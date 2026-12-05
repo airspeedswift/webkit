@@ -303,6 +303,8 @@ public:
     ShouldDelayRemoval removeContextConnectionIfPossible(const RegistrableDomain&);
 
     NODELETE std::optional<ServiceWorkerRegistrationIdentifier> clientIdentifierToControllingRegistration(ScriptExecutionContextIdentifier) const;
+    // For Swift, which on Windows must not use std::optional<ServiceWorkerRegistrationIdentifier> through CxxOptional.
+    bool isClientControlledByRegistration(ScriptExecutionContextIdentifier clientIdentifier, ServiceWorkerRegistrationIdentifier registrationIdentifier) const { return clientIdentifierToControllingRegistration(clientIdentifier) == registrationIdentifier; }
     WEBCORE_EXPORT void forEachClientForOrigin(const ClientOrigin&, NOESCAPE const Function<void(ServiceWorkerClientData&)>&);
     void forEachClientForOrigin(const ClientOrigin&, NOESCAPE const Function<void(const ServiceWorkerClientData&)>&) const;
 

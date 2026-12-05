@@ -59,6 +59,8 @@ public:
     friend bool operator==(const IDBResourceIdentifier&, const IDBResourceIdentifier&) = default;
     
     std::optional<IDBConnectionIdentifier> connectionIdentifier() const { return m_idbConnectionIdentifier; }
+    // For Swift, which on Windows must not use std::optional<IDBConnectionIdentifier> through CxxOptional.
+    bool hasConnectionIdentifier() const { return !!m_idbConnectionIdentifier; }
 
     NODELETE WEBCORE_EXPORT IDBResourceIdentifier isolatedCopy() const;
 

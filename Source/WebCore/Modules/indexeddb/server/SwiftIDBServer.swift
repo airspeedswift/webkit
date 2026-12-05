@@ -749,7 +749,8 @@ public final class SwiftIDBServer {
 public enum IDBDatabaseFiles {
     /// The origin a directory's name encodes, or nil for a name that encodes none.
     public static func securityOrigin(ofDatabaseIdentifier identifier: WTF.String) -> WebCore.SecurityOriginData? {
-        Optional(fromCxx: WebCore.idbSecurityOriginFromDatabaseIdentifier(identifier))
+        var origin = WebCore.SecurityOriginData()
+        return WebCore.idbSecurityOriginFromDatabaseIdentifier(identifier, &origin) ? origin : nil
     }
 
     /// The database name that the name of a SQLite store's directory encodes; the storage manager hashes it when it migrates an origin.
