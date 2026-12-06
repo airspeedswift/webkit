@@ -306,7 +306,6 @@ public:
     unsigned addSwitchJumpTable();
     unsigned addStringSwitchJumpTable();
     void initSimpleJumpTable(unsigned table, int32_t min, unsigned count, bool isList);
-    void simpleJumpTableAdd(unsigned table, int32_t key, int32_t offset);
     void setSimpleJumpTableOffset(unsigned table, unsigned index, int32_t offset);
     void setSimpleJumpTableDefault(unsigned table, int32_t offset);
     bool addStringJumpTableEntry(unsigned table, const Identifier&, int32_t offset);
@@ -483,6 +482,9 @@ void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned yield, u
 // A string switch's jump table in one call: clauses holds, per clause in source order, the JSParseIdentifier index of
 // its name and its jump offset; each is added in turn (the first of a duplicate name wins), then the default offset.
 void bytecodeGeneratorFillStringJumpTable(BytecodeGeneratorContext&, unsigned table, std::span<const int32_t> clauses NOESCAPE, int32_t defaultOffset);
+// An immediate or character switch's jump table in one call: branchOffsets is the whole table, an offset per key from min
+// (0 for none) when dense, or (key, offset) pairs when isList; then the default offset.
+void bytecodeGeneratorFillSimpleJumpTable(BytecodeGeneratorContext&, unsigned table, int32_t min, bool isList, std::span<const int32_t> branchOffsets NOESCAPE, int32_t defaultOffset);
 
 // One per VM (VM::bytecodeGeneratorContextState), begun for a function and cleared after it, so that its containers
 // keep their capacity from one function to the next; a generation nested in another gets one of its own.

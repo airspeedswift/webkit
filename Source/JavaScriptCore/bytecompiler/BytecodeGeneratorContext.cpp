@@ -561,7 +561,6 @@ void BytecodeGeneratorContext::initSimpleJumpTable(unsigned table, int32_t min, 
     std::ranges::fill(jumpTable.m_branchOffsets, 0);
 }
 
-void BytecodeGeneratorContext::simpleJumpTableAdd(unsigned table, int32_t key, int32_t offset) { state().codeBlock().unlinkedSwitchJumpTable(table).add(key, offset); }
 void BytecodeGeneratorContext::setSimpleJumpTableOffset(unsigned table, unsigned index, int32_t offset) { state().codeBlock().unlinkedSwitchJumpTable(table).m_branchOffsets[index] = offset; }
 void BytecodeGeneratorContext::setSimpleJumpTableDefault(unsigned table, int32_t offset) { state().codeBlock().unlinkedSwitchJumpTable(table).m_defaultOffset = offset; }
 
@@ -594,6 +593,15 @@ void bytecodeGeneratorFillStringJumpTable(BytecodeGeneratorContext& context, uns
     for (size_t i = 0; i < clauses.size(); i += 2)
         context.addStringJumpTableEntry(table, context.parseIdentifier(JSParseIdentifier { static_cast<uint32_t>(clauses[i]) }), clauses[i + 1]);
     context.finishStringJumpTable(table, defaultOffset);
+}
+
+void bytecodeGeneratorFillSimpleJumpTable(BytecodeGeneratorContext& context, unsigned table, int32_t min, bool isList, std::span<const int32_t> branchOffsets NOESCAPE, int32_t defaultOffset)
+{
+    auto& jumpTable = context.state().codeBlock().unlinkedSwitchJumpTable(table);
+    jumpTable.m_min = min;
+    jumpTable.m_isList = isList;
+    jumpTable.m_branchOffsets = FixedVector<int32_t>(branchOffsets);
+    jumpTable.m_defaultOffset = defaultOffset;
 }
 
 #define JSC_CHECK_SCOPE_TYPE(name) static_assert(static_cast<unsigned>(JSGenScopeType::name) == static_cast<unsigned>(SymbolTable::name));

@@ -1386,15 +1386,33 @@ extension BytecodeGenerator {
 
         switch switchInfo.switchType {
         case .Immediate, .Character:
-            context.initSimpleJumpTable(tableIndex, min, UInt32(bitPattern: max &- min &+ 1), false)
+            // The whole table, an offset per key from min and 0 for a key no clause has, built here and handed to the
+            // context in one call, as the list and string arms are.
+            var branchOffsets = scratch.value.jumpTableLists.take()
+            defer { scratch.value.jumpTableLists.give(&branchOffsets) }
+            let count = Int(UInt32(bitPattern: max &- min &+ 1))
+            branchOffsets.reserveCapacity(count)
+            branchOffsets.append(copying: repeatElement(0, count: count))
             for position in labels.indices {
                 let (label, node) = (labels[position], nodes[position])
                 let extracted = switchKey(node, switchInfo.switchType, in: &context)
                 assert(extracted >= min && extracted <= max)
-                context.simpleJumpTableAdd(tableIndex, extracted &- min, switchOffset(of: label, switchInfo))
+                let offset = switchOffset(of: label, switchInfo)
+                // The first clause with a key wins, as UnlinkedSimpleJumpTable::add.
+                let index = Int(extracted &- min)
+                if branchOffsets[index] == 0 {
+                    branchOffsets[index] = offset
+                }
             }
             assert(!sink.labels.isForward(defaultLabel))
-            context.setSimpleJumpTableDefault(tableIndex, switchOffset(of: defaultLabel, switchInfo))
+            JSC.bytecodeGeneratorFillSimpleJumpTable(
+                &context,
+                tableIndex,
+                min,
+                false,
+                branchOffsets.span,
+                switchOffset(of: defaultLabel, switchInfo)
+            )
         case .ImmediateList, .CharacterList:
             var branchOffsets = scratch.value.jumpTableLists.take()
             defer { scratch.value.jumpTableLists.give(&branchOffsets) }
@@ -1414,12 +1432,15 @@ extension BytecodeGenerator {
                 branchOffsets.append(key)
                 branchOffsets.append(switchOffset(of: label, switchInfo))
             }
-            context.initSimpleJumpTable(tableIndex, .max, UInt32(branchOffsets.count), true)
-            for index in branchOffsets.indices {
-                context.setSimpleJumpTableOffset(tableIndex, UInt32(index), branchOffsets[index])
-            }
             assert(!sink.labels.isForward(defaultLabel))
-            context.setSimpleJumpTableDefault(tableIndex, switchOffset(of: defaultLabel, switchInfo))
+            JSC.bytecodeGeneratorFillSimpleJumpTable(
+                &context,
+                tableIndex,
+                .max,
+                true,
+                branchOffsets.span,
+                switchOffset(of: defaultLabel, switchInfo)
+            )
         case .String:
             // Each clause's name and offset, then one context call that adds them in this order: the names stay parse
             // handles, so no Identifier crosses to Swift and back per clause.
