@@ -675,13 +675,13 @@ unsigned BytecodeGeneratorContext::symbolTableSnapshot(JSGenSymbolTable table)
     auto& symbolTable = s.symbolTable(table);
     ConcurrentJSLocker locker(NoLockingNecessary);
     for (auto iterator = symbolTable.begin(locker); iterator != symbolTable.end(locker); ++iterator)
-        s.m_snapshotNames.append(Identifier::fromUid(s.vm(), iterator->key.get()));
+        s.m_snapshotNames.append(iterator->key.get());
     return s.m_snapshotNames.size();
 }
 
 // The map PropertyListNode::emitBytecode groups private getters and setters in (its value does not reach the order),
-// filled by adding each name in list order, as the C++ codegen did; the order is the table's, set by the private
-// names' symbol hashes.
+// filled in list order, as the C++ codegen did; the order is the table's, set by the private names' symbol hashes.
+// The snapshot's strings stay alive in m_keyAlive: the caller keyed every name in the list before taking it.
 unsigned BytecodeGeneratorContext::takeIdentifierListAsPrivateAccessorOrder()
 {
     auto& s = state();
@@ -691,11 +691,11 @@ unsigned BytecodeGeneratorContext::takeIdentifierListAsPrivateAccessorOrder()
         privateAccessorMap.add(name.impl(), 0);
     s.m_snapshotNames.clear();
     for (auto& entry : privateAccessorMap)
-        s.m_snapshotNames.append(Identifier::fromUid(s.vm(), entry.key));
+        s.m_snapshotNames.append(entry.key);
     return s.m_snapshotNames.size();
 }
 
-Identifier BytecodeGeneratorContext::snapshotName(unsigned index) { return state().m_snapshotNames[index]; }
+Identifier BytecodeGeneratorContext::snapshotName(unsigned index) { return Identifier::fromUid(state().vm(), state().m_snapshotNames[index]); }
 void BytecodeGeneratorContext::setGeneratorFrameSymbolTable(JSGenSymbolTable table)
 {
     auto& s = state();
@@ -708,7 +708,7 @@ unsigned BytecodeGeneratorContext::environmentSnapshot(uint32_t environment)
     s.m_snapshotNames.clear();
     s.m_snapshotBits.clear();
     for (auto& entry : s.root().environment(environment)) {
-        s.m_snapshotNames.append(Identifier::fromUid(s.vm(), entry.key.get()));
+        s.m_snapshotNames.append(entry.key.get());
         s.m_snapshotBits.append(entry.value.bits());
     }
     return s.m_snapshotNames.size();
@@ -1208,7 +1208,7 @@ std::optional<unsigned> BytecodeGeneratorContext::wrapperFunctionParameterNamesS
         return std::nullopt;
     s.m_snapshotNames.clear();
     for (auto& name : *s.m_generatorOrAsyncWrapperFunctionParameterNames)
-        s.m_snapshotNames.append(name);
+        s.m_snapshotNames.append(name.impl());
     return s.m_snapshotNames.size();
 }
 

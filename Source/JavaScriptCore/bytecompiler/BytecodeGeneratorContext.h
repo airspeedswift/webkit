@@ -328,7 +328,7 @@ public:
     JSGenResolvedVariable resolveVariable(JSGenIdentifierKey);
     ScopeOffset takeNextScopeOffset(JSGenSymbolTable);
     void symbolTableAddPrivateName(JSGenSymbolTable, const Identifier&, PrivateNameEntry);
-    // The table's names in its own (WTF hash) order, then read by index.
+    // The table's names in its own (WTF hash) order, then read by index. A snapshot keeps no reference: each source does.
     unsigned symbolTableSnapshot(JSGenSymbolTable);
     Identifier snapshotName(unsigned index);
     void setGeneratorFrameSymbolTable(JSGenSymbolTable);
@@ -572,7 +572,7 @@ private:
     Strong<SymbolTable> m_generatorFrameSymbolTable;
     const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames { nullptr };
     Vector<Identifier, 0, UnsafeVectorOverflow> m_identifierList;
-    Vector<Identifier> m_snapshotNames;
+    Vector<UniquedStringImpl*> m_snapshotNames;
     // The VM's key names and their keys, by JSGenKeyName, made in the constructor.
     Vector<Ref<UniquedStringImpl>> m_keyNames;
     Vector<JSGenIdentifierKey> m_keyNameKeys;
