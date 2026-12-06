@@ -546,6 +546,18 @@ private:
     SWIFT_UNSAFE const RetainPtr<id> m_backgroundObserver;
     SWIFT_UNSAFE const RetainPtr<id> m_foregroundObserver;
 #endif
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refNetworkProcessProxy, derefNetworkProcessProxy);
 
 } // namespace WebKit
+
+#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
+inline void refNetworkProcessProxy(WebKit::NetworkProcessProxy* WTF_NONNULL obj)
+{
+    obj->ref();
+}
+
+inline void derefNetworkProcessProxy(WebKit::NetworkProcessProxy* WTF_NONNULL obj)
+{
+    obj->deref();
+}
+#endif

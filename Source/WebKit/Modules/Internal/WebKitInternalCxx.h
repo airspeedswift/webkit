@@ -377,6 +377,11 @@
 #include "NetworkConnectionToWebProcess.h"
 #include "NetworkConnectionToWebProcessMessages.h"
 #include "NetworkProcessMessages.h"
+// The network process proxy and the C API's website data store and configuration handles, which Swift calls.
+#include "NetworkProcessProxy.h"
+#include "NetworkProcessProxyMessages.h"
+#include "WKWebsiteDataStoreConfigurationRef.h"
+#include "WKWebsiteDataStoreRef.h"
 #include "WebResourceLoadStatisticsStore.h"
 #include "SQLiteStorageArea.h"
 #include "WebExtensionDeclarativeNetRequestSQLiteStore.h"
@@ -396,3 +401,7 @@
 
 // The C API's content rule list store, whose type ID is Swift.
 #include "WKUserContentExtensionStoreRef.h"
+
+// The website data store and its configuration, which Swift implements.
+#include "WebsiteDataStore.h"
+#include "WebsiteDataStoreConfiguration.h"
