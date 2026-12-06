@@ -63,6 +63,25 @@ public:
 
     Ref<WebsiteDataStoreConfiguration> copy() const;
 
+    enum class StringSetting : uint8_t {
+        SourceApplicationBundleIdentifier,
+        SourceApplicationSecondaryIdentifier,
+        BoundInterfaceIdentifier,
+        DataConnectionServiceType,
+        WebPushPartitionString,
+        PcmMachServiceName,
+        WebPushMachServiceName,
+        AdditionalDomainsWithUserInteractionForTesting
+    };
+    enum class URLSetting : uint8_t {
+        HttpProxy,
+        HttpsProxy,
+        StandaloneApplicationURL
+    };
+    // FIXME: (rdar://N) Swift imports a reference-returning member function only as an Unsafe name; remove when it can call the named getters safely.
+    const String& operator[](StringSetting setting) const LIFETIME_BOUND { return stringSetting(setting); }
+    const URL& operator[](URLSetting setting) const LIFETIME_BOUND { return urlSetting(setting); }
+
     bool isPersistent() const { return m_isPersistent == IsPersistent::Yes; }
     std::optional<WTF::UUID> identifier() const { return m_identifier; }
 
@@ -320,6 +339,30 @@ private:
     static Ref<WebsiteDataStoreConfiguration> create(IsPersistent isPersistent, ShouldInitializePaths shouldInitializePaths) { return adoptRef(*new WebsiteDataStoreConfiguration(isPersistent, shouldInitializePaths)); }
 
     void initializePaths();
+
+    const String& stringSetting(StringSetting setting) const LIFETIME_BOUND
+    {
+        switch (setting) {
+        case StringSetting::SourceApplicationBundleIdentifier: return m_sourceApplicationBundleIdentifier;
+        case StringSetting::SourceApplicationSecondaryIdentifier: return m_sourceApplicationSecondaryIdentifier;
+        case StringSetting::BoundInterfaceIdentifier: return m_boundInterfaceIdentifier;
+        case StringSetting::DataConnectionServiceType: return m_dataConnectionServiceType;
+        case StringSetting::WebPushPartitionString: return m_webPushPartitionString;
+        case StringSetting::PcmMachServiceName: return m_pcmMachServiceName;
+        case StringSetting::WebPushMachServiceName: return m_webPushMachServiceName;
+        case StringSetting::AdditionalDomainsWithUserInteractionForTesting: return m_additionalDomainsWithUserInteractionForTesting;
+        }
+        RELEASE_ASSERT_NOT_REACHED();
+    }
+    const URL& urlSetting(URLSetting setting) const LIFETIME_BOUND
+    {
+        switch (setting) {
+        case URLSetting::HttpProxy: return m_httpProxy;
+        case URLSetting::HttpsProxy: return m_httpsProxy;
+        case URLSetting::StandaloneApplicationURL: return m_standaloneApplicationURL;
+        }
+        RELEASE_ASSERT_NOT_REACHED();
+    }
 
     IsPersistent m_isPersistent { IsPersistent::No };
 

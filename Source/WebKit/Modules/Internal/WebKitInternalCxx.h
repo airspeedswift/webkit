@@ -32,6 +32,7 @@
 #include <coroutine>
 #endif
 
+#include "APIWebsiteDataRecord.h"
 #include "AuxiliaryProcess.h"
 #include "IPCConnectionTester.h"
 #include "IPCConnectionTesterMessages.h"
