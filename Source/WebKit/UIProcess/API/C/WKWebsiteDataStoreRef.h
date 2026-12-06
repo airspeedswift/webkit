@@ -28,6 +28,7 @@
 
 #include <WebKit/WKBase.h>
 #include <WebKit/WKDeprecated.h>
+#include <WebKit/WKType.h>
 
 #if defined(WIN32) || defined(_WIN32)
 typedef int WKProcessID;
@@ -249,6 +250,14 @@ WK_EXPORT void WKWebsiteDataStoreFlushNetworkProcessIPC(WKWebsiteDataStoreRef da
 
 #ifdef __cplusplus
 }
+#endif
+
+#ifdef __cplusplus
+// Retain and release for the reference-counted handle types declared in WKAPICast.h.
+__attribute__((swift_attr("unsafe"))) static inline void WKRetainWebsiteDataStore(const struct OpaqueWKWebsiteDataStore* handle) { WKRetain(handle); }
+__attribute__((swift_attr("unsafe"))) static inline void WKReleaseWebsiteDataStore(const struct OpaqueWKWebsiteDataStore* handle) { WKRelease(handle); }
+__attribute__((swift_attr("unsafe"))) static inline void WKRetainWebsiteDataStoreConfiguration(const struct OpaqueWKWebsiteDataConfigurationStore* handle) { WKRetain(handle); }
+__attribute__((swift_attr("unsafe"))) static inline void WKReleaseWebsiteDataStoreConfiguration(const struct OpaqueWKWebsiteDataConfigurationStore* handle) { WKRelease(handle); }
 #endif
 
 #endif /* WKWebsiteDataStoreRef_h */

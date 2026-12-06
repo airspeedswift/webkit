@@ -380,6 +380,7 @@
 // The network process proxy and the C API's website data store and configuration handles, which Swift calls.
 #include "NetworkProcessProxy.h"
 #include "NetworkProcessProxyMessages.h"
+#include "WKAPICast.h"
 #include "WKWebsiteDataStoreConfigurationRef.h"
 #include "WKWebsiteDataStoreRef.h"
 #include "WebResourceLoadStatisticsStore.h"
