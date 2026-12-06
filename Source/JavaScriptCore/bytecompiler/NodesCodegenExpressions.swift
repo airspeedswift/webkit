@@ -3426,11 +3426,11 @@ extension BytecodeGenerator {
                 var pair = GetterSetterPair(first: item.node, second: nil)
                 if var resultPair = existing {
                     if arena.value[resultPair.first].type == node.type {
-                        arena.value.modify(resultPair.first) { $0.setIsOverriddenByDuplicate() }
+                        overriddenByDuplicate.insert(resultPair.first)
                         resultPair.first = item.node
                     } else {
                         if let second = resultPair.second {
-                            arena.value.modify(second) { $0.setIsOverriddenByDuplicate() }
+                            overriddenByDuplicate.insert(second)
                         }
                         resultPair.second = item.node
                     }
@@ -3548,7 +3548,7 @@ extension BytecodeGenerator {
                 }
 
                 // Was this already generated as a part of its partner?
-                if pair.second == item.node || node.isOverriddenByDuplicate {
+                if pair.second == item.node || overriddenByDuplicate.contains(item.node) {
                     continue
                 }
 

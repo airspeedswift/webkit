@@ -209,6 +209,11 @@ extension GeneratorMap where Value == Void {
     }
 }
 
+// A node index is its position in its family's buffer, unique within the parse.
+extension ASTNodeIndex: GeneratorMapKey {
+    var hashBits: UInt64 { UInt64(index) }
+}
+
 struct CodeGenerationMode: OptionSet {
     let rawValue: UInt8
 
@@ -984,8 +989,8 @@ struct SwitchClauses: ~Copyable, Sendable {
     }
 }
 
-// The generator reads the parse's arena and its root cell's scratch where they lie (MutableRef), for no longer than
-// the generate entry lends them: neither is moved into the generator and back.
+// The generator reads the parse's arena (Ref, a borrow) and its root cell's scratch (MutableRef) where they lie, for no
+// longer than the generate entry lends them: neither is moved into the generator and back.
 struct BytecodeGenerator: ~Copyable, ~Escapable {
     typealias Body = (inout BytecodeGenerator, inout GeneratorContext) -> Void
 
@@ -1123,8 +1128,8 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     // before init swaps them in and after `finish()` swaps them back.
     var scratch: MutableRef<GeneratorScratch>
 
-    // The parse's nodes, in the root's cell.
-    var arena: MutableRef<ASTArena>
+    // The parse's nodes, in the root's cell, borrowed for the generator's life: it only reads them.
+    let arena: Ref<ASTArena>
     let scopeNode: ScopeNode
     let codeBlock: CodeBlockTraits
     let codeType: JSC.CodeType
@@ -1180,6 +1185,16 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
     var lastIdentifierConstant: (key: IdentifierKey, index: UInt32)?
 
+    // What the generator learns about the parse's nodes, kept here rather than written into them: the generator only
+    // reads the arena. Each is filled before it is read for the same node, and a node emitted again (a finally block)
+    // fills it again with the same nodes.
+    // The unsigned right shifts a uint32 comparison reads as int32s, so their results are not made unsigned (the C++
+    // BinaryOpNode's setShouldToUnsignedResult(false)).
+    var unsignedResultOmitted = GeneratorMap<ExprID, Void>()
+    // The accessors of an object literal or class that a later one of the same name and kind replaces (the C++
+    // PropertyNode's setIsOverriddenByDuplicate()).
+    var overriddenByDuplicate = GeneratorMap<ClassElementID, Void>()
+
     var defaultAllowCallIgnoreResultOptimization = false
     var usesExceptions = false
     var expressionTooDeep = false
@@ -1197,7 +1212,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
 
     @_lifetime(copy arenaRef, copy scratchRef)
     init(
-        arena arenaRef: consuming MutableRef<ASTArena>,
+        arena arenaRef: Ref<ASTArena>,
         scratch scratchRef: consuming MutableRef<GeneratorScratch>,
         scopeNode: ScopeNode,
         codeBlock: CodeBlockTraits,

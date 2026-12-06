@@ -75,7 +75,7 @@ func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: J
     // The root and its cell's generator scratch stay in the cell for the call, and the generator reads them there.
     return ParsedRootSwift.withRootAndGeneratorScratch(handle) { arena, scope, scratch in
         var generator = BytecodeGenerator(
-            arena: MutableRef(&arena),
+            arena: Ref(arena),
             scratch: MutableRef(&scratch),
             scopeNode: scope,
             codeBlock: codeBlock,

@@ -1545,12 +1545,10 @@ extension BytecodeGenerator {
         // A result type is the parser's, so it is read before the operands are emitted.
         let leftType = arena.value[left].resultDescriptor
         let rightType = arena.value[right].resultDescriptor
-        for operand in [left, right] where arena.value[operand].isBinaryOpNode {
-            arena.value.modify(operand) { node in
-                guard case .binaryOp(var operandBinary) = node.kind else { return }
+        for operand in [left, right] {
+            if case .binaryOp(let operandBinary) = arena.value[operand].kind {
                 assert(operandBinary.opcodeID == .urshift)
-                operandBinary.shouldToUnsignedResult = false
-                node.kind = .binaryOp(operandBinary)
+                unsignedResultOmitted.insert(operand)
             }
         }
         var src1 = unwrap(
@@ -1673,10 +1671,8 @@ extension BytecodeGenerator {
             operandTypes,
             in: &context
         )
-        if binary.shouldToUnsignedResult {
-            if opcodeID == .urshift && !dst.isIgnoredResult {
-                return emitUnaryOp(.unsigned, dst: result, result, in: &context)
-            }
+        if opcodeID == .urshift && !dst.isIgnoredResult && !unsignedResultOmitted.contains(node) {
+            return emitUnaryOp(.unsigned, dst: result, result, in: &context)
         }
         return result
     }

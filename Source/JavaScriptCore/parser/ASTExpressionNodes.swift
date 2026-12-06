@@ -555,7 +555,6 @@ struct PropertyNode {
     let type: PropertyType
     let needsSuperBinding: Bool
     let classElementTag: ClassElementTag
-    private(set) var isOverriddenByDuplicate = false
 
     init(
         name: JSC.JSParseIdentifier? = nil,
@@ -585,8 +584,6 @@ struct PropertyNode {
     var isPrivate: Bool { !type.isDisjoint(with: [.privateField, .privateMethod, .privateGetter, .privateSetter]) }
     var hasComputedName: Bool { expressionName != nil }
     var isComputedClassField: Bool { isClassField && hasComputedName }
-
-    mutating func setIsOverriddenByDuplicate() { isOverriddenByDuplicate = true }
 
     func isUnderscoreProtoSetter(underscoreProtoKey: UInt, identifierKey: (JSC.JSParseIdentifier) -> UInt) -> Bool {
         Self.isUnderscoreProtoSetter(
@@ -865,7 +862,6 @@ struct BinaryOpNode {
     }
 
     let rightHasAssignments: Bool
-    var shouldToUnsignedResult = true
     let operation: Operation
     let lhs: ExprID
     let rhs: ExprID
