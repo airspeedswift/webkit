@@ -1193,6 +1193,9 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     var nextConstantOffset: Int32 = 0
     // The code block's numCalleeLocals, as newRegister last stored it.
     var numCalleeLocals: Int
+    // numCalleeLocals once newRegister has rounded it up to the stack alignment, -1 before: a local count at most this
+    // needs no new count, so newRegister skips the rounding.
+    private var alignedNumCalleeLocals = -1
 
     // Constant pool (the maps and the identifier keys are the scratch's)
     // The identifier addConstant last returned: a name is often used several times in a row (a.x = a.x + 1).
@@ -1354,20 +1357,31 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     // The code block's callee locals grow to the local count rounded up to the stack alignment. The generator keeps
     // the value it last stored (only it stores it), so the code block is written, and the store read back, only when
     // the value changes, not for every register.
+    //
+    // Once rounded, the count stays a multiple of the alignment, so a local count at most it rounds to it again: the
+    // rounding (a division and its traps) is skipped then. The count the generator starts with may be unaligned, so
+    // the first register rounds it.
     mutating func newRegister(
         isTemporary: Bool = false,
         retained: Bool = false,
         in context: inout GeneratorContext
     ) -> RegisterID {
         let result = scratch.value.registers.newLocal(isTemporary: isTemporary, retained: retained)
+        let localCount = scratch.value.registers.localCount
+        if localCount <= alignedNumCalleeLocals {
+            assert(alignedNumCalleeLocals == numCalleeLocals)
+            assert(numCalleeLocals % Int(JSC.stackAlignmentRegisters()) == 0)
+            return result
+        }
         let alignment = Int(JSC.stackAlignmentRegisters())
-        let needed = (max(numCalleeLocals, scratch.value.registers.localCount) + alignment - 1) / alignment * alignment
+        let needed = (max(numCalleeLocals, localCount) + alignment - 1) / alignment * alignment
         if needed != numCalleeLocals {
             numCalleeLocals = needed
             context.setNumCalleeLocals(UInt32(needed))
             // The code block keeps the count in a bit field: it must hold it.
             precondition(needed == Int(context.numCalleeLocals()))
         }
+        alignedNumCalleeLocals = needed
         return result
     }
 
