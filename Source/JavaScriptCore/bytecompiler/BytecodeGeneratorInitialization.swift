@@ -187,6 +187,22 @@ extension BytecodeGenerator {
             }
             return context.environmentCaptures(varDeclarations, identifier)
         }
+        // `captures` for a name of the var declarations' walk, from its entry's bits: VariableEnvironment::captures
+        // answers true when everything is captured (read once: nothing below marks it) and the entry's captured bit
+        // otherwise, so the walk asks C++ nothing per name.
+        let everythingCaptured = captureSome && context.environmentIsEverythingCaptured(varDeclarations)
+        let entryCaptures: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> Bool = {
+            identifier,
+            bits,
+            context in
+            if !captureSome {
+                return false
+            }
+            if everythingCaptured || bits.contains(.isCaptured) {
+                return true
+            }
+            return needsArguments && argumentsAlwaysCaptured && IdentifierKey.of(identifier, in: &context) == argumentsKey
+        }
         initializeParameters(parameters, in: &context)
         assert(!(isSimpleParameterList && restParameter != nil))
 
@@ -270,6 +286,7 @@ extension BytecodeGenerator {
             functionSymbolTable,
             argumentsKey: argumentsKey,
             captures: captures,
+            entryCaptures: entryCaptures,
             in: &context
         )
 
@@ -601,6 +618,7 @@ extension BytecodeGenerator {
         _ functionSymbolTable: JSC.JSGenSymbolTable,
         argumentsKey: IdentifierKey,
         captures: (JSC.Identifier, inout GeneratorContext) -> Bool,
+        entryCaptures: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> Bool,
         in context: inout GeneratorContext
     ) -> Bool {
         func varKind(_ identifier: JSC.Identifier, _ context: inout GeneratorContext) -> JSC.VarKind {
@@ -660,7 +678,8 @@ extension BytecodeGenerator {
             {
                 continue
             }
-            createVariable(identifier, varKind(identifier, &context), functionSymbolTable, .ignoreExisting, in: &context)
+            let kind: JSC.VarKind = entryCaptures(identifier, bits, &context) ? .Scope : .Stack
+            createVariable(identifier, kind, functionSymbolTable, .ignoreExisting, in: &context)
         }
 
         if scopeNode.needsNewTargetRegisterForThisScope || isNewTargetUsedInInnerArrowFunction() || usesEval {
