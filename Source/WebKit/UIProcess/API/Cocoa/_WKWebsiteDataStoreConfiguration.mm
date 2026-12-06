@@ -105,9 +105,9 @@ static void checkURLArgument(NSURL *url)
     [super dealloc];
 }
 
-- (BOOL)isPersistent
+- (API::Object&)_apiObject
 {
-    return _configuration->isPersistent();
+    return *_configuration;
 }
 
 - (NSURL *)_webStorageDirectory
@@ -195,26 +195,6 @@ static void checkURLArgument(NSURL *url)
     protect(_configuration.get())->setWebSQLDatabaseDirectory(url.path);
 }
 
-- (NSURL *)httpProxy
-{
-    return _configuration->httpProxy().createNSURL().autorelease();
-}
-
-- (void)setHTTPProxy:(NSURL *)proxy
-{
-    protect(_configuration.get())->setHTTPProxy(proxy);
-}
-
-- (NSURL *)httpsProxy
-{
-    return _configuration->httpsProxy().createNSURL().autorelease();
-}
-
-- (void)setHTTPSProxy:(NSURL *)proxy
-{
-    protect(_configuration.get())->setHTTPSProxy(proxy);
-}
-
 - (NSURL *)_cookieStorageFile
 {
     return [NSURL fileURLWithPath:_configuration->cookieStorageFile().createNSString().get() isDirectory:NO];
@@ -284,54 +264,6 @@ static void checkURLArgument(NSURL *url)
 
     checkURLArgument(url);
     protect(_configuration.get())->setServiceWorkerRegistrationDirectory(url.path);
-}
-
-- (BOOL)serviceWorkerProcessTerminationDelayEnabled
-{
-    return _configuration->serviceWorkerProcessTerminationDelayEnabled();
-}
-
-- (void)setServiceWorkerProcessTerminationDelayEnabled:(BOOL)enabled
-{
-    _configuration->setServiceWorkerProcessTerminationDelayEnabled(enabled);
-}
-
-- (void)setSourceApplicationBundleIdentifier:(NSString *)identifier
-{
-    protect(_configuration.get())->setSourceApplicationBundleIdentifier(identifier);
-}
-
-- (NSString *)sourceApplicationBundleIdentifier
-{
-    return _configuration->sourceApplicationBundleIdentifier().createNSString().autorelease();
-}
-
-- (NSString *)sourceApplicationSecondaryIdentifier
-{
-    return _configuration->sourceApplicationSecondaryIdentifier().createNSString().autorelease();
-}
-
-- (void)setSourceApplicationSecondaryIdentifier:(NSString *)identifier
-{
-    protect(_configuration.get())->setSourceApplicationSecondaryIdentifier(identifier);
-}
-
-- (NSURL *)applicationCacheDirectory
-{
-    return nil;
-}
-
-- (void)setApplicationCacheDirectory:(NSURL *)url
-{
-}
-
-- (NSString *)applicationCacheFlatFileSubdirectoryName
-{
-    return nil;
-}
-
-- (void)setApplicationCacheFlatFileSubdirectoryName:(NSString *)name
-{
 }
 
 - (NSURL *)mediaCacheDirectory
@@ -420,6 +352,161 @@ static void checkURLArgument(NSURL *url)
 
     checkURLArgument(url);
     protect(_configuration.get())->setGeneralStorageDirectory(url.path);
+}
+
+- (NSNumber *)originQuotaRatio
+{
+    auto ratio = _configuration->originQuotaRatio();
+    if (!ratio)
+        return nil;
+
+    return [NSNumber numberWithDouble:*ratio];
+}
+
+- (void)setOriginQuotaRatio:(NSNumber *)originQuotaRatio
+{
+    std::optional<double> ratio;
+    if (originQuotaRatio) {
+        ratio = [originQuotaRatio doubleValue];
+        if (*ratio < 0.0 || *ratio > 1.0)
+            [NSException raise:NSInvalidArgumentException format:@"OriginQuotaRatio must be in the range [0.0, 1]"];
+    }
+
+    _configuration->setOriginQuotaRatio(ratio);
+}
+
+- (NSNumber *)totalQuotaRatio
+{
+    auto ratio = _configuration->totalQuotaRatio();
+    if (!ratio)
+        return nil;
+
+    return [NSNumber numberWithDouble:*ratio];
+}
+
+- (void)setTotalQuotaRatio:(NSNumber *)totalQuotaRatio
+{
+    std::optional<double> ratio;
+    if (totalQuotaRatio) {
+        ratio = [totalQuotaRatio doubleValue];
+        if (*ratio < 0.0 || *ratio > 1.0)
+            [NSException raise:NSInvalidArgumentException format:@"TotalQuotaRatio must be in the range [0.0, 1]"];
+    }
+
+    _configuration->setTotalQuotaRatio(ratio);
+}
+
+- (NSURL *)_resourceMonitorThrottlerDirectory
+{
+    return [NSURL fileURLWithPath:_configuration->resourceMonitorThrottlerDirectory().createNSString().get() isDirectory:YES];
+}
+
+- (void)_setResourceMonitorThrottlerDirectory:(NSURL *)url
+{
+    if (!_configuration->isPersistent())
+        [NSException raise:NSInvalidArgumentException format:@"Cannot set _resourceMonitorThrottlerDirectory on a non-persistent _WKWebsiteDataStoreConfiguration."];
+
+    if (_configuration->identifier())
+        [NSException raise:NSGenericException format:@"Cannot set _resourceMonitorThrottlerDirectory on a _WKWebsiteDataStoreConfiguration created with identifier"];
+
+    checkURLArgument(url);
+    protect(_configuration.get())->setResourceMonitorThrottlerDirectory(url.path);
+}
+
+- (NSURL *)webContentRestrictionsConfigurationURL
+{
+#if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
+    auto file = _configuration->webContentRestrictionsConfigurationFile();
+    if (!file.isEmpty())
+        return [NSURL fileURLWithPath:file.createNSString().get()];
+#endif
+
+    return nil;
+}
+
+- (void)setWebContentRestrictionsConfigurationURL:(NSURL *)url
+{
+    checkURLArgument(url);
+#if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
+    _configuration->setWebContentRestrictionsConfigurationFile(url.path);
+#endif
+}
+
+@end
+
+@implementation _WKWebsiteDataStoreConfiguration (WKSettings)
+
+- (BOOL)isPersistent
+{
+    return _configuration->isPersistent();
+}
+
+- (NSURL *)httpProxy
+{
+    return _configuration->httpProxy().createNSURL().autorelease();
+}
+
+- (void)setHTTPProxy:(NSURL *)proxy
+{
+    protect(_configuration.get())->setHTTPProxy(proxy);
+}
+
+- (NSURL *)httpsProxy
+{
+    return _configuration->httpsProxy().createNSURL().autorelease();
+}
+
+- (void)setHTTPSProxy:(NSURL *)proxy
+{
+    protect(_configuration.get())->setHTTPSProxy(proxy);
+}
+
+- (BOOL)serviceWorkerProcessTerminationDelayEnabled
+{
+    return _configuration->serviceWorkerProcessTerminationDelayEnabled();
+}
+
+- (void)setServiceWorkerProcessTerminationDelayEnabled:(BOOL)enabled
+{
+    _configuration->setServiceWorkerProcessTerminationDelayEnabled(enabled);
+}
+
+- (void)setSourceApplicationBundleIdentifier:(NSString *)identifier
+{
+    protect(_configuration.get())->setSourceApplicationBundleIdentifier(identifier);
+}
+
+- (NSString *)sourceApplicationBundleIdentifier
+{
+    return _configuration->sourceApplicationBundleIdentifier().createNSString().autorelease();
+}
+
+- (NSString *)sourceApplicationSecondaryIdentifier
+{
+    return _configuration->sourceApplicationSecondaryIdentifier().createNSString().autorelease();
+}
+
+- (void)setSourceApplicationSecondaryIdentifier:(NSString *)identifier
+{
+    protect(_configuration.get())->setSourceApplicationSecondaryIdentifier(identifier);
+}
+
+- (NSURL *)applicationCacheDirectory
+{
+    return nil;
+}
+
+- (void)setApplicationCacheDirectory:(NSURL *)url
+{
+}
+
+- (NSString *)applicationCacheFlatFileSubdirectoryName
+{
+    return nil;
+}
+
+- (void)setApplicationCacheFlatFileSubdirectoryName:(NSString *)name
+{
 }
 
 NODELETE static _WKUnifiedOriginStorageLevel toWKUnifiedOriginStorageLevel(WebKit::UnifiedOriginStorageLevel level)
@@ -599,48 +686,6 @@ NODELETE static WebKit::UnifiedOriginStorageLevel toUnifiedOriginStorageLevel(_W
     SUPPRESS_UNCOUNTED_ARG _configuration->setMockPushSubscriptionOriginsForTesting(WTF::move(origins));
 }
 
-- (NSNumber *)originQuotaRatio
-{
-    auto ratio = _configuration->originQuotaRatio();
-    if (!ratio)
-        return nil;
-
-    return [NSNumber numberWithDouble:*ratio];
-}
-
-- (void)setOriginQuotaRatio:(NSNumber *)originQuotaRatio
-{
-    std::optional<double> ratio;
-    if (originQuotaRatio) {
-        ratio = [originQuotaRatio doubleValue];
-        if (*ratio < 0.0 || *ratio > 1.0)
-            [NSException raise:NSInvalidArgumentException format:@"OriginQuotaRatio must be in the range [0.0, 1]"];
-    }
-
-    _configuration->setOriginQuotaRatio(ratio);
-}
-
-- (NSNumber *)totalQuotaRatio
-{
-    auto ratio = _configuration->totalQuotaRatio();
-    if (!ratio)
-        return nil;
-
-    return [NSNumber numberWithDouble:*ratio];
-}
-
-- (void)setTotalQuotaRatio:(NSNumber *)totalQuotaRatio
-{
-    std::optional<double> ratio;
-    if (totalQuotaRatio) {
-        ratio = [totalQuotaRatio doubleValue];
-        if (*ratio < 0.0 || *ratio > 1.0)
-            [NSException raise:NSInvalidArgumentException format:@"TotalQuotaRatio must be in the range [0.0, 1]"];
-    }
-
-    _configuration->setTotalQuotaRatio(ratio);
-}
-
 - (NSNumber *)standardVolumeCapacity
 {
     auto capacity = _configuration->standardVolumeCapacity();
@@ -675,42 +720,6 @@ NODELETE static WebKit::UnifiedOriginStorageLevel toUnifiedOriginStorageLevel(_W
         capacity = [mockVolumeCapactiy unsignedLongLongValue];
 
     _configuration->setVolumeCapacityOverride(capacity);
-}
-
-- (NSURL *)_resourceMonitorThrottlerDirectory
-{
-    return [NSURL fileURLWithPath:_configuration->resourceMonitorThrottlerDirectory().createNSString().get() isDirectory:YES];
-}
-
-- (void)_setResourceMonitorThrottlerDirectory:(NSURL *)url
-{
-    if (!_configuration->isPersistent())
-        [NSException raise:NSInvalidArgumentException format:@"Cannot set _resourceMonitorThrottlerDirectory on a non-persistent _WKWebsiteDataStoreConfiguration."];
-
-    if (_configuration->identifier())
-        [NSException raise:NSGenericException format:@"Cannot set _resourceMonitorThrottlerDirectory on a _WKWebsiteDataStoreConfiguration created with identifier"];
-
-    checkURLArgument(url);
-    protect(_configuration.get())->setResourceMonitorThrottlerDirectory(url.path);
-}
-
-- (NSURL *)webContentRestrictionsConfigurationURL
-{
-#if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
-    auto file = _configuration->webContentRestrictionsConfigurationFile();
-    if (!file.isEmpty())
-        return [NSURL fileURLWithPath:file.createNSString().get()];
-#endif
-
-    return nil;
-}
-
-- (void)setWebContentRestrictionsConfigurationURL:(NSURL *)url
-{
-    checkURLArgument(url);
-#if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
-    _configuration->setWebContentRestrictionsConfigurationFile(url.path);
-#endif
 }
 
 - (BOOL)isDeclarativeWebPushEnabled
@@ -985,11 +994,6 @@ NODELETE static WebKit::UnifiedOriginStorageLevel toUnifiedOriginStorageLevel(_W
         return nullptr;
 
     return currentIdentifier->createNSUUID().autorelease();
-}
-
-- (API::Object&)_apiObject
-{
-    return *_configuration;
 }
 
 @end

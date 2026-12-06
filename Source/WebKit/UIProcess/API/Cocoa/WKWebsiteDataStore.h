@@ -43,6 +43,20 @@ WK_SWIFT_UI_ACTOR
 WK_CLASS_AVAILABLE(macos(10.11), ios(9.0))
 @interface WKWebsiteDataStore : NSObject <NSSecureCoding>
 
+- (instancetype)new NS_UNAVAILABLE;
+- (instancetype)init NS_UNAVAILABLE;
+
+/*! @abstract Get a persistent data store.
+ @param identifier An identifier that is used to uniquely identify the data store.
+ @discussion If a data store with this identifier does not exist yet, it will be created. Throws exception if identifier
+ is 0.
+*/
++ (WKWebsiteDataStore *)dataStoreForIdentifier:(NSUUID *)identifier WK_API_AVAILABLE(macos(14.0), ios(17.0));
+
+@end
+
+@interface WKWebsiteDataStore (WKDataManagement)
+
 /* @abstract Returns the default data store. */
 + (WKWebsiteDataStore *)defaultDataStore;
 
@@ -51,9 +65,6 @@ WK_CLASS_AVAILABLE(macos(10.11), ios(9.0))
  be written to the file system. This is useful for implementing "private browsing" in a web view.
 */
 + (WKWebsiteDataStore *)nonPersistentDataStore;
-
-- (instancetype)new NS_UNAVAILABLE;
-- (instancetype)init NS_UNAVAILABLE;
 
 /*! @abstract Whether the data store is persistent or not. */
 @property (nonatomic, readonly, getter=isPersistent) BOOL persistent;
@@ -100,13 +111,6 @@ WK_CLASS_AVAILABLE(macos(10.11), ios(9.0))
    @param completionHandler The completion handler that may be invoked with an error if the data is in an invalid format or if the data cannot be restored for some other reason (such as a crash).
  */
 - (void)restoreData:(NSData *)data completionHandler:(WK_SWIFT_UI_ACTOR void(^)(NSError * _Nullable error))completionHandler NS_SWIFT_NAME(restoreData(_:completionHandler:)) WK_API_AVAILABLE(macos(26.0), ios(26.0), visionos(26.0));
-
-/*! @abstract Get a persistent data store.
- @param identifier An identifier that is used to uniquely identify the data store.
- @discussion If a data store with this identifier does not exist yet, it will be created. Throws exception if identifier
- is 0.
-*/
-+ (WKWebsiteDataStore *)dataStoreForIdentifier:(NSUUID *)identifier WK_API_AVAILABLE(macos(14.0), ios(17.0));
 
 /*! @abstract Delete a persistent data store.
  @param identifier An identifier that is used to uniquely identify the data store.

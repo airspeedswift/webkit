@@ -399,16 +399,6 @@ private:
 
 WK_OBJECT_DISABLE_DISABLE_KVC_IVAR_ACCESS;
 
-+ (WKWebsiteDataStore *)defaultDataStore
-{
-    return wrapper(WebKit::WebsiteDataStore::defaultDataStore());
-}
-
-+ (WKWebsiteDataStore *)nonPersistentDataStore
-{
-    return wrapper(WebKit::WebsiteDataStore::createNonPersistent()).autorelease();
-}
-
 - (instancetype)init
 {
     if (linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::WKWebsiteDataStoreInitReturningNil))
@@ -453,6 +443,39 @@ WK_OBJECT_DISABLE_DISABLE_KVC_IVAR_ACCESS;
     }
 
     ASSERT(!self.persistent);
+}
+
++ (WKWebsiteDataStore *)dataStoreForIdentifier:(NSUUID *)identifier
+{
+    if (!identifier)
+        [NSException raise:NSInvalidArgumentException format:@"Identifier is nil"];
+
+    auto uuid = WTF::UUID::fromNSUUID(identifier);
+    if (!uuid || !uuid->isValid())
+        [NSException raise:NSInvalidArgumentException format:@"Identifier (%@) is invalid for data store", identifier.UUIDString];
+
+    return wrapper(WebKit::WebsiteDataStore::dataStoreForIdentifier(*uuid)).autorelease();
+}
+
+#pragma mark WKObject protocol implementation
+
+- (API::Object&)_apiObject
+{
+    return *_websiteDataStore;
+}
+
+@end
+
+@implementation WKWebsiteDataStore (WKDataManagement)
+
++ (WKWebsiteDataStore *)defaultDataStore
+{
+    return wrapper(WebKit::WebsiteDataStore::defaultDataStore());
+}
+
++ (WKWebsiteDataStore *)nonPersistentDataStore
+{
+    return wrapper(WebKit::WebsiteDataStore::createNonPersistent()).autorelease();
 }
 
 - (BOOL)isPersistent
@@ -534,18 +557,6 @@ static Vector<WebKit::WebsiteDataRecord> toWebsiteDataRecords(NSArray *dataRecor
     return [self _identifier];
 }
 
-+ (WKWebsiteDataStore *)dataStoreForIdentifier:(NSUUID *)identifier
-{
-    if (!identifier)
-        [NSException raise:NSInvalidArgumentException format:@"Identifier is nil"];
-
-    auto uuid = WTF::UUID::fromNSUUID(identifier);
-    if (!uuid || !uuid->isValid())
-        [NSException raise:NSInvalidArgumentException format:@"Identifier (%@) is invalid for data store", identifier.UUIDString];
-
-    return wrapper(WebKit::WebsiteDataStore::dataStoreForIdentifier(*uuid)).autorelease();
-}
-
 + (void)removeDataStoreForIdentifier:(NSUUID *)identifier completionHandler:(void(^)(NSError *))completionHandler
 {
     [self _removeDataStoreWithIdentifier:identifier completionHandler:completionHandler];
@@ -581,13 +592,6 @@ static Vector<WebKit::WebsiteDataRecord> toWebsiteDataRecords(NSArray *dataRecor
 - (NSArray<nw_proxy_config_t> *)proxyConfigurations
 {
     return _proxyConfigurations.get();
-}
-
-#pragma mark WKObject protocol implementation
-
-- (API::Object&)_apiObject
-{
-    return *_websiteDataStore;
 }
 
 struct WKWebsiteData {
@@ -1090,22 +1094,6 @@ struct WKWebsiteData {
     if (enabled)
         blockingMode = onlyOnSitesWithoutUserInteraction ? WebCore::ThirdPartyCookieBlockingMode::AllOnSitesWithoutUserInteraction : WebCore::ThirdPartyCookieBlockingMode::All;
     protect(*_websiteDataStore)->setResourceLoadStatisticsShouldBlockThirdPartyCookiesForTesting(enabled, blockingMode, [completionHandler = makeBlockPtr(completionHandler)]() {
-        completionHandler();
-    });
-}
-
-- (void)_renameOrigin:(NSURL *)oldName to:(NSURL *)newName forDataOfTypes:(NSSet<NSString *> *)dataTypes completionHandler:(void (^)(void))completionHandler
-{
-    if (!dataTypes.count)
-        return completionHandler();
-
-    NSSet *supportedTypes = [NSSet setWithObjects:WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases, nil];
-    if (![dataTypes isSubsetOfSet:supportedTypes])
-        [NSException raise:NSInvalidArgumentException format:@"_renameOrigin can only be called with WKWebsiteDataTypeLocalStorage and WKWebsiteDataTypeIndexedDBDatabases right now."];
-
-    auto oldOrigin = WebCore::SecurityOriginData::fromURLWithoutStrictOpaqueness(oldName);
-    auto newOrigin = WebCore::SecurityOriginData::fromURLWithoutStrictOpaqueness(newName);
-    protect(*_websiteDataStore)->renameOriginInWebsiteData(WTF::move(oldOrigin), WTF::move(newOrigin), WebKit::toWebsiteDataTypes(dataTypes), [completionHandler = makeBlockPtr(completionHandler)] {
         completionHandler();
     });
 }
@@ -1719,6 +1707,26 @@ struct WKWebsiteData {
     }
 
     return @"Invalid";
+}
+
+@end
+
+@implementation WKWebsiteDataStore (WKPrivateOriginRenaming)
+
+- (void)_renameOrigin:(NSURL *)oldName to:(NSURL *)newName forDataOfTypes:(NSSet<NSString *> *)dataTypes completionHandler:(void (^)(void))completionHandler
+{
+    if (!dataTypes.count)
+        return completionHandler();
+
+    NSSet *supportedTypes = [NSSet setWithObjects:WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeIndexedDBDatabases, nil];
+    if (![dataTypes isSubsetOfSet:supportedTypes])
+        [NSException raise:NSInvalidArgumentException format:@"_renameOrigin can only be called with WKWebsiteDataTypeLocalStorage and WKWebsiteDataTypeIndexedDBDatabases right now."];
+
+    auto oldOrigin = WebCore::SecurityOriginData::fromURLWithoutStrictOpaqueness(oldName);
+    auto newOrigin = WebCore::SecurityOriginData::fromURLWithoutStrictOpaqueness(newName);
+    protect(*_websiteDataStore)->renameOriginInWebsiteData(WTF::move(oldOrigin), WTF::move(newOrigin), WebKit::toWebsiteDataTypes(dataTypes), [completionHandler = makeBlockPtr(completionHandler)] {
+        completionHandler();
+    });
 }
 
 @end

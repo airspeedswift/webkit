@@ -138,6 +138,17 @@ static NSString *dataTypesToString(NSSet *dataTypes)
     return result.autorelease();
 }
 
+#pragma mark WKObject protocol implementation
+
+- (API::Object&)_apiObject
+{
+    return *_websiteDataRecord;
+}
+
+@end
+
+@implementation WKWebsiteDataRecord (WKProperties)
+
 - (NSString *)displayName
 {
     return _websiteDataRecord->websiteDataRecord().displayName.createNSString().autorelease();
@@ -146,13 +157,6 @@ static NSString *dataTypesToString(NSSet *dataTypes)
 - (NSSet *)dataTypes
 {
     return WebKit::toWKWebsiteDataTypes(_websiteDataRecord->websiteDataRecord().types).autorelease();
-}
-
-#pragma mark WKObject protocol implementation
-
-- (API::Object&)_apiObject
-{
-    return *_websiteDataRecord;
 }
 
 @end
