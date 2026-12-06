@@ -353,6 +353,31 @@ NetworkProcessProxy& WebsiteDataStore::networkProcess() LIFETIME_BOUND
     return *m_networkProcess;
 }
 
+Ref<NetworkProcessProxy> WebsiteDataStore::protectedNetworkProcess()
+{
+    return networkProcess();
+}
+
+Ref<DeviceIdHashSaltStorage> WebsiteDataStore::protectedDeviceIdHashSaltStorage()
+{
+    return ensureDeviceIdHashSaltStorage();
+}
+
+#if ENABLE(ENCRYPTED_MEDIA)
+Ref<DeviceIdHashSaltStorage> WebsiteDataStore::protectedMediaKeysHashSaltStorage()
+{
+    return ensureMediaKeysHashSaltStorage();
+}
+#endif
+
+Vector<Ref<WebProcessProxy>> WebsiteDataStore::protectedProcesses() const
+{
+    Vector<Ref<WebProcessProxy>> result;
+    for (Ref process : m_processes)
+        result.append(WTF::move(process));
+    return result;
+}
+
 void WebsiteDataStore::registerProcess(WebProcessProxy& process)
 {
     ASSERT(process.pageCount() || process.provisionalPageCount() || process.remotePageCount());

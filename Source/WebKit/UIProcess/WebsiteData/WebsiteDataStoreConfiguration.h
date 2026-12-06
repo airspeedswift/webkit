@@ -71,7 +71,9 @@ public:
         WebPushPartitionString,
         PcmMachServiceName,
         WebPushMachServiceName,
-        AdditionalDomainsWithUserInteractionForTesting
+        AdditionalDomainsWithUserInteractionForTesting,
+        MediaCacheDirectory,
+        MediaKeysStorageDirectory
     };
     enum class URLSetting : uint8_t {
         HttpProxy,
@@ -351,6 +353,8 @@ private:
         case StringSetting::PcmMachServiceName: return m_pcmMachServiceName;
         case StringSetting::WebPushMachServiceName: return m_webPushMachServiceName;
         case StringSetting::AdditionalDomainsWithUserInteractionForTesting: return m_additionalDomainsWithUserInteractionForTesting;
+        case StringSetting::MediaCacheDirectory: return m_directories.mediaCacheDirectory;
+        case StringSetting::MediaKeysStorageDirectory: return m_directories.mediaKeysStorageDirectory;
         }
         RELEASE_ASSERT_NOT_REACHED();
     }

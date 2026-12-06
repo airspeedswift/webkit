@@ -341,6 +341,21 @@ public:
     DeviceIdHashSaltStorage& ensureMediaKeysHashSaltStorage() LIFETIME_BOUND;
 #endif
 
+    // FIXME: (rdar://N) Swift imports a reference-returning member function only as an Unsafe name; remove these value-returning
+    // forms of the accessors above (each with the same lazy creation) when it can call them safely.
+    Ref<NetworkProcessProxy> protectedNetworkProcess();
+    bool hasNetworkProcess() const { return !!m_networkProcess; }
+    Ref<IsolatedSiteStore> protectedIsolatedSiteStore() { return isolatedSiteStore(); }
+    Ref<DeviceIdHashSaltStorage> protectedDeviceIdHashSaltStorage();
+#if ENABLE(ENCRYPTED_MEDIA)
+    Ref<DeviceIdHashSaltStorage> protectedMediaKeysHashSaltStorage();
+#endif
+    Vector<Ref<WebProcessProxy>> protectedProcesses() const;
+    Ref<const WebsiteDataStoreConfiguration> protectedConfiguration() const { return m_configuration; }
+
+    enum class ResolvedDirectory : uint8_t { MediaKeysStorage, IsolatedSites };
+    const String& operator[](ResolvedDirectory directory) const LIFETIME_BOUND { return directory == ResolvedDirectory::MediaKeysStorage ? resolvedDirectories().mediaKeysStorageDirectory : resolvedDirectories().isolatedSitesDirectory; }
+
     WebsiteDataStoreParameters parameters();
     static Vector<WebsiteDataStoreParameters> parametersFromEachWebsiteDataStore();
 
