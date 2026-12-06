@@ -842,17 +842,30 @@ struct GeneratorScratch: ~Copyable, Sendable {
         static let exceptionHandlersToEmit = Tables(rawValue: 1 << 15)
     }
     var usedTables: Tables = []
+    // Generators left before `removeAll(keepingAtMost:)` next sums the storage: 0 for a new scratch, so the first
+    // generator's is checked.
+    private var generationsUntilSizeCheck: UInt8 = 0
 
     init() {}
 
     // Every table empty for the next generator, as `removeAll`, or the storage freed when it is more than
     // `maximumBytes`. Out of line, so that the size is read where the scratch lies: inlined into the cell's lend
     // (ParsedRootSwift.swift), the read was of a whole copy of the scratch.
+    //
+    // The size is the sum of every table's capacity, about 40 loads and multiplications, so it is read after every
+    // 16th generator rather than after each. A scratch a large function grew is then freed after at most 15 more
+    // generators of its cell, or when the cell is released; until then each table holds no more than the most one of
+    // those generators needed of it, since emptying a table keeps its storage and only a generator grows it.
     @inline(never)
     mutating func removeAll(keepingAtMost maximumBytes: Int) {
-        guard retainedBytes <= maximumBytes else {
-            self = GeneratorScratch()
-            return
+        if generationsUntilSizeCheck == 0 {
+            guard retainedBytes <= maximumBytes else {
+                self = GeneratorScratch()
+                return
+            }
+            generationsUntilSizeCheck = 15
+        } else {
+            generationsUntilSizeCheck &-= 1
         }
         removeAll()
     }
