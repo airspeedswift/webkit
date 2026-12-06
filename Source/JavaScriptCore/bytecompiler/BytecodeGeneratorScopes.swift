@@ -279,7 +279,22 @@ extension BytecodeGenerator {
             return level != .notNeeded
         }
 
-        return context.tdzLinkChainContains(cachedParentTDZ, variable.key.contextKey)
+        return parentTDZLinkContains(variable.key, in: &context)
+    }
+
+    // tdzLinkChainContains for the parent link, which the entry made, not the generator, and which does not change
+    // while the generator lives: each name crosses once, and its answer is kept (emptied with the scratch).
+    mutating func parentTDZLinkContains(_ name: IdentifierKey, in context: inout GeneratorContext) -> Bool {
+        if cachedParentTDZ.index == 0 {
+            return false
+        }
+        if let known = scratch.value.parentTDZAnswers[name] {
+            assert(known == context.tdzLinkChainContains(cachedParentTDZ, name.contextKey))
+            return known
+        }
+        let answer = context.tdzLinkChainContains(cachedParentTDZ, name.contextKey)
+        scratch.value.parentTDZAnswers.append(name, answer)
+        return answer
     }
 
     mutating func emitTDZCheckIfNecessary(
@@ -670,7 +685,7 @@ extension BytecodeGenerator {
     }
 
     mutating func pushPrivateAccessNames(_ environment: JSC.JSGenPrivateNames, in context: inout GeneratorContext) {
-        if environment.index == 0 || context.privateNamesSnapshot(environment) == 0 {
+        if environment.index == 0 || context.privateNamesIsEmpty(environment) {
             return
         }
 
@@ -1234,33 +1249,16 @@ extension BytecodeGenerator {
         return parent
     }
 
-    // A private name environment is a map: the order its names are added in does not reach the output.
+    // A private name environment is a map: the order its names are added in does not reach the output. From the top
+    // of the stack, each environment's names the result does not hold yet are added to it (an inner name hides an
+    // outer one), in one call a level.
     mutating func getAvailablePrivateAccessNames(in context: inout GeneratorContext) -> JSC.JSGenPrivateNames? {
         let result = context.createPrivateNames(JSC.JSGenPrivateNames())
-        var excludedNames = GeneratorMap<IdentifierKey, Void>()
         var size = 0
         var stackIndex = scratch.value.privateNamesStack.count
-        var identifiers = scratch.value.identifierLists.take()
-        defer { scratch.value.identifierLists.give(&identifiers) }
         while stackIndex > 0 {
             stackIndex -= 1
-            let names = scratch.value.privateNamesStack[stackIndex]
-            identifiers.removeAll()
-            let count = context.privateNamesSnapshot(names)
-            for index in 0..<count {
-                identifiers.append(context.snapshotName(index))
-            }
-            for position in identifiers.indices {
-                let identifier = identifiers[position]
-                guard excludedNames.insert(key(of: identifier, in: &context)) else {
-                    continue
-                }
-                guard let entry = Optional(fromCxx: context.privateNamesFind(names, identifier)) else {
-                    preconditionFailure("a snapshot name is present")
-                }
-                context.privateNamesAdd(result, identifier, entry)
-                size += 1
-            }
+            size += Int(context.privateNamesAddAbsent(result, scratch.value.privateNamesStack[stackIndex]))
         }
         if size == 0 {
             return nil

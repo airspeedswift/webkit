@@ -391,9 +391,11 @@ public:
     JSGenTDZLink takeIdentifierListAsTDZLink(JSGenTDZLink parent);
     JSGenPrivateNames parentPrivateNames();
     JSGenPrivateNames createPrivateNames(JSGenPrivateNames copyOf);
-    void privateNamesAdd(JSGenPrivateNames, const Identifier&, PrivateNameEntry);
     std::optional<PrivateNameEntry> privateNamesFind(JSGenPrivateNames, const Identifier&);
-    unsigned privateNamesSnapshot(JSGenPrivateNames);
+    bool privateNamesIsEmpty(JSGenPrivateNames);
+    // Adds to the first environment every name of the second it does not hold yet, in the second's own order, and
+    // returns how many it added: the generator's merge of its private name stack, innermost first.
+    unsigned privateNamesAddAbsent(JSGenPrivateNames, JSGenPrivateNames from);
 
     // Functions (G6). The parameter names, if any, are the identifier list.
     JSGenFunctionExecutable createFunctionExecutable(uint32_t functionMetadata, UnlinkedFunctionKind, ConstructAbility, JSParserScriptMode, JSGenTDZLink, bool hasParameterNames, JSGenPrivateNames, DerivedContextType, EvalContextType, NeedsClassFieldInitializer, PrivateBrandRequirement, bool isBuiltinDefaultClassConstructor);

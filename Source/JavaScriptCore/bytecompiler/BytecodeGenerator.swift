@@ -776,6 +776,8 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var tryRanges = UniqueArray<TryRange>()
     var privateNameRegisters = UniqueArray<RegisterID>()
     var loadedPrivateNames = UniqueArray<IdentifierKey>()
+    // Whether the parent TDZ link's chain holds a name, by name, as the context answered (parentTDZLinkContains).
+    var parentTDZAnswers = GeneratorMap<IdentifierKey, Bool>()
     // The generator's stacks and lists, used in place: each is empty between generators and keeps its storage.
     var lexicalScopeStack = UniqueArray<BytecodeGenerator.LexicalScopeStackEntry>()
     var functionsToInitialize = UniqueArray<BytecodeGenerator.FunctionToInitialize>()
@@ -862,6 +864,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
         stringMap.removeAll()
         bigIntMap.removeAll()
         linkTimeConstantRegisters.removeAll()
+        parentTDZAnswers.removeAll()
         // Only the tables the generator used are read: an unused one's storage is not touched.
         let used = usedTables
         usedTables = []
@@ -915,6 +918,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var retainedBytes: Int {
         labels.retainedBytes &+ registers.retainedBytes &+ labelScopes.retainedBytes &+ staticPropertyAnalyzer.retainedBytes
             &+ functions.retainedBytes &+ identifierMap.retainedBytes &+ jsValueMap.retainedBytes &+ stringMap.retainedBytes
+            &+ parentTDZAnswers.retainedBytes
             &+ spareTDZMapsRetainedBytes &+ spareSwitchClausesRetainedBytes
             &+ registerLists.retainedBytes &+ spreadBitLists.retainedBytes &+ expressionLists.retainedBytes
             &+ jumpTableLists.retainedBytes &+ identifierLists.retainedBytes &+ identifierRegisterLists.retainedBytes

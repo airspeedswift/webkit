@@ -955,13 +955,6 @@ JSGenPrivateNames BytecodeGeneratorContext::createPrivateNames(JSGenPrivateNames
     return { static_cast<uint32_t>(s.m_privateNames.size() - 1) };
 }
 
-void BytecodeGeneratorContext::privateNamesAdd(JSGenPrivateNames names, const Identifier& name, PrivateNameEntry entry)
-{
-    auto* environment = state().privateNames(names);
-    RELEASE_ASSERT(environment);
-    environment->add(name.impl(), entry);
-}
-
 std::optional<PrivateNameEntry> BytecodeGeneratorContext::privateNamesFind(JSGenPrivateNames names, const Identifier& name)
 {
     auto* environment = state().privateNames(names);
@@ -973,15 +966,26 @@ std::optional<PrivateNameEntry> BytecodeGeneratorContext::privateNamesFind(JSGen
     return iterator->value;
 }
 
-unsigned BytecodeGeneratorContext::privateNamesSnapshot(JSGenPrivateNames names)
+bool BytecodeGeneratorContext::privateNamesIsEmpty(JSGenPrivateNames names)
+{
+    auto* environment = state().privateNames(names);
+    return !environment || environment->isEmpty();
+}
+
+unsigned BytecodeGeneratorContext::privateNamesAddAbsent(JSGenPrivateNames names, JSGenPrivateNames from)
 {
     auto& s = state();
-    s.m_snapshotNames.clear();
-    if (auto* environment = s.privateNames(names)) {
-        for (auto& entry : *environment)
-            s.m_snapshotNames.append(Identifier::fromUid(s.vm(), entry.key.get()));
+    auto* environment = s.privateNames(names);
+    RELEASE_ASSERT(environment);
+    auto* source = s.privateNames(from);
+    if (!source)
+        return 0;
+    unsigned added = 0;
+    for (auto& entry : *source) {
+        if (environment->add(entry.key, entry.value).isNewEntry)
+            ++added;
     }
-    return s.m_snapshotNames.size();
+    return added;
 }
 
 JSGenFunctionExecutable BytecodeGeneratorContext::createFunctionExecutable(uint32_t functionMetadata, UnlinkedFunctionKind kind, ConstructAbility constructAbility, JSParserScriptMode scriptMode, JSGenTDZLink tdz, bool hasParameterNames, JSGenPrivateNames privateNames, DerivedContextType derivedContextType, EvalContextType evalContextType, NeedsClassFieldInitializer needsClassFieldInitializer, PrivateBrandRequirement privateBrandRequirement, bool isBuiltinDefaultClassConstructor)
