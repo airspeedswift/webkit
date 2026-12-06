@@ -1075,6 +1075,7 @@
 				WebCore/StyleGradient.cpp,
 				WebCore/StyleTransformsBench.cpp,
 				WebCore/SWServerBench.cpp,
+				WebCore/TestIDBBackingStore.swift,
 				WebCore/TestPlatformStrategies.cpp,
 				WebCore/TextBoundaries.cpp,
 				WebCore/TextCodec.cpp,

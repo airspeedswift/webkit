@@ -25,6 +25,9 @@
 
 #pragma once
 
+#include "ExceptionOr.h"
+#include "IDBConnectionProxy.h"
+#include "IDBOpenDBRequest.h"
 #include "JSDOMPromiseDeferredForward.h"
 #include <wtf/Function.h>
 #include <wtf/Forward.h>
@@ -62,8 +65,8 @@ public:
         std::optional<uint64_t> version;
     };
 
-    ExceptionOr<Ref<IDBOpenDBRequest>> open(ScriptExecutionContext&, const String& name, std::optional<uint64_t> version);
-    ExceptionOr<Ref<IDBOpenDBRequest>> deleteDatabase(ScriptExecutionContext&, const String& name);
+    ExceptionOr<Ref<IDBOpenDBRequest>> open(ScriptExecutionContext&, String name, std::optional<uint64_t> version);
+    ExceptionOr<Ref<IDBOpenDBRequest>> deleteDatabase(ScriptExecutionContext&, String name);
 
     ExceptionOr<short> cmp(JSC::JSGlobalObject&, JSC::JSValue first, JSC::JSValue second);
 
@@ -76,10 +79,15 @@ public:
 private:
     explicit IDBFactory(IDBClient::IDBConnectionProxy&);
 
-    ExceptionOr<Ref<IDBOpenDBRequest>> openInternal(ScriptExecutionContext&, const String& name, uint64_t version);
+    static bool shouldThrowSecurityException(ScriptExecutionContext&);
     Ref<IDBClient::IDBConnectionProxy> ensureConnectionProxy(ScriptExecutionContext&);
 
     Ref<IDBClient::IDBConnectionProxy> m_connectionProxy;
 } SWIFT_PRIVATE_FILEID("WebCore/IDBFactory.swift");
+
+// FIXME: (rdar://170854276) Remove these aliases once Swift can name these template instantiations.
+using IDBFactoryOptionalVersion = std::optional<uint64_t>;
+using IDBFactoryOpenResult = ExceptionOr<Ref<IDBOpenDBRequest>>;
+using IDBConnectionProxyRef = Ref<IDBClient::IDBConnectionProxy>;
 
 } // namespace WebCore
