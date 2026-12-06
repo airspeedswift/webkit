@@ -1038,9 +1038,12 @@ extension BytecodeGenerator {
         }
 
         let lexicalVariables = scopeNode.lexicalVariables
+        // One snapshot of the environment for the three walks below: none of them, nor anything between them, changes
+        // the environment.
+        let lexicalEntries = environmentEntries(lexicalVariables, in: &context)
         _ = instantiateLexicalVariables(
             lexicalVariables,
-            environmentEntries(lexicalVariables, in: &context),
+            lexicalEntries,
             .letConstScope,
             moduleEnvironmentSymbolTable,
             .block,
@@ -1068,7 +1071,7 @@ extension BytecodeGenerator {
             )
         }
 
-        pushTDZVariables(environmentEntries(lexicalVariables, in: &context), .optimize, .underTDZ, in: &context)
+        pushTDZVariables(lexicalEntries, .optimize, .underTDZ, in: &context)
         let isWithScope = false
 
         pushLexicalScope(
@@ -1080,7 +1083,7 @@ extension BytecodeGenerator {
             ),
             in: &context
         )
-        emitPrefillStackTDZVariables(environmentEntries(lexicalVariables, in: &context), moduleEnvironmentSymbolTable, in: &context)
+        emitPrefillStackTDZVariables(lexicalEntries, moduleEnvironmentSymbolTable, in: &context)
 
         // makeFunction assumes that there's correct TDZ stack entries.
         // So it should be called after putting our lexical environment to the TDZ stack correctly.
