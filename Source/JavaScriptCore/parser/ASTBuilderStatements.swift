@@ -45,11 +45,7 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         startOffset: Int32? = nil
     ) -> StmtID {
-        let statement = arena.makeStatement(kind, at: location)
-        if let startOffset {
-            arena.modify(statement) { $0.header.startOffset = startOffset }
-        }
-        return statement
+        arena.makeStatement(kind, at: location, startOffset: startOffset)
     }
 
     private static func startOffset(_ location: JSC.JSTokenLocation) -> Int32 {

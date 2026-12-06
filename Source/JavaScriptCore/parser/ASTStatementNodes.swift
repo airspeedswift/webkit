@@ -290,8 +290,17 @@ extension ASTArena {
     // MARK: Statements
 
     @inline(always)
-    mutating func makeStatement(_ kind: StatementKind, at location: JSC.JSTokenLocation) -> StmtID {
-        make(StatementNode(location: location, kind: kind))
+    /// A statement whose start is `startOffset` rather than its location's, written with the rest of the node.
+    mutating func makeStatement(
+        _ kind: StatementKind,
+        at location: JSC.JSTokenLocation,
+        startOffset: Int32? = nil
+    ) -> StmtID {
+        var statement = StatementNode(location: location, kind: kind)
+        if let startOffset {
+            statement.header.startOffset = startOffset
+        }
+        return make(statement)
     }
 
     /// Keeps a function stack, a scope's hoisted function declarations, as one run: `function(index)` for each
