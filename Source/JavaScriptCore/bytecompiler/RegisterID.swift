@@ -101,6 +101,32 @@ extension Optional where Wrapped == RegisterID {
     var isIgnoredResult: Bool { self?.kind == .ignoredResult }
 }
 
+extension UniqueArray where Element: ~Copyable {
+    /// Appends `element`, growing the storage in an out-of-line call when it is full.
+    ///
+    /// `UniqueArray.append` inlines its own reallocation (an allocation, a move of the elements and a free) into its
+    /// caller, which makes a small leaf such as `RegisterPool.newLocal` save and restore all the callee-saved
+    /// registers. Here the element is stored through the array's output span, which traps rather than grows when full,
+    /// after `growForAppendWithoutInlinedGrowth()` has made room, so the only growth code in the caller is that call.
+    @inline(always)
+    mutating func appendWithoutInlinedGrowth(_ element: consuming Element) {
+        if freeCapacity == 0 {
+            growForAppendWithoutInlinedGrowth()
+        }
+        // Moved through an optional: the span's append consumes the element, which a closure cannot do to a capture.
+        var pending = Optional(element)
+        // swift-format-ignore: NeverForceUnwrap
+        edit { $0.append(pending.take()!) }
+    }
+
+    /// Doubles the room, from one element for an array that has none: doubling 0 would leave the span full, and its
+    /// append would trap.
+    @inline(never)
+    mutating func growForAppendWithoutInlinedGrowth() {
+        reserveCapacity(Swift.max(2 * capacity, 1))
+    }
+}
+
 // The generator's registers and the count of references to each. A local whose count is 0 is free: the next
 // instruction may overwrite it, and the pool reuses it once every local after it is free too. Arguments and constants
 // are never reused, but are counted as the locals are.
@@ -164,19 +190,19 @@ struct RegisterPool: ~Copyable {
     // count is 0, so that retain could neither be out of bounds nor overflow.
     mutating func newLocal(isTemporary: Bool = false, retained: Bool = false) -> RegisterID {
         let slot = locals.count
-        locals.append(Entry(refCount: retained ? 1 : 0, isTemporary: isTemporary))
+        locals.appendWithoutInlinedGrowth(Entry(refCount: retained ? 1 : 0, isTemporary: isTemporary))
         return RegisterID(kind: .local, slot: slot, virtualRegister: JSC.virtualRegisterForLocal(Int32(slot)))
     }
 
     mutating func newArgument(_ virtualRegister: JSC.VirtualRegister) -> RegisterID {
         let slot = arguments.count
-        arguments.append(Entry())
+        arguments.appendWithoutInlinedGrowth(Entry())
         return RegisterID(kind: .argument, slot: slot, virtualRegister: virtualRegister)
     }
 
     mutating func newConstant(_ virtualRegister: JSC.VirtualRegister) -> RegisterID {
         let slot = constants.count
-        constants.append(Entry())
+        constants.appendWithoutInlinedGrowth(Entry())
         return RegisterID(kind: .constant, slot: slot, virtualRegister: virtualRegister)
     }
 
