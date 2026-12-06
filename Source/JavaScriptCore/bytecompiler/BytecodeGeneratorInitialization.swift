@@ -656,7 +656,7 @@ extension BytecodeGenerator {
                 continue
             }
             if !generatorOrAsyncWrapperFunctionParameterNames.isEmpty
-                && isGeneratorOrAsyncWrapperFunctionParameterName(key(of: identifier, in: &context), in: &context)
+                && isGeneratorOrAsyncWrapperFunctionParameterName(key(of: identifier, in: &context))
             {
                 continue
             }

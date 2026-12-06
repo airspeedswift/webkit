@@ -1153,8 +1153,9 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
 
     var cachedParentTDZ = JSC.JSGenTDZLink()
     // The parameter names of the generator or async function this generator's body is wrapped in; empty for any
-    // other code block (the C++ Optional's nullopt: both match no name).
-    let generatorOrAsyncWrapperFunctionParameterNames: UniqueArray<JSC.Identifier>
+    // other code block (the C++ Optional's nullopt: both match no name). Keyed once, when the generator is made, so a
+    // lookup takes no reference.
+    let generatorOrAsyncWrapperFunctionParameterNames: UniqueArray<IdentifierKey>
     var varScopeLexicalScopeStackIndex: Int?
 
     // Some of these objects keep pointers to one another. They are arranged
@@ -1234,7 +1235,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         codeBlock: CodeBlockTraits,
         codeType: JSC.CodeType,
         codeGenerationMode: CodeGenerationMode,
-        generatorOrAsyncWrapperFunctionParameterNames: consuming UniqueArray<JSC.Identifier>,
+        generatorOrAsyncWrapperFunctionParameterNames: consuming UniqueArray<IdentifierKey>,
         in context: inout GeneratorContext
     ) {
         self.arena = arenaRef

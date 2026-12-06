@@ -49,11 +49,11 @@ func generateBytecode(_ context: inout JSC.BytecodeGeneratorContext, _ handle: J
     if traits.usesDebugger {
         codeGenerationMode.insert(.debugger)
     }
-    var parameterNames = UniqueArray<JSC.Identifier>()
+    var parameterNames = UniqueArray<IdentifierKey>()
     if let count = Optional(fromCxx: context.wrapperFunctionParameterNamesSnapshot()) {
         parameterNames.reserveCapacity(Int(count))
         for index in 0..<count {
-            parameterNames.append(context.snapshotName(index))
+            parameterNames.append(IdentifierKey.of(context.snapshotName(index), in: &context))
         }
     }
     let codeBlock = CodeBlockTraits(

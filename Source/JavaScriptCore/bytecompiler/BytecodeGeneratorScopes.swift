@@ -123,9 +123,9 @@ extension BytecodeGenerator {
     }
 
     // Whether a wrapper function's parameter has the name, in the names' order (the C++ contains()).
-    func isGeneratorOrAsyncWrapperFunctionParameterName(_ name: IdentifierKey, in context: inout GeneratorContext) -> Bool {
+    func isGeneratorOrAsyncWrapperFunctionParameterName(_ name: IdentifierKey) -> Bool {
         for index in generatorOrAsyncWrapperFunctionParameterNames.indices
-        where key(of: generatorOrAsyncWrapperFunctionParameterNames[index], in: &context) == name {
+        where generatorOrAsyncWrapperFunctionParameterNames[index] == name {
             return true
         }
         return false
@@ -331,7 +331,7 @@ extension BytecodeGenerator {
         guard context.functionMetadataTraits(metadata.index).isSloppyModeHoistedFunction else { return }
         let functionName = context.functionMetadataName(metadata.index)
         let functionNameKey = key(of: functionName, in: &context)
-        if isGeneratorOrAsyncWrapperFunctionParameterName(functionNameKey, in: &context) {
+        if isGeneratorOrAsyncWrapperFunctionParameterName(functionNameKey) {
             return
         }
         let currentFunctionVariable = variable(functionName, in: &context)
