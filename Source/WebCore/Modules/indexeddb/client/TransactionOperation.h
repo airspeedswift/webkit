@@ -177,25 +177,35 @@ private:
     }
 };
 
-// Builds a TransactionOperation from C function pointers; context is destroyed once the operation drops them.
-// A null complete thunk gives an operation with no completion, as a null completion function does.
-using TransactionOperationPerformThunk = void (* WTF_NONNULL)(void* WTF_NONNULL context, TransactionOperation&);
-using TransactionOperationCompleteThunk = void (* WTF_NULLABLE)(void* WTF_NONNULL context, const IDBResultData&);
-using TransactionOperationDestroyThunk = void (* WTF_NONNULL)(void* WTF_NONNULL context);
+// Builds a TransactionOperation whose perform and complete closures Swift keeps in a table under token; the operation
+// drops the token's entry once, when it has dropped both of its functions. hasComplete false gives an operation with no completion.
 using TransactionOperationRef = Ref<TransactionOperation>;
 
-inline TransactionOperationRef createTransactionOperation(IDBTransaction& transaction, IDBRequest* request, TransactionOperationPerformThunk perform, TransactionOperationCompleteThunk complete, TransactionOperationDestroyThunk destroy, void* WTF_NONNULL context)
+class TransactionOperationToken {
+    WTF_MAKE_NONCOPYABLE(TransactionOperationToken);
+public:
+    explicit TransactionOperationToken(uint64_t token)
+        : m_token(token)
+    {
+    }
+    ~TransactionOperationToken() { IDBTransaction::destroyOperation(m_token); }
+    uint64_t token() const { return m_token; }
+private:
+    uint64_t m_token;
+};
+
+inline TransactionOperationRef createTransactionOperation(IDBTransaction& transaction, IDBRequest* request, bool hasComplete, uint64_t token)
 {
-    auto owner = std::shared_ptr<void> { context, destroy };
-    Function<void(TransactionOperation&)> performFunction = [perform, owner](TransactionOperation& operation) {
+    auto owner = std::make_shared<TransactionOperationToken>(token);
+    Function<void(TransactionOperation&)> performFunction = [owner](TransactionOperation& operation) {
         // The call can complete the running operation (connectionClosedFromServer), which drops both lambdas.
         auto protectedOwner = owner;
-        perform(protectedOwner.get(), operation);
+        IDBTransaction::performOperation(protectedOwner->token(), operation);
     };
     Function<void(const IDBResultData&)> completeFunction;
-    if (complete) {
-        completeFunction = [complete, owner = WTF::move(owner)](const IDBResultData& result) {
-            complete(owner.get(), result);
+    if (hasComplete) {
+        completeFunction = [owner = WTF::move(owner)](const IDBResultData& result) {
+            IDBTransaction::completeOperation(owner->token(), IDBResultData { result });
         };
     }
     if (request)

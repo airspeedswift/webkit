@@ -34,6 +34,7 @@
 #include "IDBDatabaseInfo.h"
 #include "IDBKeyPath.h"
 #include "IDBTransactionMode.h"
+#include "IDBVersionChangeEvent.h"
 #include <wtf/SwiftBridging.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 
@@ -72,10 +73,10 @@ public:
         std::optional<IDBTransactionDurability> durability;
     };
     ExceptionOr<Ref<IDBTransaction>> transaction(StringOrVectorOfStrings&& storeNames, IDBTransactionMode, TransactionOptions = { });
-    ExceptionOr<void> deleteObjectStore(const String& name);
+    ExceptionOr<void> deleteObjectStore(String name);
     void close();
 
-    void renameObjectStore(IDBObjectStore&, const String& newName);
+    void renameObjectStore(IDBObjectStore&, String newName);
     void renameIndex(IDBIndex&, const String& newName);
 
     // EventTarget
@@ -92,7 +93,7 @@ public:
     IDBDatabaseConnectionIdentifier databaseConnectionIdentifier() const { return m_databaseConnectionIdentifier; }
     NODELETE std::optional<ScriptExecutionContextIdentifier> scriptExecutionContextIdentifier() const;
 
-    Ref<IDBTransaction> startVersionChangeTransaction(const IDBTransactionInfo&, IDBOpenDBRequest&);
+    Ref<IDBTransaction> startVersionChangeTransaction(IDBTransactionInfo, IDBOpenDBRequest&);
     void didStartTransaction(IDBTransaction&);
 
     void willCommitTransaction(IDBTransaction&);
@@ -101,7 +102,7 @@ public:
     void didAbortTransaction(IDBTransaction&);
 
     void fireVersionChangeEvent(const IDBResourceIdentifier& requestIdentifier, uint64_t requestedVersion);
-    void didCloseFromServer(const IDBError&);
+    void didCloseFromServer(IDBError);
     void connectionToServerLost(const IDBError&);
 
     IDBClient::IDBConnectionProxy& connectionProxy() LIFETIME_BOUND { return m_connectionProxy.get(); }
@@ -121,11 +122,25 @@ private:
 
     void didCommitOrAbortTransaction(IDBTransaction&);
 
+    // FIXME: (rdar://151479317) Swift cannot call HashMap::set, a function template with forwarding-reference parameters.
+    void addActiveTransaction(IDBTransaction&);
+    void addCommittingTransaction(IDBTransaction&);
+
     // ActiveDOMObject.
     bool virtualHasPendingActivity() const final;
     void stop() final;
 
     void maybeCloseInServer();
+
+    // Dispatches the event to the listeners, and returns it when it is a versionchange event to report.
+    // FIXME: Swift cannot call a base class's member, downcast an Event or read m_eventNames (rdar://186220315).
+    RefPtr<IDBVersionChangeEvent> dispatchEventToListeners(Event& event)
+    {
+        Ref protectedThis { *this };
+        EventTarget::dispatchEvent(event);
+        RefPtr versionChangeEvent = dynamicDowncast<IDBVersionChangeEvent>(event);
+        return versionChangeEvent && versionChangeEvent->type() == m_eventNames.versionchangeEvent ? versionChangeEvent : nullptr;
+    }
 
     const Ref<IDBClient::IDBConnectionProxy> m_connectionProxy;
     IDBDatabaseInfo m_info;
