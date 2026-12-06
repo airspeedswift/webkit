@@ -161,8 +161,8 @@ struct ExpressionNode: ASTNode {
         case functionCallResolve(FunctionCallResolveNode)
         case functionCallBracket(FunctionCallBracketNode)
         case functionCallDot(FunctionCallDotNode)
-        case callFunctionCallDot(FunctionCallDotNode, distanceToInnermostCallOrApply: Int)
-        case applyFunctionCallDot(FunctionCallDotNode, distanceToInnermostCallOrApply: Int)
+        case callFunctionCallDot(FunctionCallDotNode, distanceToInnermostCallOrApply: UInt16)
+        case applyFunctionCallDot(FunctionCallDotNode, distanceToInnermostCallOrApply: UInt16)
         case hasOwnPropertyFunctionCallDot(FunctionCallDotNode)
         case reflectConstructFunctionCallDot(FunctionCallDotNode)
         case bytecodeIntrinsic(BytecodeIntrinsicNode)
@@ -203,7 +203,7 @@ struct ExpressionNode: ASTNode {
         case methodDefinition(BaseFuncExprNode)
         case yield(YieldExprNode)
         case await(AwaitExprNode)
-        case classExpr(ClassExprNode)
+        case classExpr(ClassExprID)
         case destructuringAssignment(DestructuringAssignmentNode)
     }
 }
@@ -1173,7 +1173,7 @@ extension ASTArena {
             classElements: classElements,
             needsLexicalScope: shouldCreateLexicalScopeForClass(classElements)
         )
-        return make(ExpressionNode(location, .classExpr(node)))
+        return make(ExpressionNode(location, .classExpr(make(node))))
     }
 }
 

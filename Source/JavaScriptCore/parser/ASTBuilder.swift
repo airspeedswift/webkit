@@ -293,14 +293,8 @@ extension ASTBuilder {
         switch arena[expression].kind {
         case .funcExpr(let function), .arrowFuncExpr(let function), .methodDefinition(let function):
             facade.setFunctionMetadataEcmaName(function.metadata.index, name)
-        case .classExpr:
-            arena.modify(expression) { node in
-                guard case .classExpr(var classNode) = node.kind else {
-                    return
-                }
-                classNode.setEcmaName(name)
-                node.kind = .classExpr(classNode)
-            }
+        case .classExpr(let classNode):
+            arena.modify(classNode) { $0.setEcmaName(name) }
         default:
             break
         }
@@ -1136,7 +1130,7 @@ extension ASTBuilder {
         _ divotStart: JSC.JSTextPosition,
         _ divot: JSC.JSTextPosition,
         _ divotEnd: JSC.JSTextPosition,
-        _ callOrApplyChildDepth: Int,
+        _ callOrApplyChildDepth: UInt16,
         _ isOptionalCall: Bool
     ) -> Node {
         let call = FunctionCall(
@@ -1156,7 +1150,7 @@ extension ASTBuilder {
         var divot: JSC.JSTextPosition
         var divotStart: JSC.JSTextPosition
         var divotEnd: JSC.JSTextPosition
-        var callOrApplyChildDepth: Int
+        var callOrApplyChildDepth: UInt16
         var isOptionalCall: Bool
 
         var exceptionData: ThrowableExpressionData { ASTBuilder.exceptionData(divot: divot, divotStart: divotStart, divotEnd: divotEnd) }
@@ -2075,12 +2069,8 @@ extension ASTBuilder {
             classHeritage: parentClass.expression,
             classElements: classElements.expression
         )
-        arena.modify(node) { expression in
-            guard case .classExpr(var classNode) = expression.kind else {
-                return
-            }
-            classNode.exceptionData.setExceptionSourceCode(divot: divot, divotStart: start, divotEnd: end)
-            expression.kind = .classExpr(classNode)
+        if case .classExpr(let classNode) = arena[node].kind {
+            arena.modify(classNode) { $0.exceptionData.setExceptionSourceCode(divot: divot, divotStart: start, divotEnd: end) }
         }
         return .expression(node)
     }

@@ -401,7 +401,7 @@ extension Parser {
                         isOptionalCall = optionalChainLocation.endOffset == UInt32(truncatingIfNeeded: expressionEnd.offset)
                         let distanceToInnermostChild =
                             hasCallOrApplyDepthScope
-                            ? Int(innermostCallOrApplyDepthScope?.distanceToInnermostChild ?? 0) : 0
+                            ? innermostCallOrApplyDepthScope?.distanceToInnermostChild ?? 0 : 0
                         base = context.makeFunctionCallNode(
                             &facade,
                             location,

@@ -289,7 +289,8 @@ extension BytecodeGenerator {
             if !context.functionMetadataEcmaName(function.metadata.index).isNull() {
                 return false
             }
-        case .classExpr(let classExprNode):
+        case .classExpr(let classID):
+            let classExprNode = arena.value[classID]
             if !classExprNode.ecmaName.isNull {
                 return false
             }

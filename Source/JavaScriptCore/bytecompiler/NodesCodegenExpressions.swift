@@ -2426,11 +2426,11 @@ extension BytecodeGenerator {
         return result
     }
 
-    fileprivate static let maxDistanceToInnermostCallOrApply = 2
+    fileprivate static let maxDistanceToInnermostCallOrApply: UInt16 = 2
 
     fileprivate mutating func emitCallFunctionCallDotBytecode(
         _ call: FunctionCallDotNode,
-        _ distanceToInnermostCallOrApply: Int,
+        _ distanceToInnermostCallOrApply: UInt16,
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
@@ -2757,7 +2757,7 @@ extension BytecodeGenerator {
 
     fileprivate mutating func emitApplyFunctionCallDotBytecode(
         _ call: FunctionCallDotNode,
-        _ distanceToInnermostCallOrApply: Int,
+        _ distanceToInnermostCallOrApply: UInt16,
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {

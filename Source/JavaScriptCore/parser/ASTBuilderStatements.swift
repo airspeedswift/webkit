@@ -587,14 +587,15 @@ extension ASTBuilder {
         _ classStart: JSC.JSTextPosition,
         _ classEnd: JSC.JSTextPosition
     ) -> StmtID {
-        guard case .classExpr(let classExpr) = arena[classExpression].kind else {
+        guard case .classExpr(let classID) = arena[classExpression].kind else {
             preconditionFailure("a class declaration holds a class expression")
         }
+        let className = arena[classID].name
         let assign = expression(
             createAssignResolve(
                 &facade,
                 location,
-                classExpr.name,
+                className,
                 .expression(classExpression),
                 classStart,
                 JSC.JSTextPosition(classStart.offset + 1),

@@ -64,6 +64,10 @@ typealias ElementID = ASTNodeIndex<ElementNode>
 /// A cell of a `TemplateStringListNode` or a `TemplateExpressionListNode`.
 typealias ExpressionListID = ASTNodeIndex<ExpressionListNode>
 
+/// A `ClassExprNode`, which a `classExpr` expression names rather than holds: it is the largest expression payload by
+/// far and one of the rarest, so held inline it would set every expression's size.
+typealias ClassExprID = ASTNodeIndex<ClassExprNode>
+
 /// A `FunctionMetadataNode`, which stays in C++: its index in the parsed root's function metadata table
 /// (`ParsedRootStorage::functionMetadata`).
 struct FunctionMetadataHandle: Hashable, Sendable {
@@ -234,6 +238,7 @@ struct ASTArena: ~Copyable {
     private(set) var moduleItems: ASTNodeBuffer<ModuleItemID, ModuleItemNode>
     private(set) var elements: ASTNodeBuffer<ElementID, ElementNode>
     private(set) var expressionLists: ASTNodeBuffer<ExpressionListID, ExpressionListNode>
+    private(set) var classExpressions: ASTNodeBuffer<ClassExprID, ClassExprNode>
     /// The lists statement nodes hold that are not nodes themselves: case clauses, parameters, specifier lists.
     var statementLists = StatementListBuffers()
 
@@ -252,16 +257,22 @@ struct ASTArena: ~Copyable {
         moduleItems = ASTNodeBuffer()
         elements = ASTNodeBuffer()
         expressionLists = ASTNodeBuffer()
+        classExpressions = ASTNodeBuffer()
         removeAll(sourceLength: sourceLength)
     }
 
     /// Empties a released parse's arena for a parse of `sourceLength` characters, keeping the room its buffers hold
     /// (`ParsedRootSwift.reserveArena`): a family whose room the estimate exceeds grows to the estimate at its next node.
+    ///
+    /// The expressions' estimate stops at `maximumInitialExpressionCapacity`, above which it only overstates: a program
+    /// of a few megabytes makes far fewer expressions than one per three characters, and its parse doubles from there.
     mutating func removeAll(sourceLength: Int) {
         func capacity(charactersPerNode: Int, minimum: Int) -> Int {
             max(sourceLength / charactersPerNode, minimum)
         }
-        expressions.removeAll(initialCapacity: capacity(charactersPerNode: 3, minimum: 16))
+        expressions.removeAll(
+            initialCapacity: min(capacity(charactersPerNode: 3, minimum: 16), Self.maximumInitialExpressionCapacity)
+        )
         statements.removeAll(initialCapacity: capacity(charactersPerNode: 24, minimum: 8))
         patterns.removeAll(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
         sourceElements.removeAll(initialCapacity: capacity(charactersPerNode: 40, minimum: 4))
@@ -269,14 +280,23 @@ struct ASTArena: ~Copyable {
         moduleItems.removeAll(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
         elements.removeAll(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
         expressionLists.removeAll(initialCapacity: capacity(charactersPerNode: 32, minimum: 4))
+        classExpressions.removeAll()
         statementLists.removeAll()
     }
+
+    /// The most expressions the first one reserves room for: 32,768 of 56 bytes, 1.75 MiB.
+    ///
+    /// It caps only sources of more
+    /// than 96 KiB characters, which no function body of the code-load benchmarks reaches (the largest is 17 KB, 2,027
+    /// expressions), and holds the largest program they parse (24,106 expressions in 2.1 MB of minified source)
+    /// without growing, where the uncapped estimate reserved 706,464.
+    static let maximumInitialExpressionCapacity = 32 * 1024
 
     /// The bytes the arena's buffers hold room for: a sum of allocated sizes, which cannot overflow.
     var reservedBytes: Int {
         expressions.reservedBytes &+ statements.reservedBytes &+ patterns.reservedBytes &+ sourceElements.reservedBytes
             &+ classElements.reservedBytes &+ moduleItems.reservedBytes &+ elements.reservedBytes
-            &+ expressionLists.reservedBytes &+ statementLists.reservedBytes
+            &+ expressionLists.reservedBytes &+ classExpressions.reservedBytes &+ statementLists.reservedBytes
     }
 
     // MARK: Expressions
@@ -390,5 +410,18 @@ struct ASTArena: ~Copyable {
         _ body: (inout ExpressionListNode) throws -> Result
     ) rethrows -> Result {
         try expressionLists.modify(id, body)
+    }
+
+    // MARK: Class expressions
+
+    @inline(always)
+    mutating func make(_ node: ClassExprNode) -> ClassExprID { classExpressions.append(node) }
+    subscript(id: ClassExprID) -> ClassExprNode {
+        @inline(always)
+        get { classExpressions[id] }
+    }
+    @inline(always)
+    mutating func modify<Result>(_ id: ClassExprID, _ body: (inout ClassExprNode) throws -> Result) rethrows -> Result {
+        try classExpressions.modify(id, body)
     }
 }

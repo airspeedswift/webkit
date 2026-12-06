@@ -181,7 +181,7 @@ struct SyntaxChecker: TreeBuilder {
         _ divotStart: JSC.JSTextPosition,
         _ divot: JSC.JSTextPosition,
         _ divotEnd: JSC.JSTextPosition,
-        _ callOrApplyChildDepth: Int,
+        _ callOrApplyChildDepth: UInt16,
         _ isOptionalCall: Bool
     ) -> Node { Node(kind: .callExpr) }
     @inline(always)

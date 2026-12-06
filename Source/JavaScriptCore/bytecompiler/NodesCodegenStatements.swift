@@ -2598,9 +2598,10 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        guard case .classExpr(let classNode) = arena.value[node].kind else {
+        guard case .classExpr(let classID) = arena.value[node].kind else {
             preconditionFailure("not a class expression")
         }
+        let classNode = arena.value[classID]
         let position = arena.value[node].position
         return withStrictMode { generator in
             generator.emitClassExpression(classNode, position, dst, in: &context)
