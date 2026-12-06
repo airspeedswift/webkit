@@ -219,7 +219,7 @@ extension BytecodeGenerator {
     // against holds the same tables at the same levels.
     mutating func pushLexicalScope(_ entry: LexicalScopeStackEntry, in context: inout GeneratorContext) {
         scratch.value.usedTables.insert(.lexicalScopeStack)
-        scratch.value.lexicalScopeStack.append(entry)
+        scratch.value.lexicalScopeStack.appendWithoutInlinedGrowth(entry)
         context.pushResolutionScope(entry.symbolTable, entry.isWithScope)
     }
 
@@ -634,7 +634,7 @@ extension BytecodeGenerator {
 
     mutating func pushLocalControlFlowScope() {
         scratch.value.usedTables.insert(.controlFlowScopeStack)
-        scratch.value.controlFlowScopeStack.append(.label(lexicalScopeIndex: currentLexicalScopeIndex))
+        scratch.value.controlFlowScopeStack.appendWithoutInlinedGrowth(.label(lexicalScopeIndex: currentLexicalScopeIndex))
         localScopeDepthValue += 1
         localScopeCount += 1
     }
@@ -1412,6 +1412,8 @@ extension BytecodeGenerator {
             }
         }
 
-        scratch.value.tdzStack.append(TDZStackEntry(map: map, names: entries, link: JSC.JSGenTDZLink()))
+        scratch.value.tdzStack.appendWithoutInlinedGrowth(
+            TDZStackEntry(map: map, names: entries, link: JSC.JSGenTDZLink())
+        )
     }
 }

@@ -61,7 +61,9 @@ extension BytecodeGenerator {
 
     mutating func pushFinallyControlFlowScope(_ finallyContext: FinallyContextID) {
         scratch.value.usedTables.insert(.controlFlowScopeStack)
-        scratch.value.controlFlowScopeStack.append(.finally(lexicalScopeIndex: currentLexicalScopeIndex, finallyContext))
+        scratch.value.controlFlowScopeStack.appendWithoutInlinedGrowth(
+            .finally(lexicalScopeIndex: currentLexicalScopeIndex, finallyContext)
+        )
 
         finallyDepth += 1
         currentFinallyContext = finallyContext

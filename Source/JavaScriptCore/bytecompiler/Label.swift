@@ -170,7 +170,7 @@ struct LabelPool: ~Copyable {
 
         // Allocate new label ID.
         if live == entries.count {
-            entries.append(Entry(refCount: 1))
+            entries.appendWithoutInlinedGrowth(Entry(refCount: 1))
         } else {
             entries[live] = Entry(refCount: 1)
         }
@@ -235,7 +235,7 @@ struct LabelPool: ~Copyable {
 
     private mutating func appendJump(to slot: Int, _ instructionOffset: Int) {
         let jump = Int32(jumps.count)
-        jumps.append(Jump(instructionOffset: instructionOffset, next: -1))
+        jumps.appendWithoutInlinedGrowth(Jump(instructionOffset: instructionOffset, next: -1))
         let last = entries[slot].lastJump
         if last < 0 {
             entries[slot].firstJump = jump

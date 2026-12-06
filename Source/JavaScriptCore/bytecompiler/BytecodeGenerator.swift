@@ -143,7 +143,7 @@ struct GeneratorMap<Key: GeneratorMapKey, Value>: ~Copyable {
 
     // The key must not be in the map.
     mutating func append(_ key: Key, _ value: Value) {
-        entries.append((key: key, value: value))
+        entries.appendWithoutInlinedGrowth((key: key, value: value))
         if index.isEmpty {
             if entries.count > Self.scanLimit {
                 rebuildIndex(capacity: 4 * Self.scanLimit)
