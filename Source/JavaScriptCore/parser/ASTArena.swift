@@ -185,21 +185,27 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
 
     /// Inlined into the creator that makes the node, so the node is written into its slot rather than built on the
     /// stack and copied by a call; only growing is a call.
+    ///
+    /// The node is stored through the buffer's output span, which traps rather than grows when full, because
+    /// `UniqueArray.append` inlines its own reallocation (an allocation, a move and a free): that path never runs
+    /// after `grow()`, yet it made every creator save and restore all the callee-saved registers.
     @inline(always)
     mutating func append(_ node: Node) -> ID {
         let id = ID.atIndex(UInt32(nodes.count))
         if nodes.freeCapacity == 0 {
             grow()
         }
-        nodes.append(node)
+        nodes.edit { $0.append(node) }
         return id
     }
 
     /// A buffer the estimate did not hold doubles, so a large parse copies its nodes a few times, not once per half
     /// again.
+    ///
+    /// A family with no estimate starts with room for one node, as `UniqueArray.append` would give it.
     @inline(never)
     private mutating func grow() {
-        nodes.reserveCapacity(max(initialCapacity, 2 * nodes.capacity))
+        nodes.reserveCapacity(max(initialCapacity, 2 * nodes.capacity, 1))
     }
 
     subscript(id: ID) -> Node {
