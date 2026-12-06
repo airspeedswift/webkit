@@ -56,16 +56,6 @@ enum InvalidPrototypeMode: UInt8 {
     case ignore
 }
 
-// A name the generator compares or hashes: the identifier's uniqued string, as `IdentifierRepHash` hashes it.
-struct IdentifierKey: Hashable, GeneratorMapKey {
-    let rawValue: UInt
-
-    var hashBits: UInt64 { UInt64(rawValue) }
-
-    // The context's number for the name: every key came from the context's 32-bit one, so nothing is truncated.
-    var contextKey: UInt32 { UInt32(truncatingIfNeeded: rawValue) }
-}
-
 // A key of a GeneratorMap: its bits are hashed with one multiply, as WTF's IntHash and PtrHash do.
 protocol GeneratorMapKey: Equatable {
     var hashBits: UInt64 { get }
@@ -781,7 +771,6 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var jsValueMap = GeneratorMap<BytecodeGenerator.ConstantKey, UInt32>()
     // A string's constant register, not its value: the scratch outlives the generate call, and the value does not.
     var stringMap = GeneratorMap<IdentifierKey, RegisterID>()
-    var identifierKeys = IdentifierKeyCache()
     var controlFlowScopeStack = UniqueArray<ControlFlowScope>()
     var optionalChainTargetStack = UniqueArray<Label>()
     var tryRanges = UniqueArray<TryRange>()
@@ -873,7 +862,6 @@ struct GeneratorScratch: ~Copyable, Sendable {
         stringMap.removeAll()
         bigIntMap.removeAll()
         linkTimeConstantRegisters.removeAll()
-        identifierKeys.removeAll()
         // Only the tables the generator used are read: an unused one's storage is not touched.
         let used = usedTables
         usedTables = []
@@ -927,7 +915,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var retainedBytes: Int {
         labels.retainedBytes &+ registers.retainedBytes &+ labelScopes.retainedBytes &+ staticPropertyAnalyzer.retainedBytes
             &+ functions.retainedBytes &+ identifierMap.retainedBytes &+ jsValueMap.retainedBytes &+ stringMap.retainedBytes
-            &+ identifierKeys.retainedBytes &+ spareTDZMapsRetainedBytes &+ spareSwitchClausesRetainedBytes
+            &+ spareTDZMapsRetainedBytes &+ spareSwitchClausesRetainedBytes
             &+ registerLists.retainedBytes &+ spreadBitLists.retainedBytes &+ expressionLists.retainedBytes
             &+ jumpTableLists.retainedBytes &+ identifierLists.retainedBytes &+ identifierRegisterLists.retainedBytes
     }
@@ -1101,7 +1089,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         let radix: UInt8
         let sign: Bool
 
-        var hashBits: UInt64 { UInt64(identifier.rawValue) ^ ((UInt64(radix) << 1 | (sign ? 1 : 0)) &* 0xFF51_AFD7_ED55_8CCD) }
+        var hashBits: UInt64 { UInt64(identifier.address) ^ ((UInt64(radix) << 1 | (sign ? 1 : 0)) &* 0xFF51_AFD7_ED55_8CCD) }
     }
 
     struct LinkTimeConstantKey: Hashable, GeneratorMapKey {

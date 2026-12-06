@@ -148,6 +148,26 @@ enum class JSGenCommonIdentifier : uint8_t {
     UnderscoreProto, HasOwnProperty, Construct, ApplyPublicName, Prototype, Constructor,
 };
 
+// An identifier key (D1): the uniqued string's address, which the generator compares and hashes, and a handle naming
+// where the context holds the string, which the members taking a key read it from (never from the address): a 2-bit
+// source (JSGenIdentifierKeySource) and a 30-bit index into that source's table. One string can reach the generator
+// from more than one source, so two keys are the same name exactly when their addresses are equal. The context keeps
+// every string it made a key for referenced while it lives, so no other string can take that address meanwhile.
+struct JSGenIdentifierKey {
+    uintptr_t address { 0 };
+    uint32_t handle { 0 };
+};
+
+// Where a key's string is: none (a null identifier), the parsed root's identifier table, the context's table of the
+// VM's key names (JSGenKeyName), or the context's list of the strings it keeps alive for keys of other Identifiers.
+enum class JSGenIdentifierKeySource : uint8_t { Null, Parse, KeyName, KeptAlive };
+
+// The VM's names whose keys the generator compares against on hot paths, made once per context state.
+enum class JSGenKeyName : uint8_t {
+    Arguments, Length, Name, UnderscoreProto, Object, ObjectPrivateName, Array, ArrayPrivateName, AssertPrivateName,
+    ThisPrivateName, PrivateClassBrandPrivateName, PrivateBrandPrivateName,
+};
+
 // The names the scope code compares against or declares (propertyNames() and its builtinNames()).
 enum class JSGenName : uint8_t {
     Arguments, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
@@ -230,7 +250,7 @@ public:
     unsigned addValueProfile();
     unsigned addUnaryArithProfile();
     unsigned addBinaryArithProfile();
-    unsigned addIdentifier(uint32_t identifierKey);
+    unsigned addIdentifier(JSGenIdentifierKey);
     void setNumParameters(unsigned);
     // The values the generator loads as constants (JSGenValue: JSValue does not import as a safe type).
     static JSGenValue encodedNumber(int32_t);
@@ -299,14 +319,14 @@ public:
     void symbolTableAdd(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
     void symbolTableSet(JSGenSymbolTable, const Identifier&, SymbolTableEntry);
     SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, const Identifier&);
-    SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, uint32_t identifierKey);
+    SymbolTableEntry::Fast symbolTableGet(JSGenSymbolTable, JSGenIdentifierKey);
     JSGenScopeType symbolTableScopeType(JSGenSymbolTable);
     // The generator's lexical scope stack as resolution reads it, pushed and popped with the Swift stack, so that
     // variable() looks a name up through every level in one call (a with scope's table is not read).
     void pushResolutionScope(JSGenSymbolTable, bool isWithScope);
     void popResolutionScope();
     unsigned resolutionScopeCount();
-    JSGenResolvedVariable resolveVariable(uint32_t identifierKey);
+    JSGenResolvedVariable resolveVariable(JSGenIdentifierKey);
     ScopeOffset takeNextScopeOffset(JSGenSymbolTable);
     void symbolTableAddPrivateName(JSGenSymbolTable, const Identifier&, PrivateNameEntry);
     // The table's names in its own (WTF hash) order, then read by index.
@@ -319,16 +339,14 @@ public:
     uint16_t snapshotBits(unsigned index);
 
     // The scope code (D1): the parse's identifiers and the names, the parse's environments by index, the function
-    // metadata, and what the scope code asks of a symbol table and the code block. An identifier key is a small
-    // number this context hands out for each uniqued string, 1 for the first it sees (0 for a null identifier), for
-    // comparing and hashing, and naming the string to the members that take a key (addIdentifier, symbolTableGet,
-    // tdzLinkChainContains): the context keeps the strings it numbered in key order, so a key is an index, never an
-    // address, and the Swift keeps a variable's key instead of a copy of its Identifier.
-    // parseIdentifierKey(i) is identifierKey(parseIdentifier(i)) without the Identifier copy: the generator asks it
-    // once per parse identifier and keeps the number in a table indexed by the identifier's handle.
+    // metadata, and what the scope code asks of a symbol table and the code block. The Swift keeps a variable's key
+    // (JSGenIdentifierKey) instead of a copy of its Identifier. A parse identifier's key and a key name's are read
+    // inline, with no lookup and no reference count change: the parsed root and the context state hold those strings.
+    // The key of any other Identifier keeps its string alive until the context is cleared.
     Identifier parseIdentifier(JSParseIdentifier);
-    uint32_t identifierKey(const Identifier&);
-    uint32_t parseIdentifierKey(JSParseIdentifier);
+    JSGenIdentifierKey identifierKey(const Identifier&);
+    JSGenIdentifierKey parseIdentifierKey(JSParseIdentifier);
+    JSGenIdentifierKey keyNameKey(JSGenKeyName);
     Identifier wellKnownName(JSGenName);
     uint32_t createEnvironment();
     void environmentAdd(uint32_t environment, const Identifier&, uint16_t bits);
@@ -357,7 +375,7 @@ public:
     SuperBinding functionMetadataSuperBinding(uint32_t functionMetadata);
     static uint32_t propertyNameEnumeratorInitMode();
     void markIsNestedLexicalScope(JSGenSymbolTable);
-    bool tdzLinkChainContains(JSGenTDZLink, uint32_t identifierKey);
+    bool tdzLinkChainContains(JSGenTDZLink, JSGenIdentifierKey);
     void setScopeRegister(VirtualRegister);
     bool environmentCaptures(uint32_t environment, const Identifier&);
     bool trySetArgumentsLength(JSGenSymbolTable, unsigned length);
@@ -434,9 +452,12 @@ public:
 protected:
     BytecodeGeneratorContext() = default;
 
+    static constexpr unsigned identifierKeySourceBits = 2;
+    static constexpr uint32_t maxIdentifierKeyIndex = (1u << (32 - identifierKeySourceBits)) - 1;
+    static JSGenIdentifierKey makeIdentifierKey(UniquedStringImpl*, JSGenIdentifierKeySource, unsigned index);
+
 private:
-    uint32_t identifierKey(UniquedStringImpl*);
-    UniquedStringImpl* identifierForKey(uint32_t);
+    UniquedStringImpl* identifierForKey(JSGenIdentifierKey);
 
 public:
     // The state, for the inline members and free functions; its class is defined in the .cpp, out of Swift's sight.
@@ -548,10 +569,12 @@ private:
     const FixedVector<Identifier>* m_generatorOrAsyncWrapperFunctionParameterNames { nullptr };
     Vector<Identifier, 0, UnsafeVectorOverflow> m_identifierList;
     Vector<Identifier> m_snapshotNames;
-    // Keyed by address: a private name and an identifier can have the same characters.
-    HashMap<RefPtr<StringImpl>, uint32_t, PtrHash<RefPtr<StringImpl>>> m_identifierKeys;
-    // The string of key k at k - 1.
-    Vector<RefPtr<UniquedStringImpl>> m_identifierNames;
+    // The VM's key names and their keys, by JSGenKeyName, made in the constructor.
+    Vector<Ref<UniquedStringImpl>> m_keyNames;
+    Vector<JSGenIdentifierKey> m_keyNameKeys;
+    // The strings of the keys identifierKey(const Identifier&) made, so none is freed (and its address reused) while
+    // the generator may still hold its key.
+    Vector<Ref<UniquedStringImpl>> m_keyAlive;
     Vector<uint16_t> m_snapshotBits;
     TemplateObjectDescriptor::StringVector m_templateRawStrings;
     TemplateObjectDescriptor::OptionalStringVector m_templateCookedStrings;
@@ -581,6 +604,23 @@ private:
 ALWAYS_INLINE BytecodeGeneratorContextState& BytecodeGeneratorContext::state() { return static_cast<BytecodeGeneratorContextState&>(*this); }
 
 ALWAYS_INLINE unsigned BytecodeGeneratorContext::position() { return state().writer().position(); }
+
+ALWAYS_INLINE JSGenIdentifierKey BytecodeGeneratorContext::makeIdentifierKey(UniquedStringImpl* impl, JSGenIdentifierKeySource source, unsigned index)
+{
+    ASSERT(impl);
+    RELEASE_ASSERT(index <= maxIdentifierKeyIndex);
+    return { std::bit_cast<uintptr_t>(impl), index << identifierKeySourceBits | static_cast<uint32_t>(source) };
+}
+
+ALWAYS_INLINE JSGenIdentifierKey BytecodeGeneratorContext::parseIdentifierKey(JSParseIdentifier identifier)
+{
+    auto* impl = state().root().identifierOrNull(identifier.index);
+    if (!impl)
+        return { };
+    return makeIdentifierKey(impl, JSGenIdentifierKeySource::Parse, identifier.index);
+}
+
+ALWAYS_INLINE JSGenIdentifierKey BytecodeGeneratorContext::keyNameKey(JSGenKeyName name) { return state().m_keyNameKeys[static_cast<unsigned>(name)]; }
 
 // Plan-review condition (a): every read and write of the buffer is checked against the position in release builds.
 ALWAYS_INLINE uint8_t BytecodeGeneratorContext::instructionByte(unsigned offset)

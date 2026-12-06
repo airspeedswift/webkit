@@ -21,6 +21,13 @@
 
 internal import JSCSwiftBoundary
 
+/// An import attribute key, by its uniqued string's address (the facade's identifierKey).
+private struct ImportAttributeKey: GeneratorMapKey {
+    let address: UInt
+
+    var hashBits: UInt64 { UInt64(address) }
+}
+
 /// What the specifiers of an export clause name: their local and exported names, whether a local name is a keyword and
 /// whether one is a module export name string.
 private struct ExportClauseNames: ~Copyable {
@@ -171,8 +178,8 @@ extension Parser {
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade
     ) -> B.ImportAttributesList {
-        // The C++ HashSet of the keys' impls.
-        var keys = GeneratorMap<IdentifierKey, Void>()
+        // The C++ HashSet of the keys' impls, by address.
+        var keys = GeneratorMap<ImportAttributeKey, Void>()
         let attributesList = context.createImportAttributesList(&facade)
         if !consumeOrFail(.openBrace, "Expected opening '{' at the start of import attribute", &facade) {
             return .null
@@ -182,7 +189,7 @@ extension Parser {
                 return fail("Expected an attribute key")
             }
             let key = token.data.ident
-            if !keys.insert(IdentifierKey(rawValue: UInt(facade.identifierKey(key)))) {
+            if !keys.insert(ImportAttributeKey(address: facade.identifierKey(key))) {
                 return fail(ErrorMessage(.text("A duplicate key for import attributes '"), .identifier(key), .text("'")))
             }
             next([], &facade)

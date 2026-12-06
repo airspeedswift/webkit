@@ -54,76 +54,59 @@ extension JSC.BytecodeGeneratorContext {
 
 // MARK: Identifier keys
 
+// A name the generator compares or hashes: the address of the identifier's uniqued string, as `IdentifierRepHash`
+// hashes it, and the context's handle for reading the string back (JSGenIdentifierKey). Equality and hashing use the
+// address only: one string can come from more than one source (a parse identifier, a key name, another Identifier),
+// each with its own handle. Made only here, from the context's keys, so the address is always the handle's string's,
+// which the context keeps referenced while the generator lives (the generator lives inside the context).
+struct IdentifierKey: Hashable, GeneratorMapKey {
+    private let key: JSC.JSGenIdentifierKey
+
+    fileprivate init(_ key: JSC.JSGenIdentifierKey) {
+        self.key = key
+    }
+
+    // The key of no name (a null identifier).
+    static let null = Self(JSC.JSGenIdentifierKey())
+
+    // The key of an Identifier: the context keeps its string alive while it lives.
+    static func of(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> Self {
+        Self(context.identifierKey(identifier))
+    }
+
+    var address: UInt { key.address }
+
+    var hashBits: UInt64 { UInt64(key.address) }
+
+    // The key as the context's members take it.
+    var contextKey: JSC.JSGenIdentifierKey { key }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.key.address == rhs.key.address }
+
+    func hash(into hasher: inout Swift.Hasher) { hasher.combine(key.address) }
+}
+
 // The names whose keys the generator compares against on hot paths (a dot access tests for `length`, every variable
-// lookup for `thisPrivateName`).
-enum WellKnownKey: Int {
+// lookup for `thisPrivateName`); the context makes their keys once, when its state is made.
+enum WellKnownKey {
     case arguments, length, name, underscoreProto, object, objectPrivateName, array, arrayPrivateName, assertPrivateName
     case thisPrivateName, privateClassBrandPrivateName, privateBrandPrivateName
 
-    func identifier(in context: inout GeneratorContext) -> JSC.Identifier {
+    var keyName: JSC.JSGenKeyName {
         switch self {
-        case .arguments: context.commonIdentifier(.Arguments)
-        case .length: context.commonIdentifier(.Length)
-        case .name: context.commonIdentifier(.Name)
-        case .underscoreProto: context.commonIdentifier(.UnderscoreProto)
-        case .object: context.commonIdentifier(.Object)
-        case .objectPrivateName: context.commonIdentifier(.ObjectPrivateName)
-        case .array: context.commonIdentifier(.Array)
-        case .arrayPrivateName: context.commonIdentifier(.ArrayPrivateName)
-        case .assertPrivateName: context.commonIdentifier(.AssertPrivateName)
-        case .thisPrivateName: context.wellKnownName(.ThisPrivateName)
-        case .privateClassBrandPrivateName: context.wellKnownName(.PrivateClassBrandPrivateName)
-        case .privateBrandPrivateName: context.wellKnownName(.PrivateBrandPrivateName)
+        case .arguments: .Arguments
+        case .length: .Length
+        case .name: .Name
+        case .underscoreProto: .UnderscoreProto
+        case .object: .Object
+        case .objectPrivateName: .ObjectPrivateName
+        case .array: .Array
+        case .arrayPrivateName: .ArrayPrivateName
+        case .assertPrivateName: .AssertPrivateName
+        case .thisPrivateName: .ThisPrivateName
+        case .privateClassBrandPrivateName: .PrivateClassBrandPrivateName
+        case .privateBrandPrivateName: .PrivateBrandPrivateName
         }
-    }
-}
-
-// The identifier keys the generator has already asked the context for, so a later use is a read here rather than a
-// crossing and a hash lookup there. It holds numbers only, never a string or its address: a key is the context's
-// number for one string, and the context's map keeps that string referenced (so no other string can take its address
-// and be given its number) for as long as the context lives. The generator lives inside the context (the generate
-// entry builds the context, then the generator, and drops the generator before it returns), and the cache is in the
-// generator's scratch, which is emptied when the generator gives it back (GeneratorScratch), so no number here
-// outlives the map that gave it. A parse identifier's handle names one entry of the parsed root's
-// identifier table, which the root keeps unchanged for the context's lifetime, so a handle's key does not change.
-// 0 means not asked yet: no well-known name is null, and a null parse identifier (key 0) is asked again each time.
-struct IdentifierKeyCache: ~Copyable {
-    private var wellKnown = InlineArray<12, UInt32>(repeating: 0)
-    // Owned alone (no copy-on-write check per lookup or append).
-    private var parse = UniqueArray<UInt32>()
-
-    // Every key forgotten, for the next generator's context, which numbers the strings anew; the storage stays.
-    mutating func removeAll() {
-        wellKnown = InlineArray(repeating: 0)
-        parse.removeAll()
-    }
-
-    var retainedBytes: Int { parse.capacity &* MemoryLayout<UInt32>.stride }
-
-    mutating func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
-        var key = wellKnown[name.rawValue]
-        if key == 0 {
-            key = context.identifierKey(name.identifier(in: &context))
-            wellKnown[name.rawValue] = key
-        }
-        return IdentifierKey(rawValue: UInt(key))
-    }
-
-    mutating func key(of name: JSC.JSParseIdentifier, in context: inout GeneratorContext) -> IdentifierKey {
-        let index = Int(name.index)
-        if index < parse.count {
-            let key = parse[index]
-            if key != 0 {
-                return IdentifierKey(rawValue: UInt(key))
-            }
-        } else {
-            while parse.count <= index {
-                parse.append(0)
-            }
-        }
-        let key = context.parseIdentifierKey(name)
-        parse[index] = key
-        return IdentifierKey(rawValue: UInt(key))
     }
 }
 
@@ -136,7 +119,7 @@ extension BytecodeGenerator {
     }
 
     func key(of identifier: JSC.Identifier, in context: inout GeneratorContext) -> IdentifierKey {
-        IdentifierKey(rawValue: UInt(context.identifierKey(identifier)))
+        IdentifierKey.of(identifier, in: &context)
     }
 
     // Whether a wrapper function's parameter has the name, in the names' order (the C++ contains()).
@@ -148,14 +131,14 @@ extension BytecodeGenerator {
         return false
     }
 
-    // The key of a well-known name, asked of the context once per generator.
-    mutating func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
-        scratch.value.identifierKeys.key(name, in: &context)
+    // The key of a well-known name, from the context's table.
+    func key(_ name: WellKnownKey, in context: inout GeneratorContext) -> IdentifierKey {
+        IdentifierKey(context.keyNameKey(name.keyName))
     }
 
-    // The key of a parse identifier, asked of the context once per identifier handle.
-    mutating func key(of name: JSC.JSParseIdentifier, in context: inout GeneratorContext) -> IdentifierKey {
-        scratch.value.identifierKeys.key(of: name, in: &context)
+    // The key of a parse identifier, from the parsed root's identifier table.
+    func key(of name: JSC.JSParseIdentifier, in context: inout GeneratorContext) -> IdentifierKey {
+        IdentifierKey(context.parseIdentifierKey(name))
     }
 
     // The well-known names the scope code compares against (propertyNames() and its builtinNames()).
@@ -995,9 +978,9 @@ extension BytecodeGenerator {
         let isClassScope = scopeType == .classScope
         let hasPrivateNames = isClassScope && context.environmentPrivateNamesSize(environment.index) != 0
         let privateClassBrandKey =
-            isClassScope ? key(.privateClassBrandPrivateName, in: &context) : IdentifierKey(rawValue: 0)
+            isClassScope ? key(.privateClassBrandPrivateName, in: &context) : .null
         let privateBrandKey =
-            isClassScope ? key(.privateBrandPrivateName, in: &context) : IdentifierKey(rawValue: 0)
+            isClassScope ? key(.privateBrandPrivateName, in: &context) : .null
         // We need to ensure that @privateClassBrand and @privateBrand offsets are 0 and 1 respectively.
         // To ensure that, we first define them, and later, we filter them out from lexicalVariables.
         if scopeType == .classScope {

@@ -3215,10 +3215,10 @@ extension BytecodeGenerator {
 
     // PropertyNode::isUnderscoreProtoSetter(vm, node).
     fileprivate mutating func isUnderscoreProtoSetter(_ property: PropertyNode, in context: inout GeneratorContext) -> Bool {
-        let underscoreProtoKey = key(.underscoreProto, in: &context).rawValue
+        let underscoreProtoKey = key(.underscoreProto, in: &context).address
         return property.isUnderscoreProtoSetter(
             underscoreProtoKey: underscoreProtoKey,
-            identifierKey: { name in scratch.value.identifierKeys.key(of: name, in: &context).rawValue }
+            identifierKey: { name in context.parseIdentifierKey(name).address }
         )
     }
 

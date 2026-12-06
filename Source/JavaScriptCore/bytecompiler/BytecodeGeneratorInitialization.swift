@@ -182,7 +182,7 @@ extension BytecodeGenerator {
             if !captureSome {
                 return false
             }
-            if needsArguments && IdentifierKey(rawValue: UInt(context.identifierKey(identifier))) == argumentsKey {
+            if needsArguments && IdentifierKey.of(identifier, in: &context) == argumentsKey {
                 return argumentsAlwaysCaptured || context.environmentCaptures(varDeclarations, identifier)
             }
             return context.environmentCaptures(varDeclarations, identifier)
