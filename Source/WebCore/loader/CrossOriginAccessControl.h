@@ -48,6 +48,7 @@ class ResourceError;
 class ResourceRequest;
 class ResourceResponse;
 class SecurityOrigin;
+class SecurityOriginData;
 
 struct CrossOriginEmbedderPolicy;
 struct DocumentIsolationPolicy;
@@ -83,6 +84,8 @@ enum class HTTPHeadersToKeepFromCleaning : uint8_t {
 WEBCORE_EXPORT OptionSet<HTTPHeadersToKeepFromCleaning> httpHeadersToKeepFromCleaning(const HTTPHeaderMap&);
 WEBCORE_EXPORT void cleanHTTPRequestHeadersForAccessControl(ResourceRequest&, OptionSet<HTTPHeadersToKeepFromCleaning>);
 
+enum class CrossOriginAccessControlCheck : bool { Disabled, Enabled };
+
 class WEBCORE_EXPORT CrossOriginAccessControlCheckDisabler {
 public:
     NODELETE static CrossOriginAccessControlCheckDisabler& singleton();
@@ -95,6 +98,10 @@ private:
 
 WEBCORE_EXPORT std::expected<void, String> passesAccessControlCheck(const ResourceResponse&, StoredCredentialsPolicy, const SecurityOrigin&, const CrossOriginAccessControlCheckDisabler*);
 WEBCORE_EXPORT std::expected<void, String> validatePreflightResponse(PAL::SessionID, const ResourceRequest&, const ResourceResponse&, StoredCredentialsPolicy, const SecurityOrigin& topOrigin, const SecurityOrigin& securityOrigin, const CrossOriginAccessControlCheckDisabler*);
+
+// Overloads for callers that hold values rather than a SecurityOrigin: securityOriginString is SecurityOrigin::toString(), which is "null" for opaque origins and for file origins that enforce file path separation, unlike SecurityOriginData::toString().
+WEBCORE_EXPORT std::expected<void, String> passesAccessControlCheck(const ResourceResponse&, StoredCredentialsPolicy, const String& securityOriginString, CrossOriginAccessControlCheck);
+WEBCORE_EXPORT std::expected<void, String> validatePreflightResponse(PAL::SessionID, const ResourceRequest&, const ResourceResponse&, StoredCredentialsPolicy, const SecurityOriginData& topOrigin, const SecurityOriginData&, const String& securityOriginString, CrossOriginAccessControlCheck);
 
 enum class ForNavigation : bool { No, Yes };
 WEBCORE_EXPORT std::optional<ResourceError> validateCrossOriginResourcePolicy(CrossOriginEmbedderPolicyValue, DocumentIsolationPolicyValue, const SecurityOrigin&, const URL&, const ResourceResponse&, ForNavigation, const OriginAccessPatterns&);

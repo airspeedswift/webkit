@@ -225,24 +225,39 @@ bool CrossOriginAccessControlCheckDisabler::crossOriginAccessControlCheckEnabled
     return m_accessControlCheckEnabled;
 }
 
+static CrossOriginAccessControlCheck checkFromDisabler(const CrossOriginAccessControlCheckDisabler* checkDisabler)
+{
+    return checkDisabler && !checkDisabler->crossOriginAccessControlCheckEnabled() ? CrossOriginAccessControlCheck::Disabled : CrossOriginAccessControlCheck::Enabled;
+}
+
 std::expected<void, String> passesAccessControlCheck(const ResourceResponse& response, StoredCredentialsPolicy storedCredentialsPolicy, const SecurityOrigin& securityOrigin, const CrossOriginAccessControlCheckDisabler* checkDisabler)
+{
+    return passesAccessControlCheck(response, storedCredentialsPolicy, securityOrigin.toString(), checkFromDisabler(checkDisabler));
+}
+
+std::expected<void, String> passesAccessControlCheck(const ResourceResponse& response, StoredCredentialsPolicy storedCredentialsPolicy, const String& securityOriginString, CrossOriginAccessControlCheck check)
 {
     // A wildcard Access-Control-Allow-Origin can not be used if credentials are to be sent,
     // even with Access-Control-Allow-Credentials set to true.
     bool starAllowed = storedCredentialsPolicy == StoredCredentialsPolicy::DoNotUse;
     if (!starAllowed)
-        starAllowed = checkDisabler && !checkDisabler->crossOriginAccessControlCheckEnabled();
-    if (auto message = crossOriginAccessControlCheckFailure(response.httpHeaderField(HTTPHeaderName::AccessControlAllowOrigin), storedCredentialsPolicy == StoredCredentialsPolicy::Use ? response.httpHeaderField(HTTPHeaderName::AccessControlAllowCredentials) : String(), response.httpStatusCode(), securityOrigin.toString(), starAllowed, storedCredentialsPolicy == StoredCredentialsPolicy::Use); !message.isNull())
+        starAllowed = check == CrossOriginAccessControlCheck::Disabled;
+    if (auto message = crossOriginAccessControlCheckFailure(response.httpHeaderField(HTTPHeaderName::AccessControlAllowOrigin), storedCredentialsPolicy == StoredCredentialsPolicy::Use ? response.httpHeaderField(HTTPHeaderName::AccessControlAllowCredentials) : String(), response.httpStatusCode(), securityOriginString, starAllowed, storedCredentialsPolicy == StoredCredentialsPolicy::Use); !message.isNull())
         return makeUnexpected(WTF::move(message));
     return { };
 }
 
 std::expected<void, String> validatePreflightResponse(PAL::SessionID sessionID, const ResourceRequest& request, const ResourceResponse& response, StoredCredentialsPolicy storedCredentialsPolicy, const SecurityOrigin& topOrigin, const SecurityOrigin& securityOrigin, const CrossOriginAccessControlCheckDisabler* checkDisabler)
 {
+    return validatePreflightResponse(sessionID, request, response, storedCredentialsPolicy, topOrigin.data(), securityOrigin.data(), securityOrigin.toString(), checkFromDisabler(checkDisabler));
+}
+
+std::expected<void, String> validatePreflightResponse(PAL::SessionID sessionID, const ResourceRequest& request, const ResourceResponse& response, StoredCredentialsPolicy storedCredentialsPolicy, const SecurityOriginData& topOrigin, const SecurityOriginData& securityOrigin, const String& securityOriginString, CrossOriginAccessControlCheck check)
+{
     if (!response.isSuccessful())
         return makeUnexpected(makeString("Preflight response is not successful. Status code: "_s, response.httpStatusCode()));
 
-    auto accessControlCheckResult = passesAccessControlCheck(response, storedCredentialsPolicy, securityOrigin, checkDisabler);
+    auto accessControlCheckResult = passesAccessControlCheck(response, storedCredentialsPolicy, securityOriginString, check);
     if (!accessControlCheckResult)
         return accessControlCheckResult;
 
@@ -252,7 +267,7 @@ std::expected<void, String> validatePreflightResponse(PAL::SessionID sessionID, 
 
     auto entry = WTF::move(result.value());
     auto errorDescription = entry->validateMethodAndHeaders(request.httpMethod(), request.httpHeaderFields());
-    CrossOriginPreflightResultCache::singleton().appendEntry(sessionID, { topOrigin.data(), securityOrigin.data(), }, request.url(), entry.moveToUniquePtr());
+    CrossOriginPreflightResultCache::singleton().appendEntry(sessionID, { topOrigin, securityOrigin, }, request.url(), entry.moveToUniquePtr());
 
     if (errorDescription)
         return makeUnexpected(WTF::move(*errorDescription));
