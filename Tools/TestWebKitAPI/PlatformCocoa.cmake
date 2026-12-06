@@ -356,6 +356,7 @@ list(APPEND TestWebKit_SOURCES
     Tests/WebCore/cocoa/PlatformScreenTests.mm
 
     Tests/WebKit/DeviceIdHashSaltStorage.cpp
+    Tests/WebKit/IDBClientBench.cpp
 
     Tests/WebKit/WKPage/DidRemoveFrameFromHiearchyInPageCache.cpp
     Tests/WebKit/WKPage/EnvironmentUtilitiesTest.cpp
