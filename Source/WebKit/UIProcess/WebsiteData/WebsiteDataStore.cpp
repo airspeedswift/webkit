@@ -378,6 +378,19 @@ Vector<Ref<WebProcessProxy>> WebsiteDataStore::protectedProcesses() const
     return result;
 }
 
+Vector<Ref<WebPageProxy>> WebsiteDataStore::protectedPages() const
+{
+    Vector<Ref<WebPageProxy>> result;
+    for (Ref page : m_pages)
+        result.append(WTF::move(page));
+    return result;
+}
+
+RefPtr<API::HTTPCookieStore> WebsiteDataStore::protectedCookieStore() const
+{
+    return m_cookieStore;
+}
+
 void WebsiteDataStore::registerProcess(WebProcessProxy& process)
 {
     ASSERT(process.pageCount() || process.provisionalPageCount() || process.remotePageCount());

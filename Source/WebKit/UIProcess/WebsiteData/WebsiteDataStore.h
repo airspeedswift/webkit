@@ -352,6 +352,10 @@ public:
 #endif
     Vector<Ref<WebProcessProxy>> protectedProcesses() const;
     Ref<const WebsiteDataStoreConfiguration> protectedConfiguration() const { return m_configuration; }
+    // FIXME: (rdar://193738426) Remove these when Swift can read reference-returning members and WeakHashSet safely.
+    Vector<Ref<WebPageProxy>> protectedPages() const;
+    Ref<WorkQueue> protectedQueue() const { return m_queue; }
+    RefPtr<API::HTTPCookieStore> protectedCookieStore() const;
 
     enum class ResolvedDirectory : uint8_t { MediaKeysStorage, IsolatedSites };
     // FIXME: (rdar://193738426) Swift imports a reference-returning member as unsafe; remove this when the named getters import safely.
