@@ -1246,9 +1246,6 @@ private:
 
 public:
     SentinelLinkedList<MicrotaskQueue, BasicRawSentinelNode<MicrotaskQueue>> m_microtaskQueues;
-    // The bytecode generator's state, cleared after each function, so the next one takes its containers with their
-    // capacity (made by the VM's first generation).
-    std::unique_ptr<BytecodeGeneratorContextState> bytecodeGeneratorContextState;
 private:
     bool m_failNextNewCodeBlock { false };
     bool m_globalConstRedeclarationShouldThrow { true };
@@ -1319,6 +1316,9 @@ private:
 #endif
 
     DoublyLinkedList<Debugger> m_debuggers;
+public:
+    // Last, so every member before it keeps its offset: the generator's state, cleared after each function, keeps its capacity.
+    std::unique_ptr<BytecodeGeneratorContextState> bytecodeGeneratorContextState;
 
     friend class Heap;
     friend class ExceptionScope; // Friend for exception checking purpose only.
