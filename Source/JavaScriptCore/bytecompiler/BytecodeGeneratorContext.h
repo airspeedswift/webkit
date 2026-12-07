@@ -467,7 +467,6 @@ public:
 
 // Swift sees each as a function taking a Span (SafeInteropWrappers), with no unsafe.
 void bytecodeGeneratorAppend(BytecodeGeneratorContext&, std::span<const uint8_t> bytes NOESCAPE);
-void bytecodeGeneratorPatch(BytecodeGeneratorContext&, unsigned offset, std::span<const uint8_t> bytes NOESCAPE);
 void bytecodeGeneratorPatchOperand(BytecodeGeneratorContext&, unsigned instructionStart, unsigned offset, uint32_t bits, unsigned width);
 // ForInContext.finalize's rewrite of the instruction at offset: bytes, whole instructions of its length together, written
 // over it in one step and checked once.
@@ -519,8 +518,6 @@ public:
             recordInstructionStart(offset);
     }
     bool isInstructionStart(unsigned offset);
-    unsigned instructionStartAtOrBefore(unsigned offset);
-    void checkPatch(unsigned offset, size_t size);
     void checkOperandPatch(unsigned instructionStart, unsigned offset, size_t width);
     void recordInstructionStartsIfMoved()
     {
@@ -687,42 +684,10 @@ ALWAYS_INLINE bool BytecodeGeneratorContextState::isInstructionStart(unsigned of
     return word < m_instructionStarts.size() && ((m_instructionStarts[word] >> (offset % 64)) & 1);
 }
 
-// The last start at or before offset: the start of the instruction holding the byte at offset, in a stream that has one.
-ALWAYS_INLINE unsigned BytecodeGeneratorContextState::instructionStartAtOrBefore(unsigned offset)
-{
-    size_t word = offset / 64;
-    uint64_t bits = 0;
-    if (word < m_instructionStarts.size())
-        bits = m_instructionStarts[word] & (~uint64_t { 0 } >> (63 - offset % 64));
-    else
-        word = m_instructionStarts.size();
-    while (!bits) {
-        RELEASE_ASSERT(word);
-        bits = m_instructionStarts[--word];
-    }
-    return word * 64 + 63 - std::countl_zero(bits);
-}
-
-// The bytes [offset, offset + size) are operands of one instruction: its prefix and opcode, which its length is read
-// from, are not written, so every start stays one of a whole instruction.
-ALWAYS_INLINE void BytecodeGeneratorContextState::checkPatch(unsigned offset, size_t size)
-{
-    recordInstructionStartsIfMoved();
-    RELEASE_ASSERT(size <= m_writer.size() && offset <= m_writer.size() - size);
-    unsigned start = instructionStartAtOrBefore(offset);
-    auto instruction = m_writer.m_instructions.span().subspan(start);
-    size_t length = bytecodeGeneratorInstructionLength(instruction);
-    size_t operandShift = instruction[0] == op_wide32 ? 2 : (instruction[0] == op_wide16 ? 1 : 0);
-    size_t firstOperand = start + 1 + !!operandShift;
-    RELEASE_ASSERT(offset >= firstOperand && offset + size <= start + length);
-}
-
-// checkPatch for one operand, at its width, of the instruction the caller names by its start: the same check without the
-// search for the start. A recorded start is the start of a whole instruction, and whole instructions do not overlap, so
-// when the bytes are operands of the instruction at a recorded start, that start is the last one at or before them: this
-// passes exactly when checkPatch would with the start it finds, and also refuses a start that is not the patched
-// instruction's. The length is read as at a whole instruction's start, which a recorded start is; the opcode check keeps
-// the table read in bounds even so.
+// The bytes [offset, offset + width) are one operand, at its width, of the instruction starting at instructionStart, a
+// recorded start: its prefix and opcode, which its length is read from, are not written, so every start stays one of a
+// whole instruction. The length is read as at a whole instruction's start, which a recorded start is; the opcode check
+// keeps the table read in bounds even so.
 ALWAYS_INLINE void BytecodeGeneratorContextState::checkOperandPatch(unsigned instructionStart, unsigned offset, size_t width)
 {
     recordInstructionStartsIfMoved();
@@ -753,13 +718,6 @@ ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, st
     memcpySpan(writer.m_instructions.mutableSpan().subspan(position, bytes.size()), bytes);
     writer.seek(position + bytes.size());
     state.didAppendInstruction(static_cast<unsigned>(position), bytecodeGeneratorIsPatchedInPlace(bytes));
-}
-
-ALWAYS_INLINE void bytecodeGeneratorPatch(BytecodeGeneratorContext& context, unsigned offset, std::span<const uint8_t> bytes NOESCAPE)
-{
-    auto& state = context.state();
-    state.checkPatch(offset, bytes.size());
-    memcpySpan(state.writer().m_instructions.mutableSpan().subspan(offset, bytes.size()), bytes);
 }
 
 // An operand of width bytes (1, 2 or 4), the low bytes of bits in little-endian order as the emitters encode one, written

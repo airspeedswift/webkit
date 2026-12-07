@@ -272,13 +272,8 @@ extension GeneratorInstructionSink: BytecodeInstructionSink {
         JSC.bytecodeGeneratorAppend(&context, bytes)
     }
 
-    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
-        precondition(offset >= 0 && offset + bytes.count <= instructionPosition(in: &context))
-        JSC.bytecodeGeneratorPatch(&context, UInt32(offset), bytes)
-    }
-
     // The C++ checks that the instruction starts at `instructionOffset` and that the bytes are one of its operands at its
-    // width, as patchInstruction's check does without being told the start, and stores it at its width.
+    // width, and stores it at its width.
     mutating func patchOperand(
         at offset: Int,
         ofInstructionAt instructionOffset: Int,
@@ -351,10 +346,6 @@ extension OverwritingInstructionSink: BytecodeInstructionSink {
         for index in bytes.indices {
             replacement.append(bytes[index])
         }
-    }
-
-    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
-        base.patchInstruction(at: offset, bytes, in: &context)
     }
 
     mutating func patchOperand(

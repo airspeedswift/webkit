@@ -53,9 +53,15 @@ struct BufferSink: BytecodeInstructionSink {
         }
     }
 
-    mutating func patchInstruction(at offset: Int, _ span: Span<UInt8>, in context: inout Context) {
-        for index in span.indices {
-            bytes[offset + index] = span[index]
+    mutating func patchOperand(
+        at offset: Int,
+        ofInstructionAt instructionOffset: Int,
+        bits: UInt32,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
+        for byte in 0..<size.rawValue {
+            bytes[offset + byte] = UInt8(truncatingIfNeeded: bits >> (byte * 8))
         }
     }
 
@@ -141,6 +147,15 @@ public struct EmitterRoundTrip {
 
 // MARK: The benchmark's sink
 
+// An operand's bytes, little-endian, as the emitters encode one; a patch writes the first `size` of them.
+private func littleEndianOperandBytes(_ bits: UInt32) -> InlineArray<4, UInt8> {
+    var bytes = InlineArray<4, UInt8>(repeating: 0)
+    for byte in 0..<4 {
+        bytes[byte] = UInt8(truncatingIfNeeded: bits >> (byte * 8))
+    }
+    return bytes
+}
+
 // The writer the C++ emitters write into, as the emitters' context, and a sink with no state over it: the shape of the
 // generator's, with the context's `append` and `patch` (PLAN: Sink -> context) over the real instruction stream writer.
 struct FakeEmitterGeneratorSink: BytecodeInstructionSink {
@@ -155,8 +170,15 @@ struct FakeEmitterGeneratorSink: BytecodeInstructionSink {
         context.append(bytes)
     }
 
-    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
-        context.patch(UInt32(offset), bytes)
+    mutating func patchOperand(
+        at offset: Int,
+        ofInstructionAt instructionOffset: Int,
+        bits: UInt32,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
+        let bytes = littleEndianOperandBytes(bits)
+        context.patch(UInt32(offset), bytes.span.extracting(0..<size.rawValue))
     }
 
     func instructionByte(at offset: Int, in context: inout Context) -> UInt8 {
@@ -193,8 +215,15 @@ struct FakeEmitterProdSink: BytecodeInstructionSink {
         JSC.fakeEmitterAppend(&context, bytes)
     }
 
-    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
-        context.patch(UInt32(offset), bytes)
+    mutating func patchOperand(
+        at offset: Int,
+        ofInstructionAt instructionOffset: Int,
+        bits: UInt32,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
+        let bytes = littleEndianOperandBytes(bits)
+        context.patch(UInt32(offset), bytes.span.extracting(0..<size.rawValue))
     }
 
     func instructionByte(at offset: Int, in context: inout Context) -> UInt8 {
@@ -243,10 +272,16 @@ struct FakeEmitterOwnedSink: BytecodeInstructionSink {
         position = end
     }
 
-    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context) {
+    mutating func patchOperand(
+        at offset: Int,
+        ofInstructionAt instructionOffset: Int,
+        bits: UInt32,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
         var whole = buffer.mutableSpan
-        for index in bytes.indices {
-            whole[offset + index] = bytes[index]
+        for byte in 0..<size.rawValue {
+            whole[offset + byte] = UInt8(truncatingIfNeeded: bits >> (byte * 8))
         }
     }
 

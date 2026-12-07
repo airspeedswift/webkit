@@ -81,9 +81,8 @@ protocol BytecodeInstructionSink: ~Copyable {
     func instructionPosition(in context: inout Context) -> Int
 
     mutating func appendInstruction(_ bytes: Span<UInt8>, to context: inout Context)
-    mutating func patchInstruction(at offset: Int, _ bytes: Span<UInt8>, in context: inout Context)
     // Writes the low `size` bytes of `bits`, little-endian, at `offset`: one operand of the instruction starting at
-    // `instructionOffset`, as patchInstruction writes it.
+    // `instructionOffset`, in the size it was emitted in.
     mutating func patchOperand(
         at offset: Int,
         ofInstructionAt instructionOffset: Int,
@@ -148,20 +147,6 @@ extension BytecodeInstructionSink where Self: ~Copyable {
             size: size,
             in: &context
         )
-    }
-
-    mutating func patchOperand(
-        at offset: Int,
-        ofInstructionAt instructionOffset: Int,
-        bits: UInt32,
-        size: OpcodeSize,
-        in context: inout Context
-    ) {
-        var bytes = InlineArray<4, UInt8>(repeating: 0)
-        for byte in 0..<size.rawValue {
-            bytes[byte] = UInt8(truncatingIfNeeded: bits >> (byte * 8))
-        }
-        patchInstruction(at: offset, bytes.span.extracting(0..<size.rawValue), in: &context)
     }
 
     // The size of the instruction at `offset`, an `opcodeID`.

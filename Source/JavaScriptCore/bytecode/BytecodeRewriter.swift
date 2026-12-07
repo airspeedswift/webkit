@@ -96,9 +96,15 @@ struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
         }
     }
 
-    mutating func patchInstruction(at offset: Int, _ instruction: Span<UInt8>, in context: inout Context) {
-        for index in instruction.indices {
-            bytes[start + offset + index] = instruction[index]
+    mutating func patchOperand(
+        at offset: Int,
+        ofInstructionAt instructionOffset: Int,
+        bits: UInt32,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
+        for byte in 0..<size.rawValue {
+            bytes[start + offset + byte] = UInt8(truncatingIfNeeded: bits >> (byte * 8))
         }
     }
 
