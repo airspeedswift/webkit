@@ -989,9 +989,12 @@ extension BytecodeGenerator {
         lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> JSC.VarKind
     ) -> Bool {
         var hasCapturedVariables = false
+        // Read once for the walk: the environment holds a private name to find only when it has any, and nothing below
+        // adds one to it.
+        let environmentHasPrivateNames = context.environmentPrivateNamesSize(environment.index) != 0
         // Only a class scope reads these.
         let isClassScope = scopeType == .classScope
-        let hasPrivateNames = isClassScope && context.environmentPrivateNamesSize(environment.index) != 0
+        let hasPrivateNames = isClassScope && environmentHasPrivateNames
         let privateClassBrandKey =
             isClassScope ? key(.privateClassBrandPrivateName, in: &context) : .null
         let privateBrandKey =
@@ -1021,8 +1024,9 @@ extension BytecodeGenerator {
             assert(bits.contains(.isLet) || bits.contains(.isConst) || bits.contains(.isFunction))
             assert(!bits.contains(.isVar))
 
-            let identifierKey = key(of: identifier, in: &context)
-            if scopeType == .classScope {
+            // Only a class scope compares the name, so only a class scope keys it.
+            if isClassScope {
+                let identifierKey = key(of: identifier, in: &context)
                 if hasPrivateNames {
                     if identifierKey == privateClassBrandKey || identifierKey == privateBrandKey {
                         assert(bits.contains(.isConst))
@@ -1066,6 +1070,7 @@ extension BytecodeGenerator {
             // FIXME: only do this if there is an eval() within a nested scope --- otherwise it isn't needed.
             // https://bugs.webkit.org/show_bug.cgi?id=206663
 
+            guard environmentHasPrivateNames else { continue }
             guard let privateName = Optional(fromCxx: context.environmentPrivateNameFind(environment.index, identifier)) else { continue }
             context.symbolTableAddPrivateName(symbolTable, identifier, privateName)
         }
