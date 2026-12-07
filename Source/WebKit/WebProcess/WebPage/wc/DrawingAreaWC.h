@@ -29,7 +29,9 @@
 
 #include "DrawingArea.h"
 #include "GraphicsLayerWC.h"
+#if ENABLE(GPU_PROCESS)
 #include "RemoteWCLayerTreeHostProxy.h"
+#endif
 #include "WCLayerFactory.h"
 #include <WebCore/GraphicsLayerFactory.h>
 #include <WebCore/Timer.h>
@@ -92,7 +94,9 @@ private:
     RootLayerInfo* rootLayerInfoWithFrameIdentifier(WebCore::FrameIdentifier);
 
     WebCore::GraphicsLayerClient m_rootLayerClient;
+#if ENABLE(GPU_PROCESS)
     const std::unique_ptr<RemoteWCLayerTreeHostProxy> m_remoteWCLayerTreeHostProxy;
+#endif
     WCLayerFactory m_layerFactory;
     DoublyLinkedList<GraphicsLayerWC> m_liveGraphicsLayers;
     WebCore::Timer m_updateRenderingTimer;
