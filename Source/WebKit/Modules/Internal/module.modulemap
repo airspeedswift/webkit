@@ -223,7 +223,7 @@ module WebKit_Internal [system] {
     }
 
     module NativeWebMouseEvent {
-        requires cplusplus20,objc,macos
+        requires cplusplus20
         header "../../Shared/NativeWebMouseEvent.h"
         export *
     }
@@ -363,6 +363,24 @@ module WebKit_Internal [system] {
     module WebPageProxy {
         requires cplusplus20
         header "../../UIProcess/WebPageProxy.h"
+        export *
+    }
+
+    module NativeWebKeyboardEvent {
+        requires cplusplus20
+        header "../../Shared/NativeWebKeyboardEvent.h"
+        export *
+    }
+
+    module RemotePageProxy {
+        requires cplusplus20
+        header "../../UIProcess/RemotePageProxy.h"
+        export *
+    }
+
+    module WebURLSchemeHandler {
+        requires cplusplus20
+        header "../../UIProcess/WebURLSchemeHandler.h"
         export *
     }
 
