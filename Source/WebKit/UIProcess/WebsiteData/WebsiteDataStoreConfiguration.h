@@ -80,9 +80,9 @@ public:
         HttpsProxy,
         StandaloneApplicationURL
     };
-    // FIXME: (rdar://N) Swift imports a reference-returning member function only as an Unsafe name; remove when it can call the named getters safely.
-    const String& operator[](StringSetting setting) const LIFETIME_BOUND { return stringSetting(setting); }
-    const URL& operator[](URLSetting setting) const LIFETIME_BOUND { return urlSetting(setting); }
+    // FIXME: (rdar://193738426) Swift imports a reference-returning member as unsafe; remove these when the named getters import safely.
+    String operator[](StringSetting setting) const { return stringSetting(setting); }
+    URL operator[](URLSetting setting) const { return urlSetting(setting); }
 
     bool isPersistent() const { return m_isPersistent == IsPersistent::Yes; }
     std::optional<WTF::UUID> identifier() const { return m_identifier; }

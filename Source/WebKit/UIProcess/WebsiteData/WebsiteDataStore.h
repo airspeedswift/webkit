@@ -354,7 +354,8 @@ public:
     Ref<const WebsiteDataStoreConfiguration> protectedConfiguration() const { return m_configuration; }
 
     enum class ResolvedDirectory : uint8_t { MediaKeysStorage, IsolatedSites };
-    const String& operator[](ResolvedDirectory directory) const LIFETIME_BOUND { return directory == ResolvedDirectory::MediaKeysStorage ? resolvedDirectories().mediaKeysStorageDirectory : resolvedDirectories().isolatedSitesDirectory; }
+    // FIXME: (rdar://193738426) Swift imports a reference-returning member as unsafe; remove this when the named getters import safely.
+    String operator[](ResolvedDirectory directory) const { return directory == ResolvedDirectory::MediaKeysStorage ? resolvedDirectories().mediaKeysStorageDirectory : resolvedDirectories().isolatedSitesDirectory; }
 
     WebsiteDataStoreParameters parameters();
     static Vector<WebsiteDataStoreParameters> parametersFromEachWebsiteDataStore();

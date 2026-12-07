@@ -37,8 +37,6 @@ public:
     virtual ~WebsiteDataRecord();
 
     const WebKit::WebsiteDataRecord& websiteDataRecord() const LIFETIME_BOUND { return m_websiteDataRecord; }
-    // FIXME: (rdar://N) Swift imports a reference-returning member function only as an Unsafe name; remove when it can call the named getters safely.
-    const WebKit::WebsiteDataRecord& operator*() const LIFETIME_BOUND { return m_websiteDataRecord; }
 
 private:
     explicit WebsiteDataRecord(WebKit::WebsiteDataRecord&&);
