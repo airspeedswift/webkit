@@ -1825,14 +1825,14 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     }
 
     mutating func shouldGetArgumentsDotLengthFast(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
-        // The node's shape and the generator's own state come first, so the common case (any dot access but
-        // `name.length`, a program body, or a function that needs its arguments object) asks for no key.
-        guard let names = arena.value.argumentsLengthAccessNames(node),
-            isFunctionNode,
+        // The generator's stored state comes first and the node's shape (an arena read) last, so a dot access in a
+        // program body, or in a function that needs its arguments object, reads no node and asks for no key.
+        guard isFunctionNode,
             !needsArguments,
             !hasShadowsArgumentsCodeFeature,
             !JSC.isArrowFunctionParseMode(parseMode),
-            !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode)
+            !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode),
+            let names = arena.value.argumentsLengthAccessNames(node)
         else { return false }
         // A key is numbered at its first ask, so the order is fixed: the two names, then the base, then the property.
         let argumentsKey = key(.arguments, in: &context)
