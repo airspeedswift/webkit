@@ -1139,6 +1139,7 @@
 				WebKit/DeviceIdHashSaltStorage.cpp,
 				WebKit/IDBClientBench.cpp,
 				WebKit/ScrollingTreeDelegateBenchMomentum.cpp,
+				WebKit/WebPageProxyBench.cpp,
 				WebKit/WKPage/AboutBlankLoad.cpp,
 				WebKit/WKPage/CanHandleRequest.cpp,
 				WebKit/WKPage/CAPIBench.cpp,

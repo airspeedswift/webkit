@@ -539,7 +539,9 @@ if (ENABLE_WEBKIT)
 
         Tests/TestRunnerShared/TestFeaturesTests.cpp
 
+        Tests/WebKit/InspectorAutomationBench.cpp
         Tests/WebKit/UIProcessServicesBench.cpp
+        Tests/WebKit/WebPageProxyBench.cpp
 
         Tests/WebKit/WKPage/AboutBlankLoad.cpp
         Tests/WebKit/WKPage/CAPIBench.cpp
