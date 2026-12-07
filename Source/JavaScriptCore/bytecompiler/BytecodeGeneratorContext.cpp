@@ -149,7 +149,6 @@ void BytecodeGeneratorContextState::clear()
     m_codeBlock = nullptr;
     JSInstructionStreamWriter emptyWriter;
     m_writer.swap(emptyWriter);
-    m_instructionCount = 0;
     codeGenerationMode = { };
     m_symbolTables.shrink(0);
     m_resolutionScopes.shrink(0);
@@ -262,7 +261,6 @@ bool BytecodeGeneratorContext::finalizeCodeBlock()
     ASSERT(walkedRecordedStarts == recordedStarts);
     ASSERT(last == BytecodeGeneratorContextState::noInstructionStart || last == walkedLast);
 #endif
-    s.m_instructionCount = s.writer().size();
     return s.codeBlock().finalize(s.writer().finalize());
 }
 
@@ -564,35 +562,25 @@ void BytecodeGeneratorContext::initSimpleJumpTable(unsigned table, int32_t min, 
 void BytecodeGeneratorContext::setSimpleJumpTableOffset(unsigned table, unsigned index, int32_t offset) { state().codeBlock().unlinkedSwitchJumpTable(table).m_branchOffsets[index] = offset; }
 void BytecodeGeneratorContext::setSimpleJumpTableDefault(unsigned table, int32_t offset) { state().codeBlock().unlinkedSwitchJumpTable(table).m_defaultOffset = offset; }
 
-bool BytecodeGeneratorContext::addStringJumpTableEntry(unsigned table, const Identifier& clause, int32_t offset)
+void bytecodeGeneratorFillStringJumpTable(BytecodeGeneratorContext& context, unsigned table, std::span<const int32_t> clauses NOESCAPE, int32_t defaultOffset)
 {
-    auto& jumpTable = state().codeBlock().unlinkedStringSwitchJumpTable(table);
-    auto* impl = clause.impl();
-    auto result = jumpTable.m_offsetTable.add(impl, UnlinkedStringJumpTable::OffsetLocation { offset, 0 });
-    if (result.isNewEntry) {
-        result.iterator->value.m_indexInTable = jumpTable.m_offsetTable.size() - 1;
-        jumpTable.m_minLength = std::min(jumpTable.m_minLength, impl->length());
-        jumpTable.m_maxLength = std::max(jumpTable.m_maxLength, impl->length());
+    RELEASE_ASSERT(!(clauses.size() % 2));
+    auto& jumpTable = context.state().codeBlock().unlinkedStringSwitchJumpTable(table);
+    for (size_t i = 0; i < clauses.size(); i += 2) {
+        Identifier clause = context.parseIdentifier(JSParseIdentifier { static_cast<uint32_t>(clauses[i]) });
+        auto* impl = clause.impl();
+        auto result = jumpTable.m_offsetTable.add(impl, UnlinkedStringJumpTable::OffsetLocation { clauses[i + 1], 0 });
+        if (result.isNewEntry) {
+            result.iterator->value.m_indexInTable = jumpTable.m_offsetTable.size() - 1;
+            jumpTable.m_minLength = std::min(jumpTable.m_minLength, impl->length());
+            jumpTable.m_maxLength = std::max(jumpTable.m_maxLength, impl->length());
+        }
     }
-    return result.isNewEntry;
-}
-
-void BytecodeGeneratorContext::finishStringJumpTable(unsigned table, int32_t defaultOffset)
-{
-    auto& jumpTable = state().codeBlock().unlinkedStringSwitchJumpTable(table);
     jumpTable.m_defaultOffset = defaultOffset;
     if (jumpTable.m_offsetTable.isEmpty()) {
         jumpTable.m_minLength = 0;
         jumpTable.m_maxLength = 0;
     }
-}
-
-void bytecodeGeneratorFillStringJumpTable(BytecodeGeneratorContext& context, unsigned table, std::span<const int32_t> clauses NOESCAPE, int32_t defaultOffset)
-{
-    RELEASE_ASSERT(!(clauses.size() % 2));
-    for (size_t i = 0; i < clauses.size(); i += 2)
-        context.addStringJumpTableEntry(table, context.parseIdentifier(JSParseIdentifier { static_cast<uint32_t>(clauses[i]) }), clauses[i + 1]);
-    context.finishStringJumpTable(table, defaultOffset);
 }
 
 void bytecodeGeneratorFillSimpleJumpTable(BytecodeGeneratorContext& context, unsigned table, int32_t min, bool isList, std::span<const int32_t> branchOffsets NOESCAPE, int32_t defaultOffset)
@@ -1503,7 +1491,7 @@ static ParserError generateBytecode(VM& vm, ParsedRoot<Root>& root, const Source
 
     if (Options::reportBytecodeCompileTimes()) [[unlikely]] {
         MonotonicTime after = MonotonicTime::now();
-        dataLogLn(result.isValid() ? "Failed to compile #" : "Compiled #", CodeBlockHash(source, codeBlock->isConstructor() ? CodeSpecializationKind::CodeForConstruct : CodeSpecializationKind::CodeForCall), " into bytecode ", state.instructionCount(), " instructions in ", (after - before).milliseconds(), " ms.");
+        dataLogLn(result.isValid() ? "Failed to compile #" : "Compiled #", CodeBlockHash(source, codeBlock->isConstructor() ? CodeSpecializationKind::CodeForConstruct : CodeSpecializationKind::CodeForCall), " into bytecode ", result.isValid() ? 0 : codeBlock->instructionsSize(), " instructions in ", (after - before).milliseconds(), " ms.");
     }
     return result;
 }

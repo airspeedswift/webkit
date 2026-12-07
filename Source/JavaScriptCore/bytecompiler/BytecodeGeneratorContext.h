@@ -316,8 +316,6 @@ public:
     void initSimpleJumpTable(unsigned table, int32_t min, unsigned count, bool isList);
     void setSimpleJumpTableOffset(unsigned table, unsigned index, int32_t offset);
     void setSimpleJumpTableDefault(unsigned table, int32_t offset);
-    bool addStringJumpTableEntry(unsigned table, const Identifier&, int32_t offset);
-    void finishStringJumpTable(unsigned table, int32_t defaultOffset);
 
     // Symbol tables (G5); the C++ locks as BytecodeGenerator does (NoLockingNecessary: no other thread sees them yet).
     JSGenSymbolTable createSymbolTable(JSGenScopeType);
@@ -509,7 +507,6 @@ public:
     VM& vm() { return m_vm; }
     UnlinkedCodeBlockGenerator& codeBlock() { return *m_codeBlock; }
     JSInstructionStreamWriter& writer() { return m_writer; }
-    unsigned instructionCount() const { return m_instructionCount; }
     OptionSet<CodeGenerationMode> codeGenerationMode;
 
     // Every byte of the stream is in exactly one whole instruction: each append checks that its bytes are one, a patch
@@ -566,7 +563,6 @@ private:
     bool m_inUse { false };
     std::unique_ptr<UnlinkedCodeBlockGenerator> m_codeBlock;
     JSInstructionStreamWriter m_writer;
-    unsigned m_instructionCount { 0 };
     // Cells live until the code block holds them: the entry's DeferGC keeps them, as it did the C++ generator's.
     Vector<SymbolTable*> m_symbolTables;
     Vector<ResolutionScope> m_resolutionScopes;
