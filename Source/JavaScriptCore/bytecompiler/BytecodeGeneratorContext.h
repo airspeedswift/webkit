@@ -101,6 +101,14 @@ struct BytecodeOffsetRemap {
     int deltaPast;
 };
 
+// One edit of a stream rewrite at a step's offset: fragment bytes inserted there, or whole instructions removed.
+struct BytecodeStreamEdit {
+    unsigned offset;
+    unsigned removeLength;
+    unsigned fragmentStart;
+    unsigned fragmentLength;
+};
+
 // SymbolTable::ScopeType: SymbolTable is a cell class, which stays out of the Swift module (the .cpp checks the values).
 enum class JSGenScopeType : uint8_t { VarScope, GlobalLexicalScope, LexicalScope, CatchScope, CatchScopeWithSimpleParameter, FunctionNameScope };
 
@@ -474,8 +482,8 @@ void bytecodeGeneratorOverwriteInstruction(BytecodeGeneratorContext&, unsigned o
 // GA2 and GA3: every stored jump target, the handlers, the control-flow and type-profiler offsets and the expression info
 // remapped by the steps, as UnlinkedCodeBlockGenerator::applyModification did with the rewriter.
 void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
-// GA4: replace removeLength bytes at offset with bytes.
-void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned offset, unsigned removeLength, std::span<const uint8_t> bytes NOESCAPE);
+// GA4: the stream rebuilt front to back, the bytes between edits copied, each edit (by ascending offset) applied in turn.
+void bytecodeGeneratorRewriteStream(BytecodeGeneratorContext&, std::span<const BytecodeStreamEdit> edits NOESCAPE, std::span<const uint8_t> fragments NOESCAPE);
 // GA1's input: yield index -> the offset of its op_yield.
 void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned yield, unsigned instructionOffset);
 // A string switch's jump table in one call: clauses holds, per clause in source order, the JSParseIdentifier index of
@@ -529,7 +537,7 @@ private:
     friend class BytecodeGeneratorContext;
     friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
     friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
-    friend void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext&, unsigned, unsigned, std::span<const uint8_t> bytes NOESCAPE);
+    friend void bytecodeGeneratorRewriteStream(BytecodeGeneratorContext&, std::span<const BytecodeStreamEdit> edits NOESCAPE, std::span<const uint8_t> fragments NOESCAPE);
     friend void bytecodeGeneratorOverwriteInstruction(BytecodeGeneratorContext&, unsigned, std::span<const uint8_t> bytes NOESCAPE);
 
     void recordInstructionStartsAfterRewrite();
@@ -587,11 +595,11 @@ private:
     Vector<FastBitVector> m_yieldLiveness;
     Vector<unsigned> m_yieldSlotCounts;
     HashMap<BitVector, unsigned> m_liveLocalsBitVectorIndices;
-    // The offsets bytecodeGeneratorRemapOffsets checked to be instruction starts (or the end), ascending, which
-    // bytecodeGeneratorReplaceRange takes from the last down: the rewrite goes from the end of the stream, so the bytes
-    // before an offset are unchanged when it is taken.
+    // The offsets bytecodeGeneratorRemapOffsets checked to be instruction starts (or the end), ascending, at which
+    // bytecodeGeneratorRewriteStream applies its edits.
     Vector<unsigned> m_rewriteOffsets;
-    size_t m_rewriteOffsetsLeft { 0 };
+    // The rewrite's new stream, swapped with the writer's, so that it keeps its capacity.
+    JSInstructionStreamWriter::InstructionBuffer m_rewriteBuffer;
     // Bit k % 64 of word k / 64 is set when a recorded instruction starts at offset k.
     Vector<uint64_t> m_instructionStarts;
     // The start of the last instruction appended, none after a rewind.

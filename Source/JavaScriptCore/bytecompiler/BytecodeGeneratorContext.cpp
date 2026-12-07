@@ -174,7 +174,7 @@ void BytecodeGeneratorContextState::clear()
     m_yieldSlotCounts.clear();
     m_liveLocalsBitVectorIndices.clear();
     m_rewriteOffsets.clear();
-    m_rewriteOffsetsLeft = 0;
+    m_rewriteBuffer.shrink(0);
     m_instructionStarts.shrink(0);
     m_lastInstructionStart = noInstructionStart;
     m_instructionStartsMoved = false;
@@ -1244,7 +1244,7 @@ static int32_t remapOffset(std::span<const BytecodeOffsetRemap> steps, int32_t o
 }
 
 // GA2 + GA3, as BytecodeRewriter::adjustJumpTargets and UnlinkedCodeBlockGenerator::applyModification did; the Swift
-// rewriter then writes the new bytes with bytecodeGeneratorReplaceRange.
+// rewriter then writes the new bytes with bytecodeGeneratorRewriteStream.
 void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext& context, std::span<const BytecodeOffsetRemap> steps NOESCAPE)
 {
     auto& s = context.state();
@@ -1253,7 +1253,6 @@ void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext& context, std::span<
     s.m_rewriteOffsets.clear();
     for (auto& step : steps)
         s.m_rewriteOffsets.append(step.offset);
-    s.m_rewriteOffsetsLeft = steps.size();
     auto* codeBlock = &s.codeBlock();
     auto outOfLineJumpTargets = codeBlock->replaceOutOfLineJumpTargets();
     // Every instruction is whole, and every step's offset is an instruction start or the end of the stream: the steps
@@ -1279,25 +1278,35 @@ void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext& context, std::span<
     });
 }
 
-void bytecodeGeneratorReplaceRange(BytecodeGeneratorContext& context, unsigned offset, unsigned removeLength, std::span<const uint8_t> bytes NOESCAPE)
+void bytecodeGeneratorRewriteStream(BytecodeGeneratorContext& context, std::span<const BytecodeStreamEdit> edits NOESCAPE, std::span<const uint8_t> fragments NOESCAPE)
 {
     auto& s = context.state();
     auto& writer = s.writer();
-    RELEASE_ASSERT(offset <= writer.size() && removeLength <= writer.size() - offset && writer.position() == writer.size());
-    // The offset is one the remap checked, taken from the last down.
-    while (s.m_rewriteOffsetsLeft && s.m_rewriteOffsets[s.m_rewriteOffsetsLeft - 1] > offset)
-        --s.m_rewriteOffsetsLeft;
-    RELEASE_ASSERT(s.m_rewriteOffsetsLeft && s.m_rewriteOffsets[s.m_rewriteOffsetsLeft - 1] == offset);
-    // What is removed is whole instructions, and so is what is inserted.
-    for (unsigned removed = 0; removed < removeLength;)
-        removed += wholeInstructionLength(writer, offset + removed, offset + removeLength);
-    for (size_t inserted = 0; inserted < bytes.size();) {
-        size_t length = bytecodeGeneratorInstructionLength(bytes.subspan(inserted));
-        RELEASE_ASSERT(length);
-        inserted += length;
+    auto old = writer.m_instructions.span();
+    RELEASE_ASSERT(writer.position() == old.size());
+    s.m_rewriteBuffer.shrink(0);
+    size_t copied = 0;
+    size_t step = 0;
+    for (auto& edit : edits) {
+        // The offset is one the remap checked, not inside what the edit before it removed; what is removed is whole
+        // instructions, and so is what is inserted.
+        while (step < s.m_rewriteOffsets.size() && s.m_rewriteOffsets[step] < edit.offset)
+            ++step;
+        RELEASE_ASSERT(step < s.m_rewriteOffsets.size() && s.m_rewriteOffsets[step] == edit.offset && copied <= edit.offset && edit.removeLength <= old.size() - edit.offset && edit.fragmentStart <= fragments.size() && edit.fragmentLength <= fragments.size() - edit.fragmentStart);
+        for (unsigned removed = 0; removed < edit.removeLength;)
+            removed += wholeInstructionLength(writer, edit.offset + removed, edit.offset + edit.removeLength);
+        auto bytes = fragments.subspan(edit.fragmentStart, edit.fragmentLength);
+        for (size_t inserted = 0; inserted < bytes.size();) {
+            size_t length = bytecodeGeneratorInstructionLength(bytes.subspan(inserted));
+            RELEASE_ASSERT(length);
+            inserted += length;
+        }
+        s.m_rewriteBuffer.append(old.subspan(copied, edit.offset - copied));
+        s.m_rewriteBuffer.append(bytes);
+        copied = edit.offset + edit.removeLength;
     }
-    writer.m_instructions.removeAt(offset, removeLength);
-    writer.m_instructions.insertSpan(offset, bytes);
+    s.m_rewriteBuffer.append(old.subspan(copied));
+    writer.m_instructions.swap(s.m_rewriteBuffer);
     writer.seek(writer.m_instructions.size());
     s.m_instructionStartsMoved = true;
 }

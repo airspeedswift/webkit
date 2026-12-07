@@ -324,7 +324,10 @@ struct BytecodeRewriter: ~Copyable {
     }
 
     // execute(): sorts the insertions, remaps every stored offset in the code block (adjustJumpTargets and
-    // UnlinkedCodeBlockGenerator::applyModification), then rewrites the stream from its end (applyModification).
+    // UnlinkedCodeBlockGenerator::applyModification), then rebuilds the stream front to back in one call: the bytes
+    // between insertion points copied once, each fragment written at its point and each removed range skipped, in the
+    // sorted order. At one offset that order is the fragments before, those after, then the removal, the layout the
+    // C++ rewrite from the end gave (applyModification).
     // `prepare` runs after the sort, before any byte moves, for the pass to fill the tables of the fragments' branches; it
     // takes the context as a parameter, since `execute` holds it inout.
     mutating func execute(
@@ -335,16 +338,20 @@ struct BytecodeRewriter: ~Copyable {
         prepare(self, &context)
         let steps = offsetRemap()
         JSC.bytecodeGeneratorRemapOffsets(&context, steps.span)
-        for insertionIndex in insertions.indices.reversed() {
+        var edits = UniqueArray<JSC.BytecodeStreamEdit>(capacity: insertions.count)
+        for insertionIndex in insertions.indices {
             let insertion = insertions[insertionIndex]
             let offset = UInt32(insertion.index.bytecodeOffset)
             switch insertion.kind {
             case .remove(let length):
-                JSC.bytecodeGeneratorReplaceRange(&context, offset, UInt32(length), fragmentBytes.span.extracting(0..<0))
+                edits.append(JSC.BytecodeStreamEdit(offset: offset, removeLength: UInt32(length), fragmentStart: 0, fragmentLength: 0))
             case .insert(let start, let count):
-                JSC.bytecodeGeneratorReplaceRange(&context, offset, 0, fragmentBytes.span.extracting(start..<start + count))
+                edits.append(
+                    JSC.BytecodeStreamEdit(offset: offset, removeLength: 0, fragmentStart: UInt32(start), fragmentLength: UInt32(count))
+                )
             }
         }
+        JSC.bytecodeGeneratorRewriteStream(&context, edits.span, fragmentBytes.span)
         insertions.removeAll()
         fragmentBytes.removeAll()
     }
