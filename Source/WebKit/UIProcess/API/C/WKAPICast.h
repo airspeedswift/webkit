@@ -75,9 +75,13 @@ class WebsitePolicies;
 class WindowFeatures;
 }
 
-// Reference-counted types for Swift. The retain and release functions are in WKWebsiteDataStoreRef.h.
+// Reference-counted types for Swift. Their retain and release functions are in WKType.h.
 struct SWIFT_SHARED_REFERENCE(WKRetainWebsiteDataStore, WKReleaseWebsiteDataStore) OpaqueWKWebsiteDataStore;
 struct SWIFT_SHARED_REFERENCE(WKRetainWebsiteDataStoreConfiguration, WKReleaseWebsiteDataStoreConfiguration) OpaqueWKWebsiteDataConfigurationStore;
+struct SWIFT_SHARED_REFERENCE(WKRetainString, WKReleaseString) OpaqueWKString;
+struct SWIFT_SHARED_REFERENCE(WKRetainArray, WKReleaseArray) OpaqueWKArray;
+struct SWIFT_SHARED_REFERENCE(WKRetainData, WKReleaseData) OpaqueWKData;
+struct SWIFT_SHARED_REFERENCE(WKRetainURL, WKReleaseURL) OpaqueWKURL;
 
 namespace WebKit {
 

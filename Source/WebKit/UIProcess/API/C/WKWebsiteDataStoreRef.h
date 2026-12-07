@@ -252,12 +252,4 @@ WK_EXPORT void WKWebsiteDataStoreFlushNetworkProcessIPC(WKWebsiteDataStoreRef da
 }
 #endif
 
-#ifdef __cplusplus
-// Retain and release for the reference-counted handle types declared in WKAPICast.h.
-__attribute__((swift_attr("unsafe"))) static inline void WKRetainWebsiteDataStore(const struct OpaqueWKWebsiteDataStore* handle) { WKRetain(handle); }
-__attribute__((swift_attr("unsafe"))) static inline void WKReleaseWebsiteDataStore(const struct OpaqueWKWebsiteDataStore* handle) { WKRelease(handle); }
-__attribute__((swift_attr("unsafe"))) static inline void WKRetainWebsiteDataStoreConfiguration(const struct OpaqueWKWebsiteDataConfigurationStore* handle) { WKRetain(handle); }
-__attribute__((swift_attr("unsafe"))) static inline void WKReleaseWebsiteDataStoreConfiguration(const struct OpaqueWKWebsiteDataConfigurationStore* handle) { WKRelease(handle); }
-#endif
-
 #endif /* WKWebsiteDataStoreRef_h */
