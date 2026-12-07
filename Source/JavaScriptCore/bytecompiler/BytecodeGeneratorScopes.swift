@@ -764,12 +764,16 @@ extension BytecodeGenerator {
 
         // One snapshot of the environment for the three walks below: none of them changes the environment.
         let entries = environmentEntries(environment, in: &context)
+        // Filled from the generator's register lists by instantiateLexicalVariables and given back by
+        // emitPrefillStackTDZVariables, both out of line, so that this function, which its callers inline, does not grow.
+        var stackLocalsToPrefill = UniqueArray<RegisterID>()
         let hasCapturedVariables = instantiateLexicalVariables(
             environment,
             entries,
             scopeType,
             symbolTable,
             scopeRegisterType,
+            stackLocalsToPrefill: &stackLocalsToPrefill,
             in: &context,
             lookUpVarKind: { _, bits, _ in bits.contains(.isCaptured) ? .Scope : .Stack }
         )
@@ -828,10 +832,7 @@ extension BytecodeGenerator {
             in: &context
         )
         pushTDZVariables(entries, tdzCheckOptimization, tdzRequirement, in: &context)
-
-        if tdzRequirement == .underTDZ {
-            emitPrefillStackTDZVariables(entries, symbolTable, in: &context)
-        }
+        emitPrefillStackTDZVariables(&stackLocalsToPrefill, tdzRequirement, in: &context)
         return constantSymbolTableResult
     }
 
@@ -985,9 +986,12 @@ extension BytecodeGenerator {
         _ scopeType: ScopeType,
         _ symbolTable: JSC.JSGenSymbolTable,
         _ scopeRegisterType: ScopeRegisterType,
+        stackLocalsToPrefill: inout UniqueArray<RegisterID>,
         in context: inout GeneratorContext,
         lookUpVarKind: (JSC.Identifier, VariableEnvironmentEntryBits, inout GeneratorContext) -> JSC.VarKind
     ) -> Bool {
+        // The caller hands an empty list; emitPrefillStackTDZVariables gives it back.
+        stackLocalsToPrefill = scratch.value.registerLists.take()
         var hasCapturedVariables = false
         // Read once for the walk: the environment holds a private name to find only when it has any, and nothing below
         // adds one to it.
@@ -1062,6 +1066,10 @@ extension BytecodeGenerator {
                     local = addVar(in: &context)
                 }
                 varOffset = JSC.VarOffset(local.virtualRegister)
+                // emitPrefillStackTDZVariables' locals, in the walk's order: a function starts initialized.
+                if !bits.contains(.isFunction) {
+                    stackLocalsToPrefill.append(local)
+                }
             }
 
             let attributes = bits.contains(.isConst) ? JSC.PropertyAttribute.ReadOnly.rawValue : JSC.PropertyAttribute.None.rawValue
@@ -1077,36 +1085,28 @@ extension BytecodeGenerator {
         return hasCapturedVariables
     }
 
+    // Prefill stack variables with the TDZ empty value, under TDZ, and give the list back to the generator's register
+    // lists either way. Scope variables will be initialized to the TDZ empty value when JSLexicalEnvironment is allocated.
+    //
+    // The locals are those instantiateLexicalVariables gave the environment's names, in its walk's order, which is the
+    // order the C++ walks the environment in: each name that is not an imported binding (other than a namespace), not a
+    // function and has a stack offset. The C++ looks each name's offset up in the symbol table again; instantiating
+    // the names has just made those offsets.
+    //
+    // Out of line, as the walk is: the loop and the hand-back stay out of pushLexicalScopeInternal, which its callers
+    // inline. A scope that has stack locals pays one call for them.
+    @inline(never)
     mutating func emitPrefillStackTDZVariables(
-        _ entries: [(identifier: JSC.Identifier, bits: VariableEnvironmentEntryBits)],
-        _ symbolTable: JSC.JSGenSymbolTable,
+        _ stackLocalsToPrefill: inout UniqueArray<RegisterID>,
+        _ tdzRequirement: TDZRequirement,
         in context: inout GeneratorContext
     ) {
-        // Prefill stack variables with the TDZ empty value.
-        // Scope variables will be initialized to the TDZ empty value when JSLexicalEnvironment is allocated.
-        for (identifier, bits) in entries {
-            // Imported bindings which are not the namespace bindings are not allocated
-            // in the module environment as usual variables' way.
-            // And since these types of the variables only seen in the module environment,
-            // other lexical environment need not to take care this.
-            if bits.isImportedButNotNamespace {
-                continue
+        if tdzRequirement == .underTDZ {
+            for index in stackLocalsToPrefill.indices {
+                _ = moveEmptyValue(register(for: stackLocalsToPrefill[index].virtualRegister), in: &context)
             }
-
-            if bits.contains(.isFunction) {
-                continue
-            }
-
-            let symbolTableEntry = context.symbolTableGet(symbolTable, identifier)
-            assert(!symbolTableEntry.isNull())
-            let offset = symbolTableEntry.varOffset()
-            if offset.isScope() {
-                continue
-            }
-
-            assert(offset.isStack())
-            _ = moveEmptyValue(register(for: offset.stackOffset()), in: &context)
         }
+        scratch.value.registerLists.give(&stackLocalsToPrefill)
     }
 
     private mutating func emitGetParentScope(_ dst: RegisterID, _ scope: RegisterID, in context: inout GeneratorContext) -> RegisterID {

@@ -1060,12 +1060,14 @@ extension BytecodeGenerator {
         // One snapshot of the environment for the three walks below: none of them, nor anything between them, changes
         // the environment.
         let lexicalEntries = environmentEntries(lexicalVariables, in: &context)
+        var stackLocalsToPrefill = UniqueArray<RegisterID>()
         _ = instantiateLexicalVariables(
             lexicalVariables,
             lexicalEntries,
             .letConstScope,
             moduleEnvironmentSymbolTable,
             .block,
+            stackLocalsToPrefill: &stackLocalsToPrefill,
             in: &context,
             lookUpVarKind: lookUpVarKind
         )
@@ -1102,7 +1104,7 @@ extension BytecodeGenerator {
             ),
             in: &context
         )
-        emitPrefillStackTDZVariables(lexicalEntries, moduleEnvironmentSymbolTable, in: &context)
+        emitPrefillStackTDZVariables(&stackLocalsToPrefill, .underTDZ, in: &context)
 
         // makeFunction assumes that there's correct TDZ stack entries.
         // So it should be called after putting our lexical environment to the TDZ stack correctly.
