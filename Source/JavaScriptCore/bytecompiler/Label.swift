@@ -122,9 +122,13 @@ struct LabelPool: ~Copyable {
         var isForward: Bool { location == Self.invalidLocation }
     }
 
-    // An unresolved jump: the offset of its instruction and the next jump to the same label, -1 for none.
+    // An unresolved jump: the offset of its instruction, its opcode and the size it was emitted in (so placing the label
+    // patches it with no read of the stream, as Label::setLocation does in C++), and the next jump to the same label,
+    // -1 for none.
     struct Jump {
         let instructionOffset: Int
+        let opcodeID: OpcodeID
+        let size: OpcodeSize
         var next: Int32
     }
 
@@ -222,31 +226,29 @@ struct LabelPool: ~Copyable {
         return .unplaced(label)
     }
 
-    // The target of the jump at `offset`, which is patched when the label is placed.
-    mutating func bind(_ label: Label, from offset: UInt32) -> BoundLabel<Label> {
+    // The target of a placed label relative to the instruction at `offset`: a switch table's clause, written after its
+    // labels are placed.
+    mutating func bind(_ label: Label, from offset: UInt32) -> Int32 {
         let slot = checked(label)
+        precondition(!entries[slot].isForward)
         entries[slot].isBound = true
-        if !entries[slot].isForward {
-            return .offset(Int32(truncatingIfNeeded: entries[slot].location &- offset))
-        }
-        appendJump(to: slot, Int(offset))
-        return .offset(0)
+        return Int32(truncatingIfNeeded: entries[slot].location &- offset)
     }
 
-    private mutating func appendJump(to slot: Int, _ instructionOffset: Int) {
-        let jump = Int32(jumps.count)
-        jumps.appendWithoutInlinedGrowth(Jump(instructionOffset: instructionOffset, next: -1))
+    private mutating func appendJump(to slot: Int, _ jump: Jump) {
+        let index = Int32(jumps.count)
+        jumps.appendWithoutInlinedGrowth(jump)
         let last = entries[slot].lastJump
         if last < 0 {
-            entries[slot].firstJump = jump
+            entries[slot].firstJump = index
         } else {
-            jumps[Int(last)].next = jump
+            jumps[Int(last)].next = index
         }
-        entries[slot].lastJump = jump
+        entries[slot].lastJump = index
     }
 
-    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int) {
-        appendJump(to: checked(label), instructionOffset)
+    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int, opcodeID: OpcodeID, size: OpcodeSize) {
+        appendJump(to: checked(label), Jump(instructionOffset: instructionOffset, opcodeID: opcodeID, size: size, next: -1))
     }
 
     // Sets the label's location, and returns the first of the jumps to patch (`jump(_:)` walks them), -1 for none.

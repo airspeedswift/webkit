@@ -1353,10 +1353,7 @@ extension BytecodeGenerator {
         // We're emitting this after the clause labels should have been fixed, so
         // the labels should not be "forward" references
         assert(!sink.labels.isForward(label))
-        guard case .offset(let offset) = sink.labels.bind(label, from: switchInfo.bytecodeOffset) else {
-            preconditionFailure("a switch offset is relative")
-        }
-        return offset
+        return sink.labels.bind(label, from: switchInfo.bytecodeOffset)
     }
 
     // The clause's key: a number for an immediate switch, the clause's one character for a character switch.

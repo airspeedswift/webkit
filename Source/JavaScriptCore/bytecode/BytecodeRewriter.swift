@@ -125,7 +125,13 @@ struct BytecodeFragmentSink: ~Copyable, BytecodeInstructionSink {
         context.setHasCheckpoints()
     }
 
-    mutating func addUnresolvedJump(to label: Never, at instructionOffset: Int, in context: inout Context) {}
+    mutating func addUnresolvedJump(
+        to label: Never,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {}
 }
 
 // Noncopyable: its lists have one owner, so an append checks no reference count.

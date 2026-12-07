@@ -117,133 +117,139 @@ struct GeneratorInstructionSink: ~Copyable {
         var next = labels.setLocation(label, location)
         while next >= 0 {
             let jump = labels.jump(next)
-            let offset = jump.instructionOffset
-            setJumpTarget(Int32(truncatingIfNeeded: location &- UInt32(offset)), ofInstructionAt: offset, context: &context)
+            let target = Int32(truncatingIfNeeded: location &- UInt32(jump.instructionOffset))
+            setJumpTarget(target, of: jump.opcodeID, at: jump.instructionOffset, size: jump.size, context: &context)
             next = jump.next
         }
     }
 
-    private mutating func setJumpTarget(_ target: Int32, ofInstructionAt offset: Int, context: inout JSC.BytecodeGeneratorContext) {
+    // Patches the jump the label pool recorded with its opcode and size: no read of the stream.
+    private mutating func setJumpTarget(
+        _ target: Int32,
+        of opcodeID: OpcodeID,
+        at offset: Int,
+        size: OpcodeSize,
+        context: inout JSC.BytecodeGeneratorContext
+    ) {
         var isOutOfLine = false
-        let size = OpcodeSize(ofInstructionStartingWith: instructionByte(at: offset, in: &context))
-        switch OpcodeID(rawValue: instructionByte(at: offset + size.firstOperandOffset - 1, in: &context)) {
+        switch opcodeID {
         case OpJmp.opcodeID:
-            OpJmp.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJmp.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJtrue.opcodeID:
-            OpJtrue.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJtrue.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJfalse.opcodeID:
-            OpJfalse.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJfalse.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJeqNull.opcodeID:
-            OpJeqNull.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJeqNull.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJneqNull.opcodeID:
-            OpJneqNull.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJneqNull.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJundefinedOrNull.opcodeID:
-            OpJundefinedOrNull.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJundefinedOrNull.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJnundefinedOrNull.opcodeID:
-            OpJnundefinedOrNull.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJnundefinedOrNull.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJeq.opcodeID:
-            OpJeq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJeq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJstricteq.opcodeID:
-            OpJstricteq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJstricteq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJneq.opcodeID:
-            OpJneq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJneq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJeqPtr.opcodeID:
-            OpJeqPtr.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJeqPtr.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJneqPtr.opcodeID:
-            OpJneqPtr.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJneqPtr.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJnstricteq.opcodeID:
-            OpJnstricteq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJnstricteq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJless.opcodeID:
-            OpJless.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJless.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJlesseq.opcodeID:
-            OpJlesseq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJlesseq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJgreater.opcodeID:
-            OpJgreater.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJgreater.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJgreatereq.opcodeID:
-            OpJgreatereq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJgreatereq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJnless.opcodeID:
-            OpJnless.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJnless.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJnlesseq.opcodeID:
-            OpJnlesseq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJnlesseq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJngreater.opcodeID:
-            OpJngreater.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJngreater.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJngreatereq.opcodeID:
-            OpJngreatereq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJngreatereq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJbelow.opcodeID:
-            OpJbelow.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJbelow.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpJbeloweq.opcodeID:
-            OpJbeloweq.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpJbeloweq.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
         case OpIteratorCloseCheck.opcodeID:
-            OpIteratorCloseCheck.setTargetLabel(target, inInstructionAt: offset, of: &self, context: &context) {
+            OpIteratorCloseCheck.setTargetLabel(target, inInstructionAt: offset, size: size, of: &self, context: &context) {
                 isOutOfLine = true
                 return 0
             }
@@ -308,8 +314,14 @@ extension GeneratorInstructionSink: BytecodeInstructionSink {
         context.setHasCheckpoints()
     }
 
-    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int, in context: inout Context) {
-        labels.addUnresolvedJump(to: label, at: instructionOffset)
+    mutating func addUnresolvedJump(
+        to label: Label,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
+        labels.addUnresolvedJump(to: label, at: instructionOffset, opcodeID: opcodeID, size: size)
     }
 }
 
@@ -374,7 +386,13 @@ extension OverwritingInstructionSink: BytecodeInstructionSink {
         base.setUsesCheckpoints(in: &context)
     }
 
-    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int, in context: inout Context) {
-        base.addUnresolvedJump(to: label, at: instructionOffset, in: &context)
+    mutating func addUnresolvedJump(
+        to label: Label,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
+        base.addUnresolvedJump(to: label, at: instructionOffset, opcodeID: opcodeID, size: size, in: &context)
     }
 }

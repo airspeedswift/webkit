@@ -152,7 +152,7 @@ class Opcode
             "        let #{arg.swift_operand} = #{arg.swift_name}.relativeTarget(from: position)"
         end
         forward_jumps = swift_label_args.map do |arg|
-            "        sink.addUnresolvedJump(from: #{arg.swift_name}, at: position, in: &context)"
+            "        sink.addUnresolvedJump(from: #{arg.swift_name}, at: position, opcodeID: opcodeID, size: size, in: &context)"
         end
         lines = []
         lines << "    private static func encode<Sink: BytecodeInstructionSink & ~Copyable>(#{params}, size: OpcodeSize) -> Bool {"
@@ -210,9 +210,18 @@ EOF
 
     def swift_setters
         swift_args.map do |arg|
-            <<-EOF.chomp
-    static func set#{arg.capitalized_name}<Sink: BytecodeInstructionSink & ~Copyable>(_ value: #{Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)}, inInstructionAt offset: Int, of sink: inout Sink, context: inout Sink.Context, orElse fallback: () -> #{Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)}) {
+            type = Swift::operand_type(arg.instance_variable_get(:@type), for_setter: true)
+            setter = <<-EOF.chomp
+    static func set#{arg.capitalized_name}<Sink: BytecodeInstructionSink & ~Copyable>(_ value: #{type}, inInstructionAt offset: Int, of sink: inout Sink, context: inout Sink.Context, orElse fallback: () -> #{type}) {
         sink.setOperand(value, index: #{arg.index}, ofInstruction: opcodeID, at: offset, in: &context, orElse: fallback)
+    }
+EOF
+            next setter unless arg.swift_is_label?
+            # A jump's target, patched when its label is placed: the label pool recorded the size the jump was emitted in.
+            setter + "\n\n" + <<-EOF.chomp
+    static func set#{arg.capitalized_name}<Sink: BytecodeInstructionSink & ~Copyable>(_ value: #{type}, inInstructionAt offset: Int, size: OpcodeSize, of sink: inout Sink, context: inout Sink.Context, orElse fallback: () -> #{type}) {
+        assert(sink.instructionSize(at: offset, ofInstruction: opcodeID, in: &context) == size)
+        sink.setOperand(value, index: #{arg.index}, ofInstructionAt: offset, size: size, in: &context, orElse: fallback)
     }
 EOF
         end

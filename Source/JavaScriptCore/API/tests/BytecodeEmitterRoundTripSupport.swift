@@ -82,7 +82,13 @@ struct BufferSink: BytecodeInstructionSink {
         usesCheckpoints = true
     }
 
-    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int, in context: inout Context) {
+    mutating func addUnresolvedJump(
+        to label: Int,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
         unresolvedJumps.append((label, instructionOffset))
     }
 }
@@ -197,7 +203,13 @@ struct FakeEmitterGeneratorSink: BytecodeInstructionSink {
         context.setUsesCheckpoints()
     }
 
-    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int, in context: inout Context) {
+    mutating func addUnresolvedJump(
+        to label: Int,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
         context.noteUnresolvedJump(UInt32(label), UInt32(instructionOffset))
     }
 }
@@ -242,7 +254,13 @@ struct FakeEmitterProdSink: BytecodeInstructionSink {
         context.setUsesCheckpoints()
     }
 
-    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int, in context: inout Context) {
+    mutating func addUnresolvedJump(
+        to label: Int,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
         context.noteUnresolvedJump(UInt32(label), UInt32(instructionOffset))
     }
 }
@@ -301,7 +319,13 @@ struct FakeEmitterOwnedSink: BytecodeInstructionSink {
         context.setUsesCheckpoints()
     }
 
-    mutating func addUnresolvedJump(to label: Int, at instructionOffset: Int, in context: inout Context) {
+    mutating func addUnresolvedJump(
+        to label: Int,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
         context.noteUnresolvedJump(UInt32(label), UInt32(instructionOffset))
     }
 }

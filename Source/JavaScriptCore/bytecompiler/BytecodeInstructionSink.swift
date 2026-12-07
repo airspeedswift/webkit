@@ -96,8 +96,15 @@ protocol BytecodeInstructionSink: ~Copyable {
     mutating func addMetadata(for opcodeID: OpcodeID, in context: inout Context) -> UInt32
     mutating func setUsesCheckpoints(in context: inout Context)
 
-    // Records that the jump starting at `instructionOffset` targets `label`, which patches it when placed.
-    mutating func addUnresolvedJump(to label: Label, at instructionOffset: Int, in context: inout Context)
+    // Records that the jump starting at `instructionOffset`, an `opcodeID` emitted in `size`, targets `label`, which
+    // patches it when placed.
+    mutating func addUnresolvedJump(
+        to label: Label,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    )
 }
 
 // A jump target, as a label is bound when the jump is emitted.
@@ -122,9 +129,15 @@ enum BoundLabel<Label> {
 }
 
 extension BytecodeInstructionSink where Self: ~Copyable {
-    mutating func addUnresolvedJump(from label: BoundLabel<Label>, at instructionOffset: Int, in context: inout Context) {
+    mutating func addUnresolvedJump(
+        from label: BoundLabel<Label>,
+        at instructionOffset: Int,
+        opcodeID: OpcodeID,
+        size: OpcodeSize,
+        in context: inout Context
+    ) {
         if case .unplaced(let label) = label {
-            addUnresolvedJump(to: label, at: instructionOffset, in: &context)
+            addUnresolvedJump(to: label, at: instructionOffset, opcodeID: opcodeID, size: size, in: &context)
         }
     }
 
@@ -139,6 +152,18 @@ extension BytecodeInstructionSink where Self: ~Copyable {
         orElse fallback: () -> Operand
     ) {
         let size = instructionSize(at: offset, ofInstruction: opcodeID, in: &context)
+        setOperand(value, index: index, ofInstructionAt: offset, size: size, in: &context, orElse: fallback)
+    }
+
+    // The same, for an instruction whose size the caller recorded when it was emitted: no read of its prefix.
+    mutating func setOperand<Operand: BytecodeOperand>(
+        _ value: Operand,
+        index: Int,
+        ofInstructionAt offset: Int,
+        size: OpcodeSize,
+        in context: inout Context,
+        orElse fallback: () -> Operand
+    ) {
         let operand = value.fits(in: size) ? value : fallback()
         patchOperand(
             at: offset + size.firstOperandOffset + index * size.rawValue,
