@@ -516,12 +516,6 @@ public:
     // overwrite can name (bytecodeGeneratorIsPatchedInPlace), each a start a walk of the stream finds; the rest are not recorded, so that
     // the append of any other instruction stores only its start as the last one.
     NEVER_INLINE void recordInstructionStart(unsigned offset);
-    void didAppendInstruction(unsigned offset, bool isPatchedInPlace)
-    {
-        m_lastInstructionStart = offset;
-        if (isPatchedInPlace)
-            recordInstructionStart(offset);
-    }
     bool isInstructionStart(unsigned offset);
     void checkOperandPatch(unsigned instructionStart, unsigned offset, size_t width);
     void recordInstructionStartsIfMoved()
@@ -534,6 +528,7 @@ private:
     friend class BytecodeGeneratorContext;
     friend void bytecodeGeneratorRemapOffsets(BytecodeGeneratorContext&, std::span<const BytecodeOffsetRemap> steps NOESCAPE);
     friend void bytecodeGeneratorSetYieldPoint(BytecodeGeneratorContext&, unsigned, unsigned);
+    friend void bytecodeGeneratorAppend(BytecodeGeneratorContext&, std::span<const uint8_t> bytes NOESCAPE);
     friend void bytecodeGeneratorRewriteStream(BytecodeGeneratorContext&, std::span<const BytecodeStreamEdit> edits NOESCAPE, std::span<const uint8_t> fragments NOESCAPE);
     friend void bytecodeGeneratorOverwriteInstruction(BytecodeGeneratorContext&, unsigned, std::span<const uint8_t> bytes NOESCAPE);
 
@@ -721,7 +716,9 @@ ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, st
     writer.m_instructions.grow(position + bytes.size());
     memcpySpan(writer.m_instructions.mutableSpan().subspan(position, bytes.size()), bytes);
     writer.seek(position + bytes.size());
-    state.didAppendInstruction(static_cast<unsigned>(position), bytecodeGeneratorIsPatchedInPlace(bytes));
+    state.m_lastInstructionStart = position;
+    if (bytecodeGeneratorIsPatchedInPlace(bytes))
+        state.recordInstructionStart(position);
 }
 
 // An operand of width bytes (1, 2 or 4), the low bytes of bits in little-endian order as the emitters encode one, written
