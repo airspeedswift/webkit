@@ -514,6 +514,19 @@ messages -> TestReceiver {
         header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders=FEATURE]\nmessages -> TestReceiver {\n    EmptyMessage()\n}\n')))
         self.assertIn('#if ENABLE(FEATURE)\ninline void sendEmptyMessage(IPC::Connection& connection, uint64_t destinationID)\n{\n    connection.send(EmptyMessage(), destinationID);\n}\n\n#endif\n', header)
 
+        header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders, CxxSendersOnAnySender]\nmessages -> TestReceiver {\n    EmptyMessage()\n    ReplyMessage() -> (bool reply)\n    SyncMessage() -> (bool reply) Synchronous\n}\n')))
+        self.assertIn('template<typename Sender>\ninline void sendEmptyMessage(Sender sender, uint64_t destinationID)\n{\n    if constexpr (std::is_pointer_v<Sender>)\n        RELEASE_ASSERT(sender);\n    sender->send(EmptyMessage(), destinationID);\n}\n', header)
+        self.assertIn('template<typename Sender>\ninline bool sendWithAsyncReplyReplyMessage(Sender sender, uint64_t destinationID, ReplyMessage::Reply completionHandler)\n{\n    if constexpr (std::is_pointer_v<Sender>)\n        RELEASE_ASSERT(sender);\n    return !!sender->sendWithAsyncReply(ReplyMessage(), WTF::move(completionHandler), destinationID);\n}\n', header)
+        self.assertNotIn('sendSyncMessage', header)
+
+        header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders, CxxSendersOnAnySender]\nmessages -> TestReceiver {\n    ExceptionMessage() -> (std::optional<WebCore::ExceptionData> result)\n    TwoReplies() -> (bool first, uint64_t second)\n    NoReply() -> ()\n}\n')))
+        self.assertIn('inline bool sendWithExceptionOrReplyExceptionMessage(Sender sender, uint64_t destinationID, CompletionHandler<void(WebCore::ExceptionOr<void>&&)> completionHandler)\n{\n    if constexpr (std::is_pointer_v<Sender>)\n        RELEASE_ASSERT(sender);\n    return !!sender->sendWithAsyncReply(', header)
+        self.assertIn('inline bool sendWithAsyncReplyTwoReplies(Sender sender, uint64_t destinationID, CompletionHandler<void(TwoRepliesResult)> completionHandler)\n{\n    if constexpr (std::is_pointer_v<Sender>)\n        RELEASE_ASSERT(sender);\n    return !!sender->sendWithAsyncReply(', header)
+        self.assertIn('inline bool sendWithAsyncReplyNoReply(Sender sender, uint64_t destinationID, NoReply::Reply completionHandler)\n{\n    if constexpr (std::is_pointer_v<Sender>)\n        RELEASE_ASSERT(sender);\n', header)
+        self.assertEqual(header.count('RELEASE_ASSERT(sender)'), header.count('sender->'))
+        with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'CxxSendersOnAnySender' without 'CxxSenders'"):
+            parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSendersOnAnySender]\nmessages -> TestReceiver {\n    EmptyMessage()\n}\n'))
+
         with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'CxxSenders', which is for receivers whose messages are sent on an IPC::Connection"):
             parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders]\nmessages -> TestReceiver Stream {\n    EmptyMessage()\n}\n'))
         with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Clash has a parameter named 'connection', which its C\+\+ sender \('CxxSenders'\) takes itself"):

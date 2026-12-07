@@ -66,6 +66,7 @@ def parse(file):
     recordable = False
     swift_actor = False
     cxx_senders = False
+    cxx_senders_on_any_sender = False
     cxx_senders_enabled_by = None
     cxx_stream_senders_destination = None
     swift_destination_id = False
@@ -163,6 +164,9 @@ def parse(file):
                 continue
             elif attribute == model.CXX_SENDERS_ATTRIBUTE:
                 cxx_senders = True
+                continue
+            elif attribute == model.CXX_SENDERS_ON_ANY_SENDER_ATTRIBUTE:
+                cxx_senders_on_any_sender = True
                 continue
             elif attribute == model.SWIFT_DESTINATION_ID_ATTRIBUTE:
                 swift_destination_id = True
@@ -290,6 +294,10 @@ def parse(file):
         receiver_attributes = (receiver_attributes or []) + [model.SWIFT_RECEIVER_OWNER_ATTRIBUTE]
     if cxx_senders:
         receiver_attributes = (receiver_attributes or []) + [model.CXX_SENDERS_ATTRIBUTE]
+    if cxx_senders_on_any_sender:
+        if not cxx_senders:
+            raise Exception("ERROR: Receiver %s has '%s' without '%s'" % (destination, model.CXX_SENDERS_ON_ANY_SENDER_ATTRIBUTE, model.CXX_SENDERS_ATTRIBUTE))
+        receiver_attributes = (receiver_attributes or []) + [model.CXX_SENDERS_ON_ANY_SENDER_ATTRIBUTE]
     if recordable:
         receiver_attributes = (receiver_attributes or []) + [model.RECORDABLE_ATTRIBUTE]
     if swift_actor:
@@ -302,7 +310,12 @@ def parse(file):
     if cxx_senders:
         if receiver.has_attribute(model.STREAM_ATTRIBUTE):
             raise Exception("ERROR: Receiver %s has '%s', which is for receivers whose messages are sent on an IPC::Connection" % (destination, model.CXX_SENDERS_ATTRIBUTE))
-        reserved = ('sender', 'completionHandler') if receiver.has_attribute(model.NOT_USING_IPC_CONNECTION_ATTRIBUTE) else ('connection', 'destinationID', 'completionHandler')
+        if receiver.has_attribute(model.NOT_USING_IPC_CONNECTION_ATTRIBUTE):
+            reserved = ('sender', 'completionHandler')
+        elif cxx_senders_on_any_sender:
+            reserved = ('connection', 'sender', 'destinationID', 'completionHandler')
+        else:
+            reserved = ('connection', 'destinationID', 'completionHandler')
         for message in messages:
             for parameter in message.parameters:
                 if parameter.name in reserved:
