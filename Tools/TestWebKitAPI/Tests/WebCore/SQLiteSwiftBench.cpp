@@ -95,7 +95,11 @@ private:
 class TemporaryDirectory {
 public:
     TemporaryDirectory()
+#if OS(WINDOWS)
+        : m_path(FileSystem::createTemporaryDirectory())
+#else
         : m_path(FileSystem::createTemporaryDirectory("SQLiteSwiftBench"_s))
+#endif
     {
     }
     ~TemporaryDirectory() { FileSystem::deleteNonEmptyDirectory(m_path); }

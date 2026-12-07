@@ -30,7 +30,6 @@
 #include <WebCore/SQLiteDatabaseTracker.h>
 #include <WebCore/SQLiteFileSystem.h>
 #include <sqlite3.h>
-#include <unistd.h>
 #include <wtf/FileSystem.h>
 #include <wtf/text/WTFString.h>
 
@@ -48,7 +47,11 @@ class Harness final : public SQLiteDatabaseTrackerClient {
 public:
     Harness()
     {
+#if OS(WINDOWS)
+        m_directory = FileSystem::createTemporaryDirectory();
+#else
         m_directory = FileSystem::createTemporaryDirectory("SQLiteConnectionTests"_s);
+#endif
         m_connection = SQLiteConnection::create();
         EXPECT_EQ(SQLITE_OK, m_connection->open(SQLiteFileSystem::appendDatabaseFileNameToPath(m_directory, "test.db"_s), SQLiteConnectionOpenMode::ReadWriteCreate, SQLiteCanSuspendWhileLocked::No, SQLiteFileProtectionCompleteUntilFirstUserAuthentication::No));
         SQLiteDatabaseTracker::setClient(this);
