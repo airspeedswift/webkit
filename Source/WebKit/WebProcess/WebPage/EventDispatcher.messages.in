@@ -22,7 +22,9 @@
 
 [
     DispatchedFrom=UI,
-    DispatchedTo=WebContent
+    DispatchedTo=WebContent,
+    CxxSenders,
+    CxxSendersOnAnySender
 ]
 messages -> EventDispatcher {
     WheelEvent(WebCore::PageIdentifier pageID, Ref<WebKit::WebWheelEvent> event, WebCore::RectEdges<WebCore::RubberBandingBehavior> rubberBandableEdges) -> (bool handled) AnyThread

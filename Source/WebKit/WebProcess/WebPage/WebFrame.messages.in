@@ -22,7 +22,9 @@
 
 [
     DispatchedTo=WebContent,
-    DispatchedFrom=UI
+    DispatchedFrom=UI,
+    CxxSenders,
+    CxxSendersOnAnySender
 ]
 messages -> WebFrame {
     GetFrameInfo() -> (struct std::optional<WebKit::FrameInfoData> data)

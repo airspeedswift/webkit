@@ -70,6 +70,9 @@ SWIFT_RECEIVER_OWNER_ATTRIBUTE = 'SwiftReceiverOwner'
 CXX_TYPES_ATTRIBUTE = 'CxxTypes'
 CXX_SENDERS_ATTRIBUTE = 'CxxSenders'
 CXX_STREAM_SENDERS_ATTRIBUTE = 'CxxStreamSenders'
+# With 'CxxSenders': each C++ sender is a function template over what it sends on (an IPC::Connection, or a process
+# proxy, whose send() queues while the process launches), not a function taking an IPC::Connection.
+CXX_SENDERS_ON_ANY_SENDER_ATTRIBUTE = 'CxxSendersOnAnySender'
 # On a message that only C++ sends, so that a receiver's 'SwiftSends=' makes no Swift sender for it: for a message whose
 # arguments name types that have no Swift forms, which Swift senders would otherwise spell as types in IPCTypes.
 SENT_FROM_CXX_ATTRIBUTE = 'SentFromCxx'

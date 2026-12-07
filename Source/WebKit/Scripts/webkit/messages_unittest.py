@@ -507,12 +507,19 @@ messages -> TestReceiver {
         self.assertIn('inline void sendPlainMessage(IPC::Connection& connection, uint64_t destinationID, double value, const String& name)\n{\n    connection.send(PlainMessage(value, name), destinationID);\n}\n', header)
         self.assertIn('inline void sendEmptyMessage(IPC::Connection& connection, uint64_t destinationID)\n{\n    connection.send(EmptyMessage(), destinationID);\n}\n', header)
         self.assertIn('#if HAVE(FEATURE)\ninline void sendConditionalMessage(IPC::Connection& connection, uint64_t destinationID, bool flag)\n', header)
-        self.assertNotIn('sendReplyMessage', header)
+        self.assertIn('inline void sendReplyMessage(IPC::Connection& connection, uint64_t destinationID, uint32_t value, ReplyMessage::Reply&& completionHandler)\n{\n    connection.sendWithAsyncReply(ReplyMessage(value), WTF::move(completionHandler), destinationID);\n}\n', header)
         self.assertNotIn('sendMovedMessage', header)
         self.assertNotIn('inline void send', messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    EmptyMessage()\n}\n'))))
 
         header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders=FEATURE]\nmessages -> TestReceiver {\n    EmptyMessage()\n}\n')))
         self.assertIn('#if ENABLE(FEATURE)\ninline void sendEmptyMessage(IPC::Connection& connection, uint64_t destinationID)\n{\n    connection.send(EmptyMessage(), destinationID);\n}\n\n#endif\n', header)
+
+        header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders, CxxSendersOnAnySender]\nmessages -> TestReceiver {\n    EmptyMessage()\n    ReplyMessage() -> (bool reply)\n    SyncMessage() -> (bool reply) Synchronous\n}\n')))
+        self.assertIn('template<typename Sender>\ninline void sendEmptyMessage(Sender sender, uint64_t destinationID)\n{\n    sender->send(EmptyMessage(), destinationID);\n}\n', header)
+        self.assertIn('template<typename Sender>\ninline void sendReplyMessage(Sender sender, uint64_t destinationID, ReplyMessage::Reply&& completionHandler)\n{\n    sender->sendWithAsyncReply(ReplyMessage(), WTF::move(completionHandler), destinationID);\n}\n', header)
+        self.assertNotIn('sendSyncMessage', header)
+        with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'CxxSendersOnAnySender' without 'CxxSenders'"):
+            parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSendersOnAnySender]\nmessages -> TestReceiver {\n    EmptyMessage()\n}\n'))
 
         with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'CxxSenders', which is for receivers whose messages are sent on an IPC::Connection"):
             parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders]\nmessages -> TestReceiver Stream {\n    EmptyMessage()\n}\n'))

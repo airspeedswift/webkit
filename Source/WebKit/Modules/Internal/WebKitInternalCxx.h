@@ -461,3 +461,8 @@
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR)
 #include "WasmDebuggerDebuggable.h"
 #endif
+
+// The UI process's Swift sends to the web content process with these messages' C++ senders (CxxSenders).
+#include "EventDispatcherMessages.h"
+#include "WebFrameMessages.h"
+#include "WebPageMessages.h"

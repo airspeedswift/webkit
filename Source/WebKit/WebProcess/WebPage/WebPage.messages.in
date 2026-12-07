@@ -23,7 +23,9 @@
 // Currently DispatchedFrom both the Networking and UI process
 [
     ExceptionForDispatchedFrom,
-    DispatchedTo=WebContent
+    DispatchedTo=WebContent,
+    CxxSenders,
+    CxxSendersOnAnySender
 ]
 messages -> WebPage WantsAsyncDispatchMessage {
     SetInitialFocus(bool forward, bool isKeyboardEventValid, RefPtr<WebKit::WebKeyboardEvent> event) -> ()
