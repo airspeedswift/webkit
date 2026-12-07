@@ -174,6 +174,9 @@ struct BytecodeRewriter: ~Copyable {
     private var insertions = UniqueArray<Insertion>()
     // Every inserted fragment's bytes, in the order they were emitted.
     private var fragmentBytes = UniqueArray<UInt8>()
+    // Entry i is the sum of the signed lengths of the first i sorted insertions, filled by the sort: a difference is
+    // two reads rather than a walk.
+    private var prefixLength = UniqueArray<Int32>()
     private var sorted = false
 
     init() {}
@@ -245,15 +248,19 @@ struct BytecodeRewriter: ~Copyable {
             }
             insertions[target] = insertion
         }
+        var sum: Int32 = 0
+        prefixLength = UniqueArray<Int32>(capacity: insertions.count + 1)
+        prefixLength.append(sum)
+        for position in insertions.indices {
+            sum += insertions[position].signedLength
+            prefixLength.append(sum)
+        }
         sorted = true
     }
 
     private func difference(_ range: Range<Int>) -> Int32 {
-        var difference: Int32 = 0
-        for position in range {
-            difference += insertions[position].signedLength
-        }
-        return difference
+        precondition(sorted && prefixLength.count == insertions.count + 1)
+        return prefixLength[range.upperBound] - prefixLength[range.lowerBound]
     }
 
     // std::lower_bound over the sorted insertions: the first whose point is not before `point`.
@@ -353,6 +360,8 @@ struct BytecodeRewriter: ~Copyable {
         }
         JSC.bytecodeGeneratorRewriteStream(&context, edits.span, fragmentBytes.span)
         insertions.removeAll()
+        prefixLength.removeAll()
         fragmentBytes.removeAll()
+        sorted = false
     }
 }
