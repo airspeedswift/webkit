@@ -284,13 +284,15 @@ struct ASTArena: ~Copyable {
         statementLists.removeAll()
     }
 
-    /// The most expressions the first one reserves room for: 32,768 of 56 bytes, 1.75 MiB.
+    /// The most expressions the first one reserves room for: 262,144 of 56 bytes, 14 MiB of address space, whose pages
+    /// are touched only as nodes are written.
     ///
-    /// It caps only sources of more
-    /// than 96 KiB characters, which no function body of the code-load benchmarks reaches (the largest is 17 KB, 2,027
-    /// expressions), and holds the largest program they parse (24,106 expressions in 2.1 MB of minified source)
-    /// without growing, where the uncapped estimate reserved 706,464.
-    static let maximumInitialExpressionCapacity = 32 * 1024
+    /// It caps only sources of more than 786,432 characters, so the 1 MiB top-level sources of the parse benchmarks,
+    /// which make at most about 140,000 expressions, never grow, as a reservation capped below their count would
+    /// (copying the nodes at each doubling, every parse, since an arena that large is not kept). It holds the largest
+    /// program the code-load benchmarks parse (24,106 expressions in 2.1 MB of minified source) without growing, where
+    /// the uncapped estimate reserved 706,464.
+    static let maximumInitialExpressionCapacity = 256 * 1024
 
     /// The bytes the arena's buffers hold room for: a sum of allocated sizes, which cannot overflow.
     var reservedBytes: Int {
