@@ -323,8 +323,9 @@ extension ParsedRootSwift {
         let fits = arena.reservedBytes <= maximumSpareArenaBytes
         var spare = Self.spare(scratch)
         var spareParser = Self.spare(parserBuffers)
+        // Taken once on each path: into the table in its section, into the cell in the cell's, or freed at the end.
         var pending = Optional(arena)
-        let (keptByTable, keepingCell) = liveRoots.withLock { table -> (Bool, ParsedRootCell?) in
+        let keeper = liveRoots.withLock { table -> FailedParseArenaKeeper in
             if table.spareScratch == nil {
                 swap(&table.spareScratch, &spare)
             }
@@ -334,27 +335,39 @@ extension ParsedRootSwift {
             if fits && table.failedParseArena == nil {
                 table.failedParseArena = pending.take()
                 table.freeSlot(slot, keepingArena: false)
-                return (true, nil)
+                return .keptByTable
             }
             guard fits && table.claimArenaKeeping() else {
-                return (false, nil)
+                return .free
             }
-            return (false, table.slots[Int(slot)].cell)
+            return .keepIn(table.slots[Int(slot)].cell)
         }
-        guard !keptByTable else {
+        switch keeper {
+        case .keptByTable:
             return
-        }
-        if let keepingCell {
-            keepingCell.state.withLock { state in
+        case .keepIn(let cell):
+            cell.state.withLock { state in
                 precondition(state.scope == nil && state.arena == nil, "a reserved slot's cell is empty")
                 state.arena = pending.take()
             }
+            liveRoots.withLock { table in
+                table.freeSlot(slot, keepingArena: true)
+            }
+        case .free:
+            liveRoots.withLock { table in
+                table.freeSlot(slot, keepingArena: false)
+            }
+            // Freed here, after the locks are given up, when nothing keeps it.
+            _ = consume pending
         }
-        liveRoots.withLock { table in
-            table.freeSlot(slot, keepingArena: keepingCell != nil)
-        }
-        // Freed here, after the locks are given up, when nothing keeps it.
-        pending = nil
+    }
+
+    /// Where the table's section of `recycle` puts a failed parse's arena: in the table, which took it in that
+    /// section; in the slot's cell, which takes it in its own section; or nowhere, so that it is freed.
+    private enum FailedParseArenaKeeper {
+        case keptByTable
+        case keepIn(ParsedRootCell)
+        case free
     }
 
     /// A parser's buffers emptied for the table, or nil (freed here) when they are larger than the table keeps.
@@ -454,8 +467,9 @@ extension ASTBuilder {
     /// with an empty local copies each value three times.
     init(reservingFor sourceLength: Int, parser parserBuffers: inout ParserBuffers) {
         var keptScratch: Scratch? = nil
-        var keptArena: ASTArena? = nil
-        slot = liveRoots.withLock { table in
+        var reservedIndex: UInt32 = 0
+        // Returned out of the table's section, so that it is moved into the builder once.
+        let keptArena = liveRoots.withLock { table -> ASTArena? in
             keptScratch = table.spareScratch.take()
             switch table.spareParserBuffers.take() {
             case .some(let kept):
@@ -464,14 +478,14 @@ extension ASTBuilder {
                 break
             }
             let reserved = table.reserveSlot()
-            if reserved.cellKeepsArena {
-                keptArena = table.slots[Int(reserved.index)].cell.state.withLock { $0.takeKeptArena() }
-            } else {
-                keptArena = table.failedParseArena.take()
+            reservedIndex = reserved.index
+            guard reserved.cellKeepsArena else {
+                return table.failedParseArena.take()
             }
-            return reserved.index
+            return table.slots[Int(reserved.index)].cell.state.withLock { $0.takeKeptArena() }
         }
-        switch keptArena.take() {
+        slot = reservedIndex
+        switch consume keptArena {
         case .some(let kept):
             arena = kept
         case .none:
