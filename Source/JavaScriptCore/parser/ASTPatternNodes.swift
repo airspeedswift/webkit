@@ -191,7 +191,8 @@ extension ASTArena {
             preconditionFailure("not an array pattern")
         }
         let element = statementLists.arrayPatternElements.append(
-            ArrayPatternElement(bindingType: bindingType, pattern: pattern, defaultValue: defaultValue)
+            ArrayPatternElement(bindingType: bindingType, pattern: pattern, defaultValue: defaultValue),
+            sourceLength: sourceLength
         )
         if let last = current.last {
             statementLists.arrayPatternElements.modify(last) { $0.next = element }
@@ -225,7 +226,8 @@ extension ASTArena {
                 pattern: pattern,
                 defaultValue: defaultValue,
                 bindingType: bindingType
-            )
+            ),
+            sourceLength: sourceLength
         )
         if let last = current.last {
             statementLists.objectPatternElements.modify(last) { $0.next = element }

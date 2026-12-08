@@ -261,31 +261,25 @@ struct ExportNamedDeclaration {
 /// emptying check no uniqueness.
 struct StatementListBuffers: ~Copyable {
     // The node lists reserve as `ASTArena.removeAll(sourceLength:)` says.
-    var caseClauses = ASTNodeBuffer<CaseClauseID, CaseClauseNode>(reservation: .capped(charactersPerNode: 256))
+    var caseClauses = ASTNodeBuffer<CaseClauseID, CaseClauseNode, ASTNodeReservation.CaseClauses>()
     var functionStacks = UniqueArray<FunctionMetadataHandle>()
-    // Most sources make a parameter per few hundred characters, so a parse past the capped first reservation doubles
-    // from there: one jump to the whole estimate reserved about four times what it held.
-    var parameters = ASTNodeBuffer<ParameterID, ParameterNode>(
-        reservation: .capped(charactersPerNode: 64, growsToEstimate: false)
-    )
+    var parameters = ASTNodeBuffer<ParameterID, ParameterNode, ASTNodeReservation.Parameters>()
     var parameterTable = UniqueArray<(PatternID, ExprID?)>()
-    var arrayPatternElements = ASTNodeBuffer<ArrayPatternElementID, ArrayPatternElement>(
-        reservation: .capped(charactersPerNode: 256)
-    )
-    var objectPatternElements = ASTNodeBuffer<ObjectPatternElementID, ObjectPatternElement>(
-        reservation: .capped(charactersPerNode: 256)
-    )
+    var arrayPatternElements =
+        ASTNodeBuffer<ArrayPatternElementID, ArrayPatternElement, ASTNodeReservation.PatternElements>()
+    var objectPatternElements =
+        ASTNodeBuffer<ObjectPatternElementID, ObjectPatternElement, ASTNodeReservation.PatternElements>()
 
     init() {}
 
-    /// Empties the lists for a parse of `sourceLength` characters, keeping their room.
-    mutating func removeAll(sourceLength: Int) {
-        caseClauses.removeAll(sourceLength: sourceLength)
+    /// Empties the lists for another parse, keeping their room.
+    mutating func removeAll() {
+        caseClauses.removeAll()
         functionStacks.removeAll()
-        parameters.removeAll(sourceLength: sourceLength)
+        parameters.removeAll()
         parameterTable.removeAll()
-        arrayPatternElements.removeAll(sourceLength: sourceLength)
-        objectPatternElements.removeAll(sourceLength: sourceLength)
+        arrayPatternElements.removeAll()
+        objectPatternElements.removeAll()
     }
 
     // A sum of allocated sizes, which cannot overflow.
@@ -293,6 +287,23 @@ struct StatementListBuffers: ~Copyable {
         caseClauses.reservedBytes &+ functionStacks.capacity &* MemoryLayout<FunctionMetadataHandle>.stride
             &+ parameters.reservedBytes &+ parameterTable.capacity &* MemoryLayout<(PatternID, ExprID?)>.stride
             &+ arrayPatternElements.reservedBytes &+ objectPatternElements.reservedBytes
+    }
+}
+
+extension ASTNodeReservation {
+    enum CaseClauses: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .capped(charactersPerNode: 256) }
+    }
+
+    /// Most sources make a parameter per few hundred characters, so a parse past the capped first reservation doubles
+    /// from there: one jump to the whole estimate reserved about four times what it held.
+    enum Parameters: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .capped(charactersPerNode: 64, growsToEstimate: false) }
+    }
+
+    /// The array and the object pattern entries'.
+    enum PatternElements: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .capped(charactersPerNode: 256) }
     }
 }
 
@@ -453,7 +464,7 @@ extension ASTArena {
     // MARK: Case clauses
 
     mutating func makeCaseClause(expr: ExprID?, statements: SourceElementsID?) -> CaseClauseID {
-        statementLists.caseClauses.append(CaseClauseNode(expr: expr, statements: statements))
+        statementLists.caseClauses.append(CaseClauseNode(expr: expr, statements: statements), sourceLength: sourceLength)
     }
 
     mutating func setStartOffset(_ offset: Int32, of clause: CaseClauseID) {

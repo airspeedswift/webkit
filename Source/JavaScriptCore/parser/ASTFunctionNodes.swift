@@ -186,7 +186,10 @@ extension ASTArena {
         let isSimpleParameter = !hasDefaultParameterValue && self[pattern].isBindingNode
         parameters.isSimpleParameterList = parameters.isSimpleParameterList && isSimpleParameter
 
-        let parameter = statementLists.parameters.append(ParameterNode(pattern: pattern, defaultValue: defaultValue))
+        let parameter = statementLists.parameters.append(
+            ParameterNode(pattern: pattern, defaultValue: defaultValue),
+            sourceLength: sourceLength
+        )
         if let last = parameters.last {
             statementLists.parameters.modify(last) { $0.next = parameter }
         } else {

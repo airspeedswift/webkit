@@ -165,17 +165,14 @@ enum AssignmentContext: UInt8 {
 /// move of its bytes, and freeing the buffer visits no node: a node kind that held an array or a class would make every
 /// read of every family a call to the type's copy and destroy witnesses. The buffer has one owner (`UniqueArray`), so
 /// an append is a capacity test and a store, with no shared-storage check and no object header to allocate.
-struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
+///
+/// How much room the family reserves is a constant of its `Rule`, and the source length it is worked out from is the
+/// arena's, passed to `append`, so the buffer is its nodes' storage and count alone, and an arena moved by value moves
+/// nothing else.
+struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable, Rule: ASTNodeReservationRule>: ~Copyable {
     private var nodes = UniqueArray<Node>()
-    /// How many nodes of the family a source of `sourceLength` characters reserves room for.
-    private let reservation: ASTNodeReservation
-    /// The length of the source the buffer's nodes are made for: the reservations are worked out from it only when the
-    /// buffer grows, so emptying the buffer for a parse that makes few nodes costs a store.
-    private var sourceLength = 0
 
-    init(reservation: ASTNodeReservation) {
-        self.reservation = reservation
-    }
+    init() {}
 
     var count: Int { nodes.count }
 
@@ -184,9 +181,8 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
     var reservedBytes: Int { nodes.capacity &* MemoryLayout<Node>.stride }
 
     /// Empties the buffer for another parse, keeping its room: the nodes hold no reference, so nothing is visited.
-    mutating func removeAll(sourceLength: Int) {
+    mutating func removeAll() {
         nodes.removeAll()
-        self.sourceLength = sourceLength
     }
 
     /// Inlined into the creator that makes the node, so the node is written into its slot rather than built on the
@@ -194,12 +190,14 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
     ///
     /// The node is stored through the buffer's output span, which traps rather than grows when full, because
     /// `UniqueArray.append` inlines its own reallocation (an allocation, a move and a free): that path never runs
-    /// after `grow()`, yet it made every creator save and restore all the callee-saved registers.
+    /// after `grow(sourceLength:)`, yet it made every creator save and restore all the callee-saved registers.
+    ///
+    /// `sourceLength` is the arena's (`ASTArena.sourceLength`), read only when the buffer is full.
     @inline(always)
-    mutating func append(_ node: Node) -> ID {
+    mutating func append(_ node: Node, sourceLength: Int) -> ID {
         let id = ID.atIndex(UInt32(nodes.count))
         if nodes.freeCapacity == 0 {
-            grow()
+            grow(sourceLength: sourceLength)
         }
         nodes.edit { $0.append(node) }
         return id
@@ -211,7 +209,8 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
     ///
     /// A family whose estimate is zero starts with room for one node, as `UniqueArray.append` would give it.
     @inline(never)
-    private mutating func grow() {
+    private mutating func grow(sourceLength: Int) {
+        let reservation = Rule.reservation
         let initialCapacity = reservation.initialCapacity(sourceLength: sourceLength)
         let target =
             nodes.capacity < initialCapacity ? initialCapacity : reservation.estimatedCapacity(sourceLength: sourceLength)
@@ -268,6 +267,51 @@ struct ASTNodeReservation {
         )
     }
 
+    /// The expressions': one per three characters, at least 16, and a first reservation capped at
+    /// `ASTArena.maximumInitialExpressionCapacity`, past which a parse grows once to the whole estimate.
+    enum Expressions: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation {
+            ASTNodeReservation(
+                charactersPerNode: 3,
+                minimum: 16,
+                maximumInitialCapacity: ASTArena.maximumInitialExpressionCapacity,
+                growsToEstimate: true
+            )
+        }
+    }
+
+    enum Statements: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .uncapped(charactersPerNode: 24, minimum: 8) }
+    }
+
+    enum Patterns: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .uncapped(charactersPerNode: 64, minimum: 4) }
+    }
+
+    enum SourceElements: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .uncapped(charactersPerNode: 40, minimum: 4) }
+    }
+
+    enum ClassElements: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .uncapped(charactersPerNode: 128, minimum: 4) }
+    }
+
+    enum ModuleItems: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .uncapped(charactersPerNode: 128, minimum: 4) }
+    }
+
+    enum Elements: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .uncapped(charactersPerNode: 64, minimum: 4) }
+    }
+
+    enum ExpressionLists: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .uncapped(charactersPerNode: 32, minimum: 4) }
+    }
+
+    enum ClassExpressions: ASTNodeReservationRule {
+        static var reservation: ASTNodeReservation { .capped(charactersPerNode: 2048) }
+    }
+
     func estimate(sourceLength: Int) -> Int { max(sourceLength / charactersPerNode, minimum) }
 
     func initialCapacity(sourceLength: Int) -> Int {
@@ -279,22 +323,34 @@ struct ASTNodeReservation {
     }
 }
 
+/// A family's reservation, a constant of a caseless type (`ASTNodeReservation.Statements`, ...) that its buffer is
+/// generic over, so no buffer stores it.
+protocol ASTNodeReservationRule {
+    static var reservation: ASTNodeReservation { get }
+}
+
 /// Every node of one parse.
 ///
 /// The parse makes it, the bytecode generator reads it, and it is freed when the parsed root
 /// is released.
 struct ASTArena: ~Copyable {
-    private(set) var expressions: ASTNodeBuffer<ExprID, ExpressionNode>
-    private(set) var statements: ASTNodeBuffer<StmtID, StatementNode>
-    private(set) var patterns: ASTNodeBuffer<PatternID, DestructuringPatternNode>
-    private(set) var sourceElements: ASTNodeBuffer<SourceElementsID, SourceElements>
-    private(set) var classElements: ASTNodeBuffer<ClassElementID, PropertyNode>
-    private(set) var moduleItems: ASTNodeBuffer<ModuleItemID, ModuleItemNode>
-    private(set) var elements: ASTNodeBuffer<ElementID, ElementNode>
-    private(set) var expressionLists: ASTNodeBuffer<ExpressionListID, ExpressionListNode>
-    private(set) var classExpressions: ASTNodeBuffer<ClassExprID, ClassExprNode>
+    private(set) var expressions = ASTNodeBuffer<ExprID, ExpressionNode, ASTNodeReservation.Expressions>()
+    private(set) var statements = ASTNodeBuffer<StmtID, StatementNode, ASTNodeReservation.Statements>()
+    private(set) var patterns = ASTNodeBuffer<PatternID, DestructuringPatternNode, ASTNodeReservation.Patterns>()
+    private(set) var sourceElements =
+        ASTNodeBuffer<SourceElementsID, SourceElements, ASTNodeReservation.SourceElements>()
+    private(set) var classElements = ASTNodeBuffer<ClassElementID, PropertyNode, ASTNodeReservation.ClassElements>()
+    private(set) var moduleItems = ASTNodeBuffer<ModuleItemID, ModuleItemNode, ASTNodeReservation.ModuleItems>()
+    private(set) var elements = ASTNodeBuffer<ElementID, ElementNode, ASTNodeReservation.Elements>()
+    private(set) var expressionLists =
+        ASTNodeBuffer<ExpressionListID, ExpressionListNode, ASTNodeReservation.ExpressionLists>()
+    private(set) var classExpressions =
+        ASTNodeBuffer<ClassExprID, ClassExprNode, ASTNodeReservation.ClassExpressions>()
     /// The lists statement nodes hold that are not nodes themselves: case clauses, parameters, specifier lists.
     var statementLists = StatementListBuffers()
+    /// The length of the source the nodes are made for, from which a buffer works out its family's reservation when it
+    /// grows: one store per parse, for every family.
+    private(set) var sourceLength: Int
 
     /// An arena for a parse of `sourceLength` characters, each family reserving room for the nodes such a source
     /// usually makes (one expression per three characters, one statement per 24, ...) when its first node is made,
@@ -303,23 +359,7 @@ struct ASTArena: ~Copyable {
     ///
     /// The room is address space: a large allocation's pages are touched only as nodes are written into them.
     init(sourceLength: Int = 0) {
-        expressions = ASTNodeBuffer(
-            reservation: ASTNodeReservation(
-                charactersPerNode: 3,
-                minimum: 16,
-                maximumInitialCapacity: Self.maximumInitialExpressionCapacity,
-                growsToEstimate: true
-            )
-        )
-        statements = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 24, minimum: 8))
-        patterns = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 64, minimum: 4))
-        sourceElements = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 40, minimum: 4))
-        classElements = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 128, minimum: 4))
-        moduleItems = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 128, minimum: 4))
-        elements = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 64, minimum: 4))
-        expressionLists = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 32, minimum: 4))
-        classExpressions = ASTNodeBuffer(reservation: .capped(charactersPerNode: 2048))
-        removeAll(sourceLength: sourceLength)
+        self.sourceLength = sourceLength
     }
 
     /// Empties a released parse's arena for a parse of `sourceLength` characters, keeping the room its buffers hold
@@ -334,19 +374,20 @@ struct ASTArena: ~Copyable {
     /// for `maximumEstimatedSourceLength` characters, past which they too grow once to the whole estimate, except the
     /// parameters, which double from there.
     ///
-    /// Each family's reservation (`ASTNodeReservation`, set when the arena is made) is worked out when its buffer
-    /// grows, so emptying the arena stores the length and works out none of them.
+    /// Each family's reservation (`ASTNodeReservationRule`, a constant of its buffer's type) is worked out when its
+    /// buffer grows, so emptying the arena empties the buffers, stores the length once, and works out none of them.
     mutating func removeAll(sourceLength: Int) {
-        expressions.removeAll(sourceLength: sourceLength)
-        statements.removeAll(sourceLength: sourceLength)
-        patterns.removeAll(sourceLength: sourceLength)
-        sourceElements.removeAll(sourceLength: sourceLength)
-        classElements.removeAll(sourceLength: sourceLength)
-        moduleItems.removeAll(sourceLength: sourceLength)
-        elements.removeAll(sourceLength: sourceLength)
-        expressionLists.removeAll(sourceLength: sourceLength)
-        classExpressions.removeAll(sourceLength: sourceLength)
-        statementLists.removeAll(sourceLength: sourceLength)
+        expressions.removeAll()
+        statements.removeAll()
+        patterns.removeAll()
+        sourceElements.removeAll()
+        classElements.removeAll()
+        moduleItems.removeAll()
+        elements.removeAll()
+        expressionLists.removeAll()
+        classExpressions.removeAll()
+        statementLists.removeAll()
+        self.sourceLength = sourceLength
     }
 
     /// The source length whose estimates the capped first reservations of the lists hold.
@@ -375,7 +416,7 @@ struct ASTArena: ~Copyable {
     // MARK: Expressions
 
     @inline(always)
-    mutating func make(_ node: ExpressionNode) -> ExprID { expressions.append(node) }
+    mutating func make(_ node: ExpressionNode) -> ExprID { expressions.append(node, sourceLength: sourceLength) }
     subscript(id: ExprID) -> ExpressionNode {
         @inline(always)
         get { expressions[id] }
@@ -388,7 +429,7 @@ struct ASTArena: ~Copyable {
     // MARK: Statements
 
     @inline(always)
-    mutating func make(_ node: StatementNode) -> StmtID { statements.append(node) }
+    mutating func make(_ node: StatementNode) -> StmtID { statements.append(node, sourceLength: sourceLength) }
     subscript(id: StmtID) -> StatementNode {
         @inline(always)
         get { statements[id] }
@@ -401,7 +442,7 @@ struct ASTArena: ~Copyable {
     // MARK: Patterns
 
     @inline(always)
-    mutating func make(_ node: DestructuringPatternNode) -> PatternID { patterns.append(node) }
+    mutating func make(_ node: DestructuringPatternNode) -> PatternID { patterns.append(node, sourceLength: sourceLength) }
     subscript(id: PatternID) -> DestructuringPatternNode {
         @inline(always)
         get { patterns[id] }
@@ -417,7 +458,9 @@ struct ASTArena: ~Copyable {
     // MARK: Source elements
 
     @inline(always)
-    mutating func make(_ node: SourceElements) -> SourceElementsID { sourceElements.append(node) }
+    mutating func make(_ node: SourceElements) -> SourceElementsID {
+        sourceElements.append(node, sourceLength: sourceLength)
+    }
     subscript(id: SourceElementsID) -> SourceElements {
         @inline(always)
         get { sourceElements[id] }
@@ -433,7 +476,7 @@ struct ASTArena: ~Copyable {
     // MARK: Properties and class elements
 
     @inline(always)
-    mutating func make(_ node: PropertyNode) -> ClassElementID { classElements.append(node) }
+    mutating func make(_ node: PropertyNode) -> ClassElementID { classElements.append(node, sourceLength: sourceLength) }
     subscript(id: ClassElementID) -> PropertyNode {
         @inline(always)
         get { classElements[id] }
@@ -446,7 +489,7 @@ struct ASTArena: ~Copyable {
     // MARK: Module items
 
     @inline(always)
-    mutating func make(_ node: ModuleItemNode) -> ModuleItemID { moduleItems.append(node) }
+    mutating func make(_ node: ModuleItemNode) -> ModuleItemID { moduleItems.append(node, sourceLength: sourceLength) }
     subscript(id: ModuleItemID) -> ModuleItemNode {
         @inline(always)
         get { moduleItems[id] }
@@ -459,7 +502,7 @@ struct ASTArena: ~Copyable {
     // MARK: Array elements
 
     @inline(always)
-    mutating func make(_ node: ElementNode) -> ElementID { elements.append(node) }
+    mutating func make(_ node: ElementNode) -> ElementID { elements.append(node, sourceLength: sourceLength) }
     subscript(id: ElementID) -> ElementNode {
         @inline(always)
         get { elements[id] }
@@ -472,7 +515,9 @@ struct ASTArena: ~Copyable {
     // MARK: Template lists
 
     @inline(always)
-    mutating func make(_ node: ExpressionListNode) -> ExpressionListID { expressionLists.append(node) }
+    mutating func make(_ node: ExpressionListNode) -> ExpressionListID {
+        expressionLists.append(node, sourceLength: sourceLength)
+    }
     subscript(id: ExpressionListID) -> ExpressionListNode {
         @inline(always)
         get { expressionLists[id] }
@@ -488,7 +533,7 @@ struct ASTArena: ~Copyable {
     // MARK: Class expressions
 
     @inline(always)
-    mutating func make(_ node: ClassExprNode) -> ClassExprID { classExpressions.append(node) }
+    mutating func make(_ node: ClassExprNode) -> ClassExprID { classExpressions.append(node, sourceLength: sourceLength) }
     subscript(id: ClassExprID) -> ClassExprNode {
         @inline(always)
         get { classExpressions[id] }
