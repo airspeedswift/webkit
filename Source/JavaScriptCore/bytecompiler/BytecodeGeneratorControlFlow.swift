@@ -1692,7 +1692,7 @@ extension BytecodeGenerator {
         let iterator = emitGetById(
             newTemporary(in: &context),
             base: argument,
-            property: context.commonIdentifier(.IteratorSymbol),
+            property: .iteratorSymbol,
             in: &context
         )
         scratch.value.registers.retainUse(iterator)
@@ -1772,7 +1772,7 @@ extension BytecodeGenerator {
         let returnMethod = emitGetById(
             newTemporary(in: &context),
             base: iterator,
-            property: context.commonIdentifier(.ReturnKeyword),
+            property: .returnKeyword,
             in: &context
         )
         scratch.value.registers.retainUse(returnMethod)
@@ -1871,7 +1871,7 @@ extension BytecodeGenerator {
         let symbolAsyncIterator = emitGetById(
             newTemporary(in: &context),
             base: subject,
-            property: context.commonIdentifier(.AsyncIteratorSymbol),
+            property: .asyncIteratorSymbol,
             in: &context
         )
         scratch.value.registers.retainUse(symbolAsyncIterator)
@@ -2124,11 +2124,11 @@ extension BytecodeGenerator {
                     emitLabel(typeIsObject, in: &context)
 
                     emitJumpIfTrue(
-                        emitGetById(newTemporary(in: &context), base: value, property: context.commonIdentifier(.Done), in: &context),
+                        emitGetById(newTemporary(in: &context), base: value, property: .done, in: &context),
                         loopDone,
                         in: &context
                     )
-                    _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+                    _ = emitGetById(value, base: value, property: .value, in: &context)
                     emitJump(loopStart, in: &context)
                 }
 
@@ -2159,7 +2159,7 @@ extension BytecodeGenerator {
             let iteratorSymbol = emitGetById(
                 newTemporary(in: &context),
                 base: iterable,
-                property: context.commonIdentifier(.IteratorSymbol),
+                property: .iteratorSymbol,
                 in: &context
             )
             scratch.value.registers.retainUse(iteratorSymbol)
@@ -2278,7 +2278,7 @@ extension BytecodeGenerator {
                 nextMethod = emitGetById(
                     newTemporary(in: &context),
                     base: iterator,
-                    property: context.commonIdentifier(.Next),
+                    property: .next,
                     in: &context
                 )
                 scratch.value.registers.retainUse(nextMethod)
@@ -2327,7 +2327,7 @@ extension BytecodeGenerator {
                         let throwMethod = emitGetById(
                             newTemporary(in: &context),
                             base: iterator,
-                            property: context.commonIdentifier(.ThrowKeyword),
+                            property: .throwKeyword,
                             in: &context
                         )
                         scratch.value.registers.retainUse(throwMethod)
@@ -2373,7 +2373,7 @@ extension BytecodeGenerator {
                         let returnMethod = emitGetById(
                             newTemporary(in: &context),
                             base: iterator,
-                            property: context.commonIdentifier(.ReturnKeyword),
+                            property: .returnKeyword,
                             in: &context
                         )
                         scratch.value.registers.retainUse(returnMethod)
@@ -2427,16 +2427,16 @@ extension BytecodeGenerator {
                         let returnFromGenerator = newLabel()
                         defer { sink.labels.releaseUse(returnFromGenerator) }
                         emitJumpIfTrue(
-                            emitGetById(newTemporary(in: &context), base: value, property: context.commonIdentifier(.Done), in: &context),
+                            emitGetById(newTemporary(in: &context), base: value, property: .done, in: &context),
                             returnFromGenerator,
                             in: &context
                         )
 
-                        _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+                        _ = emitGetById(value, base: value, property: .value, in: &context)
                         emitJump(loopStart, in: &context)
 
                         emitLabel(returnFromGenerator, in: &context)
-                        _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+                        _ = emitGetById(value, base: value, property: .value, in: &context)
 
                         emitLabel(returnSequence, in: &context)
                         let hasFinally = emitReturnViaFinallyIfNeeded(value, in: &context)
@@ -2476,18 +2476,18 @@ extension BytecodeGenerator {
                 emitLabel(iteratorValueIsObject, in: &context)
 
                 emitJumpIfTrue(
-                    emitGetById(newTemporary(in: &context), base: value, property: context.commonIdentifier(.Done), in: &context),
+                    emitGetById(newTemporary(in: &context), base: value, property: .done, in: &context),
                     loopDone,
                     in: &context
                 )
-                _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+                _ = emitGetById(value, base: value, property: .value, in: &context)
 
                 emitJump(loopStart, in: &context)
             }
             emitLabel(loopDone, in: &context)
         }
 
-        _ = emitGetById(value, base: value, property: context.commonIdentifier(.Value), in: &context)
+        _ = emitGetById(value, base: value, property: .value, in: &context)
         return value
     }
 }

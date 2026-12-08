@@ -86,11 +86,13 @@ struct IdentifierKey: Hashable, GeneratorMapKey {
     func hash(into hasher: inout Swift.Hasher) { hasher.combine(key.address) }
 }
 
-// The names whose keys the generator compares against on hot paths (a dot access tests for `length`, every variable
-// lookup for `thisPrivateName`); the context makes their keys once, when its state is made.
+// The names whose keys the generator compares against or reads by on hot paths (a dot access tests for `length`, every
+// variable lookup for `thisPrivateName`, an iteration reads `next`, `done` and `value`); the context makes their keys
+// once, when its state is made.
 enum WellKnownKey {
     case arguments, length, name, underscoreProto, object, objectPrivateName, array, arrayPrivateName, assertPrivateName
     case thisPrivateName, privateClassBrandPrivateName, privateBrandPrivateName
+    case iteratorSymbol, asyncIteratorSymbol, returnKeyword, throwKeyword, next, done, value
 
     var keyName: JSC.JSGenKeyName {
         switch self {
@@ -106,6 +108,13 @@ enum WellKnownKey {
         case .thisPrivateName: .ThisPrivateName
         case .privateClassBrandPrivateName: .PrivateClassBrandPrivateName
         case .privateBrandPrivateName: .PrivateBrandPrivateName
+        case .iteratorSymbol: .IteratorSymbol
+        case .asyncIteratorSymbol: .AsyncIteratorSymbol
+        case .returnKeyword: .ReturnKeyword
+        case .throwKeyword: .ThrowKeyword
+        case .next: .Next
+        case .done: .Done
+        case .value: .Value
         }
     }
 }

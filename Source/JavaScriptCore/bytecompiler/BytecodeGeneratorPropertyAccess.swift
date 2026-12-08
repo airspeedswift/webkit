@@ -115,6 +115,32 @@ extension BytecodeGenerator {
         return dst
     }
 
+    // The same, for one of the VM's names: its key is read from the context's table, so the name is neither copied out
+    // nor kept alive again (C++ passes propertyNames()'s by reference). The constant and its index are the Identifier
+    // overload's: keys compare by the string's address. None of these names is an index.
+    mutating func emitGetById(
+        _ dst: RegisterID,
+        base: RegisterID,
+        property: WellKnownKey,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        if property == .length {
+            return emitGetLength(dst, base: base, in: &context)
+        }
+        let killed = kill(dst, in: &context)
+        let propertyIndex = addConstant(key: key(property, in: &context), in: &context)
+        let valueProfile = nextValueProfileIndex(in: &context)
+        OpGetById.emit(
+            into: &sink,
+            context: &context,
+            dst: killed.virtualRegister,
+            base: base.virtualRegister,
+            property: propertyIndex,
+            valueProfile: valueProfile
+        )
+        return dst
+    }
+
     mutating func emitGetById(
         _ dst: RegisterID,
         base: RegisterID,

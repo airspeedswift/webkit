@@ -150,8 +150,7 @@ enum class JSGenConstantString : uint8_t { NotString, Empty, U, Undefined, Boole
 enum class JSGenCommonIdentifier : uint8_t {
     Length, InstanceFieldInitializerPrivateName, PrivateBrandPrivateName, PrivateClassBrandPrivateName,
     Object, ObjectPrivateName, Array, ArrayPrivateName, ThisPrivateName, NewTargetLocalPrivateName, DerivedConstructorPrivateName,
-    Name, Arguments,
-    EmptyIdentifier, IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword, ThrowKeyword, Next, Done, Value,
+    Name, Arguments, EmptyIdentifier,
     Eval, HomeObjectPrivateName, GetPrivateName, SetPrivateName, CallPublicName, AssertPrivateName,
     UnderscoreProto, HasOwnProperty, Construct, ApplyPublicName, Prototype, Constructor,
 };
@@ -170,10 +169,11 @@ struct JSGenIdentifierKey {
 // VM's key names (JSGenKeyName), or the context's list of the strings it keeps alive for keys of other Identifiers.
 enum class JSGenIdentifierKeySource : uint8_t { Null, Parse, KeyName, KeptAlive };
 
-// The VM's names whose keys the generator compares against on hot paths, made once per context state.
+// The VM's names whose keys the generator compares against or reads by on hot paths, made once per context state.
 enum class JSGenKeyName : uint8_t {
     Arguments, Length, Name, UnderscoreProto, Object, ObjectPrivateName, Array, ArrayPrivateName, AssertPrivateName,
     ThisPrivateName, PrivateClassBrandPrivateName, PrivateBrandPrivateName,
+    IteratorSymbol, AsyncIteratorSymbol, ReturnKeyword, ThrowKeyword, Next, Done, Value,
 };
 
 // The names the scope code compares against or declares (propertyNames() and its builtinNames()).

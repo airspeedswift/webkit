@@ -115,11 +115,11 @@ BytecodeGeneratorContextState::BytecodeGeneratorContextState(VM& vm)
     auto& names = *vm.propertyNames;
     auto& builtinNames = names.builtinNames();
     // In JSGenKeyName's order. Some of the builtin names are returned as copies; their strings are the VM's.
-    for (auto* impl : { names.arguments.impl(), names.length.impl(), names.name.impl(), names.underscoreProto.impl(), names.Object.impl(), builtinNames.ObjectPrivateName().impl(), names.Array.impl(), builtinNames.ArrayPrivateName().impl(), builtinNames.assertPrivateName().impl(), builtinNames.thisPrivateName().impl(), builtinNames.privateClassBrandPrivateName().impl(), builtinNames.privateBrandPrivateName().impl() }) {
+    for (auto* impl : { names.arguments.impl(), names.length.impl(), names.name.impl(), names.underscoreProto.impl(), names.Object.impl(), builtinNames.ObjectPrivateName().impl(), names.Array.impl(), builtinNames.ArrayPrivateName().impl(), builtinNames.assertPrivateName().impl(), builtinNames.thisPrivateName().impl(), builtinNames.privateClassBrandPrivateName().impl(), builtinNames.privateBrandPrivateName().impl(), names.iteratorSymbol.impl(), names.asyncIteratorSymbol.impl(), names.returnKeyword.impl(), names.throwKeyword.impl(), names.next.impl(), names.done.impl(), names.value.impl() }) {
         m_keyNameKeys.append(makeIdentifierKey(impl, JSGenIdentifierKeySource::KeyName, m_keyNames.size()));
         m_keyNames.append(*impl);
     }
-    RELEASE_ASSERT(m_keyNames.size() == static_cast<unsigned>(JSGenKeyName::PrivateBrandPrivateName) + 1);
+    RELEASE_ASSERT(m_keyNames.size() == static_cast<unsigned>(JSGenKeyName::Value) + 1);
 }
 
 void BytecodeGeneratorContextState::begin(ParsedRootStorage& root, const SourceCode& source, UnlinkedCodeBlock* codeBlock, const RefPtr<TDZEnvironmentLink>& parentScopeTDZVariables, const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames, const PrivateNameEnvironment* privateNameEnvironment)
@@ -440,20 +440,6 @@ Identifier BytecodeGeneratorContext::commonIdentifier(JSGenCommonIdentifier iden
         return names.arguments;
     case JSGenCommonIdentifier::EmptyIdentifier:
         return names.emptyIdentifier;
-    case JSGenCommonIdentifier::IteratorSymbol:
-        return names.iteratorSymbol;
-    case JSGenCommonIdentifier::AsyncIteratorSymbol:
-        return names.asyncIteratorSymbol;
-    case JSGenCommonIdentifier::ReturnKeyword:
-        return names.returnKeyword;
-    case JSGenCommonIdentifier::ThrowKeyword:
-        return names.throwKeyword;
-    case JSGenCommonIdentifier::Next:
-        return names.next;
-    case JSGenCommonIdentifier::Done:
-        return names.done;
-    case JSGenCommonIdentifier::Value:
-        return names.value;
     case JSGenCommonIdentifier::Eval:
         return names.eval;
     case JSGenCommonIdentifier::HomeObjectPrivateName:

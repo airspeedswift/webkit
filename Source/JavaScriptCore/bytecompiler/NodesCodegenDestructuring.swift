@@ -248,7 +248,7 @@ extension BytecodeGenerator {
             let iteratorSymbol = emitGetById(
                 newTemporary(in: &context),
                 base: iterable,
-                property: context.commonIdentifier(.IteratorSymbol),
+                property: .iteratorSymbol,
                 in: &context
             )
             scratch.value.registers.retainUse(iteratorSymbol)
