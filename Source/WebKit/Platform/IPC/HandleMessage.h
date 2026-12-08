@@ -679,9 +679,11 @@ ALWAYS_INLINE bool invokeSwiftDispatch(F function, Arguments&&... arguments)
     SUPPRESS_UNCOUNTED_ARG return std::invoke(function, passSwiftDispatchArgument<movesDecoder>(std::forward<Arguments>(arguments))...);
 }
 
+// Swift decodes the arguments, so the log of a Swift-handled message has its name and receiver, and not its arguments.
 template<typename MessageType, typename T, typename F>
 void handleSwiftMessage(Connection& connection, Decoder& decoder, T* object, F function)
 {
+    logMessage(connection, MessageType::name(), object, std::tuple<>());
     NonEscapableBorrowLender<SwiftDecoder> swiftDecoderLender { decoder };
     SUPPRESS_UNCOUNTED_ARG if (!invokeSwiftDispatch(function, object, &connection, swiftDecoderLender.view()))
         markSwiftArgumentsInvalid(decoder);
@@ -702,6 +704,7 @@ bool dispatchSwiftStreamMessage(StreamServerConnection& connection, T* object, F
 template<typename MessageType, typename T, typename F>
 void handleSwiftMessage(StreamServerConnection& connection, Decoder& decoder, T* object, F function)
 {
+    logMessage(connection, MessageType::name(), object, std::tuple<>());
     NonEscapableBorrowLender<SwiftDecoder> swiftDecoderLender { decoder };
     if (!dispatchSwiftStreamMessage(connection, object, function, swiftDecoderLender.view()))
         markSwiftArgumentsInvalid(decoder);
@@ -710,6 +713,7 @@ void handleSwiftMessage(StreamServerConnection& connection, Decoder& decoder, T*
 template<typename MessageType, typename T, typename F>
 void handleSwiftMessageAsync(Connection& connection, Decoder& decoder, T* object, F function)
 {
+    logMessage(connection, MessageType::name(), object, std::tuple<>());
     Ref replyEncoder = SwiftReplyEncoder::createForAsyncReply(connection, MessageType::asyncMessageReplyName(), decoder.asyncReplyID().toUInt64(), encodeDefaultSwiftReply<MessageType>);
     NonEscapableBorrowLender<SwiftDecoder> swiftDecoderLender { decoder };
     SUPPRESS_UNCOUNTED_ARG if (!invokeSwiftDispatch(function, object, &connection, swiftDecoderLender.view(), replyEncoder.ptr())) {
@@ -724,6 +728,7 @@ void handleSwiftMessageAsync(Connection& connection, Decoder& decoder, T* object
 template<typename MessageType, typename T, typename F>
 void handleSwiftMessageAsync(StreamServerConnection& connection, Decoder& decoder, T* object, F function)
 {
+    logMessage(connection, MessageType::name(), object, std::tuple<>());
     Ref replyEncoder = SwiftReplyEncoder::createForAsyncReply(connection.connection(), MessageType::asyncMessageReplyName(), decoder.asyncReplyID().toUInt64(), encodeDefaultSwiftReply<MessageType>);
     NonEscapableBorrowLender<SwiftDecoder> swiftDecoderLender { decoder };
     if (!dispatchSwiftStreamMessage(connection, object, function, swiftDecoderLender.view(), replyEncoder.ptr())) {
@@ -737,6 +742,7 @@ void handleSwiftMessageAsync(StreamServerConnection& connection, Decoder& decode
 template<typename MessageType, typename T, typename F>
 void handleSwiftMessageSynchronous(StreamServerConnection& connection, Decoder& decoder, T* object, F function)
 {
+    logMessage(connection, MessageType::name(), object, std::tuple<>());
     Ref replyEncoder = SwiftReplyEncoder::createForStreamSyncReply(connection, decoder.syncRequestID(), MessageType::isReplyStreamEncodable, encodeDefaultSwiftReply<MessageType>);
     NonEscapableBorrowLender<SwiftDecoder> swiftDecoderLender { decoder };
     if (!dispatchSwiftStreamMessage(connection, object, function, swiftDecoderLender.view(), replyEncoder.ptr())) {
@@ -753,6 +759,7 @@ template<typename MessageType, typename T, typename F>
 void handleSwiftMessageSynchronousWithReplyValue(StreamServerConnection& connection, Decoder& decoder, T* object, F function)
 {
     static_assert(!MessageType::isReplyStreamEncodable);
+    logMessage(connection, MessageType::name(), object, std::tuple<>());
     Ref replyEncoder = SwiftReplyEncoder::createForStreamSyncReply(connection, decoder.syncRequestID(), MessageType::isReplyStreamEncodable, encodeDefaultSwiftReply<MessageType>);
     NonEscapableBorrowLender<SwiftDecoder> swiftDecoderLender { decoder };
     if (!dispatchSwiftStreamMessage(connection, object, function, swiftDecoderLender.view(), replyEncoder.ptr())) {
@@ -764,6 +771,7 @@ void handleSwiftMessageSynchronousWithReplyValue(StreamServerConnection& connect
 template<typename MessageType, typename T, typename F>
 void handleSwiftMessageSynchronous(Connection& connection, Decoder& decoder, UniqueRef<Encoder>& replyEncoder, T* object, F function)
 {
+    logMessage(connection, MessageType::name(), object, std::tuple<>());
     Ref swiftReplyEncoder = SwiftReplyEncoder::create(connection, WTF::move(replyEncoder), encodeDefaultSwiftReply<MessageType>);
     NonEscapableBorrowLender<SwiftDecoder> swiftDecoderLender { decoder };
     SUPPRESS_UNCOUNTED_ARG if (!invokeSwiftDispatch(function, object, &connection, swiftDecoderLender.view(), swiftReplyEncoder.ptr())) {
