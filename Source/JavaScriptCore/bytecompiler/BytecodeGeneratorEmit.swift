@@ -937,8 +937,15 @@ extension BytecodeGenerator {
         OpJnundefinedOrNull.emit(into: &sink, context: &context, value: value.virtualRegister, targetLabel: boundTarget)
 
         if let propertyName, !propertyName.isNull() {
-            if let errorMessage = Optional(fromCxx: context.destructuringErrorMessage(propertyName)) {
-                emitThrowTypeError(message: errorMessage, in: &context)
+            // The message is a function of the name, so its constant is too: C++ builds and atomizes it again for
+            // each pattern and finds the constant the first one added (m_stringMap, then m_jsValueMap).
+            let name = key(of: propertyName, in: &context)
+            if let message = scratch.value.destructuringErrorMessages[name] {
+                OpThrowStaticError.emit(into: &sink, context: &context, message: message.virtualRegister, errorType: .TypeError)
+            } else if let errorMessage = Optional(fromCxx: context.destructuringErrorMessage(propertyName)) {
+                let message = loadConstant(errorMessage, in: &context)
+                scratch.value.destructuringErrorMessages.set(message, for: name)
+                OpThrowStaticError.emit(into: &sink, context: &context, message: message.virtualRegister, errorType: .TypeError)
             } else {
                 emitThrowTypeError(.destructureNullOrUndefined, in: &context)
             }

@@ -776,6 +776,8 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var jsValueMap = GeneratorMap<BytecodeGenerator.ConstantKey, UInt32>()
     // A string's constant register, not its value: the scratch outlives the generate call, and the value does not.
     var stringMap = GeneratorMap<IdentifierKey, RegisterID>()
+    // A destructuring pattern's "Cannot destructure property" message constant, by the pattern's first property name.
+    var destructuringErrorMessages = GeneratorMap<IdentifierKey, RegisterID>()
     var controlFlowScopeStack = UniqueArray<ControlFlowScope>()
     var optionalChainTargetStack = UniqueArray<Label>()
     var tryRanges = UniqueArray<TryRange>()
@@ -883,6 +885,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
         identifierMap.removeAll()
         jsValueMap.removeAll()
         stringMap.removeAll()
+        destructuringErrorMessages.removeAll()
         bigIntMap.removeAll()
         linkTimeConstantRegisters.removeAll()
         parentTDZAnswers.removeAll()
@@ -939,6 +942,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
     var retainedBytes: Int {
         labels.retainedBytes &+ registers.retainedBytes &+ labelScopes.retainedBytes &+ staticPropertyAnalyzer.retainedBytes
             &+ functions.retainedBytes &+ identifierMap.retainedBytes &+ jsValueMap.retainedBytes &+ stringMap.retainedBytes
+            &+ destructuringErrorMessages.retainedBytes
             &+ parentTDZAnswers.retainedBytes
             &+ spareTDZMapsRetainedBytes &+ spareSwitchClausesRetainedBytes
             &+ registerLists.retainedBytes &+ spreadBitLists.retainedBytes &+ expressionLists.retainedBytes
