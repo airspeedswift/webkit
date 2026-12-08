@@ -167,12 +167,14 @@ enum AssignmentContext: UInt8 {
 /// an append is a capacity test and a store, with no shared-storage check and no object header to allocate.
 struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
     private var nodes = UniqueArray<Node>()
-    /// What the first node reserves, so a family the parse makes many of does not grow by doubling from one node; a
-    /// family the parse never makes allocates nothing.
-    private var initialCapacity: Int
+    /// How many nodes of the family a source of `sourceLength` characters reserves room for.
+    private let reservation: ASTNodeReservation
+    /// The length of the source the buffer's nodes are made for: the reservations are worked out from it only when the
+    /// buffer grows, so emptying the buffer for a parse that makes few nodes costs a store.
+    private var sourceLength = 0
 
-    init(initialCapacity: Int = 0) {
-        self.initialCapacity = initialCapacity
+    init(reservation: ASTNodeReservation) {
+        self.reservation = reservation
     }
 
     var count: Int { nodes.count }
@@ -182,9 +184,9 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
     var reservedBytes: Int { nodes.capacity &* MemoryLayout<Node>.stride }
 
     /// Empties the buffer for another parse, keeping its room: the nodes hold no reference, so nothing is visited.
-    mutating func removeAll(initialCapacity: Int = 0) {
+    mutating func removeAll(sourceLength: Int) {
         nodes.removeAll()
-        self.initialCapacity = initialCapacity
+        self.sourceLength = sourceLength
     }
 
     /// Inlined into the creator that makes the node, so the node is written into its slot rather than built on the
@@ -203,13 +205,17 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
         return id
     }
 
-    /// A buffer the estimate did not hold doubles, so a large parse copies its nodes a few times, not once per half
-    /// again.
+    /// The first node reserves the family's first reservation for the source; a buffer that fills it grows to the whole
+    /// estimate where its family says so and that is more than twice its room, and otherwise doubles, so a large parse
+    /// copies its nodes a few times, not once per half again.
     ///
-    /// A family with no estimate starts with room for one node, as `UniqueArray.append` would give it.
+    /// A family whose estimate is zero starts with room for one node, as `UniqueArray.append` would give it.
     @inline(never)
     private mutating func grow() {
-        nodes.reserveCapacity(max(initialCapacity, 2 * nodes.capacity, 1))
+        let initialCapacity = reservation.initialCapacity(sourceLength: sourceLength)
+        let target =
+            nodes.capacity < initialCapacity ? initialCapacity : reservation.estimatedCapacity(sourceLength: sourceLength)
+        nodes.reserveCapacity(max(target, 2 * nodes.capacity, 1))
     }
 
     subscript(id: ID) -> Node {
@@ -224,6 +230,54 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable>: ~Copyable {
 }
 
 extension ASTNodeBuffer: Sendable where Node: Sendable {}
+
+/// How many nodes of one family a parse of a source reserves room for: one per `charactersPerNode` characters, at least
+/// `minimum`.
+struct ASTNodeReservation {
+    var charactersPerNode: Int
+    var minimum: Int
+    /// The most the first node reserves room for, so a family the parse makes many of does not grow by doubling from
+    /// one node, and a family the parse never makes allocates nothing.
+    var maximumInitialCapacity: Int
+    /// Whether a buffer that fills its first reservation grows to the whole estimate when that is more than twice its
+    /// room, rather than doubling.
+    ///
+    /// A parse whose first reservation was capped below its estimate then copies its nodes once more, not once per
+    /// doubling.
+    var growsToEstimate: Bool
+
+    /// A family of nodes that most sources make few of: none for a source too short to hold one by its estimate, and a
+    /// first reservation that stops at the estimate for `ASTArena.maximumEstimatedSourceLength` characters, past which
+    /// it grows once to the whole estimate.
+    static func capped(charactersPerNode: Int) -> ASTNodeReservation {
+        ASTNodeReservation(
+            charactersPerNode: charactersPerNode,
+            minimum: 0,
+            maximumInitialCapacity: ASTArena.maximumEstimatedSourceLength / charactersPerNode,
+            growsToEstimate: true
+        )
+    }
+
+    /// A family that every source makes: at least `minimum` nodes, with no cap.
+    static func uncapped(charactersPerNode: Int, minimum: Int) -> ASTNodeReservation {
+        ASTNodeReservation(
+            charactersPerNode: charactersPerNode,
+            minimum: minimum,
+            maximumInitialCapacity: .max,
+            growsToEstimate: false
+        )
+    }
+
+    func estimate(sourceLength: Int) -> Int { max(sourceLength / charactersPerNode, minimum) }
+
+    func initialCapacity(sourceLength: Int) -> Int {
+        min(estimate(sourceLength: sourceLength), maximumInitialCapacity)
+    }
+
+    func estimatedCapacity(sourceLength: Int) -> Int {
+        growsToEstimate ? estimate(sourceLength: sourceLength) : 0
+    }
+}
 
 /// Every node of one parse.
 ///
@@ -249,40 +303,56 @@ struct ASTArena: ~Copyable {
     ///
     /// The room is address space: a large allocation's pages are touched only as nodes are written into them.
     init(sourceLength: Int = 0) {
-        expressions = ASTNodeBuffer()
-        statements = ASTNodeBuffer()
-        patterns = ASTNodeBuffer()
-        sourceElements = ASTNodeBuffer()
-        classElements = ASTNodeBuffer()
-        moduleItems = ASTNodeBuffer()
-        elements = ASTNodeBuffer()
-        expressionLists = ASTNodeBuffer()
-        classExpressions = ASTNodeBuffer()
+        expressions = ASTNodeBuffer(
+            reservation: ASTNodeReservation(
+                charactersPerNode: 3,
+                minimum: 16,
+                maximumInitialCapacity: Self.maximumInitialExpressionCapacity,
+                growsToEstimate: true
+            )
+        )
+        statements = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 24, minimum: 8))
+        patterns = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 64, minimum: 4))
+        sourceElements = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 40, minimum: 4))
+        classElements = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 128, minimum: 4))
+        moduleItems = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 128, minimum: 4))
+        elements = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 64, minimum: 4))
+        expressionLists = ASTNodeBuffer(reservation: .uncapped(charactersPerNode: 32, minimum: 4))
+        classExpressions = ASTNodeBuffer(reservation: .capped(charactersPerNode: 2048))
         removeAll(sourceLength: sourceLength)
     }
 
     /// Empties a released parse's arena for a parse of `sourceLength` characters, keeping the room its buffers hold
     /// (`ParsedRootSwift.reserveArena`): a family whose room the estimate exceeds grows to the estimate at its next node.
     ///
-    /// The expressions' estimate stops at `maximumInitialExpressionCapacity`, above which it only overstates: a program
-    /// of a few megabytes makes far fewer expressions than one per three characters, and its parse doubles from there.
+    /// The expressions' first reservation stops at `maximumInitialExpressionCapacity`, above which the estimate only
+    /// overstates: a program of a few megabytes makes far fewer expressions than one per three characters. A parse that
+    /// fills the capped reservation grows once to the whole estimate.
+    ///
+    /// The lists that most sources make few of (class expressions, case clauses, parameters, pattern entries) reserve
+    /// nothing for a source too short to hold one by their estimate, and their first reservation stops at the estimate
+    /// for `maximumEstimatedSourceLength` characters, past which they too grow once to the whole estimate.
+    ///
+    /// Each family's reservation (`ASTNodeReservation`, set when the arena is made) is worked out when its buffer
+    /// grows, so emptying the arena stores the length and works out none of them.
     mutating func removeAll(sourceLength: Int) {
-        func capacity(charactersPerNode: Int, minimum: Int) -> Int {
-            max(sourceLength / charactersPerNode, minimum)
-        }
-        expressions.removeAll(
-            initialCapacity: min(capacity(charactersPerNode: 3, minimum: 16), Self.maximumInitialExpressionCapacity)
-        )
-        statements.removeAll(initialCapacity: capacity(charactersPerNode: 24, minimum: 8))
-        patterns.removeAll(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
-        sourceElements.removeAll(initialCapacity: capacity(charactersPerNode: 40, minimum: 4))
-        classElements.removeAll(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
-        moduleItems.removeAll(initialCapacity: capacity(charactersPerNode: 128, minimum: 4))
-        elements.removeAll(initialCapacity: capacity(charactersPerNode: 64, minimum: 4))
-        expressionLists.removeAll(initialCapacity: capacity(charactersPerNode: 32, minimum: 4))
-        classExpressions.removeAll()
-        statementLists.removeAll()
+        expressions.removeAll(sourceLength: sourceLength)
+        statements.removeAll(sourceLength: sourceLength)
+        patterns.removeAll(sourceLength: sourceLength)
+        sourceElements.removeAll(sourceLength: sourceLength)
+        classElements.removeAll(sourceLength: sourceLength)
+        moduleItems.removeAll(sourceLength: sourceLength)
+        elements.removeAll(sourceLength: sourceLength)
+        expressionLists.removeAll(sourceLength: sourceLength)
+        classExpressions.removeAll(sourceLength: sourceLength)
+        statementLists.removeAll(sourceLength: sourceLength)
     }
+
+    /// The source length whose estimates the capped first reservations of the lists hold.
+    ///
+    /// It is 3 x 32,768, the expression cap it was once derived from, and is not tied to
+    /// `maximumInitialExpressionCapacity`: that cap's 786,432 characters would let the lists reserve eight times more.
+    static let maximumEstimatedSourceLength = 98_304
 
     /// The most expressions the first one reserves room for: 262,144 of 56 bytes, 14 MiB of address space, whose pages
     /// are touched only as nodes are written.

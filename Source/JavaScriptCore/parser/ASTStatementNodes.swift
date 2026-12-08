@@ -260,22 +260,28 @@ struct ExportNamedDeclaration {
 /// The plain lists have one owner, so appending and
 /// emptying check no uniqueness.
 struct StatementListBuffers: ~Copyable {
-    var caseClauses = ASTNodeBuffer<CaseClauseID, CaseClauseNode>()
+    // The node lists reserve as `ASTArena.removeAll(sourceLength:)` says.
+    var caseClauses = ASTNodeBuffer<CaseClauseID, CaseClauseNode>(reservation: .capped(charactersPerNode: 256))
     var functionStacks = UniqueArray<FunctionMetadataHandle>()
-    var parameters = ASTNodeBuffer<ParameterID, ParameterNode>()
+    var parameters = ASTNodeBuffer<ParameterID, ParameterNode>(reservation: .capped(charactersPerNode: 64))
     var parameterTable = UniqueArray<(PatternID, ExprID?)>()
-    var arrayPatternElements = ASTNodeBuffer<ArrayPatternElementID, ArrayPatternElement>()
-    var objectPatternElements = ASTNodeBuffer<ObjectPatternElementID, ObjectPatternElement>()
+    var arrayPatternElements = ASTNodeBuffer<ArrayPatternElementID, ArrayPatternElement>(
+        reservation: .capped(charactersPerNode: 256)
+    )
+    var objectPatternElements = ASTNodeBuffer<ObjectPatternElementID, ObjectPatternElement>(
+        reservation: .capped(charactersPerNode: 256)
+    )
 
     init() {}
 
-    mutating func removeAll() {
-        caseClauses.removeAll()
+    /// Empties the lists for a parse of `sourceLength` characters, keeping their room.
+    mutating func removeAll(sourceLength: Int) {
+        caseClauses.removeAll(sourceLength: sourceLength)
         functionStacks.removeAll()
-        parameters.removeAll()
+        parameters.removeAll(sourceLength: sourceLength)
         parameterTable.removeAll()
-        arrayPatternElements.removeAll()
-        objectPatternElements.removeAll()
+        arrayPatternElements.removeAll(sourceLength: sourceLength)
+        objectPatternElements.removeAll(sourceLength: sourceLength)
     }
 
     // A sum of allocated sizes, which cannot overflow.
