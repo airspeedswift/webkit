@@ -1502,7 +1502,7 @@ extension BytecodeGenerator {
         let finalDest = finalDestination(dst, in: &context)
         scratch.value.registers.retainUse(finalDest)
         defer { scratch.value.registers.releaseUse(finalDest) }
-        if shouldGetArgumentsDotLengthFast(node, in: &context) {
+        if shouldGetArgumentsDotLengthFast(base: dot.base, property: dot.identifier, in: &context) {
             return emitArgumentCount(finalDest, in: &context)
         }
 
@@ -2381,7 +2381,7 @@ extension BytecodeGenerator {
         scratch.value.registers.retainUse(returnValue)
         defer { scratch.value.registers.releaseUse(returnValue) }
         var callArguments = CallArguments(&self, call.args, in: &context)
-        let shouldGetArgumentsDotLengthFast = shouldGetArgumentsDotLengthFast(node, in: &context)
+        let shouldGetArgumentsDotLengthFast = shouldGetArgumentsDotLengthFast(base: call.base, property: call.identifier, in: &context)
         if baseIsSuper {
             move(callArguments.thisRegister, ensureThis(in: &context), in: &context)
         } else if shouldGetArgumentsDotLengthFast {

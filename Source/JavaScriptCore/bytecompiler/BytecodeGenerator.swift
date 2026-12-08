@@ -1829,20 +1829,23 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         return result
     }
 
-    mutating func shouldGetArgumentsDotLengthFast(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
-        // The generator's stored state comes first and the node's shape (an arena read) last, so a dot access in a
-        // program body, or in a function that needs its arguments object, reads no node and asks for no key.
+    // `arguments.length`, from the base and property of the dot access the caller has already read. The generator's
+    // stored state comes first, then the property's name (one compare, which fails for almost every access, as the
+    // C++ `m_ident == length` does), and the base's node last. Asking for a key numbers nothing, so the order is free.
+    mutating func shouldGetArgumentsDotLengthFast(
+        base: ExprID,
+        property: JSC.JSParseIdentifier,
+        in context: inout GeneratorContext
+    ) -> Bool {
         guard isFunctionNode,
             !needsArguments,
             !hasShadowsArgumentsCodeFeature,
             !JSC.isArrowFunctionParseMode(parseMode),
             !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode),
-            let names = arena.value.argumentsLengthAccessNames(node)
+            key(of: property, in: &context) == key(.length, in: &context),
+            case .resolve(let resolve) = arena.value[base].kind
         else { return false }
-        // A key is numbered at its first ask, so the order is fixed: the two names, then the base, then the property.
-        let argumentsKey = key(.arguments, in: &context)
-        let lengthKey = key(.length, in: &context)
-        return key(of: names.base, in: &context) == argumentsKey && key(of: names.property, in: &context) == lengthKey
+        return key(of: resolve.identifier, in: &context) == key(.arguments, in: &context)
     }
 
     // MARK: Equality, unary and binary ops
