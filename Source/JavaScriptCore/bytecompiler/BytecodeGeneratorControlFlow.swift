@@ -1805,6 +1805,9 @@ extension BytecodeGenerator {
         emitLabel(done, in: &context)
     }
 
+    // One shared copy out of line, as in C++: inlined, the close and its generic close (about 1 K instructions) were
+    // duplicated into every array pattern and for-of site.
+    @inline(never)
     mutating func emitIteratorClose(
         _ iterator: RegisterID,
         nextOrIndex: RegisterID,
