@@ -482,7 +482,15 @@ extension BytecodeGenerator {
         }
         emitRequireObjectCoercibleForDestructuring(rhs, propertyName: firstPropertyName, in: &context)
 
-        var preservedTDZStack = PreservedTDZStack()
+        // Both lists come from the scratch's pools and go back when the pattern is bound, after the restore below.
+        var preservedTDZStack = PreservedTDZStack(
+            links: scratch.value.tdzLinkLists.take(),
+            levels: scratch.value.tdzLevelLists.take()
+        )
+        defer {
+            scratch.value.tdzLinkLists.give(&preservedTDZStack.links)
+            scratch.value.tdzLevelLists.give(&preservedTDZStack.levels)
+        }
         preserveTDZStack(&preservedTDZStack)
 
         do {

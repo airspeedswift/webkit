@@ -811,13 +811,16 @@ struct GeneratorScratch: ~Copyable, Sendable {
     // The lists a construct's emission holds while it runs (counted in retainedBytes): a call's or a spread array's
     // argument registers and a string concatenation's temporaries, a spread's element bits, a concatenation's
     // operands, a switch's jump table; a function's or a pattern's bound names and an object rest's excluded names,
-    // and the names paired with their registers while a function's parameters or a loop's scope move.
+    // the names paired with their registers while a function's parameters or a loop's scope move, and the TDZ links and
+    // levels an object pattern preserves while it binds (PreservedTDZStack).
     var registerLists = GeneratorListPool<RegisterID>()
     var identifierLists = GeneratorListPool<JSC.Identifier>()
     var identifierRegisterLists = GeneratorListPool<(identifier: JSC.Identifier, register: RegisterID)>()
     var spreadBitLists = GeneratorListPool<Bool>()
     var expressionLists = GeneratorListPool<ExprID>()
     var jumpTableLists = GeneratorListPool<Int32>()
+    var tdzLinkLists = GeneratorListPool<JSC.JSGenTDZLink>()
+    var tdzLevelLists = GeneratorListPool<BytecodeGenerator.TDZNecessityLevel>()
 
     // The stacks and lists above that a generator added to, so that emptying the scratch reads only those (most
     // functions use few): every place that adds to one inserts its table first. A table outside the set is empty.
@@ -940,6 +943,7 @@ struct GeneratorScratch: ~Copyable, Sendable {
             &+ spareTDZMapsRetainedBytes &+ spareSwitchClausesRetainedBytes
             &+ registerLists.retainedBytes &+ spreadBitLists.retainedBytes &+ expressionLists.retainedBytes
             &+ jumpTableLists.retainedBytes &+ identifierLists.retainedBytes &+ identifierRegisterLists.retainedBytes
+            &+ tdzLinkLists.retainedBytes &+ tdzLevelLists.retainedBytes
     }
 
     private var spareSwitchClausesRetainedBytes: Int {
@@ -1076,10 +1080,11 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
 
     // What a walk between preserveTDZStack and restoreTDZStack may change, which pushes and pops as many entries as it
     // pushes: each entry's link and its map's levels, in stack order.
-    // Noncopyable: its lists have one owner.
+    // Noncopyable: its lists have one owner. They are lent by the scratch's pools (GeneratorScratch.tdzLinkLists,
+    // tdzLevelLists) and given back by the pattern that preserved them.
     struct PreservedTDZStack: ~Copyable {
-        var links = UniqueArray<JSC.JSGenTDZLink>()
-        var levels = UniqueArray<TDZNecessityLevel>()
+        var links: UniqueArray<JSC.JSGenTDZLink>
+        var levels: UniqueArray<TDZNecessityLevel>
     }
 
     struct LexicalScopeStackEntry {
