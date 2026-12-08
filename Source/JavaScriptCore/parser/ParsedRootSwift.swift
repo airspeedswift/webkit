@@ -77,8 +77,8 @@ enum ParsedRootSwift {
 /// slot takes that arena and gives it back to the same cell with its root (`install`): a run of small parses
 /// allocates no cell and no arena buffer, and moves an arena only into its builder and back.
 ///
-/// A slot's cell lives as long as the table: the parse that reserves a slot keeps its cell in its builder until the
-/// root is in it, so that the root goes in without looking the cell up again.
+/// A slot's cell lives as long as the table. The parse that reserves a slot keeps only its index: the cell is read in
+/// the table under the table's lock where it is needed, so no builder holds a reference to a cell.
 final class ParsedRootCell: Sendable {
     fileprivate let state = Mutex(ParsedRootCellState())
 
@@ -108,17 +108,12 @@ private struct ParsedRootCellState: ~Copyable, Sendable {
         return result
     }
 
-    /// The arena a free cell keeps, or a new one, for the parse that reserved its slot.
+    /// The arena a free cell keeps, if any, for the parse that reserved its slot.
     ///
     /// This is the first of the two moves of a parse's arena; `install` makes the second, back into the cell.
-    mutating func takeArena() -> ASTArena {
+    mutating func takeKeptArena() -> ASTArena? {
         precondition(scope == nil, "a free slot's cell holds no root")
-        switch arena.take() {
-        case .some(let kept):
-            return kept
-        case .none:
-            return ASTArena()
-        }
+        return arena.take()
     }
 
     /// Empties the cell of its root, keeping the arena emptied in place when `keepingArena` and it is no larger than
@@ -174,25 +169,31 @@ private struct ParsedRootSlots: ~Copyable {
     var spareScratch: ASTBuilder.Scratch? = nil
     /// A finished parse's parser stacks and lexer buffers, emptied, for the next parse.
     var spareParserBuffers: ParserBuffers? = nil
+    /// A failed parse's arena, emptied, for the next parse whose slot's cell keeps none: a run of failing parses
+    /// (a failing eval, a syntax check) gives its arena back and takes it again without taking a cell's lock.
+    var failedParseArena: ASTArena? = nil
 
     /// Slot 0, which names no root.
     init() {
         slots.append(ParsedRootSlot(cell: ParsedRootCell(), generation: 0))
     }
 
-    /// A slot for a parse: a free one, or a new one with a new cell (the one place a cell is allocated).
-    mutating func reserveSlot() -> (index: UInt32, cell: ParsedRootCell) {
+    /// A slot for a parse, a free one or a new one with a new cell (the one place a cell is allocated), and whether its
+    /// cell keeps an arena.
+    ///
+    /// A cell whose slot keeps none holds none.
+    mutating func reserveSlot() -> (index: UInt32, cellKeepsArena: Bool) {
         guard !freeIndices.isEmpty else {
-            let cell = ParsedRootCell()
-            slots.append(ParsedRootSlot(cell: cell, generation: 1))
-            return (UInt32(slots.count - 1), cell)
+            slots.append(ParsedRootSlot(cell: ParsedRootCell(), generation: 1))
+            return (UInt32(slots.count - 1), false)
         }
         let index = freeIndices.removeLast()
-        if slots[Int(index)].keepsArena {
-            slots[Int(index)].keepsArena = false
-            freeCellsKeepingArenas -= 1
+        guard slots[Int(index)].keepsArena else {
+            return (index, false)
         }
-        return (index, slots[Int(index)].cell)
+        slots[Int(index)].keepsArena = false
+        freeCellsKeepingArenas -= 1
+        return (index, true)
     }
 
     /// Whether the cell of a slot being freed is to keep its arena, counted at once, under the lock that decides it,
@@ -219,36 +220,35 @@ extension ParsedRootSwift {
     /// A parse adds its root, into the cell of the slot `ASTBuilder(reservingFor:parser:)` reserved for it: the handle
     /// goes to the C++ ParsedRoot, whose destructor makes the one release.
     ///
-    /// The builder's scratch goes to the table's spares under the table's lock; the root goes into its cell after the
-    /// lock is given up: no reader holds the handle before this returns it.
+    /// One section of the table's lock, with the cell's lock taken inside it (the order `releaseSpareArenas` states):
+    /// the builder's scratch goes to the table's spares and the root into its slot's cell, which is read in the table
+    /// rather than held by the builder. No reader holds the handle before this returns it.
     fileprivate static func install(
         _ arena: consuming ASTArena,
         _ scope: ScopeNode,
         slot: UInt32,
-        cell: ParsedRootCell,
         sparing scratch: consuming ASTBuilder.Scratch,
         _ parserBuffers: consuming ParserBuffers
     ) -> JSC.ParsedRootHandle {
         var spare = Self.spare(scratch)
         var spareParser = Self.spare(parserBuffers)
+        var pending = Optional(arena)
         // Moved in with one take each: a swap with the table's empty spare copies each value three times.
-        let handle = liveRoots.withLock { table in
+        return liveRoots.withLock { table in
             if table.spareScratch == nil {
                 table.spareScratch = spare.take()
             }
             if table.spareParserBuffers == nil {
                 table.spareParserBuffers = spareParser.take()
             }
-            assert(table.slots[Int(slot)].cell === cell)
+            table.slots[Int(slot)].cell.state
+                .withLock { state in
+                    precondition(state.scope == nil && state.arena == nil, "a reserved slot's cell is empty")
+                    state.arena = pending.take()
+                    state.scope = scope
+                }
             return JSC.ParsedRootHandle(index: slot, generation: table.slots[Int(slot)].generation)
         }
-        var pending = Optional(arena)
-        cell.state.withLock { state in
-            precondition(state.scope == nil && state.arena == nil, "a reserved slot's cell is empty")
-            state.arena = pending.take()
-            state.scope = scope
-        }
-        return handle
     }
 
     /// The cell of the root a handle names; the root stays live until the handle is released.
@@ -310,35 +310,53 @@ extension ParsedRootSwift {
     // parses to reserve their slots.
 
     /// How many free cells keep an arena, and the largest arena or builder scratch kept: what stays allocated between
-    /// parses is at most three times this size, and `jscReleaseSpareParseArenas` frees it.
+    /// parses is at most this many arenas and the table's failed-parse arena, scratch and parser buffers, each at most
+    /// this size, and `jscReleaseSpareParseArenas` frees it.
     static let maximumSpareArenaCount = 2
     static let maximumSpareArenaBytes = 1 << 20
 
-    /// A failed parse's end: its arena goes back to the cell of the slot it reserved, emptied (or is freed, as
-    /// `release` does), and the slot to the free list; its builder scratch and parser buffers go to the table's spares.
+    /// A failed parse's end: its arena goes to the table's failed-parse arena, emptied, when that is empty, or else
+    /// back to the cell of the slot it reserved, emptied (or is freed, as `release` does); the slot goes to the free
+    /// list, and its builder scratch and parser buffers to the table's spares.
+    ///
+    /// When the table keeps the arena, the whole end is one section of the table's lock, and no cell's lock is taken.
+    /// Otherwise the slot's cell is read in that section and, when it keeps the arena, locked after the table's lock
+    /// is given up; the slot is freed in a second section. An arena nothing keeps is freed after the locks are given
+    /// up.
     static func recycle(
         _ arena: consuming ASTArena,
         _ scratch: consuming ASTBuilder.Scratch,
         _ parserBuffers: consuming ParserBuffers,
-        slot: UInt32,
-        cell: ParsedRootCell
+        slot: UInt32
     ) {
         let fits = arena.reservedBytes <= maximumSpareArenaBytes
         var spare = Self.spare(scratch)
         var spareParser = Self.spare(parserBuffers)
-        let keepingArena = liveRoots.withLock { table in
+        var pending = Optional(arena)
+        let (keptByTable, keepingCell) = liveRoots.withLock { table -> (Bool, ParsedRootCell?) in
             if table.spareScratch == nil {
                 swap(&table.spareScratch, &spare)
             }
             if table.spareParserBuffers == nil {
                 swap(&table.spareParserBuffers, &spareParser)
             }
-            assert(table.slots[Int(slot)].cell === cell)
-            return fits && table.claimArenaKeeping()
+            if fits && table.failedParseArena == nil {
+                table.failedParseArena = pending.take()
+                // swift-format-ignore: NeverForceUnwrap
+                table.failedParseArena!.removeAll(sourceLength: 0)
+                table.freeSlot(slot, keepingArena: false)
+                return (true, nil)
+            }
+            guard fits && table.claimArenaKeeping() else {
+                return (false, nil)
+            }
+            return (false, table.slots[Int(slot)].cell)
         }
-        if keepingArena {
-            var pending = Optional(arena)
-            cell.state.withLock { state in
+        guard !keptByTable else {
+            return
+        }
+        if let keepingCell {
+            keepingCell.state.withLock { state in
                 precondition(state.scope == nil && state.arena == nil, "a reserved slot's cell is empty")
                 state.arena = pending.take()
                 // swift-format-ignore: NeverForceUnwrap
@@ -346,8 +364,10 @@ extension ParsedRootSwift {
             }
         }
         liveRoots.withLock { table in
-            table.freeSlot(slot, keepingArena: keepingArena)
+            table.freeSlot(slot, keepingArena: keepingCell != nil)
         }
+        // Freed here, after the locks are given up, when nothing keeps it.
+        pending = nil
     }
 
     /// A parser's buffers emptied for the table, or nil (freed here) when they are larger than the table keeps.
@@ -368,16 +388,23 @@ extension ParsedRootSwift {
         return scratch
     }
 
-    /// Frees the arenas free cells keep, the kept scratch and every cell's generator scratch
-    /// (`jscReleaseSpareParseArenas`, ParserEntry.swift).
+    /// Frees the arenas free cells keep, the table's failed-parse arena and kept scratch, and every cell's generator
+    /// scratch (`jscReleaseSpareParseArenas`, ParserEntry.swift).
     ///
-    /// A cell's lock is taken after the table's is given up: a generator holds its cell's lock and takes no other.
+    /// The lock order: a cell's lock may be taken while the table's is held (`ASTBuilder(reservingFor:parser:)` and
+    /// `install` do), and the table's lock is never taken while a cell's is held: a reader, a generator included, holds
+    /// its cell's lock and takes no other, and every other site gives up one lock before taking the other. Here each
+    /// cell's lock is taken after the table's is given up, so that the table's section does not wait on a generator. A
+    /// cell whose slot does not keep an arena holds none while it is free or reserved, so a parse takes a cell's lock
+    /// before its root goes in only for a cell that keeps one.
     static func releaseSpareArenas() {
         var scratch: ASTBuilder.Scratch? = nil
         var parserBuffers: ParserBuffers? = nil
+        var failedParseArena: ASTArena? = nil
         let cells = liveRoots.withLock { table in
             swap(&table.spareScratch, &scratch)
             swap(&table.spareParserBuffers, &parserBuffers)
+            swap(&table.failedParseArena, &failedParseArena)
             // The free cells stay counted as keeping arenas until the next parses reserve them, so that releases
             // meanwhile keep no new ones.
             var cells = UniqueArray<ParsedRootCell>()
@@ -390,6 +417,7 @@ extension ParsedRootSwift {
         // Freed here, after the table's lock is given up.
         scratch = nil
         parserBuffers = nil
+        failedParseArena = nil
         for index in cells.indices {
             cells[index].state
                 .withLock { state in
@@ -429,16 +457,18 @@ extension ParsedRootSwift {
 extension ASTBuilder {
     /// A builder for a parse of `sourceLength` characters, with a slot for its root.
     ///
-    /// The builder gets the arena the slot's cell keeps, emptied (or a new one), and the table's kept builder scratch;
-    /// `parserBuffers`, which the caller makes empty, gets the table's kept parser buffers when it keeps some. What
-    /// the table keeps is taken under its lock.
+    /// The builder gets the arena the slot's cell keeps (or, when it keeps none, the table's failed-parse arena, or a
+    /// new one), emptied, and the table's kept builder scratch; `parserBuffers`, which the caller makes empty, gets the
+    /// table's kept parser buffers when it keeps some. What the table keeps is taken under its lock, and the cell's
+    /// arena under the cell's lock inside it.
     ///
     /// The arena and the scratch go into the builder where it is made, and the parser buffers where the caller
     /// holds them, rather than through a value that holds all three. Each is taken out of the table once: a swap
     /// with an empty local copies each value three times.
     init(reservingFor sourceLength: Int, parser parserBuffers: inout ParserBuffers) {
         var keptScratch: Scratch? = nil
-        let (reservedSlot, cell) = liveRoots.withLock { table in
+        var keptArena: ASTArena? = nil
+        slot = liveRoots.withLock { table in
             keptScratch = table.spareScratch.take()
             switch table.spareParserBuffers.take() {
             case .some(let kept):
@@ -446,17 +476,26 @@ extension ASTBuilder {
             case .none:
                 break
             }
-            return table.reserveSlot()
+            let reserved = table.reserveSlot()
+            if reserved.cellKeepsArena {
+                keptArena = table.slots[Int(reserved.index)].cell.state.withLock { $0.takeKeptArena() }
+            } else {
+                keptArena = table.failedParseArena.take()
+            }
+            return reserved.index
         }
-        arena = cell.state.withLock { $0.takeArena() }
+        switch keptArena.take() {
+        case .some(let kept):
+            arena = kept
+        case .none:
+            arena = ASTArena()
+        }
         switch keptScratch.take() {
         case .some(let kept):
             scratch = kept
         case .none:
             scratch = Scratch()
         }
-        slot = reservedSlot
-        rootCell = cell
         arena.removeAll(sourceLength: sourceLength)
     }
 }
@@ -539,7 +578,7 @@ extension ASTBuilder {
         if let function = ParsedRootSwift.singleFunctionDeclaration(arena, scope) {
             result.singleFunctionDeclaration = .init(function.index)
         }
-        result.rootHandle = ParsedRootSwift.install(arena, scope, slot: slot, cell: rootCell, sparing: scratch, parserBuffers)
+        result.rootHandle = ParsedRootSwift.install(arena, scope, slot: slot, sparing: scratch, parserBuffers)
     }
 
     /// The root scope's function declarations, as the facade's table has them: the parsed root's storage takes the
