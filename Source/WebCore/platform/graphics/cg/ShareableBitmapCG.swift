@@ -57,12 +57,21 @@ import WebCore_Private.Core.SharedMemory
     }
 
     // The start of the memory, which this object keeps.
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Uses __dataUnsafe() until Swift 6.5 is required")
+    #endif
     private var baseAddress: UnsafeMutableRawPointer? {
         // Not std::span's data() or __dataUnsafe(): each toolchain imports only one of them.
         unsafe UnsafeMutableRawPointer(
             mutating: Span<UInt8>(_unsafeCxxSpan: memory.span()).withUnsafeBufferPointer { $0.baseAddress })
     }
 
+    /// Calls `body` with a span over the bitmap's bytes.
+    ///
+    /// The span is valid only during the call.
+    #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored, reason: "Uses __dataUnsafe() until Swift 6.5 is required")
+    #endif
     public func withBytes<Result>(_ body: (Span<UInt8>) throws -> Result) rethrows -> Result {
         // The span is over the memory this object keeps, and cannot escape the call.
         try body(unsafe Span(_unsafeCxxSpan: memory.span()))
