@@ -263,7 +263,11 @@ struct StatementListBuffers: ~Copyable {
     // The node lists reserve as `ASTArena.removeAll(sourceLength:)` says.
     var caseClauses = ASTNodeBuffer<CaseClauseID, CaseClauseNode>(reservation: .capped(charactersPerNode: 256))
     var functionStacks = UniqueArray<FunctionMetadataHandle>()
-    var parameters = ASTNodeBuffer<ParameterID, ParameterNode>(reservation: .capped(charactersPerNode: 64))
+    // Most sources make a parameter per few hundred characters, so a parse past the capped first reservation doubles
+    // from there: one jump to the whole estimate reserved about four times what it held.
+    var parameters = ASTNodeBuffer<ParameterID, ParameterNode>(
+        reservation: .capped(charactersPerNode: 64, growsToEstimate: false)
+    )
     var parameterTable = UniqueArray<(PatternID, ExprID?)>()
     var arrayPatternElements = ASTNodeBuffer<ArrayPatternElementID, ArrayPatternElement>(
         reservation: .capped(charactersPerNode: 256)

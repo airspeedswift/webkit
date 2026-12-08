@@ -248,13 +248,13 @@ struct ASTNodeReservation {
 
     /// A family of nodes that most sources make few of: none for a source too short to hold one by its estimate, and a
     /// first reservation that stops at the estimate for `ASTArena.maximumEstimatedSourceLength` characters, past which
-    /// it grows once to the whole estimate.
-    static func capped(charactersPerNode: Int) -> ASTNodeReservation {
+    /// it grows once to the whole estimate, or doubles where `growsToEstimate` is false.
+    static func capped(charactersPerNode: Int, growsToEstimate: Bool = true) -> ASTNodeReservation {
         ASTNodeReservation(
             charactersPerNode: charactersPerNode,
             minimum: 0,
             maximumInitialCapacity: ASTArena.maximumEstimatedSourceLength / charactersPerNode,
-            growsToEstimate: true
+            growsToEstimate: growsToEstimate
         )
     }
 
@@ -331,7 +331,8 @@ struct ASTArena: ~Copyable {
     ///
     /// The lists that most sources make few of (class expressions, case clauses, parameters, pattern entries) reserve
     /// nothing for a source too short to hold one by their estimate, and their first reservation stops at the estimate
-    /// for `maximumEstimatedSourceLength` characters, past which they too grow once to the whole estimate.
+    /// for `maximumEstimatedSourceLength` characters, past which they too grow once to the whole estimate, except the
+    /// parameters, which double from there.
     ///
     /// Each family's reservation (`ASTNodeReservation`, set when the arena is made) is worked out when its buffer
     /// grows, so emptying the arena stores the length and works out none of them.
