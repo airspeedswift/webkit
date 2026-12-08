@@ -461,9 +461,10 @@ extension WebCore.SWServer {
             unsafe connections[index].get().setInspectable(inspectable)
         }
         #else
-        let connections = contextConnectionValues()
-        for index in 0..<connections.size() {
-            connections[index].get().setInspectable(inspectable)
+        // Newer toolchains import this Vector<Ref<SWServerToContextConnection>> as an unsafe type.
+        let connections = unsafe contextConnectionValues()
+        for index in 0..<(unsafe connections.size()) {
+            unsafe connections[index].get().setInspectable(inspectable)
         }
         #endif
     }
