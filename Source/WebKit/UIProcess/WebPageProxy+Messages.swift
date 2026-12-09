@@ -53,4 +53,21 @@ extension WebKit.WebPageProxy {
         let rect = WebCore.FloatRect(targetRect.location.x, targetRect.location.y, targetRect.size.width, targetRect.size.height)
         pageClient()?.requestScrollToRect(rect, WebCore.FloatPoint(origin.x, origin.y))
     }
+
+    func configureLoggingChannel(
+        connection: IPC.Connection,
+        channelName: String?,
+        state: WTFLogChannelState,
+        level: IPCTypes.WTFLogLevel
+    ) {
+        #if !RELEASE_LOG_DISABLED
+        // The decoder accepts only the values that the C++ enum declares.
+        guard let level = WTFLogLevel(rawValue: level.rawValue) else {
+            return
+        }
+        let channel = WebKit.getLogChannel(channelName.map { WTF.String($0) } ?? WTF.String())
+        channel?.state = state
+        channel?.level = level
+        #endif
+    }
 }

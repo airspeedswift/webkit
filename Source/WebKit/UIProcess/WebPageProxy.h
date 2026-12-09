@@ -2612,8 +2612,6 @@ public:
     void speechSynthesisResetState();
 #endif
 
-    void configureLoggingChannel(const String&, WTFLogChannelState, WTFLogLevel);
-
     void addDidMoveToWindowObserver(WebViewDidMoveToWindowObserver&);
     void removeDidMoveToWindowObserver(WebViewDidMoveToWindowObserver&);
     void webViewDidMoveToWindow();
