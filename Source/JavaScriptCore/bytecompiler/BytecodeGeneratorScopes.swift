@@ -283,11 +283,7 @@ extension BytecodeGenerator {
 
     mutating func needsTDZCheck(_ variable: Variable, in context: inout GeneratorContext) -> Bool {
         let identifierKey = variable.key
-        let bit = TDZStackEntry.presenceBit(identifierKey)
         for index in scratch.value.tdzStack.indices.reversed() {
-            if scratch.value.tdzStack[index].presence & bit == 0 {
-                continue
-            }
             guard let level = scratch.value.tdzStack[index].map.level(of: identifierKey) else { continue }
             return level != .notNeeded
         }
@@ -331,11 +327,7 @@ extension BytecodeGenerator {
 
     mutating func liftTDZCheckIfPossible(_ variable: Variable, in context: inout GeneratorContext) {
         let identifierKey = variable.key
-        let bit = TDZStackEntry.presenceBit(identifierKey)
         for index in scratch.value.tdzStack.indices.reversed() {
-            if scratch.value.tdzStack[index].presence & bit == 0 {
-                continue
-            }
             guard let position = scratch.value.tdzStack[index].map.position(of: identifierKey) else { continue }
             if scratch.value.tdzStack[index].map.entries[position].value.level == .optimize {
                 scratch.value.tdzStack[index].map.setLevel(.notNeeded, at: position)
@@ -1423,10 +1415,8 @@ extension BytecodeGenerator {
 
         var map = scratch.value.spareTDZMaps.isEmpty ? TDZMap() : scratch.value.spareTDZMaps.removeLast()
         map.reserveCapacity(entries.count)
-        var presence: UInt64 = 0
         for namePosition in entries.indices {
             let identifierKey = key(of: entries[namePosition].identifier, in: &context)
-            presence |= TDZStackEntry.presenceBit(identifierKey)
             let entryLevel: TDZNecessityLevel = entries[namePosition].bits.contains(.isFunction) ? .notNeeded : level
             // A name pushed twice keeps its first position: both positions hold the same uniqued string.
             if let position = map.position(of: identifierKey) {
@@ -1437,7 +1427,7 @@ extension BytecodeGenerator {
         }
 
         scratch.value.tdzStack.appendWithoutInlinedGrowth(
-            TDZStackEntry(map: map, presence: presence, names: entries, link: JSC.JSGenTDZLink())
+            TDZStackEntry(map: map, names: entries, link: JSC.JSGenTDZLink())
         )
     }
 }

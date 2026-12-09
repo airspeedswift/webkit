@@ -1077,18 +1077,9 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     // Noncopyable with its map; a popped entry's map is kept, emptied, for the next push (GeneratorScratch.spareTDZMaps).
     struct TDZStackEntry: ~Copyable {
         var map: TDZMap
-        // One bit of every key in `map` (presenceBit), set by the push that appended it: a lookup skips a level whose
-        // bit for its name is clear, since that level cannot hold the name. Only the push adds keys; later writes
-        // change levels.
-        let presence: UInt64
         // The scope's entries as pushed, shared with the caller's array rather than copied name by name.
         let names: [(identifier: JSC.Identifier, bits: VariableEnvironmentEntryBits)]
         var link: JSC.JSGenTDZLink
-
-        // The key's bit in `presence`: the top six bits of the multiply GeneratorMap hashes the key with.
-        static func presenceBit(_ key: IdentifierKey) -> UInt64 {
-            1 &<< ((key.hashBits &* 0x9E37_79B9_7F4A_7C15) &>> 58)
-        }
     }
 
     // What a walk between preserveTDZStack and restoreTDZStack may change, which pushes and pops as many entries as it
