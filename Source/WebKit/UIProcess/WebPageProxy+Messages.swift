@@ -40,4 +40,8 @@ extension WebKit.WebPageProxy {
     func setHasExecutedAppBoundBehaviorBeforeNavigation(connection: IPC.Connection) {
         markExecutedAppBoundBehaviorBeforeNavigation()
     }
+
+    func didRestoreScrollPosition(connection: IPC.Connection) {
+        pageClient()?.didRestoreScrollPosition()
+    }
 }

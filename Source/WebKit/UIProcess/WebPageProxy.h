@@ -1219,7 +1219,7 @@ public:
     void clearSelection(std::optional<WebCore::FrameIdentifier> = std::nullopt);
     void restoreSelectionInFocusedEditableElement();
 
-    NODELETE PageClient* pageClient() const;
+    NODELETE PageClient* pageClient() const SWIFT_RETURNS_UNRETAINED;
 
     void setViewNeedsDisplay(const WebCore::Region&);
     void requestScroll(WebCore::FloatPoint scrollPosition, WebCore::IntPoint scrollOrigin, WebCore::ScrollIsAnimated, WebCore::InterruptScrollAnimation);
@@ -2462,8 +2462,6 @@ public:
     Awaitable<void> nextPresentationUpdate();
 
     void didReachLayoutMilestone(OptionSet<WebCore::LayoutMilestone>, WallTime timestamp);
-
-    void didRestoreScrollPosition();
 
     void getLoadDecisionForIcons(IPC::Connection&, const Vector<std::pair<WebKit::CallbackID, WebCore::LinkIcon>>&);
 

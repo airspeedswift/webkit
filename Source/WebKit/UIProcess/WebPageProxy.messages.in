@@ -549,7 +549,7 @@ messages -> WebPageProxy {
     UseFixedLayoutDidChange(bool useFixedLayout) SwiftTypes
     FixedLayoutSizeDidChange(WebCore::IntSize fixedLayoutSize)
 
-    DidRestoreScrollPosition()
+    DidRestoreScrollPosition() SwiftTypes
     
     RequestScrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin)
 

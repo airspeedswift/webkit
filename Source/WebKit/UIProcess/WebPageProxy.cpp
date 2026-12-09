@@ -20518,12 +20518,6 @@ void WebPageProxy::setShouldScaleViewToFitDocument(bool shouldScaleViewToFitDocu
     send(Messages::WebPage::SetShouldScaleViewToFitDocument(shouldScaleViewToFitDocument));
 }
 
-void WebPageProxy::didRestoreScrollPosition()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->didRestoreScrollPosition();
-}
-
 void WebPageProxy::getLoadDecisionForIcons(IPC::Connection& connection, const Vector<std::pair<CallbackID, WebCore::LinkIcon>>& icons)
 {
     HashSet<CallbackID> loadIdentifiers;
