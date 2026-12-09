@@ -1642,6 +1642,27 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         emitNode(nil, node, in: &context)
     }
 
+    // emitNode(node) for ExpressionNode::emitBytecodeInConditionContext, with emitNodeInTailPosition's steps written out
+    // so that the condition-context dispatch calls the expression dispatch itself, not the out-of-line emitNode. Its one
+    // caller is emitExpressionBytecodeInConditionContext, which the condition-context dispatch inlines; a call here would
+    // put the wrapper's frame back.
+    @inline(__always)
+    mutating func emitNodeForConditionContext(_ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
+        let savedTailCall = exchange(&allowTailCallOptimization, with: false)
+        let savedIgnoreResult = exchange(&allowCallIgnoreResultOptimization, with: false)
+        defer {
+            allowTailCallOptimization = savedTailCall
+            allowCallIgnoreResultOptimization = savedIgnoreResult
+        }
+        guard context.isSafeToRecurse() else {
+            return emitThrowExpressionTooDeepException(in: &context)
+        }
+        if arena.value[node].needsDebugHook {
+            emitDebugHook(node, in: &context)
+        }
+        return emitBytecode(node, nil, in: &context)
+    }
+
     mutating func emitNodeInTailPositionFromReturnNode(
         _ dst: RegisterID?,
         _ node: ExprID,
@@ -1733,26 +1754,6 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     @discardableResult
     mutating func emitNodeForProperty(_ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
         emitNodeForProperty(nil, node, in: &context)
-    }
-
-    mutating func emitNodeInConditionContext(
-        _ node: ExprID,
-        trueTarget: Label,
-        falseTarget: Label,
-        fallThroughMode: JSC.FallThroughMode,
-        in context: inout GeneratorContext
-    ) {
-        guard context.isSafeToRecurse() else {
-            emitThrowExpressionTooDeepException(in: &context)
-            return
-        }
-        emitBytecodeInConditionContext(
-            node,
-            trueTarget: trueTarget,
-            falseTarget: falseTarget,
-            fallThroughMode: fallThroughMode,
-            in: &context
-        )
     }
 
     mutating func emitExpressionInfo(

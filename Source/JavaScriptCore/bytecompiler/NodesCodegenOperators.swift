@@ -71,13 +71,21 @@ extension BytecodeGenerator {
 // MARK: Condition-context dispatch
 
 extension BytecodeGenerator {
-    mutating func emitBytecodeInConditionContext(
+    // BytecodeGenerator::emitNodeInConditionContext and the per-kind emitBytecodeInConditionContext overrides, in one
+    // function: every condition (if, loops, ?:, the logical operators, the per-kind cases' own operands) calls this
+    // one copy of the switch, as the C++ makes one virtual call, rather than inlining it into each caller.
+    @inline(never)
+    mutating func emitNodeInConditionContext(
         _ node: ExprID,
         trueTarget: Label,
         falseTarget: Label,
         fallThroughMode: JSC.FallThroughMode,
         in context: inout GeneratorContext
     ) {
+        guard context.isSafeToRecurse() else {
+            emitThrowExpressionTooDeepException(in: &context)
+            return
+        }
         switch arena.value[node].kind {
         case .null, .boolean, .number, .string, .bigInt:
             emitConstantBytecodeInConditionContext(

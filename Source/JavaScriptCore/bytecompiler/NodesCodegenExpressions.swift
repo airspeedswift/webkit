@@ -551,7 +551,7 @@ extension BytecodeGenerator {
         fallThroughMode: JSC.FallThroughMode,
         in context: inout GeneratorContext
     ) {
-        let result = unwrap(emitNode(node, in: &context))
+        let result = unwrap(emitNodeForConditionContext(node, in: &context))
         if fallThroughMode == JSC.FallThroughMeansTrue {
             emitJumpIfFalse(result, falseTarget, in: &context)
         } else {
