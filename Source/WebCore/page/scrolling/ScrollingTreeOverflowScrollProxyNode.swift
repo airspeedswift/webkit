@@ -29,7 +29,7 @@ internal import WebCore_Private.Core.FloatSize
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
 internal import WebCore_Private.Core.ScrollingTree
 internal import WebCore_Private.Core.ScrollingTreeNode
-internal import WebCore_Private.Core.ScrollingTreeOverflowScrollProxyNode
+public import WebCore_Private.Core.ScrollingTreeOverflowScrollProxyNode
 internal import WebCore_Private.Core.ScrollingTreeOverflowScrollingNode
 internal import wtf
 

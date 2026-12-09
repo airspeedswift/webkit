@@ -40,7 +40,7 @@ internal import WebCore_Private.Core.IntRect
 internal import WebCore_Private.Core.IntSize
 internal import WebCore_Private.Core.RectEdges
 internal import WebCore_Private.Core.ScrollTypes
-internal import WebCore_Private.Core.ScrollView
+public import WebCore_Private.Core.ScrollView
 internal import WebCore_Private.ScrollAnimatorScrollPhysicsClient
 internal import WebCore_Private.ScrollPhysicsTypes
 

@@ -28,8 +28,8 @@ internal import WebCore_Private.Core.FloatRect
 internal import WebCore_Private.Core.FloatSize
 internal import WebCore_Private.Core.ScrollingConstraints
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
+public import WebCore_Private.Core.ScrollingStateFixedNode
 internal import WebCore_Private.Core.ScrollingStateNode
-internal import WebCore_Private.Core.ScrollingStateFixedNode
 internal import wtf
 
 extension WebCore.ScrollingStateFixedNode {

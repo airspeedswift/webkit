@@ -34,7 +34,7 @@ internal import WebCore_Private.Core.ScrollingNodeID
 internal import WebCore_Private.Core.ScrollingStateFrameScrollingNode
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.ScrollingStateTree
-internal import WebCore_Private.Core.ScrollingTree
+public import WebCore_Private.Core.ScrollingTree
 internal import WebCore_Private.Core.ScrollingTreeFrameHostingNode
 internal import WebCore_Private.Core.ScrollingTreeFrameScrollingNode
 internal import WebCore_Private.Core.ScrollingTreeNode

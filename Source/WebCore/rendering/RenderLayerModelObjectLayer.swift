@@ -49,7 +49,7 @@
 // RenderLayerModelObject's layer: whether it has one that paints itself, and making one when the subtree allows it.
 // WebCore.RenderLayerModelObject names this file in SWIFT_PRIVATE_FILEID.
 
-internal import WebCore_Private
+public import WebCore_Private
 
 extension WebCore.RenderLayerModelObject {
     @cxx

@@ -27,7 +27,7 @@ internal import WebCore_Private.Core.ScrollingCoordinatorTypes
 internal import WebCore_Private.Core.ScrollingStateFrameHostingNode
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.ScrollingTree
-internal import WebCore_Private.Core.ScrollingTreeFrameHostingNode
+public import WebCore_Private.Core.ScrollingTreeFrameHostingNode
 internal import wtf
 
 extension WebCore.ScrollingTreeFrameHostingNode {

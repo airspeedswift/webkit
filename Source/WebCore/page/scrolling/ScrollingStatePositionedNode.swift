@@ -27,7 +27,7 @@ internal import WebCore_Private.Core.Logging
 internal import WebCore_Private.Core.ScrollingConstraints
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
 internal import WebCore_Private.Core.ScrollingStateNode
-internal import WebCore_Private.Core.ScrollingStatePositionedNode
+public import WebCore_Private.Core.ScrollingStatePositionedNode
 internal import wtf
 
 extension WebCore.ScrollingStatePositionedNode {

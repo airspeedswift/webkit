@@ -23,13 +23,13 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 
 internal import CxxStdlib
+public import WebCore_Private.Core.SQLiteConnection
+public import wtf.Core.text.WTFString
 #if canImport(SQLite3)
 internal import SQLite3
 #else
 internal import WebCore_Private.Core.SQLiteDatabase // Its <sqlite3.h> gives the SQLITE_ codes, off Apple not a module of its own.
 #endif
-internal import WebCore_Private.Core.SQLiteConnection
-internal import wtf.Core.text.WTFString
 
 // MARK: - Statement
 

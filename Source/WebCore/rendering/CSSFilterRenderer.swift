@@ -27,7 +27,7 @@
 // The safe Span overloads Swift synthesizes for FilterOutsetsList.span() and FilterImageRects.span() call Cxx's
 // Span(_unsafeCxxSpan:). Xcode builds don't find it unless this file imports Cxx.
 private import Cxx
-import WebCore_Private.Core.CSSFilterRendererView
+public import WebCore_Private.Core.CSSFilterRendererView
 import WebCore_Private.Core.FilterGraphicsBridge
 import WebCore_Private.Core.FilterSwiftBridge
 import WebCore_Private.Core.FloatRect

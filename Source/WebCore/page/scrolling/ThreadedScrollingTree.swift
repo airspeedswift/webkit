@@ -32,7 +32,7 @@ internal import WebCore_Private.Core.ScrollingCoordinator
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
 internal import WebCore_Private.Core.ScrollingTree
 internal import WebCore_Private.Core.ScrollingTreeScrollingNode
-internal import WebCore_Private.Core.ThreadedScrollingTree
+public import WebCore_Private.Core.ThreadedScrollingTree
 internal import WebCore_Private.ScrollPhysicsTypes
 internal import wtf.Core.MonotonicTime
 internal import wtf

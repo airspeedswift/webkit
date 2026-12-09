@@ -24,7 +24,7 @@
 #if ENABLE_ASYNC_SCROLLING
 
 internal import WebCore_Private.Core.ScrollingStateNode
-internal import WebCore_Private.Core.ScrollingTreePluginHostingNode
+public import WebCore_Private.Core.ScrollingTreePluginHostingNode
 
 extension WebCore.ScrollingTreePluginHostingNode {
     @cxx

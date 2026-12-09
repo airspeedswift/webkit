@@ -4150,6 +4150,8 @@ if (APPLE)
         "-Werror DeprecatedDeclaration"
         "-Werror SendableClosureCaptures"
         -warnings-as-errors
+        # FIXME: Remove once WebKit drops unsafe markers made redundant by Swift 6.5 C++ safety inference.
+        "-Wwarning UnnecessaryEffectMarker"
     )
     if (WTF_CPU_X86_64)
         webkit_target_add_swift_options(WebCore "-D HAVE_SSSE3")
@@ -5114,6 +5116,8 @@ else ()
         # errors too (SWIFT_TREAT_WARNINGS_AS_ERRORS).
         "-Werror SendableClosureCaptures"
         -warnings-as-errors
+        # FIXME: Remove once WebKit drops unsafe markers made redundant by Swift 6.5 C++ safety inference.
+        "-Wwarning UnnecessaryEffectMarker"
         ${WebCore_PLATFORM_SWIFT_CLANG_FLAG_PAIRS}
     )
     # The scroll physics' Swift is compiled under the conditions of the C++ it replaced: wheel event phases with

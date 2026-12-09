@@ -29,7 +29,7 @@ internal import WebCore_Private.Core.Logging
 internal import WebCore_Private.Core.ScrollingStateFixedNode
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.ScrollingConstraints
-internal import WebCore_Private.Core.ScrollingTreeFixedNode
+public import WebCore_Private.Core.ScrollingTreeFixedNode
 internal import WebCore_Private.Core.ScrollingTreeFrameScrollingNode
 internal import WebCore_Private.Core.ScrollingTreeNode
 internal import WebCore_Private.Core.ScrollingTreeOverflowScrollProxyNode

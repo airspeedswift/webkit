@@ -21,6 +21,12 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+internal import WebCore_Private.Core.FetchOptions
+internal import WebCore_Private.Core.SWServer
+public import WebCore_Private.Core.SWServerRegistration
+internal import WebCore_Private.Core.SWServerWorker
+internal import WebCore_Private.Core.ServiceWorkerTypes
+
 // Swift operators import every visible C++ operator of the same name; these modules define reference types that some of
 // them name (rdar://192229293).
 #if canImport(JavaScriptCore_Private) // Not a module outside Apple platforms, where the headers are textual.
@@ -32,11 +38,6 @@ internal import JavaScriptCore_Private.Cxx.WasmModule
 internal import JavaScriptCore_Private.Cxx.WasmModuleDebugInfo
 internal import JavaScriptCore_Private.Cxx.YarrInterpreter
 #endif
-internal import WebCore_Private.Core.FetchOptions
-internal import WebCore_Private.Core.SWServer
-internal import WebCore_Private.Core.SWServerRegistration
-internal import WebCore_Private.Core.SWServerWorker
-internal import WebCore_Private.Core.ServiceWorkerTypes
 
 extension WebCore.SWServerRegistration {
     @cxx

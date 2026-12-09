@@ -39,7 +39,7 @@ import WebCore_Private.Core.FloatRect
 import WebCore_Private.Core.FloatSize
 import WebCore_Private.Core.ImageBuffer
 import WebCore_Private.Core.IntRect
-import WebCore_Private.Core.SVGFilterRendererView
+public import WebCore_Private.Core.SVGFilterRendererView
 
 // SVGFilterRenderer::calculateResolvedSize(): a size given in primitive units, in user space. objectBoundingBox units
 // are fractions of the target's bounding box.

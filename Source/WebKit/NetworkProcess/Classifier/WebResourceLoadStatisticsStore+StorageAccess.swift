@@ -23,7 +23,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-import WebKit_Internal
+public import WebKit_Internal
 
 extension WebCore.FrameIdentifier {
     init(_ identifier: IPCTypes.FrameIdentifier) {

@@ -24,7 +24,7 @@
 #if ENABLE_ASYNC_SCROLLING
 
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
-internal import WebCore_Private.Core.ScrollingStateFrameHostingNode
+public import WebCore_Private.Core.ScrollingStateFrameHostingNode
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.ScrollingTree
 internal import wtf

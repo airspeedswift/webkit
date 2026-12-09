@@ -23,9 +23,10 @@
 
 #if ENABLE_VIDEO
 
-import WebCore_Private.Core.AudioTrackPrivate
+public import WebCore_Private.Core.AudioTrackPrivate
 import WebCore_Private.Core.InbandTextTrackPrivate
 import WebCore_Private.Core.VideoTrackPrivate
+public import wtf
 
 // What TrackPrivateBaseClient hears, on the main thread.
 @_spi(WebKitGPU) @MainActor public protocol TrackPrivateClientDelegate: AnyObject {

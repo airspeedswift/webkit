@@ -23,6 +23,16 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 //
 
+public import WebCore_Private.Core.IDBDatabaseConnectionIdentifier
+internal import WebCore_Private.Core.IDBDatabaseIdentifier
+internal import WebCore_Private.Core.IDBError
+internal import WebCore_Private.Core.IDBResourceIdentifier
+internal import WebCore_Private.Core.IDBResultData
+internal import WebCore_Private.Core.IDBTransactionInfo
+internal import WebCore_Private.Core.IndexedDB
+internal import WebCore_Private.Core.SwiftIDBTypes
+public import wtf
+
 // Swift operators import every visible C++ operator of the same name; these modules define reference types that some of
 // those operators take, so they are imported for the operator lookup to resolve (rdar://192229293).
 #if canImport(JavaScriptCore_Private) // Not a module outside Apple platforms, where the headers are textual.
@@ -33,14 +43,6 @@ internal import JavaScriptCore_Private.Cxx.WasmInstanceAnchor
 internal import JavaScriptCore_Private.Cxx.WasmModule
 internal import JavaScriptCore_Private.Cxx.WasmModuleDebugInfo
 #endif
-internal import WebCore_Private.Core.IDBDatabaseConnectionIdentifier
-internal import WebCore_Private.Core.IDBDatabaseIdentifier
-internal import WebCore_Private.Core.IDBError
-internal import WebCore_Private.Core.IDBResourceIdentifier
-internal import WebCore_Private.Core.IDBResultData
-internal import WebCore_Private.Core.IDBTransactionInfo
-internal import WebCore_Private.Core.IndexedDB
-internal import WebCore_Private.Core.SwiftIDBTypes
 
 /// A reference type, as `UniqueIDBDatabaseTransaction` is, so reading a connection out of the database's dictionary
 /// copies one reference, not its client connection and its dictionary of transactions.

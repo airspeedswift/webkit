@@ -24,7 +24,7 @@
 #if ENABLE_ASYNC_SCROLLING
 
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
-internal import WebCore_Private.Core.ScrollingStateNode
+public import WebCore_Private.Core.ScrollingStateNode
 internal import wtf
 
 // A stream that writes what the caller's stream would: dumpProperties is only called with multiple-line streams.

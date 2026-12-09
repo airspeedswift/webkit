@@ -30,7 +30,7 @@ internal import WebCore_Private.Core.ScrollingCoordinatorTypes
 internal import WebCore_Private.Core.ScrollingStateFrameScrollingNode
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.ScrollingStateScrollingNode
-internal import WebCore_Private.Core.ScrollingTreeFrameScrollingNode
+public import WebCore_Private.Core.ScrollingTreeFrameScrollingNode
 internal import WebCore_Private.Core.ScrollingTreeScrollingNode
 internal import wtf
 

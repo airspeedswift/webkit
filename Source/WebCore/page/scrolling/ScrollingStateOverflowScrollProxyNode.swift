@@ -26,7 +26,7 @@
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.RenderLayerCompositor
-internal import WebCore_Private.Core.ScrollingStateOverflowScrollProxyNode
+public import WebCore_Private.Core.ScrollingStateOverflowScrollProxyNode
 
 extension WebCore.ScrollingStateOverflowScrollProxyNode {
     @cxx

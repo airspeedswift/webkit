@@ -23,6 +23,18 @@
 // THE POSSIBILITY OF SUCH DAMAGE.
 //
 
+internal import WebCore_Private.Core.IDBConnectionToClientDelegate
+internal import WebCore_Private.Core.IDBDatabaseConnectionIdentifier
+internal import WebCore_Private.Core.IDBDatabaseNameAndVersion
+internal import WebCore_Private.Core.IDBError
+internal import WebCore_Private.Core.IDBIndexInfo
+internal import WebCore_Private.Core.IDBKeyData
+internal import WebCore_Private.Core.IDBKeyPath
+public import WebCore_Private.Core.IDBResourceIdentifier
+internal import WebCore_Private.Core.IDBResultData
+internal import WebCore_Private.Core.IDBValue
+public import wtf
+
 // Swift operators import every visible C++ operator of the same name; these modules define reference types that some of
 // those operators take, so they are imported for the operator lookup to resolve.
 #if canImport(JavaScriptCore_Private) // Not a module outside Apple platforms, where the headers are textual.
@@ -33,16 +45,6 @@ internal import JavaScriptCore_Private.Cxx.WasmInstanceAnchor
 internal import JavaScriptCore_Private.Cxx.WasmModule
 internal import JavaScriptCore_Private.Cxx.WasmModuleDebugInfo
 #endif
-internal import WebCore_Private.Core.IDBConnectionToClientDelegate
-internal import WebCore_Private.Core.IDBDatabaseConnectionIdentifier
-internal import WebCore_Private.Core.IDBDatabaseNameAndVersion
-internal import WebCore_Private.Core.IDBError
-internal import WebCore_Private.Core.IDBIndexInfo
-internal import WebCore_Private.Core.IDBKeyData
-internal import WebCore_Private.Core.IDBKeyPath
-internal import WebCore_Private.Core.IDBResourceIdentifier
-internal import WebCore_Private.Core.IDBResultData
-internal import WebCore_Private.Core.IDBValue
 
 /// The server's side of one client's connection: the delegate that carries results back through IPC or the client's queue,
 /// and the identifiers of the database connections the client opened, so that they can be closed together when it goes away.

@@ -982,6 +982,9 @@ if (NOT APPLE)
     foreach (_pair IN LISTS WebKit_SWIFT_CLANG_FLAG_PAIRS)
         target_compile_options(WebKit PRIVATE "$<$<COMPILE_LANGUAGE:Swift>:SHELL:${_pair}>")
     endforeach ()
+    # FIXME: Remove -disable-ast-verifier once Swift's ASTVerifier accepts inherited protected static
+    # std::atomic members (ThreadLike::s_uid on WorkQueue) in ClangImporter::verifyAllModules.
+    target_compile_options(WebKit PRIVATE "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-Xfrontend -disable-ast-verifier>")
 endif ()
 
 set(WebKit_SWIFT_INTEROP_SOURCES

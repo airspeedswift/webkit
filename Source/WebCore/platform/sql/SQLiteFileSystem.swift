@@ -28,7 +28,7 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-internal import WebCore_Private.Core.SQLiteFileSystem
+public import WebCore_Private.Core.SQLiteFileSystem
 internal import wtf
 
 private let databaseFileSuffixes = ["", "-shm", "-wal"]
@@ -121,7 +121,7 @@ extension WebCore.SQLiteFileSystem {
     @implementation
     public static func databaseFileSize(_ filePath: WTF.String) -> UInt64 {
         databaseFileSuffixes.reduce(0) { totalSize, suffix in
-            totalSize &+ (Optional(fromCxx: FileSystem.fileSize(databaseFilePath(filePath, suffix: suffix))) ?? 0)
+            totalSize &+ UInt64(Optional(fromCxx: FileSystem.fileSize(databaseFilePath(filePath, suffix: suffix))) ?? 0)
         }
     }
 }

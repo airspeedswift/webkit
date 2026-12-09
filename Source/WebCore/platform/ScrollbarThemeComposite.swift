@@ -27,7 +27,7 @@ internal import WebCore_Private.Core.IntRect
 internal import WebCore_Private.Core.ScrollTypes
 internal import WebCore_Private.Core.Scrollbar
 internal import WebCore_Private.Core.ScrollbarTheme
-internal import WebCore_Private.Core.ScrollbarThemeComposite
+public import WebCore_Private.Core.ScrollbarThemeComposite
 
 // Returns the size represented by track taking into account scrolling past
 // the end of the document.

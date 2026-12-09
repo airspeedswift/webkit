@@ -94,7 +94,7 @@
 // tile coverage, and the GraphicsLayerClient callbacks it forwards to the compositor. WebCore.RenderLayerBacking names
 // this file in SWIFT_PRIVATE_FILEID.
 
-internal import WebCore_Private
+public import WebCore_Private
 
 // MARK: - Layers
 

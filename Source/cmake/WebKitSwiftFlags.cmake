@@ -194,7 +194,7 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror ExistentialAny"
     "-Werror NoUsage"
     "-Werror NoUseUnstructuredThrowingTask"
-    "-Werror UnnecessaryEffectMarker"
+    # FIXME: Restore -Werror UnnecessaryEffectMarker once WebKit drops unsafe markers made redundant by Swift 6.5 C++ safety inference.
     "-Werror UnusedImportAccess"
     "-Werror VariableNeverMutated"
     ${WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS}

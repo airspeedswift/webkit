@@ -25,7 +25,7 @@
 
 import Dispatch
 import Synchronization
-import WebKit_Internal
+public import WebKit_Internal
 
 extension WebCore.RegistrableDomain {
     /// The C++ domain of the Swift form a message carries, as `fromRawString` decodes it in C++.

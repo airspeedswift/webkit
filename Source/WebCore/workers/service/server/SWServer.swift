@@ -21,24 +21,13 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-// Swift operators import every visible C++ operator of the same name; these modules define reference types that some of
-// them name (rdar://192229293).
-#if canImport(JavaScriptCore_Private) // Not a module outside Apple platforms, where the headers are textual.
-internal import JavaScriptCore_Private.Cxx.DOMJITCallDOMGetterSnippet
-internal import JavaScriptCore_Private.Cxx.Snippet
-internal import JavaScriptCore_Private.Cxx.WasmCalleeGroup
-internal import JavaScriptCore_Private.Cxx.WasmInstanceAnchor
-internal import JavaScriptCore_Private.Cxx.WasmModule
-internal import JavaScriptCore_Private.Cxx.WasmModuleDebugInfo
-internal import JavaScriptCore_Private.Cxx.YarrInterpreter
-#endif
 internal import WebCore_Private.Core.BackgroundFetchEngine
 internal import WebCore_Private.Core.ClientOrigin
 internal import WebCore_Private.Core.ExceptionData
 internal import WebCore_Private.Core.ProcessIdentifier
 internal import WebCore_Private.Core.SWOriginStore
 internal import WebCore_Private.Core.SWRegistrationStore
-internal import WebCore_Private.Core.SWServer
+public import WebCore_Private.Core.SWServer
 internal import WebCore_Private.Core.SWServerJobQueue
 internal import WebCore_Private.Core.SWServerRegistration
 internal import WebCore_Private.Core.SWServerToContextConnection
@@ -51,6 +40,18 @@ internal import WebCore_Private.Core.ServiceWorkerRegistrationData
 internal import WebCore_Private.Core.ServiceWorkerRegistrationKey
 internal import WebCore_Private.Core.ServiceWorkerTypes
 internal import wtf.Core.text.WTFString
+
+// Swift operators import every visible C++ operator of the same name; these modules define reference types that some of
+// them name (rdar://192229293).
+#if canImport(JavaScriptCore_Private) // Not a module outside Apple platforms, where the headers are textual.
+internal import JavaScriptCore_Private.Cxx.DOMJITCallDOMGetterSnippet
+internal import JavaScriptCore_Private.Cxx.Snippet
+internal import JavaScriptCore_Private.Cxx.WasmCalleeGroup
+internal import JavaScriptCore_Private.Cxx.WasmInstanceAnchor
+internal import JavaScriptCore_Private.Cxx.WasmModule
+internal import JavaScriptCore_Private.Cxx.WasmModuleDebugInfo
+internal import JavaScriptCore_Private.Cxx.YarrInterpreter
+#endif
 
 extension WebCore.SWServer {
     @cxx

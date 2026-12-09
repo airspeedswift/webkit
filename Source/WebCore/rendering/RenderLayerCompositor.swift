@@ -99,7 +99,7 @@
 // RenderLayerCompositor's compositing decisions: whether a layer needs a compositing layer, why, and whether it
 // needs its own backing store. WebCore.RenderLayerCompositor names this file in SWIFT_PRIVATE_FILEID.
 
-internal import WebCore_Private
+public import WebCore_Private
 
 // The compositing state of a reflection should match that of its reflected layer.
 // FIXME: remove and never ask questions about reflection layers.

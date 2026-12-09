@@ -22,6 +22,20 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+internal import WebCore_Private.Core.AttributionSecondsUntilSendData
+internal import WebCore_Private.Core.AttributionTimeToSendData
+internal import WebCore_Private.Core.AttributionTriggerData
+internal import WebCore_Private.Core.EphemeralNonce
+internal import WebCore_Private.Core.PCMTokens
+public import WebCore_Private.Core.PrivateClickMeasurement
+internal import WebCore_Private.Core.PrivateClickMeasurementSwift
+internal import WebCore_Private.Core.RegistrableDomain
+internal import WebCore_Private.Core.SecurityPoliciesSwiftTypes
+internal import wtf.Core.CryptographicallyRandomNumber
+internal import wtf.Core.JSONValues
+internal import wtf.Core.URL
+internal import wtf.Core.text.WTFString
+
 // Swift operators import every visible C++ operator of the same name; these modules define reference types that some of
 // them name (rdar://192229293).
 #if canImport(JavaScriptCore_Private) // Not a module outside Apple platforms, where the headers are textual.
@@ -32,19 +46,6 @@ internal import JavaScriptCore_Private.Cxx.WasmInstanceAnchor
 internal import JavaScriptCore_Private.Cxx.WasmModule
 internal import JavaScriptCore_Private.Cxx.WasmModuleDebugInfo
 #endif
-internal import WebCore_Private.Core.AttributionSecondsUntilSendData
-internal import WebCore_Private.Core.AttributionTimeToSendData
-internal import WebCore_Private.Core.AttributionTriggerData
-internal import WebCore_Private.Core.EphemeralNonce
-internal import WebCore_Private.Core.PCMTokens
-internal import WebCore_Private.Core.PrivateClickMeasurement
-internal import WebCore_Private.Core.PrivateClickMeasurementSwift
-internal import WebCore_Private.Core.RegistrableDomain
-internal import WebCore_Private.Core.SecurityPoliciesSwiftTypes
-internal import wtf.Core.CryptographicallyRandomNumber
-internal import wtf.Core.JSONValues
-internal import wtf.Core.URL
-internal import wtf.Core.text.WTFString
 
 // The URLs, JSON and parsing of a click measurement. PrivateClickMeasurement.cpp calls the exposed pcm* functions with the
 // fields they read.

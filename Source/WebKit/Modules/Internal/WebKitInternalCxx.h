@@ -287,8 +287,10 @@
 #include "ServiceWorkerFetchTaskMessages.h"
 #include "ServiceWorkerNavigationPreloader.h"
 #include "ServiceWorkerSoftUpdateLoader.h"
-// ServiceWorkerFetchTask.swift names IPC.SharedBufferReference, which the Cocoa media headers include.
+// ServiceWorkerFetchTask.swift names IPC.SharedBufferReference and WebKit.OptionalSharedPreferencesForWebProcess,
+// which the Cocoa media headers include.
 #include "SharedBufferReference.h"
+#include "SharedPreferencesForWebProcess.h"
 #include "WebSWOriginStore.h"
 #include "WebSWRegistrationStore.h"
 #include "WebSWServerConnection.h"
@@ -308,3 +310,8 @@
 #include "WebExtensionRegisteredScriptsSQLiteStore.h"
 #include "WebExtensionSQLiteStore.h"
 #include "WebExtensionStorageSQLiteStore.h"
+
+namespace WebKit {
+// FIXME: Emit OptionalSharedPreferencesForWebProcess in messages.py for SwiftImplementation receivers that implement sharedPreferencesForWebProcess().
+using OptionalSharedPreferencesForWebProcess = std::optional<SharedPreferencesForWebProcess>;
+} // namespace WebKit

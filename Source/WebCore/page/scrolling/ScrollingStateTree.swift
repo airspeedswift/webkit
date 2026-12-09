@@ -30,7 +30,7 @@ internal import WebCore_Private.Core.ScrollingStateFrameScrollingNode
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.ScrollingStateOverflowScrollProxyNode
 internal import WebCore_Private.Core.ScrollingStatePositionedNode
-internal import WebCore_Private.Core.ScrollingStateTree
+public import WebCore_Private.Core.ScrollingStateTree
 internal import wtf
 
 extension WebCore.ScrollingStateTree {

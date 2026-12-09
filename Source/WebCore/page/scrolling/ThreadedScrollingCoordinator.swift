@@ -26,7 +26,7 @@
 internal import WebCore_Private.Core.AsyncScrollingCoordinator
 internal import WebCore_Private.Core.ScrollingCoordinator
 internal import WebCore_Private.Core.ScrollingTree
-internal import WebCore_Private.Core.ThreadedScrollingCoordinator
+public import WebCore_Private.Core.ThreadedScrollingCoordinator
 internal import wtf
 
 extension WebCore.ThreadedScrollingCoordinator {

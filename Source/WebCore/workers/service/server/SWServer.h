@@ -401,6 +401,11 @@ private:
     Vector<Ref<SWServerJobQueue>> jobQueueValues() const;
     Vector<Ref<SWServerWorker>> runningOrTerminatingWorkerValues() const;
     Vector<Ref<SWServerToContextConnection>> contextConnectionValues() const;
+#if defined(__swift__)
+    // FIXME: Remove once Swift's ClangImporter evaluates SWIFT_SELF_CONTAINED_IF on containers of
+    // uninstantiated Ref specializations for forward-declared classes.
+    static_assert(sizeof(Ref<SWServerRegistration>) && sizeof(Ref<SWServerToContextConnection>));
+#endif
     // Swift copies a stored HashMap or HashSet before calling a const member function on it; these look up in place.
     SWServerJobQueue* jobQueue(const ServiceWorkerRegistrationKey&) const;
     SWServerWorker* runningOrTerminatingWorker(ServiceWorkerIdentifier identifier) const { return m_runningOrTerminatingWorkers.get(identifier); }

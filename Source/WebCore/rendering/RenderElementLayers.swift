@@ -48,7 +48,7 @@
 // RenderElement's part in RenderLayer's tree: where a renderer's layer goes in the layer tree, and the layers of a
 // subtree added to, removed from or moved within it. WebCore.RenderElement names this file in SWIFT_PRIVATE_FILEID.
 
-internal import WebCore_Private
+public import WebCore_Private
 
 // RenderObject's parent(): a RenderElement also sees its layout box's parent().
 func parentRendererOfRenderObject(_ renderer: WebCore.RenderObject) -> WebCore.RenderElement? {

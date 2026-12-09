@@ -28,7 +28,7 @@ internal import WebCore_Private.Core.FloatRect
 internal import WebCore_Private.Core.FloatSize
 internal import WebCore_Private.Core.ScrollTypes
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
-internal import WebCore_Private.Core.ScrollingStateFrameScrollingNode
+public import WebCore_Private.Core.ScrollingStateFrameScrollingNode
 internal import WebCore_Private.Core.ScrollingStateNode
 internal import WebCore_Private.Core.ScrollingStateScrollingNode
 internal import wtf

@@ -25,7 +25,7 @@
 
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
 internal import WebCore_Private.Core.ScrollingStateNode
-internal import WebCore_Private.Core.ScrollingStatePluginScrollingNode
+public import WebCore_Private.Core.ScrollingStatePluginScrollingNode
 internal import WebCore_Private.Core.ScrollingStateScrollingNode
 internal import wtf
 

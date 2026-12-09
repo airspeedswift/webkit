@@ -24,13 +24,13 @@
 
 // The typed Swift API over WebCore::SQLiteConnection, which checks every call.
 
+public import WebCore_Private.Core.SQLiteConnection
+public import wtf
 #if canImport(SQLite3)
 internal import SQLite3
 #else
 internal import WebCore_Private.Core.SQLiteDatabase // Its <sqlite3.h> gives the SQLITE_ codes, off Apple not a module of its own.
 #endif
-internal import WebCore_Private.Core.SQLiteConnection
-internal import wtf
 
 // MARK: - Errors
 

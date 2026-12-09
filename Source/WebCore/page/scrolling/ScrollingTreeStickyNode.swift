@@ -40,7 +40,7 @@ internal import WebCore_Private.Core.ScrollingTreeFrameScrollingNode
 internal import WebCore_Private.Core.ScrollingTreeNode
 internal import WebCore_Private.Core.ScrollingTreeOverflowScrollProxyNode
 internal import WebCore_Private.Core.ScrollingTreeOverflowScrollingNode
-internal import WebCore_Private.Core.ScrollingTreeStickyNode
+public import WebCore_Private.Core.ScrollingTreeStickyNode
 internal import WebCore_Private.Core.ScrollingTreeViewportConstrainedNode
 internal import wtf
 

@@ -28,9 +28,10 @@ import Dispatch
 import WebCore_Private.Core.AudioTrackPrivate
 import WebCore_Private.Core.FloatSize
 import WebCore_Private.Core.InbandTextTrackPrivate
-import WebCore_Private.Core.MediaPlayer
+public import WebCore_Private.Core.MediaPlayer
 import WebCore_Private.Core.SharedBuffer
 import WebCore_Private.Core.VideoTrackPrivate
+public import wtf
 
 // What a Swift MediaPlayerClient implements: the MediaPlayerClient members that SwiftMediaPlayerClientAdapter doesn't
 // answer from its fields. The callbacks without a result default to doing nothing, as in MediaPlayerClient.

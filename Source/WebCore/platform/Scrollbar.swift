@@ -24,7 +24,7 @@
 internal import WebCore_Private.Core.DeprecatedGlobalSettings
 internal import WebCore_Private.Core.FloatPoint
 internal import WebCore_Private.Core.ScrollTypes
-internal import WebCore_Private.Core.Scrollbar
+public import WebCore_Private.Core.Scrollbar
 internal import WebCore_Private.Core.ScrollbarTheme
 
 private let themeMaxOverlapBetweenPages = WebCore.ScrollbarTheme.theme().maxOverlapBetweenPages()

@@ -22,12 +22,12 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+public import WebCore_Private.Core.SQLiteConnection
 #if canImport(SQLite3)
 internal import SQLite3
 #else
 internal import WebCore_Private.Core.SQLiteDatabase // Its <sqlite3.h> gives the SQLITE_ codes, off Apple not a module of its own.
 #endif
-internal import WebCore_Private.Core.SQLiteConnection
 
 // MARK: - Transactions
 

@@ -26,7 +26,7 @@ internal import WebCore_Private.Core.GraphicsLayer
 internal import WebCore_Private.Core.LocalFrame
 internal import WebCore_Private.Core.LocalFrameView
 internal import WebCore_Private.Core.Page
-internal import WebCore_Private.Core.ScrollingCoordinator
+public import WebCore_Private.Core.ScrollingCoordinator
 internal import WebCore_Private.Core.ScrollingCoordinatorTypes
 internal import WebCore_Private.Core.ScrollingNodeID
 internal import wtf

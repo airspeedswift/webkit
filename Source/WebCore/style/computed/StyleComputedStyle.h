@@ -313,5 +313,11 @@ WEBCORE_EXPORT UsedOutlineOffset effectiveOutlineOffset(const ComputedStyle&);
 // How far the outline reaches outside the border box.
 float effectiveOutlineSize(const ComputedStyle&, ZoomFactor, float deviceScaleFactor);
 
+#if defined(__swift__)
+// FIXME: Remove once Swift's ClangImporter can import a SWIFT_SHARED_REFERENCE constructor taking an
+// uninstantiated template specialization by rvalue reference (UniqueRef<ComputedStyle>&& on RenderReplica).
+static_assert(sizeof(UniqueRef<ComputedStyle>));
+#endif
+
 } // namespace Style
 } // namespace WebCore
