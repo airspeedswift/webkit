@@ -59,7 +59,7 @@ struct SameSiteInfo;
 enum class HTTPCookieAcceptPolicy : uint8_t;
 enum class IncludeSecureCookies : bool;
 
-class CookieStorageSession : public CanMakeCheckedPtr<CookieStorageSession> {
+class SWIFT_NONSENDABLE CookieStorageSession : public CanMakeCheckedPtr<CookieStorageSession> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(CookieStorageSession, WEBCORE_EXPORT);
     WTF_MAKE_NONCOPYABLE(CookieStorageSession);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(CookieStorageSession);
