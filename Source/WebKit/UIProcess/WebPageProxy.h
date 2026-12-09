@@ -3883,7 +3883,6 @@ private:
     void viewDidLeaveWindow();
     void viewDidEnterWindow();
 
-    void useFixedLayoutDidChange(bool useFixedLayout) { m_useFixedLayout = useFixedLayout; }
     NODELETE void fixedLayoutSizeDidChange(WebCore::IntSize);
 
     void imageOrMediaDocumentSizeChanged(const WebCore::IntSize&);

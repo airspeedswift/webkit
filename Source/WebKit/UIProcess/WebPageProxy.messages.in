@@ -546,7 +546,7 @@ messages -> WebPageProxy {
 
     ImageOrMediaDocumentSizeChanged(WebCore::IntSize newSize)
 
-    UseFixedLayoutDidChange(bool useFixedLayout)
+    UseFixedLayoutDidChange(bool useFixedLayout) SwiftTypes
     FixedLayoutSizeDidChange(WebCore::IntSize fixedLayoutSize)
 
     DidRestoreScrollPosition()

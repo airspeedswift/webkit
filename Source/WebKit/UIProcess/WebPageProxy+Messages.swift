@@ -28,4 +28,8 @@ extension WebKit.WebPageProxy {
     func setRenderTreeSize(connection: IPC.Connection, treeSize: UInt64) {
         storeRenderTreeSize(treeSize)
     }
+
+    func useFixedLayoutDidChange(connection: IPC.Connection, useFixedLayout: Bool) {
+        storeUseFixedLayout(useFixedLayout)
+    }
 }
