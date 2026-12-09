@@ -2011,7 +2011,9 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     // MARK: Strict mode and the super sampler
 
     // StrictModeScope
-    mutating func withStrictMode<Result>(_ body: (inout BytecodeGenerator) throws -> Result) rethrows -> Result {
+    mutating func withStrictMode<Result, Failure: Error>(
+        _ body: (inout BytecodeGenerator) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         let savedMode = exchange(&ecmaMode, with: .strict())
         defer { ecmaMode = savedMode }
         return try body(&self)

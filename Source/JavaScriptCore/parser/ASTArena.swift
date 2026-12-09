@@ -223,7 +223,10 @@ struct ASTNodeBuffer<ID: ASTNodeID, Node: BitwiseCopyable, Rule: ASTNodeReservat
     }
 
     @inline(always)
-    mutating func modify<Result>(_ id: ID, _ body: (inout Node) throws -> Result) rethrows -> Result {
+    mutating func modify<Result, Failure: Error>(
+        _ id: ID,
+        _ body: (inout Node) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try body(&nodes[Int(id.index)])
     }
 }
@@ -422,7 +425,10 @@ struct ASTArena: ~Copyable {
         get { expressions[id] }
     }
     @inline(always)
-    mutating func modify<Result>(_ id: ExprID, _ body: (inout ExpressionNode) throws -> Result) rethrows -> Result {
+    mutating func modify<Result, Failure: Error>(
+        _ id: ExprID,
+        _ body: (inout ExpressionNode) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try expressions.modify(id, body)
     }
 
@@ -435,7 +441,10 @@ struct ASTArena: ~Copyable {
         get { statements[id] }
     }
     @inline(always)
-    mutating func modify<Result>(_ id: StmtID, _ body: (inout StatementNode) throws -> Result) rethrows -> Result {
+    mutating func modify<Result, Failure: Error>(
+        _ id: StmtID,
+        _ body: (inout StatementNode) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try statements.modify(id, body)
     }
 
@@ -448,10 +457,10 @@ struct ASTArena: ~Copyable {
         get { patterns[id] }
     }
     @inline(always)
-    mutating func modify<Result>(
+    mutating func modify<Result, Failure: Error>(
         _ id: PatternID,
-        _ body: (inout DestructuringPatternNode) throws -> Result
-    ) rethrows -> Result {
+        _ body: (inout DestructuringPatternNode) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try patterns.modify(id, body)
     }
 
@@ -466,10 +475,10 @@ struct ASTArena: ~Copyable {
         get { sourceElements[id] }
     }
     @inline(always)
-    mutating func modify<Result>(
+    mutating func modify<Result, Failure: Error>(
         _ id: SourceElementsID,
-        _ body: (inout SourceElements) throws -> Result
-    ) rethrows -> Result {
+        _ body: (inout SourceElements) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try sourceElements.modify(id, body)
     }
 
@@ -482,7 +491,10 @@ struct ASTArena: ~Copyable {
         get { classElements[id] }
     }
     @inline(always)
-    mutating func modify<Result>(_ id: ClassElementID, _ body: (inout PropertyNode) throws -> Result) rethrows -> Result {
+    mutating func modify<Result, Failure: Error>(
+        _ id: ClassElementID,
+        _ body: (inout PropertyNode) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try classElements.modify(id, body)
     }
 
@@ -495,7 +507,10 @@ struct ASTArena: ~Copyable {
         get { moduleItems[id] }
     }
     @inline(always)
-    mutating func modify<Result>(_ id: ModuleItemID, _ body: (inout ModuleItemNode) throws -> Result) rethrows -> Result {
+    mutating func modify<Result, Failure: Error>(
+        _ id: ModuleItemID,
+        _ body: (inout ModuleItemNode) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try moduleItems.modify(id, body)
     }
 
@@ -508,7 +523,10 @@ struct ASTArena: ~Copyable {
         get { elements[id] }
     }
     @inline(always)
-    mutating func modify<Result>(_ id: ElementID, _ body: (inout ElementNode) throws -> Result) rethrows -> Result {
+    mutating func modify<Result, Failure: Error>(
+        _ id: ElementID,
+        _ body: (inout ElementNode) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try elements.modify(id, body)
     }
 
@@ -523,10 +541,10 @@ struct ASTArena: ~Copyable {
         get { expressionLists[id] }
     }
     @inline(always)
-    mutating func modify<Result>(
+    mutating func modify<Result, Failure: Error>(
         _ id: ExpressionListID,
-        _ body: (inout ExpressionListNode) throws -> Result
-    ) rethrows -> Result {
+        _ body: (inout ExpressionListNode) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try expressionLists.modify(id, body)
     }
 
@@ -539,7 +557,10 @@ struct ASTArena: ~Copyable {
         get { classExpressions[id] }
     }
     @inline(always)
-    mutating func modify<Result>(_ id: ClassExprID, _ body: (inout ClassExprNode) throws -> Result) rethrows -> Result {
+    mutating func modify<Result, Failure: Error>(
+        _ id: ClassExprID,
+        _ body: (inout ClassExprNode) throws(Failure) -> Result
+    ) throws(Failure) -> Result {
         try classExpressions.modify(id, body)
     }
 }
