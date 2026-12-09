@@ -1203,6 +1203,7 @@
 				WebKit/WKPage/SpacebarScrolling.cpp,
 				WebKit/WKPage/TerminateTwice.cpp,
 				WebKit/WKPage/TextFieldDidBeginAndEndEditing.cpp,
+				WebKit/WKPage/UseFixedLayout.cpp,
 				WebKit/WKPage/UserMedia.cpp,
 				WebKit/WKPage/UserMessage.cpp,
 				WebKit/WKPage/WebArchive.cpp,

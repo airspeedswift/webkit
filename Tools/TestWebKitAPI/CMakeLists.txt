@@ -572,6 +572,7 @@ if (ENABLE_WEBKIT)
         Tests/WebKit/WKPage/SpacebarScrolling.cpp
         Tests/WebKit/WKPage/TerminateTwice.cpp
         Tests/WebKit/WKPage/TextFieldDidBeginAndEndEditing.cpp
+        Tests/WebKit/WKPage/UseFixedLayout.cpp
         Tests/WebKit/WKPage/UserMedia.cpp
         Tests/WebKit/WKPage/UserMessage.cpp
         Tests/WebKit/WKPage/WKPageConfiguration.cpp
