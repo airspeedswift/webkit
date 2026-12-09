@@ -144,33 +144,64 @@ class Opcode
         lines.join("\n")
     end
 
-    def swift_encoder
+    def swift_has_labels?
+        !swift_label_args.empty?
+    end
+
+    def swift_encoder_params
         params = swift_param_list
         params += ", metadataID: UInt32" if swift_has_metadata?
-        checks = swift_operands.map { |operand| "#{operand}.fits(in: size)" }
+        params
+    end
+
+    # What every encoding runs before its bytes, in this order, with `size` the OpcodeSize expression: the
+    # checkpoints flag, the jump targets, the fits checks, then the opcode and the forward jumps recorded.
+    def swift_encode_prologue(size)
+        checks = swift_operands.map { |operand| "#{operand}.fits(in: #{size})" }
         label_targets = swift_label_args.map do |arg|
             "        let #{arg.swift_operand} = #{arg.swift_name}.relativeTarget(from: position)"
         end
         forward_jumps = swift_label_args.map do |arg|
-            "        sink.addUnresolvedJump(from: #{arg.swift_name}, at: position, opcodeID: opcodeID, size: size, in: &context)"
+            "        sink.addUnresolvedJump(from: #{arg.swift_name}, at: position, opcodeID: opcodeID, size: #{size}, in: &context)"
         end
         lines = []
-        lines << "    private static func encode<Sink: BytecodeInstructionSink & ~Copyable>(#{params}, size: OpcodeSize) -> Bool {"
         lines << "        sink.setUsesCheckpoints(in: &context)" unless @checkpoints.nil?
         lines << "        let position = sink.instructionPosition(in: &context)" unless label_targets.empty?
         lines += label_targets
         if checks.empty?
-            lines << "        sink.recordOpcode(opcodeID, size: size, in: &context)"
+            lines << "        sink.recordOpcode(opcodeID, size: #{size}, in: &context)"
         else
             lines << "        guard #{checks.join(",\n            ")} else {"
             lines << "            return false"
             lines << "        }"
-            lines << "        sink.recordOpcode(opcodeID, size: size, in: &context)"
+            lines << "        sink.recordOpcode(opcodeID, size: #{size}, in: &context)"
         end
-        lines += forward_jumps
+        lines + forward_jumps
+    end
+
+    # A jump's encoder in every size. Out of line: the default emit inlines only the narrow encoding, and comes
+    # here for wide16 and wide32, which few jumps need.
+    def swift_encoder
+        lines = []
+        lines << "    @inline(never)" if swift_has_labels?
+        lines << "    private static func encode<Sink: BytecodeInstructionSink & ~Copyable>(#{swift_encoder_params}, size: OpcodeSize) -> Bool {"
+        lines += swift_encode_prologue("size")
         lines << "        switch size {"
         lines += [:narrow, :wide16, :wide32].map { |size| swift_encode_case(size) }
         lines << "        }"
+        lines << "        return true"
+        lines << "    }"
+        lines.join("\n")
+    end
+
+    # A jump's narrow encoding alone, no size switch: what the default emit runs inline for nearly every jump.
+    def swift_narrow_encoder
+        lines = []
+        lines << "    // Always inlined: its one caller is the default emit above, whose first try it is."
+        lines << "    @inline(__always)"
+        lines << "    private static func encodeNarrow<Sink: BytecodeInstructionSink & ~Copyable>(#{swift_encoder_params}) -> Bool {"
+        lines += swift_encode_prologue(".narrow")
+        lines += swift_encode_case(:narrow).lines.drop(1).map { |line| line.chomp.sub(/\A    /, "") }
         lines << "        return true"
         lines << "    }"
         lines.join("\n")
@@ -180,16 +211,25 @@ class Opcode
         swift_has_metadata? ? "        let metadataID = sink.addMetadata(for: opcodeID, in: &context)\n" : ""
     end
 
-    def swift_encode_call(size)
+    def swift_encode_args
         args = swift_forwarded_args
         args += ", metadataID: metadataID" if swift_has_metadata?
-        "encode(#{args}, size: #{size})"
+        args
+    end
+
+    def swift_encode_call(size)
+        "encode(#{swift_encode_args}, size: #{size})"
+    end
+
+    # The default emit's first try: a jump's narrow encoder, the generic encoder otherwise.
+    def swift_first_encode_call
+        swift_has_labels? ? "encodeNarrow(#{swift_encode_args})" : swift_encode_call(".narrow")
     end
 
     def swift_emitters
         <<-EOF.chomp
     static func emit<Sink: BytecodeInstructionSink & ~Copyable>(#{swift_param_list}) {
-#{swift_metadata_local}        if #{swift_encode_call(".narrow")} {
+#{swift_metadata_local}        if #{swift_first_encode_call} {
             return
         }
         if #{swift_encode_call(".wide16")} {
@@ -261,7 +301,7 @@ enum #{capitalized_name} {
     static let opcodeID = OpcodeID.#{Swift::case_name(self)}
     static let length = #{length}
 
-#{([swift_emitters] + swift_setters + (swift_is_size_prefix? ? [] : [swift_decoder]) + [swift_encoder]).join("\n\n")}
+#{([swift_emitters] + swift_setters + (swift_is_size_prefix? ? [] : [swift_decoder]) + (swift_has_labels? ? [swift_narrow_encoder] : []) + [swift_encoder]).join("\n\n")}
 }
 EOF
     end
