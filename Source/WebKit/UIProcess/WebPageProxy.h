@@ -840,7 +840,8 @@ template<typename... Arguments> struct ReplyWithConnectionType<CompletionHandler
 };
 template<typename Message> using ReplyWithConnection = typename ReplyWithConnectionType<typename Message::Reply>::Type;
 
-class WebPageProxy final : public API::ObjectImpl<API::Object::Type::Page>, public IPC::MessageReceiver {
+// Accessors of private members, each reading one member or writing one non-const scalar: WebPageProxy+Private.swift.
+class SWIFT_PRIVATE_FILEID("WebKit/WebPageProxy+Private.swift") WebPageProxy final : public API::ObjectImpl<API::Object::Type::Page>, public IPC::MessageReceiver {
 public:
     static Ref<WebPageProxy> create(PageClient&, WebProcessProxy&, Ref<API::PageConfiguration>&&);
     virtual ~WebPageProxy();

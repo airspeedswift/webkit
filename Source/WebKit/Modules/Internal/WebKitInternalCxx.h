@@ -472,3 +472,6 @@
 #include "EventDispatcherMessages.h"
 #include "WebFrameMessages.h"
 #include "WebPageMessages.h"
+
+// WebPageProxyMessageReceiver.swift implements the dispatch functions this header declares (SwiftDispatch::WebPageProxy).
+#include "WebPageProxyMessages.h"
