@@ -58,7 +58,7 @@ private struct CacheStorageManagerState {
     }
 
     var updateCounter: UInt64
-    var size = Size.unknown
+    var size: Size = .unknown
     var cacheRefConnections: [CacheKey: CacheReferences] = [:]
     var activeConnections: Set<UInt64> = []
 }
