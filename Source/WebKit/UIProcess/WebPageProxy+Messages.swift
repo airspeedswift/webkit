@@ -48,4 +48,9 @@ extension WebKit.WebPageProxy {
     func performSwitchHapticFeedback(connection: IPC.Connection) {
         pageClient()?.performSwitchHapticFeedback()
     }
+
+    func requestScrollToRect(connection: IPC.Connection, targetRect: IPCTypes.FloatRect, origin: IPCTypes.FloatPoint) {
+        let rect = WebCore.FloatRect(targetRect.location.x, targetRect.location.y, targetRect.size.width, targetRect.size.height)
+        pageClient()?.requestScrollToRect(rect, WebCore.FloatPoint(origin.x, origin.y))
+    }
 }

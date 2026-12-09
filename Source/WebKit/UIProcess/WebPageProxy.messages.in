@@ -551,7 +551,7 @@ messages -> WebPageProxy {
 
     DidRestoreScrollPosition() SwiftTypes
     
-    RequestScrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin)
+    RequestScrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin) SwiftTypes
 
     GetLoadDecisionForIcons(Vector<std::pair<WebKit::CallbackID, WebCore::LinkIcon>> icons)
 

@@ -1501,7 +1501,6 @@ public:
     void setInputMethodState(std::optional<InputMethodState>&&);
 #endif
         
-    void requestScrollToRect(const WebCore::FloatRect& targetRect, const WebCore::FloatPoint& origin);
     void scrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin);
     void setContentOffset(OptionalInt x, OptionalInt y, WebCore::ScrollIsAnimated);
     void scrollToEdge(BoolRectEdges, WebCore::ScrollIsAnimated);

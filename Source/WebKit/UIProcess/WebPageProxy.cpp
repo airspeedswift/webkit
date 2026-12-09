@@ -21969,12 +21969,6 @@ void WebPageProxy::createMediaSessionCoordinator(Ref<MediaSessionCoordinatorProx
 }
 #endif
 
-void WebPageProxy::requestScrollToRect(const FloatRect& targetRect, const FloatPoint& origin)
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->requestScrollToRect(targetRect, origin);
-}
-
 void WebPageProxy::scrollToRect(FloatRect targetRect, FloatPoint origin)
 {
     send(Messages::WebPage::ScrollToRect(targetRect, origin));
