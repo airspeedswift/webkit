@@ -24,7 +24,8 @@ Copyright (C) 2010-2024 Apple Inc. All rights reserved.
     ExceptionForEnabledBy,
     DispatchedFrom=WebContent,
     DispatchedTo=UI,
-    SharedPreferencesNeedsConnection
+    SharedPreferencesNeedsConnection,
+    SwiftImplementation
 ]
 messages -> WebPageProxy {
     # UI messages
@@ -43,7 +44,7 @@ messages -> WebPageProxy {
     TakeFocus(enum:uint8_t WebCore::FocusDirection direction)
     FocusFromServiceWorker() -> ()
     FocusedFrameChanged(std::optional<WebCore::FrameIdentifier> frameID)
-    SetRenderTreeSize(uint64_t treeSize)
+    SetRenderTreeSize(uint64_t treeSize) SwiftTypes
     SetIsResizable(bool isResizable)
     SetWindowFrameIPC(WebCore::FloatRect windowFrame)
 #if ENABLE(DOCUMENT_PIP)
