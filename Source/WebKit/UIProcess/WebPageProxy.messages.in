@@ -467,7 +467,7 @@ messages -> WebPageProxy {
     ShowDataDetectorsUIForPositionInformation(struct WebKit::InteractionInformationAtPosition information)
 #endif
 
-    DidChangeInspectorFrontendCount(uint32_t count)
+    DidChangeInspectorFrontendCount(uint32_t count) SwiftTypes
     SendMessageToInspectorFrontend(String targetId, String message)
     FrameDidPauseForDebugger(WebCore::FrameIdentifier frameID)
     FrameDidContinueForDebugger(WebCore::FrameIdentifier frameID)

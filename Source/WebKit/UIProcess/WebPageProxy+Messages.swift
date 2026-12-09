@@ -29,6 +29,10 @@ extension WebKit.WebPageProxy {
         storeRenderTreeSize(treeSize)
     }
 
+    func didChangeInspectorFrontendCount(connection: IPC.Connection, count: UInt32) {
+        didChangeInspectorFrontendCount(count)
+    }
+
     func useFixedLayoutDidChange(connection: IPC.Connection, useFixedLayout: Bool) {
         storeUseFixedLayout(useFixedLayout)
     }
