@@ -397,7 +397,7 @@ extension ASTBuilder {
         let expr1 = lhs.expression
         let expr2 = rhs.expression
         let rightHasAssignments = rhs.info.hasAssignment
-        let tokenType = JSC.JSTokenType(rawValue: UInt32(bitPattern: token))
+        let tokenType = JSC.JSTokenType(rawValue: JSC.JSTokenType.RawValue(truncatingIfNeeded: token))
         if let operation = Self.plainBinaryOperation(tokenType) {
             return .expression(arena.makeBinaryOp(location, operation, expr1, expr2, rightHasAssignments: rightHasAssignments))
         }
@@ -1319,7 +1319,7 @@ extension ASTBuilder {
         // If the operator is right associative, we should not reduce the stack right now.
         let last = scratch.binaryOperatorStack[scratch.binaryOperatorStack.count - 1]
         if precedence == last.precedence {
-            return UInt32(bitPattern: last.token) & JSC.RightAssociativeBinaryOpTokenFlag.rawValue == 0
+            return JSC.JSTokenType.RawValue(truncatingIfNeeded: last.token) & JSC.RightAssociativeBinaryOpTokenFlag.rawValue == 0
         }
         return precedence < last.precedence
     }
