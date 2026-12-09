@@ -3167,6 +3167,10 @@ public:
     template<typename M> IPC::ConnectionSendSyncResult<M> sendSyncToProcessContainingFrame(std::optional<WebCore::FrameIdentifier>, M&&, const IPC::Timeout&);
     template<typename M> IPC::ConnectionSendSyncResult<M> sendSyncToProcessContainingFrame(std::optional<WebCore::FrameIdentifier>, M&&, const IPC::Timeout&, OptionSet<IPC::SendSyncOption>);
     Ref<WebProcessProxy> processContainingFrame(std::optional<WebCore::FrameIdentifier>);
+    // The process and page identifier that sendToFocusedOrMainFrameProcess() sends to, for Swift's generated senders.
+    // FIXME: Move these to Swift when sendToWebPage() is in Swift.
+    WebProcessProxy* WTF_NONNULL focusedOrMainFrameProcessForSwift() SWIFT_NAME(focusedOrMainFrameProcess());
+    WebCore::PageIdentifier focusedOrMainFramePageIDForSwift() SWIFT_NAME(focusedOrMainFramePageID());
 
     RefPtr<WebFrameProxy> frameForRemoteUserInputEventRedispatch(IPC::Connection* replyingConnection, std::optional<WebCore::FrameIdentifier> sourceFrameID, WebCore::FrameIdentifier targetFrameID);
 

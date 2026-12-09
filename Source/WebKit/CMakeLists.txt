@@ -2002,6 +2002,7 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/UIProcess/WebBackForwardList.swift
     ${WEBKIT_DIR}/UIProcess/WebPageProxy+Messages.swift
     ${WEBKIT_DIR}/UIProcess/WebPageProxy+Private.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+Senders.swift
     ${WebKit_DERIVED_SOURCES_DIR}/WebPageProxyMessageReceiver.swift
 )
 

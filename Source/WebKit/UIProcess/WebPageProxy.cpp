@@ -4275,13 +4275,6 @@ void WebPageProxy::clearSelection(std::optional<FrameIdentifier> frameID)
     sendToProcessContainingFrame(frameID, Messages::WebPage::ClearSelection());
 }
 
-void WebPageProxy::restoreSelectionInFocusedEditableElement()
-{
-    if (!hasRunningProcess())
-        return;
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::RestoreSelectionInFocusedEditableElement());
-}
-
 void WebPageProxy::validateCommand(const String& commandName, CompletionHandler<void(bool, int32_t)>&& callbackFunction)
 {
     if (!hasRunningProcess())
@@ -4290,44 +4283,12 @@ void WebPageProxy::validateCommand(const String& commandName, CompletionHandler<
     sendWithAsyncReplyToFocusedOrMainFrameProcess(Messages::WebPage::ValidateCommand(commandName), WTF::move(callbackFunction));
 }
 
-void WebPageProxy::increaseListLevel()
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::IncreaseListLevel());
-}
-
-void WebPageProxy::decreaseListLevel()
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::DecreaseListLevel());
-}
-
-void WebPageProxy::changeListType()
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::ChangeListType());
-}
-
 void WebPageProxy::applyBlockPresentationIntent(BlockPresentationIntent intent)
 {
     if (!hasRunningProcess())
         return;
 
     sendToFocusedOrMainFrameProcess(Messages::WebPage::ApplyBlockPresentationIntent(intent));
-}
-
-void WebPageProxy::setBaseWritingDirection(WritingDirection direction)
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::SetBaseWritingDirection(direction));
 }
 
 const EditorState& WebPageProxy::editorState() const
@@ -4404,14 +4365,6 @@ void WebPageProxy::scheduleFullEditorStateUpdate()
         sendToProcessContainingFrame(frame->frameID(), Messages::WebPage::ScheduleFullEditorStateUpdate());
     else
         send(Messages::WebPage::ScheduleFullEditorStateUpdate());
-}
-
-void WebPageProxy::selectAll()
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::SelectAll());
 }
 
 static std::optional<DOMPasteAccessCategory> pasteAccessCategoryForCommand(const String& commandName)
@@ -6326,22 +6279,6 @@ void WebPageProxy::resetPointerCapture()
     forEachWebContentProcess([&](auto& process, auto pageID) {
         process.send(Messages::WebPage::ResetPointerCapture(), pageID);
     });
-}
-
-void WebPageProxy::scrollBy(ScrollDirection direction, ScrollGranularity granularity)
-{
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::ScrollBy(direction, granularity));
-}
-
-void WebPageProxy::centerSelectionInVisibleArea()
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::CenterSelectionInVisibleArea());
 }
 
 #if ENABLE(APP_BOUND_DOMAINS)
@@ -18918,11 +18855,6 @@ void WebPageProxy::exitImmersive(CompletionHandler<void()>&& completion)
 }
 #endif
 
-void WebPageProxy::copyLinkWithHighlight()
-{
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::CopyLinkWithHighlight());
-}
-
 #if !PLATFORM(COCOA)
 
 Color WebPageProxy::platformUnderPageBackgroundColor() const
@@ -19005,11 +18937,6 @@ void WebPageProxy::didFinishLoadingDataForCustomContentProvider(IPC::Connection&
 
     if (RefPtr pageClient = this->pageClient())
         pageClient->didFinishLoadingDataForCustomContentProvider(ResourceResponseBase::sanitizeSuggestedFilename(WTF::move(suggestedFilename)), dataReference);
-}
-
-void WebPageProxy::backForwardRemovedItem(BackForwardFrameItemIdentifier frameItemID)
-{
-    send(Messages::WebPage::DidRemoveBackForwardItem(frameItemID));
 }
 
 void WebPageProxy::setCanRunModal(bool canRunModal)
@@ -20786,14 +20713,6 @@ void WebPageProxy::requestStorageAccessConfirm(const RegistrableDomain& subFrame
     m_navigationClient->didPromptForStorageAccess(*this, topFrameDomain.string(), subFrameDomain.string(), !!organizationStorageAccessPromptQuirk);
 }
 
-void WebPageProxy::didCommitCrossSiteLoadWithDataTransferFromPrevalentResource()
-{
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::WasLoadedWithDataTransferFromPrevalentResource());
-}
-
 bool WebPageProxy::useDarkAppearance() const
 {
     RefPtr pageClient = this->pageClient();
@@ -21673,11 +21592,6 @@ void WebPageProxy::setIsTakingSnapshotsForApplicationSuspension(bool isTakingSna
     });
 }
 
-void WebPageProxy::setNeedsDOMWindowResizeEvent()
-{
-    send(Messages::WebPage::SetNeedsDOMWindowResizeEvent());
-}
-
 void WebPageProxy::loadServiceWorker(const URL& url, bool usingModules, CompletionHandler<void(bool success)>&& completionHandler)
 {
     if (m_isClosed)
@@ -22514,6 +22428,22 @@ void WebPageProxy::sendToFocusedOrMainFrameProcess(M&& message, OptionSet<IPC::S
 {
     RefPtr frame = focusedOrMainFrame();
     sendToProcessContainingFrame(frame ? std::optional(frame->frameID()) : std::nullopt, std::forward<M>(message), options);
+}
+
+WebProcessProxy* WebPageProxy::focusedOrMainFrameProcessForSwift()
+{
+    RefPtr frame = focusedOrMainFrame();
+    return &sendToWebPage(frame ? std::optional(frame->frameID()) : std::nullopt, [](auto& targetPage) -> WebProcessProxy& {
+        return targetPage.siteIsolatedProcess();
+    });
+}
+
+PageIdentifier WebPageProxy::focusedOrMainFramePageIDForSwift()
+{
+    RefPtr frame = focusedOrMainFrame();
+    return sendToWebPage(frame ? std::optional(frame->frameID()) : std::nullopt, [](auto& targetPage) {
+        return targetPage.identifierInSiteIsolatedProcess();
+    });
 }
 
 template<typename M, typename C>
@@ -23638,12 +23568,6 @@ void WebPageProxy::setAllowsLayoutViewportHeightExpansion(bool value)
     internals().allowsLayoutViewportHeightExpansion = value;
     if (RefPtr pageClient = this->pageClient())
         pageClient->scheduleVisibleContentRectUpdate();
-}
-
-void WebPageProxy::closeCurrentTypingCommand()
-{
-    if (hasRunningProcess())
-        sendToFocusedOrMainFrameProcess(Messages::WebPage::CloseCurrentTypingCommand());
 }
 
 bool WebPageProxy::isAlwaysOnLoggingAllowed() const
