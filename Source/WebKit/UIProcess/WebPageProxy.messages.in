@@ -644,7 +644,7 @@ messages -> WebPageProxy {
     RemoveMediaUsageManagerSession(WebCore::MediaSessionIdentifier identifier);
 #endif
 
-    SetHasExecutedAppBoundBehaviorBeforeNavigation()
+    SetHasExecutedAppBoundBehaviorBeforeNavigation() SwiftTypes
 
 #if PLATFORM(MAC)
     ChangeUniversalAccessZoomFocus(WebCore::IntRect viewRect, WebCore::IntRect caretRect)

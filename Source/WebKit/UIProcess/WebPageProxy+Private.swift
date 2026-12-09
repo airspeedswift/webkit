@@ -32,4 +32,8 @@ extension WebKit.WebPageProxy {
     func storeUseFixedLayout(_ useFixedLayout: Bool) {
         m_useFixedLayout = useFixedLayout
     }
+
+    func markExecutedAppBoundBehaviorBeforeNavigation() {
+        m_hasExecutedAppBoundBehaviorBeforeNavigation = true
+    }
 }

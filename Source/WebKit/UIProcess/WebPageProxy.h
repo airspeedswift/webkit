@@ -2794,8 +2794,6 @@ public:
 
     void setDevicePostureType(WebCore::DevicePostureType);
 
-    void setHasExecutedAppBoundBehaviorBeforeNavigation() { m_hasExecutedAppBoundBehaviorBeforeNavigation = true; }
-
     WebPopupMenuProxy* activePopupMenu() const LIFETIME_BOUND { return m_activePopupMenu.get(); }
 #if ENABLE(CONTEXT_MENUS) && !PLATFORM(MAC)
     WebContextMenuProxy* activeContextMenu() const LIFETIME_BOUND { return m_activeContextMenu.get(); }
