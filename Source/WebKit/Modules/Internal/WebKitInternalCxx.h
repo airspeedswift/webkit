@@ -51,6 +51,7 @@
 #include "IsolatedSiteStore.h"
 #include "LegacyGlobalSettings.h"
 #include "LegacySessionStateCoding.h"
+#include "LogInitialization.h"
 #include "Logging.h"
 #include "NetworkConnectionToWebProcess.h"
 #include "ProcessThrottler.h"
@@ -138,7 +139,6 @@
 #endif
 
 #if ENABLE(GPU_PROCESS_CORE_SWIFT)
-#include "LogInitialization.h"
 #include <WebCore/LogInitialization.h>
 #endif
 
