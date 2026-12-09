@@ -511,7 +511,7 @@ messages -> WebPageProxy {
 
     DidResignInputElementStrongPasswordAppearance(WebKit::UserData userData)
 
-    PerformSwitchHapticFeedback()
+    PerformSwitchHapticFeedback() SwiftTypes
 
 #if ENABLE(CONTENT_EXTENSIONS)
     ContentRuleListNotification(URL url, struct WebCore::ContentRuleListResults results)

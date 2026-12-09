@@ -20364,12 +20364,6 @@ void WebPageProxy::didResignInputElementStrongPasswordAppearance(IPC::Connection
     m_uiClient->didResignInputElementStrongPasswordAppearance(*this, WebProcessProxy::fromConnection(connection)->transformHandlesToObjects(protect(userData.object()).get()).get());
 }
 
-void WebPageProxy::performSwitchHapticFeedback()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->performSwitchHapticFeedback();
-}
-
 #if ENABLE(WIRELESS_PLAYBACK_TARGET) && !PLATFORM(IOS_FAMILY)
 
 void WebPageProxy::addPlaybackTargetPickerClient(PlaybackTargetClientContextIdentifier contextId)

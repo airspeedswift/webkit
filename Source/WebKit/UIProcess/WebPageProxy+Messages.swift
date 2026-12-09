@@ -44,4 +44,8 @@ extension WebKit.WebPageProxy {
     func didRestoreScrollPosition(connection: IPC.Connection) {
         pageClient()?.didRestoreScrollPosition()
     }
+
+    func performSwitchHapticFeedback(connection: IPC.Connection) {
+        pageClient()?.performSwitchHapticFeedback()
+    }
 }

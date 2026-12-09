@@ -3898,8 +3898,6 @@ private:
 
     void didResignInputElementStrongPasswordAppearance(IPC::Connection&, const UserData&);
 
-    void performSwitchHapticFeedback();
-
     void handleMessage(IPC::Connection&, const String& messageName, const UserData& messageBody);
     void handleSynchronousMessage(IPC::Connection&, const String& messageName, const UserData& messageBody, CompletionHandler<void(UserData&&)>&&);
 
