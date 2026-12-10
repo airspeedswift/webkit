@@ -750,6 +750,14 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncToString, (JSGlobalObject* globalObject,
     return JSValue::encode(stringObject->internalValue());
 }
 
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline (resolved string, in-range index, a character < 256).
+extern "C" {
+extern decltype(&stringProtoFuncCharAt) const g_swiftLLIntStringCharAt;
+decltype(&stringProtoFuncCharAt) const g_swiftLLIntStringCharAt = stringProtoFuncCharAt;
+}
+#endif
+
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncCharAt, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
@@ -775,6 +783,16 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncCharAt, (JSGlobalObject* globalObject, C
         return JSValue::encode(jsSingleCharacterString(vm, view[static_cast<unsigned>(dpos)]));
     return JSValue::encode(jsEmptyString(vm));
 }
+
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline (a resolved string, an in-range uint32 index), as
+// the DFG's CharCodeAtIntrinsic does; it recognizes the callee by this address (NativeExecutable::m_function; with
+// the JIT off host functions record NoIntrinsic). A function-pointer constant: no static initializer.
+extern "C" {
+extern decltype(&stringProtoFuncCharCodeAt) const g_swiftLLIntStringCharCodeAt;
+decltype(&stringProtoFuncCharCodeAt) const g_swiftLLIntStringCharCodeAt = stringProtoFuncCharCodeAt;
+}
+#endif
 
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncCharCodeAt, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
@@ -987,6 +1005,15 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncLastIndexOf, (JSGlobalObject* globalObje
         return JSValue::encode(jsNumber(-1));
     return JSValue::encode(jsNumber(result));
 }
+
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline for int32 offsets on a resolved or substring string
+// (stringSlice -> jsSubstringOfResolved, leaving the two-character atom case to C++); recognized by this address.
+extern "C" {
+extern decltype(&stringProtoFuncSlice) const g_swiftLLIntStringSlice;
+decltype(&stringProtoFuncSlice) const g_swiftLLIntStringSlice = stringProtoFuncSlice;
+}
+#endif
 
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncSlice, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {

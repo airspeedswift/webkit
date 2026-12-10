@@ -131,6 +131,14 @@ void MathObject::finishCreation(VM& vm, JSGlobalObject* globalObject)
 
 // ------------------------------ Functions --------------------------------
 
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline for number arguments; recognized by this address.
+extern "C" {
+extern decltype(&mathProtoFuncAbs) const g_swiftLLIntMathAbs;
+decltype(&mathProtoFuncAbs) const g_swiftLLIntMathAbs = mathProtoFuncAbs;
+}
+#endif
+
 JSC_DEFINE_HOST_FUNCTION(mathProtoFuncAbs, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return JSValue::encode(jsNumber(std::abs(callFrame->argument(0).toNumber(globalObject))));
@@ -185,6 +193,14 @@ JSC_DEFINE_HOST_FUNCTION(mathProtoFuncExp, (JSGlobalObject* globalObject, CallFr
 {
     return JSValue::encode(jsDoubleNumber(Math::exp(callFrame->argument(0).toNumber(globalObject))));
 }
+
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline for number arguments; recognized by this address.
+extern "C" {
+extern decltype(&mathProtoFuncFloor) const g_swiftLLIntMathFloor;
+decltype(&mathProtoFuncFloor) const g_swiftLLIntMathFloor = mathProtoFuncFloor;
+}
+#endif
 
 JSC_DEFINE_HOST_FUNCTION(mathProtoFuncFloor, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
@@ -280,6 +296,14 @@ JSC_DEFINE_HOST_FUNCTION(mathProtoFuncLog, (JSGlobalObject* globalObject, CallFr
     return JSValue::encode(jsDoubleNumber(Math::log(callFrame->argument(0).toNumber(globalObject))));
 }
 
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline for number arguments; recognized by this address.
+extern "C" {
+extern decltype(&mathProtoFuncMax) const g_swiftLLIntMathMax;
+decltype(&mathProtoFuncMax) const g_swiftLLIntMathMax = mathProtoFuncMax;
+}
+#endif
+
 JSC_DEFINE_HOST_FUNCTION(mathProtoFuncMax, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
@@ -298,6 +322,14 @@ JSC_DEFINE_HOST_FUNCTION(mathProtoFuncMax, (JSGlobalObject* globalObject, CallFr
     }
     return JSValue::encode(jsNumber(result));
 }
+
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline for number arguments; recognized by this address.
+extern "C" {
+extern decltype(&mathProtoFuncMin) const g_swiftLLIntMathMin;
+decltype(&mathProtoFuncMin) const g_swiftLLIntMathMin = mathProtoFuncMin;
+}
+#endif
 
 JSC_DEFINE_HOST_FUNCTION(mathProtoFuncMin, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
@@ -356,6 +388,14 @@ JSC_DEFINE_HOST_FUNCTION(mathProtoFuncSin, (JSGlobalObject* globalObject, CallFr
 {
     return JSValue::encode(jsDoubleNumber(Math::sin(callFrame->argument(0).toNumber(globalObject))));
 }
+
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline for number arguments; recognized by this address.
+extern "C" {
+extern decltype(&mathProtoFuncSqrt) const g_swiftLLIntMathSqrt;
+decltype(&mathProtoFuncSqrt) const g_swiftLLIntMathSqrt = mathProtoFuncSqrt;
+}
+#endif
 
 JSC_DEFINE_HOST_FUNCTION(mathProtoFuncSqrt, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {

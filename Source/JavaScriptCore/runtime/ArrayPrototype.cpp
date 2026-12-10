@@ -562,6 +562,15 @@ JSC_DEFINE_HOST_FUNCTION(arrayProtoFuncPop, (JSGlobalObject* globalObject, CallF
     return JSValue::encode(result);
 }
 
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The Swift LLInt answers op_call of this host function inline for one argument pushed into spare capacity of an
+// Int32 / Contiguous / Double array (JSArray::pushInline's fast case); recognized by this address.
+extern "C" {
+extern decltype(&arrayProtoFuncPush) const g_swiftLLIntArrayPush;
+decltype(&arrayProtoFuncPush) const g_swiftLLIntArrayPush = arrayProtoFuncPush;
+}
+#endif
+
 JSC_DEFINE_HOST_FUNCTION(arrayProtoFuncPush, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();

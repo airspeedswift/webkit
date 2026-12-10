@@ -130,6 +130,12 @@ JSFunction* JSFunction::create(VM& vm, JSGlobalObject* globalObject, unsigned le
     Structure* structure = globalObject->hostFunctionStructure();
     JSFunction* function = new (NotNull, allocateCell<JSFunction>(vm)) JSFunction(vm, executable, globalObject, structure);
     function->finishCreation(vm);
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+    // A host function the Swift LLInt's op_call answers inline (its NativeExecutable is marked, VM.cpp) is marked
+    // too, so op_call rules out every other callee with one flag test on the callee cell.
+    if (executable->perCellBit())
+        function->setPerCellBit(true);
+#endif
     return function;
 }
 

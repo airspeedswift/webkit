@@ -910,19 +910,37 @@ static Ref<NativeJITCode> jitCodeForConstructTrampoline()
     return result.get();
 }
 
+#ifdef WK_SWIFT_LLINT_BUILTIN_INTRINSICS
+// The host functions the Swift LLInt's op_call answers inline (exported where each is defined). Their executables
+// carry TypeInfoPerCellBit, so op_call rules out every other native function with one bit test.
+extern "C" const uintptr_t g_swiftLLIntStringCharCodeAt, g_swiftLLIntStringCharAt, g_swiftLLIntArrayPush, g_swiftLLIntMathSqrt,
+    g_swiftLLIntMathFloor, g_swiftLLIntMathAbs, g_swiftLLIntMathMin, g_swiftLLIntMathMax, g_swiftLLIntStringSlice;
+static NativeExecutable* markSwiftLLIntIntrinsicHost(NativeExecutable* executable, NativeFunction function)
+{
+    auto f = std::bit_cast<uintptr_t>(function);
+    if (f == g_swiftLLIntStringCharCodeAt || f == g_swiftLLIntStringCharAt || f == g_swiftLLIntArrayPush || f == g_swiftLLIntMathSqrt
+        || f == g_swiftLLIntMathFloor || f == g_swiftLLIntMathAbs || f == g_swiftLLIntMathMin || f == g_swiftLLIntMathMax
+        || f == g_swiftLLIntStringSlice)
+        executable->setPerCellBit(true);
+    return executable;
+}
+#else
+static NativeExecutable* markSwiftLLIntIntrinsicHost(NativeExecutable* executable, NativeFunction) { return executable; }
+#endif
+
 NativeExecutable* VM::getHostFunction(NativeFunction function, ImplementationVisibility implementationVisibility, Intrinsic intrinsic, NativeFunction constructor, const DOMJIT::Signature* signature, unsigned length, const String& name)
 {
 #if ENABLE(JIT)
     if (Options::useJIT()) {
-        return jitStubs->hostFunctionStub(
+        return markSwiftLLIntIntrinsicHost(jitStubs->hostFunctionStub(
             *this, toTagged(function), toTagged(constructor),
             intrinsic != NoIntrinsic ? thunkGeneratorForIntrinsic(intrinsic) : nullptr,
-            implementationVisibility, intrinsic, signature, length, name);
+            implementationVisibility, intrinsic, signature, length, name), function);
     }
 #endif // ENABLE(JIT)
     UNUSED_PARAM(intrinsic);
     UNUSED_PARAM(signature);
-    return NativeExecutable::create(*this, jitCodeForCallTrampoline(intrinsic), toTagged(function), jitCodeForConstructTrampoline(), toTagged(constructor), implementationVisibility, length, name);
+    return markSwiftLLIntIntrinsicHost(NativeExecutable::create(*this, jitCodeForCallTrampoline(intrinsic), toTagged(function), jitCodeForConstructTrampoline(), toTagged(constructor), implementationVisibility, length, name), function);
 }
 
 NativeExecutable* VM::getBoundFunction(bool isJSFunction, SourceTaintedOrigin taintedness)
