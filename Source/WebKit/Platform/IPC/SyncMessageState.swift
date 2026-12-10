@@ -140,7 +140,8 @@ extension SyncMessageStateQueues: Sendable {
 }
 
 /// A binary semaphore: signals made before a wait collapse into one wake-up.
-private struct MachBinarySemaphore: ~Copyable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct MachBinarySemaphore: ~Copyable, Sendable {
     private let didSignal = Atomic<Bool>(false)
     private let semaphore = MachSemaphore()
 
