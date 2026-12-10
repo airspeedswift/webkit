@@ -35,6 +35,7 @@ require "self_hash"
 require "settings"
 require "shellwords"
 require "transform"
+require "swift_llint"
 
 class Assembler
     def initialize(outp)
@@ -318,6 +319,9 @@ OptionParser.new do |opts|
     opts.on("--depfile=DEPFILE", "Path to write Makefile-style discovered dependencies to.") do |path|
         $options[:depfile] = path
     end
+    opts.on("--swift-llint-compile-out=FILE", "Compile out the handler bodies listed in FILE, which run in Swift instead (swift_llint.rb).") do |path|
+        $options[:swift_llint_compile_out] = path
+    end
 end.parse!
 
 begin
@@ -335,6 +339,9 @@ inputHash =
     " " + Digest::SHA1.hexdigest(configurationList.map{|v| (v[0] + [v[1]]).join(' ')}.join(' ')) +
     " " + selfHash +
     " " + Digest::SHA1.hexdigest($options.has_key?(:platform) ? $options[:platform] : "")
+if $options[:swift_llint_compile_out]
+    inputHash += " swift-llint-compile-out " + Digest::SHA1.hexdigest(IO::read($options[:swift_llint_compile_out]))
+end
 
 if FileTest.exist?(outputFlnm) and (not $options[:depfile] or FileTest.exist?($options[:depfile]))
     lastLine = nil
@@ -390,6 +397,11 @@ File.open(outputFlnm, "w") {
             mapping = buildOffsetsMap(lowLevelAST, offsetsList)
             lowLevelAST = lowLevelAST.resolve(mapping)
             lowLevelAST.validate
+            # Only the ARM64 (not ARM64E) backend has Swift handlers (LLIntData.cpp: CPU(ARM64) && !CPU(ARM64E)); every
+            # other backend of a universal or arm64e build keeps its asm.
+            if $options[:swift_llint_compile_out] and backend == "ARM64"
+                lowLevelAST = swiftLLIntCompileOut(lowLevelAST, $options[:swift_llint_compile_out])
+            end
             emitCodeInConfiguration(concreteSettings, lowLevelAST, backend) {
                 $currentSettings = concreteSettings
                 $asm.inAsm {
