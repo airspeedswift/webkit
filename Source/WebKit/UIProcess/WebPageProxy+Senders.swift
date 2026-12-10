@@ -57,6 +57,29 @@ extension WebKit.WebPageProxy {
     func setNeedsDOMWindowResizeEvent() {
         Messages.WebPage.sendSetNeedsDOMWindowResizeEvent(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64())
     }
+
+    @cxx
+    @implementation
+    func scrollToRect(_ targetRect: WebCore.FloatRect, _ origin: WebCore.FloatPoint) {
+        Messages.WebPage.sendScrollToRect(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), targetRect, origin)
+    }
+
+    @cxx
+    @implementation
+    func generateTestReport(_ message: WTF.String, _ group: WTF.String) {
+        Messages.WebPage.sendGenerateTestReport(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), message, group)
+    }
+
+    @cxx
+    @implementation
+    func useRedirectionForCurrentNavigation(_ response: WebCore.ResourceResponse) {
+        assert(response.isRedirection())
+        Messages.WebPage.sendUseRedirectionForCurrentNavigation(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            response
+        )
+    }
 }
 
 // Members of WebPageProxy whose whole work is one message to the web page in the focused frame's process, or the
@@ -96,6 +119,15 @@ extension WebKit.WebPageProxy {
             return
         }
         Messages.WebPage.sendChangeListType(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+    }
+
+    @cxx
+    @implementation
+    func applyBlockPresentationIntent(_ intent: WebCore.BlockPresentationIntent) {
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendApplyBlockPresentationIntent(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64(), intent)
     }
 
     @cxx

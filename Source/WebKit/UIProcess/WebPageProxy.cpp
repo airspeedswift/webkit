@@ -4283,14 +4283,6 @@ void WebPageProxy::validateCommand(const String& commandName, CompletionHandler<
     sendWithAsyncReplyToFocusedOrMainFrameProcess(Messages::WebPage::ValidateCommand(commandName), WTF::move(callbackFunction));
 }
 
-void WebPageProxy::applyBlockPresentationIntent(BlockPresentationIntent intent)
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::ApplyBlockPresentationIntent(intent));
-}
-
 const EditorState& WebPageProxy::editorState() const
 {
     if (RefPtr frame = focusedFrame()) {
@@ -21867,11 +21859,6 @@ void WebPageProxy::createMediaSessionCoordinator(Ref<MediaSessionCoordinatorProx
 }
 #endif
 
-void WebPageProxy::scrollToRect(FloatRect targetRect, FloatPoint origin)
-{
-    send(Messages::WebPage::ScrollToRect(targetRect, origin));
-}
-
 void WebPageProxy::setContentOffset(std::optional<int> x, std::optional<int> y, WebCore::ScrollIsAnimated animated)
 {
     send(Messages::WebPage::SetContentOffset(x, y, animated));
@@ -22027,11 +22014,6 @@ bool WebPageProxy::shouldAvoidSynchronouslyWaitingToPreventDeadlock() const
 #endif // ENABLE(GPU_PROCESS)
 
     return false;
-}
-
-void WebPageProxy::generateTestReport(String message, String group)
-{
-    send(Messages::WebPage::GenerateTestReport(message, group));
 }
 
 RefPtr<WebProcessProxy> WebPageProxy::processForSite(Site site)
@@ -22304,12 +22286,6 @@ void WebPageProxy::setSystemPreviewCompletionHandlerForLoadTesting(CompletionHan
         systemPreviewController->setCompletionHandlerForLoadTesting(WTF::move(handler));
 }
 #endif
-
-void WebPageProxy::useRedirectionForCurrentNavigation(ResourceResponse response)
-{
-    ASSERT(response.isRedirection());
-    send(Messages::WebPage::UseRedirectionForCurrentNavigation(response));
-}
 
 void WebPageProxy::dispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier frameID)
 {
