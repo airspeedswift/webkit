@@ -2671,8 +2671,8 @@ if (NOT APPLE)
     # The IPC core's Swift module off the Apple ports: IPC::Connection's incoming-message, wait-for-message, sync reply
     # and sync message state, without the Mach send state (ConnectionSendLock.swift, ConnectionSendState.swift) and the
     # Mach and Darwin files, since these ports send in C++ (Connection::platformSendOutgoingMessage), and with POSIX
-    # semaphores for the Mach ones its waits use. Its module map is Modules/Platform's without MachMessage and
-    # XPCUtilities.
+    # semaphores (Win32 ones on Windows) for the Mach ones its waits use. Its module map is Modules/Platform's without
+    # MachMessage and XPCUtilities.
     set(WebKitPlatform_SWIFT_SOURCES
         ${WEBKIT_DIR}/Platform/IPC/AsyncReplyHandlers.swift
         ${WEBKIT_DIR}/Platform/IPC/ConnectionState.swift
@@ -2692,8 +2692,12 @@ if (NOT APPLE)
         ${WEBKIT_DIR}/Platform/IPC/SyncMessageStatesLock.swift
         ${WEBKIT_DIR}/Platform/IPC/SyncReplyLock.swift
         ${WEBKIT_DIR}/Platform/IPC/WaitForMessageLock.swift
-        ${WEBKIT_DIR}/Platform/IPC/unix/IPCSemaphorePOSIX.swift
     )
+    if (WIN32)
+        list(APPEND WebKitPlatform_SWIFT_SOURCES ${WEBKIT_DIR}/Platform/IPC/win/IPCSemaphoreWin.swift)
+    else ()
+        list(APPEND WebKitPlatform_SWIFT_SOURCES ${WEBKIT_DIR}/Platform/IPC/unix/IPCSemaphorePOSIX.swift)
+    endif ()
     set(_webkit_platform_module_dir "${WebKit_DERIVED_SOURCES_DIR}/Modules/Platform")
     file(MAKE_DIRECTORY "${_webkit_platform_module_dir}")
     file(WRITE "${_webkit_platform_module_dir}/module.modulemap.tmp"
