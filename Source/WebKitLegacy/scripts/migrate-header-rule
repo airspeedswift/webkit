@@ -10,6 +10,16 @@ eval FRAMEWORK_SEARCH_PATHS=(${FRAMEWORK_SEARCH_PATHS//${WK_OVERRIDE_FRAMEWORKS_
 
 # Create an export list, which will be used by "Generate Export Files" to create an export symbols
 # list that includes symbols from this header.
+#
+# tapi writes to a file in TARGET_TEMP_DIR which is then copied to stdout, rather than writing to
+# /dev/stdout directly: a sandboxed build need not grant access to /dev/fd, and there tapi fails with
+# "cannot write file '/dev/stdout': Operation not permitted". The redirection below is unchanged.
 for WK_CURRENT_ARCH in ${ARCHS}; do
-    tapi reexport -target ${WK_CURRENT_ARCH}-${LLVM_TARGET_TRIPLE_VENDOR}-${LLVM_TARGET_TRIPLE_OS_VERSION}${LLVM_TARGET_TRIPLE_SUFFIX} -isysroot ${SDK_DIR} -I${BUILT_PRODUCTS_DIR} "${HEADER_SEARCH_PATHS[@]/#/-I}" -F${BUILT_PRODUCTS_DIR} "${FRAMEWORK_SEARCH_PATHS[@]/#/-F}" -DWEBCORE_EXPORT= "${SDK_DIR}/usr/include/TargetConditionals.h" "${INPUT_FILE_PATH}" -o /dev/stdout
+    WK_REEXPORT_TEMP="${TARGET_TEMP_DIR}/ReexportedFromWebCore.${WK_CURRENT_ARCH}.tmp"
+    tapi reexport -target ${WK_CURRENT_ARCH}-${LLVM_TARGET_TRIPLE_VENDOR}-${LLVM_TARGET_TRIPLE_OS_VERSION}${LLVM_TARGET_TRIPLE_SUFFIX} -isysroot ${SDK_DIR} -I${BUILT_PRODUCTS_DIR} "${HEADER_SEARCH_PATHS[@]/#/-I}" -F${BUILT_PRODUCTS_DIR} "${FRAMEWORK_SEARCH_PATHS[@]/#/-F}" -DWEBCORE_EXPORT= "${SDK_DIR}/usr/include/TargetConditionals.h" "${INPUT_FILE_PATH}" -o "${WK_REEXPORT_TEMP}"
+    # A header that re-exports nothing leaves no file behind, where writing to stdout wrote nothing.
+    if [ -f "${WK_REEXPORT_TEMP}" ]; then
+        cat "${WK_REEXPORT_TEMP}"
+        rm -f "${WK_REEXPORT_TEMP}"
+    fi
 done >> "${TARGET_TEMP_DIR}/ReexportedFromWebCore.exp"

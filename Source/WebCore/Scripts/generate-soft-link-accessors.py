@@ -951,21 +951,28 @@ def write_if_changed(path, content):
 
 
 class Synthesizer:
-    def __init__(self, tool, sdk, target, extra_arguments):
+    def __init__(self, tool, sdk, target, extra_arguments, scratch_dir):
         self.tool = tool
         self.sdk = sdk
         self.target = target
         self.extra_arguments = extra_arguments
+        self.scratch_dir = scratch_dir
         self.cache = {}
 
     def __call__(self, module, include_dirs=()):
         command = self.tool + ['-sdk', self.sdk, '-target', self.target, '-module-name', module] + self.extra_arguments
         for directory in include_dirs:
             command += ['-I', directory]
-        result = subprocess.run(command + ['-o', '/dev/stdout'], capture_output=True, text=True)
-        if result.returncode:
-            raise GeneratorError(f'swift-synthesize-interface {module} failed:\n{result.stderr}')
-        return result.stdout
+        out_path = os.path.join(self.scratch_dir, f'.synth-{os.getpid()}-{module}.swiftinterface')
+        try:
+            result = subprocess.run(command + ['-o', out_path], capture_output=True, text=True)
+            if result.returncode:
+                raise GeneratorError(f'swift-synthesize-interface {module} failed:\n{result.stderr}')
+            with open(out_path) as f:
+                return f.read()
+        finally:
+            if os.path.exists(out_path):
+                os.unlink(out_path)
 
     def module_and_submodules(self, module):
         if module not in self.cache:
@@ -1011,7 +1018,7 @@ def generate(arguments):
     write_if_changed(os.path.join(types_dir, 'PALSoftLinkTypes.h'), types_header(entries, declarations))
 
     tool = [arguments.synthesize_interface] if arguments.synthesize_interface else ['xcrun', 'swift-synthesize-interface']
-    synthesize = Synthesizer(tool, arguments.sdk, arguments.target, arguments.synthesize_argument)
+    synthesize = Synthesizer(tool, arguments.sdk, arguments.target, arguments.synthesize_argument, types_dir)
     typedefs = synthesize('PALSoftLinkTypes', [types_dir]) if any(kind in SYMBOL_KINDS for kind, _, _, _ in entries) else ''
     paths = dict(override.split('=', 1) for override in getattr(arguments, 'framework_path', []))
     for framework in arguments.framework:
