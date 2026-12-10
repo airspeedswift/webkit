@@ -40,7 +40,9 @@ LLIntPrototypeLoadAdaptiveStructureWatchpoint::LLIntPrototypeLoadAdaptiveStructu
     , m_key(key)
 {
     RELEASE_ASSERT(key.watchingRequiresStructureTransitionWatchpoint());
+#ifndef WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC
     RELEASE_ASSERT(!key.watchingRequiresReplacementWatchpoint());
+#endif
 }
 
 LLIntPrototypeLoadAdaptiveStructureWatchpoint::LLIntPrototypeLoadAdaptiveStructureWatchpoint()
@@ -65,8 +67,28 @@ void LLIntPrototypeLoadAdaptiveStructureWatchpoint::install(VM&)
 {
     RELEASE_ASSERT(m_key.isWatchable(PropertyCondition::MakeNoChanges));
 
+#ifdef WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC
+    // An Equivalence key (GetByIdMode::TypedArrayLength: the getter's value) watches the property's replacement
+    // set; its Presence sibling in the same condition set watches the holder's structure transitions.
+    if (m_key.kind() == PropertyCondition::Equivalence) {
+        Structure* structure = m_key.object()->structure();
+        WatchpointSet* set = structure->propertyReplacementWatchpointSet(structure->get(structure->vm(), m_key.uid()));
+        RELEASE_ASSERT(set && set->isStillValid());
+        set->add(this);
+        return;
+    }
+#endif
     m_key.object()->structure()->addTransitionWatchpoint(this);
 }
+
+#ifdef WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC
+static bool isTypedArrayLengthCache(CodeBlock* owner, BytecodeIndex bytecodeIndex)
+{
+    auto& instruction = owner->instructions().at(bytecodeIndex.offset());
+    return instruction->opcodeID() == op_get_length
+        && instruction->as<OpGetLength>().metadata(owner).m_modeMetadata.mode == GetByIdMode::TypedArrayLength;
+}
+#endif
 
 void LLIntPrototypeLoadAdaptiveStructureWatchpoint::fireInternal(VM& vm, const FireDetail&)
 {
@@ -74,7 +96,13 @@ void LLIntPrototypeLoadAdaptiveStructureWatchpoint::fireInternal(VM& vm, const F
     if (m_owner->isPendingDestruction())
         return;
 
+#ifdef WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC
+    // A TypedArrayLength cache is never re-armed: its watchpoints are a Presence / Equivalence pair on one holder,
+    // and re-installing one of them on a new holder structure would leave the other on the old one.
+    if (!isTypedArrayLengthCache(m_owner.get(), m_bytecodeIndex.get()) && m_key.isWatchable(PropertyCondition::EnsureWatchability)) {
+#else
     if (m_key.isWatchable(PropertyCondition::EnsureWatchability)) {
+#endif
         install(vm);
         return;
     }

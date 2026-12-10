@@ -1001,7 +1001,9 @@ CodeBlock::~CodeBlock()
             auto iterator = m_llintGetByIdWatchpointMap.begin();
             FixedVector<LLIntPrototypeLoadAdaptiveStructureWatchpoint>& watchpoints = iterator.get()->value;
             auto numberOfWatchpoints = watchpoints.size();
+#ifndef WK_SWIFT_LLINT_GETTER_CALLS
             RELEASE_ASSERT(numberOfWatchpoints);
+#endif
 
             auto checkWatchpointLink = [&] (auto& watchpoint, unsigned index) {
                 if (!watchpoint.isOnList())
@@ -1031,7 +1033,10 @@ CodeBlock::~CodeBlock()
                         status, index, numberOfWatchpoints, prev, next, &watchpoints, cc.value());
                 }
             };
-            checkWatchpointLink(watchpoints.first(), 0);
+            // An OwnGetter cache (the Swift LLInt's GetByIdMode::OwnGetter) adds an empty entry, to tie the cache to
+            // its structure's lifetime: nothing to check in it.
+            if (numberOfWatchpoints)
+                checkWatchpointLink(watchpoints.first(), 0);
             if (numberOfWatchpoints > 1) {
                 checkWatchpointLink(watchpoints.last(), numberOfWatchpoints - 1);
                 if (numberOfWatchpoints > 2) {

@@ -1361,6 +1361,10 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_in_by_val)
     RETURN(jsBoolean(CommonSlowPaths::opInByVal(globalObject, baseValue, string, &metadata.m_arrayProfile)));
 }
 
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+namespace LLInt { void llintFillMegamorphicStoreCacheForGenericPut(VM&, JSObject*, Structure*, UniquedStringImpl*, const PutPropertySlot&, bool transitions); }
+#endif
+
 JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_put_by_val)
 {
     BEGIN();
@@ -1374,6 +1378,24 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_put_by_val)
     JSPropertyNameEnumerator* enumerator = uncheckedDowncast<JSPropertyNameEnumerator>(GET(bytecode.m_enumerator).jsValue());
     unsigned index = GET(bytecode.m_index).jsValue().asInt32();
 
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    // Own-structure mode on another structure, an object base and an atom key: the generic put here, then the
+    // megamorphic store cache fill the Swift LLInt probes (for (k in a) b[k] = ...).
+    if (mode == JSPropertyNameEnumerator::OwnStructureMode && baseValue.isObject() && propertyName.isString()
+        && baseValue.asCell()->structureID() != enumerator->cachedStructureIDForNamesAndOffsets()) {
+        JSString* key = asString(propertyName);
+        if (auto* impl = key->isRope() ? nullptr : key->tryGetValueImpl(); impl && impl->isAtom()) {
+            metadata.m_enumeratorMetadata |= static_cast<uint8_t>(JSPropertyNameEnumerator::HasSeenOwnStructureModeStructureMismatch);
+            JSObject* base = asObject(baseValue);
+            Structure* oldStructure = base->structure();
+            PutPropertySlot slot(baseValue, bytecode.m_ecmaMode.isStrict());
+            base->methodTable()->put(base, globalObject, Identifier::fromUid(vm, static_cast<UniquedStringImpl*>(impl)), value, slot);
+            CHECK_EXCEPTION();
+            LLInt::llintFillMegamorphicStoreCacheForGenericPut(vm, base, oldStructure, static_cast<UniquedStringImpl*>(impl), slot, true);
+            END();
+        }
+    }
+#endif
     CommonSlowPaths::opEnumeratorPutByVal(globalObject, baseValue, propertyName, value, bytecode.m_ecmaMode, index, mode, enumerator, &metadata.m_arrayProfile, &metadata.m_enumeratorMetadata);
     END();
 }

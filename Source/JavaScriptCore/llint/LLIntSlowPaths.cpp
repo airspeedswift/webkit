@@ -58,6 +58,14 @@
 #include "JSMicrotask.h"
 #include "JSSentinel.h"
 #include "JSString.h"
+#ifdef WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC
+#include "JSTypedArrayViewPrototypeInternal.h"
+#include "JSTypedArrays.h"
+#endif
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+#include "InlineCacheCompiler.h"
+#include "MegamorphicCache.h"
+#endif
 #include "LLIntCommon.h"
 #include "LLIntData.h"
 #include "LLIntEntrypoint.h"
@@ -626,6 +634,44 @@ UGPRPair SYSV_ABI llint_check_stack_and_vm_traps(CallFrame* callFrame, const JSI
     LLINT_RETURN_TWO(pc, callFrame);
 }
 
+#ifdef WK_SWIFT_LLINT_NEW_FUNC
+// For the Swift LLInt's inline op_new_func / op_new_func_exp: the FunctionExecutable and the structure
+// JSFunction::create would use, or nulls when the allocation must stay in C++: a generator or async body (created by
+// createGeneratorBody), or an executable whose singleton watchpoint is not yet invalidated (notifyCreation records the
+// first function and fires on the second).
+extern "C" UGPRPair SYSV_ABI swift_llint_new_function_parts(CodeBlock* codeBlock, unsigned index, unsigned isExpression);
+extern "C" UGPRPair SYSV_ABI swift_llint_new_function_parts(CodeBlock* codeBlock, unsigned index, unsigned isExpression)
+{
+    FunctionExecutable* executable = isExpression ? codeBlock->functionExpr(index) : codeBlock->functionDecl(index);
+    if (isExpression && isGeneratorOrAsyncFunctionBodyParseMode(executable->parseMode()))
+        return encodeResult(nullptr, nullptr);
+    if (!executable->singleton().hasBeenInvalidated())
+        return encodeResult(nullptr, nullptr);
+    return encodeResult(executable, JSFunction::selectStructureForNewFuncExp(codeBlock->globalObject(), executable));
+}
+#endif
+
+#ifdef WK_SWIFT_LLINT_SWITCH_STRING
+// For the Swift LLInt's op_switch_string: the jump offset slow_path_switch_string takes, as a plain call (no slow-path
+// entry). A rope scrutinee (resolving it can throw) returns INT64_MIN for the slow path.
+extern "C" int64_t SYSV_ABI swift_llint_switch_string_offset(CodeBlock* codeBlock, unsigned tableIndex, EncodedJSValue encoded);
+extern "C" int64_t SYSV_ABI swift_llint_switch_string_offset(CodeBlock* codeBlock, unsigned tableIndex, EncodedJSValue encoded)
+{
+    JSValue scrutinee = JSValue::decode(encoded);
+    auto& unlinkedTable = codeBlock->unlinkedStringSwitchJumpTable(tableIndex);
+    int32_t defaultOffset = unlinkedTable.defaultOffset();
+    if (!scrutinee.isString())
+        return defaultOffset;
+    auto* string = asString(scrutinee);
+    unsigned length = string->length();
+    if (length < unlinkedTable.minLength() || length > unlinkedTable.maxLength())
+        return defaultOffset;
+    if (string->isRope())
+        return std::numeric_limits<int64_t>::min();
+    return unlinkedTable.offsetForValue(string->tryGetValueImpl());
+}
+#endif
+
 extern "C" UGPRPair SYSV_ABI llint_default_call(CallFrame* calleeFrame, CallLinkInfo* callLinkInfo)
 {
     JSCell* owner = callLinkInfo->ownerForSlowPath(calleeFrame);
@@ -892,14 +938,104 @@ static void setupGetByIdPrototypeCache(JSGlobalObject* globalObject, VM& vm, Cod
         if (slot.isUnset())
             metadata.setUnsetMode(structure);
         else {
-            ASSERT(slot.isValue());
-            metadata.setProtoLoadMode(structure, offset, slot.slotBase());
+#ifdef WK_SWIFT_LLINT_GETTER_CALLS
+            if (slot.isAccessor()) {
+                // The Swift call site enters the getter through ExecutableBase::m_jitCodeForCallWithArityCheck, which
+                // entrypointFor fills lazily (a getter only ever called from C++ has it null); fill it here. The getter
+                // has just run, so its code for call exists; if not, the Swift side finds null and calls C++.
+                auto* getter = uncheckedDowncast<JSFunction>(slot.getterSetter()->getter());
+                ExecutableBase* executable = getter->executable();
+                if (executable->hasJITCodeForCall())
+                    executable->entrypointFor(CodeSpecializationKind::CodeForCall, ArityCheckMode::MustCheckArity);
+                metadata.setProtoGetterMode(structure, offset, slot.slotBase());
+            } else
+#endif
+            {
+                ASSERT(slot.isValue());
+                metadata.setProtoLoadMode(structure, offset, slot.slotBase());
+            }
         }
     }
     vm.writeBarrier(codeBlock);
 }
 
-static JSValue performLLIntGetByID(BytecodeIndex bytecodeIndex, CodeBlock* codeBlock, JSGlobalObject* globalObject, JSValue baseValue, const Identifier& ident, GetByIdModeMetadata& metadata)
+#ifdef WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC
+// GetByIdMode::TypedArrayLength (op_get_length only): the base is a non-resizable typed array whose `length` is
+// %TypedArray%.prototype's own getter (typedArrayViewProtoGetterFuncLength). The Swift LLInt then answers from JSArrayBufferView::m_length after a
+// structure check, as the JIT's IntrinsicGetterAccessCase does. The prototype-chain conditions (absence on the
+// intermediate prototypes, presence at the holder) and an equivalence condition on the getter's value install
+// LLIntPrototypeLoadAdaptiveStructureWatchpoints, any of which clears the cache when it fires.
+static bool isTypedArrayLengthGetterSlot(JSCell* baseCell, PropertySlot& slot)
+{
+    Structure* structure = baseCell->structure();
+    if (!isTypedArrayType(structure->typeInfo().type()))
+        return false;
+    if (isResizableOrGrowableSharedTypedArrayIncludingDataView(structure->classInfoForCells()))
+        return false;
+    if (!slot.isCacheableGetter() || slot.slotBase() == baseCell)
+        return false;
+    // By the native function rather than intrinsic(): without the JIT, host functions record NoIntrinsic.
+    auto* getter = dynamicDowncast<JSFunction>(slot.getterSetter()->getter());
+    return getter && getter->isHostFunction() && getter->nativeFunction() == typedArrayViewProtoGetterFuncLength;
+}
+
+static void setupGetByIdTypedArrayLengthCache(JSGlobalObject* globalObject, VM& vm, CodeBlock* codeBlock, BytecodeIndex bytecodeIndex, GetByIdModeMetadata& metadata, JSCell* baseCell, PropertySlot& slot, const Identifier& ident)
+{
+    Structure* structure = baseCell->structure();
+    if (structure->typeInfo().prohibitsPropertyCaching() || structure->needImpurePropertyWatchpoint() || structure->isDictionary())
+        return;
+
+    prepareChainForCaching(globalObject, baseCell, ident.impl(), slot);
+    ObjectPropertyConditionSet conditions = generateConditionsForPrototypePropertyHit(vm, codeBlock, globalObject, structure, slot.slotBase(), ident.impl());
+    if (!conditions.isValid())
+        return;
+    JSObject* holder = slot.slotBase();
+    ObjectPropertyCondition equivalence = generateConditionForSelfEquivalence(vm, codeBlock, holder, ident.impl());
+    if (!equivalence || !equivalence.isWatchable(PropertyCondition::EnsureWatchability))
+        return;
+
+    CodeBlock::StructureWatchpointMap& watchpointMap = codeBlock->llintGetByIdWatchpointMap();
+    if (watchpointMap.contains(std::make_tuple(structure->id(), bytecodeIndex)))
+        return;
+    FixedVector<LLIntPrototypeLoadAdaptiveStructureWatchpoint> watchpoints(conditions.size() + 1);
+    unsigned index = 0;
+    for (ObjectPropertyCondition condition : conditions) {
+        if (!condition.isWatchable(PropertyCondition::MakeNoChanges))
+            return;
+        watchpoints[index++].initialize(codeBlock, condition, bytecodeIndex);
+    }
+    if (!equivalence.isWatchable(PropertyCondition::MakeNoChanges))
+        return;
+    watchpoints[index++].initialize(codeBlock, equivalence, bytecodeIndex);
+    for (auto& watchpoint : watchpoints) {
+#ifdef WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC_NEG
+        // Negative control: with no watchpoints, shadowing or replacing the getter leaves a stale cache.
+        break;
+#endif
+        watchpoint.install(vm);
+    }
+    watchpointMap.add(std::make_tuple(structure->id(), bytecodeIndex), WTF::move(watchpoints));
+
+    {
+        ConcurrentJSLocker locker(codeBlock->m_lock);
+        metadata.setTypedArrayLengthMode(structure);
+    }
+    vm.writeBarrier(codeBlock);
+}
+#endif
+
+#ifdef WK_SWIFT_LLINT_GETTER_CALLS
+// A JSFunction getter, JS or host: the Swift call site enters either through ExecutableBase's arity-check entry (a host
+// function's is the native call trampoline, as op_call uses). Internal functions and the null getter are not
+// JSFunctions.
+static bool isJSGetterForLLIntCall(PropertySlot& slot)
+{
+    JSObject* getter = slot.getterSetter()->getter();
+    return getter && dynamicDowncast<JSFunction>(getter);
+}
+#endif
+
+static JSValue performLLIntGetByID(BytecodeIndex bytecodeIndex, CodeBlock* codeBlock, JSGlobalObject* globalObject, JSValue baseValue, const Identifier& ident, GetByIdModeMetadata& metadata, bool allowTypedArrayLength = false, bool allowGetterCall = false)
 {
     VM& vm = globalObject->vm();
     auto throwScope = DECLARE_THROW_SCOPE(vm);
@@ -953,17 +1089,186 @@ static JSValue performLLIntGetByID(BytecodeIndex bytecodeIndex, CodeBlock* codeB
                 metadata.defaultMode.cachedOffset = slot.cachedOffset();
                 vm.writeBarrier(codeBlock);
             }
-        } else if (metadata.hitCountForLLIntCaching && slot.isValue()) [[unlikely]] {
+        }
+#ifdef WK_SWIFT_LLINT_GETTER_CALLS
+        // The base's own JS getter (GetByIdMode::OwnGetter): cached at once, as an own value is. An empty entry in the
+        // watchpoint map ties the cache to the base structure's lifetime: CodeBlock::finalizeUnconditionally clears the
+        // cache when the structure dies (its Default-mode check does not cover this mode).
+        else if (allowGetterCall && slot.isCacheableGetter() && slot.slotBase() == baseValue && isJSGetterForLLIntCall(slot)
+            && structure->propertyAccessesAreCacheable() && !structure->needImpurePropertyWatchpoint() && !structure->isDictionary()) {
+            CodeBlock::StructureWatchpointMap& watchpointMap = codeBlock->llintGetByIdWatchpointMap();
+            auto key = std::make_tuple(structure->id(), bytecodeIndex);
+            if (!watchpointMap.contains(key))
+                watchpointMap.add(key, FixedVector<LLIntPrototypeLoadAdaptiveStructureWatchpoint>());
+            auto* getter = uncheckedDowncast<JSFunction>(slot.getterSetter()->getter());
+            if (getter->executable()->hasJITCodeForCall())
+                getter->executable()->entrypointFor(CodeSpecializationKind::CodeForCall, ArityCheckMode::MustCheckArity);
+            {
+                ConcurrentJSLocker locker(codeBlock->m_lock);
+                metadata.setOwnGetterMode(structure, slot.cachedOffset());
+            }
+            vm.writeBarrier(codeBlock);
+        }
+#endif
+        else if (metadata.hitCountForLLIntCaching && slot.isValue()) [[unlikely]] {
             ASSERT(slot.slotBase() != baseValue);
 
             if (!(--metadata.hitCountForLLIntCaching))
                 setupGetByIdPrototypeCache(globalObject, vm, codeBlock, bytecodeIndex, metadata, baseCell, slot, ident);
         }
+#ifdef WK_SWIFT_LLINT_GETTER_CALLS
+        // The Swift LLInt calls a cached prototype getter itself (GetByIdMode::ProtoGetter): op_get_by_id only, a
+        // JSFunction getter, JS or host (the Swift call site enters through its arity-check entry), counted down as
+        // ProtoLoad is.
+        else if (allowGetterCall && metadata.hitCountForLLIntCaching && slot.isCacheableGetter() && slot.slotBase() != baseValue
+            && isJSGetterForLLIntCall(slot)) [[unlikely]] {
+            if (!(--metadata.hitCountForLLIntCaching))
+                setupGetByIdPrototypeCache(globalObject, vm, codeBlock, bytecodeIndex, metadata, baseCell, slot, ident);
+        }
+#else
+        UNUSED_PARAM(allowGetterCall);
+#endif
+#ifdef WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC
+        else if (allowTypedArrayLength && metadata.hitCountForLLIntCaching && metadata.mode == GetByIdMode::Default
+            && isTypedArrayLengthGetterSlot(baseCell, slot)) [[unlikely]] {
+            if (!(--metadata.hitCountForLLIntCaching))
+                setupGetByIdTypedArrayLengthCache(globalObject, vm, codeBlock, bytecodeIndex, metadata, baseCell, slot, ident);
+        }
+#else
+        UNUSED_PARAM(allowTypedArrayLength);
+#endif
     } else if (Options::useLLIntICs() && isJSArray(baseValue) && ident == vm.propertyNames->length)
         metadata.setArrayLengthMode();
+#ifdef WK_SWIFT_LLINT_UNSET_IC
+    // A cacheable miss on op_get_by_id caches GetByIdMode::Unset after the same countdown as ProtoLoad
+    // (setupGetByIdPrototypeCache installs the absence conditions on the base structure and its chain), which the
+    // Swift LLInt answers with undefined after one structure check. The block above skips unset slots.
+    // An object whose getOwnPropertySlot may answer a property later without a structure change (ErrorInstance's lazy
+    // line / column / stack: GetOwnPropertySlotIsImpureForPropertyAbsence) cannot have its misses cached
+    // (JSTests/stress/get-property-cache-error.js).
+    else if (allowGetterCall && Options::useLLIntICs() && baseValue.isCell() && slot.isCacheable() && slot.isUnset()
+        && baseValue.asCell()->structure()->propertyAccessesAreCacheableForAbsence()
+        && metadata.mode == GetByIdMode::Default && metadata.hitCountForLLIntCaching) [[unlikely]] {
+        if (!(--metadata.hitCountForLLIntCaching))
+            setupGetByIdPrototypeCache(globalObject, vm, codeBlock, bytecodeIndex, metadata, baseValue.asCell(), slot, ident);
+    }
+#endif
 
     return result;
 }
+
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+// The Swift LLInt's get_by_id slow tail probes vm.megamorphicCache()'s load cache before calling here. With
+// the JIT off nothing else fills it, so a get_by_id whose monomorphic cache has just missed against another structure,
+// or that has given up on one (no cached structure, prototype hit count spent), fills it here, by the same walk and
+// under the same conditions as getByIdMegamorphic (JITOperations.cpp): the cache's soundness rests on those
+// conditions plus the epoch bumps the VM already does for prototype-chain changes.
+// Value hits and misses only; getters are not cached (the probe does not call).
+static bool llintGetByIdMissesMonomorphically(const GetByIdModeMetadata& metadata, StructureID structureID)
+{
+    StructureID cached;
+    switch (metadata.mode) {
+    case GetByIdMode::Default:
+        cached = metadata.defaultMode.structureID;
+        break;
+    case GetByIdMode::Unset:
+        cached = metadata.unsetMode.structureID;
+        break;
+    case GetByIdMode::ProtoLoad:
+        cached = metadata.protoLoadMode.structureID;
+        break;
+#ifdef WK_SWIFT_LLINT_GETTER_CALLS
+    // A getter site that sees another structure fills the getter entries the Swift slow tail calls through.
+    case GetByIdMode::ProtoGetter:
+        cached = metadata.protoLoadMode.structureID;
+        break;
+    case GetByIdMode::OwnGetter:
+        cached = metadata.defaultMode.structureID;
+        break;
+#endif
+    default:
+        return false;
+    }
+    if (!cached)
+        return !metadata.hitCountForLLIntCaching; // a site that has given up on its monomorphic cache
+    return cached != structureID;
+}
+
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+// The Swift get_by_val slow tail finds an own data property of a dictionary by its own property-table lookup and
+// answers it; this records the pair as llintFillMegamorphicLoadCache would have (initAsHit, own), so a repeated read
+// hits the cache. Only the entry write (its RefPtr<UniquedStringImpl> key) needs C++.
+extern "C" void swift_llint_megamorphic_fill_own_hit(VM* vm, JSCell* base, UniquedStringImpl* uid, uint16_t offset);
+extern "C" void swift_llint_megamorphic_fill_own_hit(VM* vm, JSCell* base, UniquedStringImpl* uid, uint16_t offset)
+{
+    if (!base->structure()->propertyAccessesAreCacheable())
+        return;
+    vm->ensureMegamorphicCache().initAsHit(base->structureID(), uid, base, offset, true);
+}
+
+#endif
+
+static void llintFillMegamorphicLoadCache(VM& vm, JSGlobalObject* globalObject, JSValue baseValue, UniquedStringImpl* uid)
+{
+    // Not an index. length / name / prototype / __proto__ can be answered outside the property tables of the objects
+    // exempt from the getOwnPropertySlot check below (arrays, functions, derived string objects, Array.prototype):
+    // the walk must not conclude they are absent there (arr["length"] would be cached as a miss). Unlike the JIT's
+    // canUseMegamorphicGetById, other walks still cache them: node.name on plain objects is common, and so is a
+    // reified fn.prototype.
+    if (!baseValue.isObject() || parseIndex(PropertyName(uid)))
+        return;
+    bool specialName = !canUseMegamorphicGetByIdExcludingIndex(vm, uid);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    JSObject* baseObject = asObject(baseValue);
+    PropertySlot slot(baseValue, PropertySlot::InternalMethodType::Get);
+    JSObject* object = baseObject;
+    while (true) {
+        bool overrides = TypeInfo::overridesGetOwnPropertySlot(object->inlineTypeFlags());
+        bool exempt = overrides && (object->type() == ArrayType || object->type() == JSFunctionType || object->type() == DerivedStringObjectType || object == globalObject->arrayPrototype());
+        if (overrides && !exempt)
+            return;
+        Structure* structure = object->structure();
+        bool hasProperty = object->getOwnNonIndexPropertySlot(vm, structure, uid, slot);
+        RETURN_IF_EXCEPTION(scope, void()); // left pending: the slow path's LLINT_RETURN_PROFILED throws it
+        // An exempt object answers the special names outside its table until they are reified (a function's lazy
+        // prototype / name / length) or always (an array's length): their absence from the table is no answer. A
+        // reified one is an ordinary table property and caches as usual.
+        if (exempt && specialName && !hasProperty)
+            return;
+        structure = object->structure();
+        if (!structure->propertyAccessesAreCacheable())
+            return;
+        if (hasProperty) {
+            if (slot.isCacheableValue() && slot.cachedOffset() <= MegamorphicCache::maxOffset
+                && (slot.slotBase() == baseObject || !baseObject->structure()->isDictionary()))
+                vm.ensureMegamorphicCache().initAsHit(baseObject->structureID(), uid, slot.slotBase(), slot.cachedOffset(), slot.slotBase() == baseValue);
+#ifdef WK_SWIFT_LLINT_GETTER_CALLS
+            // A JS getter (the Swift LLInt calls it as llintGetByIdGetterCall does): the getter cache's entry, as
+            // getByIdMegamorphic fills it (JITOperations.cpp).
+            else if (slot.isCacheableGetter() && slot.cachedOffset() <= MegamorphicCache::maxOffset && isJSGetterForLLIntCall(slot)
+                && (slot.slotBase() == baseObject || !baseObject->structure()->isDictionary())) {
+                // The Swift call enters through m_jitCodeForCallWithArityCheck, which entrypointFor fills lazily; a
+                // getter only ever called from C++ (get_by_val sites) has it null (as the ProtoGetter setup does).
+                ExecutableBase* executable = uncheckedDowncast<JSFunction>(slot.getterSetter()->getter())->executable();
+                if (executable->hasJITCodeForCall())
+                    executable->entrypointFor(CodeSpecializationKind::CodeForCall, ArityCheckMode::MustCheckArity);
+                vm.ensureMegamorphicCache().initAsGetterHit(baseObject->structureID(), uid, slot.slotBase(), slot.cachedOffset(), slot.slotBase() == baseValue);
+            }
+#endif
+            return;
+        }
+        if (!structure->propertyAccessesAreCacheableForAbsence() || !structure->hasMonoProto())
+            return;
+        JSValue prototype = object->getPrototypeDirect();
+        if (!prototype.isObject()) {
+            if (!baseObject->structure()->isDictionary())
+                vm.ensureMegamorphicCache().initAsMiss(baseObject->structureID(), uid);
+            return;
+        }
+        object = asObject(prototype);
+    }
+}
+#endif
 
 LLINT_SLOW_PATH_DECL(slow_path_get_by_id)
 {
@@ -973,7 +1278,18 @@ LLINT_SLOW_PATH_DECL(slow_path_get_by_id)
     const Identifier& ident = codeBlock->identifier(bytecode.m_property);
     JSValue baseValue = getOperand(callFrame, bytecode.m_base);
 
-    JSValue result = performLLIntGetByID(codeBlock->bytecodeIndex(pc), codeBlock, globalObject, baseValue, ident, metadata.m_modeMetadata);
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    bool missesMonomorphically = Options::useLLIntICs() && baseValue.isCell() && llintGetByIdMissesMonomorphically(metadata.m_modeMetadata, baseValue.asCell()->structureID());
+#endif
+    JSValue result = performLLIntGetByID(codeBlock->bytecodeIndex(pc), codeBlock, globalObject, baseValue, ident, metadata.m_modeMetadata, false, true);
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    if (missesMonomorphically && !throwScope.exception())
+        llintFillMegamorphicLoadCache(vm, globalObject, baseValue, ident.impl());
+    // A number or boolean base: fill with its wrapper prototype as the base (the Swift get_by_id slow tail probes
+    // with that prototype; the LLInt's own cache never holds non-cell bases).
+    else if (Options::useLLIntICs() && !throwScope.exception() && (baseValue.isNumber() || baseValue.isBoolean()))
+        llintFillMegamorphicLoadCache(vm, globalObject, baseValue.synthesizePrototype(globalObject), ident.impl());
+#endif
     LLINT_RETURN_PROFILED(result);
 }
 
@@ -987,7 +1303,13 @@ LLINT_SLOW_PATH_DECL(slow_path_get_length)
 
     if (baseValue.isCell())
         metadata.m_arrayProfile.observeStructure(baseValue.asCell()->structure());
-    JSValue result = performLLIntGetByID(codeBlock->bytecodeIndex(pc), codeBlock, globalObject, baseValue, ident, metadata.m_modeMetadata);
+    JSValue result = performLLIntGetByID(codeBlock->bytecodeIndex(pc), codeBlock, globalObject, baseValue, ident, metadata.m_modeMetadata, true);
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    // An object base: fill the megamorphic load cache the Swift get_length slow tail probes (the walk refuses an array,
+    // whose length is not in its property table).
+    if (Options::useLLIntICs() && !throwScope.exception() && baseValue.isObject())
+        llintFillMegamorphicLoadCache(vm, globalObject, baseValue, ident.impl());
+#endif
     LLINT_RETURN_PROFILED(result);
 }
 
@@ -1056,8 +1378,17 @@ LLINT_SLOW_PATH_DECL(slow_path_get_hasInstance_from_instanceof)
     auto bytecode = pc->as<OpInstanceof>();
     auto& metadata = bytecode.metadata(codeBlock);
     JSValue constructor = getOperand(callFrame, bytecode.m_constructor);
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    // As for get_by_id: a site whose own cache misses against another constructor fills the megamorphic load cache,
+    // which the Swift instanceof probes before calling here.
+    bool missesMonomorphically = Options::useLLIntICs() && constructor.isCell() && llintGetByIdMissesMonomorphically(metadata.m_hasInstanceModeMetadata, constructor.asCell()->structureID());
+#endif
     JSValue result = performLLIntGetByID(codeBlock->bytecodeIndex(pc).withCheckpoint(OpInstanceof::getHasInstance), codeBlock, globalObject, constructor, vm.propertyNames->hasInstanceSymbol, metadata.m_hasInstanceModeMetadata);
     LLINT_CHECK_EXCEPTION();
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    if (missesMonomorphically)
+        llintFillMegamorphicLoadCache(vm, globalObject, constructor, vm.propertyNames->hasInstanceSymbol.impl());
+#endif
 
     callFrame->uncheckedR(bytecode.m_hasInstanceOrPrototype) = result;
     codeBlock->valueProfileForOffset(bytecode.m_hasInstanceValueProfile).m_buckets[0] = JSValue::encode(result);
@@ -1116,6 +1447,69 @@ LLINT_SLOW_PATH_DECL(slow_path_instanceof)
     LLINT_RETURN(jsBoolean(result));
 }
 
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+// The store side. The Swift put_by_id slow tails probe vm.megamorphicCache()'s store cache (replace, or a
+// transition that does not reallocate the butterfly) before calling here; a non-direct put_by_id whose monomorphic
+// cache has just missed against another structure fills it, under the conditions of putMegamorphic
+// (JITOperations.cpp).
+static void llintFillMegamorphicStoreCache(VM& vm, JSObject* baseObject, Structure* oldStructure, UniquedStringImpl* uid, const PutPropertySlot& slot)
+{
+    if (!slot.isCacheablePut() || !oldStructure->propertyAccessesAreCacheable() || !canUseMegamorphicPutFastPath(oldStructure) || slot.base() != baseObject)
+        return;
+    if (slot.cachedOffset() > MegamorphicCache::maxOffset)
+        return;
+    Structure* newStructure = baseObject->structure();
+    if (slot.type() == PutPropertySlot::ExistingProperty) {
+        if (oldStructure == newStructure) {
+            oldStructure->didCachePropertyReplacement(vm, slot.cachedOffset()); // invalidate the replacement watchpoint set
+            vm.ensureMegamorphicCache().initAsReplace(StructureID::encode(oldStructure), uid, slot.cachedOffset());
+        }
+        return;
+    }
+    if (oldStructure->isDictionary() || newStructure->isDictionary() || oldStructure->mayBePrototype()
+        || newStructure->previousID() != oldStructure || !newStructure->propertyAccessesAreCacheable())
+        return;
+    bool reallocating = newStructure->outOfLineCapacity() != oldStructure->outOfLineCapacity();
+    vm.ensureMegamorphicCache().initAsTransition(StructureID::encode(oldStructure), StructureID::encode(newStructure), uid, slot.cachedOffset(), reallocating);
+}
+// A direct put (an object literal's or class field's define) gives the store cache the same entry a [[Set]] would when
+// nothing on the prototype chain could intercept the set: no read-only or accessor property (and no static table that
+// might hold one unreified), no poly proto, no getPrototype / put override, no dictionary. Then the Swift probe, which
+// serves both kinds of put, may take it for either. New properties only: a direct define may overwrite a read-only property a [[Set]] would refuse, so no replace entries.
+static bool llintDirectPutMatchesPut(Structure* structure)
+{
+    // A poly-proto structure's storedPrototype() is the empty JSValue (the prototype is in the object), which
+    // isObject() would dereference: refuse it, and an empty prototype anywhere on the chain.
+    if (structure->hasPolyProto())
+        return false;
+    for (JSValue prototype = structure->storedPrototype(); !prototype.isNull(); ) {
+        if (!prototype || !prototype.isObject())
+            return false;
+        Structure* s = asObject(prototype)->structure();
+        if (s->hasReadOnlyOrGetterSetterPropertiesExcludingProto() || s->typeInfo().hasStaticPropertyTable() || s->hasPolyProto()
+            || s->typeInfo().overridesGetPrototype() || s->typeInfo().overridesPut() || s->isDictionary())
+            return false;
+        prototype = s->storedPrototype();
+    }
+    return true;
+}
+
+// For generic puts by key (slow_path_put_by_val here, slow_path_enumerator_put_by_val in CommonSlowPaths.cpp): the
+// same fill.
+// A put_by_val site that fills a fresh object with many distinct keys makes pairs that are never seen again;
+// transitions = false caches replaces only.
+void llintFillMegamorphicStoreCacheForGenericPut(VM&, JSObject*, Structure*, UniquedStringImpl*, const PutPropertySlot&, bool transitions);
+void llintFillMegamorphicStoreCacheForGenericPut(VM& vm, JSObject* baseObject, Structure* oldStructure, UniquedStringImpl* uid, const PutPropertySlot& slot, bool transitions)
+{
+    // Transitions of small objects only: AST-node-like objects (lebab, chai, typescript) repeat their pairs, an object
+    // filled as a map with many keys (string-unpack's packer) does not.
+    if (slot.type() != PutPropertySlot::ExistingProperty && (!transitions || oldStructure->outOfLineSize() > 8))
+        return;
+    if (!parseIndex(PropertyName(uid)) && canUseMegamorphicPutById(vm, uid))
+        llintFillMegamorphicStoreCache(vm, baseObject, oldStructure, uid, slot);
+}
+#endif
+
 LLINT_SLOW_PATH_DECL(slow_path_put_by_id)
 {
     LLINT_BEGIN();
@@ -1127,11 +1521,57 @@ LLINT_SLOW_PATH_DECL(slow_path_put_by_id)
     PutPropertySlot slot(baseValue, bytecode.m_flags.ecmaMode().isStrict(), codeBlock->putByIdContext());
 
     Structure* oldStructure = baseValue.isCell() ? baseValue.asCell()->structure() : nullptr;
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    bool missesMonomorphically = Options::useLLIntICs() && oldStructure && metadata.m_oldStructureID && metadata.m_oldStructureID != oldStructure->id();
+#endif
     if (bytecode.m_flags.isDirect())
         CommonSlowPaths::putDirectWithReify(vm, globalObject, asObject(baseValue), ident, getOperand(callFrame, bytecode.m_value), slot, &oldStructure);
     else
         baseValue.putInline(globalObject, ident, getOperand(callFrame, bytecode.m_value), slot);
     LLINT_CHECK_EXCEPTION();
+#if defined(WK_SWIFT_LLINT_MEGAMORPHIC_CACHE) && defined(WK_SWIFT_LLINT_GETTER_CALLS)
+    // A [[Set]] that called a JS setter: the megamorphic getter cache's entry for the accessor (the first property on
+    // the chain), which the Swift put_by_id slow tail probes to call the setter itself.
+    if (Options::useLLIntICs() && !bytecode.m_flags.isDirect() && slot.isCacheableSetter() && baseValue.isObject()
+        && slot.cachedOffset() <= MegamorphicCache::maxOffset) {
+        JSObject* baseObject = asObject(baseValue);
+        JSObject* holder = slot.base();
+        Structure* baseStructure = baseObject->structure();
+        // The entry is keyed by the base's structure, so the holder must follow from it: every object from the base
+        // to the holder has a mono-proto structure (a poly-proto structure's objects have different prototypes:
+        // stress/poly-proto-setter.js), and none after the base is a dictionary.
+        auto holderFollowsFromStructure = [&] {
+            for (JSObject* object = baseObject; object != holder; ) {
+                Structure* structure = object->structure();
+                if (!structure->hasMonoProto() || (object != baseObject && structure->isDictionary()))
+                    return false;
+                JSValue prototype = structure->storedPrototype();
+                if (!prototype.isObject())
+                    return false;
+                object = asObject(prototype);
+            }
+            return true;
+        };
+        if (holder && baseStructure->propertyAccessesAreCacheable() && (holder == baseObject || !baseStructure->isDictionary())
+            && holderFollowsFromStructure()) {
+            if (auto* getterSetter = dynamicDowncast<GetterSetter>(holder->getDirect(slot.cachedOffset()))) {
+                if (auto* setter = dynamicDowncast<JSFunction>(getterSetter->setter())) {
+                    if (setter->executable()->hasJITCodeForCall()) {
+                        setter->executable()->entrypointFor(CodeSpecializationKind::CodeForCall, ArityCheckMode::MustCheckArity);
+                        vm.ensureMegamorphicCache().initAsGetterHit(baseObject->structureID(), ident.impl(), holder, slot.cachedOffset(), holder == baseObject);
+                    }
+                }
+            }
+        }
+    }
+#endif
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    // A direct put also fills on a site's first execution (empty metadata): object-literal sites that each run once
+    // can still share (structure, key) transitions with other sites.
+    bool directFirst = bytecode.m_flags.isDirect() && !metadata.m_oldStructureID;
+    if ((missesMonomorphically || directFirst) && baseValue.isObject() && (!bytecode.m_flags.isDirect() || (slot.type() == PutPropertySlot::NewProperty && llintDirectPutMatchesPut(oldStructure))))
+        llintFillMegamorphicStoreCache(vm, asObject(baseValue), oldStructure, ident.impl(), slot);
+#endif
     
     if (Options::useLLIntICs()
         && baseValue.isCell()
@@ -1165,7 +1605,20 @@ LLINT_SLOW_PATH_DECL(slow_path_put_by_id)
         if (newStructure->propertyAccessesAreCacheable() && baseCell == slot.base()) {
             if (slot.type() == PutPropertySlot::NewProperty) {
                 DeferGC deferGC(vm);
-                if (!newStructure->isDictionary() && newStructure->previousID()->outOfLineCapacity() == newStructure->outOfLineCapacity() && newStructure->previousID() == oldStructure) {
+                // The Swift LLInt also takes a transition that grows the out-of-line storage (through
+                // the Swift LLInt's llintPutByIdGrowTransition), for objects without ArrayStorage or copy-on-write. previousID() is
+                // read only after the dictionary and previousID() == oldStructure checks (it can be null).
+                auto storageFits = [&] {
+#ifdef WK_SWIFT_LLINT_GROW_TRANSITION
+                    // The Swift grow keeps an Undecided / Int32 / Double / Contiguous vector (not ArrayStorage, not
+                    // copy-on-write): createOrGrowPropertyStorage's copy of the header and payload.
+                    IndexingType indexing = oldStructure->indexingMode();
+                    if (!hasIndexedProperties(indexing) || (!hasAnyArrayStorage(indexing) && !isCopyOnWrite(indexing)))
+                        return true;
+#endif
+                    return oldStructure->outOfLineCapacity() == newStructure->outOfLineCapacity();
+                };
+                if (!newStructure->isDictionary() && newStructure->previousID() == oldStructure && storageFits()) {
                     ASSERT(oldStructure->transitionWatchpointSetHasBeenInvalidated());
 
                     bool sawPolyProto = false;
@@ -1292,7 +1745,22 @@ LLINT_SLOW_PATH_DECL(slow_path_get_by_val)
     auto bytecode = pc->as<OpGetByVal>();
     JSValue baseValue = getOperand(callFrame, bytecode.m_base);
     JSValue subscript = getOperand(callFrame, bytecode.m_property);
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    // base[atom string] fills the megamorphic load cache the Swift get_by_val slow tail probes (there is no
+    // LLInt inline cache for string subscripts, so every such get_by_val would otherwise come here).
+    JSValue result = getByVal(vm, globalObject, codeBlock, baseValue, subscript, bytecode);
+    if (!throwScope.exception() && Options::useLLIntICs() && baseValue.isObject() && subscript.isString()) {
+        JSString* key = asString(subscript);
+        if (!key->isRope()) {
+            if (auto* impl = key->tryGetValueImpl(); impl && impl->isAtom())
+                llintFillMegamorphicLoadCache(vm, globalObject, baseValue, static_cast<UniquedStringImpl*>(impl));
+        }
+    } else if (!throwScope.exception() && Options::useLLIntICs() && baseValue.isObject() && subscript.isSymbol())
+        llintFillMegamorphicLoadCache(vm, globalObject, baseValue, &asSymbol(subscript)->uid()); // symbol keys (ML: 431K a run)
+    LLINT_RETURN_PROFILED(result);
+#else
     LLINT_RETURN_PROFILED(getByVal(vm, globalObject, codeBlock, baseValue, subscript, bytecode));
+#endif
 }
 
 LLINT_SLOW_PATH_DECL(slow_path_get_private_name)
@@ -1382,7 +1850,16 @@ LLINT_SLOW_PATH_DECL(slow_path_put_by_val)
     auto property = subscript.toPropertyKey(globalObject);
     LLINT_CHECK_EXCEPTION();
     PutPropertySlot slot(baseValue, isStrictMode);
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    // An object base and a string or symbol key: fill the megamorphic store cache the Swift put_by_val slow tail
+    // probes.
+    Structure* oldStructure = baseValue.isObject() && (subscript.isString() || subscript.isSymbol()) ? asObject(baseValue)->structure() : nullptr;
+#endif
     baseValue.put(globalObject, property, value, slot);
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    if (oldStructure && !throwScope.exception())
+        llintFillMegamorphicStoreCacheForGenericPut(vm, asObject(baseValue), oldStructure, property.impl(), slot, true);
+#endif
     LLINT_END();
 }
 
@@ -1631,12 +2108,68 @@ LLINT_SLOW_PATH_DECL(slow_path_in_by_id)
     LLINT_RETURN(jsBoolean(asObject(baseValue)->hasProperty(globalObject, codeBlock->identifier(bytecode.m_property))));
 }
 
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+// `atom in object`: fill the megamorphic has cache that the Swift in_by_val handler probes, under the conditions of
+// inByValMegamorphic (JITOperations.cpp): a prototype walk over objects that do not override getOwnPropertySlot (or
+// are arrays, functions or Array.prototype), a hit cached when the slot is cacheable and found on the base or the base
+// is not a dictionary, a miss when every structure on the way is cacheable for absence with a mono proto and the base
+// is not a dictionary.
+static void llintFillMegamorphicHasCache(VM& vm, JSGlobalObject* globalObject, JSObject* baseObject, UniquedStringImpl* uid)
+{
+    if (!canUseMegamorphicInById(vm, uid))
+        return;
+    PropertySlot slot(baseObject, PropertySlot::InternalMethodType::HasProperty);
+    JSObject* object = baseObject;
+    bool cacheable = true;
+    while (true) {
+        if (TypeInfo::overridesGetOwnPropertySlot(object->inlineTypeFlags()) && object->type() != ArrayType && object->type() != JSFunctionType && object != globalObject->arrayPrototype())
+            return;
+        Structure* structure = object->structure();
+        bool hasProperty = object->getOwnNonIndexPropertySlot(vm, structure, uid, slot);
+        structure = object->structure();
+        if (!structure->propertyAccessesAreCacheable())
+            cacheable = false;
+        if (hasProperty) {
+            if (cacheable && slot.isCacheable() && (slot.slotBase() == baseObject || !baseObject->structure()->isDictionary()))
+                vm.ensureMegamorphicCache().initAsHasHit(baseObject->structureID(), uid);
+            return;
+        }
+        if (!structure->propertyAccessesAreCacheableForAbsence())
+            cacheable = false;
+        cacheable &= structure->hasMonoProto();
+        JSValue prototype = object->getPrototypeDirect();
+        if (!prototype.isObject()) {
+            if (cacheable && !baseObject->structure()->isDictionary())
+                vm.ensureMegamorphicCache().initAsHasMiss(baseObject->structureID(), uid);
+            return;
+        }
+        object = asObject(prototype);
+    }
+}
+#endif
+
 LLINT_SLOW_PATH_DECL(slow_path_in_by_val)
 {
     LLINT_BEGIN();
     auto bytecode = pc->as<OpInByVal>();
     auto& metadata = bytecode.metadata(codeBlock);
+#ifdef WK_SWIFT_LLINT_MEGAMORPHIC_CACHE
+    JSValue baseValue = getOperand(callFrame, bytecode.m_base);
+    JSValue subscript = getOperand(callFrame, bytecode.m_property);
+    bool result = CommonSlowPaths::opInByVal(globalObject, baseValue, subscript, &metadata.m_arrayProfile);
+    LLINT_CHECK_EXCEPTION();
+    if (Options::useLLIntICs() && baseValue.isObject() && subscript.isString()) {
+        JSString* key = asString(subscript);
+        if (!key->isRope()) {
+            if (auto* impl = key->tryGetValueImpl(); impl && impl->isAtom())
+                llintFillMegamorphicHasCache(vm, globalObject, asObject(baseValue), static_cast<UniquedStringImpl*>(impl));
+        }
+    } else if (Options::useLLIntICs() && baseValue.isObject() && subscript.isSymbol())
+        llintFillMegamorphicHasCache(vm, globalObject, asObject(baseValue), &asSymbol(subscript)->uid());
+    LLINT_RETURN(jsBoolean(result));
+#else
     LLINT_RETURN(jsBoolean(CommonSlowPaths::opInByVal(globalObject, getOperand(callFrame, bytecode.m_base), getOperand(callFrame, bytecode.m_property), &metadata.m_arrayProfile)));
+#endif
 }
 
 LLINT_SLOW_PATH_DECL(slow_path_has_private_name)

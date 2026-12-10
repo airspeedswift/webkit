@@ -36,6 +36,17 @@ enum class GetByIdMode : uint8_t {
     Default = 1,
     Unset = 2,
     ArrayLength = 3,
+    // op_get_length on a non-resizable typed array whose `length` is %TypedArray%.prototype's intrinsic getter
+    // (structureID in defaultMode.structureID). Set only by the Swift LLInt's slow path, with watchpoints on the
+    // prototype chain and on the getter's value that clear it.
+    TypedArrayLength = 4,
+    // op_get_by_id whose property is a JS getter on a prototype (protoLoadMode layout: base structureID, offset of
+    // the GetterSetter in the holder, holder in cachedSlot's low 48 bits). Set only by the Swift LLInt's slow path,
+    // under the same prototype-chain watchpoints as ProtoLoad; the Swift LLInt then calls the getter itself.
+    ProtoGetter = 5,
+    // op_get_by_id whose property is the base's own JS getter (defaultMode layout: structureID, the GetterSetter's
+    // offset). Set only by the Swift LLInt's slow path; the Swift LLInt calls the getter itself.
+    OwnGetter = 6,
 };
 
 struct GetByIdModeMetadataDefault {
@@ -83,7 +94,10 @@ union GetByIdModeMetadata {
     void clearToDefaultModeWithoutCache();
     void setUnsetMode(Structure*);
     void setArrayLengthMode();
+    void setTypedArrayLengthMode(Structure*);
     void setProtoLoadMode(Structure*, PropertyOffset, JSObject*);
+    void setProtoGetterMode(Structure*, PropertyOffset, JSObject*);
+    void setOwnGetterMode(Structure*, PropertyOffset);
 
     struct {
         uint32_t padding1;
@@ -123,6 +137,34 @@ inline void GetByIdModeMetadata::setArrayLengthMode()
     defaultMode.cachedOffset = 0;
     // Prevent the prototype cache from ever happening.
     hitCountForLLIntCaching = 0;
+}
+
+inline void GetByIdModeMetadata::setTypedArrayLengthMode(Structure* structure)
+{
+    mode = GetByIdMode::TypedArrayLength;
+    defaultMode.structureID = structure->id();
+    defaultMode.cachedOffset = 0;
+    hitCountForLLIntCaching = 0;
+}
+
+inline void GetByIdModeMetadata::setOwnGetterMode(Structure* structure, PropertyOffset offset)
+{
+    defaultMode.structureID = structure->id();
+    defaultMode.cachedOffset = offset;
+    defaultMode.padding1 = 0;
+    mode = GetByIdMode::OwnGetter;
+    hitCountForLLIntCaching = 0;
+}
+
+inline void GetByIdModeMetadata::setProtoGetterMode(Structure* structure, PropertyOffset offset, JSObject* holder)
+{
+    // The holder pointer fits in 48 bits, so storing it clears the bytes of mode and hitCountForLLIntCaching; mode is
+    // written after it, and the hit count stays 0 (as ProtoLoad's).
+    ASSERT(!(std::bit_cast<uintptr_t>(holder) >> 48));
+    protoLoadMode.structureID = structure->id();
+    protoLoadMode.cachedOffset = offset;
+    protoLoadMode.cachedSlot = std::bit_cast<uintptr_t>(holder);
+    mode = GetByIdMode::ProtoGetter;
 }
 
 inline void GetByIdModeMetadata::setProtoLoadMode(Structure* structure, PropertyOffset offset, JSObject* cachedSlot)
