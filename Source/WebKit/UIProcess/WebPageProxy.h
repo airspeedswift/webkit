@@ -1275,7 +1275,7 @@ public:
     void increaseListLevel();
     void decreaseListLevel();
     void changeListType();
-    void applyBlockPresentationIntent(const WebCore::BlockPresentationIntent&);
+    void applyBlockPresentationIntent(WebCore::BlockPresentationIntent);
 
     void setBaseWritingDirection(WebCore::WritingDirection);
 
@@ -1497,7 +1497,7 @@ public:
 #endif
         
     void requestScrollToRect(const WebCore::FloatRect& targetRect, const WebCore::FloatPoint& origin);
-    void scrollToRect(const WebCore::FloatRect& targetRect, const WebCore::FloatPoint& origin);
+    void scrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin);
     void setContentOffset(std::optional<int> x, std::optional<int> y, WebCore::ScrollIsAnimated);
     void scrollToEdge(WebCore::RectEdges<bool>, WebCore::ScrollIsAnimated);
 
@@ -1551,7 +1551,7 @@ public:
     void scheduleActivityStateUpdate();
 #endif
 
-    void changeFontAttributes(WebCore::FontAttributeChanges&&);
+    void changeFontAttributes(WebCore::FontAttributeChanges);
     void changeFont(WebCore::FontChanges&&);
 
 #if PLATFORM(MAC)
@@ -1668,7 +1668,7 @@ public:
     void showColorPanel();
 #endif
 
-    void cancelPointer(WebCore::PointerID, const WebCore::IntPoint&);
+    void cancelPointer(WebCore::PointerID, WebCore::IntPoint);
     void touchWithIdentifierWasRemoved(WebCore::PointerID);
     void resetPointerCapture();
 
@@ -1895,7 +1895,7 @@ public:
 
     void findTextRangesForStringMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount, CompletionHandler<void(Vector<WebFoundTextRange>&&)>&&);
     void replaceFoundTextRangeWithString(const WebFoundTextRange&, const String&);
-    void decorateTextRangeWithStyle(const WebFoundTextRange&, FindDecorationStyle);
+    void decorateTextRangeWithStyle(WebFoundTextRange, FindDecorationStyle);
     void scrollTextRangeToVisible(const WebFoundTextRange&);
     void clearAllDecoratedFoundText();
     void didBeginTextSearchOperation();
@@ -1974,8 +1974,8 @@ public:
 
     void didPerformDragControllerAction(std::optional<WebCore::DragOperation>, WebCore::DragHandlingMethod, bool mouseIsOverFileInput, unsigned numberOfItemsToBeAccepted, const WebCore::IntRect& insertionRect, const WebCore::IntRect& editableElementRect);
     void dragEnded(const WebCore::IntPoint& clientPosition, const WebCore::IntPoint& globalPosition, OptionSet<WebCore::DragOperation>);
-    void didStartDrag(const std::optional<WebCore::FrameIdentifier>& = std::nullopt);
-    void dragCancelled(const std::optional<WebCore::FrameIdentifier>& = std::nullopt);
+    void didStartDrag(std::optional<WebCore::FrameIdentifier> = std::nullopt);
+    void dragCancelled(std::optional<WebCore::FrameIdentifier> = std::nullopt);
     void setDragCaretRect(const WebCore::IntRect&);
 #if PLATFORM(COCOA)
     void propagateDragAndDrop(DragEventForwardingData&&, const String&, WebCore::DragData&&);
@@ -2999,7 +2999,7 @@ public:
 
     void queryPermission(const WebCore::ClientOrigin&, const WebCore::PermissionDescriptor&, CompletionHandler<void(std::optional<WebCore::PermissionState>)>&&);
 
-    void generateTestReport(const String& message, const String& group);
+    void generateTestReport(String message, String group);
 
     void didDestroyFrame(IPC::Connection&, WebCore::FrameIdentifier);
     void frameWasRemoved(WebCore::FrameIdentifier, WebFrameProxy*, IPC::Connection* sender);
@@ -3014,7 +3014,7 @@ public:
     void reportNetworkIssue(const URL&);
 #endif
 
-    void useRedirectionForCurrentNavigation(const WebCore::ResourceResponse&);
+    void useRedirectionForCurrentNavigation(WebCore::ResourceResponse);
 
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
     void pauseAllAnimations(CompletionHandler<void()>&&);
@@ -3144,7 +3144,7 @@ public:
     void adjustVisibilityForTargetedElements(const Vector<Ref<API::TargetedElementInfo>>&, CompletionHandler<void(bool)>&&);
     void numberOfVisibilityAdjustmentRects(CompletionHandler<void(uint64_t)>&&);
 
-    void addConsoleMessage(WebCore::FrameIdentifier, JSC::MessageSource, JSC::MessageLevel, const String&, std::optional<WebCore::ResourceLoaderIdentifier> = std::nullopt);
+    void addConsoleMessage(WebCore::FrameIdentifier, JSC::MessageSource, JSC::MessageLevel, String, std::optional<WebCore::ResourceLoaderIdentifier> = std::nullopt);
 
 #if ENABLE(CONTEXT_MENUS)
     void clearWaitingForContextMenuToShow() { m_waitingForContextMenuToShow = false; }

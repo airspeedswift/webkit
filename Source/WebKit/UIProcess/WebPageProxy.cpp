@@ -4314,7 +4314,7 @@ void WebPageProxy::changeListType()
     sendToFocusedOrMainFrameProcess(Messages::WebPage::ChangeListType());
 }
 
-void WebPageProxy::applyBlockPresentationIntent(const BlockPresentationIntent& intent)
+void WebPageProxy::applyBlockPresentationIntent(BlockPresentationIntent intent)
 {
     if (!hasRunningProcess())
         return;
@@ -4970,7 +4970,7 @@ void WebPageProxy::dragEndedInFrame(const std::optional<FrameIdentifier>& frameI
     setDragCaretRect({ });
 }
 
-void WebPageProxy::didStartDrag(const std::optional<FrameIdentifier>& targetFrameID)
+void WebPageProxy::didStartDrag(std::optional<FrameIdentifier> targetFrameID)
 {
     if (!hasRunningProcess())
         return;
@@ -4980,7 +4980,7 @@ void WebPageProxy::didStartDrag(const std::optional<FrameIdentifier>& targetFram
     sendToProcessContainingFrame(targetFrameID, Messages::WebPage::DidStartDrag(targetFrameID));
 }
 
-void WebPageProxy::dragCancelled(const std::optional<FrameIdentifier>& frameID)
+void WebPageProxy::dragCancelled(std::optional<FrameIdentifier> frameID)
 {
     if (hasRunningProcess())
         sendToProcessContainingFrame(frameID, Messages::WebPage::DragCancelled(frameID));
@@ -6306,7 +6306,7 @@ void WebPageProxy::handleTouchEvent(IPC::Connection* connection, Ref<NativeWebTo
 }
 #endif // ENABLE(TOUCH_EVENTS)
 
-void WebPageProxy::cancelPointer(WebCore::PointerID pointerId, const WebCore::IntPoint& documentPoint)
+void WebPageProxy::cancelPointer(WebCore::PointerID pointerId, WebCore::IntPoint documentPoint)
 {
     // The pointer may be active in a process other than the main frame's (e.g. a cross-origin iframe).
     forEachWebContentProcess([&](auto& process, auto pageID) {
@@ -8822,7 +8822,7 @@ void WebPageProxy::replaceFoundTextRangeWithString(const WebFoundTextRange& rang
     sendToProcessContainingFrame(containingFrame->frameID(), Messages::WebPage::ReplaceFoundTextRangeWithString(range, string));
 }
 
-void WebPageProxy::decorateTextRangeWithStyle(const WebFoundTextRange& range, FindDecorationStyle style)
+void WebPageProxy::decorateTextRangeWithStyle(WebFoundTextRange range, FindDecorationStyle style)
 {
     RefPtr frame = frameContainingRange(range, m_mainFrame);
 
@@ -19639,7 +19639,7 @@ void WebPageProxy::unwrapCryptoKey(WrappedCryptoKey&& wrappedKey, CompletionHand
 
 }
 
-void WebPageProxy::changeFontAttributes(WebCore::FontAttributeChanges&& changes)
+void WebPageProxy::changeFontAttributes(WebCore::FontAttributeChanges changes)
 {
     if (!hasRunningProcess())
         return;
@@ -21980,7 +21980,7 @@ void WebPageProxy::requestScrollToRect(const FloatRect& targetRect, const FloatP
         pageClient->requestScrollToRect(targetRect, origin);
 }
 
-void WebPageProxy::scrollToRect(const FloatRect& targetRect, const FloatPoint& origin)
+void WebPageProxy::scrollToRect(FloatRect targetRect, FloatPoint origin)
 {
     send(Messages::WebPage::ScrollToRect(targetRect, origin));
 }
@@ -22142,7 +22142,7 @@ bool WebPageProxy::shouldAvoidSynchronouslyWaitingToPreventDeadlock() const
     return false;
 }
 
-void WebPageProxy::generateTestReport(const String& message, const String& group)
+void WebPageProxy::generateTestReport(String message, String group)
 {
     send(Messages::WebPage::GenerateTestReport(message, group));
 }
@@ -22418,7 +22418,7 @@ void WebPageProxy::setSystemPreviewCompletionHandlerForLoadTesting(CompletionHan
 }
 #endif
 
-void WebPageProxy::useRedirectionForCurrentNavigation(const ResourceResponse& response)
+void WebPageProxy::useRedirectionForCurrentNavigation(ResourceResponse response)
 {
     ASSERT(response.isRedirection());
     send(Messages::WebPage::UseRedirectionForCurrentNavigation(response));
@@ -23186,7 +23186,7 @@ TextExtractionCache& WebPageProxy::textExtractionCache() LIFETIME_BOUND
     return internals().textExtractionCache;
 }
 
-void WebPageProxy::addConsoleMessage(FrameIdentifier frameID, MessageSource messageSource, MessageLevel messageLevel, const String& message, std::optional<ResourceLoaderIdentifier> coreIdentifier)
+void WebPageProxy::addConsoleMessage(FrameIdentifier frameID, MessageSource messageSource, MessageLevel messageLevel, String message, std::optional<ResourceLoaderIdentifier> coreIdentifier)
 {
     sendToProcessContainingFrame(frameID, Messages::WebPage::AddConsoleMessage { frameID, messageSource, messageLevel, message, coreIdentifier });
 }
