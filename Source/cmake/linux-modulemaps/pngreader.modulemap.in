@@ -2,7 +2,7 @@
 // giving Swift the `CPNGReader` module. Only the header is in the module: libpng's own headers stay out of Swift,
 // since its errors longjmp, which no Swift frame may be between.
 
-module CPNGReader [extern_c] {
+module CPNGReader@WEBKIT_SWIFT_READER_MODULE_ATTRIBUTES@ {
     header "@CMAKE_SOURCE_DIR@/Source/WebCore/platform/image-decoders/libraries/ImageCodecPNG.h"
     export *
 }
