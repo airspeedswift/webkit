@@ -1391,6 +1391,12 @@ private:
     static std::atomic<unsigned> unboundedSynchronousIPCCount;
 };
 
+// FIXME: Remove hasOngoingUnboundedSyncIPC() when Swift can use UnboundedSynchronousIPCScope with the Microsoft ABI.
+inline bool hasOngoingUnboundedSyncIPC()
+{
+    return UnboundedSynchronousIPCScope::hasOngoingUnboundedSyncIPC();
+}
+
 inline void markCurrentlyDispatchedMessageAsInvalid(Connection& connection, ASCIILiteral error)
 {
     connection.markCurrentlyDispatchedMessageAsInvalid(error);
