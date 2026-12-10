@@ -86,6 +86,8 @@ public:
 
     void* allocate(VM&, size_t, GCDeferralContext*, AllocationFailureMode);
 
+    static constexpr ptrdiff_t offsetOfLocalAllocator() { return OBJECT_OFFSETOF(IsoSubspace, m_localAllocator); }
+
 private:
     LocalAllocator m_localAllocator;
 };

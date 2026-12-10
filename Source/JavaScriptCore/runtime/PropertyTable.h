@@ -166,6 +166,13 @@ public:
 
     static constexpr unsigned EmptyEntryIndex = 0;
 
+    // The Swift LLInt's property lookup (PropertyTable::findImpl) reads these fields.
+    static constexpr ptrdiff_t offsetOfIndexSize() { return OBJECT_OFFSETOF(PropertyTable, m_indexSize); }
+    static constexpr ptrdiff_t offsetOfIndexMask() { return OBJECT_OFFSETOF(PropertyTable, m_indexMask); }
+    static constexpr ptrdiff_t offsetOfIndexVector() { return OBJECT_OFFSETOF(PropertyTable, m_indexVector); }
+    static constexpr ptrdiff_t offsetOfKeyCount() { return OBJECT_OFFSETOF(PropertyTable, m_keyCount); }
+    static constexpr ptrdiff_t offsetOfDeletedCount() { return OBJECT_OFFSETOF(PropertyTable, m_deletedCount); }
+
 private:
     PropertyTable(VM&, unsigned initialCapacity);
     PropertyTable(VM&, const PropertyTable&);

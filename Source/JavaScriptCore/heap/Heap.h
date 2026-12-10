@@ -1236,6 +1236,17 @@ public:
     inline VM& vm() const;
     JSC::Heap& server() { return m_server; }
 
+    // For interpreters that allocate rope strings inline (the Swift LLInt's op_add / op_strcat).
+    static constexpr ptrdiff_t offsetOfRopeStringSpace() { return OBJECT_OFFSETOF(Heap, ropeStringSpace); }
+    // For the Swift LLInt's inline op_new_array.
+    static constexpr ptrdiff_t offsetOfArraySpace() { return OBJECT_OFFSETOF(Heap, arraySpace); }
+    // For the Swift LLInt's inline op_new_reg_exp.
+    static constexpr ptrdiff_t offsetOfRegExpObjectSpace() { return OBJECT_OFFSETOF(Heap, regExpObjectSpace); }
+    // For the Swift LLInt's inline op_create_cloned_arguments.
+    static constexpr ptrdiff_t offsetOfClonedArgumentsSpace() { return OBJECT_OFFSETOF(Heap, clonedArgumentsSpace); }
+    // For the Swift LLInt's inline op_new_func / op_new_func_exp.
+    static constexpr ptrdiff_t offsetOfFunctionSpace() { return OBJECT_OFFSETOF(Heap, functionSpace); }
+
     // FIXME GlobalGC: need a GCClient::Heap::lastChanceToFinalize() and in there,
     // relinquish memory from the IsoSubspace LocalAllocators back to the server.
     // Currently, this is being handled by BlockDirectory::stopAllocatingForGood().

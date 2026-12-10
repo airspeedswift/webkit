@@ -676,6 +676,9 @@ public:
     void collectDebuggerInfo(CodeBlock*);
 
     InferredValue<JSScope>& singleton() LIFETIME_BOUND { return m_singleton; }
+    // The Swift LLInt's inline op_create_lexical_environment reads the singleton's state and the scope size.
+    static constexpr ptrdiff_t offsetOfSingleton() { return OBJECT_OFFSETOF(SymbolTable, m_singleton); }
+    static constexpr ptrdiff_t offsetOfMaxScopeOffset() { return OBJECT_OFFSETOF(SymbolTable, m_maxScopeOffset); }
 
     void notifyCreation(VM&, JSScope*, const char* reason);
 

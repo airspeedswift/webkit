@@ -112,6 +112,9 @@ public:
         return entry.value;
     }
 
+    // The Swift LLInt's op_to_string reads a small integer's cached JSString.
+    static constexpr ptrdiff_t offsetOfSmallIntCache() { return OBJECT_OFFSETOF(NumericStrings, m_smallIntCache); }
+
     JSString* addJSString(VM&, int);
     JSString* addJSString(VM&, double);
 
