@@ -57,12 +57,12 @@ public:
 
     // For a caller that cannot pass a StringView or an out pointer, such as Swift.
     // RegularExpression { pattern } with no flags, matching anywhere in the input.
-    JS_EXPORT_PRIVATE static RegularExpression withPattern(const String& pattern);
+    static RegularExpression withPattern(const String& pattern);
     // The first match in the input, searched from its start, as the text of the whole match followed by each
     // subpattern's text, as JavaScript's RegExp.prototype.exec() gives them. A subpattern that took part in no match
     // is a null String, an empty one an empty String. A null input is searched as the empty string is. Empty when the
     // expression is invalid or does not match, or matching hits the interpreter's limit.
-    JS_EXPORT_PRIVATE Vector<String> matchWithSubpatterns(const String& input) const;
+    Vector<String> matchWithSubpatterns(const String& input) const;
 
 private:
     class Private;
