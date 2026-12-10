@@ -127,10 +127,17 @@ if (APPLE)
     add_link_options("$<$<LINK_LANGUAGE:Swift>:-gnone>")
 endif ()
 # The static archive rule (<CMAKE_Swift_CREATE_STATIC_LIBRARY>) uses neither
-# <FLAGS> nor link options, so inject the flag directly into the template.
+# <FLAGS> nor link options, so inject the flags directly into the template.
+# Quote the compiler's path, which can contain a space, as CMake does in <FLAGS>.
+# With MSVC, archive with lld, as OptionsMSVC.cmake links Swift targets.
+set(_swift_static_library_flags "\"--original-swift-compiler=${ORIGINAL_Swift_COMPILER}\"")
+if (MSVC)
+    string(APPEND _swift_static_library_flags " -use-ld=lld")
+endif ()
 string(REPLACE "<CMAKE_Swift_COMPILER>"
-    "<CMAKE_Swift_COMPILER> --original-swift-compiler=${ORIGINAL_Swift_COMPILER}"
+    "<CMAKE_Swift_COMPILER> ${_swift_static_library_flags}"
     CMAKE_Swift_CREATE_STATIC_LIBRARY "${CMAKE_Swift_CREATE_STATIC_LIBRARY}")
+unset(_swift_static_library_flags)
 
 # -----------------------------------------------------------------------------
 # Enable API unit tests and create a target for the test runner
