@@ -245,7 +245,7 @@ final class SyncMessageState: Sendable {
                     return .notQueued
                 }
                 if dispatchWhenWaitingForSyncReply == .YesDuringUnboundedIPC
-                    && !IPC.UnboundedSynchronousIPCScope.hasOngoingUnboundedSyncIPC()
+                    && !IPC.hasOngoingUnboundedSyncIPC()
                 {
                     return .notQueued
                 }

@@ -1391,6 +1391,13 @@ private:
     static std::atomic<unsigned> unboundedSynchronousIPCCount;
 };
 
+// UnboundedSynchronousIPCScope::hasOngoingUnboundedSyncIPC() for Swift, which cannot use UnboundedSynchronousIPCScope on
+// Windows ("non-trivial C++ class with trivial ABI is not yet available in Swift").
+inline bool hasOngoingUnboundedSyncIPC()
+{
+    return UnboundedSynchronousIPCScope::hasOngoingUnboundedSyncIPC();
+}
+
 inline void markCurrentlyDispatchedMessageAsInvalid(Connection& connection, ASCIILiteral error)
 {
     connection.markCurrentlyDispatchedMessageAsInvalid(error);
