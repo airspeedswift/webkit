@@ -91,7 +91,8 @@ extension WebKit.AuxiliaryProcessProxy {
     @implementation
     func requestRemoteProcessTermination() {
         // No invalid message name. Swift does not import the std::nullopt default argument (the FIXME at IPC::OptionalMessageName).
-        terminate(.init())
+        // `self.`: on Windows an unqualified terminate names the C runtime's global terminate(), which takes no arguments.
+        self.terminate(.init())
     }
 
     @cxx
