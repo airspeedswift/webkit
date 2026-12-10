@@ -209,8 +209,9 @@ extension WebKit.AuxiliaryProcess {
     func initialize(_ argument: WebKit.AuxiliaryProcessInitializationParametersArgument) {
         // C++: Source/WebKit/Shared/AuxiliaryProcess.cpp:80
         var parameters = unsafe argument.take()
-        let traceScope = WTF.TraceScope(ProcessInitializeStart, ProcessInitializeEnd, 0, 0, 0, 0)
-        defer { withExtendedLifetime(traceScope) {} }
+        // FIXME: Remove the two trace points for a WTF.TraceScope when Swift can use TraceScope with the Microsoft ABI.
+        WTF.tracePoint(ProcessInitializeStart, 0, 0, 0, 0)
+        defer { WTF.tracePoint(ProcessInitializeEnd, 0, 0, 0, 0) }
 
         WTF.RefCountDebuggerBase.enableThreadingChecksGlobally()
 
