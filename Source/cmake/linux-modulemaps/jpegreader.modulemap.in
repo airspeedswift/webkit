@@ -2,7 +2,7 @@
 // giving Swift the `CJPEGReader` module. Only the header is in the module: libjpeg's own headers stay out of Swift,
 // since its errors longjmp, which no Swift frame may be between.
 
-module CJPEGReader [extern_c] {
+module CJPEGReader {
     header "@CMAKE_SOURCE_DIR@/Source/WebCore/platform/image-decoders/libraries/ImageCodecJPEG.h"
     export *
 }

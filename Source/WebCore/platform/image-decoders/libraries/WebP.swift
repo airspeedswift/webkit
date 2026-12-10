@@ -97,7 +97,7 @@ public struct WebPDemuxer: ~Copyable {
     /// The file's feature flags.
     public var formatFlags: UInt32 { UInt32(feature(WEBP_FF_FORMAT_FLAGS)) }
     /// Whether the file is animated.
-    public var hasAnimation: Bool { formatFlags & ANIMATION_FLAG.rawValue != 0 }
+    public var hasAnimation: Bool { formatFlags & UInt32(ANIMATION_FLAG.rawValue) != 0 }
 
     private func feature(_ feature: WebPFormatFeature) -> Int {
         Int(unsafe WebPDemuxGetI(demuxer, feature))
