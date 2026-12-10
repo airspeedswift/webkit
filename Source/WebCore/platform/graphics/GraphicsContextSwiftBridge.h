@@ -44,7 +44,7 @@ class Path;
 
 // A GraphicsContext lent to WebCore's Swift for one call. Swift can't keep it: the view is non-escapable. Its members are
 // the GraphicsContext calls WebCore's Swift makes, with GraphicsContext's default arguments.
-class WEBCORE_EXPORT SWIFT_NONESCAPABLE SWIFT_SAFE GraphicsContextView {
+class WEBCORE_EXPORT SWIFT_VIEW SWIFT_SAFE GraphicsContextView {
 public:
     explicit GraphicsContextView(GraphicsContext& context LIFETIME_BOUND)
         : m_context(context)

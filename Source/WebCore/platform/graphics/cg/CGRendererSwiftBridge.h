@@ -108,7 +108,7 @@ struct CGRendererGlyphFontFacts {
 };
 
 // A run of glyphs lent to CGRenderer.swift for one call: their font, which whoever lends the run keeps, and their advances.
-class SWIFT_NONESCAPABLE SWIFT_SAFE CGRendererGlyphRun {
+class SWIFT_VIEW SWIFT_SAFE CGRendererGlyphRun {
 public:
     CGRendererGlyphRun(CTFontRef _Nonnull font, std::span<const CGGlyph> glyphs LIFETIME_BOUND, std::span<const CGSize> advances LIFETIME_BOUND) __attribute__((availability(swift, unavailable)))
         : m_font(font)
@@ -180,7 +180,7 @@ CGPatternRef _Nullable CGRendererCreateBrushPattern(const CGRendererBrushSource&
 
 // A brush's gradient or pattern, which CGRenderer.swift keeps for the C++ that draws the gradient or makes the pattern's
 // CGPattern.
-class SWIFT_ESCAPABLE CGRendererBrushSource {
+class SWIFT_SELF_CONTAINED CGRendererBrushSource {
 public:
     WEBCORE_EXPORT CGRendererBrushSource();
     explicit CGRendererBrushSource(const WebCore::SourceBrush&);
@@ -219,7 +219,7 @@ WEBCORE_EXPORT CTFontRef _Nullable CGRendererGlyphFontFactsOf(const WebCore::Fon
 
 // The color space a context paints gradients in (Gradient::paintColorSpace()), which GraphicsContextCG gives its renderer for
 // a Swift receiver's gradients.
-class SWIFT_ESCAPABLE CGRendererGradientColorSpace {
+class SWIFT_SELF_CONTAINED CGRendererGradientColorSpace {
 public:
     CGRendererGradientColorSpace() = default;
     explicit CGRendererGradientColorSpace(std::optional<WebCore::ColorSpace> colorSpace) __attribute__((availability(swift, unavailable)))
@@ -444,7 +444,7 @@ WEBCORE_EXPORT void CGRendererColorValueOf(const WebCore::Color&, CGRendererColo
 
 // The color space a context draws colors in (GraphicsContextCG::colorSpace()), which GraphicsContextCG gives a renderer it
 // lends, for the CGColors of a Swift receiver's colors that aren't sRGBA8.
-class SWIFT_ESCAPABLE CGRendererDestinationColorSpace {
+class SWIFT_SELF_CONTAINED CGRendererDestinationColorSpace {
 public:
     CGRendererDestinationColorSpace() = default;
     explicit CGRendererDestinationColorSpace(const WebCore::ColorSpace& colorSpace) __attribute__((availability(swift, unavailable)))
@@ -498,7 +498,7 @@ CGColorRef _Nonnull CGRendererCopyCachedColor(uint32_t packedColor) CF_RETURNS_R
 CGImageRef _Nullable CGRendererCopyImageBufferImage(WebCore::ImageBuffer&, float& headroom) CF_RETURNS_RETAINED;
 
 // Rects lent to CGRenderer.swift for one call.
-class SWIFT_NONESCAPABLE SWIFT_SAFE CGRendererRects {
+class SWIFT_VIEW SWIFT_SAFE CGRendererRects {
 public:
     explicit CGRendererRects(std::span<const CGRect> rects LIFETIME_BOUND)
         : m_rects(rects)

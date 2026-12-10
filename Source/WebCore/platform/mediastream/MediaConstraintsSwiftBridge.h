@@ -299,7 +299,7 @@ static_assert(!(sizeof(MediaVideoPresetMatch) % 8));
 // The advanced constraint sets, presets, frame rate ranges, discrete sample values and
 // RealtimeVideoCaptureSource::standardVideoSizes() lent to the engine for one call. Only C++ makes one; an index past
 // the end of a span traps.
-class SWIFT_NONESCAPABLE SWIFT_SAFE MediaConstraintsEngineView {
+class SWIFT_VIEW SWIFT_SAFE MediaConstraintsEngineView {
 public:
 #if !defined(__swift__)
     MediaConstraintsEngineView(std::span<const MediaConstraintSetValues> advancedSets LIFETIME_BOUND, std::span<const MediaVideoPresetValues> presets LIFETIME_BOUND, std::span<const MediaFrameRateRangeValues> frameRateRanges LIFETIME_BOUND, std::span<const int32_t> discreteSampleValues LIFETIME_BOUND, std::span<const IntSize> standardVideoSizes LIFETIME_BOUND)

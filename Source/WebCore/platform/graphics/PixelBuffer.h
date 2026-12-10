@@ -125,7 +125,7 @@ private:
     const PixelBufferFormat m_format;
     const IntSize m_size;
     const std::span<const uint8_t> m_bytes;
-} SWIFT_NONESCAPABLE SWIFT_SAFE;
+} SWIFT_VIEW SWIFT_SAFE;
 
 constexpr uint32_t PixelBuffer::bytesPerPixelComponent(PixelFormat pixelFormat)
 {

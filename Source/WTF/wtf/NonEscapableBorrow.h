@@ -59,7 +59,7 @@ namespace WTF {
 // the lend with a view alive crashes, so no view can point to a lease that is gone. Moving a view hands its
 // place in the count to the new one, and leaves the moved-from view reaching nothing.
 //
-// The view is SWIFT_NONESCAPABLE, so Swift rejects most attempts to keep it beyond the lend, and the count
+// The view is SWIFT_VIEW, so Swift rejects most attempts to keep it beyond the lend, and the count
 // catches the rest when the lend ends.
 // It is copyable because Swift 6.3 leaves Swift functions that take a non-copyable C++ type out of the
 // generated C++ header.
@@ -81,7 +81,7 @@ namespace WTF {
 //             : NonEscapableBorrow(lease)
 //         {
 //         }
-//     } SWIFT_NONESCAPABLE;
+//     } SWIFT_VIEW;
 //
 // Lend an object to a Swift function that takes `inout CounterView`:
 //
@@ -263,7 +263,7 @@ protected:
 
 private:
     NonEscapableBorrowLease<T>* m_lease;
-} SWIFT_NONESCAPABLE SWIFT_SAFE;
+} SWIFT_VIEW SWIFT_SAFE;
 
 } // namespace WTF
 
