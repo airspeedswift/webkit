@@ -1,0 +1,578 @@
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+// THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+// BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+// THE POSSIBILITY OF SUCH DAMAGE.
+
+// the audited boundary for SwiftIPInt under -strict-memory-safety -Werror StrictMemorySafety.
+// Every unchecked conversion of interpreter state (registers, bytecode cursor, metadata cursor, value stack,
+// JSWebAssemblyInstance, Wasm memory-0 MutableRawSpan, dispatch-table Spans, and SIMD lane/vector bitcasts)
+// is encapsulated here using constants generated in SwiftLLIntOffsets.h, so all 13 IPInt handler and generated
+// files compile with zero `unsafe`, zero Unsafe*Pointer types, and zero raw memory loads/stores.
+import Builtin
+
+typealias IPIntHandler = @convention(preserve: "x19") @convention(thin) (UInt, UInt, UInt, UInt, UInt, UInt, IPIntPC, UInt, UInt) -> Void
+
+@inline(always) private func ipintRawPtr(_ address: UInt) -> UnsafeRawPointer {
+  UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue))
+}
+
+@inline(always) private func ipintMutPtr(_ address: UInt) -> UnsafeMutableRawPointer {
+  UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue))
+}
+
+// MARK: - Bytecode cursor & Span-backed dispatch tables
+
+@safe
+struct IPIntPC {
+  @unsafe let raw: UnsafePointer<UInt8>
+
+  @unsafe @inline(always)
+  init(_ raw: UnsafePointer<UInt8>) { unsafe self.raw = raw }
+
+  @inline(always) var address: UInt { unsafe UInt(bitPattern: raw) }
+  @inline(always) subscript(_ offset: Int) -> UInt8 { unsafe raw[offset] }
+  @inline(always) func u8(_ offset: Int) -> UInt8 { unsafe raw[offset] }
+  @inline(always) func u16(_ offset: Int) -> UInt16 {
+    unsafe UnsafeRawPointer(raw).loadUnaligned(fromByteOffset: offset, as: UInt16.self)
+  }
+  @inline(always) func u32(_ offset: Int) -> UInt32 {
+    unsafe UnsafeRawPointer(raw).loadUnaligned(fromByteOffset: offset, as: UInt32.self)
+  }
+  @inline(always) func u64(_ offset: Int) -> UInt64 {
+    unsafe UnsafeRawPointer(raw).loadUnaligned(fromByteOffset: offset, as: UInt64.self)
+  }
+  @inline(always) func v128(_ offset: Int) -> SIMD2<UInt64> {
+    unsafe UnsafeRawPointer(raw).loadUnaligned(fromByteOffset: offset, as: SIMD2<UInt64>.self)
+  }
+  @inline(always) func vec8x16(_ offset: Int) -> Builtin.Vec16xInt8 {
+    unsafe UnsafeRawPointer(raw).loadUnaligned(fromByteOffset: offset, as: Builtin.Vec16xInt8.self)
+  }
+
+  @inline(always) static func + (lhs: IPIntPC, rhs: Int) -> IPIntPC { unsafe IPIntPC(lhs.raw + rhs) }
+
+  // Unsigned LEB128, at most 5 bytes (validated bytecode).
+  @inline(always) func lebU32() -> (UInt32, IPIntPC) {
+    var p = self, result: UInt32 = 0, shift: UInt32 = 0
+    while true {
+      let b = p.u8(0); p = p + 1
+      result |= UInt32(b & 0x7f) << shift
+      if b < 0x80 { return (result, p) }
+      shift &+= 7
+    }
+  }
+
+  // Signed 32-bit LEB128, at most 5 bytes.
+  @inline(always) func lebS32() -> (Int32, IPIntPC) {
+    var p = self, result: UInt32 = 0, shift: UInt32 = 0
+    while true {
+      let b = p.u8(0); p = p + 1
+      result |= UInt32(b & 0x7f) << shift
+      shift &+= 7
+      if b < 0x80 {
+        if shift < 32 && (b & 0x40) != 0 { result |= ~0 << shift }
+        return (Int32(bitPattern: result), p)
+      }
+    }
+  }
+
+  // Signed 64-bit LEB128, at most 10 bytes.
+  @inline(always) func lebS64() -> (Int64, IPIntPC) {
+    var p = self, result: UInt64 = 0, shift: UInt64 = 0
+    while true {
+      let b = p.u8(0); p = p + 1
+      result |= UInt64(b & 0x7f) &<< shift
+      shift &+= 7
+      if b < 0x80 {
+        if shift < 64 && (b & 0x40) != 0 { result |= ~0 &<< shift }
+        return (Int64(bitPattern: result), p)
+      }
+    }
+  }
+
+  @inline(always) func skipLEB() -> IPIntPC {
+    var p = self
+    while p.u8(0) & 0x80 != 0 { p = p + 1 }
+    return p + 1
+  }
+}
+
+@_lifetime(immortal)
+@inline(always)
+private func makeIPIntTableSpan(_ base: UnsafeRawPointer, _ count: Int) -> Span<IPIntHandler> {
+  unsafe _overrideLifetime(
+    Span(_unsafeStart: base.assumingMemoryBound(to: IPIntHandler.self), count: count),
+    copying: ()
+  )
+}
+
+@inline(always) func ipintSlot(_ pc: IPIntPC) -> IPIntHandler {
+  unsafe makeIPIntTableSpan(swift_ipint_table(), 256)[Int(pc.u8(0))]
+}
+@inline(always) func ipintConvSlot(_ index: Int) -> IPIntHandler {
+  unsafe makeIPIntTableSpan(swift_ipint_conv_table(), 19)[index]
+}
+@inline(always) func ipintAtomSlot(_ index: Int) -> IPIntHandler {
+  unsafe makeIPIntTableSpan(swift_ipint_atom_table(), 80)[index]
+}
+@inline(always) func ipintGCSlot(_ index: Int) -> IPIntHandler {
+  unsafe makeIPIntTableSpan(swift_ipint_gc_table(), 31)[index]
+}
+@inline(always) func ipintSimdSlot(_ index: Int) -> IPIntHandler {
+  unsafe makeIPIntTableSpan(swift_ipint_simd_table(), 276)[index]
+}
+@inline(always) func ipintAsmSlot(_ pc: IPIntPC) -> IPIntHandler {
+  unsafe unsafeBitCast(swift_ipint_dispatch_base_address() &+ (UInt(pc.u8(0)) &<< 7), to: IPIntHandler.self)
+}
+@inline(always) func ipintAtomicAsmSlot() -> IPIntHandler {
+  unsafe unsafeBitCast(swift_ipint_dispatch_base_address() &+ (0xfe &<< 7), to: IPIntHandler.self)
+}
+@inline(always) func ipintTargetHandler(_ address: UInt) -> IPIntHandler {
+  unsafe unsafeBitCast(address, to: IPIntHandler.self)
+}
+
+// MARK: - Machine registers & trap
+
+enum IPIntRegs {
+  @inline(always) static func sp() -> UInt { UInt(Builtin.readStackPointer()) }
+  @inline(always) static func setSP(_ v: UInt) { Builtin.writeStackPointer(v._builtinWordValue) }
+  @inline(always) static func fp() -> UInt { UInt(Builtin.readFramePointer()) }
+  @inline(always) static func instance() -> UInt { UInt(Builtin.readX19()) }
+  @inline(always) static func readCallee() -> UInt { UInt(Builtin.readX9()) }
+  @inline(always) static func writeCallee(_ v: UInt) { Builtin.writeX9(v._builtinWordValue) }
+  @inline(always) static func trap() -> Never { Builtin.int_trap() }
+}
+
+// MARK: - Value stack (16-byte slots at and above sp)
+
+@safe
+struct IPIntStack {
+  @unsafe let top: UnsafeMutableRawPointer
+
+  @inline(always) init() { unsafe self.top = ipintMutPtr(IPIntRegs.sp()) }
+
+  @unsafe @inline(always) private func slot(_ i: Int) -> UnsafeMutableRawPointer { unsafe top + i &* 16 }
+
+  @inline(always) func u32(_ i: Int) -> UInt32 { unsafe slot(i).load(as: UInt32.self) }
+  @inline(always) func u64(_ i: Int) -> UInt64 { unsafe slot(i).load(as: UInt64.self) }
+  @inline(always) func v128(_ i: Int) -> SIMD2<UInt64> { unsafe slot(i).load(as: SIMD2<UInt64>.self) }
+  @inline(always) func setInt(_ i: Int, _ x: UInt64) {
+    unsafe slot(i).storeBytes(of: SIMD2<UInt64>(x, x), as: SIMD2<UInt64>.self)
+  }
+  @inline(always) func setLow64(_ i: Int, _ x: UInt64) {
+    unsafe slot(i).storeBytes(of: x, as: UInt64.self)
+  }
+  @inline(always) func setFloatBits(_ i: Int, _ bits: UInt64) {
+    unsafe slot(i).storeBytes(of: SIMD2<UInt64>(bits, 0), as: SIMD2<UInt64>.self)
+  }
+  @inline(always) func setV128(_ i: Int, _ v: SIMD2<UInt64>) {
+    unsafe slot(i).storeBytes(of: v, as: SIMD2<UInt64>.self)
+  }
+
+  // SIMD vector slot accessors
+  @inline(always) func vec8x16(_ i: Int) -> Builtin.Vec16xInt8 { unsafe slot(i).load(as: Builtin.Vec16xInt8.self) }
+  @inline(always) func setVec8x16(_ i: Int, _ v: Builtin.Vec16xInt8) { unsafe slot(i).storeBytes(of: v, as: Builtin.Vec16xInt8.self) }
+  @inline(always) func vec16x8(_ i: Int) -> Builtin.Vec8xInt16 { unsafe slot(i).load(as: Builtin.Vec8xInt16.self) }
+  @inline(always) func setVec16x8(_ i: Int, _ v: Builtin.Vec8xInt16) { unsafe slot(i).storeBytes(of: v, as: Builtin.Vec8xInt16.self) }
+  @inline(always) func vec32x4(_ i: Int) -> Builtin.Vec4xInt32 { unsafe slot(i).load(as: Builtin.Vec4xInt32.self) }
+  @inline(always) func setVec32x4(_ i: Int, _ v: Builtin.Vec4xInt32) { unsafe slot(i).storeBytes(of: v, as: Builtin.Vec4xInt32.self) }
+  @inline(always) func vec64x2(_ i: Int) -> Builtin.Vec2xInt64 { unsafe slot(i).load(as: Builtin.Vec2xInt64.self) }
+  @inline(always) func setVec64x2(_ i: Int, _ v: Builtin.Vec2xInt64) { unsafe slot(i).storeBytes(of: v, as: Builtin.Vec2xInt64.self) }
+  @inline(always) func vecF32x4(_ i: Int) -> Builtin.Vec4xFPIEEE32 { unsafe slot(i).load(as: Builtin.Vec4xFPIEEE32.self) }
+  @inline(always) func setVecF32x4(_ i: Int, _ v: Builtin.Vec4xFPIEEE32) { unsafe slot(i).storeBytes(of: v, as: Builtin.Vec4xFPIEEE32.self) }
+  @inline(always) func vecF64x2(_ i: Int) -> Builtin.Vec2xFPIEEE64 { unsafe slot(i).load(as: Builtin.Vec2xFPIEEE64.self) }
+  @inline(always) func setVecF64x2(_ i: Int, _ v: Builtin.Vec2xFPIEEE64) { unsafe slot(i).storeBytes(of: v, as: Builtin.Vec2xFPIEEE64.self) }
+
+  // SIMD splat stores & 64-bit half-vector loads
+  @inline(always) func setSplat8(_ i: Int, _ x: UInt8) { unsafe slot(i).storeBytes(of: SIMD16<UInt8>(repeating: x), as: SIMD16<UInt8>.self) }
+  @inline(always) func setSplat16(_ i: Int, _ x: UInt16) { unsafe slot(i).storeBytes(of: SIMD8<UInt16>(repeating: x), as: SIMD8<UInt16>.self) }
+  @inline(always) func setSplat32(_ i: Int, _ x: UInt32) { unsafe slot(i).storeBytes(of: SIMD4<UInt32>(repeating: x), as: SIMD4<UInt32>.self) }
+
+  @inline(always) func half8x8(_ i: Int, _ half: Int) -> Builtin.Vec8xInt8 {
+    unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec8xInt8.self)
+  }
+  @inline(always) func half16x4(_ i: Int, _ half: Int) -> Builtin.Vec4xInt16 {
+    unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec4xInt16.self)
+  }
+  @inline(always) func half32x2(_ i: Int, _ half: Int) -> Builtin.Vec2xInt32 {
+    unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec2xInt32.self)
+  }
+  @inline(always) func halfF32x2(_ i: Int, _ half: Int) -> Builtin.Vec2xFPIEEE32 {
+    unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec2xFPIEEE32.self)
+  }
+
+  // SIMD lane accessors (caller masks lane to valid lane index)
+  @inline(always) func laneI8(_ i: Int, _ lane: Int) -> Int8 { unsafe (slot(i) + lane).load(as: Int8.self) }
+  @inline(always) func laneU8(_ i: Int, _ lane: Int) -> UInt8 { unsafe (slot(i) + lane).load(as: UInt8.self) }
+  @inline(always) func setLaneU8(_ i: Int, _ lane: Int, _ v: UInt8) { unsafe (slot(i) + lane).storeBytes(of: v, as: UInt8.self) }
+  @inline(always) func laneI16(_ i: Int, _ lane: Int) -> Int16 { unsafe (slot(i) + lane &* 2).load(as: Int16.self) }
+  @inline(always) func laneU16(_ i: Int, _ lane: Int) -> UInt16 { unsafe (slot(i) + lane &* 2).load(as: UInt16.self) }
+  @inline(always) func setLaneU16(_ i: Int, _ lane: Int, _ v: UInt16) { unsafe (slot(i) + lane &* 2).storeBytes(of: v, as: UInt16.self) }
+  @inline(always) func laneU32(_ i: Int, _ lane: Int) -> UInt32 { unsafe (slot(i) + lane &* 4).load(as: UInt32.self) }
+  @inline(always) func setLaneU32(_ i: Int, _ lane: Int, _ v: UInt32) { unsafe (slot(i) + lane &* 4).storeBytes(of: v, as: UInt32.self) }
+  @inline(always) func laneU64(_ i: Int, _ lane: Int) -> UInt64 { unsafe (slot(i) + lane &* 8).load(as: UInt64.self) }
+  @inline(always) func setLaneU64(_ i: Int, _ lane: Int, _ v: UInt64) { unsafe (slot(i) + lane &* 8).storeBytes(of: v, as: UInt64.self) }
+
+  // sp moves: drop n slots, keep top k while dropping n below, or push one new top slot.
+  @inline(always) func drop(_ n: Int) {
+    unsafe IPIntRegs.setSP(UInt(bitPattern: top) &+ UInt(n) &* 16)
+  }
+  @inline(always) func dropKeepingTop(toPop: UInt, toKeep: UInt) {
+    let s = unsafe UInt(bitPattern: top)
+    let newSP = s &+ toPop &* 16
+    if toKeep != 0 {
+      var src = s &+ toKeep &* 16
+      var dst = newSP &+ toKeep &* 16
+      repeat {
+        src &-= 16
+        dst &-= 16
+        let v = unsafe ipintRawPtr(src).load(as: SIMD2<UInt64>.self)
+        unsafe ipintMutPtr(dst).storeBytes(of: v, as: SIMD2<UInt64>.self)
+      } while src > s
+    }
+    IPIntRegs.setSP(newSP)
+  }
+  @inline(always) static func pushInt(_ x: UInt64) {
+    let s = IPIntRegs.sp() &- 16
+    unsafe ipintMutPtr(s).storeBytes(of: SIMD2<UInt64>(x, x), as: SIMD2<UInt64>.self)
+    IPIntRegs.setSP(s)
+  }
+  @inline(always) static func pushFloatBits(_ bits: UInt64) {
+    let s = IPIntRegs.sp() &- 16
+    unsafe ipintMutPtr(s).storeBytes(of: SIMD2<UInt64>(bits, 0), as: SIMD2<UInt64>.self)
+    IPIntRegs.setSP(s)
+  }
+  @inline(always) static func pushV128(_ v: SIMD2<UInt64>) {
+    let s = IPIntRegs.sp() &- 16
+    unsafe ipintMutPtr(s).storeBytes(of: v, as: SIMD2<UInt64>.self)
+    IPIntRegs.setSP(s)
+  }
+}
+
+// MARK: - Wasm memory-0 MutableRawSpan & atomic accesses
+
+enum IPIntMemory {
+  @_lifetime(immortal)
+  @inline(always)
+  private static func checkedSlice(_ h: UInt32, _ addr0: UInt64, _ size: Int, _ mb: UInt) -> MutableRawSpan? {
+    if (h | (h &<< 9)) & 0x18000 != 0 { return nil }
+    let offset = UInt64(h &>> 8)
+    let instance = IPIntInstance()
+    let addr = instance.memory0Is64Bit ? addr0 : addr0 & 0xffff_ffff
+    let (start, o1) = addr.addingReportingOverflow(offset)
+    let (end, o2) = start.addingReportingOverflow(UInt64(size &- 1))
+    if o1 || o2 || end >= instance.memory0Size { return nil }
+    return unsafe _overrideLifetime(
+      MutableRawSpan(_unsafeStart: ipintMutPtr(UInt(start) &+ mb), byteCount: size),
+      copying: ()
+    )
+  }
+
+  @_lifetime(immortal)
+  @inline(always)
+  static func slice(_ pc: IPIntPC, _ addr0: UInt64, size: Int, _ mb: UInt) -> MutableRawSpan? {
+    checkedSlice(UInt32(pc.u16(1)), addr0, size, mb)
+  }
+
+  @_lifetime(immortal)
+  @inline(always)
+  static func simdSlice(_ t4: IPIntPC, _ addr0: UInt64, size: Int, _ mb: UInt) -> MutableRawSpan? {
+    checkedSlice(UInt32(t4.u16(0)), addr0, size, mb)
+  }
+
+  @inline(always)
+  static func atomicRef(_ pc: IPIntPC, _ addr0: UInt64, size: Int, _ mb: UInt) -> IPIntAtomicRef? {
+    let h = UInt32(pc.u16(2))
+    if (h | (h &<< 9)) & 0x18000 != 0 { return nil }
+    let offset = UInt64(h &>> 8)
+    let instance = IPIntInstance()
+    let addr = instance.memory0Is64Bit ? addr0 : addr0 & 0xffff_ffff
+    let (start, o1) = addr.addingReportingOverflow(offset)
+    let (end, o2) = start.addingReportingOverflow(UInt64(size &- 1))
+    if o1 || o2 || end >= instance.memory0Size { return nil }
+    let p = UInt(start) &+ mb
+    if p & UInt(size &- 1) != 0 { return nil }
+    return unsafe IPIntAtomicRef(Builtin.inttoptr_Word(p._builtinWordValue))
+  }
+
+  @inline(always) static func fenceSeqCst() { Builtin.fence_seqcst() }
+}
+
+extension MutableRawSpan {
+  @inline(always) func u8() -> UInt8 { unsafe unsafeLoad(fromByteOffset: 0, as: UInt8.self) }
+  @inline(always) func i8() -> Int8 { unsafe unsafeLoad(fromByteOffset: 0, as: Int8.self) }
+  @inline(always) func u16() -> UInt16 { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: UInt16.self) }
+  @inline(always) func i16() -> Int16 { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: Int16.self) }
+  @inline(always) func u32() -> UInt32 { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: UInt32.self) }
+  @inline(always) func i32() -> Int32 { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: Int32.self) }
+  @inline(always) func u64() -> UInt64 { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: UInt64.self) }
+  @inline(always) func v128() -> SIMD2<UInt64> { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: SIMD2<UInt64>.self) }
+  @inline(always) func half8x8() -> Builtin.Vec8xInt8 { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: Builtin.Vec8xInt8.self) }
+  @inline(always) func half16x4() -> Builtin.Vec4xInt16 { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: Builtin.Vec4xInt16.self) }
+  @inline(always) func half32x2() -> Builtin.Vec2xInt32 { unsafe unsafeLoadUnaligned(fromByteOffset: 0, as: Builtin.Vec2xInt32.self) }
+
+  @inline(always) mutating func storeU8(_ v: UInt8) { storeBytes(of: v, toByteOffset: 0, as: UInt8.self) }
+  @inline(always) mutating func storeU16(_ v: UInt16) { storeBytes(of: v, toByteOffset: 0, as: UInt16.self) }
+  @inline(always) mutating func storeU32(_ v: UInt32) { storeBytes(of: v, toByteOffset: 0, as: UInt32.self) }
+  @inline(always) mutating func storeU64(_ v: UInt64) { storeBytes(of: v, toByteOffset: 0, as: UInt64.self) }
+  @inline(always) mutating func storeV128(_ v: SIMD2<UInt64>) { storeBytes(of: v, toByteOffset: 0, as: SIMD2<UInt64>.self) }
+}
+
+@safe
+struct IPIntAtomicRef {
+  @unsafe let raw: Builtin.RawPointer
+  @unsafe @inline(always) init(_ raw: Builtin.RawPointer) { unsafe self.raw = raw }
+
+  @inline(always) func load8() -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicload_seqcst_Int8(raw))) }
+  @inline(always) func load16() -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicload_seqcst_Int16(raw))) }
+  @inline(always) func load32() -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicload_seqcst_Int32(raw))) }
+  @inline(always) func load64() -> UInt64 { unsafe UInt64(Builtin.atomicload_seqcst_Int64(raw)) }
+
+  @inline(always) func store8(_ v: UInt8) { unsafe Builtin.atomicstore_seqcst_Int8(raw, v._value) }
+  @inline(always) func store16(_ v: UInt16) { unsafe Builtin.atomicstore_seqcst_Int16(raw, v._value) }
+  @inline(always) func store32(_ v: UInt32) { unsafe Builtin.atomicstore_seqcst_Int32(raw, v._value) }
+  @inline(always) func store64(_ v: UInt64) { unsafe Builtin.atomicstore_seqcst_Int64(raw, v._value) }
+
+  @inline(always) func rmwAdd8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_add_seqcst_Int8(raw, v._value))) }
+  @inline(always) func rmwAdd16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_add_seqcst_Int16(raw, v._value))) }
+  @inline(always) func rmwAdd32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_add_seqcst_Int32(raw, v._value))) }
+  @inline(always) func rmwAdd64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_add_seqcst_Int64(raw, v._value)) }
+
+  @inline(always) func rmwSub8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_sub_seqcst_Int8(raw, v._value))) }
+  @inline(always) func rmwSub16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_sub_seqcst_Int16(raw, v._value))) }
+  @inline(always) func rmwSub32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_sub_seqcst_Int32(raw, v._value))) }
+  @inline(always) func rmwSub64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_sub_seqcst_Int64(raw, v._value)) }
+
+  @inline(always) func rmwAnd8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_and_seqcst_Int8(raw, v._value))) }
+  @inline(always) func rmwAnd16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_and_seqcst_Int16(raw, v._value))) }
+  @inline(always) func rmwAnd32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_and_seqcst_Int32(raw, v._value))) }
+  @inline(always) func rmwAnd64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_and_seqcst_Int64(raw, v._value)) }
+
+  @inline(always) func rmwOr8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_or_seqcst_Int8(raw, v._value))) }
+  @inline(always) func rmwOr16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_or_seqcst_Int16(raw, v._value))) }
+  @inline(always) func rmwOr32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_or_seqcst_Int32(raw, v._value))) }
+  @inline(always) func rmwOr64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_or_seqcst_Int64(raw, v._value)) }
+
+  @inline(always) func rmwXor8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_xor_seqcst_Int8(raw, v._value))) }
+  @inline(always) func rmwXor16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_xor_seqcst_Int16(raw, v._value))) }
+  @inline(always) func rmwXor32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_xor_seqcst_Int32(raw, v._value))) }
+  @inline(always) func rmwXor64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_xor_seqcst_Int64(raw, v._value)) }
+
+  @inline(always) func rmwXchg8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_xchg_seqcst_Int8(raw, v._value))) }
+  @inline(always) func rmwXchg16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_xchg_seqcst_Int16(raw, v._value))) }
+  @inline(always) func rmwXchg32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_xchg_seqcst_Int32(raw, v._value))) }
+  @inline(always) func rmwXchg64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_xchg_seqcst_Int64(raw, v._value)) }
+
+  @inline(always) func cmpxchg8(_ expected: UInt8, _ desired: UInt8) -> UInt64 {
+    unsafe UInt64(UInt8(Builtin.cmpxchg_seqcst_seqcst_Int8(raw, expected._value, desired._value).0))
+  }
+  @inline(always) func cmpxchg16(_ expected: UInt16, _ desired: UInt16) -> UInt64 {
+    unsafe UInt64(UInt16(Builtin.cmpxchg_seqcst_seqcst_Int16(raw, expected._value, desired._value).0))
+  }
+  @inline(always) func cmpxchg32(_ expected: UInt32, _ desired: UInt32) -> UInt64 {
+    unsafe UInt64(UInt32(Builtin.cmpxchg_seqcst_seqcst_Int32(raw, expected._value, desired._value).0))
+  }
+  @inline(always) func cmpxchg64(_ expected: UInt64, _ desired: UInt64) -> UInt64 {
+    unsafe UInt64(Builtin.cmpxchg_seqcst_seqcst_Int64(raw, expected._value, desired._value).0)
+  }
+}
+
+// MARK: - Metadata, JSWebAssemblyInstance, Wasm frame & C-call boundary
+
+@safe
+struct IPIntMetadata {
+  @unsafe let base: UnsafeRawPointer
+  @inline(always) init(_ mc: UInt) { unsafe self.base = ipintRawPtr(mc) }
+  @inline(always) func u8(_ offset: Int) -> UInt8 { unsafe base.load(fromByteOffset: offset, as: UInt8.self) }
+  @inline(always) func u16(_ offset: Int) -> UInt16 { unsafe base.loadUnaligned(fromByteOffset: offset, as: UInt16.self) }
+  @inline(always) func u32(_ offset: Int) -> UInt32 { unsafe base.loadUnaligned(fromByteOffset: offset, as: UInt32.self) }
+  @inline(always) func i32(_ offset: Int) -> Int32 { unsafe base.loadUnaligned(fromByteOffset: offset, as: Int32.self) }
+  @inline(always) func u64(_ offset: Int) -> UInt64 { unsafe base.loadUnaligned(fromByteOffset: offset, as: UInt64.self) }
+  @inline(always) func tailCallBytecode(_ rttOffset: Int) -> UInt {
+    let rtt = unsafe ipintRawPtr(base.loadUnaligned(fromByteOffset: rttOffset, as: UInt.self))
+    return unsafe rtt.load(fromByteOffset: IPINT_RTT_TAIL_CALL_BYTECODE_OFFSET, as: UInt.self)
+      &+ UInt(bitPattern: IPINT_SHARED_BYTECODE_DATA_OFFSET)
+  }
+}
+
+@safe
+struct IPIntInstance {
+  @unsafe let base: UnsafeRawPointer
+  @inline(always) init() { unsafe self.base = ipintRawPtr(IPIntRegs.instance()) }
+  @inline(always) init(_ address: UInt) { unsafe self.base = ipintRawPtr(address) }
+
+  @inline(always) var memory0Is64Bit: Bool {
+    unsafe base.load(fromByteOffset: IPINT_INSTANCE_MEMORY_IS_MEMORY64_OFFSET, as: UInt8.self) & 1 != 0
+  }
+  @inline(always) func isMemory64(_ memIdx: UInt8) -> Bool {
+    let off = IPINT_INSTANCE_MEMORY_IS_MEMORY64_OFFSET + Int(memIdx >> 6) &* 8
+    let bits = unsafe base.load(fromByteOffset: off, as: UInt64.self)
+    return (bits &>> UInt64(memIdx & 63)) & 1 != 0
+  }
+  @inline(always) var memory0Size: UInt64 {
+    unsafe base.load(fromByteOffset: IPINT_INSTANCE_CACHED_MEMORY0_SIZE_OFFSET, as: UInt64.self)
+  }
+  @inline(always) var memoryBaseSizePair: SIMD2<UInt64> {
+    unsafe base.load(fromByteOffset: IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET, as: SIMD2<UInt64>.self)
+  }
+
+  @unsafe @inline(always) private func globalPtr(index: Int, bindingMode: UInt8) -> UnsafeMutableRawPointer {
+    let globals = unsafe base.load(fromByteOffset: IPINT_INSTANCE_GLOBALS_OFFSET, as: UnsafeMutableRawPointer.self)
+    let slot = unsafe globals + index &* 16
+    return unsafe bindingMode == 0 ? slot : slot.load(as: UnsafeMutableRawPointer.self)
+  }
+  @inline(always) func global(index: Int, bindingMode: UInt8) -> SIMD2<UInt64> {
+    unsafe UnsafeRawPointer(globalPtr(index: index, bindingMode: bindingMode)).load(as: SIMD2<UInt64>.self)
+  }
+  @inline(always) func setGlobal(index: Int, bindingMode: UInt8, _ v: SIMD2<UInt64>) {
+    unsafe globalPtr(index: index, bindingMode: bindingMode).storeBytes(of: v, as: SIMD2<UInt64>.self)
+  }
+}
+
+enum IPIntFrame {
+  @inline(always) static func setExceptionCode(_ code: UInt32) {
+    unsafe ipintMutPtr(IPIntRegs.fp() &+ UInt(bitPattern: LLINT_CALL_FRAME_ARG_COUNT_SLOT))
+      .storeBytes(of: code, as: UInt32.self)
+  }
+
+  @inline(always) static func saveCallSiteIndex(_ pc: IPIntPC) {
+    let start = unsafe ipintRawPtr(IPIntRegs.readCallee())
+      .load(fromByteOffset: IPINT_CALLEE_BYTECODE_OFFSET, as: UInt.self)
+    unsafe ipintMutPtr(IPIntRegs.fp() &+ UInt(bitPattern: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET))
+      .storeBytes(of: UInt32(truncatingIfNeeded: pc.address &- start), as: UInt32.self)
+  }
+
+  @inline(always) static func pushLocal(_ index: UInt) {
+    let addr = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- index &* 16
+    let v = unsafe ipintRawPtr(addr).load(as: SIMD2<UInt64>.self)
+    IPIntStack.pushV128(v)
+  }
+
+  @inline(always) static func setLocal(_ index: UInt, _ v: SIMD2<UInt64>) {
+    let addr = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- index &* 16
+    unsafe ipintMutPtr(addr).storeBytes(of: v, as: SIMD2<UInt64>.self)
+  }
+
+  @inline(always) private static func unboxedCalleeAddress() -> UInt {
+    let slot = IPIntRegs.fp() &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT)
+    return unsafe ipintRawPtr(slot).load(as: UInt.self)
+  }
+
+  @inline(always) static func calleeBytecodeEnd() -> UInt {
+    unsafe ipintRawPtr(unboxedCalleeAddress()).load(fromByteOffset: IPINT_CALLEE_BYTECODE_END_OFFSET, as: UInt.self)
+  }
+
+  // Increments IPIntCallee's loop tier-up counter; returns true if >= 0 (hand back to asm to tier up).
+  @inline(always) static func bumpLoopTierUpCounter() -> Bool {
+    let counter = unsafe ipintMutPtr(unboxedCalleeAddress()) + IPINT_CALLEE_TIER_UP_COUNTER_OFFSET
+    let n = unsafe counter.load(as: Int32.self) &+ 1
+    if _slowPath(n >= 0) { return true }
+    unsafe counter.storeBytes(of: n, as: Int32.self)
+    return false
+  }
+
+  @inline(always) static func popCallTargetToRegisters() {
+    let top = unsafe ipintRawPtr(IPIntRegs.sp())
+    let callee = unsafe top.load(as: UInt.self)
+    let functionInfo = unsafe top.load(fromByteOffset: 8, as: UInt.self)
+    IPIntRegs.setSP(IPIntRegs.sp() &+ 16)
+    Builtin.writeX10(callee._builtinWordValue)
+    Builtin.writeX9(functionInfo._builtinWordValue)
+  }
+
+  @inline(always) static func reloadCalleeRegister() {
+    Builtin.writeX9(unboxedCalleeAddress()._builtinWordValue)
+  }
+
+  @inline(always) static func saveCalleeSavesToEntryFrame(
+    _ instance: UInt, _ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+    _ pc: IPIntPC, _ d: UInt, _ e: UInt
+  ) {
+    let vm = unsafe ipintRawPtr(instance).load(fromByteOffset: IPINT_INSTANCE_VM_OFFSET, as: UInt.self)
+    let top = unsafe ipintRawPtr(vm).load(fromByteOffset: LLINT_VM_TOP_ENTRY_FRAME, as: UInt.self)
+    let delta = UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE &- LLINT_VM_ENTRY_RECORD_CALLEE_SAVE_BUFFER)
+    let buf = unsafe ipintMutPtr(top &- delta).assumingMemoryBound(to: UInt64.self)
+    unsafe buf[0] = UInt64(instance); unsafe buf[1] = UInt64(a)
+    unsafe buf[2] = UInt64(b);        unsafe buf[3] = UInt64(mb)
+    unsafe buf[4] = UInt64(bc);       unsafe buf[5] = UInt64(c)
+    unsafe buf[6] = UInt64(mc);       unsafe buf[7] = UInt64(pc.address)
+    unsafe buf[8] = UInt64(d);        unsafe buf[9] = UInt64(e)
+    unsafe Builtin.storeD8ToD15((buf + 10)._rawValue)
+  }
+}
+
+@inline(always) func ipintWasmArrayLength(_ arrRef: UInt64) -> UInt32 {
+  unsafe ipintRawPtr(UInt(arrRef)).load(fromByteOffset: IPINT_WASM_ARRAY_SIZE_OFFSET, as: UInt32.self)
+}
+
+@inline(always) func ipintCPointer(_ address: UInt) -> SwiftIPIntPtr {
+  SwiftIPIntPtr(raw: address)
+}
+
+// MARK: - Unchecked in-range float-to-int truncations & pure SIMD register bitcasts
+
+@inline(always) func ipintTruncF32ToI32(_ x: Float) -> Int32 { Int32(Builtin.fptosi_FPIEEE32_Int32(x._value)) }
+@inline(always) func ipintTruncF32ToU32(_ x: Float) -> UInt32 { UInt32(Builtin.fptoui_FPIEEE32_Int32(x._value)) }
+@inline(always) func ipintTruncF64ToI32(_ x: Double) -> Int32 { Int32(Builtin.fptosi_FPIEEE64_Int32(x._value)) }
+@inline(always) func ipintTruncF64ToU32(_ x: Double) -> UInt32 { UInt32(Builtin.fptoui_FPIEEE64_Int32(x._value)) }
+@inline(always) func ipintTruncF32ToI64(_ x: Float) -> Int64 { Int64(Builtin.fptosi_FPIEEE32_Int64(x._value)) }
+@inline(always) func ipintTruncF32ToU64(_ x: Float) -> UInt64 { UInt64(Builtin.fptoui_FPIEEE32_Int64(x._value)) }
+@inline(always) func ipintTruncF64ToI64(_ x: Double) -> Int64 { Int64(Builtin.fptosi_FPIEEE64_Int64(x._value)) }
+@inline(always) func ipintTruncF64ToU64(_ x: Double) -> UInt64 { UInt64(Builtin.fptoui_FPIEEE64_Int64(x._value)) }
+
+@inline(always) func ipintSplat8x16(_ x: UInt8) -> Builtin.Vec16xInt8 {
+  unsafe unsafeBitCast(SIMD16<UInt8>(repeating: x), to: Builtin.Vec16xInt8.self)
+}
+@inline(always) func ipintSplat16x8(_ x: UInt16) -> Builtin.Vec8xInt16 {
+  unsafe unsafeBitCast(SIMD8<UInt16>(repeating: x), to: Builtin.Vec8xInt16.self)
+}
+@inline(always) func ipintSplat32x4(_ x: UInt32) -> Builtin.Vec4xInt32 {
+  unsafe unsafeBitCast(SIMD4<UInt32>(repeating: x), to: Builtin.Vec4xInt32.self)
+}
+@inline(always) func ipintSplat64x2(_ x: UInt64) -> Builtin.Vec2xInt64 {
+  unsafe unsafeBitCast(SIMD2<UInt64>(repeating: x), to: Builtin.Vec2xInt64.self)
+}
+@inline(always) func ipintVec8x16(_ lo: UInt64, _ hi: UInt64) -> Builtin.Vec16xInt8 {
+  unsafe unsafeBitCast(SIMD2<UInt64>(lo, hi), to: Builtin.Vec16xInt8.self)
+}
+@inline(always) func ipintVec16x8(_ lo: UInt64, _ hi: UInt64) -> Builtin.Vec8xInt16 {
+  unsafe unsafeBitCast(SIMD2<UInt64>(lo, hi), to: Builtin.Vec8xInt16.self)
+}
+@inline(always) func ipintVec32x4(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) -> Builtin.Vec4xInt32 {
+  unsafe unsafeBitCast(SIMD4<UInt32>(a, b, c, d), to: Builtin.Vec4xInt32.self)
+}
+@inline(always) func ipintAsV128(_ v: Builtin.Vec16xInt8) -> SIMD2<UInt64> {
+  unsafe unsafeBitCast(v, to: SIMD2<UInt64>.self)
+}
+@inline(always) func ipintAsVec8x8(_ x: UInt64) -> Builtin.Vec8xInt8 {
+  unsafe unsafeBitCast(x, to: Builtin.Vec8xInt8.self)
+}
+@inline(always) func ipintBits64(_ v: Builtin.Vec8xInt8) -> UInt64 {
+  unsafe unsafeBitCast(v, to: UInt64.self)
+}
+@inline(always) func ipintBits64(_ v: Builtin.Vec4xInt16) -> UInt64 {
+  unsafe unsafeBitCast(v, to: UInt64.self)
+}
+@inline(always) func ipintBits64(_ v: Builtin.Vec2xInt32) -> UInt64 {
+  unsafe unsafeBitCast(v, to: UInt64.self)
+}
+@inline(always) func ipintBits64(_ v: Builtin.Vec2xFPIEEE32) -> UInt64 {
+  unsafe unsafeBitCast(v, to: UInt64.self)
+}

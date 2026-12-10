@@ -64,7 +64,17 @@ GCC_INLINES_ARE_PRIVATE_EXTERN = YES;
 GCC_NO_COMMON_BLOCKS = YES;
 GCC_OBJC_CALL_CXX_CDTORS = YES;
 GCC_PRECOMPILE_PREFIX_HEADER = YES;
-GCC_PREPROCESSOR_DEFINITIONS = $(DEBUG_DEFINES) $(inherited);
+GCC_PREPROCESSOR_DEFINITIONS = $(DEBUG_DEFINES) $(WK_SWIFT_LLINT_COMPILE_OUT_DEFINES_$(WK_SWIFT_LLINT_COMPILE_OUT)) $(inherited);
+// WK_SWIFT_LLINT_COMPILE_OUT=YES compiles out the asm handlers listed in
+// llint/swift/SwiftLLIntCompiledOut.txt (offlineasm/swift_llint.rb, the LowLevelInterpreter.asm build rule) and makes
+// the Swift handlers mandatory (LLIntData.cpp). Default off: nothing changes.
+// The C++ halves of the Swift fast paths (caches C++ fills for Swift to probe, and the helpers the Swift code calls),
+// which the Swift object needs; LLIntSlowPaths.cpp, CommonSlowPaths.cpp, CodeBlock.cpp, VM.cpp, ArrayPrototype.cpp.
+WK_SWIFT_LLINT_COMPILE_OUT_DEFINES_YES = WK_SWIFT_LLINT=1 WK_SWIFT_LLINT_COMPILE_OUT=1 WK_SWIFT_LLINT_BUILTIN_INTRINSICS=1 WK_SWIFT_LLINT_GETTER_CALLS=1 WK_SWIFT_LLINT_GROW_TRANSITION=1 WK_SWIFT_LLINT_MEGAMORPHIC_CACHE=1 WK_SWIFT_LLINT_NEW_FUNC=1 WK_SWIFT_LLINT_SWITCH_STRING=1 WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC=1 WK_SWIFT_LLINT_UNSET_IC=1;
+// Where libJavaScriptCore's "Build Swift LLInt" phase puts the Swift LLInt / IPInt object JavaScriptCore.framework links.
+// WK_SWIFT_LLINT_TOOLCHAIN (required with WK_SWIFT_LLINT_COMPILE_OUT=YES): the swift-macosx-arm64 build of a Swift
+// toolchain with become, @convention(preserve:) and fp_lr_are_data.
+WK_SWIFT_LLINT_OBJECT_DIR = $(BUILT_PRODUCTS_DIR)/DerivedSources/JavaScriptCore/SwiftLLInt;
 GCC_STRICT_ALIASING = YES;
 GCC_THREADSAFE_STATICS = NO;
 GCC_TREAT_WARNINGS_AS_ERRORS = YES;

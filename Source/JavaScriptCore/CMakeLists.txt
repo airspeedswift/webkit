@@ -1,5 +1,25 @@
 set_property(DIRECTORY . PROPERTY FOLDER "JavaScriptCore")
 
+# WK_SWIFT_LLINT_COMPILE_OUT=ON builds the Swift LLInt / IPInt in llint/swift (see its
+# README.md) and links it in place of the asm handlers llint/swift/SwiftLLIntCompiledOut.txt lists. The definitions
+# are the Xcode build's (Configurations/Base.xcconfig): the C++ halves of the Swift fast paths, which the Swift object
+# needs, for every target here, the LLInt settings and offsets extractors included.
+option(WK_SWIFT_LLINT_COMPILE_OUT "Replace the asm LLInt / IPInt handlers with the Swift interpreters in llint/swift" OFF)
+set(WK_SWIFT_LLINT_TOOLCHAIN "" CACHE PATH
+    "Swift toolchain build with become / @convention(preserve:) / fp_lr_are_data (required with WK_SWIFT_LLINT_COMPILE_OUT)")
+if (WK_SWIFT_LLINT_COMPILE_OUT)
+    if (NOT APPLE OR NOT WTF_CPU_ARM64 OR CMAKE_OSX_ARCHITECTURES STREQUAL "arm64e")
+        message(FATAL_ERROR "WK_SWIFT_LLINT_COMPILE_OUT: the Swift interpreters are arm64 Apple only")
+    endif ()
+    if (NOT WK_SWIFT_LLINT_TOOLCHAIN)
+        message(FATAL_ERROR "WK_SWIFT_LLINT_COMPILE_OUT needs WK_SWIFT_LLINT_TOOLCHAIN (see llint/swift/README.md)")
+    endif ()
+    add_compile_definitions(WK_SWIFT_LLINT=1 WK_SWIFT_LLINT_COMPILE_OUT=1 WK_SWIFT_LLINT_BUILTIN_INTRINSICS=1
+        WK_SWIFT_LLINT_GETTER_CALLS=1 WK_SWIFT_LLINT_GROW_TRANSITION=1 WK_SWIFT_LLINT_MEGAMORPHIC_CACHE=1
+        WK_SWIFT_LLINT_NEW_FUNC=1 WK_SWIFT_LLINT_SWITCH_STRING=1 WK_SWIFT_LLINT_TYPED_ARRAY_LENGTH_IC=1
+        WK_SWIFT_LLINT_UNSET_IC=1)
+endif ()
+
 list(APPEND JavaScriptCore_UNIFIED_SOURCE_LIST_FILES
     "Sources.txt"
 )
@@ -514,12 +534,16 @@ WEBKIT_EXECUTABLE(LLIntOffsetsExtractor)
 # running this command for every build, we artificially update LLIntAssembly.h's mtime (using touch)
 # after every asm.rb run.
 set(LLIntOutput LLIntAssembly.h)
+set(SWIFT_LLINT_OFFLINE_ASM_ARGS "")
+if (WK_SWIFT_LLINT_COMPILE_OUT)
+    list(APPEND SWIFT_LLINT_OFFLINE_ASM_ARGS "--swift-llint-compile-out=${JAVASCRIPTCORE_DIR}/llint/swift/SwiftLLIntCompiledOut.txt")
+endif ()
 
 add_custom_command(
     OUTPUT ${JavaScriptCore_DERIVED_SOURCES_DIR}/${LLIntOutput}
     MAIN_DEPENDENCY ${JAVASCRIPTCORE_DIR}/offlineasm/asm.rb
     DEPENDS LLIntOffsetsExtractor ${LLINT_ASM} ${OFFLINE_ASM} ${JavaScriptCore_DERIVED_SOURCES_DIR}/InitBytecodes.asm
-    COMMAND ${CMAKE_COMMAND} -E env CMAKE_CXX_COMPILER_ID=${CMAKE_CXX_COMPILER_ID} GCC_OFFLINEASM_SOURCE_MAP=${GCC_OFFLINEASM_SOURCE_MAP} ${Ruby_EXECUTABLE} ${JAVASCRIPTCORE_DIR}/offlineasm/asm.rb -I${JavaScriptCore_DERIVED_SOURCES_DIR}/ ${OFFLINE_ASM_INCLUDE_DIRS} ${JAVASCRIPTCORE_DIR}/llint/LowLevelInterpreter.asm $<TARGET_FILE:LLIntOffsetsExtractor> ${JavaScriptCore_DERIVED_SOURCES_DIR}/${LLIntOutput} ${BUILD_VARIANTS} ${OFFLINE_ASM_ARGS} ${OFFLINE_ASM_FORMAT_ARGS}
+    COMMAND ${CMAKE_COMMAND} -E env CMAKE_CXX_COMPILER_ID=${CMAKE_CXX_COMPILER_ID} GCC_OFFLINEASM_SOURCE_MAP=${GCC_OFFLINEASM_SOURCE_MAP} ${Ruby_EXECUTABLE} ${JAVASCRIPTCORE_DIR}/offlineasm/asm.rb -I${JavaScriptCore_DERIVED_SOURCES_DIR}/ ${OFFLINE_ASM_INCLUDE_DIRS} ${JAVASCRIPTCORE_DIR}/llint/LowLevelInterpreter.asm $<TARGET_FILE:LLIntOffsetsExtractor> ${JavaScriptCore_DERIVED_SOURCES_DIR}/${LLIntOutput} ${BUILD_VARIANTS} ${OFFLINE_ASM_ARGS} ${OFFLINE_ASM_FORMAT_ARGS} ${SWIFT_LLINT_OFFLINE_ASM_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${JavaScriptCore_DERIVED_SOURCES_DIR}/${LLIntOutput}
     WORKING_DIRECTORY ${JavaScriptCore_DERIVED_SOURCES_DIR}
     VERBATIM)
@@ -2088,6 +2112,28 @@ list(APPEND JavaScriptCore_SOURCES "${_jsc_swift_obj}")
 set_source_files_properties("${_jsc_swift_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 # JSBigInt.cpp, Temporal's C++ and YarrInterpreter.cpp, in unified sources, include the generated header.
 list(APPEND JavaScriptCore_DEPENDENCIES JSCSwift)
+
+if (WK_SWIFT_LLINT_COMPILE_OUT)
+    # The Swift LLInt / IPInt: one relocatable object, built by llint/swift/scripts/build-swift-llint.sh from the
+    # checked-in generated/ (nothing is written into the source tree), with only its entry points left external.
+    set(_swift_llint_dir "${JavaScriptCore_DERIVED_SOURCES_DIR}/SwiftLLInt")
+    set(_swift_llint_obj "${_swift_llint_dir}/SwiftLLInt.o")
+    file(GLOB_RECURSE _swift_llint_inputs CONFIGURE_DEPENDS
+        "${JAVASCRIPTCORE_DIR}/llint/swift/*.swift" "${JAVASCRIPTCORE_DIR}/llint/swift/*.s"
+        "${JAVASCRIPTCORE_DIR}/llint/swift/*.h" "${JAVASCRIPTCORE_DIR}/llint/swift/*.c"
+        "${JAVASCRIPTCORE_DIR}/llint/swift/*.inc" "${JAVASCRIPTCORE_DIR}/llint/swift/*.py"
+        "${JAVASCRIPTCORE_DIR}/llint/swift/*.sh" "${JAVASCRIPTCORE_DIR}/llint/swift/*.txt")
+    set(_swift_llint_env SWIFT_LLINT_GENERATE=0 "SWIFT_LLINT_TOOLCHAIN=${WK_SWIFT_LLINT_TOOLCHAIN}")
+    add_custom_command(
+        OUTPUT "${_swift_llint_obj}"
+        COMMAND ${CMAKE_COMMAND} -E env ${_swift_llint_env}
+            /bin/bash "${JAVASCRIPTCORE_DIR}/llint/swift/scripts/build-swift-llint.sh" "${_swift_llint_dir}" SwiftLLInt
+        DEPENDS ${_swift_llint_inputs}
+        COMMENT "Building the Swift LLInt / IPInt"
+        VERBATIM)
+    list(APPEND JavaScriptCore_SOURCES "${_swift_llint_obj}")
+    set_source_files_properties("${_swift_llint_obj}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+endif ()
 
 set(_jsc_json_swift_dir "${JavaScriptCore_DERIVED_SOURCES_DIR}/LiteralParserSwift")
 set(_jsc_json_swift_obj "${_jsc_json_swift_dir}/LiteralParserSwift.${_jsc_swift_object_suffix}")

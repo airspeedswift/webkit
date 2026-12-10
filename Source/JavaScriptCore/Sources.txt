@@ -704,6 +704,7 @@ llint/LLIntEntrypoint.cpp
 llint/LLIntExceptions.cpp
 llint/LLIntSlowPaths.cpp
 llint/LLIntThunks.cpp
+llint/swift/generated/SwiftLLIntLayoutChecks.cpp
 
 parser/ASTBuilder.cpp
 parser/LexerUnicodeProperties.cpp

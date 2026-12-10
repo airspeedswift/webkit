@@ -147,7 +147,16 @@ WK_NO_STATIC_INITIALIZERS_Production_NO_ = $(WK_ERROR_WHEN_LINKING_WITH_STATIC_I
 
 OTHER_LDFLAGS_BASE = $(OTHER_LDFLAGS_JAVASCRIPTCORE_DEPS) -unexported_symbols_list $(SRCROOT)/unexported-libc++.txt -force_load $(WTF_ARCHIVE) -force_load $(BMALLOC_ARCHIVE) -force_load $(LIBJAVASCRIPTCORE_ARCHIVE) $(SOURCE_VERSION_LDFLAGS) $(WK_NO_STATIC_INITIALIZERS);
 OTHER_LDFLAGS[sdk=embedded*] = $(inherited) $(OTHER_LDFLAGS_BASE) $(WK_CLANG_PGO_USE_LDFLAGS) $(WK_CLANG_PGO_GEN_FLAGS);
-OTHER_LDFLAGS[sdk=macosx*] = $(inherited) $(OTHER_LDFLAGS_BASE) -framework CoreServices $(WK_CLANG_PGO_USE_LDFLAGS) $(WK_CLANG_PGO_GEN_FLAGS);
+// With WK_SWIFT_LLINT_COMPILE_OUT=YES, the Swift LLInt / IPInt object libJavaScriptCore's
+// "Build Swift LLInt" phase makes (llint/swift/scripts/build-swift-llint.sh; WK_SWIFT_LLINT_OBJECT_DIR, Base.xcconfig)
+// replaces the asm handlers SwiftLLIntCompiledOut.txt lists. The phase is in libJavaScriptCore, which this target
+// depends on, because the link does not name the object as an input and so would not wait for a phase of its own.
+WK_SWIFT_LLINT_OBJECTS = $(WK_SWIFT_LLINT_OBJECTS_$(WK_SWIFT_LLINT_COMPILE_OUT));
+// The Swift interpreters are arm64 only (LLIntData.cpp: CPU(ARM64) && !CPU(ARM64E)), so only that slice links them.
+WK_SWIFT_LLINT_OBJECTS_YES = ;
+WK_SWIFT_LLINT_OBJECTS_YES[arch=arm64] = $(WK_SWIFT_LLINT_OBJECT_DIR)/SwiftLLInt.o;
+
+OTHER_LDFLAGS[sdk=macosx*] = $(inherited) $(OTHER_LDFLAGS_BASE) -framework CoreServices $(WK_CLANG_PGO_USE_LDFLAGS) $(WK_CLANG_PGO_GEN_FLAGS) $(WK_SWIFT_LLINT_OBJECTS);
 
 // Use order files from WebKitAdditions for internal SDK macOS production builds
 WK_ORDER_FILE = $(WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH)/OrderFiles/JavaScriptCore.order.txt;

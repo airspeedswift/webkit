@@ -1,0 +1,5 @@
+ipint_loop
+ipint_end
+ipint_global_set
+ipint_ref_as_non_null
+ipint_memory_size

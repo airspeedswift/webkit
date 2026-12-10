@@ -1,0 +1,8 @@
+ipint_i32_trunc_f32_s
+ipint_i32_trunc_f32_u
+ipint_i32_trunc_f64_s
+ipint_i32_trunc_f64_u
+ipint_i64_trunc_f32_s
+ipint_i64_trunc_f32_u
+ipint_i64_trunc_f64_s
+ipint_i64_trunc_f64_u

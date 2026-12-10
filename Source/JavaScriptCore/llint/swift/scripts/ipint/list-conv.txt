@@ -1,0 +1,19 @@
+# the 0xFC sub-opcodes reached in Swift (gen-conv.py, gen-table.py)
+i32_trunc_sat_f32_s
+i32_trunc_sat_f32_u
+i32_trunc_sat_f64_s
+i32_trunc_sat_f64_u
+i64_trunc_sat_f32_s
+i64_trunc_sat_f32_u
+i64_trunc_sat_f64_s
+i64_trunc_sat_f64_u
+memory_init
+data_drop
+memory_copy
+memory_fill
+table_init
+elem_drop
+table_copy
+table_grow
+table_size
+table_fill

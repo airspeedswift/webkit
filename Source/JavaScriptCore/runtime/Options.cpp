@@ -570,8 +570,20 @@ static unsigned numberOfSuperAndPerformanceCores()
 }
 #endif
 
+#if CPU(ARM64) && !CPU(ARM64E) && defined(WK_SWIFT_LLINT) && WK_SWIFT_LLINT
+namespace LLInt {
+// LLIntData.cpp: whether this build runs the Swift LLInt handlers by default
+// (WK_SWIFT_LLINT_DEFAULT_ON).
+bool swiftHandlersDefaultOn();
+}
+#endif
+
 static void overrideDefaults()
 {
+#if CPU(ARM64) && !CPU(ARM64E) && defined(WK_SWIFT_LLINT) && WK_SWIFT_LLINT
+    Options::useSwiftLLIntHandlers() = LLInt::swiftHandlersDefaultOn();
+#endif
+
 #if OS(DARWIN)
     if (Options::machExceptionHandlerSandboxPolicy == Options::SandboxPolicy::Block)
         disableAllSignalHandlerBasedOptions();

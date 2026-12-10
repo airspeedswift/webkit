@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+
+# Copyright (C) 2026 Apple Inc. All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1. Redistributions of source code must retain the above copyright
+#    notice, this list of conditions and the following disclaimer.
+# 2. Redistributions in binary form must reproduce the above copyright
+#    notice, this list of conditions and the following disclaimer in the
+#    documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
+# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+# THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+# PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+# BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+# CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+# SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+# INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+# CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+# ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+# THE POSSIBILITY OF SUCH DAMAGE.
+
+"""U6: generate the Swift IPInt memory class (llint/swift/ipint/IPIntMem.swift + gen/list-mem-table.txt): the integer loads
+and stores of memory 0. Table-only splicing: these are reached through the Swift handlers' dispatch table, and their
+asm slots stay intact (they are NOT on the compile-out list), because every rare case hands the whole instruction
+back to the asm slot of the same opcode with the state untouched:
+  - the memarg needs more than one byte, or names another memory (the asm's loadStoreMakePointerSlow);
+  - the access is out of bounds (the asm then traps itself).
+The fast path is the asm's loadStoreMakePointerFast: a halfword load of the alignment / flags byte and the offset
+byte, rejected if ((h | h << 9) & 0x18000) != 0; the address popped as 64 bits and zero-extended unless memory 0 is
+64-bit (JSWebAssemblyInstance +136 bit 0, LLIntAssembly.h's expansion of offsetOfMemoryIsMemory64Bits; the instance
+is x19, read with the fork's Builtin.readX19); address + offset and + size - 1 must not wrap, and the end must be
+below the bounds-checking size (x23) and below memory 0's current size (instance +152: with a guard-page memory the asm leaves
+out-of-bounds accesses to the fault handler, which recognizes faults only in the asm IPInt's code range); the
+pointer is memory base (x22) + address. Loads push like pushInt32 /
+pushInt64 (the value in both halves of the slot); stores pop the value, then the address."""
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import license_header  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, '..', '..', 'ipint', 'IPIntMem.swift')
+# name: (size, Swift expression producing the pushed UInt64 from MutableRawSpan `mem`)
+LOADS = {
+    'i32_load_mem': (4, 'UInt64(mem.u32())'),
+    'i64_load_mem': (8, 'mem.u64()'),
+    'i32_load8s_mem': (1, 'UInt64(UInt32(bitPattern: Int32(mem.i8())))'),
+    'i32_load8u_mem': (1, 'UInt64(mem.u8())'),
+    'i32_load16s_mem': (2, 'UInt64(UInt32(bitPattern: Int32(mem.i16())))'),
+    'i32_load16u_mem': (2, 'UInt64(mem.u16())'),
+    'i64_load8s_mem': (1, 'UInt64(bitPattern: Int64(mem.i8()))'),
+    'i64_load8u_mem': (1, 'UInt64(mem.u8())'),
+    'i64_load16s_mem': (2, 'UInt64(bitPattern: Int64(mem.i16()))'),
+    'i64_load16u_mem': (2, 'UInt64(mem.u16())'),
+    'i64_load32s_mem': (4, 'UInt64(bitPattern: Int64(mem.i32()))'),
+    'i64_load32u_mem': (4, 'UInt64(mem.u32())'),
+}
+# float loads push like pushFloat32 / pushFloat64: the bits in the low lane, zero above
+FLOAT_LOADS = {'f32_load_mem': (4, 'UInt64(mem.u32())'), 'f64_load_mem': (8, 'mem.u64()')}
+STORES = {  # name: (size, Swift statement storing value v: UInt64 into MutableRawSpan `mem`)
+    'i32_store_mem': (4, 'mem.storeU32(UInt32(truncatingIfNeeded: v))'),
+    'i64_store_mem': (8, 'mem.storeU64(v)'),
+    'i32_store8_mem': (1, 'mem.storeU8(UInt8(truncatingIfNeeded: v))'),
+    'i32_store16_mem': (2, 'mem.storeU16(UInt16(truncatingIfNeeded: v))'),
+    'i64_store8_mem': (1, 'mem.storeU8(UInt8(truncatingIfNeeded: v))'),
+    'i64_store16_mem': (2, 'mem.storeU16(UInt16(truncatingIfNeeded: v))'),
+    'i64_store32_mem': (4, 'mem.storeU32(UInt32(truncatingIfNeeded: v))'),
+    'f32_store_mem': (4, 'mem.storeU32(UInt32(truncatingIfNeeded: v))'),
+    'f64_store_mem': (8, 'mem.storeU64(v)'),
+}
+ARGS = ('_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
+        '    _ d: UInt, _ e: UInt')
+def camel(n): return ''.join(w.capitalize() for w in n.split('_'))
+out = ['// GENERATED by scripts/ipint/gen-mem.py: the IPInt integer and float memory-0 loads and stores (see the generator).',
+       '// Compiled with IPIntViews.swift (scripts/compile-ipint.sh); reached through the dispatch table only, asm slots kept.', '']
+names = []
+for name, (size, expr) in list(LOADS.items()) + list(FLOAT_LOADS.items()):
+    names.append(name)
+    lane2 = '0' if name in FLOAT_LOADS else 'x'
+    out.append('''@_silgen_name("swift_ipint_%(n)s")
+@convention(preserve: "x19")
+func ipint%(c)s(%(a)s) {
+  let st = IPIntStack()
+  guard let mem = IPIntMemory.slice(pc, st.u64(0), size: %(size)d, mb) else {
+    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  }
+#if IPINT_NEG
+  let x: UInt64 = %(e)s &+ 1  // negative control
+#else
+  let x: UInt64 = %(e)s
+#endif
+  st.setV128(0, SIMD2<UInt64>(x, %(l2)s))
+  let next = pc + 3
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+''' % dict(n=name, c=camel(name), a=ARGS, size=size, e=expr, l2=lane2))
+for name, (size, stmt) in STORES.items():
+    names.append(name)
+    out.append('''@_silgen_name("swift_ipint_%(n)s")
+@convention(preserve: "x19")
+func ipint%(c)s(%(a)s) {
+  let st = IPIntStack()
+  guard var mem = IPIntMemory.slice(pc, st.u64(1), size: %(size)d, mb) else {
+    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  }
+#if IPINT_NEG
+  let v: UInt64 = st.u64(0) &+ 1  // negative control
+#else
+  let v: UInt64 = st.u64(0)
+#endif
+  %(st)s
+  st.drop(2)
+  let next = pc + 3
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+''' % dict(n=name, c=camel(name), a=ARGS, size=size, st=stmt))
+open(OUT, 'w').write(license_header.SWIFT + '\n'.join(out))
+open(os.path.join(HERE, 'list-mem-table.txt'), 'w').write(''.join('ipint_%s\n' % n for n in names))
+print('%d handlers -> %s' % (len(names), OUT))

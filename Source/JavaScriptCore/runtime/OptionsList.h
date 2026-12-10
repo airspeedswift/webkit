@@ -83,6 +83,7 @@ bool hasCapacityToUseLargeGigacage();
     v(OptionString, configFile, nullptr, Normal, "file to configure JSC options and logging location"_s) \
     \
     v(Bool, useLLInt,  true, Normal, "allows the LLINT to be used if true"_s) \
+    v(Bool, useSwiftLLIntHandlers, false, Normal, "runs the LLInt handlers built in Swift (experimental; arm64 builds with WK_SWIFT_LLINT)"_s) \
     v(Bool, useJIT, jitEnabledByDefault(), Normal, "allows the executable pages to be allocated for JIT and thunks if true"_s) \
     v(Bool, useBaselineJIT, true, Normal, "allows the baseline JIT to be used if true"_s) \
     v(Bool, useDFGJIT, jitEnabledByDefault(), Normal, "allows the DFG JIT to be used if true"_s) \

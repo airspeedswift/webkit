@@ -2517,7 +2517,7 @@
 				"$(BUILT_PRODUCTS_DIR)/DerivedSources/JavaScriptCore/LLIntAssembly.h",
 			);
 			runOncePerArchitecture = 0;
-			script = "OFFLINEASM_ARGS=\"\"\nif [[ \"${DEPLOYMENT_LOCATION}\" == \"YES\" ]]; then\n    OFFLINEASM_ARGS=\"${OFFLINEASM_ARGS} --webkit-additions-path=${WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH}\"\nfi\n\ncd \"${BUILT_PRODUCTS_DIR}/DerivedSources/JavaScriptCore\"\n\n/usr/bin/env ruby JavaScriptCore/offlineasm/asm.rb \"-I${BUILT_PRODUCTS_DIR}/DerivedSources/JavaScriptCore\" \"${INPUT_FILE_PATH}\" \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\" \"${BUILD_VARIANTS}\" ${OFFLINEASM_ARGS} --depfile=\"${TARGET_TEMP_DIR}/${INPUT_FILE_BASE}.d\"\n";
+			script = "OFFLINEASM_ARGS=\"\"\nif [[ \"${DEPLOYMENT_LOCATION}\" == \"YES\" ]]; then\n    OFFLINEASM_ARGS=\"${OFFLINEASM_ARGS} --webkit-additions-path=${WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH}\"\nfi\nif [[ \"${WK_SWIFT_LLINT_COMPILE_OUT}\" == \"YES\" ]]; then\n    OFFLINEASM_ARGS=\"${OFFLINEASM_ARGS} --swift-llint-compile-out=${SRCROOT}/llint/swift/SwiftLLIntCompiledOut.txt\"\nfi\n\ncd \"${BUILT_PRODUCTS_DIR}/DerivedSources/JavaScriptCore\"\n\n/usr/bin/env ruby JavaScriptCore/offlineasm/asm.rb \"-I${BUILT_PRODUCTS_DIR}/DerivedSources/JavaScriptCore\" \"${INPUT_FILE_PATH}\" \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\" \"${BUILD_VARIANTS}\" ${OFFLINEASM_ARGS} --depfile=\"${TARGET_TEMP_DIR}/${INPUT_FILE_BASE}.d\"\n";
 		};
 		DD41FA7E27CDA89D00394D95 /* PBXBuildRule */ = {
 			isa = PBXBuildRule;
@@ -13627,6 +13627,7 @@
 			buildConfigurationList = 44F93E082AE71F5600FFA37C /* Build configuration list for PBXNativeTarget "libJavaScriptCore" */;
 			buildPhases = (
 				F4CDF3C927E9147500191928 /* Copy Profiling Data */,
+				DDFE17060000000000000001 /* Build Swift LLInt */,
 				44F93DFE2AE71F5300FFA37C /* Sources */,
 				44F93DFF2AE71F5300FFA37C /* Frameworks */,
 			);
@@ -13930,6 +13931,21 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		DDFE17060000000000000001 /* Build Swift LLInt */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Build Swift LLInt";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [[ \"${WK_SWIFT_LLINT_COMPILE_OUT}\" != \"YES\" ]]; then\n    exit 0\nfi\ncase \" ${ARCHS} \" in\n    *\" arm64 \"*) ;;\n    *) echo \"warning: the Swift LLInt is arm64 only; ARCHS=${ARCHS} builds without it\"; exit 0 ;;\nesac\nexport SWIFT_LLINT_GENERATE=0 SWIFT_LLINT_IF_CHANGED=1\nif [[ -n \"${WK_SWIFT_LLINT_TOOLCHAIN}\" ]]; then\n    export SWIFT_LLINT_TOOLCHAIN=\"${WK_SWIFT_LLINT_TOOLCHAIN}\"\nfi\nexec /bin/bash \"${SRCROOT}/llint/swift/scripts/build-swift-llint.sh\" \"${WK_SWIFT_LLINT_OBJECT_DIR}\" SwiftLLInt\n";
+		};
 		1A02D9A81B34A882000D1522 /* Add Symlink in /System/Library/PrivateFrameworks */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 8;
