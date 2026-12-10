@@ -263,6 +263,16 @@ struct SWIFT_UNSAFE AuxiliaryProcessInitializationParameters {
     WTF::AuxiliaryProcessType processType;
 };
 
+// The identifier an optional that must hold one holds, for Swift. Swift's own way to read a std::optional,
+// CxxOptional's value, fails for this type with the MSVC STL: there std::optional's operator* is a member of a base
+// class, which Swift calls through a thunk it synthesizes, and WebKit's Swift cannot read the copy of that conformance
+// that WebCore's Swift module holds ("broken by a context change").
+inline WebCore::ProcessIdentifier processIdentifierValue(const std::optional<WebCore::ProcessIdentifier>& identifier)
+{
+    RELEASE_ASSERT(identifier);
+    return *identifier;
+}
+
 #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
 // Where a valid cached sandbox's builtin and data are in its file. The sandbox SPI's profile struct holds raw pointers, which Swift cannot make safely.
 struct CachedSandboxProfileLocation {

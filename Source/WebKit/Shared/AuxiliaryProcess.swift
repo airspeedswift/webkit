@@ -230,10 +230,11 @@ extension WebKit.AuxiliaryProcess {
         #endif
 
         // C++: Source/WebKit/Shared/AuxiliaryProcess.cpp:93
-        guard let processIdentifier = unsafe parameters.processIdentifier.value else {
+        // Not CxxOptional's value, which the MSVC STL breaks here (processIdentifierValue, AuxiliaryProcess.h).
+        guard unsafe parameters.processIdentifier.has_value() else {
             fatalError("Unable to initialize child process without a WebCore process identifier")
         }
-        WebCore.Process.setIdentifier(processIdentifier)
+        WebCore.Process.setIdentifier(WebKit.processIdentifierValue(unsafe parameters.processIdentifier))
 
         // C++: Source/WebKit/Shared/AuxiliaryProcess.cpp:96
         unsafe platformInitialize(parameters)

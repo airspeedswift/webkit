@@ -112,8 +112,9 @@ extension WebKit.NetworkConnectionToWebProcess {
     @cxx
     @implementation
     func consumeDownloadAuthorization(_ downloadID: WebKit.DownloadID) -> Bool {
-        guard let authorizedProcess = WebKit.NetworkProcess.singleton().authorizedProcessForDownload(downloadID).value
-        else {
+        // Not CxxOptional's value, which the MSVC STL breaks here (processIdentifierValue, AuxiliaryProcess.h).
+        let authorizedProcess = WebKit.NetworkProcess.singleton().authorizedProcessForDownload(downloadID)
+        guard authorizedProcess.has_value() else {
             WebKit.LogChannel.Loading().releaseLog
                 .error(
                     "\(self.logPrefix, privacy: .public)consumeDownloadAuthorization: refusing to start download \(downloadID.toUInt64(), privacy: .public) because it is not authorized"
@@ -122,7 +123,7 @@ extension WebKit.NetworkConnectionToWebProcess {
         }
 
         // FIXME: add runtime feature flag in follow-up.
-        guard authorizedProcess.isEqual(m_webProcessIdentifier) else {
+        guard WebKit.processIdentifierValue(authorizedProcess).isEqual(m_webProcessIdentifier) else {
             markMessageInvalidWithoutTerminating(
                 "Message check failed: *authorizedProcess == m_webProcessIdentifier",
                 on: connection()

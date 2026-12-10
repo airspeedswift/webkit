@@ -45,8 +45,8 @@ extension WebKit.ServiceWorkerFetchTask {
     // Set by the constructor that takes a worker, the only one whose tasks reach these reads; read without a check,
     // as the C++ reads them.
     private var serverConnectionIdentifier: WebCore.SWServerConnectionIdentifier {
-        // swift-format-ignore: NeverForceUnwrap
-        m_serverConnectionIdentifier.asOptional().value!
+        // Not CxxOptional's value, which the MSVC STL breaks here (processIdentifierValue, AuxiliaryProcess.h).
+        WebKit.processIdentifierValue(m_serverConnectionIdentifier.asOptional())
     }
 
     private var workerIdentifier: WebCore.ServiceWorkerIdentifier {
