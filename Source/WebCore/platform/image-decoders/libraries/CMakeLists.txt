@@ -12,6 +12,12 @@ endif ()
 if ("CPNGReader" IN_LIST WEBKIT_SWIFT_IMAGE_LIBRARY_MODULES)
     list(APPEND _image_codec_library_sources ${CMAKE_CURRENT_SOURCE_DIR}/PNGReader.swift ${CMAKE_CURRENT_SOURCE_DIR}/ImageCodecPNG.c)
 endif ()
+# With clang-cl, swiftc archives the library with lib.exe, which cannot read the LLVM bitcode that LTO makes of the C
+# readers ("LNK1107: invalid or corrupt file"), so there they are compiled to object code.
+if (MSVC AND LTO_MODE)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ImageCodecJPEG.c ${CMAKE_CURRENT_SOURCE_DIR}/ImageCodecPNG.c
+        PROPERTIES COMPILE_OPTIONS -fno-lto)
+endif ()
 if ("CAVIF" IN_LIST WEBKIT_SWIFT_IMAGE_LIBRARY_MODULES)
     list(APPEND _image_codec_library_sources ${CMAKE_CURRENT_SOURCE_DIR}/AVIFDecoder.swift)
 endif ()
