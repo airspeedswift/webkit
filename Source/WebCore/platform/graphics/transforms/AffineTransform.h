@@ -67,7 +67,10 @@ class AffineTransform {
 public:
     constexpr AffineTransform();
     constexpr AffineTransform(double a, double b, double c, double d, double e, double f);
+    // Hidden from Swift, where importing a fixed-extent std::span aborts an assertions Swift 6.5 compiler.
+#if !defined(__swift__)
     constexpr AffineTransform(std::span<const double, 6>);
+#endif
 
 #if USE(CG)
     NODELETE WEBCORE_EXPORT AffineTransform(const CGAffineTransform&);
@@ -244,10 +247,12 @@ constexpr AffineTransform::AffineTransform(double a, double b, double c, double 
 {
 }
 
+#if !defined(__swift__)
 constexpr AffineTransform::AffineTransform(std::span<const double, 6> transform)
     : m_transform { transform[0], transform[1], transform[2], transform[3], transform[4], transform[5] }
 {
 }
+#endif
 
 constexpr std::span<const double, 6> AffineTransform::span() const LIFETIME_BOUND
 {

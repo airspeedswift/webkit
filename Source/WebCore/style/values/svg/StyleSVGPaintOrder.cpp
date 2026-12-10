@@ -30,7 +30,7 @@
 
 namespace WebCore::Style {
 
-std::span<const PaintType, 3> SVGPaintOrder::paintTypes() const
+std::span<const PaintType> SVGPaintOrder::paintTypes() const
 {
     static constexpr std::array fillStrokeMarkers { PaintType::Fill, PaintType::Stroke, PaintType::Markers };
     static constexpr std::array fillMarkersStroke { PaintType::Fill, PaintType::Markers, PaintType::Stroke };

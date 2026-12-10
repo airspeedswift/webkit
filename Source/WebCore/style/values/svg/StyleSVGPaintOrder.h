@@ -36,8 +36,10 @@ enum class PaintType : uint8_t { Fill, Stroke, Markers };
 // NOTE: A `SpaceSeparatedEnumSet` cannot be used here as the order of the
 // values is relevant to the interpretation and serialization.
 struct SVGPaintOrder {
-    using value_type = std::span<const PaintType, 3>::value_type;
-    using iterator = std::span<const PaintType, 3>::iterator;
+    // Dynamic extents, since Swift imports SVGPaintOrder as a sequence and importing a fixed-extent std::span aborts
+    // an assertions Swift 6.5 compiler.
+    using value_type = std::span<const PaintType>::value_type;
+    using iterator = std::span<const PaintType>::iterator;
 
     constexpr SVGPaintOrder(CSS::Keyword::Normal) { }
     constexpr SVGPaintOrder(CSS::Keyword::Fill) : m_type { Type::FillStrokeMarkers } { }
@@ -72,7 +74,7 @@ struct SVGPaintOrder {
         RELEASE_ASSERT_NOT_REACHED();
     }
 
-    std::span<const PaintType, 3> paintTypes() const;
+    std::span<const PaintType> paintTypes() const;
 
     iterator begin() const { return paintTypes().begin(); }
     iterator end() const { return paintTypes().end(); }

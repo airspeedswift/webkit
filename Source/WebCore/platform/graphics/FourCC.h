@@ -33,22 +33,31 @@ namespace WebCore {
 struct FourCC {
     constexpr FourCC() = default;
     constexpr FourCC(uint32_t value) : value { value } { }
-    constexpr FourCC(std::span<const char, 5> nullTerminatedString);
+    // A template, which Swift imports only for a call that needs it: importing a fixed-extent std::span aborts an
+    // assertions Swift 6.5 compiler.
+    template<typename Characters> requires std::is_convertible_v<const Characters&, std::span<const char, 5>>
+    constexpr FourCC(const Characters& nullTerminatedString)
+        : value { valueFromNullTerminatedString(std::span<const char, 5>(nullTerminatedString)) }
+    {
+    }
     constexpr std::array<char, 5> string() const;
     NODELETE WEBCORE_EXPORT static std::optional<FourCC> fromString(StringView);
     friend constexpr bool operator==(FourCC, FourCC) = default;
 
     uint32_t value { 0 };
+
+private:
+    static constexpr uint32_t valueFromNullTerminatedString(std::span<const char, 5>);
 };
 
-constexpr FourCC::FourCC(std::span<const char, 5> data)
-    : value(data[0] << 24 | data[1] << 16 | data[2] << 8 | data[3])
+constexpr uint32_t FourCC::valueFromNullTerminatedString(std::span<const char, 5> data)
 {
     ASSERT_UNDER_CONSTEXPR_CONTEXT(isASCII(data[0]));
     ASSERT_UNDER_CONSTEXPR_CONTEXT(isASCII(data[1]));
     ASSERT_UNDER_CONSTEXPR_CONTEXT(isASCII(data[2]));
     ASSERT_UNDER_CONSTEXPR_CONTEXT(isASCII(data[3]));
     ASSERT_UNDER_CONSTEXPR_CONTEXT(data[4] == '\0');
+    return data[0] << 24 | data[1] << 16 | data[2] << 8 | data[3];
 }
 
 constexpr std::array<char, 5> FourCC::string() const

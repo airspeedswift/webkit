@@ -134,8 +134,10 @@ private:
     static constexpr UInt128 deletedValue = 1;
 
     // Private so that raw bytes can only enter through tryCreate(), which rejects the reserved values.
-    explicit UUID(std::span<const uint8_t, 16> span)
+    // A dynamic extent, since importing a fixed-extent std::span aborts an assertions Swift 6.5 compiler.
+    explicit UUID(std::span<const uint8_t> span)
     {
+        RELEASE_ASSERT(span.size() == sizeof(m_data));
         memcpySpan(asMutableByteSpan(m_data), span);
     }
 

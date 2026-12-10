@@ -34,7 +34,10 @@ namespace WTF {
 // Takes a six-character string that encodes a 32-bit integer, and returns that
 // integer. RELEASE_ASSERT's that the string represents a valid six-character
 // hash.
+// Hidden from Swift, where importing a fixed-extent std::span aborts an assertions Swift 6.5 compiler.
+#if !defined(__swift__)
 NODELETE WTF_EXPORT_PRIVATE unsigned sixCharacterHashStringToInteger(std::span<const char, 6>);
+#endif
 
 // Takes a 32-bit integer and constructs a six-character string that contains
 // the character hash.
@@ -42,5 +45,7 @@ NODELETE WTF_EXPORT_PRIVATE std::array<char, 6> integerToSixCharacterHashString(
 
 } // namespace WTF
 
+#if !defined(__swift__)
 using WTF::sixCharacterHashStringToInteger;
+#endif
 using WTF::integerToSixCharacterHashString;

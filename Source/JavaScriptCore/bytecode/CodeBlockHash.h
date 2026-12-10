@@ -59,7 +59,10 @@ public:
     JS_EXPORT_PRIVATE CodeBlockHash(const SourceCode&, CodeSpecializationKind);
     JS_EXPORT_PRIVATE CodeBlockHash(StringView codeBlockSourceCode, StringView entireSourceCode, CodeSpecializationKind);
 
+    // Hidden from Swift, where importing a fixed-extent std::span aborts an assertions Swift 6.5 compiler.
+#if !defined(__swift__)
     explicit CodeBlockHash(std::span<const char, stringLength>);
+#endif
 
     bool isSet() const { return !!m_hash; }
     explicit operator bool() const { return isSet(); }

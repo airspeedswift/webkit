@@ -49,9 +49,9 @@ namespace WTF {
         using pointer = const value_type*;
         using reference = const value_type&;
 
-    private:
+        // Public, since an assertions Swift 6.5 compiler aborts serializing a module that refers to a private
+        // C++ member. So are the typedefs of the iterators below.
         typedef KeyValuePair<KeyType, MappedType> ValueType;
-    public:
         typedef HashTableConstKeysIterator<HashTableType, KeyType, MappedType> Keys;
         typedef HashTableConstValuesIterator<HashTableType, KeyType, MappedType> Values;
 
@@ -79,9 +79,7 @@ namespace WTF {
         using pointer = value_type*;
         using reference = value_type&;
 
-    private:
         typedef KeyValuePair<KeyType, MappedType> ValueType;
-    public:
         typedef HashTableKeysIterator<HashTableType, KeyType, MappedType> Keys;
         typedef HashTableValuesIterator<HashTableType, KeyType, MappedType> Values;
 
@@ -114,10 +112,8 @@ namespace WTF {
         using pointer = const value_type*;
         using reference = const value_type&;
 
-    private:
         typedef HashTableConstIteratorAdapter<HashTableType, KeyValuePair<KeyType, MappedType>> ConstIterator;
 
-    public:
         HashTableConstKeysIterator() { }
         HashTableConstKeysIterator(const ConstIterator& impl) : m_impl(impl) {}
         
@@ -139,10 +135,8 @@ namespace WTF {
         using pointer = const value_type*;
         using reference = const value_type&;
 
-    private:
         typedef HashTableConstIteratorAdapter<HashTableType, KeyValuePair<KeyType, MappedType>> ConstIterator;
 
-    public:
         HashTableConstValuesIterator() { }
         HashTableConstValuesIterator(const ConstIterator& impl) : m_impl(impl) {}
         
@@ -164,11 +158,9 @@ namespace WTF {
         using pointer = value_type*;
         using reference = value_type&;
 
-    private:
         typedef HashTableIteratorAdapter<HashTableType, KeyValuePair<KeyType, MappedType>> Iterator;
         typedef HashTableConstIteratorAdapter<HashTableType, KeyValuePair<KeyType, MappedType>> ConstIterator;
 
-    public:
         HashTableKeysIterator() { }
         HashTableKeysIterator(const Iterator& impl) : m_impl(impl) {}
         
@@ -195,11 +187,9 @@ namespace WTF {
         using pointer = value_type*;
         using reference = value_type&;
 
-    private:
         typedef HashTableIteratorAdapter<HashTableType, KeyValuePair<KeyType, MappedType>> Iterator;
         typedef HashTableConstIteratorAdapter<HashTableType, KeyValuePair<KeyType, MappedType>> ConstIterator;
 
-    public:
         HashTableValuesIterator() { }
         HashTableValuesIterator(const Iterator& impl) : m_impl(impl) {}
         

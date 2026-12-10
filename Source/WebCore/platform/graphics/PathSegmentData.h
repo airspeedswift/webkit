@@ -315,10 +315,13 @@ struct PathDataLine {
         : m_values { { start.x(), start.y(), end.x(), end.y() } }
     {
     }
+    // Hidden from Swift, where importing a fixed-extent std::span aborts an assertions Swift 6.5 compiler.
+#if !defined(__swift__)
     PathDataLine(std::span<const float, 4> values)
         : m_values { values[0], values[1], values[2], values[3] }
     {
     }
+#endif
 
     FloatPoint start() const { return { m_values[0], m_values[1] }; }
     void setStart(FloatPoint p) { m_values[0] = p.x(); m_values[1] = p.y(); }
