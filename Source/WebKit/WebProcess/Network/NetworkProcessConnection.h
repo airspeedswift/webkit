@@ -28,6 +28,7 @@
 #include "Connection.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/HTTPCookieAcceptPolicy.h>
 #include <WebCore/MessagePortChannelProvider.h>
 #include <WebCore/NonSerializedDataIdentifier.h>
 #include <WebCore/PageIdentifier.h>
@@ -49,7 +50,6 @@ struct Cookie;
 struct MessagePortIdentifier;
 struct MessageWithMessagePorts;
 class SecurityOriginData;
-enum class HTTPCookieAcceptPolicy : uint8_t;
 }
 
 namespace WebKit {
