@@ -1965,14 +1965,7 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/Platform/Logging.swift
     ${WEBKIT_DIR}/Shared/API/APIArray.swift
     ${WEBKIT_DIR}/UIProcess/API/APIContentRuleListAction.swift
-    ${WEBKIT_DIR}/UIProcess/API/APIContentRuleListStore+File.swift
-    ${WEBKIT_DIR}/UIProcess/API/APIContentRuleListStore+Testing.swift
-    ${WEBKIT_DIR}/UIProcess/API/APIContentRuleListStore.swift
     ${WEBKIT_DIR}/UIProcess/API/C/WKUserContentExtensionStoreRef.swift
-    ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreErrorCallbackHolder.swift
-    ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreIdentifiersCallbackHolder.swift
-    ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreRuleListCallbackHolder.swift
-    ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreSourceCallbackHolder.swift
     ${WEBKIT_DIR}/UIProcess/Automation/BidiBrowserAgent.swift
     ${WEBKIT_DIR}/UIProcess/Automation/BidiBrowsingContextAgent.swift
     ${WEBKIT_DIR}/UIProcess/Automation/BidiDigitalCredentialsAgent.swift
@@ -2027,6 +2020,21 @@ endif ()
 if (USE_CAIRO)
     list(APPEND WebKit_SOURCES
         ${WEBKIT_DIR}/UIProcess/Automation/cairo/WebAutomationSessionCairo.swift
+    )
+endif ()
+
+# The content rule list store's Swift, which extends the ENABLE(CONTENT_EXTENSIONS) half of
+# API::ContentRuleListStore and imports WebCore's content extension headers, which WebCore's module map
+# has only with ENABLE_CONTENT_EXTENSIONS.
+if (ENABLE_CONTENT_EXTENSIONS)
+    list(APPEND WebKit_SOURCES
+        ${WEBKIT_DIR}/UIProcess/API/APIContentRuleListStore+File.swift
+        ${WEBKIT_DIR}/UIProcess/API/APIContentRuleListStore+Testing.swift
+        ${WEBKIT_DIR}/UIProcess/API/APIContentRuleListStore.swift
+        ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreErrorCallbackHolder.swift
+        ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreIdentifiersCallbackHolder.swift
+        ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreRuleListCallbackHolder.swift
+        ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreSourceCallbackHolder.swift
     )
 endif ()
 
