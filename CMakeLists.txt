@@ -128,9 +128,16 @@ if (APPLE)
 endif ()
 # The static archive rule (<CMAKE_Swift_CREATE_STATIC_LIBRARY>) uses neither
 # <FLAGS> nor link options, so inject the flag directly into the template.
+# The template is a command line, so on Windows, whose toolchain is under
+# "Program Files", the flag is quoted.
+set(_original_swift_compiler_flag "--original-swift-compiler=${ORIGINAL_Swift_COMPILER}")
+if (WIN32)
+    set(_original_swift_compiler_flag "\"${_original_swift_compiler_flag}\"")
+endif ()
 string(REPLACE "<CMAKE_Swift_COMPILER>"
-    "<CMAKE_Swift_COMPILER> --original-swift-compiler=${ORIGINAL_Swift_COMPILER}"
+    "<CMAKE_Swift_COMPILER> ${_original_swift_compiler_flag}"
     CMAKE_Swift_CREATE_STATIC_LIBRARY "${CMAKE_Swift_CREATE_STATIC_LIBRARY}")
+unset(_original_swift_compiler_flag)
 
 # -----------------------------------------------------------------------------
 # Enable API unit tests and create a target for the test runner
