@@ -261,9 +261,9 @@ endif ()
 # maps in Source/cmake/linux-modulemaps give each library a module, placed beside its headers by a VFS overlay; every
 # Swift importer gets the overlay, so each library is one module for all of them.
 set(WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "")
+set(_linux_mm_src "${CMAKE_SOURCE_DIR}/Source/cmake/linux-modulemaps")
+set(_linux_mm_dir "${CMAKE_BINARY_DIR}/linux-modulemaps")
 if (GLib_INCLUDE_DIR AND NOT APPLE AND NOT WIN32)
-    set(_linux_mm_src "${CMAKE_SOURCE_DIR}/Source/cmake/linux-modulemaps")
-    set(_linux_mm_dir "${CMAKE_BINARY_DIR}/linux-modulemaps")
     file(MAKE_DIRECTORY "${_linux_mm_dir}")
     configure_file("${_linux_mm_src}/glib.modulemap" "${_linux_mm_dir}/glib.modulemap" COPYONLY)
     configure_file("${_linux_mm_src}/libsoup.modulemap" "${_linux_mm_dir}/libsoup.modulemap" COPYONLY)
@@ -271,6 +271,18 @@ if (GLib_INCLUDE_DIR AND NOT APPLE AND NOT WIN32)
     set(_vfs_libsoup_modulemap "${_linux_mm_dir}/libsoup.modulemap")
     configure_file("${_linux_mm_src}/vfs-overlay.yaml.in" "${_linux_mm_dir}/vfs-overlay.yaml" @ONLY)
     set(WEBKIT_SWIFT_SYSTEM_MODULE_MAP_FLAGS "-Xcc -ivfsoverlay" "-Xcc ${_linux_mm_dir}/vfs-overlay.yaml")
+endif ()
+# The Windows port decodes images in Swift too, so it gets the same image library modules, with no GLib overlay.
+if ((GLib_INCLUDE_DIR AND NOT APPLE) OR WIN32)
+    file(MAKE_DIRECTORY "${_linux_mm_dir}")
+    # ImageCodecJPEG.h and ImageCodecPNG.h declare their own C linkage. With [extern_c], clang-cl's modular
+    # stdbool.h is a C++ module imported within extern "C" ("import of C++ module '_Builtin_stdbool' appears within
+    # extern 'C' language linkage specification"), so their modules do without it on Windows.
+    if (WIN32)
+        set(WEBKIT_SWIFT_READER_MODULE_ATTRIBUTES "")
+    else ()
+        set(WEBKIT_SWIFT_READER_MODULE_ATTRIBUTES " [extern_c]")
+    endif ()
     # The image libraries the decoders' Swift calls through WebCoreImageCodecLibraries (WEBKIT_SWIFT_IMAGE_LIBRARY_MODULES
     # lists the ones configured), one module each (CZlib, CWebP, CAVIF, CJXL, CLCMS2) over the
     # headers' find_package directory, so no VFS-placed module.modulemap claims the headers beside them. The
