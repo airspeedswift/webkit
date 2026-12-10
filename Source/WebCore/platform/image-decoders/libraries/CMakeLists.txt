@@ -30,6 +30,10 @@ endif ()
 
 add_library(WebCoreImageCodecLibraries STATIC ${_image_codec_library_sources})
 set_target_properties(WebCoreImageCodecLibraries PROPERTIES Swift_MODULE_NAME WebCoreImageCodecLibraries)
+# On Windows, a Swift object auto-links a static library's module as lib<name>.lib, so the archive takes that name.
+if (WIN32)
+    set_target_properties(WebCoreImageCodecLibraries PROPERTIES PREFIX "lib")
+endif ()
 # The Swift objects that import the module auto-link it by name (-lWebCoreImageCodecLibraries, which
 # WEBKIT_LINK_SWIFT_RUNTIME extracts off the Apple ports), so every image that links them searches the archive's
 # directory.
