@@ -651,6 +651,32 @@ extern "C" UGPRPair SYSV_ABI swift_llint_new_function_parts(CodeBlock* codeBlock
 }
 #endif
 
+#if ENABLE(JIT)
+extern "C" UGPRPair SYSV_ABI swift_llint_ensure_get_by_id_handler_ic(CallFrame* callFrame, const JSInstruction* pc, unsigned metadataID, unsigned propertyOperand);
+extern "C" UGPRPair SYSV_ABI swift_llint_ensure_get_by_id_handler_ic(CallFrame* callFrame, const JSInstruction* pc, unsigned metadataID, unsigned propertyOperand)
+{
+    CodeBlock* codeBlock = callFrame->codeBlock();
+    VM& vm = codeBlock->vm();
+    BaselineJITData* jitData = codeBlock->ensureLLIntHandlerICData();
+    HandlerPropertyInlineCache& propertyCache = jitData->propertyCache(metadataID);
+    if (!propertyCache.firstHandler()) {
+        UnlinkedCodeBlock* unlinked = codeBlock->unlinkedCodeBlock();
+        const Identifier& ident = unlinked->identifier(propertyOperand);
+        unsigned bytecodeOffset = static_cast<unsigned>(reinterpret_cast<const uint8_t*>(pc) - reinterpret_cast<const uint8_t*>(codeBlock->instructionsRawPointer()));
+        BaselineUnlinkedPropertyInlineCache unlinkedCache;
+        unlinkedCache.accessType = AccessType::GetById;
+        unlinkedCache.preconfiguredCacheType = CacheType::GetByIdSelf;
+        unlinkedCache.m_identifier = CacheableIdentifier::createFromIdentifierOwnedByCodeBlock(unlinked, ident);
+        unlinkedCache.canBeMegamorphic = true;
+        unlinkedCache.bytecodeIndex = BytecodeIndex(bytecodeOffset);
+        ConcurrentJSLocker locker(codeBlock->m_lock);
+        if (!propertyCache.firstHandler())
+            propertyCache.initializeFromUnlinkedPropertyInlineCache(vm, codeBlock, unlinkedCache);
+    }
+    return encodeResult(jitData, &propertyCache);
+}
+#endif
+
 #ifdef WK_SWIFT_LLINT_SWITCH_STRING
 // For the Swift LLInt's op_switch_string: the jump offset slow_path_switch_string takes, as a plain call (no slow-path
 // entry). A rope scrutinee (resolving it can throw) returns INT64_MIN for the slow path.

@@ -60,6 +60,14 @@ public:
         return std::bit_cast<Metadata*>(ptr);
     }
 
+    template<typename Op>
+    ALWAYS_INLINE size_t numEntries()
+    {
+        auto* metadata = get<typename Op::Metadata>();
+        auto* end = std::bit_cast<typename Op::Metadata*>(getWithoutAligning(Op::opcodeID + 1));
+        return end >= metadata ? static_cast<size_t>(end - metadata) : 0;
+    }
+
     template<typename Op, typename Functor>
     ALWAYS_INLINE void forEach(NOESCAPE const Functor& func)
     {

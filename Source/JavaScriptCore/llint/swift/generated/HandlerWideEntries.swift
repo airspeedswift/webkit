@@ -15,6 +15,35 @@ func llintSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
 }
 
+// op_get_by_id at wide16: shared Baseline JIT HandlerIC when enabled, else C slow path.
+@_silgen_name("swift_llint_call_tail_ic_op_get_by_id_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintGetByIdICCallWide16(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
+  cfr.storeCallSiteIndex(pc)
+  LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
+  LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdICWide16,
+      md, jitData, numberTag, notCellMask, base, propertyCache.raw, 0, 0, 0, handler.raw)
+}
+
+@_silgen_name("swift_llint_get_by_id_rare_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintGetByIdRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  if swift_llint_use_handler_ic() {
+    if let ic = prepareGetByIdHandlerICW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
+      become llintGetByIdICCallWide16(md, ic.jitData, numberTag, notCellMask, ic.base, ic.propertyCache, cfr, pc, ic.handler)
+    }
+  }
+  guard let p = callSlowPath(llint_slow_path_get_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let next = p &+ Wide16.length(5)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
 // op_put_by_id at wide16: everything but the barrier-free cached replace.
 @_silgen_name("swift_llint_put_by_id_rare_wide16")
 @convention(preserve: "x19-x24,d8-d15")
@@ -223,7 +252,7 @@ func opMulWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @convention(preserve: "x19-x24,d8-d15")
 func opGetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard _fastPath(getByIdW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard _fastPath(getByIdW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintGetByIdRareWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -485,6 +514,35 @@ func llintSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
 }
 
+// op_get_by_id at wide32: shared Baseline JIT HandlerIC when enabled, else C slow path.
+@_silgen_name("swift_llint_call_tail_ic_op_get_by_id_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintGetByIdICCallWide32(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
+  cfr.storeCallSiteIndex(pc)
+  LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
+  LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdICWide32,
+      md, jitData, numberTag, notCellMask, base, propertyCache.raw, 0, 0, 0, handler.raw)
+}
+
+@_silgen_name("swift_llint_get_by_id_rare_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintGetByIdRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  if swift_llint_use_handler_ic() {
+    if let ic = prepareGetByIdHandlerICW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
+      become llintGetByIdICCallWide32(md, ic.jitData, numberTag, notCellMask, ic.base, ic.propertyCache, cfr, pc, ic.handler)
+    }
+  }
+  guard let p = callSlowPath(llint_slow_path_get_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let next = p &+ Wide32.length(5)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
 // op_put_by_id at wide32: everything but the barrier-free cached replace.
 @_silgen_name("swift_llint_put_by_id_rare_wide32")
 @convention(preserve: "x19-x24,d8-d15")
@@ -693,7 +751,7 @@ func opMulWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @convention(preserve: "x19-x24,d8-d15")
 func opGetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard _fastPath(getByIdW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard _fastPath(getByIdW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintGetByIdRareWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }

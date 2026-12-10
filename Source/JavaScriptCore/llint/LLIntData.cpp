@@ -55,6 +55,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 // for the Swift opcodes are entry shims that adapt the asm's registers.
 extern "C" {
 JSC::Opcode g_swiftLLIntTable[JSC::numOpcodeIDs];
+uint8_t g_swiftLLIntUseHandlerIC;
 JSC::Opcode g_swiftLLIntAsmTable[JSC::numOpcodeIDs];
 // &g_jscConfig.defaultCallThunk, read at call time as the asm does.
 void** g_swiftLLIntDefaultCallThunkSlot;
@@ -118,6 +119,7 @@ static void installSwiftLLIntHandlers(JSC::Opcode* opcodeMap, JSC::Opcode* opcod
         g_swiftLLIntAsmTableWide32[i] = i < JSC::numOpcodeIDs ? opcodeMapWide32[i] : nullptr;
     }
     g_swiftLLIntDefaultCallThunkSlot = &g_jscConfig.defaultCallThunk;
+    g_swiftLLIntUseHandlerIC = JSC::Options::useJIT() && JSC::Options::useSwiftLLIntHandlerIC();
     // SWIFT_LLINT_ONLY=op_a,op_b limits the install to those opcodes (bisection).
     const char* only = getenv("SWIFT_LLINT_ONLY");
 #define SWIFT_LLINT_INSTALL(name) \

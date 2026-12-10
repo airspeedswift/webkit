@@ -9,7 +9,9 @@ Every JS opcode and every active Wasm opcode has a Swift handler. Calls, returns
 fixup, loop OSR entry, OSR-exit return points, exception unwinding and VM entry are Swift too. The JS-to-JS and
 Baseline JIT ABIs are unchanged: LLInt handlers use `@convention(preserve: "x19-x24,d8-d15")` so `x19..x24` and
 `d8..d15` remain preserved across handlers in hardware registers, while `x25..x28` occupy the first four parameter
-slots and are saved/restored in the stock four-slot (`32`-byte) `[cfr - 32 .. cfr - 8]` callee-save area.
+slots and are saved/restored in the stock four-slot (`32`-byte) `[cfr - 32 .. cfr - 8]` callee-save area. With
+`--useSwiftLLIntHandlerIC=true`, `op_get_by_id` also dispatches directly into JSC's shared Baseline JIT
+`HandlerPropertyInlineCache` stubs via `Builtin.callICReturningTo` without assembly glue.
 
 ## Layout
 

@@ -170,6 +170,9 @@ static inline __attribute__((always_inline)) const void *_Nonnull swift_llint_wi
 
 void swift_llint_count_event(unsigned kind, uint8_t opcode);
 void swift_llint_megamorphic_fill_own_hit(uintptr_t vm, uintptr_t base, uintptr_t uid, uint16_t offset);
+extern uint8_t g_swiftLLIntUseHandlerIC;
+static inline __attribute__((always_inline)) _Bool swift_llint_use_handler_ic(void) { return g_swiftLLIntUseHandlerIC != 0; }
+SwiftLLIntPair swift_llint_ensure_get_by_id_handler_ic(SwiftLLIntCPtr cfr, SwiftLLIntCPtr pc, uint32_t metadataID, uint32_t propertyOperand);
 
 // Slow paths of the generated handlers.
 SWIFT_LLINT_SLOW(llint_slow_path_new_object)

@@ -814,7 +814,24 @@ bool CodeBlock::finishCreation(VM& vm, ScriptExecutable* ownerExecutable, Unlink
     return true;
 }
 
+CodeBlock::RareData::RareData() = default;
+CodeBlock::RareData::~RareData() = default;
+
 #if ENABLE(JIT)
+BaselineJITData* CodeBlock::ensureLLIntHandlerICData()
+{
+    createRareDataIfNecessary();
+    if (!m_rareData->m_llintHandlerICData) {
+        unsigned count = m_metadata ? static_cast<unsigned>(m_metadata->numEntries<OpGetById>()) : 0;
+        auto data = BaselineJITData::create(std::max(count, 1u), 0, this);
+        WTF::storeStoreFence();
+        ConcurrentJSLocker locker(m_lock);
+        if (!m_rareData->m_llintHandlerICData)
+            m_rareData->m_llintHandlerICData = WTF::move(data);
+    }
+    return m_rareData->m_llintHandlerICData.get();
+}
+
 void CodeBlock::setBaselineJITData(std::unique_ptr<BaselineJITData>&& jitData)
 {
     ASSERT(!m_jitData);
@@ -1211,6 +1228,15 @@ inline void CodeBlock::forEachPropertyInlineCache(Func func)
     } else {
         if (auto* jitData = baselineJITData()) {
             for (auto& propertyCache : jitData->propertyInlineCaches()) {
+                if (func(propertyCache) == IterationStatus::Done)
+                    return;
+            }
+        }
+    }
+    // The LLInt's caches come last, so a JIT cache for the same bytecode wins in getICStatusMap.
+    if (m_rareData) {
+        if (auto* llintICData = m_rareData->m_llintHandlerICData.get()) {
+            for (auto& propertyCache : llintICData->propertyInlineCaches()) {
                 if (func(propertyCache) == IterationStatus::Done)
                     return;
             }
@@ -1909,6 +1935,8 @@ void CodeBlock::getICStatusMap(const ConcurrentJSLocker&, ICStatusMap& result)
 #if ENABLE(JIT)
     if (JITCode::isJIT(jitType())) {
         forEachPropertyInlineCache([&](PropertyInlineCache& propertyCache) {
+            if (!propertyCache.codeOrigin)
+                return IterationStatus::Continue;
             result.add(propertyCache.codeOrigin, ICStatus()).iterator->value.propertyCache = &propertyCache;
             return IterationStatus::Continue;
         });

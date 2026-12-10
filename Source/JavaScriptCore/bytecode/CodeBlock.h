@@ -555,6 +555,7 @@ public:
             return std::bit_cast<BaselineJITData*>(m_jitData);
         return nullptr;
     }
+    BaselineJITData* ensureLLIntHandlerICData();
 
 #if ENABLE(DFG_JIT)
     void setDFGJITData(std::unique_ptr<DFG::JITData>&& jitData)
@@ -822,9 +823,15 @@ public:
     struct RareData {
         WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(RareData, CodeBlockRareData);
     public:
+        RareData();
+        ~RareData();
+
         Vector<HandlerInfo> m_exceptionHandlers;
 
         DirectEvalCodeCache m_directEvalCodeCache;
+#if ENABLE(JIT)
+        std::unique_ptr<BaselineJITData> m_llintHandlerICData;
+#endif
     };
 
     void clearExceptionHandlers()

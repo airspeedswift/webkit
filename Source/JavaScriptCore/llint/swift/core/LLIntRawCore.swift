@@ -122,6 +122,10 @@ extension TypeProfilerLogView: RawBackedView {}
 extension TypeProfilerEntryView: RawBackedView {}
 extension ShadowChickenView: RawBackedView {}
 extension ShadowChickenPacketView: RawBackedView {}
+extension CodeBlockRareDataView: RawBackedView {}
+extension HandlerPropertyICView: RawBackedView {}
+extension InlineCacheHandlerView: RawBackedView {}
+extension BaselineJITDataView: RawBackedView {}
 
 // The callee-saved registers @convention(preserve:) otherwise keeps out of Swift's hands, copied to or from the VM
 // entry frame's callee-save buffer by the throw / catch / unwind paths. The loads overwrite x19..x24 or d8..d15.

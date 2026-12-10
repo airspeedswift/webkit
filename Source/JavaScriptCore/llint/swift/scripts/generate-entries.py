@@ -559,7 +559,7 @@ def body(op, kind, w, W):
             'resolvescope': 'resolveScopeW(%s.self, pc, cfr, md, pb)' % W,
             'getfromscope': 'getFromScopeW(%s.self, pc, cfr, md, pb, numberTag)' % W}
     operands = {'arith': 5, 'getbyid': 5, 'getbyval': 5, 'putbyid': 5, 'resolvescope': 6, 'getfromscope': 8}
-    rare = {'arith': 'llintSlow' + camel(w), 'getbyid': 'llintSlow' + camel(w), 'getbyval': 'llintSlow' + camel(w),
+    rare = {'arith': 'llintSlow' + camel(w), 'getbyid': 'llintGetByIdRare' + camel(w), 'getbyval': 'llintSlow' + camel(w),
             'putbyid': 'llintPutByIdRare' + camel(w), 'resolvescope': 'llintResolveScopeRare' + camel(w),
             'getfromscope': 'llintGetFromScopeRare' + camel(w)}
     if kind == 'ret':
@@ -596,6 +596,33 @@ func llintSlow%(C)s(%(A)s) {
   guard let (f, n) = slowPathWide(pb.stream(x24).u8(pc &+ 1)) else { become llintAsm%(C)s(%(P)s) }
   guard let p = callSlowPath(f, pc, cfr, pb) else { become llintThrow(%(P)s) }
   let next = p &+ %(W)s.length(n)
+%(D)s
+}
+
+// op_get_by_id at %(w)s: shared Baseline JIT HandlerIC when enabled, else C slow path.
+@_silgen_name("swift_llint_call_tail_ic_op_get_by_id_%(w)s")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintGetByIdICCall%(C)s(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
+  cfr.storeCallSiteIndex(pc)
+  LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
+  LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdIC%(C)s,
+      md, jitData, numberTag, notCellMask, base, propertyCache.raw, 0, 0, 0, handler.raw)
+}
+
+@_silgen_name("swift_llint_get_by_id_rare_%(w)s")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintGetByIdRare%(C)s(%(A)s) {
+  if swift_llint_use_handler_ic() {
+    if let ic = prepareGetByIdHandlerICW(%(W)s.self, pc, cfr, x23, pb, notCellMask) {
+      become llintGetByIdICCall%(C)s(md, ic.jitData, numberTag, notCellMask, ic.base, ic.propertyCache, cfr, pc, ic.handler)
+    }
+  }
+  guard let p = callSlowPath(llint_slow_path_get_by_id, pc, cfr, pb) else { become llintThrow(%(P)s) }
+  let next = p &+ %(W)s.length(5)
 %(D)s
 }
 
@@ -909,6 +936,17 @@ for op, (dst, vp, n) in OSR14.items():
         body += '  let next = pc &+ %s.length(%d)\n%s\n' % (W, n, DISPATCH)
         return_locations.append(p13_fn('swift_llint_retloc_%s' % name, 'llintRetloc_%s' % tail_name(op, w), body, inline_never=False))
         return_locations.append(p15_retentry(name, tail_name(op, w)))
+        if op == 'get_by_id':
+            return_locations.append('''@_silgen_name("swift_llint_retentry_op_get_by_id_ic%s")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintRetentry_GetByIdIC%s(%s, _ result: UInt) {
+  let f = llintReturnFrame()
+  let pb = f.codeBlock.instructions
+  become llintRetloc_%s(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
+}
+''' % (sfx(w), camel(w), ARGS4.replace('_ pb: BytecodePtr', '_ jitData: BytecodePtr'), tail_name(op, w)))
         return_location_inc.append('        SWIFT_RETENTRY %s' % name)
 # The iterator opcodes' return locations (their call sites as the call opcodes'; the asm continued the instruction
 # after the call, so the Swift return functions do too: interpreter/ReturnLocations.swift).

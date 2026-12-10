@@ -986,6 +986,16 @@ func llintRetentry_GetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
   become llintRetloc_GetById(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
+@_silgen_name("swift_llint_retentry_op_get_by_id_ic")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintRetentry_GetByIdIC(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+  let f = llintReturnFrame()
+  let pb = f.codeBlock.instructions
+  become llintRetloc_GetById(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
+}
+
 @_silgen_name("swift_llint_retloc_op_get_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func llintRetloc_GetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -1009,6 +1019,16 @@ func llintRetentry_GetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
   become llintRetloc_GetByIdWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
+@_silgen_name("swift_llint_retentry_op_get_by_id_ic_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintRetentry_GetByIdICWide16(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+  let f = llintReturnFrame()
+  let pb = f.codeBlock.instructions
+  become llintRetloc_GetByIdWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
+}
+
 @_silgen_name("swift_llint_retloc_op_get_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func llintRetloc_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -1029,6 +1049,16 @@ func llintRetloc_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @inline(never)
 func llintRetentry_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
   let f = llintReturnFrame()
+  become llintRetloc_GetByIdWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
+}
+
+@_silgen_name("swift_llint_retentry_op_get_by_id_ic_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintRetentry_GetByIdICWide32(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+  let f = llintReturnFrame()
+  let pb = f.codeBlock.instructions
   become llintRetloc_GetByIdWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 

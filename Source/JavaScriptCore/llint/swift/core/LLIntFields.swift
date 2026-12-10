@@ -87,6 +87,23 @@ enum CodeBlockFields {
   @inline(always) static var numCalleeLocals: Field<CodeBlockView, UInt32> { Field(LLINT_CODE_BLOCK_NUM_CALLEE_LOCALS) }
   @inline(always) static var numParametersUInt32: Field<CodeBlockView, UInt32> { Field(LLINT_CODE_BLOCK_NUM_PARAMETERS) }
   @inline(always) static var scopeRegister: Field<CodeBlockView, Int32> { Field(LLINT_CODE_BLOCK_SCOPE_REGISTER) }
+  @inline(always) static var rareData: Field<CodeBlockView, UInt> { Field(LLINT_CODE_BLOCK_RARE_DATA) }
+}
+
+enum CodeBlockRareDataFields {
+  @inline(always) static var handlerICData: Field<CodeBlockRareDataView, UInt> { Field(LLINT_RARE_DATA_HANDLER_IC_DATA) }
+}
+
+enum HandlerPropertyICFields {
+  @inline(always) static var firstHandler: Field<HandlerPropertyICView, UInt> { Field(LLINT_PIC_HANDLER_OFFSET) }
+}
+
+enum InlineCacheHandlerFields {
+  @inline(always) static var callTarget: Field<InlineCacheHandlerView, UInt> { Field(LLINT_ICH_CALL_TARGET_OFFSET) }
+}
+
+enum BaselineJITDataFields {
+  @inline(always) static var cacheCount: Field<BaselineJITDataView, UInt32> { Field(LLINT_BASELINE_JIT_DATA_CACHE_COUNT) }
 }
 
 enum UnlinkedCodeBlockFields {

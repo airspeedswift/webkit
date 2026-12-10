@@ -61,6 +61,12 @@ ROWS = [
     ("OFFLINE_ASM_OFFSETOF(CodeBlock, m_jitData)", 0x80, "the Baseline constant pool", "LLINT_CODE_BLOCK_JIT_DATA"),
     ("OFFLINE_ASM_OFFSETOF(CodeBlock, m_metadata)", 0x88, "the metadata table", "LLINT_CODE_BLOCK_METADATA"),
     ("OFFLINE_ASM_OFFSETOF(CodeBlock, m_argumentValueProfiles)", 0x98, "the argument value profiles", "LLINT_CODE_BLOCK_ARGUMENT_VALUE_PROFILES"),
+    ("OFFLINE_ASM_OFFSETOF(CodeBlock, m_rareData)", 208, "HandlerIC: CodeBlock::m_rareData", "LLINT_CODE_BLOCK_RARE_DATA"),
+    ("OFFLINE_ASM_OFFSETOF(CodeBlock::RareData, m_llintHandlerICData)", 32, "HandlerIC: CodeBlock::RareData::m_llintHandlerICData", "LLINT_RARE_DATA_HANDLER_IC_DATA"),
+    ("static_cast<intptr_t>(sizeof(HandlerPropertyInlineCache))", 80, "HandlerIC: sizeof(HandlerPropertyInlineCache)", "LLINT_HANDLER_PIC_SIZE"),
+    ("PropertyInlineCache::offsetOfHandler()", 40, "HandlerIC: PropertyInlineCache::m_handler", "LLINT_PIC_HANDLER_OFFSET"),
+    ("InlineCacheHandler::offsetOfCallTarget()", 16, "HandlerIC: InlineCacheHandler::m_callTarget", "LLINT_ICH_CALL_TARGET_OFFSET"),
+    ("BaselineJITData::offsetOfLeadingSize()", 0, "HandlerIC: BaselineJITData's property cache count (ButterflyArray::m_leadingSize)", "LLINT_BASELINE_JIT_DATA_CACHE_COUNT"),
     ("CodeBlock::offsetOfConstantsVectorBuffer()", 160, "Handlers value/valueW: CodeBlock constants vector data", "LLINT_CODE_BLOCK_CONSTANTS_VECTOR_BUFFER"),
     ("OFFLINE_ASM_OFFSETOF(CodeBlock, m_constantRegisters) + Vector<WriteBarrier<Unknown>>::sizeMemoryOffset()", 172, "CodeBlock::m_constantRegisters Vector m_size", "LLINT_CODE_BLOCK_CONSTANTS_VECTOR_SIZE"),
     # UnlinkedCodeBlock, InstructionStream, MetadataTable, ValueProfile

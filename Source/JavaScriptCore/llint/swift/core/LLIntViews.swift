@@ -174,6 +174,23 @@ enum LLIntRegs {
       x0._builtinWordValue, x1._builtinWordValue, x2._builtinWordValue
     )
   }
+
+  @inline(always)
+  static func callICReturningTo(
+    _ destination: UInt, _ resume: RetentryFn,
+    _ a25: MetadataTable, _ a26: BytecodePtr, _ a27: UInt64, _ a28: UInt64,
+    _ x0: UInt, _ x1: UInt, _ x2: UInt = 0, _ x3: UInt = 0, _ x4: UInt = 0,
+    _ x9: UInt
+  ) -> Never {
+    unsafe Builtin.callICReturningTo(
+      llintRawPtr(destination)._rawValue,
+      unsafeBitCast(resume, to: UnsafeRawPointer.self)._rawValue,
+      a25.address._builtinWordValue, a26.address._builtinWordValue,
+      UInt(a27)._builtinWordValue, UInt(a28)._builtinWordValue,
+      x0._builtinWordValue, x1._builtinWordValue, x2._builtinWordValue,
+      x3._builtinWordValue, x4._builtinWordValue, x9._builtinWordValue
+    )
+  }
 }
 
 @inline(always) func llintAsJITLoopEntry(_ target: UInt) -> JITLoopEntry {
@@ -314,6 +331,14 @@ struct CodeBlockView {
     load(CodeBlockFields.argumentValueProfiles)
   }
 
+  // The op_get_by_id inline cache of metadata entry `metadataID`, if CodeBlock::ensureLLIntHandlerICData made one and
+  // it has a handler.
+  @inline(always) func lookupGetByIdHandlerIC(_ metadataID: UInt32) -> GetByIdHandlerIC? {
+    let rareAddr = load(CodeBlockFields.rareData)
+    guard rareAddr != 0 else { return nil }
+    return GetByIdHandlerIC(jitData: CodeBlockRareDataView(rareAddr).load(CodeBlockRareDataFields.handlerICData), metadataID)
+  }
+
   @_lifetime(immortal)
   @inline(always)
   func constantsSpan() -> Span<UInt64> {
@@ -324,6 +349,56 @@ struct CodeBlockView {
   // operand join, so the compiler keeps each path's own load instead of loading through a phi of addresses.
   @inline(always) func constant(_ index: Int) -> UInt64 {
     storage(at: CodeBlockFields.constantsBuffer, count: Int(load(CodeBlockFields.constantsSize))).relaxedWord(index)
+  }
+}
+
+@safe
+struct CodeBlockRareDataView {
+  let raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+
+@safe
+struct HandlerPropertyICView {
+  let raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+
+@safe
+struct InlineCacheHandlerView {
+  let raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @inline(always) var callTarget: UInt { load(InlineCacheHandlerFields.callTarget) }
+}
+
+@safe
+struct BaselineJITDataView {
+  let raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+
+// A get_by_id site's Baseline JIT inline cache, as the handler stubs take it: the BaselineJITData (in the register the
+// stubs read it from, x26), the HandlerPropertyInlineCache and its first handler.
+struct GetByIdHandlerIC {
+  let jitData: BytecodePtr
+  let propertyCache: HandlerPropertyICView
+  let handler: InlineCacheHandlerView
+
+  // BaselineJITData is a ButterflyArray: cache i is at jitData - (i + 1) * sizeof(HandlerPropertyInlineCache).
+  @inline(always) fileprivate init?(jitData jitDataAddr: UInt, _ metadataID: UInt32) {
+    guard let jitData = BytecodePtr.fromBits(jitDataAddr) else { return nil }
+    if _slowPath(metadataID >= BaselineJITDataView(jitDataAddr).load(BaselineJITDataFields.cacheCount)) { LLIntRegs.trap() }
+    let propertyCache = HandlerPropertyICView(jitDataAddr &- (UInt(metadataID) &+ 1) &* UInt(bitPattern: LLINT_HANDLER_PIC_SIZE))
+    let handler = propertyCache.load(HandlerPropertyICFields.firstHandler)
+    guard handler != 0 else { return nil }
+    self.jitData = jitData
+    self.propertyCache = propertyCache
+    self.handler = InlineCacheHandlerView(handler)
+  }
+
+  // Creates the site's cache if it has none (swift_llint_ensure_get_by_id_handler_ic).
+  @inline(always) static func ensure(_ cfr: CallFrame, _ pc: SwiftLLIntCPtr, metadataID: UInt32, propertyOperand: UInt32) -> GetByIdHandlerIC? {
+    GetByIdHandlerIC(jitData: swift_llint_ensure_get_by_id_handler_ic(cfr.cPtr, pc, metadataID, propertyOperand).first, metadataID)
   }
 }
 

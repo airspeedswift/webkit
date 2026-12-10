@@ -113,11 +113,43 @@ func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 }
 #endif
 
+@inline(always)
+func prepareGetByIdHandlerICW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
+    _ pb: BytecodePtr, _ notCellMask: UInt64) -> (jitData: BytecodePtr, base: UInt, propertyCache: HandlerPropertyICView, handler: InlineCacheHandlerView)? {
+  let rb = LLIntBounds(x23, x23.unlinked)
+  let bs = pb.stream(rb)
+  let f = cfr.open(x23, rb)
+  let base = f.operandW(W.self, bs, pc, 2)
+  guard base & notCellMask == 0 else { return nil }
+  let metaID = W.uns(bs, pc, 5)
+  guard let ic = x23.lookupGetByIdHandlerIC(metaID)
+      ?? GetByIdHandlerIC.ensure(cfr, pb.cPtr(at: pc), metadataID: metaID, propertyOperand: W.uns(bs, pc, 3)) else { return nil }
+  return (ic.jitData, UInt(truncatingIfNeeded: base), ic.propertyCache, ic.handler)
+}
+
+@_silgen_name("swift_llint_call_tail_ic_op_get_by_id")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintGetByIdICCall(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
+  cfr.storeCallSiteIndex(pc)
+  LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
+  LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdIC,
+      md, jitData, numberTag, notCellMask, base, propertyCache.raw, 0, 0, 0, handler.raw)
+}
+
 @_silgen_name("swift_llint_get_by_id_slow")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintGetByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  if swift_llint_use_handler_ic() {
+    if let ic = prepareGetByIdHandlerICW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
+      become llintGetByIdICCall(md, ic.jitData, numberTag, notCellMask, ic.base, ic.propertyCache, cfr, pc, ic.handler)
+    }
+    become llintGetByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  }
 #if !LLINT_NO_MEGAMORPHIC
   // before the C call, the VM's megamorphic load cache (filled by llint_slow_path_get_by_id for a site that
   // sees more than one structure, and by the JIT's megamorphic ICs).
