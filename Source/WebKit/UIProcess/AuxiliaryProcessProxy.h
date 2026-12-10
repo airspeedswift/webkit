@@ -112,6 +112,8 @@ public:
 
     void connect();
     virtual void terminate(IPC::OptionalMessageName invalidMessageName = std::nullopt);
+    // FIXME: Remove terminateWithoutInvalidMessageName() when Swift imports terminate()'s std::nullopt default argument.
+    void terminateWithoutInvalidMessageName() { terminate(); }
 
     ProcessThrottler& throttler() LIFETIME_BOUND_EXCEPT_IN_SWIFT { return m_throttler; }
     const ProcessThrottler& throttler() const LIFETIME_BOUND_EXCEPT_IN_SWIFT { return m_throttler; }
