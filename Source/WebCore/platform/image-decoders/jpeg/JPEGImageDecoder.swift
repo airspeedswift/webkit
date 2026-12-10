@@ -51,7 +51,8 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 ///
 /// Reached only from ImageDecoderCore, with its lock held.
 final class JPEGImageDecoderState {
-    private enum Phase {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum Phase {
         case header // Reading JFIF headers
         case startDecompress
         case decompressProgressive // Output progressive pixels

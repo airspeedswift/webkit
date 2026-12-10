@@ -187,7 +187,8 @@ struct BMPImageReader {
         case decoding
     }
 
-    private enum ProcessingResult {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum ProcessingResult {
         case success
         case failure
         case insufficientData

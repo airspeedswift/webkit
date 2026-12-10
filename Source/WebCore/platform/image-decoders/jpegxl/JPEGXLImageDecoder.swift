@@ -32,7 +32,8 @@ internal import WebCore_Private.ImageDecoderSwiftTypes
 // This class decodes the JPEG XL image format.
 // Its frame cache is ImageDecoderCore's, which calls it with its lock held.
 final class JPEGXLImageDecoderState {
-    private enum Query {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    enum Query {
         // This query is used for decodeSize().
         case size
         // We define a query for frame count because JPEG XL doesn't have frame count information in its code stream
