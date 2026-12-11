@@ -7141,7 +7141,7 @@ Ref<WebPageProxy> WebPageProxy::navigationOriginatingPage(const FrameInfoData& f
     return page.releaseNonNull();
 }
 
-URL WebPageProxy::topLevelCreationURL(const URL& url, bool isMainFrame) const
+URL WebPageProxy::topLevelCreationURL(URL url, bool isMainFrame) const
 {
     RefPtr mainFrame = m_mainFrame;
     return isMainFrame || !mainFrame ? url : mainFrame->url();
@@ -7149,7 +7149,7 @@ URL WebPageProxy::topLevelCreationURL(const URL& url, bool isMainFrame) const
 
 // https://html.spec.whatwg.org/multipage/webappapis.html#secure-context
 // An about:blank document is only as trustworthy as the origin it inherits from its creator, such as a popup's opener.
-bool WebPageProxy::topLevelIsSecureContext(const URL& url, bool isMainFrame) const
+bool WebPageProxy::topLevelIsSecureContext(URL url, bool isMainFrame) const
 {
     auto isTrustworthy = [](const URL& url) {
         return !url.protocolIsData() && isURLPotentiallyTrustworthy(url);
