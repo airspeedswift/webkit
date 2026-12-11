@@ -68,7 +68,7 @@
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/WTFString.h>
 
-#if __has_include(<WebCore/StylePropertyMap.h>)
+#if __has_include(<WebCore/CSSHSL.h>)
 #include <WebCore/CSSHSL.h>
 #include <WebCore/CSSHWB.h>
 #include <WebCore/CSSLCH.h>
