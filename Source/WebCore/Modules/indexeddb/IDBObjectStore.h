@@ -27,6 +27,7 @@
 
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/IDBCursorDirection.h>
+#include <WebCore/IDBGetAllOptions.h>
 #include <WebCore/IDBIndexIdentifier.h>
 #include <WebCore/IDBKeyPath.h>
 #include <WebCore/IDBObjectStoreInfo.h>
@@ -55,7 +56,6 @@ class SerializedScriptValue;
 class WeakPtrImplWithEventTargetData;
 class WebCoreOpaqueRoot;
 
-struct IDBGetAllOptions;
 struct IDBKeyRangeData;
 struct ParsedGetAllQueryOrOptions;
 
