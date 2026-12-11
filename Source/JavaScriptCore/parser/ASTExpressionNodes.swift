@@ -106,17 +106,144 @@ struct SourceRange: Hashable {
     var endOffset: UInt32
 }
 
+// MARK: ExprID
+
+/// An expression: its kind and whether it needs a debug hook, in the handle, and the index of its node.
+///
+/// The bits are `code:7 (31...25) | needsDebugHook:1 (24) | index:24 (23...0)`. A code below `primaryCodes` is the
+/// node's `ExprKind`, so a reader of the handle knows the kind and the debug hook without a load. Every copy of a
+/// node's handle carries the same bits, since the debug hook is set before any parent stores the handle
+/// (`ASTBuilder.breakpointLocation`), so equality and hashing over `raw` are the node's.
+struct ExprID: Hashable, Sendable {
+    let raw: UInt32
+
+    static let indexBits: UInt32 = 24
+    static let indexMask: UInt32 = 0xFF_FFFF
+    static let debugHookBit: UInt32 = 1 << 24
+    /// The codes that name a kind: `ExprKind.allCases.count`.
+    static let primaryCodes: UInt32 = 73
+
+    var code: UInt32 { raw >> 25 }
+    var isPrimary: Bool { raw < Self.primaryCodes << 25 }
+    var index: UInt32 { raw & Self.indexMask }
+    var needsDebugHook: Bool { raw & Self.debugHookBit != 0 }
+
+    func settingNeedsDebugHook() -> ExprID { ExprID(raw: raw | Self.debugHookBit) }
+
+    /// The kind of a primary handle, which every handle the arena makes is.
+    var primaryKind: ExprKind {
+        assert(isPrimary)
+        // A code below `primaryCodes` names a kind, so the optimizer folds the check once `isPrimary` is known.
+        guard let kind = ExprKind(rawValue: UInt8(truncatingIfNeeded: code)) else {
+            preconditionFailure("a primary handle's code names a kind")
+        }
+        return kind
+    }
+
+    /// `index` is below `indexMask`, which `ASTArena.make` checks.
+    init(kind: ExprKind, index: UInt32) {
+        assert(index < Self.indexMask)
+        raw = UInt32(kind.rawValue) << 25 | index
+    }
+
+    private init(raw: UInt32) { self.raw = raw }
+}
+
+/// An expression's kind: the cases of `ExpressionNode.Kind`, in its order, without their payloads.
+enum ExprKind: UInt8, CaseIterable {
+    case null
+    case boolean
+    case number
+    case string
+    case bigInt
+    case templateString
+    case templateLiteral
+    case taggedTemplate
+    case regExp
+    case this
+    case `super`
+    case `import`
+    case newTarget
+    case importMeta
+    case resolve
+    case privateIdentifier
+    case array
+    case propertyList
+    case objectLiteral
+    case bracketAccessor
+    case dotAccessor
+    case spread
+    case objectSpread
+    case argumentList
+    case new
+    case evalFunctionCall
+    case functionCallValue
+    case staticBlockFunctionCall
+    case functionCallResolve
+    case functionCallBracket
+    case functionCallDot
+    case callFunctionCallDot
+    case applyFunctionCallDot
+    case hasOwnPropertyFunctionCallDot
+    case reflectConstructFunctionCallDot
+    case bytecodeIntrinsic
+    case deleteResolve
+    case deleteBracket
+    case deleteDot
+    case deleteValue
+    case void
+    case typeOfResolve
+    case typeOfValue
+    case prefix
+    case postfix
+    case unaryOp
+    case binaryOp
+    case instanceOf
+    case `in`
+    case logicalOp
+    case coalesce
+    case optionalChain
+    case conditional
+    case readModifyResolve
+    case shortCircuitReadModifyResolve
+    case assignResolve
+    case readModifyBracket
+    case shortCircuitReadModifyBracket
+    case assignBracket
+    case assignDot
+    case readModifyDot
+    case shortCircuitReadModifyDot
+    case assignError
+    case comma
+    case emptyVar
+    case emptyLet
+    case funcExpr
+    case arrowFuncExpr
+    case methodDefinition
+    case yield
+    case await
+    case classExpr
+    case destructuringAssignment
+}
+
+/// What an expression's node records beside its kind: whether it is an optional chain's base, whether it is
+/// parenthesized, and whether it was given a debug hook, which its handle holds (`ExprID.needsDebugHook`) and which
+/// the node records only for a Debug check that the two agree.
+struct ExprFlags: OptionSet {
+    let rawValue: UInt8
+
+    static let optionalChainBase = ExprFlags(rawValue: 1 << 0)
+    static let parenthesized = ExprFlags(rawValue: 1 << 1)
+    static let debugHook = ExprFlags(rawValue: 1 << 2)
+}
+
 // MARK: ExpressionNode
 
 struct ExpressionNode: ASTNode {
     var position: JSC.JSTextPosition
     var endOffset: Int32 = -1
-    var needsDebugHook = false
     let resultDescriptor: JSC.ResultType
-    private(set) var isOptionalChainBase = false
-    // Parentheses are otherwise transparent here, but `(x) = f` must not name f "x" the way
-    // `x = f` does: the spec's IsIdentifierRef is false for a parenthesized operand.
-    private(set) var isParenthesized = false
+    private(set) var flags: ExprFlags = []
     var kind: Kind
 
     init(_ location: JSC.JSTokenLocation, resultType: JSC.ResultType = .unknownType(), _ kind: Kind) {
@@ -125,8 +252,15 @@ struct ExpressionNode: ASTNode {
         self.kind = kind
     }
 
-    mutating func setIsOptionalChainBase() { isOptionalChainBase = true }
-    mutating func setIsParenthesized() { isParenthesized = true }
+    var isOptionalChainBase: Bool { flags.contains(.optionalChainBase) }
+    // Parentheses are otherwise transparent here, but `(x) = f` must not name f "x" the way
+    // `x = f` does: the spec's IsIdentifierRef is false for a parenthesized operand.
+    var isParenthesized: Bool { flags.contains(.parenthesized) }
+
+    mutating func setIsOptionalChainBase() { flags.insert(.optionalChainBase) }
+    mutating func setIsParenthesized() { flags.insert(.parenthesized) }
+    /// Records the debug hook the node's handle was given, for the generator's Debug check.
+    mutating func recordDebugHook() { flags.insert(.debugHook) }
 
     enum Kind {
         case null
@@ -205,6 +339,85 @@ struct ExpressionNode: ASTNode {
         case await(AwaitExprNode)
         case classExpr(ClassExprID)
         case destructuringAssignment(DestructuringAssignmentNode)
+
+        /// The case, which the node's handle holds.
+        var exprKind: ExprKind {
+            switch self {
+            case .null: .null
+            case .boolean: .boolean
+            case .number: .number
+            case .string: .string
+            case .bigInt: .bigInt
+            case .templateString: .templateString
+            case .templateLiteral: .templateLiteral
+            case .taggedTemplate: .taggedTemplate
+            case .regExp: .regExp
+            case .this: .this
+            case .super: .super
+            case .import: .import
+            case .newTarget: .newTarget
+            case .importMeta: .importMeta
+            case .resolve: .resolve
+            case .privateIdentifier: .privateIdentifier
+            case .array: .array
+            case .propertyList: .propertyList
+            case .objectLiteral: .objectLiteral
+            case .bracketAccessor: .bracketAccessor
+            case .dotAccessor: .dotAccessor
+            case .spread: .spread
+            case .objectSpread: .objectSpread
+            case .argumentList: .argumentList
+            case .new: .new
+            case .evalFunctionCall: .evalFunctionCall
+            case .functionCallValue: .functionCallValue
+            case .staticBlockFunctionCall: .staticBlockFunctionCall
+            case .functionCallResolve: .functionCallResolve
+            case .functionCallBracket: .functionCallBracket
+            case .functionCallDot: .functionCallDot
+            case .callFunctionCallDot: .callFunctionCallDot
+            case .applyFunctionCallDot: .applyFunctionCallDot
+            case .hasOwnPropertyFunctionCallDot: .hasOwnPropertyFunctionCallDot
+            case .reflectConstructFunctionCallDot: .reflectConstructFunctionCallDot
+            case .bytecodeIntrinsic: .bytecodeIntrinsic
+            case .deleteResolve: .deleteResolve
+            case .deleteBracket: .deleteBracket
+            case .deleteDot: .deleteDot
+            case .deleteValue: .deleteValue
+            case .void: .void
+            case .typeOfResolve: .typeOfResolve
+            case .typeOfValue: .typeOfValue
+            case .prefix: .prefix
+            case .postfix: .postfix
+            case .unaryOp: .unaryOp
+            case .binaryOp: .binaryOp
+            case .instanceOf: .instanceOf
+            case .in: .in
+            case .logicalOp: .logicalOp
+            case .coalesce: .coalesce
+            case .optionalChain: .optionalChain
+            case .conditional: .conditional
+            case .readModifyResolve: .readModifyResolve
+            case .shortCircuitReadModifyResolve: .shortCircuitReadModifyResolve
+            case .assignResolve: .assignResolve
+            case .readModifyBracket: .readModifyBracket
+            case .shortCircuitReadModifyBracket: .shortCircuitReadModifyBracket
+            case .assignBracket: .assignBracket
+            case .assignDot: .assignDot
+            case .readModifyDot: .readModifyDot
+            case .shortCircuitReadModifyDot: .shortCircuitReadModifyDot
+            case .assignError: .assignError
+            case .comma: .comma
+            case .emptyVar: .emptyVar
+            case .emptyLet: .emptyLet
+            case .funcExpr: .funcExpr
+            case .arrowFuncExpr: .arrowFuncExpr
+            case .methodDefinition: .methodDefinition
+            case .yield: .yield
+            case .await: .await
+            case .classExpr: .classExpr
+            case .destructuringAssignment: .destructuringAssignment
+            }
+        }
     }
 }
 

@@ -106,7 +106,7 @@ extension Parser {
             return failForStackOverflow()
         }
         let headLocation = tokenLocation
-        let node = parseAssignmentExpression(&context, &facade)
+        var node = parseAssignmentExpression(&context, &facade)
         if node.isNull {
             return fail("Cannot parse expression")
         }
@@ -114,7 +114,7 @@ extension Parser {
         if !match(.comma) {
             return node
         }
-        recordPauseLocation(context.breakpointLocation(&facade, node), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &node), &facade)
         next([], &facade)
         parserState.nonTrivialExpressionCount &+= 1
         parserState.nonLHSCount &+= 1
@@ -123,7 +123,7 @@ extension Parser {
         if right.isNull {
             return fail("Cannot parse expression in a comma expression")
         }
-        recordPauseLocation(context.breakpointLocation(&facade, right), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &right), &facade)
         context.setEndOffset(&facade, right, Int32(bitPattern: lastTokenLocation.endOffset))
         let head = context.createCommaExpr(&facade, headLocation, node)
         var tail = context.appendToCommaExpr(&facade, tailLocation, head, right)
@@ -135,7 +135,7 @@ extension Parser {
                 return fail("Cannot parse expression in a comma expression")
             }
             context.setEndOffset(&facade, right, Int32(bitPattern: lastTokenLocation.endOffset))
-            recordPauseLocation(context.breakpointLocation(&facade, right), &facade)
+            recordPauseLocation(context.breakpointLocation(&facade, &right), &facade)
             tail = context.appendToCommaExpr(&facade, tailLocation, tail, right)
         }
         context.setEndOffset(&facade, head, Int32(bitPattern: lastTokenLocation.endOffset))

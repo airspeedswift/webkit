@@ -1269,11 +1269,16 @@ extension ASTBuilder {
         shouldSkipPauseLocation(statement.statementOrNil)
     }
     /// `Node::setNeedsDebugHook` and `position` on a statement or an expression (`ASTBuilder::breakpointLocation`).
+    ///
+    /// An expression's debug hook is a bit of its handle, so the caller's handle is replaced by one with the bit set,
+    /// before any parent stores it; the node records it too, for the generator's Debug check that the two agree.
     @inline(always)
-    mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> JSC.JSTextPosition {
+    mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: inout Node) -> JSC.JSTextPosition {
         if case .expression(let expression) = node {
-            arena.modify(expression) { $0.setNeedsDebugHook() }
-            return arena[expression].position
+            let hooked = expression.settingNeedsDebugHook()
+            node = .expression(hooked)
+            arena.modify(hooked) { $0.recordDebugHook() }
+            return arena[hooked].position
         }
         return breakpointLocation(node.statement)
     }

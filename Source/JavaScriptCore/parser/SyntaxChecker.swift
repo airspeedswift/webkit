@@ -1222,7 +1222,7 @@ struct SyntaxChecker: TreeBuilder {
     @inline(always)
     mutating func setStartOffsetWithNode(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32) {}
     @inline(always)
-    mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> JSC.JSTextPosition { JSC.JSTextPosition() }
+    mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: inout Node) -> JSC.JSTextPosition { JSC.JSTextPosition() }
     @inline(always)
     mutating func propagateArgumentsUse(_ facade: inout JSC.JSParseFacade) {}
     mutating func isCallOrApplyDotAccessor(_ facade: inout JSC.JSParseFacade, _ expression: Node) -> Bool { false }

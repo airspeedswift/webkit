@@ -118,7 +118,7 @@ extension Parser {
             case .exportKeyword:
                 statement = parseExportDeclaration(&context, &facade)
                 if !statement.isNull {
-                    recordPauseLocation(context.breakpointLocation(&facade, statement), &facade)
+                    recordPauseLocation(context.breakpointLocation(&facade, &statement), &facade)
                 }
 
             case .importKeyword:
@@ -129,7 +129,7 @@ extension Parser {
                 if isImportDeclaration {
                     statement = parseImportDeclaration(&context, &facade)
                     if !statement.isNull {
-                        recordPauseLocation(context.breakpointLocation(&facade, statement), &facade)
+                        recordPauseLocation(context.breakpointLocation(&facade, &statement), &facade)
                     }
                     break
                 }
@@ -630,7 +630,7 @@ extension Parser {
                 context.setEndOffset(&facade, result, Int32(bitPattern: lastTokenLocation.endOffset))
             }
             if shouldSetPauseLocation {
-                recordPauseLocation(context.breakpointLocation(&facade, result), &facade)
+                recordPauseLocation(context.breakpointLocation(&facade, &result), &facade)
             }
         }
 
@@ -682,9 +682,9 @@ extension Parser {
         let end = tokenEndPosition
 
         let sourceElements = context.createSourceElements(&facade)
-        let body = context.createReturnStatement(&facade, location, expr, start, end)
+        var body = context.createReturnStatement(&facade, location, expr, start, end)
         context.setEndOffset(&facade, body, Int32(bitPattern: lastTokenLocation.endOffset))
-        recordPauseLocation(context.breakpointLocation(&facade, body), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &body), &facade)
         context.appendStatement(&facade, sourceElements, body)
 
         return sourceElements
@@ -830,11 +830,11 @@ extension Parser {
             return .null
         }
         let start = tokenStart
-        let expr = parseExpression(&context, &facade)
+        var expr = parseExpression(&context, &facade)
         if expr.isNull {
             return fail("Cannot parse 'with' subject expression")
         }
-        recordPauseLocation(context.breakpointLocation(&facade, expr), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &expr), &facade)
         let end = lastTokenEndPosition
         if !handleProductionOrFail(.closeParen, ")", "start", "a subject of a 'with' statement", &facade) {
             return .null
@@ -870,11 +870,11 @@ extension Parser {
         if !handleProductionOrFail(.openParen, "(", "start", "a subject of a 'switch'", &facade) {
             return .null
         }
-        let expr = parseExpression(&context, &facade)
+        var expr = parseExpression(&context, &facade)
         if expr.isNull {
             return fail("Cannot parse switch subject expression")
         }
-        recordPauseLocation(context.breakpointLocation(&facade, expr), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &expr), &facade)
 
         if !handleProductionOrFail(.closeParen, ")", "end", "a subject of a 'switch'", &facade) {
             return .null
@@ -1337,7 +1337,7 @@ extension Parser {
                 context.setEndOffset(&facade, result, Int32(bitPattern: lastTokenLocation.endOffset))
             }
             if shouldSetPauseLocation {
-                recordPauseLocation(context.breakpointLocation(&facade, result), &facade)
+                recordPauseLocation(context.breakpointLocation(&facade, &result), &facade)
             }
         }
 
@@ -1495,11 +1495,11 @@ extension Parser {
             return .null
         }
 
-        let condition = parseExpression(&context, &facade)
+        var condition = parseExpression(&context, &facade)
         if condition.isNull {
             return fail("Expected an expression as the condition for an if statement")
         }
-        recordPauseLocation(context.breakpointLocation(&facade, condition), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &condition), &facade)
         if !handleProductionOrFail(.closeParen, ")", "end", "an 'if' condition", &facade) {
             return .null
         }
@@ -1533,11 +1533,11 @@ extension Parser {
                 return .null
             }
 
-            let innerCondition = parseExpression(&context, &facade)
+            var innerCondition = parseExpression(&context, &facade)
             if innerCondition.isNull {
                 return fail("Expected an expression as the condition for an if statement")
             }
-            recordPauseLocation(context.breakpointLocation(&facade, innerCondition), &facade)
+            recordPauseLocation(context.breakpointLocation(&facade, &innerCondition), &facade)
             if !handleProductionOrFail(.closeParen, ")", "end", "an 'if' condition", &facade) {
                 return .null
             }

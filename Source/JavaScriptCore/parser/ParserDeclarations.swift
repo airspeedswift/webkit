@@ -328,11 +328,11 @@ extension Parser {
                     headLocation = location
                 } else {
                     if tail.isNull {
-                        recordPauseLocation(context.breakpointLocation(&facade, head), &facade)
+                        recordPauseLocation(context.breakpointLocation(&facade, &head), &facade)
                         tail = context.createCommaExpr(&facade, headLocation, head)
                         head = tail
                     }
-                    recordPauseLocation(context.breakpointLocation(&facade, node), &facade)
+                    recordPauseLocation(context.breakpointLocation(&facade, &node), &facade)
                     tail = context.appendToCommaExpr(&facade, location, tail, node)
                 }
             }

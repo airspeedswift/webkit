@@ -1220,7 +1220,7 @@ extension BytecodeGenerator {
         fallThroughMode: JSC.FallThroughMode,
         in context: inout GeneratorContext
     ) {
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
 
@@ -1406,7 +1406,7 @@ extension BytecodeGenerator {
     ) {
         let (branchCondition, branchExpression) = tryFoldToBranch(binary, in: &context)
 
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             if branchCondition != .indeterminate {
                 emitDebugHook(node, in: &context)
             }
@@ -1970,7 +1970,7 @@ extension BytecodeGenerator {
         fallThroughMode: JSC.FallThroughMode,
         in context: inout GeneratorContext
     ) {
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
 
@@ -2045,7 +2045,7 @@ extension BytecodeGenerator {
         fallThroughMode: JSC.FallThroughMode,
         in context: inout GeneratorContext
     ) {
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
 
@@ -2135,7 +2135,7 @@ extension BytecodeGenerator {
         fallThroughMode: JSC.FallThroughMode,
         in context: inout GeneratorContext
     ) {
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
 
@@ -2206,7 +2206,7 @@ extension BytecodeGenerator {
         fallThroughMode: JSC.FallThroughMode,
         in context: inout GeneratorContext
     ) {
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
 

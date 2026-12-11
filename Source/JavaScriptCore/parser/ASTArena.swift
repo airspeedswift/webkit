@@ -40,9 +40,6 @@ struct ASTNodeIndex<Node>: ASTNodeID {
     static func atIndex(_ index: UInt32) -> Self { Self(index: index) }
 }
 
-/// An `ExpressionNode`.
-typealias ExprID = ASTNodeIndex<ExpressionNode>
-
 /// A `StatementNode`.
 typealias StmtID = ASTNodeIndex<StatementNode>
 
@@ -84,7 +81,6 @@ struct VariableEnvironmentHandle: Hashable, Sendable {
 protocol ASTNode {
     var position: JSC.JSTextPosition { get set }
     var endOffset: Int32 { get set }
-    var needsDebugHook: Bool { get set }
 }
 
 extension ASTNode {
@@ -92,8 +88,6 @@ extension ASTNode {
         get { position.offset }
         set { position.offset = newValue }
     }
-
-    mutating func setNeedsDebugHook() { needsDebugHook = true }
 }
 
 extension JSC.JSTextPosition {
@@ -111,6 +105,8 @@ struct NodeHeader: ASTNode {
     init(location: JSC.JSTokenLocation) {
         position = JSC.JSTextPosition(location)
     }
+
+    mutating func setNeedsDebugHook() { needsDebugHook = true }
 }
 
 /// Where a node that can throw reports the exception: the divot and the range around it.
@@ -337,7 +333,8 @@ protocol ASTNodeReservationRule {
 /// The parse makes it, the bytecode generator reads it, and it is freed when the parsed root
 /// is released.
 struct ASTArena: ~Copyable {
-    private(set) var expressions = ASTNodeBuffer<ExprID, ExpressionNode, ASTNodeReservation.Expressions>()
+    private(set) var expressions =
+        ASTNodeBuffer<ASTNodeIndex<ExpressionNode>, ExpressionNode, ASTNodeReservation.Expressions>()
     private(set) var statements = ASTNodeBuffer<StmtID, StatementNode, ASTNodeReservation.Statements>()
     private(set) var patterns = ASTNodeBuffer<PatternID, DestructuringPatternNode, ASTNodeReservation.Patterns>()
     private(set) var sourceElements =
@@ -418,18 +415,25 @@ struct ASTArena: ~Copyable {
 
     // MARK: Expressions
 
+    /// The handle holds the node's kind beside its index in the one expression buffer, so every kind shares the 2^24 - 1
+    /// indices a handle holds until each kind has a buffer of its own.
     @inline(always)
-    mutating func make(_ node: ExpressionNode) -> ExprID { expressions.append(node, sourceLength: sourceLength) }
+    mutating func make(_ node: ExpressionNode) -> ExprID {
+        let kind = node.kind.exprKind
+        let slot = expressions.append(node, sourceLength: sourceLength)
+        precondition(slot.index < ExprID.indexMask, "a parse makes fewer than 2^24 - 1 expressions")
+        return ExprID(kind: kind, index: slot.index)
+    }
     subscript(id: ExprID) -> ExpressionNode {
         @inline(always)
-        get { expressions[id] }
+        get { expressions[ASTNodeIndex(index: id.index)] }
     }
     @inline(always)
     mutating func modify<Result, Failure: Error>(
         _ id: ExprID,
         _ body: (inout ExpressionNode) throws(Failure) -> Result
     ) throws(Failure) -> Result {
-        try expressions.modify(id, body)
+        try expressions.modify(ASTNodeIndex(index: id.index), body)
     }
 
     // MARK: Statements

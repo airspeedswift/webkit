@@ -27,7 +27,7 @@ internal import JSCSwiftBoundary
 
 extension BytecodeGenerator {
     mutating func emitBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
-        switch arena.value[node].kind {
+        switch node.primaryKind {
         case .null, .boolean, .string, .bigInt:
             return emitConstantBytecode(node, dst, in: &context)
         case .number:
@@ -632,7 +632,7 @@ extension BytecodeGenerator {
             value = context.pureToBoolean(constant)
         }
 
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             if value != .Indeterminate {
                 emitDebugHook(node, in: &context)
             }
@@ -3951,7 +3951,7 @@ extension BytecodeGenerator {
         guard case .optionalChain(let optionalChain) = arena.value[node].kind else {
             preconditionFailure("not an optional chain")
         }
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
 

@@ -875,7 +875,8 @@ protocol TreeBuilder: ~Copyable {
     mutating func endOffset(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Int32
     mutating func setStartOffset(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32)
     mutating func setStartOffsetWithNode(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32)
-    mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> JSC.JSTextPosition
+    /// Takes the node `inout`: a builder may record the debug hook in the handle itself.
+    mutating func breakpointLocation(_ facade: inout JSC.JSParseFacade, _ node: inout Node) -> JSC.JSTextPosition
     mutating func propagateArgumentsUse(_ facade: inout JSC.JSParseFacade)
     mutating func hasArgumentsFeature(_ facade: inout JSC.JSParseFacade) -> Bool
 

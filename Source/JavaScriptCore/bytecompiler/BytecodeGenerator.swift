@@ -214,6 +214,11 @@ extension ASTNodeIndex: GeneratorMapKey {
     var hashBits: UInt64 { UInt64(index) }
 }
 
+// An expression handle's kind and index together are unique within the parse, and every copy carries the same bits.
+extension ExprID: GeneratorMapKey {
+    var hashBits: UInt64 { UInt64(raw) }
+}
+
 struct CodeGenerationMode: OptionSet {
     let rawValue: UInt8
 
@@ -1657,7 +1662,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         guard context.isSafeToRecurse() else {
             return emitThrowExpressionTooDeepException(in: &context)
         }
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
         return emitBytecode(node, nil, in: &context)
@@ -1705,7 +1710,9 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         guard context.isSafeToRecurse() else {
             return emitThrowExpressionTooDeepException(in: &context)
         }
-        if arena.value[node].needsDebugHook {
+        // The handle's bit is the debug hook; the node's record of it catches a handle stored before the hook was set.
+        assert(node.needsDebugHook == arena.value[node].flags.contains(.debugHook))
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
         return emitBytecode(node, dst, in: &context)
@@ -1728,7 +1735,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         guard context.isSafeToRecurse() else {
             return emitThrowExpressionTooDeepException(in: &context)
         }
-        if arena.value[node].needsDebugHook {
+        if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }
         return emitClassElementsBytecode(
