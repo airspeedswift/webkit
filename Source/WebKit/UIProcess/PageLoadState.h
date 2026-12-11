@@ -29,6 +29,7 @@
 #include <WebCore/NavigationIdentifier.h>
 #include <WebCore/SecurityOriginData.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/URL.h>
 #include <wtf/WeakHashSet.h>
 #include <wtf/text/WTFString.h>
@@ -88,7 +89,7 @@ public:
     virtual void didSwapWebProcesses() = 0;
 };
 
-class PageLoadState {
+class SWIFT_SHARED_REFERENCE(.ref, .deref) PageLoadState {
 public:
     explicit PageLoadState(WebPageProxy&);
     ~PageLoadState();
@@ -131,8 +132,8 @@ public:
         URL url;
     };
 
-    NODELETE void ref() const;
-    void deref() const;
+    NODELETE SWIFT_UNSAFE void ref() const;
+    SWIFT_UNSAFE void deref() const;
 
     void addObserver(Observer&);
     void removeObserver(Observer&);
