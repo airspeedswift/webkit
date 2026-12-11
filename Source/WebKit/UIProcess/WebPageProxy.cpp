@@ -7043,27 +7043,6 @@ Ref<WebPageProxy> WebPageProxy::navigationOriginatingPage(const FrameInfoData& f
     return page.releaseNonNull();
 }
 
-URL WebPageProxy::topLevelCreationURL(URL url, bool isMainFrame) const
-{
-    RefPtr mainFrame = m_mainFrame;
-    return isMainFrame || !mainFrame ? url : mainFrame->url();
-}
-
-// https://html.spec.whatwg.org/multipage/webappapis.html#secure-context
-// An about:blank document is only as trustworthy as the origin it inherits from its creator, such as a popup's opener.
-bool WebPageProxy::topLevelIsSecureContext(URL url, bool isMainFrame) const
-{
-    auto isTrustworthy = [](const URL& url) {
-        return !url.protocolIsData() && isURLPotentiallyTrustworthy(url);
-    };
-    RefPtr mainFrame = m_mainFrame;
-    if (isMainFrame || !mainFrame)
-        return isTrustworthy(url);
-    if (SecurityPolicy::shouldInheritSecurityOriginFromOwner(mainFrame->url()))
-        return mainFrame->securityOrigin()->isPotentiallyTrustworthy();
-    return isTrustworthy(mainFrame->url());
-}
-
 // https://html.spec.whatwg.org/multipage/webappapis.html#obtain-similar-origin-window-agent
 // The keying is recorded when the document is created, so a load that never commits doesn't affect later ones.
 void WebPageProxy::recordAgentClusterKeying(const API::Navigation& navigation)

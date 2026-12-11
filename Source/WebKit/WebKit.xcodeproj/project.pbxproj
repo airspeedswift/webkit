@@ -277,6 +277,7 @@
 		0715310D2F3036F400B56C0E /* Logger+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0715310C2F3036F400B56C0E /* Logger+Extras.swift */; };
 		0715310F2F3037C100B56C0E /* WebPageProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0715310E2F3037C100B56C0E /* WebPageProxy.swift */; };
 		ED8DF66CD4304445974A33B6 /* WebPageProxy+Messages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB32FE413805448DB4E64488 /* WebPageProxy+Messages.swift */; };
+		BB183612D17A4AEDBD06CF36 /* WebPageProxy+Policy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F9C61468F2E4899BC6A2666 /* WebPageProxy+Policy.swift */; };
 		096A93A9E04A4ECA849F8DE0 /* WebPageProxy+Private.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E058554C9341B2AFDA3285 /* WebPageProxy+Private.swift */; };
 		8F3B6C2A1D9E4F7086B5A4C3 /* WebPageProxy+Senders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1D3A7C9B2F4E60A8C1D3F2 /* WebPageProxy+Senders.swift */; };
 		73817FD5E9E8490AAE7E8448 /* WebPageProxyMessageReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359E8AB6E9674A2E83A6B5DF /* WebPageProxyMessageReceiver.swift */; };
@@ -4028,6 +4029,7 @@
 		0715310C2F3036F400B56C0E /* Logger+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Logger+Extras.swift"; sourceTree = "<group>"; };
 		0715310E2F3037C100B56C0E /* WebPageProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPageProxy.swift; sourceTree = "<group>"; };
 		AB32FE413805448DB4E64488 /* WebPageProxy+Messages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebPageProxy+Messages.swift"; sourceTree = "<group>"; };
+		5F9C61468F2E4899BC6A2666 /* WebPageProxy+Policy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebPageProxy+Policy.swift"; sourceTree = "<group>"; };
 		56E058554C9341B2AFDA3285 /* WebPageProxy+Private.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebPageProxy+Private.swift"; sourceTree = "<group>"; };
 		5E1D3A7C9B2F4E60A8C1D3F2 /* WebPageProxy+Senders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebPageProxy+Senders.swift"; sourceTree = "<group>"; };
 		359E8AB6E9674A2E83A6B5DF /* WebPageProxyMessageReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebPageProxyMessageReceiver.swift; sourceTree = "<group>"; };
@@ -17609,6 +17611,7 @@
 				2D9EA30E1A96CBFF002D2807 /* WebPageInjectedBundleClient.h */,
 				9B7F8A502C785725000057F3 /* WebPageLoadTiming.h */,
 				AB32FE413805448DB4E64488 /* WebPageProxy+Messages.swift */,
+				5F9C61468F2E4899BC6A2666 /* WebPageProxy+Policy.swift */,
 				56E058554C9341B2AFDA3285 /* WebPageProxy+Private.swift */,
 				5E1D3A7C9B2F4E60A8C1D3F2 /* WebPageProxy+Senders.swift */,
 				BC111B0B112F5E4F00337BAB /* WebPageProxy.cpp */,
@@ -24274,6 +24277,7 @@
 				8D0B99F68F6216F59AF4AECC /* WebPageInspectorController.swift in Sources */,
 				0715310F2F3037C100B56C0E /* WebPageProxy.swift in Sources */,
 				ED8DF66CD4304445974A33B6 /* WebPageProxy+Messages.swift in Sources */,
+				BB183612D17A4AEDBD06CF36 /* WebPageProxy+Policy.swift in Sources */,
 				096A93A9E04A4ECA849F8DE0 /* WebPageProxy+Private.swift in Sources */,
 				8F3B6C2A1D9E4F7086B5A4C3 /* WebPageProxy+Senders.swift in Sources */,
 				73817FD5E9E8490AAE7E8448 /* WebPageProxyMessageReceiver.swift in Sources */,
