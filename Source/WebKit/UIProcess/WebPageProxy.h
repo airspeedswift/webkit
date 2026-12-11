@@ -4786,6 +4786,7 @@ private:
 
 } DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refWebPageProxy, derefWebPageProxy);
 
+using RefWebPageProxy = Ref<WebPageProxy>;
 using WeakPtrWebPageProxy = WeakPtr<WebPageProxy>;
 
 } // namespace WebKit

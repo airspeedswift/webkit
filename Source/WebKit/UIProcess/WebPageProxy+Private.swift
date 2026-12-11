@@ -23,6 +23,17 @@
 
 import WebKit_Internal
 
+extension API.Navigation {
+    fileprivate borrowing func originatingFrameInfoCopy() -> WebKit.FrameInfoData? {
+        // FIXME: (rdar://145054011) Remove `unsafe` when possible.
+        #if compiler(>=6.2) && hasFeature(ImportUnsafeCxxMethodsAsAlwaysUnsafe)
+        unsafe originatingFrameInfo().pointee.value // Safety: copied out while the navigation is borrowed.
+        #else
+        unsafe __originatingFrameInfoUnsafe().pointee.value // Safety: copied out while the navigation is borrowed.
+        #endif
+    }
+}
+
 // FIXME: Write these members from WebPageProxy+Messages.swift when Swift can give a class's private members to more than one file.
 extension WebKit.WebPageProxy {
     func storeRenderTreeSize(_ treeSize: UInt64) {
@@ -35,5 +46,14 @@ extension WebKit.WebPageProxy {
 
     func markExecutedAppBoundBehaviorBeforeNavigation() {
         m_hasExecutedAppBoundBehaviorBeforeNavigation = true
+    }
+
+    @cxx
+    @implementation
+    func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {
+        guard let frameInfo = navigation?.originatingFrameInfoCopy() else {
+            return WebKit.RefWebPageProxy(self)
+        }
+        return navigationOriginatingPage(frameInfo)
     }
 }

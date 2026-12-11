@@ -7020,16 +7020,6 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
     });
 }
 
-Ref<WebPageProxy> WebPageProxy::downloadOriginatingPage(const API::Navigation* navigation)
-{
-    if (!navigation)
-        return *this;
-    auto& frameInfo = navigation->originatingFrameInfo();
-    if (!frameInfo)
-        return *this;
-    return navigationOriginatingPage(*frameInfo);
-}
-
 Ref<WebPageProxy> WebPageProxy::navigationOriginatingPage(const FrameInfoData& frameInfo)
 {
     RefPtr webFrame = WebFrameProxy::webFrame(frameInfo.frameID);
