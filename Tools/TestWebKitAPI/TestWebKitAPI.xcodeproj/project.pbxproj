@@ -1098,6 +1098,7 @@
 				WebCore/XRCompositionLayer.cpp,
 				WebCore/YouTubePluginReplacement.cpp,
 				WebKit/DeviceIdHashSaltStorage.cpp,
+				WebKit/IDBClientBench.cpp,
 				WebKit/ScrollingTreeDelegateBenchMomentum.cpp,
 				WebKit/WKPage/AboutBlankLoad.cpp,
 				WebKit/WKPage/CanHandleRequest.cpp,
