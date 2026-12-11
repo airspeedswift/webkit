@@ -41,9 +41,7 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        guard case .destructuringAssignment(let assignment) = arena.value[node].kind else {
-            preconditionFailure("not a destructuring assignment")
-        }
+        let assignment = arena.value.destructuringAssignment(node).payload
         let initializer = tempDestination(dst, in: &context)
         scratch.value.registers.retainUse(initializer)
         defer { scratch.value.registers.releaseUse(initializer) }

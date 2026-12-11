@@ -161,18 +161,14 @@ extension BytecodeGenerator {
 
     @discardableResult
     mutating func emitNewFunctionExpression(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
-        guard case .funcExpr(let function) = arena.value[node].kind else {
-            preconditionFailure("a function expression node")
-        }
+        let function = arena.value.functionExpression(node).payload
         emitNewFunctionExpressionCommon(dst, function.metadata, in: &context)
         return dst
     }
 
     @discardableResult
     mutating func emitNewArrowFunctionExpression(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
-        guard case .arrowFuncExpr(let function) = arena.value[node].kind else {
-            preconditionFailure("an arrow function node")
-        }
+        let function = arena.value.functionExpression(node).payload
         assert(
             [JSC.SourceParseMode.ArrowFunctionMode, .AsyncArrowFunctionMode]
                 .contains(
@@ -185,9 +181,7 @@ extension BytecodeGenerator {
 
     @discardableResult
     mutating func emitNewMethodDefinition(_ dst: RegisterID, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
-        guard case .methodDefinition(let function) = arena.value[node].kind else {
-            preconditionFailure("a method definition node")
-        }
+        let function = arena.value.functionExpression(node).payload
         assert(JSC.isMethodParseMode(context.functionMetadataTraits(function.metadata.index).parseMode))
         emitNewFunctionExpressionCommon(dst, function.metadata, in: &context)
         return dst
