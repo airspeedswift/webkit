@@ -62,4 +62,72 @@ extension WebKit.WebPageProxy {
         }
         return WebKit.RefWebPageProxy(page)
     }
+
+    @cxx
+    @implementation
+    func decideReceivedPolicy(
+        _ processReceivingPolicyDecision: WebKit.WebProcessProxy,
+        _ action: WebCore.PolicyAction,
+        _ navigation: API.Navigation?,
+        _ navigationAction: API.NavigationAction,
+        _ willContinueLoadInNewProcess: WebKit.WebPageProxy.WillContinueLoadInNewProcess,
+        _ completionHandler: WebKit.WebPageProxy.PolicyDecisionCompletionHandlerArgument
+    ) {
+        let pageLoadState = WebKit.WebPageProxy.Internals.fromPage(self).pageLoadStateForSwift()
+        var transaction = pageLoadState.transaction()
+        let continuesInNewProcess = willContinueLoadInNewProcess == .Yes
+
+        if action == .Ignore, !continuesInNewProcess, let navigation,
+            pageLoadState.isPendingAPIRequestForSwift(navigation.navigationID())
+        {
+            pageLoadState.clearPendingAPIRequestForSwift(&transaction)
+        }
+
+        if action == .Ignore || action == .Download, !continuesInNewProcess, let navigation {
+            restoreBackForwardListCurrentItemAfterCanceledTraversal(navigation)
+        }
+
+        let isSafeBrowsingCheckOngoing = navigation?.safeBrowsingCheckOngoing() ?? false
+
+        if action == .Download {
+            startDownloadForPolicyDecision(
+                processReceivingPolicyDecision,
+                navigation,
+                WebKit.WebPageProxy.RefNavigationAction(navigationAction),
+                isSafeBrowsingCheckOngoing,
+                consuming: completionHandler.take()
+            )
+            _ = consume transaction
+            return
+        }
+
+        // `.init()` is a disengaged optional, as the C++ left the site unless the action was Use with a navigation.
+        let unpartitionedStorageSite = (action == .Use ? navigation?.unpartitionedStorageSiteCopy() : nil) ?? .init()
+
+        var agentClusterAssignment = WebCore.AgentClusterAssignment()
+        if action == .Use {
+            let url = navigationAction.requestURL()
+            let isMainFrame = navigationAction.protectedTargetFrame().get()?.isMainFrame() ?? true
+            let request = WebKit.AgentClusterRequest.forNavigationAction(
+                url,
+                topLevelCreationURL(url, isMainFrame),
+                navigation?.hasSubstituteData() == true ? .Yes : .No
+            )
+            // Without a navigation, no commit records the keying, so it is recorded now.
+            let assigned = browsingContextGroupForCommittingNavigation(navigation).get()
+                .assignAgentCluster(request, navigation == nil ? .Now : .OnCommit)
+            agentClusterAssignment = assigned.first
+            navigation?.setAgentClusterAssignment(request.origin, assigned.first, consuming: assigned.second)
+        }
+
+        completePolicyDecision(
+            consuming: completionHandler.take(),
+            action,
+            navigation,
+            isSafeBrowsingCheckOngoing,
+            agentClusterAssignment,
+            unpartitionedStorageSite
+        )
+        _ = consume transaction
+    }
 }

@@ -46,6 +46,7 @@
 #include <wtf/ObjectIdentifier.h>
 #include <wtf/OptionSet.h>
 #include <wtf/ProcessID.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RunLoop.h>
 #include <wtf/SwiftBridging.h>
 #include <wtf/UniqueRef.h>
@@ -1960,6 +1961,10 @@ public:
 
     enum class WillContinueLoadInNewProcess : bool { No, Yes };
     void receivedPolicyDecision(WebProcessProxy& processReceivingPolicyDecision, WebCore::PolicyAction, API::Navigation*, std::optional<std::pair<Ref<API::WebsitePolicies>, Ref<WebProcessProxy>>>&&, Ref<API::NavigationAction>&&, WillContinueLoadInNewProcess, std::optional<SandboxExtensionHandle>, std::optional<PolicyDecisionConsoleMessage>&&, CompletionHandler<void(PolicyDecision&&)>&&);
+    // FIXME: (rdar://170854276) Swift cannot spell a C++ class template instantiation, so it names these through aliases.
+    using PolicyDecisionCompletionHandler = CompletionHandler<void(PolicyDecision&&)>;
+    using PolicyDecisionCompletionHandlerArgument = WTF::MoveOnlyArgument<PolicyDecisionCompletionHandler>;
+    using RefNavigationAction = Ref<API::NavigationAction>;
     void receivedNavigationResponsePolicyDecision(WebProcessProxy& processReceivingPolicyDecision, WebCore::PolicyAction, API::Navigation*, const WebCore::ResourceRequest&, Ref<API::NavigationResponse>&&, CompletionHandler<void(PolicyDecision&&)>&&);
     URL topLevelCreationURL(URL, bool isMainFrame) const;
     bool topLevelIsSecureContext(URL, bool isMainFrame) const;
@@ -3397,6 +3402,9 @@ private:
 
     bool canCreateFrame(WebCore::FrameIdentifier) const;
     Ref<WebPageProxy> downloadOriginatingPage(const API::Navigation*);
+    void decideReceivedPolicy(WebProcessProxy&, WebCore::PolicyAction, API::Navigation*, API::NavigationAction&, WillContinueLoadInNewProcess, PolicyDecisionCompletionHandlerArgument);
+    void startDownloadForPolicyDecision(WebProcessProxy&, API::Navigation*, Ref<API::NavigationAction>, bool isSafeBrowsingCheckOngoing, PolicyDecisionCompletionHandler&&);
+    void completePolicyDecision(PolicyDecisionCompletionHandler&&, WebCore::PolicyAction, API::Navigation*, bool isSafeBrowsingCheckOngoing, WebCore::AgentClusterAssignment, std::optional<WebCore::RegistrableDomain>);
 
     RefPtr<API::Navigation> goToBackForwardItem(WebBackForwardListFrameItem&, WebCore::FrameLoadType, IsSessionRestoreNavigation = IsSessionRestoreNavigation::No, CompletionHandler<void()>&& = [] { }, WebBackForwardListItem* committedItem = nullptr);
 

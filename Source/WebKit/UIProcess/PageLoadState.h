@@ -180,6 +180,8 @@ public:
     const PendingAPIRequest& pendingAPIRequest() const LIFETIME_BOUND { return m_committedState.pendingAPIRequest; }
     void setPendingAPIRequest(const Transaction::Token&, PendingAPIRequest&& pendingAPIRequest, const URL& resourceDirectoryPath = { });
     void clearPendingAPIRequest(const Transaction::Token&);
+    void clearPendingAPIRequestForSwift(Transaction& transaction) { clearPendingAPIRequest(transaction); }
+    bool isPendingAPIRequestForSwift(WebCore::NavigationIdentifier navigationID) const { return pendingAPIRequest().navigationID == navigationID; }
     void setNetworkRequestsInProgressForSwift(Transaction& transaction, bool networkRequestsInProgress) { setNetworkRequestsInProgress(transaction, networkRequestsInProgress); }
 
     void didStartProvisionalLoad(const Transaction::Token&, const URL&, const URL& unreachableURL);

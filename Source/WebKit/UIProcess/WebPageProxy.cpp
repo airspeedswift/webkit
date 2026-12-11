@@ -7031,71 +7031,53 @@ void WebPageProxy::receivedPolicyDecision(WebProcessProxy& processReceivingPolic
     if (!hasRunningProcess())
         return completionHandler(PolicyDecision { });
 
-    Ref pageLoadState = internals().pageLoadState;
-    auto transaction = pageLoadState->transaction();
-
-    if (action == PolicyAction::Ignore && willContinueLoadInNewProcess == WillContinueLoadInNewProcess::No && navigation && navigation->navigationID() == pageLoadState->pendingAPIRequest().navigationID)
-        pageLoadState->clearPendingAPIRequest(transaction);
-
-    if ((action == PolicyAction::Ignore || action == PolicyAction::Download) && willContinueLoadInNewProcess == WillContinueLoadInNewProcess::No && navigation)
-        restoreBackForwardListCurrentItemAfterCanceledTraversal(*navigation);
-
     std::optional<WebsitePoliciesData> websitePoliciesData;
     if (websitePoliciesAndProcess)
         websitePoliciesData = protect(websitePoliciesAndProcess->first)->dataForProcess(protect(websitePoliciesAndProcess->second));
-    auto isSafeBrowsingCheckOngoing = SafeBrowsingCheckOngoing::No;
-    if (navigation)
-        isSafeBrowsingCheckOngoing = navigation->safeBrowsingCheckOngoing() ? SafeBrowsingCheckOngoing::Yes : SafeBrowsingCheckOngoing::No;
 
-    if (action == PolicyAction::Download) {
-        // Create a download proxy.
-        RefPtr<DownloadProxy> download;
+    // decideReceivedPolicy() never reads these values, so they go to the decision with the handler.
+    decideReceivedPolicy(processReceivingPolicyDecision, action, navigation, navigationAction, willContinueLoadInNewProcess, [websitePoliciesData = WTF::move(websitePoliciesData), sandboxExtensionHandle = WTF::move(sandboxExtensionHandle), consoleMessage = WTF::move(consoleMessage), completionHandler = WTF::move(completionHandler)](PolicyDecision&& decision) mutable {
+        decision.websitePoliciesData = WTF::move(websitePoliciesData);
+        decision.sandboxExtensionHandle = WTF::move(sandboxExtensionHandle);
+        decision.consoleMessage = WTF::move(consoleMessage);
+        completionHandler(WTF::move(decision));
+    });
+}
 
-        if (navigation && (navigation->targetItem() || navigation->isRequestFromClientOrUserInput()))
-            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), navigationAction->request(), downloadOriginatingPage(navigation).ptr(), std::nullopt);
-        else
-            download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), navigationAction->request(), downloadOriginatingPage(navigation).ptr(), navigation ? navigation->originatingFrameInfo() : std::optional(navigationAction->data().originatingFrameInfoData));
+void WebPageProxy::startDownloadForPolicyDecision(WebProcessProxy& processReceivingPolicyDecision, API::Navigation* navigation, Ref<API::NavigationAction> navigationAction, bool isSafeBrowsingCheckOngoing, CompletionHandler<void(PolicyDecision&&)>&& completionHandler)
+{
+    RefPtr<DownloadProxy> download;
 
-        download->setDidStartCallback([weakThis = WeakPtr { *this }, navigationAction = WTF::move(navigationAction)] (auto* downloadProxy) {
-            RefPtr protectedThis = weakThis.get();
-            if (!protectedThis || !downloadProxy)
-                return;
-            protectedThis->m_navigationClient->navigationActionDidBecomeDownload(*protectedThis, navigationAction, *downloadProxy);
-        });
-        if (navigation) {
-            download->setWasUserInitiated(navigation->wasUserInitiated());
-            download->setRedirectChain(navigation->takeRedirectChain());
-        }
+    if (navigation && (navigation->targetItem() || navigation->isRequestFromClientOrUserInput()))
+        download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), navigationAction->request(), downloadOriginatingPage(navigation).ptr(), std::nullopt);
+    else
+        download = protect(m_configuration->processPool())->createDownloadProxy(protect(this->websiteDataStore()), navigationAction->request(), downloadOriginatingPage(navigation).ptr(), navigation ? navigation->originatingFrameInfo() : std::optional(navigationAction->data().originatingFrameInfoData));
 
-        auto downloadID = download->downloadID();
-        auto isNavigatingToAppBoundDomain = this->isNavigatingToAppBoundDomain();
-        auto navigationID = navigation ? std::optional { navigation->navigationID() } : std::nullopt;
-
-        auto downloadPolicyCompletionHandler = [isNavigatingToAppBoundDomain, navigationID, downloadID, websitePoliciesData = WTF::move(websitePoliciesData), sandboxExtensionHandle = WTF::move(sandboxExtensionHandle), consoleMessage = WTF::move(consoleMessage), isSafeBrowsingCheckOngoing, completionHandler = WTF::move(completionHandler)]() mutable {
-            completionHandler(PolicyDecision { isNavigatingToAppBoundDomain, PolicyAction::Download, navigationID, downloadID, WTF::move(websitePoliciesData), WTF::move(sandboxExtensionHandle), WTF::move(consoleMessage), isSafeBrowsingCheckOngoing });
-        };
-
-        authorizeDownloadForProcess(processReceivingPolicyDecision, downloadID, WTF::move(downloadPolicyCompletionHandler));
-        return;
+    download->setDidStartCallback([weakThis = WeakPtr { *this }, navigationAction = WTF::move(navigationAction)](auto* downloadProxy) {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis || !downloadProxy)
+            return;
+        protectedThis->m_navigationClient->navigationActionDidBecomeDownload(*protectedThis, navigationAction, *downloadProxy);
+    });
+    if (navigation) {
+        download->setWasUserInitiated(navigation->wasUserInitiated());
+        download->setRedirectChain(navigation->takeRedirectChain());
     }
 
-    std::optional<RegistrableDomain> unpartitionedStorageSite;
-    if (navigation && action == PolicyAction::Use)
-        unpartitionedStorageSite = navigation->unpartitionedStorageSite();
+    auto downloadID = download->downloadID();
+    auto isNavigatingToAppBoundDomain = this->isNavigatingToAppBoundDomain();
+    auto navigationID = navigation ? std::optional { navigation->navigationID() } : std::nullopt;
 
-    AgentClusterAssignment agentClusterAssignment;
-    if (action == PolicyAction::Use) {
-        RefPtr targetFrame = navigationAction->targetFrame();
-        auto& url = navigationAction->request().url();
-        auto request = AgentClusterRequest::forNavigationAction(url, topLevelCreationURL(url, !targetFrame || targetFrame->isMainFrame()), navigation && navigation->substituteData() ? IsSubstituteData::Yes : IsSubstituteData::No);
-        // Without a navigation, no commit records the keying, so it is recorded now.
-        auto [assignment, reservation] = browsingContextGroupForCommittingNavigation(navigation)->assignAgentCluster(request, navigation ? AgentClusterKeyingRecording::OnCommit : AgentClusterKeyingRecording::Now);
-        agentClusterAssignment = assignment;
-        if (navigation)
-            navigation->setAgentClusterAssignment(request.origin, assignment, WTF::move(reservation));
-    }
+    auto downloadPolicyCompletionHandler = [isNavigatingToAppBoundDomain, navigationID, downloadID, isSafeBrowsingCheckOngoing, completionHandler = WTF::move(completionHandler)] mutable {
+        completionHandler(PolicyDecision { isNavigatingToAppBoundDomain, PolicyAction::Download, navigationID, downloadID, std::nullopt, std::nullopt, std::nullopt, isSafeBrowsingCheckOngoing ? SafeBrowsingCheckOngoing::Yes : SafeBrowsingCheckOngoing::No });
+    };
 
-    completionHandler(PolicyDecision { isNavigatingToAppBoundDomain(), action, navigation ? std::optional { navigation->navigationID() } : std::nullopt, std::nullopt, WTF::move(websitePoliciesData), WTF::move(sandboxExtensionHandle), WTF::move(consoleMessage), isSafeBrowsingCheckOngoing, nullptr, agentClusterAssignment, WTF::move(unpartitionedStorageSite) });
+    authorizeDownloadForProcess(processReceivingPolicyDecision, downloadID, WTF::move(downloadPolicyCompletionHandler));
+}
+
+void WebPageProxy::completePolicyDecision(CompletionHandler<void(PolicyDecision&&)>&& completionHandler, PolicyAction action, API::Navigation* navigation, bool isSafeBrowsingCheckOngoing, AgentClusterAssignment agentClusterAssignment, std::optional<RegistrableDomain> unpartitionedStorageSite)
+{
+    completionHandler(PolicyDecision { isNavigatingToAppBoundDomain(), action, navigation ? std::optional { navigation->navigationID() } : std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt, isSafeBrowsingCheckOngoing ? SafeBrowsingCheckOngoing::Yes : SafeBrowsingCheckOngoing::No, nullptr, agentClusterAssignment, WTF::move(unpartitionedStorageSite) });
 }
 
 // FIXME: This trusts the response the web process reports, like Origin-Agent-Cluster and
