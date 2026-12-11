@@ -33,6 +33,7 @@
 #endif
 
 #include "APINavigationAction.h"
+#include "APINavigationResponse.h"
 #include "AuxiliaryProcess.h"
 #include "IPCConnectionTester.h"
 #include "IPCConnectionTesterMessages.h"

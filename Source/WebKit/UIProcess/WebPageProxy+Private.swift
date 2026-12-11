@@ -130,4 +130,35 @@ extension WebKit.WebPageProxy {
         )
         _ = consume transaction
     }
+
+    @cxx
+    @implementation
+    func decideNavigationResponsePolicy(
+        _ action: WebCore.PolicyAction,
+        _ navigation: API.Navigation?,
+        _ navigationResponse: API.NavigationResponse,
+        _ completionHandler: WebKit.WebPageProxy.PolicyDecisionCompletionHandlerArgument
+    ) {
+        let pageLoadState = WebKit.WebPageProxy.Internals.fromPage(self).pageLoadStateForSwift()
+        var transaction = pageLoadState.transaction()
+
+        if action == .Ignore, let navigation, pageLoadState.isPendingAPIRequestForSwift(navigation.navigationID()) {
+            pageLoadState.clearPendingAPIRequestForSwift(&transaction)
+        }
+
+        let agentClusterAssignment =
+            action == .Use
+            ? assignAgentClusterForNavigationResponse(navigation, navigationResponse) : WebCore.AgentClusterAssignment()
+
+        // The C++ never set a storage site on a response decision, so `.init()` is a disengaged optional.
+        completePolicyDecision(
+            consuming: completionHandler.take(),
+            action,
+            navigation,
+            false,
+            agentClusterAssignment,
+            .init()
+        )
+        _ = consume transaction
+    }
 }

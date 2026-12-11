@@ -7096,14 +7096,6 @@ void WebPageProxy::receivedNavigationResponsePolicyDecision(WebProcessProxy& pro
     if (!hasRunningProcess())
         return completionHandler(PolicyDecision { });
 
-    Ref pageLoadState = internals().pageLoadState;
-    auto transaction = pageLoadState->transaction();
-
-    if (action == PolicyAction::Ignore
-        && navigation
-        && navigation->navigationID() == pageLoadState->pendingAPIRequest().navigationID)
-        pageLoadState->clearPendingAPIRequest(transaction);
-
     if (action == PolicyAction::Download) {
         RefPtr<DownloadProxy> download;
 
@@ -7137,27 +7129,27 @@ void WebPageProxy::receivedNavigationResponsePolicyDecision(WebProcessProxy& pro
         return;
     }
 
-    AgentClusterAssignment agentClusterAssignment;
-    if (action == PolicyAction::Use) {
-        auto& response = navigationResponse->response();
-        bool isMainFrame = navigationResponse->frame().isMainFrame();
-        auto topLevelSecureContext = topLevelIsSecureContext(response.url(), isMainFrame) ? IsSecureContext::Yes : IsSecureContext::No;
-        // https://html.spec.whatwg.org/multipage/browsing-the-web.html#create-navigation-params-by-fetching
-        auto frameID = navigationResponse->frame().frameInfoData().frameID;
-        auto sandboxFlags = sandboxFlagsFromContentSecurityPolicy(response);
-        if (navigation)
-            navigation->setResponseSandboxFlags(frameID, sandboxFlags);
-        if (RefPtr frame = WebFrameProxy::webFrame(frameID))
-            sandboxFlags.add(frame->effectiveSandboxFlags());
-        auto request = AgentClusterRequest::forNavigationResponse(response, sandboxFlags, topLevelCreationURL(response.url(), isMainFrame), topLevelSecureContext, protect(preferences()));
-        // Without a navigation, no commit records the keying, so it is recorded now.
-        auto [assignment, reservation] = browsingContextGroupForCommittingNavigation(navigation)->assignAgentCluster(request, navigation ? AgentClusterKeyingRecording::OnCommit : AgentClusterKeyingRecording::Now);
-        agentClusterAssignment = assignment;
-        if (navigation)
-            navigation->setAgentClusterAssignment(request.origin, assignment, WTF::move(reservation));
-    }
+    decideNavigationResponsePolicy(action, navigation, navigationResponse, WTF::move(completionHandler));
+}
 
-    completionHandler(PolicyDecision { isNavigatingToAppBoundDomain(), action, navigation ? std::optional { navigation->navigationID() } : std::nullopt, std::nullopt, { }, { }, { }, SafeBrowsingCheckOngoing::No, nullptr, agentClusterAssignment });
+AgentClusterAssignment WebPageProxy::assignAgentClusterForNavigationResponse(API::Navigation* navigation, API::NavigationResponse& navigationResponse)
+{
+    auto& response = navigationResponse.response();
+    bool isMainFrame = navigationResponse.frame().isMainFrame();
+    auto topLevelSecureContext = topLevelIsSecureContext(response.url(), isMainFrame) ? IsSecureContext::Yes : IsSecureContext::No;
+    // https://html.spec.whatwg.org/multipage/browsing-the-web.html#create-navigation-params-by-fetching
+    auto frameID = navigationResponse.frame().frameInfoData().frameID;
+    auto sandboxFlags = sandboxFlagsFromContentSecurityPolicy(response);
+    if (navigation)
+        navigation->setResponseSandboxFlags(frameID, sandboxFlags);
+    if (RefPtr frame = WebFrameProxy::webFrame(frameID))
+        sandboxFlags.add(frame->effectiveSandboxFlags());
+    auto request = AgentClusterRequest::forNavigationResponse(response, sandboxFlags, topLevelCreationURL(response.url(), isMainFrame), topLevelSecureContext, protect(preferences()));
+    // Without a navigation, no commit records the keying, so it is recorded now.
+    auto [assignment, reservation] = browsingContextGroupForCommittingNavigation(navigation)->assignAgentCluster(request, navigation ? AgentClusterKeyingRecording::OnCommit : AgentClusterKeyingRecording::Now);
+    if (navigation)
+        navigation->setAgentClusterAssignment(request.origin, assignment, WTF::move(reservation));
+    return assignment;
 }
 
 void WebPageProxy::commitProvisionalPage(IPC::Connection& connection, FrameIdentifier frameID, FrameInfoData&& frameInfo, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& untrustedReportedOrigin, ResourceRequest&& request, std::optional<WebCore::NavigationIdentifier> navigationID, String&& mimeType, bool frameHasCustomContentProvider, FrameLoadType frameLoadType, bool hasCertificateInfo, bool usedLegacyTLS, bool privateRelayed, String&& proxyName, WebCore::ResourceResponseSource source, bool containsPluginDocument, HasInsecureContent hasInsecureContent, MouseEventPolicy mouseEventPolicy, DocumentSecurityPolicy&& documentSecurityPolicy, HashSet<WebCore::SecurityOriginData>&& cspOriginsThatUpgradeInsecureNavigations, const UserData& userData, RestoredFromBackForwardCache restoredFromBackForwardCache, RefPtr<FrameState>&& redirectReplaceFrameState)

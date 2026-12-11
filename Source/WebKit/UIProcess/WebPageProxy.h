@@ -3405,6 +3405,8 @@ private:
     void decideReceivedPolicy(WebProcessProxy&, WebCore::PolicyAction, API::Navigation*, API::NavigationAction&, WillContinueLoadInNewProcess, PolicyDecisionCompletionHandlerArgument);
     void startDownloadForPolicyDecision(WebProcessProxy&, API::Navigation*, Ref<API::NavigationAction>, bool isSafeBrowsingCheckOngoing, PolicyDecisionCompletionHandler&&);
     void completePolicyDecision(PolicyDecisionCompletionHandler&&, WebCore::PolicyAction, API::Navigation*, bool isSafeBrowsingCheckOngoing, WebCore::AgentClusterAssignment, std::optional<WebCore::RegistrableDomain>);
+    void decideNavigationResponsePolicy(WebCore::PolicyAction, API::Navigation*, API::NavigationResponse&, PolicyDecisionCompletionHandlerArgument);
+    WebCore::AgentClusterAssignment assignAgentClusterForNavigationResponse(API::Navigation*, API::NavigationResponse&);
 
     RefPtr<API::Navigation> goToBackForwardItem(WebBackForwardListFrameItem&, WebCore::FrameLoadType, IsSessionRestoreNavigation = IsSessionRestoreNavigation::No, CompletionHandler<void()>&& = [] { }, WebBackForwardListItem* committedItem = nullptr);
 
