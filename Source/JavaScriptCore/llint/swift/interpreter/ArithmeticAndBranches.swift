@@ -81,6 +81,7 @@ func canaryTrap() {
 #endif
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_mov")
 @convention(preserve: "x19-x24,d8-d15")
 func opMov(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -287,6 +288,7 @@ func llintMulSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_add")
 @convention(preserve: "x19-x24,d8-d15")
 func opAdd(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -302,6 +304,7 @@ func opAdd(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
   become llintAddSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_sub")
 @convention(preserve: "x19-x24,d8-d15")
 func opSub(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -317,6 +320,7 @@ func opSub(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
   become llintSubSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_mul")
 @convention(preserve: "x19-x24,d8-d15")
 func opMul(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -366,6 +370,7 @@ func llintDecSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_inc")
 @convention(preserve: "x19-x24,d8-d15")
 func opInc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -379,6 +384,7 @@ func opInc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
   become llintIncSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_dec")
 @convention(preserve: "x19-x24,d8-d15")
 func opDec(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -646,6 +652,7 @@ func compareJump(_ c: Compare, negated: Bool, _ pc: UInt, _ f: FrameSpan, _ bs: 
   return (r != negated, w)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jless")
 @convention(preserve: "x19-x24,d8-d15")
 func opJless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -663,6 +670,7 @@ func opJless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notC
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 4, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jlesseq")
 @convention(preserve: "x19-x24,d8-d15")
 func opJlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -680,6 +688,7 @@ func opJlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 4, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jgreater")
 @convention(preserve: "x19-x24,d8-d15")
 func opJgreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -697,6 +706,7 @@ func opJgreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 4, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jgreatereq")
 @convention(preserve: "x19-x24,d8-d15")
 func opJgreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -714,6 +724,7 @@ func opJgreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 4, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnless")
 @convention(preserve: "x19-x24,d8-d15")
 func opJnless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -731,6 +742,7 @@ func opJnless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 4, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnlesseq")
 @convention(preserve: "x19-x24,d8-d15")
 func opJnlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -748,6 +760,7 @@ func opJnlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 4, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jngreater")
 @convention(preserve: "x19-x24,d8-d15")
 func opJngreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -765,6 +778,7 @@ func opJngreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 4, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jngreatereq")
 @convention(preserve: "x19-x24,d8-d15")
 func opJngreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -782,6 +796,7 @@ func opJngreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 4, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jmp")
 @convention(preserve: "x19-x24,d8-d15")
 func opJmp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -825,6 +840,7 @@ func toBoolean(_ v: UInt64, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool?
   return true
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jtrue")
 @convention(preserve: "x19-x24,d8-d15")
 func opJtrue(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -843,6 +859,7 @@ func opJtrue(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notC
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 3, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jfalse")
 @convention(preserve: "x19-x24,d8-d15")
 func opJfalse(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -861,6 +878,7 @@ func opJfalse(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
   become table[byte(w, 3)](md, pb, numberTag, notCellMask, pc &+ 3, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_loop_hint")
 @convention(preserve: "x19-x24,d8-d15")
 func opLoopHint(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -872,6 +890,7 @@ func opLoopHint(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_check_traps")
 @convention(preserve: "x19-x24,d8-d15")
 func opCheckTraps(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -883,6 +902,7 @@ func opCheckTraps(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_ret")
 @convention(preserve: "x19-x24,d8-d15")
 func opRet(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,

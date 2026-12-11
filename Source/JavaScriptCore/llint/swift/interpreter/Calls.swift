@@ -170,6 +170,7 @@ func llintCallGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
   become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call")
 @convention(preserve: "x19-x24,d8-d15")
 func opCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -214,6 +215,7 @@ func llintCallIgnoreResultGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
   become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_ignore_result")
 @convention(preserve: "x19-x24,d8-d15")
 func opCallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -232,6 +234,7 @@ func opCallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
   become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enter")
 @convention(preserve: "x19-x24,d8-d15")
 func opEnter(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,

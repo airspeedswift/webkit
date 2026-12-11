@@ -63,6 +63,7 @@ enum Narrow: OperandWidth {
   @inline(always) static func uns(_ bs: BytecodeStream, _ pc: UInt, _ k: UInt) -> UInt32 { UInt32(bs.u8(at(pc, k))) }
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -71,6 +72,7 @@ func opWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
   become DispatchTable.wide16[op](md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,

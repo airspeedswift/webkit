@@ -782,6 +782,15 @@ inline void* llintInstructionPointer(const PlatformRegisters& regs)
 {
     return llintInstructionPointer(const_cast<PlatformRegisters&>(regs));
 }
+
+#if WK_SWIFT_LLINT_COMPILE_OUT && CPU(ARM64) && !CPU(ARM64E) && OS(DARWIN)
+// The Swift LLInt's opcode handlers keep the bytecode offset in x0, their pc argument; LLInt::isSwiftLLIntPC() says
+// where that holds.
+inline void* swiftLLIntInstructionPointer(const PlatformRegisters& regs)
+{
+    return reinterpret_cast<void*>(regs.__x[0]);
+}
+#endif
 #endif // OS(WINDOWS) || HAVE(MACHINE_CONTEXT)
 
 

@@ -51,6 +51,7 @@ func getByIdModes(_ meta: MetadataEntry, _ cell: JSCellView, _ numberTag: UInt64
   return canaryValue(boxInt32(length, numberTag), numberTag)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_id")
 @convention(preserve: "x19-x24,d8-d15")
 func opGetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -243,6 +244,7 @@ func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
 }
 #endif
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_id")
 @convention(preserve: "x19-x24,d8-d15")
 func opPutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -537,6 +539,7 @@ func getByValLoad(_ cell: JSCellView, _ property: UInt64, _ x23: CodeBlockView, 
   return 0
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 func opGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -797,6 +800,7 @@ func resolveScopeCore(_ meta: MetadataEntry, _ f: FrameSpan, _ scopeSlot: Int) -
   return 0
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_resolve_scope")
 @convention(preserve: "x19-x24,d8-d15")
 func opResolveScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -840,6 +844,7 @@ func getFromScopeCore(_ meta: MetadataEntry, _ f: FrameSpan, _ scopeSlot: Int, _
   return 0
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_from_scope")
 @convention(preserve: "x19-x24,d8-d15")
 func opGetFromScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,

@@ -29,7 +29,8 @@
 # JavaScriptCore in place of the asm handlers listed in SwiftLLIntCompiledOut.txt. Steps:
 #   1. scripts/generate-entries.py regenerates generated/ (the width entries, return locations, opcode-map entries)
 #      and prints the opcode lists LLIntData.cpp uses, into <outdir>/<label>-entries.txt;
-#   2. the LLInt module (compile-llint.sh), checked: frameless handlers, no d8..d15, frame records;
+#   2. the LLInt module (compile-llint.sh), checked: frameless handlers, no d8..d15, frame records, and the handler
+#      section the sampling profiler reads like the asm LLInt's range (check-handler-section.py);
 #   3. the return stub (compile-retstub.sh) and, unless SWIFT_LLINT_IPINT=0, the IPInt module and its dispatch table;
 #   4. SwiftLLIntShims.s;
 #   5. ld -r, then nmedit so only _swift_llint_* / _swift_ipint_* / _vmEntry* / _g_swiftLLIntDefaultOn stay external
@@ -53,6 +54,7 @@ bash $S/scripts/compile-llint.sh $OUTD/$L-main.o -c "$@"
 bash $S/scripts/check-frameless.sh $OUTD/$L-main.o
 python3 $S/scripts/check-fpcsr.py $OUTD/$L-main.o
 python3 $S/scripts/check-frame-record.py $OUTD/$L-main.o
+python3 $S/scripts/check-handler-section.py $OUTD/$L-main.o
 OBJS="$OUTD/$L-main.o"
 bash $S/scripts/compile-retstub.sh $OUTD/$L-retstub.o; OBJS="$OBJS $OUTD/$L-retstub.o"
 if [ "${SWIFT_LLINT_IPINT:-1}" = 1 ]; then

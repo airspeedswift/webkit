@@ -408,6 +408,10 @@ void SamplingProfiler::takeSample(Seconds& stackTraceProcessingTime)
                 else
                     machinePC = nullptr;
                 llintPC = removeCodePtrTag(MachineContext::llintInstructionPointer(registers));
+#if WK_SWIFT_LLINT_COMPILE_OUT && CPU(ARM64) && !CPU(ARM64E)
+                if (machinePC && LLInt::isSwiftLLIntPC(machinePC))
+                    llintPC = MachineContext::swiftLLIntInstructionPointer(registers);
+#endif
                 assertIsNotTagged(machinePC);
             }
 

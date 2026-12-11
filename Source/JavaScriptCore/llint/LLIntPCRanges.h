@@ -42,12 +42,32 @@ extern "C" {
 #endif
 }
 
+#if WK_SWIFT_LLINT_COMPILE_OUT && CPU(ARM64) && !CPU(ARM64E)
+// The Swift opcode handlers that keep the CallFrame in x29 and the bytecode offset in x0 throughout, as the asm LLInt
+// keeps them in cfr and PC. llint/swift places them in their own section (check-handler-section.py checks them on
+// every build), so like the asm LLInt they are one contiguous range.
+extern "C" {
+    extern const char swiftLLIntPCRangeStart __asm__("section$start$__TEXT$__swift_llint");
+    extern const char swiftLLIntPCRangeEnd __asm__("section$end$__TEXT$__swift_llint");
+}
+
+ALWAYS_INLINE bool isSwiftLLIntPC(void* pc)
+{
+    uintptr_t pcAsInt = std::bit_cast<uintptr_t>(pc);
+    return std::bit_cast<uintptr_t>(&swiftLLIntPCRangeStart) <= pcAsInt && pcAsInt < std::bit_cast<uintptr_t>(&swiftLLIntPCRangeEnd);
+}
+#endif
+
 ALWAYS_INLINE bool isLLIntPC(void* pc)
 {
     uintptr_t pcAsInt = std::bit_cast<uintptr_t>(pc);
     uintptr_t llintStart = untagCodePtr<uintptr_t, CFunctionPtrTag>(llintPCRangeStart);
     uintptr_t llintEnd = untagCodePtr<uintptr_t, CFunctionPtrTag>(llintPCRangeEnd);
     RELEASE_ASSERT(llintStart < llintEnd);
+#if WK_SWIFT_LLINT_COMPILE_OUT && CPU(ARM64) && !CPU(ARM64E)
+    if (isSwiftLLIntPC(pc))
+        return true;
+#endif
     return llintStart <= pcAsInt && pcAsInt <= llintEnd;
 }
 
