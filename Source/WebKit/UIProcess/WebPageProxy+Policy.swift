@@ -34,6 +34,26 @@ extension WebKit.WebFrameProxy {
     }
 }
 
+extension API.Navigation {
+    fileprivate borrowing func agentClusterAssignmentCopy() -> WebCore.AgentClusterAssignment? {
+        // FIXME: (rdar://145054011) Remove `unsafe` when possible.
+        #if compiler(>=6.2) && hasFeature(ImportUnsafeCxxMethodsAsAlwaysUnsafe)
+        unsafe agentClusterAssignment().pointee.value // Safety: copied out while the navigation is borrowed.
+        #else
+        unsafe __agentClusterAssignmentUnsafe().pointee.value // Safety: copied out while the navigation is borrowed.
+        #endif
+    }
+
+    fileprivate borrowing func agentClusterOriginCopy() -> WebCore.SecurityOriginData {
+        // FIXME: (rdar://145054011) Remove `unsafe` when possible.
+        #if compiler(>=6.2) && hasFeature(ImportUnsafeCxxMethodsAsAlwaysUnsafe)
+        unsafe agentClusterOrigin().pointee // Safety: copied out while the navigation is borrowed.
+        #else
+        unsafe __agentClusterOriginUnsafe().pointee // Safety: copied out while the navigation is borrowed.
+        #endif
+    }
+}
+
 extension WTF.URL {
     fileprivate var isTrustworthyForSecureContext: Bool {
         !protocolIsData() && WebCore.isURLPotentiallyTrustworthy(self)
@@ -65,5 +85,18 @@ extension WebKit.WebPageProxy {
             return mainFrame.securityOrigin().get().isPotentiallyTrustworthy()
         }
         return mainFrameURL.isTrustworthyForSecureContext
+    }
+
+    // https://html.spec.whatwg.org/multipage/webappapis.html#obtain-similar-origin-window-agent
+    // The keying is recorded when the document is created, so a load that never commits doesn't affect later ones.
+    @cxx
+    @implementation
+    func recordAgentClusterKeying(_ navigation: borrowing API.Navigation) {
+        guard let assignment = navigation.agentClusterAssignmentCopy(), assignment.identifier.value != nil,
+            assignment.documentIsolationPolicy == .None
+        else {
+            return
+        }
+        _ = browsingContextGroup().resolveAgentClusterKeying(navigation.agentClusterOriginCopy(), assignment.isOriginKeyed)
     }
 }

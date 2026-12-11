@@ -7043,16 +7043,6 @@ Ref<WebPageProxy> WebPageProxy::navigationOriginatingPage(const FrameInfoData& f
     return page.releaseNonNull();
 }
 
-// https://html.spec.whatwg.org/multipage/webappapis.html#obtain-similar-origin-window-agent
-// The keying is recorded when the document is created, so a load that never commits doesn't affect later ones.
-void WebPageProxy::recordAgentClusterKeying(const API::Navigation& navigation)
-{
-    auto& assignment = navigation.agentClusterAssignment();
-    if (!assignment || !assignment->identifier || assignment->documentIsolationPolicy != DocumentIsolationPolicyValue::None)
-        return;
-    protect(browsingContextGroup())->resolveAgentClusterKeying(navigation.agentClusterOrigin(), assignment->isOriginKeyed);
-}
-
 // A load that continues in another process skips the navigation action decision there.
 void WebPageProxy::updateAgentClusterAssignmentForContinuingLoad(API::Navigation& navigation, BrowsingContextGroup& group, bool isMainFrame)
 {
