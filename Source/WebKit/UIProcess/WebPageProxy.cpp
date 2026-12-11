@@ -7020,19 +7020,6 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
     });
 }
 
-Ref<WebPageProxy> WebPageProxy::navigationOriginatingPage(const FrameInfoData& frameInfo)
-{
-    RefPtr webFrame = WebFrameProxy::webFrame(frameInfo.frameID);
-    if (!webFrame)
-        return *this;
-    RefPtr page = webFrame->page();
-    if (!page)
-        return *this;
-    if (&page->browsingContextGroup() != &browsingContextGroup())
-        return *this;
-    return page.releaseNonNull();
-}
-
 // A load that continues in another process skips the navigation action decision there.
 void WebPageProxy::updateAgentClusterAssignmentForContinuingLoad(API::Navigation& navigation, BrowsingContextGroup& group, bool isMainFrame)
 {

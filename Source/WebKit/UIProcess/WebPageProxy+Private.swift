@@ -24,12 +24,12 @@
 import WebKit_Internal
 
 extension API.Navigation {
-    fileprivate borrowing func originatingFrameInfoCopy() -> WebKit.FrameInfoData? {
+    fileprivate borrowing func originatingFrameIDCopy() -> WebCore.FrameIdentifier? {
         // FIXME: (rdar://145054011) Remove `unsafe` when possible.
         #if compiler(>=6.2) && hasFeature(ImportUnsafeCxxMethodsAsAlwaysUnsafe)
-        unsafe originatingFrameInfo().pointee.value // Safety: copied out while the navigation is borrowed.
+        unsafe originatingFrameInfo().pointee.value?.frameID // Safety: copied out while the navigation is borrowed.
         #else
-        unsafe __originatingFrameInfoUnsafe().pointee.value // Safety: copied out while the navigation is borrowed.
+        unsafe __originatingFrameInfoUnsafe().pointee.value?.frameID // Safety: copied out while the navigation is borrowed.
         #endif
     }
 }
@@ -50,10 +50,16 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    // A download is attributed to the page whose frame started its navigation, when that page shares this page's
+    // browsing context group.
     func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {
-        guard let frameInfo = navigation?.originatingFrameInfoCopy() else {
+        guard let frameID = navigation?.originatingFrameIDCopy(),
+            let page = WebKit.WebFrameProxy.webFrame(WebKit.OptionalFrameIdentifier(frameID))?.page(),
+            // A group's identifier is never reused, so this is the same test as comparing the groups.
+            page.browsingContextGroup().identifier().toUInt64() == browsingContextGroup().identifier().toUInt64()
+        else {
             return WebKit.RefWebPageProxy(self)
         }
-        return navigationOriginatingPage(frameInfo)
+        return WebKit.RefWebPageProxy(page)
     }
 }
