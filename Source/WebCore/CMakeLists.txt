@@ -3406,10 +3406,8 @@ endif ()
 # The C++ of WebCore's Swift ports that includes WebCore-Swift.h compiles in WebCore_SwiftInterop, after WebCore's
 # Swift module, on every port.
 set(_webcore_swift_interop_sources_all_ports
-    Modules/indexeddb/server/IDBBackingStoreFactories.cpp
     Modules/indexeddb/server/IDBSerialization.cpp
     Modules/indexeddb/server/IDBServer.cpp
-    Modules/indexeddb/server/SwiftIDBBackingStore.cpp
     html/parser/HTMLDocumentParserFastPath.cpp
     html/parser/HTMLTokenizer.cpp
     html/track/WebVTTTokenizer.cpp
@@ -4041,6 +4039,19 @@ if (APPLE)
         ${WEBCORE_DIR}/css/parser/CSSPropertyParserShorthandsFont.swift
         ${WEBCORE_DIR}/css/parser/CSSTokenizerSwift.swift
         ${WEBCORE_DIR}/css/typedom/CSSNumericValueSwift.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBCursor.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBDatabase.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBFactory.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBIndex.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBKey.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBKeyPath.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBObjectStore.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBRequest.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBTransaction.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/client/IDBConnectionProxy.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/client/IDBConnectionProxyRequestState.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/client/IDBConnectionProxyTransactionState.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/client/IDBConnectionToServer.swift
         ${WEBCORE_DIR}/Modules/indexeddb/server/IDBConnectionToClient.swift
         ${WEBCORE_DIR}/Modules/indexeddb/server/IDBSerialization.swift
         ${WEBCORE_DIR}/Modules/indexeddb/server/IDBServerBackingStore.swift
@@ -4423,6 +4434,19 @@ else ()
         ${WEBCORE_DIR}/css/parser/CSSPropertyParserShorthandsFont.swift
         ${WEBCORE_DIR}/css/parser/CSSTokenizerSwift.swift
         ${WEBCORE_DIR}/css/typedom/CSSNumericValueSwift.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBCursor.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBDatabase.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBFactory.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBIndex.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBKey.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBKeyPath.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBObjectStore.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBRequest.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/IDBTransaction.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/client/IDBConnectionProxy.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/client/IDBConnectionProxyRequestState.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/client/IDBConnectionProxyTransactionState.swift
+        ${WEBCORE_DIR}/Modules/indexeddb/client/IDBConnectionToServer.swift
         ${WEBCORE_DIR}/Modules/indexeddb/server/IDBConnectionToClient.swift
         ${WEBCORE_DIR}/Modules/indexeddb/server/IDBSerialization.swift
         ${WEBCORE_DIR}/Modules/indexeddb/server/IDBServerBackingStore.swift

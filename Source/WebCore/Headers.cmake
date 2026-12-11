@@ -397,10 +397,8 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/indexeddb/client/IDBConnectionToServer.h
     Modules/indexeddb/client/IDBConnectionToServerDelegate.h
     Modules/indexeddb/client/TransactionOperation.h
-    Modules/indexeddb/server/IDBBackingStore.h
     Modules/indexeddb/server/IDBConnectionToClientDelegate.h
     Modules/indexeddb/server/IDBSerialization.h
-    Modules/indexeddb/server/IDBBackingStoreFactories.h
     Modules/indexeddb/server/IDBServer.h
     Modules/indexeddb/server/SQLiteIDBStoreTypes.h
     Modules/indexeddb/server/SwiftIDBTypes.h

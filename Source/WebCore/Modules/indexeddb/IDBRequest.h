@@ -211,11 +211,12 @@ private:
     PendingActivityType m_pendingActivity { PendingActivityType::EndingEvent };
     bool m_hasUncaughtException { false };
     RefPtr<Event> m_eventBeingDispatched;
-};
+} SWIFT_PRIVATE_FILEID("WebCore/IDBRequest.swift");
 
 // Swift cannot spell these template instantiations itself.
 using IDBRequestRef = Ref<IDBRequest>;
 using IDBRequestResult = ExceptionOr<Ref<IDBRequest>>;
+using IDBCheckResult = ExceptionOr<void>;
 
 NODELETE WebCoreOpaqueRoot root(IDBRequest*);
 
