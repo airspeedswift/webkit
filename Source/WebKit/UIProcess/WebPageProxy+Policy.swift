@@ -99,4 +99,32 @@ extension WebKit.WebPageProxy {
         }
         _ = browsingContextGroup().resolveAgentClusterKeying(navigation.agentClusterOriginCopy(), assignment.isOriginKeyed)
     }
+
+    // A load that continues in another process skips the navigation action decision there.
+    @cxx
+    @implementation
+    func updateAgentClusterAssignmentForContinuingLoad(
+        _ navigation: API.Navigation,
+        _ group: WebKit.BrowsingContextGroup,
+        _ isMainFrame: Bool
+    ) {
+        let hasSubstituteData = navigation.hasSubstituteData()
+        let url: WTF.URL
+        if hasSubstituteData {
+            let baseURL = navigation.substituteDataBaseURL()
+            // The same URL as WTF::aboutBlankURL(), which Swift sees only as a pointer to the shared value.
+            url =
+                baseURL.isEmpty()
+                ? WTF.URL.fromAbsoluteString(WTF.String(stringLiteral: "about:blank")) : WTF.URL.fromAbsoluteString(baseURL)
+        } else {
+            url = navigation.currentRequestURL()
+        }
+        let request = WebKit.AgentClusterRequest.forNavigationAction(
+            url,
+            topLevelCreationURL(url, isMainFrame),
+            hasSubstituteData ? .Yes : .No
+        )
+        let assigned = group.assignAgentCluster(request, .OnCommit)
+        navigation.setAgentClusterAssignment(request.origin, assigned.first, consuming: assigned.second)
+    }
 }
