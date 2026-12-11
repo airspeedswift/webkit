@@ -209,7 +209,7 @@ struct SubframeTerminationEventMarkableTraits {
     static SubframeTerminationEvent emptyValue() { return { .identifier = 0 }; }
 };
 
-struct WebPageProxy::Internals final : WebPopupMenuProxy::Client
+struct SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT WebPageProxy::Internals final : WebPopupMenuProxy::Client
 #if ENABLE(APPLE_PAY)
     , WebPaymentCoordinatorProxy::Client
 #endif
@@ -230,6 +230,8 @@ struct WebPageProxy::Internals final : WebPopupMenuProxy::Client
 
 public:
     virtual ~Internals();
+
+    static Internals& fromPage(WebPageProxy& page) { return page.internals(); }
 
 #if ENABLE(WEB_AUTHN) && ENABLE(WEBDRIVER_BIDI)
     std::optional<VirtualWalletBehavior> testingVirtualWalletBehavior;
@@ -258,11 +260,11 @@ public:
 
 #if PLATFORM(MACCATALYST)
     // EndowmentStateTrackerClient
-    void ref() const final { page->ref(); }
-    void deref() const final { page->deref(); }
+    SWIFT_UNSAFE void ref() const final { page->ref(); }
+    SWIFT_UNSAFE void deref() const final { page->deref(); }
 #else
-    void ref() const { page->ref(); }
-    void deref() const { page->deref(); }
+    SWIFT_UNSAFE void ref() const { page->ref(); }
+    SWIFT_UNSAFE void deref() const { page->deref(); }
 #endif
 
     WeakRef<WebPageProxy> page;
