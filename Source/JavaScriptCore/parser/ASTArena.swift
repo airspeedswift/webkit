@@ -322,7 +322,7 @@ protocol ASTNodeReservationRule {
 // slab, and the handle's kind tells them apart.
 
 /// What every expression's node holds beside its payload: where it starts and ends, its result type and its flags.
-struct ExprHeader: BitwiseCopyable {
+struct ExprHeader: ASTNode, BitwiseCopyable {
     var position: JSC.JSTextPosition
     var endOffset: Int32 = -1
     let resultDescriptor: JSC.ResultType
@@ -346,6 +346,8 @@ struct ExprSlot<Payload: BitwiseCopyable>: BitwiseCopyable {
     var header: ExprHeader
     var payload: Payload
 }
+
+extension ExprSlot: Sendable where Payload: Sendable {}
 
 /// The payload of the kinds that hold none (`null`, `this`, `super`, `newTarget`).
 struct EmptyExprPayload: BitwiseCopyable {}
