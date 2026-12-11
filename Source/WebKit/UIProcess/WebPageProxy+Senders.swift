@@ -91,7 +91,8 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendRestoreSelectionInFocusedEditableElement(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendRestoreSelectionInFocusedEditableElement(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
     @cxx
@@ -100,7 +101,8 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendIncreaseListLevel(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendIncreaseListLevel(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
     @cxx
@@ -109,7 +111,8 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendDecreaseListLevel(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendDecreaseListLevel(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
     @cxx
@@ -118,7 +121,8 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendChangeListType(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendChangeListType(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
     @cxx
@@ -127,7 +131,8 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendApplyBlockPresentationIntent(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64(), intent)
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendApplyBlockPresentationIntent(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), intent)
     }
 
     @cxx
@@ -136,7 +141,8 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendSetBaseWritingDirection(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64(), direction)
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendSetBaseWritingDirection(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), direction)
     }
 
     @cxx
@@ -145,7 +151,8 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendSelectAll(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendSelectAll(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
     @cxx
@@ -154,13 +161,15 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendCenterSelectionInVisibleArea(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendCenterSelectionInVisibleArea(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
     @cxx
     @implementation
     func copyLinkWithHighlight() {
-        Messages.WebPage.sendCopyLinkWithHighlight(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendCopyLinkWithHighlight(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
     @cxx
@@ -169,6 +178,65 @@ extension WebKit.WebPageProxy {
         guard hasRunningProcess() else {
             return
         }
-        Messages.WebPage.sendCloseCurrentTypingCommand(focusedOrMainFrameProcess(), focusedOrMainFramePageID().toUInt64())
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendCloseCurrentTypingCommand(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
+    }
+}
+
+// Members of WebPageProxy whose whole work is one message to the web page in a given frame's process: the process
+// and page that sendToProcessContainingFrame() picks, the main frame's when there is no frame.
+extension WebKit.WebPageProxy {
+    @cxx
+    @implementation
+    func clearSelection(_ frameID: WebKit.OptionalFrameIdentifier) {
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendClearSelection(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
+    }
+
+    // FIXME: (rdar://178266745) It is unclear if this function is needed.
+    // EWS testing shows that removing it doesn't break any tests but more
+    // thorough manual testing should be done before removing.
+    @cxx
+    @implementation
+    func scheduleFullEditorStateUpdate() {
+        guard hasRunningProcess() else {
+            return
+        }
+        let frameID = focusedFrameID()
+        Messages.WebPage.sendScheduleFullEditorStateUpdate(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
+    }
+
+    #if ENABLE_DRAG_SUPPORT
+    @cxx
+    @implementation
+    func dragCancelled(_ frameID: WebKit.OptionalFrameIdentifier) {
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendDragCancelled(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), frameID)
+    }
+    #endif
+
+    @cxx
+    @implementation
+    func addConsoleMessage(
+        _ frameID: WebCore.FrameIdentifier,
+        _ messageSource: JSC.MessageSource,
+        _ messageLevel: JSC.MessageLevel,
+        _ message: WTF.String,
+        _ requestID: WebKit.OptionalResourceLoaderIdentifier
+    ) {
+        let targetFrameID = WebKit.OptionalFrameIdentifier(frameID)
+        Messages.WebPage.sendAddConsoleMessage(
+            sendTargetProcess(targetFrameID),
+            sendTargetPageID(targetFrameID).toUInt64(),
+            frameID,
+            messageSource,
+            messageLevel,
+            message,
+            requestID
+        )
     }
 }

@@ -4268,13 +4268,6 @@ void WebPageProxy::setInitialFocus(bool forward, bool isKeyboardEventValid, RefP
     });
 }
 
-void WebPageProxy::clearSelection(std::optional<FrameIdentifier> frameID)
-{
-    if (!hasRunningProcess())
-        return;
-    sendToProcessContainingFrame(frameID, Messages::WebPage::ClearSelection());
-}
-
 void WebPageProxy::validateCommand(const String& commandName, CompletionHandler<void(bool, int32_t)>&& callbackFunction)
 {
     if (!hasRunningProcess())
@@ -4343,20 +4336,6 @@ bool WebPageProxy::maintainsInactiveSelection() const
 void WebPageProxy::setMaintainsInactiveSelection(bool newValue)
 {
     m_maintainsInactiveSelection = newValue;
-}
-
-// FIXME: (rdar://178266745) It is unclear if this function is needed.
-// EWS testing shows that removing it doesn't break any tests but more
-// thorough manual testing should be done before removing.
-void WebPageProxy::scheduleFullEditorStateUpdate()
-{
-    if (!hasRunningProcess())
-        return;
-
-    if (RefPtr frame = focusedFrame())
-        sendToProcessContainingFrame(frame->frameID(), Messages::WebPage::ScheduleFullEditorStateUpdate());
-    else
-        send(Messages::WebPage::ScheduleFullEditorStateUpdate());
 }
 
 static std::optional<DOMPasteAccessCategory> pasteAccessCategoryForCommand(const String& commandName)
@@ -4923,12 +4902,6 @@ void WebPageProxy::didStartDrag(std::optional<FrameIdentifier> targetFrameID)
     discardQueuedMouseEvents();
 
     sendToProcessContainingFrame(targetFrameID, Messages::WebPage::DidStartDrag(targetFrameID));
-}
-
-void WebPageProxy::dragCancelled(std::optional<FrameIdentifier> frameID)
-{
-    if (hasRunningProcess())
-        sendToProcessContainingFrame(frameID, Messages::WebPage::DragCancelled(frameID));
 }
 
 void WebPageProxy::resetCurrentDragInformation()
@@ -22406,20 +22379,29 @@ void WebPageProxy::sendToFocusedOrMainFrameProcess(M&& message, OptionSet<IPC::S
     sendToProcessContainingFrame(frame ? std::optional(frame->frameID()) : std::nullopt, std::forward<M>(message), options);
 }
 
-WebProcessProxy* WebPageProxy::focusedOrMainFrameProcessForSwift()
+WebProcessProxy* WebPageProxy::processForFrameForSwift(std::optional<FrameIdentifier> frameID)
 {
-    RefPtr frame = focusedOrMainFrame();
-    return &sendToWebPage(frame ? std::optional(frame->frameID()) : std::nullopt, [](auto& targetPage) -> WebProcessProxy& {
+    return &sendToWebPage(frameID, [](auto& targetPage) -> WebProcessProxy& {
         return targetPage.siteIsolatedProcess();
     });
 }
 
-PageIdentifier WebPageProxy::focusedOrMainFramePageIDForSwift()
+PageIdentifier WebPageProxy::pageIDForFrameForSwift(std::optional<FrameIdentifier> frameID)
 {
-    RefPtr frame = focusedOrMainFrame();
-    return sendToWebPage(frame ? std::optional(frame->frameID()) : std::nullopt, [](auto& targetPage) {
+    return sendToWebPage(frameID, [](auto& targetPage) {
         return targetPage.identifierInSiteIsolatedProcess();
     });
+}
+
+std::optional<FrameIdentifier> WebPageProxy::focusedFrameIDForSwift() const
+{
+    return m_focusedFrame ? std::optional(m_focusedFrame->frameID()) : std::nullopt;
+}
+
+std::optional<FrameIdentifier> WebPageProxy::focusedOrMainFrameIDForSwift() const
+{
+    RefPtr frame = focusedOrMainFrame();
+    return frame ? std::optional(frame->frameID()) : std::nullopt;
 }
 
 template<typename M, typename C>
@@ -23063,11 +23045,6 @@ void WebPageProxy::applyTextExtractionFilter(const String& input, CompletionHand
 TextExtractionCache& WebPageProxy::textExtractionCache() LIFETIME_BOUND
 {
     return internals().textExtractionCache;
-}
-
-void WebPageProxy::addConsoleMessage(FrameIdentifier frameID, MessageSource messageSource, MessageLevel messageLevel, String message, std::optional<ResourceLoaderIdentifier> coreIdentifier)
-{
-    sendToProcessContainingFrame(frameID, Messages::WebPage::AddConsoleMessage { frameID, messageSource, messageLevel, message, coreIdentifier });
 }
 
 #if PLATFORM(COCOA)
