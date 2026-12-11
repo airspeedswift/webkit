@@ -497,6 +497,7 @@ extension ASTBuilder {
         case .none:
             scratch = Scratch()
         }
+        assert(ASTArena.overflowRoundTripHolds)
         // The one emptying of a kept arena: neither `release` nor `recycle` empties it.
         arena.removeAll(sourceLength: sourceLength)
     }

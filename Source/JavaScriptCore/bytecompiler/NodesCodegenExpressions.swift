@@ -27,7 +27,7 @@ internal import JSCSwiftBoundary
 
 extension BytecodeGenerator {
     mutating func emitBytecode(_ node: ExprID, _ dst: RegisterID?, in context: inout GeneratorContext) -> RegisterID? {
-        switch node.primaryKind {
+        switch arena.value.kind(of: node) {
         case .null, .boolean, .string, .bigInt:
             return emitConstantBytecode(node, dst, in: &context)
         case .number:

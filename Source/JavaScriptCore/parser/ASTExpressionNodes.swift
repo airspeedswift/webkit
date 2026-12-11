@@ -122,15 +122,22 @@ struct ExprID: Hashable, Sendable {
     static let debugHookBit: UInt32 = 1 << 24
     /// The codes that name a kind: `ExprKind.allCases.count`.
     static let primaryCodes: UInt32 = 73
+    /// The handles past them, 55 pages of 2^24 each, name the arena's overflow table.
+    static let overflowCapacity = (128 - Int(primaryCodes)) << indexBits
 
     var code: UInt32 { raw >> 25 }
     var isPrimary: Bool { raw < Self.primaryCodes << 25 }
     var index: UInt32 { raw & Self.indexMask }
     var needsDebugHook: Bool { raw & Self.debugHookBit != 0 }
+    /// An overflow handle's entry in the arena's overflow table.
+    var overflowOrdinal: Int {
+        assert(!isPrimary)
+        return Int(code - Self.primaryCodes) << Self.indexBits | Int(index)
+    }
 
     func settingNeedsDebugHook() -> ExprID { ExprID(raw: raw | Self.debugHookBit) }
 
-    /// The kind of a primary handle, which every handle the arena makes is.
+    /// The kind of a primary handle (`ASTArena.kind(of:)` reads an overflow handle's).
     var primaryKind: ExprKind {
         assert(isPrimary)
         // A code below `primaryCodes` names a kind, so the optimizer folds the check once `isPrimary` is known.
@@ -144,6 +151,12 @@ struct ExprID: Hashable, Sendable {
     init(kind: ExprKind, index: UInt32) {
         assert(index < Self.indexMask)
         raw = UInt32(kind.rawValue) << 25 | index
+    }
+
+    /// The handle of the overflow table's entry `ordinal`, which `ASTArena.makeOverflowHandle` checks is in it.
+    init(overflowOrdinal ordinal: Int) {
+        assert(ordinal >= 0 && ordinal < Self.overflowCapacity)
+        raw = (Self.primaryCodes + UInt32(ordinal >> Self.indexBits)) << 25 | UInt32(ordinal) & Self.indexMask
     }
 
     private init(raw: UInt32) { self.raw = raw }
@@ -261,6 +274,20 @@ struct ExpressionNode: ASTNode {
     mutating func setIsParenthesized() { flags.insert(.parenthesized) }
     /// Records the debug hook the node's handle was given, for the generator's Debug check.
     mutating func recordDebugHook() { flags.insert(.debugHook) }
+
+    /// A node read from its slot (`ASTArena.subscript`).
+    init(header: ExprHeader, kind: Kind) {
+        position = header.position
+        endOffset = header.endOffset
+        resultDescriptor = header.resultDescriptor
+        flags = header.flags
+        self.kind = kind
+    }
+
+    /// What the node's slot holds beside its payload.
+    var header: ExprHeader {
+        ExprHeader(position: position, endOffset: endOffset, resultDescriptor: resultDescriptor, flags: flags)
+    }
 
     enum Kind {
         case null
