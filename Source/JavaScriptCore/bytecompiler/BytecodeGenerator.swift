@@ -1750,7 +1750,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
 
     @discardableResult
     mutating func emitNodeForProperty(_ dst: RegisterID?, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
-        if case .string(let value) = arena.value[node].kind,
+        if let value = arena.value.asString(node),
             let index = Optional(fromCxx: context.parseIndex(identifier(value, in: &context)))
         {
             return emitLoad(dst, GeneratorContext.encodedNumber(index), in: &context)
@@ -1799,7 +1799,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
 
     func leftHandSideNeedsCopy(_ leftHandSide: ExprID, rightHasAssignments: Bool, rightIsPure: Bool) -> Bool {
         // Reading |this| checks that it is bound, and super() throws instead of rebinding it, so it cannot change afterwards.
-        if arena.value[leftHandSide].isThisNode {
+        if arena.value.kind(of: leftHandSide).isThisNode {
             return false
         }
         return leftHandSideNeedsCopy(rightHasAssignments: rightHasAssignments, rightIsPure: rightIsPure)
@@ -1855,7 +1855,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
             !JSC.isArrowFunctionParseMode(parseMode),
             !JSC.isGeneratorOrAsyncFunctionBodyParseMode(parseMode),
             key(of: property, in: &context) == key(.length, in: &context),
-            case .resolve(let resolve) = arena.value[base].kind
+            let resolve = arena.value.asResolve(base)
         else { return false }
         return key(of: resolve.identifier, in: &context) == key(.arguments, in: &context)
     }

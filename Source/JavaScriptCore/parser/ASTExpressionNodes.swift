@@ -682,6 +682,89 @@ extension ASTArena {
     }
 }
 
+// The payload of a node of one kind, or nil where the node is of another: what `if case .kind(let payload)` read.
+extension ASTArena {
+    func asArgumentList(_ id: ExprID) -> ArgumentListNode? {
+        kind(of: id) == .argumentList ? argumentList(id).payload : nil
+    }
+
+    func asArray(_ id: ExprID) -> ArrayNode? {
+        kind(of: id) == .array ? array(id).payload : nil
+    }
+
+    func asBinaryOp(_ id: ExprID) -> BinaryOpNode? {
+        kind(of: id) == .binaryOp ? binaryOp(id).payload : nil
+    }
+
+    func asBracketAccessor(_ id: ExprID) -> BracketAccessorNode? {
+        kind(of: id) == .bracketAccessor ? bracketAccessor(id).payload : nil
+    }
+
+    func asBytecodeIntrinsic(_ id: ExprID) -> BytecodeIntrinsicNode? {
+        kind(of: id) == .bytecodeIntrinsic ? bytecodeIntrinsic(id).payload : nil
+    }
+
+    func asClassExpr(_ id: ExprID) -> ClassExprID? {
+        kind(of: id) == .classExpr ? classExpression(id).payload : nil
+    }
+
+    func asComma(_ id: ExprID) -> CommaNode? {
+        kind(of: id) == .comma ? comma(id).payload : nil
+    }
+
+    func asDotAccessor(_ id: ExprID) -> DotAccessorNode? {
+        kind(of: id) == .dotAccessor ? dotAccessor(id).payload : nil
+    }
+
+    func asFuncExpr(_ id: ExprID) -> BaseFuncExprNode? {
+        kind(of: id) == .funcExpr ? functionExpression(id).payload : nil
+    }
+
+    func asNumber(_ id: ExprID) -> NumberNode? {
+        kind(of: id) == .number ? number(id).payload : nil
+    }
+
+    func asObjectSpread(_ id: ExprID) -> SpreadExpressionNode? {
+        kind(of: id) == .objectSpread ? spread(id).payload : nil
+    }
+
+    func asOptionalChain(_ id: ExprID) -> OptionalChainNode? {
+        kind(of: id) == .optionalChain ? optionalChain(id).payload : nil
+    }
+
+    func asPrivateIdentifier(_ id: ExprID) -> JSC.JSParseIdentifier? {
+        kind(of: id) == .privateIdentifier ? identifier(id).payload : nil
+    }
+
+    func asPropertyList(_ id: ExprID) -> PropertyListNode? {
+        kind(of: id) == .propertyList ? propertyList(id).payload : nil
+    }
+
+    func asResolve(_ id: ExprID) -> ResolveNode? {
+        kind(of: id) == .resolve ? resolve(id).payload : nil
+    }
+
+    func asSpread(_ id: ExprID) -> SpreadExpressionNode? {
+        kind(of: id) == .spread ? spread(id).payload : nil
+    }
+
+    func asString(_ id: ExprID) -> JSC.JSParseIdentifier? {
+        kind(of: id) == .string ? identifier(id).payload : nil
+    }
+
+    func asTaggedTemplate(_ id: ExprID) -> TaggedTemplateNode? {
+        kind(of: id) == .taggedTemplate ? taggedTemplate(id).payload : nil
+    }
+
+    func asTemplateLiteral(_ id: ExprID) -> TemplateLiteralNode? {
+        kind(of: id) == .templateLiteral ? templateLiteral(id).payload : nil
+    }
+
+    func asTemplateString(_ id: ExprID) -> TemplateStringNode? {
+        kind(of: id) == .templateString ? templateString(id).payload : nil
+    }
+}
+
 // MARK: Constants
 
 struct NumberNode {
@@ -1576,13 +1659,13 @@ extension ASTArena {
 
     /// `ExpressionNode::isSimpleArray`: an array literal with no hole and no spread.
     func isSimpleArray(_ id: ExprID) -> Bool {
-        guard case .array(let array) = self[id].kind, array.elision == 0 else {
+        guard let array = asArray(id), array.elision == 0 else {
             return false
         }
         var current = array.elements
         while let elementID = current {
             let element = self[elementID]
-            if element.elision != 0 || self[element.value].isSpreadExpression {
+            if element.elision != 0 || kind(of: element.value).isSpreadExpression {
                 return false
             }
             current = element.next
@@ -1595,7 +1678,7 @@ extension ASTArena {
     /// False where `isArgumentsLengthAccess` is false whatever the keys: the node reads no property by name.
     @inline(always)
     func mayBeArgumentsLengthAccess(_ id: ExprID) -> Bool {
-        switch self[id].kind {
+        switch kind(of: id) {
         case .dotAccessor, .functionCallDot, .callFunctionCallDot, .applyFunctionCallDot,
             .hasOwnPropertyFunctionCallDot, .reflectConstructFunctionCallDot, .assignDot, .readModifyDot, .shortCircuitReadModifyDot:
             true
@@ -1621,16 +1704,25 @@ extension ASTArena {
     func argumentsLengthAccessNames(_ id: ExprID) -> (base: JSC.JSParseIdentifier, property: JSC.JSParseIdentifier)? {
         let base: ExprID
         let identifier: JSC.JSParseIdentifier
-        switch self[id].kind {
-        case .dotAccessor(let node): (base, identifier) = (node.base, node.identifier)
-        case .functionCallDot(let node), .callFunctionCallDot(let node, _), .applyFunctionCallDot(let node, _),
-            .hasOwnPropertyFunctionCallDot(let node), .reflectConstructFunctionCallDot(let node):
+        switch kind(of: id) {
+        case .dotAccessor:
+            let node = dotAccessor(id).payload
             (base, identifier) = (node.base, node.identifier)
-        case .assignDot(let node): (base, identifier) = (node.base, node.identifier)
-        case .readModifyDot(let node), .shortCircuitReadModifyDot(let node): (base, identifier) = (node.base, node.identifier)
+        case .functionCallDot, .hasOwnPropertyFunctionCallDot, .reflectConstructFunctionCallDot:
+            let node = functionCallDot(id).payload
+            (base, identifier) = (node.base, node.identifier)
+        case .callFunctionCallDot, .applyFunctionCallDot:
+            let node = callApplyDot(id).payload.call
+            (base, identifier) = (node.base, node.identifier)
+        case .assignDot:
+            let node = assignDot(id).payload
+            (base, identifier) = (node.base, node.identifier)
+        case .readModifyDot, .shortCircuitReadModifyDot:
+            let node = readModifyDot(id).payload
+            (base, identifier) = (node.base, node.identifier)
         default: return nil
         }
-        guard case .resolve(let resolve) = self[base].kind else {
+        guard let resolve = asResolve(base) else {
             return nil
         }
         return (resolve.identifier, identifier)

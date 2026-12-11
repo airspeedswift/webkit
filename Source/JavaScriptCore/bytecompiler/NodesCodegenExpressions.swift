@@ -505,10 +505,11 @@ extension BytecodeGenerator {
 
     // ExpressionNode::isPure: constants, and resolves of stack variables.
     mutating func isPure(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
-        switch arena.value[node].kind {
+        switch arena.value.kind(of: node) {
         case .null, .boolean, .number, .string, .bigInt:
             return true
-        case .resolve(let resolve):
+        case .resolve:
+            let resolve = arena.value.resolve(node).payload
             return variable(identifier(resolve.identifier, in: &context), in: &context).offset.isStack()
         default:
             return false
@@ -547,16 +548,20 @@ extension JSC.JSTextPosition {
 extension BytecodeGenerator {
     // ConstantNode::jsValue: an empty value when a string or BigInt is too large to allocate.
     mutating func constantValue(_ node: ExprID, in context: inout GeneratorContext) -> JSC.JSGenValue {
-        switch arena.value[node].kind {
+        switch arena.value.kind(of: node) {
         case .null:
             return GeneratorContext.encodedNull()
-        case .boolean(let value):
+        case .boolean:
+            let value = arena.value.boolean(node).payload
             return GeneratorContext.encodedBoolean(value)
-        case .number(let number):
+        case .number:
+            let number = arena.value.number(node).payload
             return GeneratorContext.encodedNumber(number.value)
-        case .string(let value):
+        case .string:
+            let value = arena.value.identifier(node).payload
             return addStringConstant(identifier(value, in: &context), in: &context)
-        case .bigInt(let bigInt):
+        case .bigInt:
+            let bigInt = arena.value.bigInt(node).payload
             return addBigIntConstant(identifier(bigInt.value, in: &context), radix: bigInt.radix, sign: bigInt.sign, in: &context)
         default:
             preconditionFailure("not a constant node")
@@ -662,7 +667,7 @@ extension BytecodeGenerator {
     }
 
     fileprivate func templateStringIsEmpty(_ string: ExprID, in context: inout GeneratorContext) -> Bool {
-        guard case .templateString(let templateString) = arena.value[string].kind, let cooked = templateString.cooked else {
+        guard let templateString = arena.value.asTemplateString(string), let cooked = templateString.cooked else {
             preconditionFailure("a template literal's strings are cooked")
         }
         return identifier(cooked, in: &context).isEmpty()
@@ -751,15 +756,16 @@ extension BytecodeGenerator {
             slot = value
         }
 
-        let tagNode = arena.value[taggedTemplate.tag]
-        if case .optionalChain(let optionalChain) = tagNode.kind, arena.value[optionalChain.expr].isLocation {
+        let tagNode = taggedTemplate.tag
+        let tagKind = arena.value.kind(of: tagNode)
+        if let optionalChain = arena.value.asOptionalChain(tagNode), arena.value.kind(of: optionalChain.expr).isLocation {
             assign(&tag, newTemporary(in: &context), &self)
             assign(&base, newTemporary(in: &context), &self)
             emitOptionalChainCallee(optionalChain, function: unwrap(tag), thisRegister: unwrap(base), in: &context)
-        } else if !tagNode.isLocation {
+        } else if !tagKind.isLocation {
             assign(&tag, newTemporary(in: &context), &self)
             assign(&tag, emitNode(tag, taggedTemplate.tag, in: &context), &self)
-        } else if case .resolve(let resolve) = tagNode.kind {
+        } else if let resolve = arena.value.asResolve(tagNode) {
             let name = identifier(resolve.identifier, in: &context)
             expectedFunction = expectedFunctionForIdentifier(name, in: &context)
 
@@ -778,12 +784,12 @@ extension BytecodeGenerator {
                 emitGetFromScope(unwrap(tag), scope: base, variable, JSC.ThrowIfNotFound, in: &context)
                 emitTDZCheckIfNecessary(variable, tag, nil, in: &context)
             }
-        } else if case .bracketAccessor(let bracket) = tagNode.kind {
+        } else if let bracket = arena.value.asBracketAccessor(tagNode) {
             assign(&base, newTemporary(in: &context), &self)
             assign(&base, emitNode(base, bracket.base, in: &context), &self)
             let property = retain(emitNodeForProperty(bracket.subscript, in: &context))
             defer { release(property) }
-            if arena.value[bracket.base].isSuperNode {
+            if arena.value.kind(of: bracket.base).isSuperNode {
                 let thisValue = retain(ensureThis(in: &context))
                 assign(
                     &tag,
@@ -812,7 +818,7 @@ extension BytecodeGenerator {
                 )
             }
         } else {
-            guard case .dotAccessor(let dot) = tagNode.kind else {
+            guard let dot = arena.value.asDotAccessor(tagNode) else {
                 preconditionFailure("a location is a resolve, a bracket accessor or a dot accessor")
             }
             assign(&tag, newTemporary(in: &context), &self)
@@ -823,7 +829,7 @@ extension BytecodeGenerator {
                 &tag,
                 emitGetPropertyValue(
                     dot,
-                    at: arena.value[taggedTemplate.tag].position,
+                    at: arena.value.header(of: taggedTemplate.tag).position,
                     unwrap(tag),
                     base: unwrap(base),
                     thisValue: &thisValue,
@@ -841,7 +847,7 @@ extension BytecodeGenerator {
         let templateObject = retain(emitGetTemplateObject(nil, node, in: &context))
         defer { release(templateObject) }
 
-        guard case .templateLiteral(let templateLiteral) = arena.value[taggedTemplate.templateLiteral].kind else {
+        guard let templateLiteral = arena.value.asTemplateLiteral(taggedTemplate.templateLiteral) else {
             preconditionFailure("a tagged template holds a template literal")
         }
         var expressionsCount: UInt32 = 0
@@ -898,13 +904,13 @@ extension BytecodeGenerator {
                 break
             }
             let value = arena.value[element].value
-            if case .string = arena.value[value].kind {
+            if arena.value.kind(of: value) == .string {
                 // Filled in by newArray(), so that a literal emitted element by element does not allocate the string twice.
                 recommendedIndexingType = JSC.leastUpperBoundOfIndexingTypes(recommendedIndexingType, JSC.ArrayWithContiguous)
                 if !hadVariableExpression {
                     constants.append(GeneratorContext.encodedEmpty())
                 }
-            } else if arena.value[value].isConstant {
+            } else if arena.value.kind(of: value).isConstant {
                 let constant = constantValue(value, in: &context)
                 if constant.isEmpty() {
                     hadVariableExpression = true
@@ -916,7 +922,7 @@ extension BytecodeGenerator {
                     }
                 }
             } else {
-                if arena.value[value].isSpreadExpression {
+                if arena.value.kind(of: value).isSpreadExpression {
                     break
                 }
                 hadVariableExpression = true
@@ -947,7 +953,7 @@ extension BytecodeGenerator {
                     guard let current = element else {
                         preconditionFailure("fewer elements than constants")
                     }
-                    if case .string(let name) = generator.arena.value[generator.arena.value[current].value].kind {
+                    if let name = generator.arena.value.asString(generator.arena.value[current].value) {
                         let string = generator.identifier(name, in: &context)
                         context.constantArrayAppend(generator.stringForArrayBufferElement(string, in: &context))
                     } else {
@@ -977,7 +983,7 @@ extension BytecodeGenerator {
 
         allDenseStrings = false
 
-        if let element = firstPutElement, arena.value[arena.value[element].value].isSpreadExpression {
+        if let element = firstPutElement, arena.value.kind(of: arena.value[element].value).isSpreadExpression {
             if !arena.value.hasElision(array) {
                 return emitNewArrayWithSpread(finalDestination(dst, in: &context), array.elements, in: &context)
             }
@@ -988,7 +994,7 @@ extension BytecodeGenerator {
         defer { scratch.value.registers.releaseUse(arrayRegister) }
         var n = firstPutElement
         while let element = n {
-            if arena.value[arena.value[element].value].isSpreadExpression {
+            if arena.value.kind(of: arena.value[element].value).isSpreadExpression {
                 break
             }
             let value = retain(emitNode(arena.value[element].value, in: &context))
@@ -1024,7 +1030,7 @@ extension BytecodeGenerator {
                 emitBinaryOp(OpAdd.opcodeID, dst: index, index, elisionRegister, int32Operands, in: &context)
             }
             let value = arena.value[element].value
-            if case .spread(let spread) = arena.value[value].kind {
+            if let spread = arena.value.asSpread(value) {
                 emitEnumeration(spread.exceptionData, subject: spread.expression, in: &context) { generator, context, value in
                     generator.emitDirectPutByVal(arrayRegister, property: index, value: value, in: &context)
                     generator.emitInc(index, in: &context)
@@ -1059,7 +1065,7 @@ extension BytecodeGenerator {
         defer { release(src) }
         var arguments = CallArguments(&self, nil, additionalArguments: 0, in: &context)
         move(arguments.thisRegister, unwrap(src), in: &context)
-        let position = arena.value[node].position
+        let position = arena.value.header(of: node).position
         let result = emitCall(
             tempDestination(dst, in: &context),
             unwrap(function),
@@ -1076,8 +1082,8 @@ extension BytecodeGenerator {
     }
 
     fileprivate func spreadSource(_ propertyList: ExprID) -> ExprID {
-        guard case .propertyList(let list) = arena.value[propertyList].kind, let assign = arena.value[list.node].assign,
-            case .objectSpread(let spread) = arena.value[assign].kind
+        guard let list = arena.value.asPropertyList(propertyList), let assign = arena.value[list.node].assign,
+            let spread = arena.value.asObjectSpread(assign)
         else {
             preconditionFailure("a spread property holds an object spread")
         }
@@ -1099,7 +1105,7 @@ extension BytecodeGenerator {
 
         var newObject: RegisterID?
         defer { release(newObject) }
-        guard case .propertyList(let first) = arena.value[propertyList].kind else {
+        guard let first = arena.value.asPropertyList(propertyList) else {
             preconditionFailure("an object literal holds a property list")
         }
         if arena.value[first.node].type.contains(.spread) {
@@ -1111,7 +1117,7 @@ extension BytecodeGenerator {
                 defer { release(src) }
                 var arguments = CallArguments(&self, nil, additionalArguments: 0, in: &context)
                 move(arguments.thisRegister, unwrap(src), in: &context)
-                let position = arena.value[node].position
+                let position = arena.value.header(of: node).position
                 let result = emitCall(
                     finalDestination(dst, function, in: &context),
                     unwrap(function),
@@ -1130,7 +1136,7 @@ extension BytecodeGenerator {
             var foundNonConstant = false
             var p: ExprID? = rest
             while let current = p {
-                guard case .propertyList(let item) = arena.value[current].kind else {
+                guard let item = arena.value.asPropertyList(current) else {
                     preconditionFailure("a property list holds property list nodes")
                 }
                 p = item.next
@@ -1201,7 +1207,7 @@ extension BytecodeGenerator {
 
         let result = move(dst, thisRegister, in: &context)
         let thisLength: Int32 = 4
-        let position = arena.value[node].position
+        let position = arena.value.header(of: node).position
         emitProfileType(thisRegister, startDivot: position, endDivot: position + thisLength, in: &context)
         return result
     }
@@ -1305,7 +1311,7 @@ extension BytecodeGenerator {
         let name = identifier(resolve.identifier, in: &context)
         let variable = variable(name, in: &context)
         let divot = resolve.start + identifierLength(name)
-        let position = arena.value[node].position
+        let position = arena.value.header(of: node).position
         if let local = variable.local {
             emitExpressionInfo(divot: divot, divotStart: resolve.start, divotEnd: divot, in: &context)
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
@@ -1336,7 +1342,7 @@ extension BytecodeGenerator {
 
     // The string of a subscript that is a string literal but not an array index.
     mutating func nonIndexStringElement(_ element: ExprID, in context: inout GeneratorContext) -> JSC.Identifier? {
-        guard case .string(let value) = arena.value[element].kind else {
+        guard let value = arena.value.asString(element) else {
             return nil
         }
         let name = identifier(value, in: &context)
@@ -1349,7 +1355,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let exceptionData = bracket.exceptionData
-        if arena.value[bracket.base].isSuperNode {
+        if arena.value.kind(of: bracket.base).isSuperNode {
             let finalDest = finalDestination(dst, in: &context)
             scratch.value.registers.retainUse(finalDest)
             defer { scratch.value.registers.releaseUse(finalDest) }
@@ -1406,7 +1412,7 @@ extension BytecodeGenerator {
             )
         }
         defer { release(base) }
-        if arena.value[bracket.base].isOptionalChainBase {
+        if arena.value.header(of: bracket.base).isOptionalChainBase {
             emitOptionalCheck(unwrap(base), in: &context)
         }
         let result: RegisterID
@@ -1441,8 +1447,8 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         // The base's flags are the parser's (code generation changes no node's kind or optional-chain flag), so
         // they are read once, before emitting the base.
-        let baseIsSuper = arena.value[dot.base].isSuperNode
-        let baseIsOptionalChainBase = arena.value[dot.base].isOptionalChainBase
+        let baseIsSuper = arena.value.kind(of: dot.base).isSuperNode
+        let baseIsOptionalChainBase = arena.value.header(of: dot.base).isOptionalChainBase
         let finalDest = finalDestination(dst, in: &context)
         scratch.value.registers.retainUse(finalDest)
         defer { scratch.value.registers.releaseUse(finalDest) }
@@ -1683,7 +1689,7 @@ extension BytecodeGenerator {
         }
 
         let name = identifier(dot.identifier, in: &context)
-        if arena.value[dot.base].isSuperNode {
+        if arena.value.kind(of: dot.base).isSuperNode {
             if thisValue == nil {
                 thisValue = retain(ensureThis(in: &context))
             }
@@ -1721,7 +1727,7 @@ extension BytecodeGenerator {
         }
 
         let name = identifier(dot.identifier, in: &context)
-        if arena.value[dot.base].isSuperNode {
+        if arena.value.kind(of: dot.base).isSuperNode {
             if thisValue == nil {
                 thisValue = retain(ensureThis(in: &context))
             }
@@ -1754,7 +1760,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let expectedFunction: ExpectedFunction
-        if case .resolve(let resolve) = arena.value[newExpression.expr].kind {
+        if let resolve = arena.value.asResolve(newExpression.expr) {
             expectedFunction = expectedFunctionForIdentifier(identifier(resolve.identifier, in: &context), in: &context)
         } else {
             expectedFunction = .noExpectedFunction
@@ -1789,8 +1795,8 @@ extension BytecodeGenerator {
 
     // The single spread argument of `f(...x)`, when the first argument is a spread.
     fileprivate func firstArgumentSpread(_ arguments: ArgumentsNode?) -> SpreadExpressionNode? {
-        guard let list = arguments?.listNode, case .argumentList(let node) = arena.value[list].kind,
-            case .spread(let spread) = arena.value[node.expr].kind
+        guard let list = arguments?.listNode, let node = arena.value.asArgumentList(list),
+            let spread = arena.value.asSpread(node.expr)
         else {
             return nil
         }
@@ -2023,12 +2029,12 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        if arena.value[call.expr].isSuperNode {
+        if arena.value.kind(of: call.expr).isSuperNode {
             return emitSuperCallBytecode(call, dst, in: &context)
         }
 
         let exceptionData = call.exceptionData
-        if case .optionalChain(let optionalChain) = arena.value[call.expr].kind, arena.value[optionalChain.expr].isLocation {
+        if let optionalChain = arena.value.asOptionalChain(call.expr), arena.value.kind(of: optionalChain.expr).isLocation {
             assert(!call.isOptionalCall)
             let function = tempDestination(dst, in: &context)
             scratch.value.registers.retainUse(function)
@@ -2209,7 +2215,7 @@ extension BytecodeGenerator {
         let returnValue = finalDestination(dst, function, in: &context)
         scratch.value.registers.retainUse(returnValue)
         defer { scratch.value.registers.releaseUse(returnValue) }
-        let baseIsSuper = arena.value[call.base].isSuperNode
+        let baseIsSuper = arena.value.kind(of: call.base).isSuperNode
         let subscriptName = nonIndexStringElement(call.subscript, in: &context)
 
         let base: RegisterID?
@@ -2229,7 +2235,7 @@ extension BytecodeGenerator {
                 )
             }
 
-            if arena.value[call.base].isOptionalChainBase {
+            if arena.value.header(of: call.base).isOptionalChainBase {
                 emitOptionalCheck(unwrap(base), in: &context)
             }
         }
@@ -2316,8 +2322,8 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         // Read once, before the base is emitted: code generation changes no node's kind or optional-chain flag.
-        let baseIsSuper = arena.value[call.base].isSuperNode
-        let baseIsOptionalChainBase = arena.value[call.base].isOptionalChainBase
+        let baseIsSuper = arena.value.kind(of: call.base).isSuperNode
+        let baseIsOptionalChainBase = arena.value.header(of: call.base).isOptionalChainBase
         let function = tempDestination(dst, in: &context)
         scratch.value.registers.retainUse(function)
         defer { scratch.value.registers.releaseUse(function) }
@@ -2385,7 +2391,7 @@ extension BytecodeGenerator {
         scratch.value.registers.retainUse(base)
         defer { scratch.value.registers.releaseUse(base) }
 
-        if arena.value[call.base].isOptionalChainBase {
+        if arena.value.header(of: call.base).isOptionalChainBase {
             emitOptionalCheck(base, in: &context)
         }
 
@@ -2401,7 +2407,7 @@ extension BytecodeGenerator {
         func makeFunction(_ generator: inout BytecodeGenerator, in context: inout GeneratorContext) {
             let callPublicName = context.commonIdentifier(.CallPublicName)
             let made: RegisterID
-            if generator.arena.value[call.base].isSuperNode {
+            if generator.arena.value.kind(of: call.base).isSuperNode {
                 let thisValue = generator.ensureThis(in: &context)
                 generator.scratch.value.registers.retainUse(thisValue)
                 made = generator.emitGetById(
@@ -2462,7 +2468,7 @@ extension BytecodeGenerator {
         }
         do {
             let firstArgument = call.args.listNode.flatMap { list -> ArgumentListNode? in
-                guard case .argumentList(let argument) = arena.value[list].kind else {
+                guard let argument = arena.value.asArgumentList(list) else {
                     return nil
                 }
                 return argument
@@ -2571,7 +2577,7 @@ extension BytecodeGenerator {
         scratch.value.registers.retainUse(base)
         defer { scratch.value.registers.releaseUse(base) }
 
-        if arena.value[call.base].isOptionalChainBase {
+        if arena.value.header(of: call.base).isOptionalChainBase {
             emitOptionalCheck(base, in: &context)
         }
 
@@ -2599,7 +2605,7 @@ extension BytecodeGenerator {
             preconditionFailure("hasOwnProperty's call has one argument")
         }
         let argument = argumentListNode(list).expr
-        guard case .resolve(let argumentResolve) = arena.value[argument].kind else {
+        guard let argumentResolve = arena.value.asResolve(argument) else {
             preconditionFailure("hasOwnProperty's argument is a resolve node")
         }
         var forInContext: Int?
@@ -2611,11 +2617,11 @@ extension BytecodeGenerator {
 
         let canUseFastHasOwnProperty: Bool
         if let forInContext, let baseVariable = scratch.value.forInContextStack[forInContext].baseVariable {
-            if case .resolve(let baseResolve) = arena.value[call.base].kind {
+            if let baseResolve = arena.value.asResolve(call.base) {
                 canUseFastHasOwnProperty =
                     variable(identifier(baseResolve.identifier, in: &context), in: &context)
                     .identity == baseVariable
-            } else if arena.value[call.base].isThisNode {
+            } else if arena.value.kind(of: call.base).isThisNode {
                 // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
                 canUseFastHasOwnProperty =
                     variable(context.commonIdentifier(.ThisPrivateName), .local, in: &context)
@@ -2717,7 +2723,7 @@ extension BytecodeGenerator {
         scratch.value.registers.retainUse(base)
         defer { scratch.value.registers.releaseUse(base) }
 
-        if arena.value[call.base].isOptionalChainBase {
+        if arena.value.header(of: call.base).isOptionalChainBase {
             emitOptionalCheck(base, in: &context)
         }
 
@@ -2727,7 +2733,7 @@ extension BytecodeGenerator {
         func makeFunction(_ generator: inout BytecodeGenerator, in context: inout GeneratorContext) {
             let applyPublicName = context.commonIdentifier(.ApplyPublicName)
             let made: RegisterID
-            if generator.arena.value[call.base].isSuperNode {
+            if generator.arena.value.kind(of: call.base).isSuperNode {
                 let thisValue = generator.ensureThis(in: &context)
                 generator.scratch.value.registers.retainUse(thisValue)
                 made = generator.emitGetById(
@@ -2794,7 +2800,7 @@ extension BytecodeGenerator {
         if mayBeCall {
             if let list = call.args.listNode {
                 let first = argumentListNode(list)
-                if case .spread(let spread) = arena.value[first.expr].kind {
+                if let spread = arena.value.asSpread(first.expr) {
                     let realFunction = unwrap(move(newTemporary(in: &context), base, in: &context))
                     scratch.value.registers.retainUse(realFunction)
                     defer { scratch.value.registers.releaseUse(realFunction) }
@@ -2867,7 +2873,7 @@ extension BytecodeGenerator {
                 } else if let second = first.next {
                     assert(arena.value.isSimpleArray(argumentListNode(second).expr))
                     assert(argumentListNode(second).next == nil)
-                    guard case .array(let array) = arena.value[argumentListNode(second).expr].kind else {
+                    guard let array = arena.value.asArray(argumentListNode(second).expr) else {
                         preconditionFailure("apply's second argument is a simple array here")
                     }
                     // The call's arguments are the array's elements. No argument list is built: the elements are
@@ -3029,7 +3035,7 @@ extension BytecodeGenerator {
         var callArguments = CallArguments(&self, nil, additionalArguments: argumentCount, in: &context)
 
         emitNode(callArguments.thisRegister, call.base, in: &context)
-        if arena.value[call.base].isOptionalChainBase {
+        if arena.value.header(of: call.base).isOptionalChainBase {
             emitOptionalCheck(callArguments.thisRegister, in: &context)
         }
         let exceptionData = call.exceptionData
@@ -3051,7 +3057,7 @@ extension BytecodeGenerator {
         emitNode(target, argumentListNode(list).expr, in: &context)
         var constructArguments: CallArguments?
         let argumentsListExpression = argumentListNode(argumentsList).expr
-        if case .array(let array) = arena.value[argumentsListExpression].kind, arena.value.isSimpleArray(argumentsListExpression) {
+        if let array = arena.value.asArray(argumentsListExpression), arena.value.isSimpleArray(argumentsListExpression) {
             var elementCount: UInt32 = 0
             var element = array.elements
             while let current = element {
@@ -3102,7 +3108,7 @@ extension BytecodeGenerator {
             )
             constructArguments = consume arguments
         } else {
-            if !arena.value[argumentsListExpression].isArrayLiteral {
+            if !arena.value.kind(of: argumentsListExpression).isArrayLiteral {
                 emitJumpIfFalse(emitIsObject(newTemporary(in: &context), argumentsListRegister, in: &context), realCall, in: &context)
             }
             emitConstructVarargs(
@@ -3171,8 +3177,9 @@ extension BytecodeGenerator {
 
     // needsHomeObject
     fileprivate mutating func needsHomeObject(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
-        switch arena.value[node].kind {
-        case .funcExpr(let function), .arrowFuncExpr(let function), .methodDefinition(let function):
+        switch arena.value.kind(of: node) {
+        case .funcExpr, .arrowFuncExpr, .methodDefinition:
+            let function = arena.value.functionExpression(node).payload
             return context.functionMetadataSuperBinding(function.metadata.index) == .Needed
         default:
             return false
@@ -3199,7 +3206,7 @@ extension BytecodeGenerator {
                 emitLoadUndefined(arguments.thisRegister, in: &context)
                 let name = identifier(unwrap(node.name), in: &context)
                 emitLoad(arguments.argumentRegister(0), name, in: &context)
-                let position = arena.value[list].position
+                let position = arena.value.header(of: list).position
                 let symbol = emitCall(
                     finalDestination(nil, function, in: &context),
                     function,
@@ -3261,7 +3268,7 @@ extension BytecodeGenerator {
     // makeClassElementDefinition
     fileprivate mutating func makeClassElementDefinition(_ p: ExprID, in context: inout GeneratorContext) -> ClassElementDefinition {
         let node = arena.value[propertyListNode(p).node]
-        let initializerPosition = node.assign.map { arena.value[$0].position }
+        let initializerPosition = node.assign.map { arena.value.header(of: $0).position }
 
         let kind: ClassElementDefinition.Kind
         if node.isStaticClassBlock {
@@ -3276,7 +3283,7 @@ extension BytecodeGenerator {
 
         return ClassElementDefinition(
             ident: identifier(unwrap(node.name), in: &context),
-            position: arena.value[p].position,
+            position: arena.value.header(of: p).position,
             initializerPosition: initializerPosition,
             kind: kind
         )
@@ -3662,7 +3669,7 @@ extension BytecodeGenerator {
         // Private fields are handled in a synthetic classFieldInitializer function, not here.
         assert(!node.type.contains(.privateField))
 
-        let position = arena.value[list].position
+        let position = arena.value.header(of: list).position
         let assign = unwrap(node.assign)
         if isUnderscoreProtoSetter(node, in: &context) {
             let prototype = unwrap(emitNode(assign, in: &context))
@@ -3816,7 +3823,7 @@ extension BytecodeGenerator {
         }
         emitNodeInTailPosition(finalDest, optionalChain.expr, in: &context)
         if optionalChain.isOutermost {
-            popOptionalChainTarget(finalDest, isDelete: arena.value[optionalChain.expr].isDeleteNode, in: &context)
+            popOptionalChainTarget(finalDest, isDelete: arena.value.kind(of: optionalChain.expr).isDeleteNode, in: &context)
         }
         return finalDest
     }
@@ -3829,10 +3836,10 @@ extension BytecodeGenerator {
     ) {
         assert(optionalChain.isOutermost)
         pushOptionalChainTarget()
-        if case .bracketAccessor(let bracket) = arena.value[optionalChain.expr].kind {
-            assert(!arena.value[bracket.base].isSuperNode)
+        if let bracket = arena.value.asBracketAccessor(optionalChain.expr) {
+            assert(!arena.value.kind(of: bracket.base).isSuperNode)
             emitNode(thisRegister, bracket.base, in: &context)
-            if arena.value[bracket.base].isOptionalChainBase {
+            if arena.value.header(of: bracket.base).isOptionalChainBase {
                 emitOptionalCheck(thisRegister, in: &context)
             }
             let exceptionData = bracket.exceptionData
@@ -3856,12 +3863,12 @@ extension BytecodeGenerator {
                 _ = emitGetByVal(function, base: thisRegister, property: unwrap(property), in: &context)
             }
         } else {
-            guard case .dotAccessor(let dot) = arena.value[optionalChain.expr].kind else {
+            guard let dot = arena.value.asDotAccessor(optionalChain.expr) else {
                 preconditionFailure("an optional chain callee is a bracket or dot accessor")
             }
-            assert(!arena.value[dot.base].isSuperNode)
+            assert(!arena.value.kind(of: dot.base).isSuperNode)
             emitNode(thisRegister, dot.base, in: &context)
-            if arena.value[dot.base].isOptionalChainBase {
+            if arena.value.header(of: dot.base).isOptionalChainBase {
                 emitOptionalCheck(thisRegister, in: &context)
             }
             let exceptionData = dot.exceptionData
@@ -3871,7 +3878,7 @@ extension BytecodeGenerator {
                 divotEnd: exceptionData.divotEnd,
                 in: &context
             )
-            emitGetPropertyValue(dot, at: arena.value[optionalChain.expr].position, function, base: thisRegister, in: &context)
+            emitGetPropertyValue(dot, at: arena.value.header(of: optionalChain.expr).position, function, base: thisRegister, in: &context)
         }
 
         let endLabel = newLabel()
@@ -3895,7 +3902,7 @@ extension BytecodeGenerator {
             emitDebugHook(node, in: &context)
         }
 
-        if arena.value[optionalChain.expr].isDeleteNode {
+        if arena.value.kind(of: optionalChain.expr).isDeleteNode {
             emitExpressionBytecodeInConditionContext(
                 node,
                 trueTarget: trueTarget,

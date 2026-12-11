@@ -44,8 +44,9 @@ enum ParsedRootSwift {
         else {
             return nil
         }
-        switch arena[expression].kind {
-        case .funcExpr(let function), .methodDefinition(let function):
+        switch arena.kind(of: expression) {
+        case .funcExpr, .methodDefinition:
+            let function = arena.functionExpression(expression).payload
             return function.metadata
         default:
             return nil

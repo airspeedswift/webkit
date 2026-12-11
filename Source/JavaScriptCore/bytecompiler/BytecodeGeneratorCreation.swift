@@ -61,7 +61,7 @@ extension BytecodeGenerator {
             }
             length -= 1
             let value = arena.value[current].value
-            assert(!arena.value[value].isSpreadExpression)
+            assert(!arena.value.kind(of: value).isSpreadExpression)
             let register = newRetainedTemporary(in: &context)
             if let first {
                 assert(register == scratch.value.registers.local(count, after: first))
@@ -278,12 +278,14 @@ extension BytecodeGenerator {
     }
 
     mutating func shouldSetFunctionName(_ node: ExprID, in context: inout GeneratorContext) -> Bool {
-        switch arena.value[node].kind {
-        case .funcExpr(let function), .arrowFuncExpr(let function), .methodDefinition(let function):
+        switch arena.value.kind(of: node) {
+        case .funcExpr, .arrowFuncExpr, .methodDefinition:
+            let function = arena.value.functionExpression(node).payload
             if !context.functionMetadataEcmaName(function.metadata.index).isNull() {
                 return false
             }
-        case .classExpr(let classID):
+        case .classExpr:
+            let classID = arena.value.classExpression(node).payload
             let classExprNode = arena.value[classID]
             if !classExprNode.ecmaName.isNull {
                 return false
@@ -562,15 +564,15 @@ extension BytecodeGenerator {
     }
 
     mutating func emitGetTemplateObject(_ dst: RegisterID?, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID {
-        guard case .taggedTemplate(let taggedTemplate) = arena.value[node].kind,
-            case .templateLiteral(let templateLiteral) = arena.value[taggedTemplate.templateLiteral].kind
+        guard let taggedTemplate = arena.value.asTaggedTemplate(node),
+            let templateLiteral = arena.value.asTemplateLiteral(taggedTemplate.templateLiteral)
         else {
             preconditionFailure("a tagged template node")
         }
 
         var templateString: ExpressionListID? = templateLiteral.templateStrings
         while let current = templateString {
-            guard case .templateString(let string) = arena.value[arena.value[current].value].kind else {
+            guard let string = arena.value.asTemplateString(arena.value[current].value) else {
                 preconditionFailure("a template literal's strings are template string nodes")
             }
             guard let raw = string.raw else {
@@ -584,7 +586,7 @@ extension BytecodeGenerator {
             }
             templateString = arena.value[current].next
         }
-        let constant = addTemplateObjectConstant(endOffset: arena.value[node].endOffset, in: &context)
+        let constant = addTemplateObjectConstant(endOffset: arena.value.header(of: node).endOffset, in: &context)
         scratch.value.registers.retainUse(constant)
         defer { scratch.value.registers.releaseUse(constant) }
         guard let dst else {

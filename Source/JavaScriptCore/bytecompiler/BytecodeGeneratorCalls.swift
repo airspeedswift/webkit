@@ -62,8 +62,8 @@ extension BytecodeGenerator {
     // The single spread argument of `f(...x)`, if the call has one.
     private func spreadArgument(of arguments: borrowing CallArguments) -> SpreadExpressionNode? {
         guard let list = arguments.argumentsNode?.listNode,
-            case .argumentList(let node) = arena.value[list].kind,
-            case .spread(let spread) = arena.value[node.expr].kind
+            let node = arena.value.asArgumentList(list),
+            let spread = arena.value.asSpread(node.expr)
         else {
             return nil
         }
@@ -84,7 +84,7 @@ extension BytecodeGenerator {
         defer { scratch.value.spreadBitLists.give(&spreadBits) }
         var node = elements
         while let current = node {
-            spreadBits.append(arena.value[arena.value[current].value].isSpreadExpression)
+            spreadBits.append(arena.value.kind(of: arena.value[current].value).isSpreadExpression)
 
             let register = newRetainedTemporary(in: &context)
             argv.append(register)
@@ -100,7 +100,7 @@ extension BytecodeGenerator {
             var node = elements
             while let current = node {
                 let value = arena.value[current].value
-                if case .spread(let spread) = arena.value[value].kind {
+                if let spread = arena.value.asSpread(value) {
                     let expression = spread.expression
                     let tmp = newRetainedTemporary(in: &context)
                     defer { scratch.value.registers.releaseUse(tmp) }
@@ -459,10 +459,10 @@ extension BytecodeGenerator {
     ) -> RegisterID {
         precondition(opcodeID != OpCallDirectEval.opcodeID)
         let expression = spread.expression
-        if case .array(let arrayNode) = arena.value[expression].kind {
+        if let arrayNode = arena.value.asArray(expression) {
             let elements = arrayNode.elements
             if let elements, arena.value[elements].next == nil,
-                case .spread(let innerSpread) = arena.value[arena.value[elements].value].kind
+                let innerSpread = arena.value.asSpread(arena.value[elements].value)
             {
                 let expression = innerSpread.expression
                 let argumentRegister = tempDestination(
@@ -837,9 +837,9 @@ extension BytecodeGenerator {
         if let argumentsNode = arguments.argumentsNode {
             if let spread = spreadArgument(of: arguments) {
                 let expression = spread.expression
-                if case .array(let arrayNode) = arena.value[expression].kind, let elements = arrayNode.elements,
+                if let arrayNode = arena.value.asArray(expression), let elements = arrayNode.elements,
                     arena.value[elements].next == nil,
-                    case .spread(let innerSpread) = arena.value[arena.value[elements].value].kind
+                    let innerSpread = arena.value.asSpread(arena.value[elements].value)
                 {
                     let expression = innerSpread.expression
                     let argumentRegister = tempDestination(

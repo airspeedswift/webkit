@@ -840,7 +840,7 @@ extension BytecodeGenerator {
 
     // The argument list node an argument list's link names; a link to any other node is a generator bug and traps.
     func argumentListNode(_ node: ExprID) -> ArgumentListNode {
-        guard case .argumentList(let list) = arena.value[node].kind else {
+        guard let list = arena.value.asArgumentList(node) else {
             preconditionFailure("an argument list holds only argument list nodes")
         }
         return list
@@ -1222,7 +1222,7 @@ extension BytecodeGenerator {
     }
 
     mutating func emitDebugHook(_ node: ExprID, data: RegisterID? = nil, in context: inout GeneratorContext) {
-        emitDebugHook(JSC.WillExecuteStatement, arena.value[node].position, data: data, in: &context)
+        emitDebugHook(JSC.WillExecuteStatement, arena.value.header(of: node).position, data: data, in: &context)
     }
 
     mutating func emitWillLeaveCallFrameDebugHook(in context: inout GeneratorContext) {

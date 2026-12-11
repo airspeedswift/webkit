@@ -480,7 +480,7 @@ extension BytecodeGenerator {
         guard shouldEmitTypeProfilerHooks else { return nil }
 
         let ident = identifier(name, in: &context)
-        let position = arena.value[node].position
+        let position = arena.value.header(of: node).position
         let variable = variable(ident, in: &context)
         if let local = variable.local {
             emitProfileType(
@@ -523,7 +523,7 @@ extension BytecodeGenerator {
         // Lexical declarations like 'let' must move undefined into their variables so we don't
         // get TDZ errors for situations like this: `let x; x;`
         let ident = identifier(name, in: &context)
-        let position = arena.value[node].position
+        let position = arena.value.header(of: node).position
         let variable = variable(ident, in: &context)
         if let local = variable.local {
             emitLoadUndefined(local, in: &context)
@@ -836,10 +836,12 @@ extension BytecodeGenerator {
     // MARK: For-in
 
     private mutating func tryGetBoundLocal(_ lexpr: ExprID, in context: inout GeneratorContext) -> RegisterID? {
-        switch arena.value[lexpr].kind {
-        case .resolve(let resolve):
+        switch arena.value.kind(of: lexpr) {
+        case .resolve:
+            let resolve = arena.value.resolve(lexpr).payload
             return variable(identifier(resolve.identifier, in: &context), in: &context).local
-        case .destructuringAssignment(let assignment):
+        case .destructuringAssignment:
+            let assignment = arena.value.destructuringAssignment(lexpr).payload
             guard case .binding(let binding) = arena.value[assignment.bindings].kind else {
                 return nil
             }
@@ -858,7 +860,7 @@ extension BytecodeGenerator {
         propertyName: RegisterID,
         in context: inout GeneratorContext
     ) {
-        let lexprPosition = arena.value[node.lexpr].position
+        let lexprPosition = arena.value.header(of: node.lexpr).position
         func emitResolveVariable(
             _ generator: inout BytecodeGenerator,
             _ name: JSC.JSParseIdentifier,
@@ -911,23 +913,27 @@ extension BytecodeGenerator {
             )
         }
 
-        switch arena.value[node.lexpr].kind {
-        case .resolve(let resolve):
+        switch arena.value.kind(of: node.lexpr) {
+        case .resolve:
+            let resolve = arena.value.resolve(node.lexpr).payload
             emitResolveVariable(&self, resolve.identifier, in: &context)
 
-        case .assignResolve(let assign):
+        case .assignResolve:
+            let assign = arena.value.assignResolve(node.lexpr).payload
             emitResolveVariable(&self, assign.identifier, in: &context)
 
-        case .dotAccessor(let assignNode):
+        case .dotAccessor:
+            let assignNode = arena.value.dotAccessor(node.lexpr).payload
             let base = unwrap(emitNode(assignNode.base, in: &context))
             scratch.value.registers.retainUse(base)
             defer { scratch.value.registers.releaseUse(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitPutProperty(assignNode, at: arena.value[node.lexpr].position, base: base, value: propertyName, in: &context)
+            emitPutProperty(assignNode, at: arena.value.header(of: node.lexpr).position, base: base, value: propertyName, in: &context)
             emitProfileType(propertyName, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
-        case .bracketAccessor(let assignNode):
+        case .bracketAccessor:
+            let assignNode = arena.value.bracketAccessor(node.lexpr).payload
             let base = unwrap(emitNode(assignNode.base, in: &context))
             scratch.value.registers.retainUse(base)
             defer { scratch.value.registers.releaseUse(base) }
@@ -936,7 +942,7 @@ extension BytecodeGenerator {
             defer { scratch.value.registers.releaseUse(subscriptRegister) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            if arena.value[assignNode.base].isSuperNode {
+            if arena.value.kind(of: assignNode.base).isSuperNode {
                 let thisValue = ensureThis(in: &context)
                 scratch.value.registers.retainUse(thisValue)
                 defer { scratch.value.registers.releaseUse(thisValue) }
@@ -946,7 +952,8 @@ extension BytecodeGenerator {
             }
             emitProfileType(propertyName, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
-        case .destructuringAssignment(let assignNode):
+        case .destructuringAssignment:
+            let assignNode = arena.value.destructuringAssignment(node.lexpr).payload
             guard case .binding(let simpleBinding) = arena.value[assignNode.bindings].kind else {
                 bindValue(assignNode.bindings, propertyName, in: &context)
                 return
@@ -976,9 +983,9 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) {
-        let lexpr = arena.value[node.lexpr]
+        let lexpr = arena.value.kind(of: node.lexpr)
         if !lexpr.isAssignResolveNode && !lexpr.isAssignmentLocation {
-            assert(lexpr.isFunctionCall)
+            assert(arena.value.isFunctionCall(node.lexpr))
             emitNode(node.lexpr, in: &context)
             emitThrowReferenceError(node.exceptionData, .forInNotReference, in: &context)
             return
@@ -1083,8 +1090,8 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) {
-        if !arena.value[node.lexpr].isAssignmentLocation {
-            assert(arena.value[node.lexpr].isFunctionCall)
+        if !arena.value.kind(of: node.lexpr).isAssignmentLocation {
+            assert(arena.value.isFunctionCall(node.lexpr))
             emitNode(node.lexpr, in: &context)
             emitThrowReferenceError(node.exceptionData, .forOfNotReference, in: &context)
             return
@@ -1133,8 +1140,9 @@ extension BytecodeGenerator {
         isAwaitUsingDeclaration: Bool,
         in context: inout GeneratorContext
     ) {
-        switch arena.value[node.lexpr].kind {
-        case .resolve(let resolve):
+        switch arena.value.kind(of: node.lexpr) {
+        case .resolve:
+            let resolve = arena.value.resolve(node.lexpr).payload
             let ident = identifier(resolve.identifier, in: &context)
             let variable = variable(ident, in: &context)
             if let local = variable.local {
@@ -1168,7 +1176,7 @@ extension BytecodeGenerator {
                     in: &context
                 )
             }
-            let position = arena.value[node.lexpr].position
+            let position = arena.value.header(of: node.lexpr).position
             emitProfileType(
                 value,
                 variable,
@@ -1185,16 +1193,18 @@ extension BytecodeGenerator {
                 )
             }
 
-        case .dotAccessor(let assignNode):
+        case .dotAccessor:
+            let assignNode = arena.value.dotAccessor(node.lexpr).payload
             let base = unwrap(emitNode(assignNode.base, in: &context))
             scratch.value.registers.retainUse(base)
             defer { scratch.value.registers.releaseUse(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitPutProperty(assignNode, at: arena.value[node.lexpr].position, base: base, value: value, in: &context)
+            emitPutProperty(assignNode, at: arena.value.header(of: node.lexpr).position, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
-        case .bracketAccessor(let assignNode):
+        case .bracketAccessor:
+            let assignNode = arena.value.bracketAccessor(node.lexpr).payload
             let base = unwrap(emitNode(assignNode.base, in: &context))
             scratch.value.registers.retainUse(base)
             defer { scratch.value.registers.releaseUse(base) }
@@ -1202,7 +1212,7 @@ extension BytecodeGenerator {
 
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            if arena.value[assignNode.base].isSuperNode {
+            if arena.value.kind(of: assignNode.base).isSuperNode {
                 let thisValue = ensureThis(in: &context)
                 scratch.value.registers.retainUse(thisValue)
                 defer { scratch.value.registers.releaseUse(thisValue) }
@@ -1212,7 +1222,8 @@ extension BytecodeGenerator {
             }
             emitProfileType(value, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
-        case .destructuringAssignment(let assignNode):
+        case .destructuringAssignment:
+            let assignNode = arena.value.destructuringAssignment(node.lexpr).payload
             bindValue(assignNode.bindings, value, in: &context)
 
         default:
@@ -1413,8 +1424,9 @@ extension BytecodeGenerator {
                 preconditionFailure("a case clause has an expression")
             }
             literalVector.append(clauseExpression)
-            switch arena.value[clauseExpression].kind {
-            case .number(let number):
+            switch arena.value.kind(of: clauseExpression) {
+            case .number:
+                let number = arena.value.number(clauseExpression).payload
                 let value = number.value
                 // truncateDoubleToInt32 and a compare back: -0 is 0, NaN and out-of-range values are not int32.
                 guard typeForTable.rawValue & ~SwitchKind.number.rawValue == 0, let intVal = Int32(exactly: value) else {
@@ -1424,7 +1436,8 @@ extension BytecodeGenerator {
                 minNum = min(minNum, intVal)
                 maxNum = max(maxNum, intVal)
                 typeForTable = .number
-            case .string(let name):
+            case .string:
+                let name = arena.value.identifier(clauseExpression).payload
                 if typeForTable.rawValue & ~SwitchKind.string.rawValue != 0 {
                     typeForTable = .neither
                     return
@@ -1902,13 +1915,13 @@ extension BytecodeGenerator {
         else {
             preconditionFailure("a wrapper function's body is one expression statement")
         }
-        assert(arena.value[expr].isFuncExprNode)
+        assert(arena.value.kind(of: expr).isFuncExprNode)
         return expr
     }
 
     // The wrapped body's own super binding, not the wrapper's: a body that does not use super gets no [[HomeObject]].
     private func wrappedFunctionSuperBinding(_ funcExpr: ExprID, in context: inout GeneratorContext) -> JSC.SuperBinding {
-        guard case .funcExpr(let function) = arena.value[funcExpr].kind else {
+        guard let function = arena.value.asFuncExpr(funcExpr) else {
             preconditionFailure("a wrapper function's body is a function expression")
         }
         return context.functionMetadataSuperBinding(function.metadata.index)
@@ -2440,7 +2453,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let dst = finalDestination(dst, in: &context)
-        switch arena.value[node].kind {
+        switch arena.value.kind(of: node) {
         case .funcExpr:
             return emitNewFunctionExpression(dst, node, in: &context)
         case .arrowFuncExpr:
@@ -2496,7 +2509,7 @@ extension BytecodeGenerator {
         let arg = unwrap(emitNode(awaitNode.argument, in: &context))
         scratch.value.registers.retainUse(arg)
         defer { scratch.value.registers.releaseUse(arg) }
-        return emitAwait(dst ?? newTemporary(in: &context), arg, arena.value[node].position, in: &context)
+        return emitAwait(dst ?? newTemporary(in: &context), arg, arena.value.header(of: node).position, in: &context)
     }
 
     // MARK: Class fields
@@ -2598,11 +2611,11 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        guard case .classExpr(let classID) = arena.value[node].kind else {
+        guard let classID = arena.value.asClassExpr(node) else {
             preconditionFailure("not a class expression")
         }
         let classNode = arena.value[classID]
-        let position = arena.value[node].position
+        let position = arena.value.header(of: node).position
         return withStrictMode { generator in
             generator.emitClassExpression(classNode, position, dst, in: &context)
         }
@@ -2658,8 +2671,9 @@ extension BytecodeGenerator {
         if let constructorExpression = node.constructorExpression {
             // A written constructor is a method definition; both function expression kinds are taken.
             let funcExpr: BaseFuncExprNode
-            switch arena.value[constructorExpression].kind {
-            case .funcExpr(let function), .methodDefinition(let function):
+            switch arena.value.kind(of: constructorExpression) {
+            case .funcExpr, .methodDefinition:
+                let function = arena.value.functionExpression(constructorExpression).payload
                 funcExpr = function
             default:
                 preconditionFailure("a class constructor is a function expression")

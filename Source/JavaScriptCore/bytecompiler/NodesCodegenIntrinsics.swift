@@ -191,7 +191,7 @@ extension BytecodeGenerator {
 
 extension BytecodeGenerator {
     private func intrinsicArgument(_ listNode: ExprID) -> ArgumentListNode {
-        guard case .argumentList(let argument) = arena.value[listNode].kind else {
+        guard let argument = arena.value.asArgumentList(listNode) else {
             preconditionFailure("an intrinsic's argument is an argument list node")
         }
         return argument
@@ -223,7 +223,7 @@ extension BytecodeGenerator {
 
     // An argument that must be a string literal; another kind traps.
     private func intrinsicStringArgument(_ listNode: ExprID, in context: inout GeneratorContext) -> JSC.Identifier {
-        guard case .string(let value) = arena.value[intrinsicArgument(listNode).expr].kind else {
+        guard let value = arena.value.asString(intrinsicArgument(listNode).expr) else {
             preconditionFailure("an intrinsic argument that must be a string literal")
         }
         return identifier(value, in: &context)
@@ -506,7 +506,7 @@ extension BytecodeGenerator {
         _ field: (JSC.BytecodeIntrinsicID) -> JSC.JSGenInternalField,
         in context: inout GeneratorContext
     ) -> UInt32 {
-        guard case .bytecodeIntrinsic(let fieldNode) = arena.value[intrinsicArgument(listNode).expr].kind else {
+        guard let fieldNode = arena.value.asBytecodeIntrinsic(intrinsicArgument(listNode).expr) else {
             preconditionFailure("an internal field argument that is not an intrinsic")
         }
         assert(fieldNode.entry.type() == .Emitter)
@@ -563,7 +563,7 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let argument = firstIntrinsicArgument(node)
-        guard case .number(let number) = arena.value[intrinsicArgument(argument).expr].kind else {
+        guard let number = arena.value.asNumber(intrinsicArgument(argument).expr) else {
             preconditionFailure("an argument index that is not a number literal")
         }
         // An index out of the Int32 range traps.
@@ -621,7 +621,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         let argument = firstIntrinsicArgument(node)
         assert(isLastIntrinsicArgument(argument))
-        if arena.value[intrinsicArgument(argument).expr].isString {
+        if arena.value.kind(of: intrinsicArgument(argument).expr).isString {
             let message = intrinsicStringArgument(argument, in: &context)
             if errorType == .TypeError {
                 emitThrowTypeError(message: message, in: &context)

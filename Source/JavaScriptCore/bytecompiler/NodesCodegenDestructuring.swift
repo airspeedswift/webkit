@@ -217,7 +217,7 @@ extension BytecodeGenerator {
     }
 
     private func resolveTarget(_ element: AssignmentElementPattern) -> ResolveNode? {
-        if case .resolve(let resolve) = arena.value[element.assignmentTarget].kind { return resolve }
+        if let resolve = arena.value.asResolve(element.assignmentTarget) { return resolve }
         return nil
     }
 
@@ -281,10 +281,10 @@ extension BytecodeGenerator {
             }
 
             if let defaultValue = target.defaultValue {
-                if arena.value[defaultValue].isConstant {
+                if arena.value.kind(of: defaultValue).isConstant {
                     continue
                 }
-                if case .resolve(let resolve) = arena.value[defaultValue].kind, !getFromScopeCanThrow(resolve, in: &context) {
+                if let resolve = arena.value.asResolve(defaultValue), !getFromScopeCanThrow(resolve, in: &context) {
                     continue
                 }
                 bindValueOrDefaultValueCanThrow = true
@@ -560,7 +560,7 @@ extension BytecodeGenerator {
                         // We give up fast path if default value includes non constant.
                         // For example,
                         //     ({ data = data } = object);
-                        if let defaultValue = target.defaultValue, !generator.arena.value[defaultValue].isConstant {
+                        if let defaultValue = target.defaultValue, !generator.arena.value.kind(of: defaultValue).isConstant {
                             return nil
                         }
                         return generator.writableDirectBindingIfPossible(target.pattern, in: &context)
@@ -587,7 +587,7 @@ extension BytecodeGenerator {
                             propertyName = emitNodeForProperty(propertyExpression, in: &context)
                         }
                         if let propertyName { scratch.value.registers.retainUse(propertyName) }
-                        if !arena.value[propertyExpression].isNumber && !arena.value[propertyExpression].isString {
+                        if !arena.value.kind(of: propertyExpression).isNumber && !arena.value.kind(of: propertyExpression).isString {
                             // ToPropertyKey(Number | String) does not have side-effect.
                             // And for Number case, passing it to GetByVal is better for performance.
                             let keyDestination =
@@ -769,8 +769,9 @@ extension BytecodeGenerator {
         propertyName suggestedPropertyName: RegisterID? = nil,
         in context: inout GeneratorContext
     ) -> BaseAndPropertyName? {
-        switch arena.value[element.assignmentTarget].kind {
-        case .dotAccessor(let node):
+        switch arena.value.kind(of: element.assignmentTarget) {
+        case .dotAccessor:
+            let node = arena.value.dotAccessor(element.assignmentTarget).payload
             let base = suggestedBase ?? newTemporary(in: &context)
             scratch.value.registers.retainUse(base)
             emitNode(base, node.base, in: &context)
@@ -778,7 +779,8 @@ extension BytecodeGenerator {
 
             return BaseAndPropertyName(base: base, propertyName: nil)
 
-        case .bracketAccessor(let node):
+        case .bracketAccessor:
+            let node = arena.value.bracketAccessor(element.assignmentTarget).payload
             let base = suggestedBase ?? newTemporary(in: &context)
             scratch.value.registers.retainUse(base)
             let propertyName = suggestedPropertyName ?? newTemporary(in: &context)
@@ -808,12 +810,20 @@ extension BytecodeGenerator {
         _ value: RegisterID,
         in context: inout GeneratorContext
     ) {
-        switch arena.value[element.assignmentTarget].kind {
-        case .dotAccessor(let node):
-            _ = emitPutProperty(node, at: arena.value[element.assignmentTarget].position, base: pair.base, value: value, in: &context)
+        switch arena.value.kind(of: element.assignmentTarget) {
+        case .dotAccessor:
+            let node = arena.value.dotAccessor(element.assignmentTarget).payload
+            _ = emitPutProperty(
+                node,
+                at: arena.value.header(of: element.assignmentTarget).position,
+                base: pair.base,
+                value: value,
+                in: &context
+            )
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
-        case .bracketAccessor(let node):
-            if arena.value[node.base].isSuperNode {
+        case .bracketAccessor:
+            let node = arena.value.bracketAccessor(element.assignmentTarget).payload
+            if arena.value.kind(of: node.base).isSuperNode {
                 let thisValue = ensureThis(in: &context)
                 scratch.value.registers.retainUse(thisValue)
                 defer { scratch.value.registers.releaseUse(thisValue) }
@@ -839,8 +849,9 @@ extension BytecodeGenerator {
         _ value: RegisterID,
         in context: inout GeneratorContext
     ) {
-        switch arena.value[element.assignmentTarget].kind {
-        case .resolve(let lhs):
+        switch arena.value.kind(of: element.assignmentTarget) {
+        case .resolve:
+            let lhs = arena.value.resolve(element.assignmentTarget).payload
             let variable = variable(identifier(lhs.identifier, in: &context), in: &context)
             let isReadOnly = variable.isReadOnly
             if let local = variable.local {
@@ -884,15 +895,17 @@ extension BytecodeGenerator {
                 )
                 emitProfileType(value, variable, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
             }
-        case .dotAccessor(let lhs):
+        case .dotAccessor:
+            let lhs = arena.value.dotAccessor(element.assignmentTarget).payload
             let base = unwrap(
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
             defer { scratch.value.registers.releaseUse(base) }
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
-            _ = emitPutProperty(lhs, at: arena.value[element.assignmentTarget].position, base: base, value: value, in: &context)
+            _ = emitPutProperty(lhs, at: arena.value.header(of: element.assignmentTarget).position, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
-        case .bracketAccessor(let lhs):
+        case .bracketAccessor:
+            let lhs = arena.value.bracketAccessor(element.assignmentTarget).payload
             let base = unwrap(
                 emitNodeForLeftHandSide(lhs.base, rightHasAssignments: true, rightIsPure: false, in: &context)
             )
@@ -902,7 +915,7 @@ extension BytecodeGenerator {
             )
             defer { scratch.value.registers.releaseUse(property) }
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
-            if arena.value[lhs.base].isSuperNode {
+            if arena.value.kind(of: lhs.base).isSuperNode {
                 let thisValue = ensureThis(in: &context)
                 scratch.value.registers.retainUse(thisValue)
                 defer { scratch.value.registers.releaseUse(thisValue) }

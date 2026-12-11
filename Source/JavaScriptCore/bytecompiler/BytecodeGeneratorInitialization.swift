@@ -1429,16 +1429,19 @@ extension BytecodeGenerator {
     }
 
     mutating func tryResolveVariable(_ expression: ExprID, in context: inout GeneratorContext) -> Variable? {
-        switch arena.value[expression].kind {
-        case .resolve(let resolve):
+        switch arena.value.kind(of: expression) {
+        case .resolve:
+            let resolve = arena.value.resolve(expression).payload
             return variable(identifier(resolve.identifier, in: &context), in: &context)
-        case .assignResolve(let assign):
+        case .assignResolve:
+            let assign = arena.value.assignResolve(expression).payload
             return variable(identifier(assign.identifier, in: &context), in: &context)
         case .this:
             // After generator.ensureThis (which must be invoked in |base|'s materialization), we can ensure that |this| is in local this-register.
             return variable(name(.ThisPrivateName, in: &context), .local, in: &context)
-        case .comma(var node):
-            while let next = node.next, case .comma(let nextNode) = arena.value[next].kind {
+        case .comma:
+            var node = arena.value.comma(expression).payload
+            while let next = node.next, let nextNode = arena.value.asComma(next) {
                 node = nextNode
             }
             return tryResolveVariable(node.expr, in: &context)

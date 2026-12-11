@@ -1358,11 +1358,13 @@ extension BytecodeGenerator {
 
     // The clause's key: a number for an immediate switch, the clause's one character for a character switch.
     private mutating func switchKey(_ node: ExprID, _ switchType: JSC.SwitchInfo.SwitchType, in context: inout GeneratorContext) -> Int32 {
-        switch arena.value[node].kind {
-        case .number(let number):
+        switch arena.value.kind(of: node) {
+        case .number:
+            let number = arena.value.number(node).payload
             assert(switchType == .Immediate || switchType == .ImmediateList)
             return Int32(number.value)
-        case .string(let string):
+        case .string:
+            let string = arena.value.identifier(node).payload
             assert(switchType == .Character || switchType == .CharacterList)
             return Int32(context.singleCharacter(identifier(string, in: &context)))
         default:
@@ -1448,7 +1450,7 @@ extension BytecodeGenerator {
             clauses.reserveCapacity(labels.count * 2)
             for position in labels.indices {
                 let (label, node) = (labels[position], nodes[position])
-                guard case .string(let clause) = arena.value[node].kind else { preconditionFailure("a string switch clause is a string") }
+                guard let clause = arena.value.asString(node) else { preconditionFailure("a string switch clause is a string") }
                 clauses.append(Int32(bitPattern: clause.index))
                 clauses.append(switchOffset(of: label, switchInfo))
             }
