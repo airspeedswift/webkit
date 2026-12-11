@@ -189,9 +189,10 @@ extension ASTBuilder {
     mutating func propagateArgumentsUse(_ facade: inout JSC.JSParseFacade) { usesArguments() }
 
     mutating func isCallOrApplyDotAccessor(_ facade: inout JSC.JSParseFacade, _ expression: Node) -> Bool {
-        guard let id = expression.expression, case .dotAccessor(let dot) = arena[id].kind else {
+        guard let id = expression.expression, arena.kind(of: id) == .dotAccessor else {
             return false
         }
+        let dot = arena.dotAccessor(id).payload
         return isWellKnown(&facade, dot.identifier, .callPublicName) || isWellKnown(&facade, dot.identifier, .applyPublicName)
     }
 
@@ -203,13 +204,7 @@ extension ASTBuilder {
         guard let id = classElements.expression else {
             preconditionFailure("class elements are a property list")
         }
-        arena.modify(id) { expression in
-            guard case .propertyList(var list) = expression.kind else {
-                preconditionFailure("class elements are a property list")
-            }
-            list.setHasPrivateAccessors(hasPrivateAccessors)
-            expression.kind = .propertyList(list)
-        }
+        arena.modifyPropertyList(id) { $0.payload.setHasPrivateAccessors(hasPrivateAccessors) }
     }
 
     mutating func appendFunctionDeclaration(
@@ -251,7 +246,7 @@ extension ASTBuilder {
         node.isNull ? nil : expression(node)
     }
 
-    func expressionNode(_ node: Node) -> ExpressionNode { arena[expression(node)] }
+    func expressionKind(_ node: Node) -> ExprKind { arena.kind(of: expression(node)) }
 
     /// The function metadata a function's body is.
     func functionMetadata(_ node: Node) -> FunctionMetadataHandle {
@@ -275,7 +270,7 @@ extension ASTBuilder {
     /// Inlined, so the assignment of anything else tests the node's kind and makes no call.
     @inline(always)
     mutating func inferName(_ facade: inout JSC.JSParseFacade, _ name: JSC.JSParseIdentifier, for expression: ExprID) {
-        switch arena[expression].kind {
+        switch arena.kind(of: expression) {
         case .funcExpr, .arrowFuncExpr, .methodDefinition, .classExpr:
             setInferredName(&facade, name, for: expression)
         default:
@@ -289,10 +284,11 @@ extension ASTBuilder {
         _ name: JSC.JSParseIdentifier,
         for expression: ExprID
     ) {
-        switch arena[expression].kind {
-        case .funcExpr(let function), .arrowFuncExpr(let function), .methodDefinition(let function):
-            facade.setFunctionMetadataEcmaName(function.metadata.index, name)
-        case .classExpr(let classNode):
+        switch arena.kind(of: expression) {
+        case .funcExpr, .arrowFuncExpr, .methodDefinition:
+            facade.setFunctionMetadataEcmaName(arena.functionExpression(expression).payload.metadata.index, name)
+        case .classExpr:
+            let classNode = arena.classExpression(expression).payload
             arena.modify(classNode) { $0.setEcmaName(name) }
         default:
             break
@@ -322,11 +318,6 @@ extension ASTBuilder {
         ) {
             usesArguments()
         }
-    }
-
-    @inline(always)
-    private mutating func make(_ location: JSC.JSTokenLocation, _ kind: ExpressionNode.Kind) -> Node {
-        .expression(arena.make(ExpressionNode(location, kind)))
     }
 
     // The positions a node that can throw reports. Every position is set; asserted in Debug.
@@ -362,7 +353,7 @@ extension ASTBuilder {
     }
 
     private func number(_ id: ExprID) -> NumberNode? {
-        if case .number(let number) = arena[id].kind { number } else { nil }
+        arena.kind(of: id) == .number ? arena.number(id).payload : nil
     }
 
     private func numbers(_ lhs: ExprID, _ rhs: ExprID) -> (NumberNode, NumberNode)? {
@@ -528,15 +519,18 @@ extension ASTBuilder {
 
     private mutating func makeCoalesceNode(_ location: JSC.JSTokenLocation, _ expr1: ExprID, _ expr2: ExprID) -> Node {
         // Optimization for `x?.y ?? z`.
-        if case .optionalChain(let optionalChain) = arena[expr1].kind, !arena[optionalChain.expr].isDeleteNode {
-            return .expression(arena.makeCoalesce(location, optionalChain.expr, expr2, hasAbsorbedOptionalChain: true))
+        if arena.kind(of: expr1) == .optionalChain {
+            let optionalChain = arena.optionalChain(expr1).payload
+            if !arena.kind(of: optionalChain.expr).isDeleteNode {
+                return .expression(arena.makeCoalesce(location, optionalChain.expr, expr2, hasAbsorbedOptionalChain: true))
+            }
         }
         return .expression(arena.makeCoalesce(location, expr1, expr2, hasAbsorbedOptionalChain: false))
     }
 
     private mutating func createUnaryPlus(_ location: JSC.JSTokenLocation, _ expr: ExprID) -> Node {
         // Unary plus is ToNumber, which is the identity for Number. For anything else, it is observable.
-        if arena[expr].resultDescriptor.definitelyIsNumber() {
+        if arena.header(of: expr).resultDescriptor.definitelyIsNumber() {
             return .expression(expr)
         }
         return .expression(arena.makeUnaryOp(location, .plus, expr))
@@ -560,10 +554,12 @@ extension ASTBuilder {
 
     mutating func makeNegateNode(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ expr: Node) -> Node {
         let id = expression(expr)
-        switch arena[id].kind {
-        case .number(let number):
+        switch arena.kind(of: id) {
+        case .number:
+            let number = arena.number(id).payload
             return makeNumber(location, -number.value, from: number)
-        case .bigInt(let bigInt):
+        case .bigInt:
+            let bigInt = arena.bigInt(id).payload
             return .expression(arena.makeBigInt(location, BigIntNode(value: bigInt.identifier, radix: bigInt.radix, sign: !bigInt.sign)))
         default:
             return .expression(arena.makeUnaryOp(location, .negate, id))
@@ -579,7 +575,7 @@ extension ASTBuilder {
     }
 
     mutating func createVoid(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ expr: Node) -> Node {
-        make(location, .void(expression(expr)))
+        .expression(arena.make(.void, ExprHeader(location), expression(expr)))
     }
 
     mutating func makeTypeOfNode(
@@ -591,7 +587,8 @@ extension ASTBuilder {
         _ end: JSC.JSTextPosition
     ) -> Node {
         let id = expression(expr)
-        if case .resolve(let resolve) = arena[id].kind {
+        if arena.kind(of: id) == .resolve {
+            let resolve = arena.resolve(id).payload
             let node = TypeOfResolveNode(
                 exceptionData: Self.exceptionData(divot: start, divotStart: divot, divotEnd: end),
                 identifier: resolve.identifier
@@ -620,29 +617,34 @@ extension ASTBuilder {
         _ divot: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition
     ) -> ExprID {
-        let node = arena[expr]
-        if case .optionalChain(var optionalChain) = node.kind, arena[optionalChain.expr].isLocation {
-            assert(!arena[optionalChain.expr].isResolveNode)
-            optionalChain.setExpr(makeDeleteNode(&facade, location, optionalChain.expr, start, divot, end))
-            arena.modify(expr) { $0.kind = .optionalChain(optionalChain) }
-            return expr
+        let kind = arena.kind(of: expr)
+        if kind == .optionalChain {
+            let chained = arena.optionalChain(expr).payload.expr
+            if arena.kind(of: chained).isLocation {
+                assert(!arena.kind(of: chained).isResolveNode)
+                let delete = makeDeleteNode(&facade, location, chained, start, divot, end)
+                arena.modifyOptionalChain(expr) { $0.payload.setExpr(delete) }
+                return expr
+            }
         }
         let exceptionData = Self.exceptionData(divot: divot, divotStart: start, divotEnd: end)
-        switch node.kind {
-        case .resolve(let resolve):
-            return arena.make(
-                ExpressionNode(location, .deleteResolve(DeleteResolveNode(exceptionData: exceptionData, identifier: resolve.identifier)))
-            )
-        case .bracketAccessor(let bracket):
+        let header = ExprHeader(location)
+        switch kind {
+        case .resolve:
+            let resolve = arena.resolve(expr).payload
+            return arena.make(.deleteResolve, header, DeleteResolveNode(exceptionData: exceptionData, identifier: resolve.identifier))
+        case .bracketAccessor:
+            let bracket = arena.bracketAccessor(expr).payload
             let delete = DeleteBracketNode(exceptionData: exceptionData, base: bracket.base, subscript: bracket.subscript)
-            return arena.make(ExpressionNode(location, .deleteBracket(delete)))
-        case .dotAccessor(let dot):
+            return arena.make(.deleteBracket, header, delete)
+        case .dotAccessor:
+            let dot = arena.dotAccessor(expr).payload
             checkArgumentsLengthModification(&facade, expr)
             let delete = DeleteDotNode(exceptionData: exceptionData, base: dot.base, identifier: dot.identifier)
-            return arena.make(ExpressionNode(location, .deleteDot(delete)))
+            return arena.make(.deleteDot, header, delete)
         default:
-            assert(!node.isLocation)
-            return arena.make(ExpressionNode(location, .deleteValue(expr)))
+            assert(!kind.isLocation)
+            return arena.make(.deleteValue, header, expr)
         }
     }
 
@@ -657,7 +659,7 @@ extension ASTBuilder {
     ) -> Node {
         let id = expression(expr)
         checkArgumentsLengthModification(&facade, id)
-        return make(location, .prefix(makePrefix(id, op, start, divot, end)))
+        return .expression(arena.make(.prefix, ExprHeader(location), makePrefix(id, op, start, divot, end)))
     }
 
     mutating func makePostfixNode(
@@ -671,7 +673,7 @@ extension ASTBuilder {
     ) -> Node {
         let id = expression(expr)
         checkArgumentsLengthModification(&facade, id)
-        return make(location, .postfix(makePrefix(id, op, start, divot, end)))
+        return .expression(arena.make(.postfix, ExprHeader(location), makePrefix(id, op, start, divot, end)))
     }
 
     private func makePrefix(
@@ -694,11 +696,11 @@ extension ASTBuilder {
 extension ASTBuilder {
     mutating func createThisExpr(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation) -> Node {
         usesThis()
-        return make(location, .this)
+        return .expression(arena.make(.this, ExprHeader(location), EmptyExprPayload()))
     }
 
     mutating func createSuperExpr(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation) -> Node {
-        make(location, .super)
+        .expression(arena.make(.super, ExprHeader(location), EmptyExprPayload()))
     }
 
     mutating func createImportExpr(
@@ -717,25 +719,25 @@ extension ASTBuilder {
             option: option.expression,
             deferred: deferred
         )
-        return make(location, .import(node))
+        return .expression(arena.make(.import, ExprHeader(location), node))
     }
 
     mutating func createNewTargetExpr(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation) -> Node {
         usesNewTarget()
-        return make(location, .newTarget)
+        return .expression(arena.make(.newTarget, ExprHeader(location), EmptyExprPayload()))
     }
 
     mutating func createImportMetaExpr(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ expr: Node) -> Node {
-        make(location, .importMeta(expr.expression))
+        .expression(arena.make(.importMeta, ExprHeader(location), expr.expression))
     }
 
     mutating func setIsParenthesized(_ facade: inout JSC.JSParseFacade, _ expr: Node) {
-        arena.modify(expression(expr)) { $0.setIsParenthesized() }
+        arena.modifyHeader(of: expression(expr)) { $0.flags.insert(.parenthesized) }
     }
 
-    mutating func isMetaProperty(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionNode(node).isMetaProperty }
-    mutating func isNewTarget(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionNode(node).isNewTarget }
-    mutating func isImportMeta(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionNode(node).isImportMeta }
+    mutating func isMetaProperty(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionKind(node).isMetaProperty }
+    mutating func isNewTarget(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionKind(node).isNewTarget }
+    mutating func isImportMeta(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionKind(node).isImportMeta }
 
     mutating func createResolve(
         _ facade: inout JSC.JSParseFacade,
@@ -757,10 +759,10 @@ extension ASTBuilder {
                 args: nil,
                 type: .constant
             )
-            return make(location, .bytecodeIntrinsic(node))
+            return .expression(arena.make(.bytecodeIntrinsic, ExprHeader(location), node))
         }
 
-        return make(location, .resolve(ResolveNode(identifier: ident, start: start)))
+        return .expression(arena.make(.resolve, ExprHeader(location), ResolveNode(identifier: ident, start: start)))
     }
 
     mutating func createPrivateIdentifierNode(
@@ -768,28 +770,28 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ ident: JSC.JSParseIdentifier
     ) -> Node {
-        make(location, .privateIdentifier(ident))
+        .expression(arena.make(.privateIdentifier, ExprHeader(location), ident))
     }
 
     mutating func createObjectLiteral(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation) -> Node {
-        make(location, .objectLiteral(list: nil))
+        .expression(arena.make(.objectLiteral, ExprHeader(location), nil as ExprID?))
     }
 
     mutating func createObjectLiteral(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ properties: Node) -> Node {
-        make(location, .objectLiteral(list: expression(properties)))
+        .expression(arena.make(.objectLiteral, ExprHeader(location), ExprID?.some(expression(properties))))
     }
 
     mutating func createArray(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ elisions: Int32) -> Node {
-        make(location, .array(ArrayNode(elision: elisions)))
+        .expression(arena.make(.array, ExprHeader(location), ArrayNode(elision: elisions)))
     }
 
     mutating func createArray(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ elems: Node) -> Node {
-        make(location, .array(ArrayNode(elements: elementList(elems))))
+        .expression(arena.make(.array, ExprHeader(location), ArrayNode(elements: elementList(elems))))
     }
 
     mutating func createArray(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ elisions: Int32, _ elems: Node) -> Node
     {
-        make(location, .array(ArrayNode(elision: elisions, elements: elementList(elems))))
+        .expression(arena.make(.array, ExprHeader(location), ArrayNode(elision: elisions, elements: elementList(elems))))
     }
 
     mutating func createDoubleExpr(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ d: Double) -> Node {
@@ -837,9 +839,10 @@ extension ASTBuilder {
         // + 2 for the two /'s
         let size = Int32(facade.identifierLength(pattern)) + 2
         let end = JSC.JSTextPosition(start.offset + size)
-        return make(
-            location,
-            .regExp(
+        return .expression(
+            arena.make(
+                .regExp,
+                ExprHeader(location),
                 RegExpNode(exceptionData: Self.exceptionData(divot: end, divotStart: start, divotEnd: end), pattern: pattern, flags: flags)
             )
         )
@@ -851,7 +854,13 @@ extension ASTBuilder {
         _ cooked: JSC.JSParseIdentifier,
         _ raw: JSC.JSParseIdentifier
     ) -> Node {
-        make(location, .templateString(TemplateStringNode(cooked: cooked.isNull ? nil : cooked, raw: raw.isNull ? nil : raw)))
+        .expression(
+            arena.make(
+                .templateString,
+                ExprHeader(location),
+                TemplateStringNode(cooked: cooked.isNull ? nil : cooked, raw: raw.isNull ? nil : raw)
+            )
+        )
     }
 
     mutating func createTemplateStringList(_ facade: inout JSC.JSParseFacade, _ templateString: Node) -> Node {
@@ -879,7 +888,9 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ templateStringList: Node
     ) -> Node {
-        make(location, .templateLiteral(TemplateLiteralNode(templateStrings: expressionList(templateStringList))))
+        .expression(
+            arena.make(.templateLiteral, ExprHeader(location), TemplateLiteralNode(templateStrings: expressionList(templateStringList)))
+        )
     }
 
     mutating func createTemplateLiteral(
@@ -892,7 +903,7 @@ extension ASTBuilder {
             templateStrings: expressionList(templateStringList),
             templateExpressions: expressionList(templateExpressionList)
         )
-        return make(location, .templateLiteral(literal))
+        return .expression(arena.make(.templateLiteral, ExprHeader(location), literal))
     }
 
     mutating func createTaggedTemplate(
@@ -909,9 +920,9 @@ extension ASTBuilder {
             tag: expression(base),
             templateLiteral: expression(templateLiteral)
         )
-        var expression = ExpressionNode(location, .taggedTemplate(node))
-        expression.endOffset = end.offset
-        return .expression(arena.make(expression))
+        var header = ExprHeader(location)
+        header.endOffset = end.offset
+        return .expression(arena.make(.taggedTemplate, header, node))
     }
 
     private func expressionList(_ node: Node) -> ExpressionListID {
@@ -943,7 +954,7 @@ extension ASTBuilder {
         _ end: JSC.JSTextPosition
     ) -> Node {
         let baseID = expression(base)
-        if arena[baseID].isSuperNode {
+        if arena.kind(of: baseID).isSuperNode {
             usesSuperProperty()
         }
         let node = BracketAccessorNode(
@@ -952,7 +963,7 @@ extension ASTBuilder {
             subscript: expression(property),
             subscriptHasAssignments: propertyHasAssignments
         )
-        return make(location, .bracketAccessor(node))
+        return .expression(arena.make(.bracketAccessor, ExprHeader(location), node))
     }
 
     mutating func createDotAccess(
@@ -966,7 +977,7 @@ extension ASTBuilder {
         _ end: JSC.JSTextPosition
     ) -> Node {
         let baseID = expression(base)
-        if arena[baseID].isSuperNode {
+        if arena.kind(of: baseID).isSuperNode {
             usesSuperProperty()
         }
         let node = DotAccessorNode(
@@ -975,7 +986,7 @@ extension ASTBuilder {
             identifier: property,
             type: DotType(type)
         )
-        return make(location, .dotAccessor(node))
+        return .expression(arena.make(.dotAccessor, ExprHeader(location), node))
     }
 
     mutating func createSpreadExpression(
@@ -986,9 +997,10 @@ extension ASTBuilder {
         _ divot: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition
     ) -> Node {
-        make(
-            location,
-            .spread(
+        .expression(
+            arena.make(
+                .spread,
+                ExprHeader(location),
                 SpreadExpressionNode(
                     exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end),
                     expression: self.expression(expression)
@@ -1005,9 +1017,10 @@ extension ASTBuilder {
         _ divot: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition
     ) -> Node {
-        make(
-            location,
-            .objectSpread(
+        .expression(
+            arena.make(
+                .objectSpread,
+                ExprHeader(location),
                 SpreadExpressionNode(
                     exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end),
                     expression: self.expression(expression)
@@ -1025,9 +1038,10 @@ extension ASTBuilder {
         _ divot: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition
     ) -> Node {
-        make(
-            location,
-            .new(
+        .expression(
+            arena.make(
+                .new,
+                ExprHeader(location),
                 NewExprNode(
                     exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end),
                     expr: expression(expr),
@@ -1045,9 +1059,12 @@ extension ASTBuilder {
         _ divot: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition
     ) -> Node {
-        make(
-            location,
-            .new(NewExprNode(exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end), expr: expression(expr)))
+        .expression(
+            arena.make(
+                .new,
+                ExprHeader(location),
+                NewExprNode(exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end), expr: expression(expr))
+            )
         )
     }
 
@@ -1059,9 +1076,11 @@ extension ASTBuilder {
         _ isOutermost: Bool
     ) -> Node {
         if let base = base.expression {
-            arena.modify(base) { $0.setIsOptionalChainBase() }
+            arena.modifyHeader(of: base) { $0.flags.insert(.optionalChainBase) }
         }
-        return make(location, .optionalChain(OptionalChainNode(expr: expression(expr), isOutermost: isOutermost)))
+        return .expression(
+            arena.make(.optionalChain, ExprHeader(location), OptionalChainNode(expr: expression(expr), isOutermost: isOutermost))
+        )
     }
 
     mutating func createConditionalExpr(
@@ -1071,7 +1090,13 @@ extension ASTBuilder {
         _ lhs: Node,
         _ rhs: Node
     ) -> Node {
-        make(location, .conditional(ConditionalNode(logical: expression(condition), expr1: expression(lhs), expr2: expression(rhs))))
+        .expression(
+            arena.make(
+                .conditional,
+                ExprHeader(location),
+                ConditionalNode(logical: expression(condition), expr1: expression(lhs), expr2: expression(rhs))
+            )
+        )
     }
 
     mutating func createArguments(_ facade: inout JSC.JSParseFacade) -> Node {
@@ -1099,10 +1124,7 @@ extension ASTBuilder {
     }
 
     private func argumentList(_ id: ExprID) -> ArgumentListNode {
-        guard case .argumentList(let list) = arena[id].kind else {
-            preconditionFailure("an argument list holds arguments")
-        }
-        return list
+        arena.argumentList(id).payload
     }
 
     mutating func makeStaticBlockFunctionCallNode(
@@ -1117,7 +1139,7 @@ extension ASTBuilder {
             exceptionData: Self.exceptionData(divot: divot, divotStart: divotStart, divotEnd: divotEnd),
             expr: expression(function)
         )
-        return make(location, .staticBlockFunctionCall(node))
+        return .expression(arena.make(.staticBlockFunctionCall, ExprHeader(location), node))
     }
 
     mutating func makeFunctionCallNode(
@@ -1162,12 +1184,13 @@ extension ASTBuilder {
         _ previousBaseWasSuper: Bool,
         _ call: FunctionCall
     ) -> ExprID {
-        let functionNode = arena[function]
-        if functionNode.isSuperNode {
+        let functionKind = arena.kind(of: function)
+        if functionKind.isSuperNode {
             usesSuperCall()
         }
 
-        if case .bytecodeIntrinsic(let intrinsic) = functionNode.kind {
+        if functionKind == .bytecodeIntrinsic {
+            let intrinsic = arena.bytecodeIntrinsic(function).payload
             assert(!call.isOptionalCall)
             if intrinsic.type == .constant && intrinsic.entry.type() == .Emitter {
                 let node = BytecodeIntrinsicNode(
@@ -1177,26 +1200,26 @@ extension ASTBuilder {
                     args: call.arguments,
                     type: .function
                 )
-                return arena.make(ExpressionNode(location, .bytecodeIntrinsic(node)))
+                return arena.make(.bytecodeIntrinsic, ExprHeader(location), node)
             }
         }
 
-        if call.isOptionalCall, case .optionalChain(let optionalChain) = functionNode.kind, arena[optionalChain.expr].isLocation {
-            assert(!arena[optionalChain.expr].isResolveNode)
-            // We must take care to preserve our `this` value in cases like `a?.b?.()`.
-            return makeFunctionCallNode(&facade, location, optionalChain.expr, previousBaseWasSuper, call)
+        if call.isOptionalCall && functionKind == .optionalChain {
+            let chained = arena.optionalChain(function).payload.expr
+            if arena.kind(of: chained).isLocation {
+                assert(!arena.kind(of: chained).isResolveNode)
+                // We must take care to preserve our `this` value in cases like `a?.b?.()`.
+                return makeFunctionCallNode(&facade, location, chained, previousBaseWasSuper, call)
+            }
         }
 
-        switch functionNode.kind {
-        case .resolve(let resolve):
+        let header = ExprHeader(location)
+        switch functionKind {
+        case .resolve:
+            let resolve = arena.resolve(function).payload
             if isWellKnown(&facade, resolve.identifier, .eval) && !call.isOptionalCall {
                 usesEval()
-                return arena.make(
-                    ExpressionNode(
-                        location,
-                        .evalFunctionCall(EvalFunctionCallNode(exceptionData: call.exceptionData, args: call.arguments))
-                    )
-                )
+                return arena.make(.evalFunctionCall, header, EvalFunctionCallNode(exceptionData: call.exceptionData, args: call.arguments))
             }
             let node = FunctionCallResolveNode(
                 exceptionData: call.exceptionData,
@@ -1204,8 +1227,9 @@ extension ASTBuilder {
                 args: call.arguments,
                 isOptionalCall: call.isOptionalCall
             )
-            return arena.make(ExpressionNode(location, .functionCallResolve(node)))
-        case .bracketAccessor(let bracket):
+            return arena.make(.functionCallResolve, header, node)
+        case .bracketAccessor:
+            let bracket = arena.bracketAccessor(function).payload
             var exceptionData = ThrowableSubExpressionData(divot: call.divot, divotStart: call.divotStart, divotEnd: call.divotEnd)
             exceptionData.setSubexpressionInfo(bracket.exceptionData.divot, bracket.exceptionData.divotEnd.offset)
             let node = FunctionCallBracketNode(
@@ -1216,27 +1240,29 @@ extension ASTBuilder {
                 subscriptHasAssignments: bracket.subscriptHasAssignments,
                 isOptionalCall: call.isOptionalCall
             )
-            return arena.make(ExpressionNode(location, .functionCallBracket(node)))
-        case .dotAccessor(let dot):
-            return arena.make(ExpressionNode(location, makeFunctionCallDotNode(&facade, dot, previousBaseWasSuper, call)))
+            return arena.make(.functionCallBracket, header, node)
+        case .dotAccessor:
+            let dot = arena.dotAccessor(function).payload
+            return makeFunctionCallDotNode(&facade, header, dot, previousBaseWasSuper, call)
         default:
-            assert(!functionNode.isLocation)
+            assert(!functionKind.isLocation)
             let node = FunctionCallValueNode(
                 exceptionData: call.exceptionData,
                 expr: function,
                 args: call.arguments,
                 isOptionalCall: call.isOptionalCall
             )
-            return arena.make(ExpressionNode(location, .functionCallValue(node)))
+            return arena.make(.functionCallValue, header, node)
         }
     }
 
     private mutating func makeFunctionCallDotNode(
         _ facade: inout JSC.JSParseFacade,
+        _ header: ExprHeader,
         _ dot: DotAccessorNode,
         _ previousBaseWasSuper: Bool,
         _ call: FunctionCall
-    ) -> ExpressionNode.Kind {
+    ) -> ExprID {
         var exceptionData = ThrowableSubExpressionData(divot: call.divot, divotStart: call.divotStart, divotEnd: call.divotEnd)
         exceptionData.setSubexpressionInfo(dot.exceptionData.divot, dot.exceptionData.divotEnd.offset)
         let node = FunctionCallDotNode(
@@ -1249,13 +1275,13 @@ extension ASTBuilder {
         )
         let distance = call.callOrApplyChildDepth
         let baseResolve: JSC.JSParseIdentifier? =
-            if case .resolve(let resolve) = arena[dot.base].kind { resolve.identifier } else { nil }
+            arena.kind(of: dot.base) == .resolve ? arena.resolve(dot.base).payload.identifier : nil
         let baseIsReflect = baseResolve.map { isWellKnown(&facade, $0, .Reflect) } ?? false
 
         if !previousBaseWasSuper
             && (isWellKnown(&facade, dot.identifier, .callPublicName) || isWellKnown(&facade, dot.identifier, .callPrivateName))
         {
-            return .callFunctionCallDot(node, distanceToInnermostCallOrApply: distance)
+            return arena.make(.callFunctionCallDot, header, CallApplyDotNode(call: node, distanceToInnermostCallOrApply: distance))
         }
         if !previousBaseWasSuper
             && (isWellKnown(&facade, dot.identifier, .applyPublicName) || isWellKnown(&facade, dot.identifier, .applyPrivateName))
@@ -1263,26 +1289,26 @@ extension ASTBuilder {
             // FIXME: This check is only needed because we haven't taught the bytecode generator to inline
             // Reflect.apply yet. See https://bugs.webkit.org/show_bug.cgi?id=190668.
             if !baseIsReflect {
-                return .applyFunctionCallDot(node, distanceToInnermostCallOrApply: distance)
+                return arena.make(.applyFunctionCallDot, header, CallApplyDotNode(call: node, distanceToInnermostCallOrApply: distance))
             }
-            return .functionCallDot(node)
+            return arena.make(.functionCallDot, header, node)
         }
         let firstArgument = call.arguments.listNode.map { argumentList($0) }
         if !previousBaseWasSuper
             && isWellKnown(&facade, dot.identifier, .hasOwnProperty)
-            && firstArgument.map({ arena[$0.expr].isResolveNode && $0.next == nil }) ?? false
-            && (baseResolve != nil || arena[dot.base].isThisNode)
+            && firstArgument.map({ arena.kind(of: $0.expr).isResolveNode && $0.next == nil }) ?? false
+            && (baseResolve != nil || arena.kind(of: dot.base).isThisNode)
         {
             // We match the AST pattern:
             // <resolveNode|thisNode>.hasOwnProperty(<resolveNode>)
             // i.e:
             // o.hasOwnProperty(p)
-            return .hasOwnPropertyFunctionCallDot(node)
+            return arena.make(.hasOwnPropertyFunctionCallDot, header, node)
         }
         if isWellKnown(&facade, dot.identifier, .construct) && baseIsReflect && firstArgument?.next != nil {
-            return .reflectConstructFunctionCallDot(node)
+            return arena.make(.reflectConstructFunctionCallDot, header, node)
         }
-        return .functionCallDot(node)
+        return arena.make(.functionCallDot, header, node)
     }
 }
 
@@ -1397,20 +1423,14 @@ extension ASTBuilder {
     }
 
     mutating func createCommaExpr(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ node: Node) -> Node {
-        make(location, .comma(CommaNode(expr: expression(node))))
+        .expression(arena.make(.comma, ExprHeader(location), CommaNode(expr: expression(node))))
     }
 
     mutating func appendToCommaExpr(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation, _ tail: Node, _ next: Node) -> Node
     {
         let tailID = expression(tail)
-        let newTail = arena.make(ExpressionNode(location, .comma(CommaNode(expr: expression(next)))))
-        arena.modify(tailID) { node in
-            guard case .comma(var comma) = node.kind else {
-                preconditionFailure("a comma expression continues only a comma expression")
-            }
-            comma.setNext(newTail)
-            node.kind = .comma(comma)
-        }
+        let newTail = arena.make(.comma, ExprHeader(location), CommaNode(expr: expression(next)))
+        arena.modifyComma(tailID) { $0.payload.setNext(newTail) }
         return .expression(newTail)
     }
 }
@@ -1473,23 +1493,16 @@ extension ASTBuilder {
         divot: JSC.JSTextPosition,
         end: JSC.JSTextPosition
     ) -> ExprID {
-        let locNode = arena[loc]
+        let locKind = arena.kind(of: loc)
         let isShortCircuit = op == .coalesceEq || op == .orEq || op == .andEq
-        let kind: ExpressionNode.Kind
-        switch locNode.kind {
-        case .resolve(let resolve):
-            if (op == .equal || isShortCircuit) && !locNode.isParenthesized {
+        let header = ExprHeader(location)
+        switch locKind {
+        case .resolve:
+            let resolve = arena.resolve(loc).payload
+            if (op == .equal || isShortCircuit) && !arena.header(of: loc).isParenthesized {
                 inferName(&facade, resolve.identifier, for: expr)
             }
-            if op == .equal {
-                let node = AssignResolveNode(
-                    exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end),
-                    identifier: resolve.identifier,
-                    right: expr,
-                    assignmentContext: .assignmentExpression
-                )
-                kind = .assignResolve(node)
-            } else {
+            guard op == .equal else {
                 let node = ReadModifyResolveNode(
                     exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end),
                     identifier: resolve.identifier,
@@ -1497,20 +1510,18 @@ extension ASTBuilder {
                     operator: op,
                     rightHasAssignments: rightHasAssignments
                 )
-                kind = isShortCircuit ? .shortCircuitReadModifyResolve(node) : .readModifyResolve(node)
+                return arena.make(isShortCircuit ? .shortCircuitReadModifyResolve : .readModifyResolve, header, node)
             }
-        case .bracketAccessor(let bracket):
-            if op == .equal {
-                let node = AssignBracketNode(
-                    exceptionData: Self.exceptionData(divot: bracket.exceptionData.divot, divotStart: start, divotEnd: end),
-                    base: bracket.base,
-                    subscript: bracket.subscript,
-                    right: expr,
-                    subscriptHasAssignments: leftHasAssignments,
-                    rightHasAssignments: rightHasAssignments
-                )
-                kind = .assignBracket(node)
-            } else {
+            let node = AssignResolveNode(
+                exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end),
+                identifier: resolve.identifier,
+                right: expr,
+                assignmentContext: .assignmentExpression
+            )
+            return arena.make(.assignResolve, header, node)
+        case .bracketAccessor:
+            let bracket = arena.bracketAccessor(loc).payload
+            guard op == .equal else {
                 let node = ReadModifyBracketNode(
                     exceptionData: subexpressionData(divot, start, end, of: bracket.exceptionData),
                     base: bracket.base,
@@ -1520,20 +1531,20 @@ extension ASTBuilder {
                     subscriptHasAssignments: leftHasAssignments,
                     rightHasAssignments: rightHasAssignments
                 )
-                kind = isShortCircuit ? .shortCircuitReadModifyBracket(node) : .readModifyBracket(node)
+                return arena.make(isShortCircuit ? .shortCircuitReadModifyBracket : .readModifyBracket, header, node)
             }
-        case .dotAccessor(let dot):
-            if op == .equal {
-                let node = AssignDotNode(
-                    exceptionData: Self.exceptionData(divot: dot.exceptionData.divot, divotStart: start, divotEnd: end),
-                    base: dot.base,
-                    identifier: dot.identifier,
-                    type: dot.type,
-                    right: expr,
-                    rightHasAssignments: rightHasAssignments
-                )
-                kind = .assignDot(node)
-            } else {
+            let node = AssignBracketNode(
+                exceptionData: Self.exceptionData(divot: bracket.exceptionData.divot, divotStart: start, divotEnd: end),
+                base: bracket.base,
+                subscript: bracket.subscript,
+                right: expr,
+                subscriptHasAssignments: leftHasAssignments,
+                rightHasAssignments: rightHasAssignments
+            )
+            return arena.make(.assignBracket, header, node)
+        case .dotAccessor:
+            let dot = arena.dotAccessor(loc).payload
+            guard op == .equal else {
                 let node = ReadModifyDotNode(
                     exceptionData: subexpressionData(divot, start, end, of: dot.exceptionData),
                     base: dot.base,
@@ -1543,15 +1554,22 @@ extension ASTBuilder {
                     operator: op,
                     rightHasAssignments: rightHasAssignments
                 )
-                kind = isShortCircuit ? .shortCircuitReadModifyDot(node) : .readModifyDot(node)
+                return arena.make(isShortCircuit ? .shortCircuitReadModifyDot : .readModifyDot, header, node)
             }
-        default:
-            assert(locNode.isFunctionCall)
-            kind = .assignError(
-                AssignErrorNode(exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end), left: loc)
+            let node = AssignDotNode(
+                exceptionData: Self.exceptionData(divot: dot.exceptionData.divot, divotStart: start, divotEnd: end),
+                base: dot.base,
+                identifier: dot.identifier,
+                type: dot.type,
+                right: expr,
+                rightHasAssignments: rightHasAssignments
             )
+            return arena.make(.assignDot, header, node)
+        default:
+            assert(arena.isFunctionCall(loc))
+            let node = AssignErrorNode(exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end), left: loc)
+            return arena.make(.assignError, header, node)
         }
-        return arena.make(ExpressionNode(location, kind))
     }
 
     /// The exception data of a read-modify-write of an accessor, whose subexpression is the accessor's.
@@ -1588,7 +1606,7 @@ extension ASTBuilder {
             right: right,
             assignmentContext: context
         )
-        return make(location, .assignResolve(node))
+        return .expression(arena.make(.assignResolve, ExprHeader(location), node))
     }
 
     mutating func createDestructuringAssignment(
@@ -1600,9 +1618,12 @@ extension ASTBuilder {
         guard case .pattern(let bindings) = pattern else {
             preconditionFailure("a destructuring assignment binds a pattern")
         }
-        return make(
-            location,
-            .destructuringAssignment(DestructuringAssignmentNode(bindings: bindings, initializer: expression(initializer)))
+        return .expression(
+            arena.make(
+                .destructuringAssignment,
+                ExprHeader(location),
+                DestructuringAssignmentNode(bindings: bindings, initializer: expression(initializer))
+            )
         )
     }
 
@@ -1611,7 +1632,7 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ identifier: JSC.JSParseIdentifier
     ) -> Node {
-        make(location, .emptyVar(identifier))
+        .expression(arena.make(.emptyVar, ExprHeader(location), identifier))
     }
 
     mutating func createEmptyLetExpression(
@@ -1619,34 +1640,34 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ identifier: JSC.JSParseIdentifier
     ) -> Node {
-        make(location, .emptyLet(identifier))
+        .expression(arena.make(.emptyLet, ExprHeader(location), identifier))
     }
 
-    mutating func isLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionNode(node).isLocation }
+    mutating func isLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionKind(node).isLocation }
     mutating func isAssignmentLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool {
-        expressionNode(node).isAssignmentLocation
+        expressionKind(node).isAssignmentLocation
     }
     mutating func isPrivateLocation(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool {
         // An optional chain is a private location when its expression is (OptionalChainNode::isPrivateLocation).
-        var expression = expressionNode(node)
-        while case .optionalChain(let chain) = expression.kind {
-            expression = arena[chain.expr]
+        var id = expression(node)
+        while arena.kind(of: id) == .optionalChain {
+            id = arena.optionalChain(id).payload.expr
         }
-        return expression.isPrivateLocation
+        return arena.isPrivateLocation(id)
     }
     mutating func isObjectOrArrayLiteral(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool {
-        let expression = expressionNode(node)
-        return expression.isObjectLiteral || expression.isArrayLiteral
+        let kind = expressionKind(node)
+        return kind.isObjectLiteral || kind.isArrayLiteral
     }
-    mutating func isFunctionCall(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { expressionNode(node).isFunctionCall }
-    mutating func isResolve(_ facade: inout JSC.JSParseFacade, _ expr: Node) -> Bool { expressionNode(expr).isResolveNode }
+    mutating func isFunctionCall(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Bool { arena.isFunctionCall(expression(node)) }
+    mutating func isResolve(_ facade: inout JSC.JSParseFacade, _ expr: Node) -> Bool { expressionKind(expr).isResolveNode }
 }
 
 // MARK: Generators and async functions
 
 extension ASTBuilder {
     mutating func createYield(_ facade: inout JSC.JSParseFacade, _ location: JSC.JSTokenLocation) -> Node {
-        make(location, .yield(YieldExprNode(argument: nil, delegate: false)))
+        .expression(arena.make(.yield, ExprHeader(location), YieldExprNode(argument: nil, delegate: false)))
     }
 
     mutating func createYield(
@@ -1658,9 +1679,10 @@ extension ASTBuilder {
         _ divot: JSC.JSTextPosition,
         _ end: JSC.JSTextPosition
     ) -> Node {
-        make(
-            location,
-            .yield(
+        .expression(
+            arena.make(
+                .yield,
+                ExprHeader(location),
                 YieldExprNode(
                     exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end),
                     argument: argument.expression,
@@ -1679,9 +1701,10 @@ extension ASTBuilder {
         _ end: JSC.JSTextPosition
     ) -> Node {
         usesAwait()
-        return make(
-            location,
-            .await(
+        return .expression(
+            arena.make(
+                .await,
+                ExprHeader(location),
                 AwaitExprNode(
                     exceptionData: Self.exceptionData(divot: divot, divotStart: start, divotEnd: end),
                     argument: expression(argument)
@@ -1775,7 +1798,7 @@ extension ASTBuilder {
             .MethodDefinition,
             Int32(bitPattern: location.startOffset)
         )
-        return arena.make(ExpressionNode(location, .methodDefinition(BaseFuncExprNode(metadata: metadata))))
+        return arena.make(.methodDefinition, ExprHeader(location), BaseFuncExprNode(metadata: metadata))
     }
 
     private mutating func makeProperty(_ property: PropertyNode) -> Property {
@@ -1952,7 +1975,7 @@ extension ASTBuilder {
         _ functionInfo: FunctionInfo<Self>,
         endOffset: UInt32,
         mode: JSC.FunctionMode,
-        _ kind: (BaseFuncExprNode) -> ExpressionNode.Kind
+        _ kind: ExprKind
     ) -> ExprID {
         let metadata = functionMetadata(functionInfo.body)
         facade.finishParsingFunctionMetadata(
@@ -1963,7 +1986,7 @@ extension ASTBuilder {
             mode,
             Int32(bitPattern: location.startOffset)
         )
-        return arena.make(ExpressionNode(location, kind(BaseFuncExprNode(metadata: metadata))))
+        return arena.make(kind, ExprHeader(location), BaseFuncExprNode(metadata: metadata))
     }
 
     /// The end of an arrow function's source, which leaves out the token after an expression body.
@@ -1978,9 +2001,7 @@ extension ASTBuilder {
         _ functionInfo: FunctionInfo<Self>
     ) -> Node {
         .expression(
-            makeFunctionExpression(&facade, location, functionInfo, endOffset: functionInfo.endOffset, mode: .FunctionExpression) {
-                .funcExpr($0)
-            }
+            makeFunctionExpression(&facade, location, functionInfo, endOffset: functionInfo.endOffset, mode: .FunctionExpression, .funcExpr)
         )
     }
 
@@ -2005,9 +2026,7 @@ extension ASTBuilder {
         _ name: JSC.JSParseIdentifier
     ) -> Node {
         let endOffset = parseMode == .AsyncArrowFunctionBodyMode ? arrowFunctionEndOffset(&facade, functionInfo) : functionInfo.endOffset
-        let result = makeFunctionExpression(&facade, location, functionInfo, endOffset: endOffset, mode: .FunctionExpression) {
-            .funcExpr($0)
-        }
+        let result = makeFunctionExpression(&facade, location, functionInfo, endOffset: endOffset, mode: .FunctionExpression, .funcExpr)
         if !name.isNull {
             facade.setFunctionMetadataEcmaName(functionMetadata(functionInfo.body).index, name)
         }
@@ -2020,9 +2039,14 @@ extension ASTBuilder {
         _ functionInfo: FunctionInfo<Self>
     ) -> Node {
         .expression(
-            makeFunctionExpression(&facade, location, functionInfo, endOffset: functionInfo.endOffset, mode: .MethodDefinition) {
-                .methodDefinition($0)
-            }
+            makeFunctionExpression(
+                &facade,
+                location,
+                functionInfo,
+                endOffset: functionInfo.endOffset,
+                mode: .MethodDefinition,
+                .methodDefinition
+            )
         )
     }
 
@@ -2034,7 +2058,7 @@ extension ASTBuilder {
         usesArrowFunction()
         let endOffset = arrowFunctionEndOffset(&facade, functionInfo)
         return .expression(
-            makeFunctionExpression(&facade, location, functionInfo, endOffset: endOffset, mode: .FunctionExpression) { .arrowFuncExpr($0) }
+            makeFunctionExpression(&facade, location, functionInfo, endOffset: endOffset, mode: .FunctionExpression, .arrowFuncExpr)
         )
     }
 
@@ -2068,7 +2092,8 @@ extension ASTBuilder {
             classHeritage: parentClass.expression,
             classElements: classElements.expression
         )
-        if case .classExpr(let classNode) = arena[node].kind {
+        if arena.kind(of: node) == .classExpr {
+            let classNode = arena.classExpression(node).payload
             arena.modify(classNode) { $0.exceptionData.setExceptionSourceCode(divot: divot, divotStart: start, divotEnd: end) }
         }
         return .expression(node)

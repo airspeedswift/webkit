@@ -164,7 +164,9 @@ extension ASTBuilder {
         _ lexicalVariables: JSC.JSParseEnvironment
     ) -> StmtID {
         let lexpr = arena.make(
-            ExpressionNode(declLocation, .destructuringAssignment(DestructuringAssignmentNode(bindings: pattern, initializer: nil)))
+            .destructuringAssignment,
+            ExprHeader(declLocation),
+            DestructuringAssignmentNode(bindings: pattern, initializer: nil)
         )
         return createForInLoop(
             &facade,
@@ -217,7 +219,9 @@ extension ASTBuilder {
         _ lexicalVariables: JSC.JSParseEnvironment
     ) -> StmtID {
         let lexpr = arena.make(
-            ExpressionNode(declLocation, .destructuringAssignment(DestructuringAssignmentNode(bindings: pattern, initializer: nil)))
+            .destructuringAssignment,
+            ExprHeader(declLocation),
+            DestructuringAssignmentNode(bindings: pattern, initializer: nil)
         )
         return createForOfLoop(
             &facade,
@@ -587,9 +591,8 @@ extension ASTBuilder {
         _ classStart: JSC.JSTextPosition,
         _ classEnd: JSC.JSTextPosition
     ) -> StmtID {
-        guard case .classExpr(let classID) = arena[classExpression].kind else {
-            preconditionFailure("a class declaration holds a class expression")
-        }
+        assert(arena.kind(of: classExpression) == .classExpr, "a class declaration holds a class expression")
+        let classID = arena.classExpression(classExpression).payload
         let className = arena[classID].name
         let assign = expression(
             createAssignResolve(
@@ -752,9 +755,9 @@ extension ASTBuilder {
         case .binding(let binding):
             inferName(&facade, binding.boundProperty, for: defaultValue)
         case .assignmentElement(let element):
-            let target = arena[element.assignmentTarget]
-            if case .resolve(let resolve) = target.kind, !target.isParenthesized {
-                inferName(&facade, resolve.identifier, for: defaultValue)
+            let target = element.assignmentTarget
+            if arena.kind(of: target) == .resolve && !arena.header(of: target).isParenthesized {
+                inferName(&facade, arena.resolve(target).payload.identifier, for: defaultValue)
             }
         case .array, .object, .rest:
             break
@@ -1277,8 +1280,8 @@ extension ASTBuilder {
         if case .expression(let expression) = node {
             let hooked = expression.settingNeedsDebugHook()
             node = .expression(hooked)
-            arena.modify(hooked) { $0.recordDebugHook() }
-            return arena[hooked].position
+            arena.modifyHeader(of: hooked) { $0.flags.insert(.debugHook) }
+            return arena.header(of: hooked).position
         }
         return breakpointLocation(node.statement)
     }
@@ -1288,7 +1291,7 @@ extension ASTBuilder {
     mutating func setEndOffset(_ facade: inout JSC.JSParseFacade, _ node: Node, _ offset: Int32) {
         switch node {
         case .expression(let expression):
-            arena.modify(expression) { $0.endOffset = offset }
+            arena.modifyHeader(of: expression) { $0.endOffset = offset }
         case .functionMetadata(let metadata):
             facade.setFunctionMetadataEndOffset(metadata.index, offset)
         default:
@@ -1298,7 +1301,7 @@ extension ASTBuilder {
     func endOffset(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Int32 {
         switch node {
         case .expression(let expression):
-            arena[expression].endOffset
+            arena.header(of: expression).endOffset
         case .functionMetadata(let metadata):
             facade.functionMetadataEndOffset(metadata.index)
         default:
@@ -1313,7 +1316,7 @@ extension ASTBuilder {
         case .clause(let clause):
             setStartOffset(clause, offset)
         case .expression(let expression):
-            arena.modify(expression) { $0.startOffset = offset }
+            arena.modifyHeader(of: expression) { $0.position.offset = offset }
         case .functionMetadata(let metadata):
             facade.setFunctionMetadataStartOffset(metadata.index, offset)
         default:

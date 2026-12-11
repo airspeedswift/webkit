@@ -329,6 +329,18 @@ struct ExprHeader: BitwiseCopyable {
     var flags: ExprFlags = []
 }
 
+extension ExprHeader {
+    /// The header of a node made at `location`, of result type `resultType`.
+    init(_ location: JSC.JSTokenLocation, resultType: JSC.ResultType = .unknownType()) {
+        self.init(position: JSC.JSTextPosition(location), resultDescriptor: resultType)
+    }
+
+    var isOptionalChainBase: Bool { flags.contains(.optionalChainBase) }
+    // Parentheses are otherwise transparent here, but `(x) = f` must not name f "x" the way
+    // `x = f` does: the spec's IsIdentifierRef is false for a parenthesized operand.
+    var isParenthesized: Bool { flags.contains(.parenthesized) }
+}
+
 /// An expression's node in its slab: its header and its payload.
 struct ExprSlot<Payload: BitwiseCopyable>: BitwiseCopyable {
     var header: ExprHeader
@@ -1093,6 +1105,25 @@ struct ASTArena: ~Copyable {
     func destructuringAssignment(_ id: ExprID) -> ExprSlot<DestructuringAssignmentNode> {
         assert(kind(of: id) == .destructuringAssignment)
         return destructuringAssignments[ASTNodeIndex(index: slotIndex(of: id))]
+    }
+
+    // The changes the builder makes to a node it has stored, none of which makes it another kind (TX-DESIGN §2.2).
+
+    mutating func modifyPropertyList(_ id: ExprID, _ body: (inout ExprSlot<PropertyListNode>) -> Void) {
+        assert(kind(of: id) == .propertyList)
+        propertyLists.modify(ASTNodeIndex(index: slotIndex(of: id))) { body(&$0) }
+    }
+    mutating func modifyArgumentList(_ id: ExprID, _ body: (inout ExprSlot<ArgumentListNode>) -> Void) {
+        assert(kind(of: id) == .argumentList)
+        argumentLists.modify(ASTNodeIndex(index: slotIndex(of: id))) { body(&$0) }
+    }
+    mutating func modifyOptionalChain(_ id: ExprID, _ body: (inout ExprSlot<OptionalChainNode>) -> Void) {
+        assert(kind(of: id) == .optionalChain)
+        optionalChains.modify(ASTNodeIndex(index: slotIndex(of: id))) { body(&$0) }
+    }
+    mutating func modifyComma(_ id: ExprID, _ body: (inout ExprSlot<CommaNode>) -> Void) {
+        assert(kind(of: id) == .comma)
+        commas.modify(ASTNodeIndex(index: slotIndex(of: id))) { body(&$0) }
     }
 
     // One overload per slab, so the node is stored in its slab without a key path or a switch.

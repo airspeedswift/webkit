@@ -590,6 +590,98 @@ extension ExpressionNode {
     }
 }
 
+// The queries that the kind answers, read from the handle with no load (`ASTArena.kind(of:)`).
+extension ExprKind {
+    var isNumber: Bool { self == .number }
+    var isString: Bool { self == .string }
+    var isObjectLiteral: Bool { self == .objectLiteral }
+    var isArrayLiteral: Bool { self == .array }
+    var isNull: Bool { self == .null }
+    var isBoolean: Bool { self == .boolean }
+
+    var isConstant: Bool {
+        switch self {
+        case .null, .boolean, .number, .string, .bigInt: true
+        default: false
+        }
+    }
+
+    var isLocation: Bool {
+        switch self {
+        case .resolve, .bracketAccessor, .dotAccessor: true
+        default: false
+        }
+    }
+
+    var isAssignmentLocation: Bool { self == .destructuringAssignment || isLocation }
+    var isResolveNode: Bool { self == .resolve }
+    var isAssignResolveNode: Bool { self == .assignResolve }
+    var isBracketAccessorNode: Bool { self == .bracketAccessor }
+    var isDotAccessorNode: Bool { self == .dotAccessor }
+    var isFuncExprNode: Bool { self == .funcExpr || self == .methodDefinition }
+    var isThisNode: Bool { self == .this }
+    var isSpreadExpression: Bool { self == .spread }
+    var isSuperNode: Bool { self == .super }
+    var isMetaProperty: Bool { self == .newTarget || self == .importMeta }
+    var isNewTarget: Bool { self == .newTarget }
+    var isImportMeta: Bool { self == .importMeta }
+
+    var isBinaryOpNode: Bool {
+        switch self {
+        case .binaryOp, .instanceOf, .in: true
+        default: false
+        }
+    }
+
+    var isDeleteNode: Bool {
+        switch self {
+        case .deleteResolve, .deleteBracket, .deleteDot, .deleteValue: true
+        default: false
+        }
+    }
+
+    /// The kinds of a function call, but for `bytecodeIntrinsic`, which is one when its payload says so
+    /// (`ASTArena.isFunctionCall`).
+    var isCallKind: Bool {
+        switch self {
+        case .evalFunctionCall, .functionCallValue, .staticBlockFunctionCall, .functionCallResolve, .functionCallBracket,
+            .functionCallDot, .callFunctionCallDot, .applyFunctionCallDot, .hasOwnPropertyFunctionCallDot,
+            .reflectConstructFunctionCallDot:
+            true
+        default: false
+        }
+    }
+}
+
+// The queries that read a payload as well as the kind.
+extension ASTArena {
+    func isPrivateLocation(_ id: ExprID) -> Bool {
+        kind(of: id) == .dotAccessor && dotAccessor(id).payload.isPrivateMember
+    }
+
+    func isFunctionCall(_ id: ExprID) -> Bool {
+        let exprKind = kind(of: id)
+        return exprKind.isCallKind || (exprKind == .bytecodeIntrinsic && bytecodeIntrinsic(id).payload.type == .function)
+    }
+
+    func isOptionalCall(_ id: ExprID) -> Bool {
+        switch kind(of: id) {
+        case .functionCallValue: functionCallValue(id).payload.isOptionalCall
+        case .functionCallResolve: functionCallResolve(id).payload.isOptionalCall
+        case .functionCallBracket: functionCallBracket(id).payload.isOptionalCall
+        case .functionCallDot, .hasOwnPropertyFunctionCallDot, .reflectConstructFunctionCallDot:
+            functionCallDot(id).payload.isOptionalCall
+        case .callFunctionCallDot, .applyFunctionCallDot: callApplyDot(id).payload.call.isOptionalCall
+        default: false
+        }
+    }
+
+    /// `ResolveNode::isArguments`: the node reads the identifier `arguments`, whose key `argumentsKey` is.
+    func isArguments(_ id: ExprID, argumentsKey: UInt, identifierKey: (JSC.JSParseIdentifier) -> UInt) -> Bool {
+        kind(of: id) == .resolve && identifierKey(resolve(id).payload.identifier) == argumentsKey
+    }
+}
+
 // MARK: Constants
 
 struct NumberNode {
@@ -1266,36 +1358,37 @@ extension ASTArena {
     /// A number literal; `isInteger` makes an `IntegerNode`, for a literal written as an integer.
     mutating func makeNumber(_ location: JSC.JSTokenLocation, _ value: Double, isInteger: Bool) -> ExprID {
         let node = isInteger ? NumberNode.integer(value) : NumberNode.double(value)
-        return make(ExpressionNode(location, resultType: node.resultType, .number(node)))
+        return make(.number, ExprHeader(location, resultType: node.resultType), node)
     }
 
     mutating func makeNull(_ location: JSC.JSTokenLocation) -> ExprID {
-        make(ExpressionNode(location, resultType: .nullType(), .null))
+        make(.null, ExprHeader(location, resultType: .nullType()), EmptyExprPayload())
     }
 
     mutating func makeBoolean(_ location: JSC.JSTokenLocation, _ value: Bool) -> ExprID {
-        make(ExpressionNode(location, resultType: .booleanType(), .boolean(value)))
+        make(.boolean, ExprHeader(location, resultType: .booleanType()), value)
     }
 
     mutating func makeString(_ location: JSC.JSTokenLocation, _ value: JSC.JSParseIdentifier) -> ExprID {
-        make(ExpressionNode(location, resultType: .stringType(), .string(value)))
+        make(.string, ExprHeader(location, resultType: .stringType()), value)
     }
 
     mutating func makeBigInt(_ location: JSC.JSTokenLocation, _ node: BigIntNode) -> ExprID {
-        make(ExpressionNode(location, resultType: .bigIntType(), .bigInt(node)))
+        make(.bigInt, ExprHeader(location, resultType: .bigIntType()), node)
     }
 
     mutating func makeTypeOfResolve(_ location: JSC.JSTokenLocation, _ node: TypeOfResolveNode) -> ExprID {
-        make(ExpressionNode(location, resultType: .stringType(), .typeOfResolve(node)))
+        make(.typeOfResolve, ExprHeader(location, resultType: .stringType()), node)
     }
 
     mutating func makeTypeOfValue(_ location: JSC.JSTokenLocation, _ expr: ExprID) -> ExprID {
-        make(ExpressionNode(location, resultType: .stringType(), .typeOfValue(expr)))
+        make(.typeOfValue, ExprHeader(location, resultType: .stringType()), expr)
     }
 
     mutating func makeUnaryOp(_ location: JSC.JSTokenLocation, _ operation: UnaryOpNode.Operation, _ expr: ExprID) -> ExprID {
         let node = UnaryOpNode(expr: expr, operation: operation)
-        return make(ExpressionNode(location, resultType: node.resultType(operand: self[expr].resultDescriptor), .unaryOp(node)))
+        let nodeHeader = ExprHeader(location, resultType: node.resultType(operand: header(of: expr).resultDescriptor))
+        return make(.unaryOp, nodeHeader, node)
     }
 
     /// A binary operator; `instanceof` and `in` are made as the `instanceOf` and `in` kinds, with `exceptionData`.
@@ -1308,14 +1401,13 @@ extension ASTArena {
         exceptionData: ThrowableExpressionData = ThrowableExpressionData()
     ) -> ExprID {
         let binary = BinaryOpNode(operation: operation, lhs: lhs, rhs: rhs, rightHasAssignments: rightHasAssignments)
-        let resultType = operation.resultType(lhs: self[lhs].resultDescriptor, rhs: self[rhs].resultDescriptor)
-        let kind: ExpressionNode.Kind =
-            switch operation {
-            case .instanceOf: .instanceOf(ThrowableBinaryOpNode(exceptionData: exceptionData, binary: binary))
-            case .in: .in(ThrowableBinaryOpNode(exceptionData: exceptionData, binary: binary))
-            default: .binaryOp(binary)
-            }
-        return make(ExpressionNode(location, resultType: resultType, kind))
+        let resultType = operation.resultType(lhs: header(of: lhs).resultDescriptor, rhs: header(of: rhs).resultDescriptor)
+        let nodeHeader = ExprHeader(location, resultType: resultType)
+        switch operation {
+        case .instanceOf: return make(.instanceOf, nodeHeader, ThrowableBinaryOpNode(exceptionData: exceptionData, binary: binary))
+        case .in: return make(.in, nodeHeader, ThrowableBinaryOpNode(exceptionData: exceptionData, binary: binary))
+        default: return make(.binaryOp, nodeHeader, binary)
+        }
     }
 
     mutating func makeLogicalOp(
@@ -1324,9 +1416,9 @@ extension ASTArena {
         _ expr2: ExprID,
         _ logicalOperator: LogicalOperator
     ) -> ExprID {
-        let resultType = JSC.ResultType.forLogicalOp(self[expr1].resultDescriptor, self[expr2].resultDescriptor)
+        let resultType = JSC.ResultType.forLogicalOp(header(of: expr1).resultDescriptor, header(of: expr2).resultDescriptor)
         let node = LogicalOpNode(operator: logicalOperator, expr1: expr1, expr2: expr2)
-        return make(ExpressionNode(location, resultType: resultType, .logicalOp(node)))
+        return make(.logicalOp, ExprHeader(location, resultType: resultType), node)
     }
 
     mutating func makeCoalesce(
@@ -1335,9 +1427,9 @@ extension ASTArena {
         _ expr2: ExprID,
         hasAbsorbedOptionalChain: Bool
     ) -> ExprID {
-        let resultType = JSC.ResultType.forCoalesce(self[expr1].resultDescriptor, self[expr2].resultDescriptor)
+        let resultType = JSC.ResultType.forCoalesce(header(of: expr1).resultDescriptor, header(of: expr2).resultDescriptor)
         let node = CoalesceNode(expr1: expr1, expr2: expr2, hasAbsorbedOptionalChain: hasAbsorbedOptionalChain)
-        return make(ExpressionNode(location, resultType: resultType, .coalesce(node)))
+        return make(.coalesce, ExprHeader(location, resultType: resultType), node)
     }
 
     /// An element of an array literal, appended to the list ending with `previous`.
@@ -1360,15 +1452,9 @@ extension ASTArena {
 
     /// An argument, appended to the argument list ending with `previous`.
     mutating func makeArgumentList(_ location: JSC.JSTokenLocation, _ expr: ExprID, after previous: ExprID? = nil) -> ExprID {
-        let argument = make(ExpressionNode(location, .argumentList(ArgumentListNode(expr: expr))))
+        let argument = make(.argumentList, ExprHeader(location), ArgumentListNode(expr: expr))
         if let previous {
-            modify(previous) { node in
-                guard case .argumentList(var list) = node.kind else {
-                    preconditionFailure("an argument list continues only an argument list")
-                }
-                list.next = argument
-                node.kind = .argumentList(list)
-            }
+            modifyArgumentList(previous) { $0.payload.next = argument }
         }
         return argument
     }
@@ -1379,15 +1465,9 @@ extension ASTArena {
         _ property: ClassElementID,
         after previous: ExprID? = nil
     ) -> ExprID {
-        let list = make(ExpressionNode(location, .propertyList(PropertyListNode(node: property))))
+        let list = make(.propertyList, ExprHeader(location), PropertyListNode(node: property))
         if let previous {
-            modify(previous) { node in
-                guard case .propertyList(var previousList) = node.kind else {
-                    preconditionFailure("a property list continues only a property list")
-                }
-                previousList.next = list
-                node.kind = .propertyList(previousList)
-            }
+            modifyPropertyList(previous) { $0.payload.next = list }
         }
         return list
     }
@@ -1413,26 +1493,19 @@ extension ASTArena {
             classElements: classElements,
             needsLexicalScope: shouldCreateLexicalScopeForClass(classElements)
         )
-        return make(ExpressionNode(location, .classExpr(make(node))))
+        let classNode = make(node)
+        return make(.classExpr, ExprHeader(location), classNode)
     }
 }
 
 // MARK: Lists
 
 extension ASTArena {
-    /// The property list node `id` is, which the caller knows it to be.
-    func propertyList(_ id: ExprID) -> PropertyListNode {
-        guard case .propertyList(let list) = self[id].kind else {
-            preconditionFailure("not a property list")
-        }
-        return list
-    }
-
     /// Calls `body` with each property of the property list starting at `head`, until it returns true.
     private func containsProperty(from head: ExprID?, where body: (PropertyNode) -> Bool) -> Bool {
         var current = head
         while let id = current {
-            let list = propertyList(id)
+            let list = propertyList(id).payload
             if body(self[list.node]) {
                 return true
             }
