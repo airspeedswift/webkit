@@ -43,6 +43,7 @@
 #include <wtf/Deque.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
 
@@ -91,8 +92,8 @@ public:
 
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::IDBTransaction; }
     NODELETE ScriptExecutionContext* scriptExecutionContext() const final;
-    void refEventTarget() final { ThreadSafeRefCounted::ref(); }
-    void derefEventTarget() final { ThreadSafeRefCounted::deref(); }
+    SWIFT_UNSAFE void refEventTarget() final { ThreadSafeRefCounted::ref(); }
+    SWIFT_UNSAFE void derefEventTarget() final { ThreadSafeRefCounted::deref(); }
     using EventTarget::dispatchEvent;
     void dispatchEvent(Event&) final;
 
@@ -158,8 +159,8 @@ public:
 
     // ActiveDOMObject.
     void stop() final;
-    void ref() const final { ThreadSafeRefCounted::ref(); }
-    void deref() const final { ThreadSafeRefCounted::deref(); }
+    SWIFT_UNSAFE void ref() const final { ThreadSafeRefCounted::ref(); }
+    SWIFT_UNSAFE void deref() const final { ThreadSafeRefCounted::deref(); }
 
 private:
     IDBTransaction(IDBDatabase&, const IDBTransactionInfo&, IDBOpenDBRequest*);
@@ -262,8 +263,8 @@ private:
     HashMap<IDBResourceIdentifier, Ref<IDBClient::TransactionOperation>> m_transactionOperationMap;
 
     mutable Lock m_objectStoresLock;
-    HashMap<String, std::unique_ptr<IDBObjectStore>> m_referencedObjectStores WTF_GUARDED_BY_LOCK(m_objectStoresLock);
-    HashMap<IDBObjectStoreIdentifier, std::unique_ptr<IDBObjectStore>> m_deletedObjectStores WTF_GUARDED_BY_LOCK(m_objectStoresLock);;
+    SWIFT_UNSAFE HashMap<String, std::unique_ptr<IDBObjectStore>> m_referencedObjectStores WTF_GUARDED_BY_LOCK(m_objectStoresLock);
+    SWIFT_UNSAFE HashMap<IDBObjectStoreIdentifier, std::unique_ptr<IDBObjectStore>> m_deletedObjectStores WTF_GUARDED_BY_LOCK(m_objectStoresLock);
 
     HashSet<Ref<IDBRequest>> m_openRequests;
     RefPtr<IDBRequest> m_currentlyCompletingRequest;
@@ -275,7 +276,7 @@ private:
     std::optional<IDBResourceIdentifier> m_lastTransactionOperationBeforeCommit;
     std::optional<IDBError> m_commitResult;
     uint64_t m_handledRequestResultsCount { 0 };
-};
+} SWIFT_PRIVATE_FILEID("WebCore/IDBTransaction.swift");
 
 class TransactionActivator {
     WTF_MAKE_NONCOPYABLE(TransactionActivator);

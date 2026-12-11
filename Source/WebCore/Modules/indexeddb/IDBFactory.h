@@ -29,6 +29,7 @@
 #include <wtf/Function.h>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/text/WTFString.h>
@@ -79,6 +80,6 @@ private:
     Ref<IDBClient::IDBConnectionProxy> ensureConnectionProxy(ScriptExecutionContext&);
 
     Ref<IDBClient::IDBConnectionProxy> m_connectionProxy;
-};
+} SWIFT_PRIVATE_FILEID("WebCore/IDBFactory.swift");
 
 } // namespace WebCore

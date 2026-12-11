@@ -42,6 +42,7 @@
 #include <wtf/Lock.h>
 #include <wtf/MainThread.h>
 #include <wtf/RefPtr.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/WTFString.h>
 
@@ -64,7 +65,7 @@ namespace IDBClient {
 
 class IDBConnectionToServer;
 
-class IDBConnectionProxy final {
+class SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT IDBConnectionProxy final {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(IDBConnectionProxy, WEBCORE_EXPORT);
 public:
     IDBConnectionProxy(IDBConnectionToServer&, PAL::SessionID);
@@ -122,8 +123,8 @@ public:
 
     NODELETE bool isValid() const;
 
-    NODELETE void ref();
-    WEBCORE_EXPORT void deref();
+    NODELETE SWIFT_UNSAFE void ref();
+    SWIFT_UNSAFE WEBCORE_EXPORT void deref();
 
     void getAllDatabaseNamesAndVersions(ScriptExecutionContext&, Function<void(std::optional<Vector<IDBDatabaseNameAndVersion>>&&)>&&);
     void didGetAllDatabaseNamesAndVersions(const IDBResourceIdentifier&, std::optional<Vector<IDBDatabaseNameAndVersion>>&&);
