@@ -126,6 +126,7 @@ public:
     void setCurrentRequest(WebCore::ResourceRequest&&);
     void upgradeCurrentInsecureRequest();
     const WebCore::ResourceRequest& currentRequest() const LIFETIME_BOUND { return m_currentRequest; }
+    WTF::URL currentRequestURL() const { return m_currentRequest.url(); }
 
     bool currentRequestIsRedirect() const { return m_lastNavigationAction && !m_lastNavigationAction->redirectResponse.isNull(); }
 
@@ -187,6 +188,8 @@ public:
 #endif
 
     const std::unique_ptr<SubstituteData>& substituteData() const LIFETIME_BOUND { return m_substituteData; }
+    bool hasSubstituteData() const { return !!m_substituteData; }
+    WTF::String substituteDataBaseURL() const { return m_substituteData ? m_substituteData->baseURL : WTF::String { }; }
 
     const WebCore::PrivateClickMeasurement* privateClickMeasurement() const LIFETIME_BOUND { return m_lastNavigationAction && m_lastNavigationAction->privateClickMeasurement ? &*m_lastNavigationAction->privateClickMeasurement : nullptr; }
     void setClientNavigationActivity(Variant<std::monostate, Ref<WebKit::ProcessThrottler::TimedActivity>, Ref<WebKit::ProcessActivityGroup>>&& activity) { m_clientNavigationActivity = WTF::move(activity); }
