@@ -41,10 +41,12 @@ $N/bin/swiftc -target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature
   -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 ${VSF:+-Xllvm -aarch64-enable-value-stack-copy-fold} \
   -import-objc-header $S/SwiftLLIntBridge.h "$@" -c $S/ipint/IPInt.swift $([ -f $S/ipint/IPIntViews.swift ] && echo $S/ipint/IPIntViews.swift) $([ -f $S/ipint/IPIntI32.swift ] && echo $S/ipint/IPIntI32.swift) $([ -f $S/ipint/IPIntI64.swift ] && echo $S/ipint/IPIntI64.swift) $([ -f $S/ipint/IPIntMem.swift ] && echo $S/ipint/IPIntMem.swift) $([ -f $S/ipint/IPIntControl.swift ] && echo $S/ipint/IPIntControl.swift) $([ -f $S/ipint/IPIntDiv.swift ] && echo $S/ipint/IPIntDiv.swift) $([ -f $S/ipint/IPIntFloat.swift ] && echo $S/ipint/IPIntFloat.swift) $([ -f $S/ipint/IPIntCall.swift ] && echo $S/ipint/IPIntCall.swift) $([ -f $S/ipint/IPIntConv.swift ] && echo $S/ipint/IPIntConv.swift) $([ -f $S/ipint/IPIntAtomic.swift ] && echo $S/ipint/IPIntAtomic.swift) $([ -f $S/ipint/IPIntGC.swift ] && echo $S/ipint/IPIntGC.swift) $([ -f $S/ipint/IPIntSimd.swift ] && echo $S/ipint/IPIntSimd.swift) $([ -f $S/ipint/IPIntException.swift ] && echo $S/ipint/IPIntException.swift) -o $OUT
 # By symbol (the first function in the section shows as ltmp0 in a plain -d, which an earlier label-based check missed:
-# local.get's windowed LEB used x19 and clobbered the instance).
+# local.get's windowed LEB used x19 and clobbered the instance). Both code sections: __text and __swift_ipint (the
+# handlers the Wasm fault handler takes as IPInt code; a plain nm types those `S`, not `T`, so select by section).
 NM=/Applications/XcodeMeadowE.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/nm
-SYMS=$($NM $OUT | awk '$2=="T"||$2=="t"{print $3}' | grep '^_swift_ipint_' | tr '\n' ',' | sed 's/,$//')
+SYMS=$($NM -m --defined-only $OUT | awk '$2=="(__TEXT,__text)"||$2=="(__TEXT,__swift_ipint)"{print $NF}' | grep '^_swift_ipint_' | tr '\n' ',' | sed 's/,$//')
 [ -n "$SYMS" ] || { echo "refusing: no _swift_ipint_ symbols"; exit 3; }
+INSECT=$($NM -m --defined-only $OUT | awk '$2=="(__TEXT,__swift_ipint)"{print $NF}' | grep -c '^_swift_ipint_' || true)
 # A read of the instance (Builtin.readX19, the memory class) is allowed: `mov xN, x19`. Anything else naming x19 is not.
 # U6 ip24: the call finish pieces write x10 (IPIntCallCallee) and x9 (IPIntCallFunctionSlot) for the asm's
 # .ipint_call_common: `mov x10, xN` and the slot's `ldp x10, x9, [sp]` are allowed there; and
@@ -55,6 +57,7 @@ SYMS=$($NM $OUT | awk '$2=="T"||$2=="t"{print $3}' | grep '^_swift_ipint_' | tr 
 X9_SAVERS='^_swift_ipint_((call|call_indirect|call_ref|return_call|return_call_indirect|return_call_ref)(_prepare)?|call_finish|tail_call_finish|ref_func_call|table_get_call|table_set_call|memory_grow_call|table_get|table_set|call_throw|(throw|rethrow|throw_ref)(_call)?|atomic_memory_atomic_wait(32|64)|atomic_(notify|wait32|wait64)_call|gc_[a-z0-9_]+_call|struct_[a-z0-9_]+|array_(new|get|set|fill|copy|init)[a-z0-9_]*|ref_cast(_nullable)?|conv_[a-z0-9_]+_call|conv_(memory_init|memory_copy|memory_fill|table_init|table_copy|table_fill))$'
 bad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v savers="$X9_SAVERS" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} {sv = (f ~ savers); if ($0 ~ /mov[[:space:]]+x[0-9]+, x19$/) next; if (f == "_swift_ipint_call_throw_reloading_callee" && $0 ~ /ldur[[:space:]]+x9, \[x[0-9]+, #-0x18\]$/) next; if (f ~ /^_swift_ipint_(tail_)?call_finish$/ && ($0 ~ /mov[[:space:]]+x10, x[0-9]+$/ || $0 ~ /ldp[[:space:]]+x10, x9, \[sp\]/)) next; if (sv && ($0 ~ /mov[[:space:]]+x[0-9]+, x9$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/ || $0 ~ /ldr[[:space:]]+x[0-9]+, \[x9, #0x38\]$/)) next; print}' | grep -cE '[[:space:],\[](x9|w9|x1[0-2]|w1[0-2]|x19|w19)\b' || true)
 echo "checked: $SYMS"
+echo "checked in __swift_ipint: $INSECT"
 echo "ipint handlers naming x9..x12 / x19: $bad"
 [ "$bad" = 0 ] || { echo "refusing: an IPInt handler uses a register IPInt keeps"; exit 3; }
 # Frameless handlers run with sp = the Wasm value stack, so an LLVM stack alloca (`sub sp, sp, #imm`) in any
