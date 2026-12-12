@@ -216,7 +216,7 @@ extension ParsedRootSwift {
     /// the builder's scratch goes to the table's spares and the root into its slot's cell, which is read in the table
     /// rather than held by the builder. No reader holds the handle before this returns it.
     fileprivate static func install(
-        _ arena: consuming ASTArena,
+        _ arena: consuming ASTArena?,
         _ scope: ScopeNode,
         slot: UInt32,
         sparing scratch: consuming ASTBuilder.Scratch,
@@ -224,8 +224,8 @@ extension ParsedRootSwift {
     ) -> JSC.ParsedRootHandle {
         var spare = Self.spare(scratch)
         var spareParser = Self.spare(parserBuffers)
-        var pending = Optional(arena)
-        // Moved in with one take each: a swap with the table's empty spare copies each value three times.
+        // Moved in with one take each: a swap with the table's empty spare copies each value three times. The arena
+        // comes wrapped by the caller, as it leaves the builder, rather than moved again into a local optional here.
         return liveRoots.withLock { table in
             if table.spareScratch == nil {
                 table.spareScratch = spare.take()
@@ -236,7 +236,7 @@ extension ParsedRootSwift {
             table.slots[Int(slot)].cell.state
                 .withLock { state in
                     precondition(state.scope == nil && state.arena == nil, "a reserved slot's cell is empty")
-                    state.arena = pending.take()
+                    state.arena = arena.take()
                     state.scope = scope
                 }
             return JSC.ParsedRootHandle(index: slot, generation: table.slots[Int(slot)].generation)

@@ -535,6 +535,9 @@ struct ASTArena: ~Copyable {
     /// The slabs the parse made a node in, a bit each (in the order of the slabs above), so that emptying the arena
     /// visits only those.
     private(set) var usedSlabs: UInt64 = 0
+    /// The slabs that hold room, a bit each as in `usedSlabs`: those an earlier parse of the arena made a node in, which
+    /// emptying keeps, so that `reservedBytes` visits only those and the ones in use.
+    private var reservedSlabs: UInt64 = 0
     /// The kind and slot of each expression an overflow handle names, by the handle's ordinal.
     private(set) var overflow = UniqueArray<ExprOverflowEntry>()
     /// How many nodes of a slab get a primary handle; those past it get an overflow handle. `ExprID.indexMask` but for
@@ -586,62 +589,16 @@ struct ASTArena: ~Copyable {
     /// Each family's reservation (`ASTNodeReservationRule`, a constant of its buffer's type) is worked out when its
     /// buffer grows, so emptying the arena empties the buffers, stores the length once, and works out none of them.
     ///
-    /// Only the expression slabs the parse made a node in are emptied (`usedSlabs`): the others are empty already.
+    /// Only the expression slabs the parse made a node in are emptied (`usedSlabs`), one set bit at a time: the others
+    /// are empty already.
     mutating func removeAll(sourceLength: Int) {
-        if usedSlabs & 1 << 0 != 0 { emptyPayloads.removeAll() }
-        if usedSlabs & 1 << 1 != 0 { booleans.removeAll() }
-        if usedSlabs & 1 << 2 != 0 { numbers.removeAll() }
-        if usedSlabs & 1 << 3 != 0 { identifiers.removeAll() }
-        if usedSlabs & 1 << 4 != 0 { bigInts.removeAll() }
-        if usedSlabs & 1 << 5 != 0 { templateStrings.removeAll() }
-        if usedSlabs & 1 << 6 != 0 { templateLiterals.removeAll() }
-        if usedSlabs & 1 << 7 != 0 { taggedTemplates.removeAll() }
-        if usedSlabs & 1 << 8 != 0 { regExps.removeAll() }
-        if usedSlabs & 1 << 9 != 0 { imports.removeAll() }
-        if usedSlabs & 1 << 10 != 0 { optionalExpressions.removeAll() }
-        if usedSlabs & 1 << 11 != 0 { resolves.removeAll() }
-        if usedSlabs & 1 << 12 != 0 { arrays.removeAll() }
-        if usedSlabs & 1 << 13 != 0 { propertyLists.removeAll() }
-        if usedSlabs & 1 << 14 != 0 { bracketAccessors.removeAll() }
-        if usedSlabs & 1 << 15 != 0 { dotAccessors.removeAll() }
-        if usedSlabs & 1 << 16 != 0 { spreads.removeAll() }
-        if usedSlabs & 1 << 17 != 0 { argumentLists.removeAll() }
-        if usedSlabs & 1 << 18 != 0 { news.removeAll() }
-        if usedSlabs & 1 << 19 != 0 { evalFunctionCalls.removeAll() }
-        if usedSlabs & 1 << 20 != 0 { functionCallValues.removeAll() }
-        if usedSlabs & 1 << 21 != 0 { staticBlockFunctionCalls.removeAll() }
-        if usedSlabs & 1 << 22 != 0 { functionCallResolves.removeAll() }
-        if usedSlabs & 1 << 23 != 0 { functionCallBrackets.removeAll() }
-        if usedSlabs & 1 << 24 != 0 { functionCallDots.removeAll() }
-        if usedSlabs & 1 << 25 != 0 { callApplyDots.removeAll() }
-        if usedSlabs & 1 << 26 != 0 { bytecodeIntrinsics.removeAll() }
-        if usedSlabs & 1 << 27 != 0 { deleteResolves.removeAll() }
-        if usedSlabs & 1 << 28 != 0 { deleteBrackets.removeAll() }
-        if usedSlabs & 1 << 29 != 0 { deleteDots.removeAll() }
-        if usedSlabs & 1 << 30 != 0 { operands.removeAll() }
-        if usedSlabs & 1 << 31 != 0 { typeOfResolves.removeAll() }
-        if usedSlabs & 1 << 32 != 0 { prefixes.removeAll() }
-        if usedSlabs & 1 << 33 != 0 { unaryOps.removeAll() }
-        if usedSlabs & 1 << 34 != 0 { binaryOps.removeAll() }
-        if usedSlabs & 1 << 35 != 0 { throwableBinaryOps.removeAll() }
-        if usedSlabs & 1 << 36 != 0 { logicalOps.removeAll() }
-        if usedSlabs & 1 << 37 != 0 { coalesces.removeAll() }
-        if usedSlabs & 1 << 38 != 0 { optionalChains.removeAll() }
-        if usedSlabs & 1 << 39 != 0 { conditionals.removeAll() }
-        if usedSlabs & 1 << 40 != 0 { readModifyResolves.removeAll() }
-        if usedSlabs & 1 << 41 != 0 { assignResolves.removeAll() }
-        if usedSlabs & 1 << 42 != 0 { readModifyBrackets.removeAll() }
-        if usedSlabs & 1 << 43 != 0 { assignBrackets.removeAll() }
-        if usedSlabs & 1 << 44 != 0 { assignDots.removeAll() }
-        if usedSlabs & 1 << 45 != 0 { readModifyDots.removeAll() }
-        if usedSlabs & 1 << 46 != 0 { assignErrors.removeAll() }
-        if usedSlabs & 1 << 47 != 0 { commas.removeAll() }
-        if usedSlabs & 1 << 48 != 0 { functionExpressions.removeAll() }
-        if usedSlabs & 1 << 49 != 0 { yields.removeAll() }
-        if usedSlabs & 1 << 50 != 0 { awaits.removeAll() }
-        if usedSlabs & 1 << 51 != 0 { classExpressionHandles.removeAll() }
-        if usedSlabs & 1 << 52 != 0 { destructuringAssignments.removeAll() }
+        var used = usedSlabs
+        while used != 0 {
+            emptySlab(used.trailingZeroBitCount)
+            used &= used &- 1
+        }
         overflow.removeAll()
+        reservedSlabs |= usedSlabs
         usedSlabs = 0
         statements.removeAll()
         patterns.removeAll()
@@ -653,6 +610,130 @@ struct ASTArena: ~Copyable {
         classExpressions.removeAll()
         statementLists.removeAll()
         self.sourceLength = sourceLength
+    }
+
+    /// Empties the expression slab of `usedSlabs` bit `bit`. `removeAll(sourceLength:)` is its one caller, which
+    /// visits only the set bits, so it is inlined there.
+    @inline(__always)
+    private mutating func emptySlab(_ bit: Int) {
+        switch bit {
+        case 0: emptyPayloads.removeAll()
+        case 1: booleans.removeAll()
+        case 2: numbers.removeAll()
+        case 3: identifiers.removeAll()
+        case 4: bigInts.removeAll()
+        case 5: templateStrings.removeAll()
+        case 6: templateLiterals.removeAll()
+        case 7: taggedTemplates.removeAll()
+        case 8: regExps.removeAll()
+        case 9: imports.removeAll()
+        case 10: optionalExpressions.removeAll()
+        case 11: resolves.removeAll()
+        case 12: arrays.removeAll()
+        case 13: propertyLists.removeAll()
+        case 14: bracketAccessors.removeAll()
+        case 15: dotAccessors.removeAll()
+        case 16: spreads.removeAll()
+        case 17: argumentLists.removeAll()
+        case 18: news.removeAll()
+        case 19: evalFunctionCalls.removeAll()
+        case 20: functionCallValues.removeAll()
+        case 21: staticBlockFunctionCalls.removeAll()
+        case 22: functionCallResolves.removeAll()
+        case 23: functionCallBrackets.removeAll()
+        case 24: functionCallDots.removeAll()
+        case 25: callApplyDots.removeAll()
+        case 26: bytecodeIntrinsics.removeAll()
+        case 27: deleteResolves.removeAll()
+        case 28: deleteBrackets.removeAll()
+        case 29: deleteDots.removeAll()
+        case 30: operands.removeAll()
+        case 31: typeOfResolves.removeAll()
+        case 32: prefixes.removeAll()
+        case 33: unaryOps.removeAll()
+        case 34: binaryOps.removeAll()
+        case 35: throwableBinaryOps.removeAll()
+        case 36: logicalOps.removeAll()
+        case 37: coalesces.removeAll()
+        case 38: optionalChains.removeAll()
+        case 39: conditionals.removeAll()
+        case 40: readModifyResolves.removeAll()
+        case 41: assignResolves.removeAll()
+        case 42: readModifyBrackets.removeAll()
+        case 43: assignBrackets.removeAll()
+        case 44: assignDots.removeAll()
+        case 45: readModifyDots.removeAll()
+        case 46: assignErrors.removeAll()
+        case 47: commas.removeAll()
+        case 48: functionExpressions.removeAll()
+        case 49: yields.removeAll()
+        case 50: awaits.removeAll()
+        case 51: classExpressionHandles.removeAll()
+        case 52: destructuringAssignments.removeAll()
+        default: preconditionFailure("not an expression slab")
+        }
+    }
+
+    /// The bytes the expression slab of `usedSlabs` bit `bit` holds room for. `reservedBytes` is its one caller, which
+    /// visits only the slabs that hold room, so it is inlined there.
+    @inline(__always)
+    private func slabReservedBytes(_ bit: Int) -> Int {
+        switch bit {
+        case 0: emptyPayloads.reservedBytes
+        case 1: booleans.reservedBytes
+        case 2: numbers.reservedBytes
+        case 3: identifiers.reservedBytes
+        case 4: bigInts.reservedBytes
+        case 5: templateStrings.reservedBytes
+        case 6: templateLiterals.reservedBytes
+        case 7: taggedTemplates.reservedBytes
+        case 8: regExps.reservedBytes
+        case 9: imports.reservedBytes
+        case 10: optionalExpressions.reservedBytes
+        case 11: resolves.reservedBytes
+        case 12: arrays.reservedBytes
+        case 13: propertyLists.reservedBytes
+        case 14: bracketAccessors.reservedBytes
+        case 15: dotAccessors.reservedBytes
+        case 16: spreads.reservedBytes
+        case 17: argumentLists.reservedBytes
+        case 18: news.reservedBytes
+        case 19: evalFunctionCalls.reservedBytes
+        case 20: functionCallValues.reservedBytes
+        case 21: staticBlockFunctionCalls.reservedBytes
+        case 22: functionCallResolves.reservedBytes
+        case 23: functionCallBrackets.reservedBytes
+        case 24: functionCallDots.reservedBytes
+        case 25: callApplyDots.reservedBytes
+        case 26: bytecodeIntrinsics.reservedBytes
+        case 27: deleteResolves.reservedBytes
+        case 28: deleteBrackets.reservedBytes
+        case 29: deleteDots.reservedBytes
+        case 30: operands.reservedBytes
+        case 31: typeOfResolves.reservedBytes
+        case 32: prefixes.reservedBytes
+        case 33: unaryOps.reservedBytes
+        case 34: binaryOps.reservedBytes
+        case 35: throwableBinaryOps.reservedBytes
+        case 36: logicalOps.reservedBytes
+        case 37: coalesces.reservedBytes
+        case 38: optionalChains.reservedBytes
+        case 39: conditionals.reservedBytes
+        case 40: readModifyResolves.reservedBytes
+        case 41: assignResolves.reservedBytes
+        case 42: readModifyBrackets.reservedBytes
+        case 43: assignBrackets.reservedBytes
+        case 44: assignDots.reservedBytes
+        case 45: readModifyDots.reservedBytes
+        case 46: assignErrors.reservedBytes
+        case 47: commas.reservedBytes
+        case 48: functionExpressions.reservedBytes
+        case 49: yields.reservedBytes
+        case 50: awaits.reservedBytes
+        case 51: classExpressionHandles.reservedBytes
+        case 52: destructuringAssignments.reservedBytes
+        default: preconditionFailure("not an expression slab")
+        }
     }
 
     /// The source length whose estimates the capped first reservations of the lists hold.
@@ -678,59 +759,13 @@ struct ASTArena: ~Copyable {
 
     /// The bytes the arena's buffers hold room for: a sum of allocated sizes, which cannot overflow.
     var reservedBytes: Int {
-        emptyPayloads.reservedBytes
-            &+ booleans.reservedBytes
-            &+ numbers.reservedBytes
-            &+ identifiers.reservedBytes
-            &+ bigInts.reservedBytes
-            &+ templateStrings.reservedBytes
-            &+ templateLiterals.reservedBytes
-            &+ taggedTemplates.reservedBytes
-            &+ regExps.reservedBytes
-            &+ imports.reservedBytes
-            &+ optionalExpressions.reservedBytes
-            &+ resolves.reservedBytes
-            &+ arrays.reservedBytes
-            &+ propertyLists.reservedBytes
-            &+ bracketAccessors.reservedBytes
-            &+ dotAccessors.reservedBytes
-            &+ spreads.reservedBytes
-            &+ argumentLists.reservedBytes
-            &+ news.reservedBytes
-            &+ evalFunctionCalls.reservedBytes
-            &+ functionCallValues.reservedBytes
-            &+ staticBlockFunctionCalls.reservedBytes
-            &+ functionCallResolves.reservedBytes
-            &+ functionCallBrackets.reservedBytes
-            &+ functionCallDots.reservedBytes
-            &+ callApplyDots.reservedBytes
-            &+ bytecodeIntrinsics.reservedBytes
-            &+ deleteResolves.reservedBytes
-            &+ deleteBrackets.reservedBytes
-            &+ deleteDots.reservedBytes
-            &+ operands.reservedBytes
-            &+ typeOfResolves.reservedBytes
-            &+ prefixes.reservedBytes
-            &+ unaryOps.reservedBytes
-            &+ binaryOps.reservedBytes
-            &+ throwableBinaryOps.reservedBytes
-            &+ logicalOps.reservedBytes
-            &+ coalesces.reservedBytes
-            &+ optionalChains.reservedBytes
-            &+ conditionals.reservedBytes
-            &+ readModifyResolves.reservedBytes
-            &+ assignResolves.reservedBytes
-            &+ readModifyBrackets.reservedBytes
-            &+ assignBrackets.reservedBytes
-            &+ assignDots.reservedBytes
-            &+ readModifyDots.reservedBytes
-            &+ assignErrors.reservedBytes
-            &+ commas.reservedBytes
-            &+ functionExpressions.reservedBytes
-            &+ yields.reservedBytes
-            &+ awaits.reservedBytes
-            &+ classExpressionHandles.reservedBytes
-            &+ destructuringAssignments.reservedBytes
+        var bytes = 0
+        var reserved = reservedSlabs | usedSlabs
+        while reserved != 0 {
+            bytes &+= slabReservedBytes(reserved.trailingZeroBitCount)
+            reserved &= reserved &- 1
+        }
+        return bytes
             &+ overflow.capacity &* MemoryLayout<ExprOverflowEntry>.stride &+ statements.reservedBytes &+ patterns.reservedBytes
             &+ sourceElements.reservedBytes
             &+ classElements.reservedBytes &+ moduleItems.reservedBytes &+ elements.reservedBytes
