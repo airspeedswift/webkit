@@ -1,4 +1,4 @@
-# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,201 offlineasm handler and glue labels and 23 out-of-line blocks (=region) compiled out by
+# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,223 offlineasm handler and glue labels and 45 out-of-line blocks (=region) compiled out by
 # offlineasm/swift_llint.rb,
 # one label per line. Every label has a Swift replacement in Source/JavaScriptCore/llint/swift/.
 llint_op_mov
@@ -1236,3 +1236,51 @@ ipint_i64_store16_mem_slow_path =region
 ipint_i64_store32_mem_slow_path =region
 ipint_f32_store_mem_slow_path =region
 ipint_f64_store_mem_slow_path =region
+
+# The IPInt SIMD loads and stores (ipint/IPIntSimd.swift, scripts/ipint/gen-simd.py and simd_mem_lanes.py): every case
+# runs in Swift, in __TEXT,__swift_ipint, as for the scalar loads and stores above; the slots and their out-of-line
+# slow paths (=region) are compiled out.
+ipint_simd_v128_load_mem
+ipint_simd_v128_load_8x8s_mem
+ipint_simd_v128_load_8x8u_mem
+ipint_simd_v128_load_16x4s_mem
+ipint_simd_v128_load_16x4u_mem
+ipint_simd_v128_load_32x2s_mem
+ipint_simd_v128_load_32x2u_mem
+ipint_simd_v128_load8_splat_mem
+ipint_simd_v128_load16_splat_mem
+ipint_simd_v128_load32_splat_mem
+ipint_simd_v128_load64_splat_mem
+ipint_simd_v128_store_mem
+ipint_simd_v128_load8_lane_mem
+ipint_simd_v128_load16_lane_mem
+ipint_simd_v128_load32_lane_mem
+ipint_simd_v128_load64_lane_mem
+ipint_simd_v128_store8_lane_mem
+ipint_simd_v128_store16_lane_mem
+ipint_simd_v128_store32_lane_mem
+ipint_simd_v128_store64_lane_mem
+ipint_simd_v128_load32_zero_mem
+ipint_simd_v128_load64_zero_mem
+simd_v128_load_slow_path =region
+simd_v128_load_8x8s_slow_path =region
+simd_v128_load_8x8u_slow_path =region
+simd_v128_load_16x4s_slow_path =region
+simd_v128_load_16x4u_slow_path =region
+simd_v128_load_32x2s_slow_path =region
+simd_v128_load_32x2u_slow_path =region
+simd_v128_load8_splat_slow_path =region
+simd_v128_load16_splat_slow_path =region
+simd_v128_load32_splat_slow_path =region
+simd_v128_load64_splat_slow_path =region
+simd_v128_store_slow_path =region
+simd_v128_load8_lane_slow_path =region
+simd_v128_load16_lane_slow_path =region
+simd_v128_load32_lane_slow_path =region
+simd_v128_load64_lane_slow_path =region
+simd_v128_store8_lane_slow_path =region
+simd_v128_store16_lane_slow_path =region
+simd_v128_store32_lane_slow_path =region
+simd_v128_store64_lane_slow_path =region
+simd_v128_load32_zero_slow_path =region
+simd_v128_load64_zero_slow_path =region

@@ -280,28 +280,6 @@ struct IPIntStack {
 // MARK: - Wasm memory-0 MutableRawSpan & atomic accesses
 
 enum IPIntMemory {
-  @_lifetime(immortal)
-  @inline(always)
-  private static func checkedSlice(_ h: UInt32, _ addr0: UInt64, _ size: Int, _ mb: UInt) -> MutableRawSpan? {
-    if (h | (h &<< 9)) & 0x18000 != 0 { return nil }
-    let offset = UInt64(h &>> 8)
-    let instance = IPIntInstance()
-    let addr = instance.memory0Is64Bit ? addr0 : addr0 & 0xffff_ffff
-    let (start, o1) = addr.addingReportingOverflow(offset)
-    let (end, o2) = start.addingReportingOverflow(UInt64(size &- 1))
-    if o1 || o2 || end >= instance.memory0Size { return nil }
-    return unsafe _overrideLifetime(
-      MutableRawSpan(_unsafeStart: ipintMutPtr(UInt(start) &+ mb), byteCount: size),
-      copying: ()
-    )
-  }
-
-  @_lifetime(immortal)
-  @inline(always)
-  static func slice(_ pc: IPIntPC, _ addr0: UInt64, size: Int, _ mb: UInt) -> MutableRawSpan? {
-    checkedSlice(UInt32(pc.u16(1)), addr0, size, mb)
-  }
-
   // The fast path of the handlers in __TEXT,__swift_ipint, which LLInt::isWasmIPIntPC includes, so a fault in them is
   // the fault handler's OutOfBoundsMemoryAccess as in the asm IPInt: memory 0 and a one-byte flags and offset
   // (isShortMemarg of the halfword after the opcode), then the address and the access's end checked against the
@@ -313,6 +291,9 @@ enum IPIntMemory {
   // dispatch bubbles (MAP_DISPATCH_BUBBLE_SLOT 4.1x) though it ran fewer instructions (pmu-w5a).
   @inline(always)
   static func memargHalfword(_ pc: IPIntPC) -> UInt32 { UInt32(pc.u16(1)) }
+  // The same for a SIMD memory op, whose memarg starts at t4 (after the 0xFD prefix and the LEB128 sub-opcode).
+  @inline(always)
+  static func simdMemargHalfword(_ t4: IPIntPC) -> UInt32 { UInt32(t4.u16(0)) }
   @inline(always)
   static func isShortMemarg(_ h: UInt32) -> Bool { (h | (h &<< 9)) & 0x18000 == 0 }
   // The address, zero-extended unless memory 0 is 64-bit, and the access's start (address + the one-byte offset).
@@ -366,12 +347,6 @@ enum IPIntMemory {
       MutableRawSpan(_unsafeStart: ipintMutPtr(UInt(start) &+ base), byteCount: size),
       copying: ()
     )
-  }
-
-  @_lifetime(immortal)
-  @inline(always)
-  static func simdSlice(_ t4: IPIntPC, _ addr0: UInt64, size: Int, _ mb: UInt) -> MutableRawSpan? {
-    checkedSlice(UInt32(t4.u16(0)), addr0, size, mb)
   }
 
   @inline(always)

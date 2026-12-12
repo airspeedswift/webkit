@@ -62,70 +62,91 @@ def emit_mem(name, t4fn):
             return ('store_lane', eb, mask, w)
     return None
 
+SECTION = '@section("__TEXT,__swift_ipint,regular,pure_instructions")'
+THROW = ('    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)\n'
+         f'    become ipintCheckDebuggerHookAndThrowTrap({ARGS})')
+# Negative control of the slow handlers (-D IPINT_NEG): a wrong result or stored value only when the slow handler
+# runs, so a test that passes under it does not exercise the slow handlers.
+NEG_RESULT = ('#if IPINT_NEG\n  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)\n'
+              '  let negv = negst.v128(0)\n  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))\n#endif\n')
+
+
 def render_mem(name, camel_name, t4fn):
+    """The SIMD memory op `name` as two handlers in __TEXT,__swift_ipint (see gen-mem.py, which does the same for the
+    scalar loads and stores): the fast handler (memory 0, a one-byte flags and offset, the address and the access's
+    end below the bounds-checking size x23, each checked by its own compare and branch to the slow handler) and the
+    slow handler (any memarg, any memory, memory64; throws OutOfBoundsMemoryAccess). Returns (fast, slow) or None."""
     spec = emit_mem(name, t4fn)
     if spec is None:
         return None
-    head = (f'@_silgen_name("swift_ipint_{name}")\n'
-            f'@convention(preserve: "x19")\n'
-            f'func ipint{camel_name}({SIG}) {{\n'
-            f'  let t4 = {t4fn}(pc)\n'
-            f'  let st = IPIntStack()\n')
-    if spec[0] == 'store16':
-        return head + f'''  guard var mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 16, mb) else {{
-    become ipintAsmSlot(pc)({ARGS})
-  }}
-#if IPINT_SIMD_NEG
-  let v = st.v128(0)
-  mem.storeV128(SIMD2<UInt64>(v[0] ^ 1, v[1]))
-#else
-  mem.storeV128(st.v128(0))
-#endif
-  st.drop(2)
-  let next = t4 + 2
-  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
-}}
-'''
-    if spec[0] == 'load_lane':
-        _, eb, mask, w = spec
-        return head + f'''  guard let mem = IPIntMemory.simdSlice(t4, st.u64(1), size: {eb}, mb) else {{
-    become ipintAsmSlot(pc)({ARGS})
-  }}
-  let lane = Int(t4.u8(2) & {mask})
-  st.setV128(1, st.v128(0))
-  st.setLaneU{w}(1, lane, mem.u{w}())
-  st.drop(1)
-  ipintSimdNegateTop()
-  let next = t4 + 3
-  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
-}}
-'''
-    if spec[0] == 'store_lane':
-        _, eb, mask, w = spec
-        return head + f'''  guard var mem = IPIntMemory.simdSlice(t4, st.u64(1), size: {eb}, mb) else {{
-    become ipintAsmSlot(pc)({ARGS})
-  }}
-  let lane = Int(t4.u8(2) & {mask})
-  let val = st.laneU{w}(0, lane)
-#if IPINT_SIMD_NEG
-  mem.storeU{w}(val ^ 1)
-#else
-  mem.storeU{w}(val)
-#endif
-  st.drop(2)
-  let next = t4 + 3
-  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
-}}
-'''
-    sz, adv, body = spec
-    return head + f'''  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: {sz}, mb) else {{
-    become ipintAsmSlot(pc)({ARGS})
-  }}
-{body}
-  let next = t4 + {adv}
-  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
-}}
-'''
+    kind = spec[0] if isinstance(spec[0], str) else 'load'
+    if kind == 'store16':
+        size, addr_slot = 16, 1
+    elif kind in ('load_lane', 'store_lane'):
+        size, addr_slot = spec[1], 1
+    else:
+        size, addr_slot = spec[0], 0
+    store = kind in ('store16', 'store_lane')
+    bind = 'var' if store else 'let'
+    slow_name = f'ipint{camel_name}Slow'
+
+    def head(sym, extra=''):
+        return (f'{SECTION}\n'
+                f'@_silgen_name("swift_ipint_{sym}")\n'
+                f'@convention(preserve: "x19")\n{extra}'
+                f'func ipint{camel_name}{"Slow" if sym.endswith("_slow") else ""}({SIG}) {{\n'
+                f'  let t4 = {t4fn}(pc)\n'
+                f'  let st = IPIntStack()\n')
+
+    def to_slow():
+        return f'    become {slow_name}({ARGS})\n  }}\n'
+
+    fast_access = (f'  let h = IPIntMemory.simdMemargHalfword(t4)\n'
+                   f'  if _slowPath(!IPIntMemory.isShortMemarg(h)) {{\n' + to_slow() +
+                   f'  let fa = IPIntMemory.shortMemargStart(h, st.u64({addr_slot}))\n'
+                   f'  if _slowPath(fa.address >= UInt64(bc)) {{\n' + to_slow() +
+                   f'  if _slowPath(fa.start &+ ({size} - 1) >= UInt64(bc)) {{\n' + to_slow() +
+                   f'  {bind} mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: {size})\n')
+    slow_access = (f'  let m = IPIntMemory.memarg(t4, at: 0)\n'
+                   f'  guard {bind} mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64({addr_slot}), '
+                   f'size: {size}, mb, bc) else {{\n{THROW}\n  }}\n')
+    tail = '  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)\n}\n'
+
+    def body(slow):
+        # (the statements after the access, whether a lane byte follows the memarg)
+        if kind == 'store16':
+            neg = 'mem.storeV128(SIMD2<UInt64>(st.v128(0)[0] &+ 1, st.v128(0)[1]))'
+            stmts = ('#if IPINT_SIMD_NEG\n  let v = st.v128(0)\n  mem.storeV128(SIMD2<UInt64>(v[0] ^ 1, v[1]))\n'
+                     + (f'#elseif IPINT_NEG\n  {neg}  // negative control\n' if slow else '') +
+                     '#else\n  mem.storeV128(st.v128(0))\n#endif\n  st.drop(2)\n')
+            return stmts, False
+        if kind == 'load_lane':
+            _, eb, mask, w = spec
+            stmts = (f'  let lane = Int(LANEPC.u8(0) & {mask})\n'
+                     f'  st.setV128(1, st.v128(0))\n'
+                     f'  st.setLaneU{w}(1, lane, mem.u{w}())\n'
+                     f'  st.drop(1)\n'
+                     f'  ipintSimdNegateTop()\n' + (NEG_RESULT if slow else ''))
+            return stmts, True
+        if kind == 'store_lane':
+            _, eb, mask, w = spec
+            stmts = (f'  let lane = Int(LANEPC.u8(0) & {mask})\n'
+                     f'  let val = st.laneU{w}(0, lane)\n'
+                     f'#if IPINT_SIMD_NEG\n  mem.storeU{w}(val ^ 1)\n'
+                     + (f'#elseif IPINT_NEG\n  mem.storeU{w}(val &+ 1)  // negative control\n' if slow else '') +
+                     f'#else\n  mem.storeU{w}(val)\n#endif\n'
+                     f'  st.drop(2)\n')
+            return stmts, True
+        _, _, b = spec
+        return b + '\n' + (NEG_RESULT if slow else ''), False
+
+    stmts, lane = body(False)
+    fast = (head(name) + fast_access + stmts.replace('LANEPC.u8(0)', 't4.u8(2)') +
+            f'  let next = t4 + {3 if lane else 2}\n' + tail)
+    stmts, lane = body(True)
+    slow = (head(name + '_slow', '@inline(never)\n') + slow_access + stmts.replace('LANEPC.u8(0)', 'm.next.u8(0)') +
+            f'  let next = {"m.next + 1" if lane else "m.next"}\n' + tail)
+    return fast, slow
 
 def render_const_lane_splat(name, camel_name, t4fn):
     short = name[len('simd_'):]

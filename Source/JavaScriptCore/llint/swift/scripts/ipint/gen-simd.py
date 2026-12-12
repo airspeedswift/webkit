@@ -28,10 +28,12 @@
 Layout of the 276 0xFD slots (0x00..0x113):
   * 234 non-memory SIMD opcodes (214 standard + 20 relaxed): pure register/immediate Swift handlers, their asm slots
     compiled out in list-ip26.txt (b _swift_ipint_<name>).
-  * 22 SIMD memory opcodes (*_mem): Swift fast path + handback to ipintAsmSlot(pc) (the asm 0xFD slot) on multi-byte
-    memarg, non-zero memory index, or out-of-bounds access; their asm slots stay intact.
+  * 22 SIMD memory opcodes (*_mem): every case in Swift, a fast and a slow handler each in __TEXT,__swift_ipint
+    (simd_mem_lanes.render_mem; the same scheme as gen-mem.py's scalar loads and stores), their asm slots compiled out
+    and their out-of-line slow paths too (=region, list-simd-compiled-out.txt).
   * 20 reserved slots: trap via swift_ipint_simd_trap.
-  * ipint_simd_prefix is table-only (list-simd-table.txt) so the asm 0xFD slot remains the slow-path handback target.
+  * ipint_simd_prefix is table-only (list-simd-table.txt): the asm 0xFD slot stays.
+The fast handlers come in slot order, the slow handlers after all of them, so the hot code is contiguous.
 """
 import os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -76,6 +78,7 @@ def main():
     mem_ops = []
     reserved = []
     unhandled = []
+    slow_handlers = []
 
     for code, name in enumerate(slots):
         if name.startswith('reserved_'):
@@ -90,17 +93,23 @@ def main():
         if fn is None:
             unhandled.append((hex(code), name))
             continue
-        out.append(fn)
         if name.endswith('_mem'):
+            fast, slow = fn
+            out.append(fast)
+            slow_handlers.append(slow)
             mem_ops.append(name)
         else:
+            out.append(fn)
             compiled_out.append(name)
 
     assert not unhandled, f'Unhandled SIMD opcodes: {unhandled}'
     assert len(compiled_out) == 234 and len(mem_ops) == 22 and len(reserved) == 20
+    out += slow_handlers
     open(OUT, 'w').write(license_header.SWIFT + '\n'.join(out))
     open(os.path.join(HERE, 'list-simd-slots.txt'), 'w').write('\n'.join(slots) + '\n')
-    open(os.path.join(HERE, 'list-simd-compiled-out.txt'), 'w').write('\n'.join('ipint_' + n for n in compiled_out) + '\n')
+    open(os.path.join(HERE, 'list-simd-compiled-out.txt'), 'w').write(
+        ''.join('ipint_%s\n' % n for n in compiled_out + mem_ops)
+        + ''.join('%s_slow_path =region\n' % n[:-len('_mem')] for n in mem_ops))
     open(os.path.join(HERE, 'list-simd-table.txt'), 'w').write('ipint_simd_prefix\n')
     print(f'{len(compiled_out)} compiled-out + {len(mem_ops)} mem + {len(reserved)} reserved = {len(slots)} slots -> {OUT}')
 

@@ -71,30 +71,50 @@ func ipintSimdPrefix(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
   become h(a, b, mb, bc, c, mc, pc, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_mem")
 @convention(preserve: "x19")
 func ipintSimdV128LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 16, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (16 - 1) >= UInt64(bc)) {
+    become ipintSimdV128LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 16)
   st.setV128(0, mem.v128())
   ipintSimdNegateTop()
   let next = t4 + 2
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_8x8s_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load8x8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load8x8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load8x8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load8x8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let dv = mem.half8x8()
   st.setVec16x8(0, Builtin.sext_Vec8xInt8_Vec8xInt16(dv))
   ipintSimdNegateTop()
@@ -102,15 +122,25 @@ func ipintSimdV128Load8x8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_8x8u_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load8x8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load8x8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load8x8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load8x8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let dv = mem.half8x8()
   st.setVec16x8(0, Builtin.zext_Vec8xInt8_Vec8xInt16(dv))
   ipintSimdNegateTop()
@@ -118,15 +148,25 @@ func ipintSimdV128Load8x8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_16x4s_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load16x4sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load16x4sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load16x4sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load16x4sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let dv = mem.half16x4()
   st.setVec32x4(0, Builtin.sext_Vec4xInt16_Vec4xInt32(dv))
   ipintSimdNegateTop()
@@ -134,15 +174,25 @@ func ipintSimdV128Load16x4sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_16x4u_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load16x4uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load16x4uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load16x4uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load16x4uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let dv = mem.half16x4()
   st.setVec32x4(0, Builtin.zext_Vec4xInt16_Vec4xInt32(dv))
   ipintSimdNegateTop()
@@ -150,15 +200,25 @@ func ipintSimdV128Load16x4uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_32x2s_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load32x2sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load32x2sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load32x2sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load32x2sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let dv = mem.half32x2()
   st.setVec64x2(0, Builtin.sext_Vec2xInt32_Vec2xInt64(dv))
   ipintSimdNegateTop()
@@ -166,15 +226,25 @@ func ipintSimdV128Load32x2sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_32x2u_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load32x2uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load32x2uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load32x2uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load32x2uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let dv = mem.half32x2()
   st.setVec64x2(0, Builtin.zext_Vec2xInt32_Vec2xInt64(dv))
   ipintSimdNegateTop()
@@ -182,60 +252,100 @@ func ipintSimdV128Load32x2uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load8_splat_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load8SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 1, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load8SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load8SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load8SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 1)
   st.setSplat8(0, mem.u8())
   ipintSimdNegateTop()
   let next = t4 + 2
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load16_splat_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load16SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 2, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load16SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load16SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load16SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 2)
   st.setSplat16(0, mem.u16())
   ipintSimdNegateTop()
   let next = t4 + 2
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load32_splat_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load32SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 4, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load32SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load32SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load32SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 4)
   st.setSplat32(0, mem.u32())
   ipintSimdNegateTop()
   let next = t4 + 2
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load64_splat_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load64SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load64SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load64SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load64SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let x = mem.u64()
   st.setV128(0, SIMD2<UInt64>(x, x))
   ipintSimdNegateTop()
@@ -243,15 +353,25 @@ func ipintSimdV128Load64SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store_mem")
 @convention(preserve: "x19")
 func ipintSimdV128StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard var mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 16, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (16 - 1) >= UInt64(bc)) {
+    become ipintSimdV128StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  var mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 16)
 #if IPINT_SIMD_NEG
   let v = st.v128(0)
   mem.storeV128(SIMD2<UInt64>(v[0] ^ 1, v[1]))
@@ -1291,15 +1411,25 @@ func ipintSimdV128AnyTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load8_lane_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 1, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 1)
   let lane = Int(t4.u8(2) & 15)
   st.setV128(1, st.v128(0))
   st.setLaneU8(1, lane, mem.u8())
@@ -1309,15 +1439,25 @@ func ipintSimdV128Load8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load16_lane_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 2, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 2)
   let lane = Int(t4.u8(2) & 7)
   st.setV128(1, st.v128(0))
   st.setLaneU16(1, lane, mem.u16())
@@ -1327,15 +1467,25 @@ func ipintSimdV128Load16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load32_lane_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 4, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 4)
   let lane = Int(t4.u8(2) & 3)
   st.setV128(1, st.v128(0))
   st.setLaneU32(1, lane, mem.u32())
@@ -1345,15 +1495,25 @@ func ipintSimdV128Load32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load64_lane_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let lane = Int(t4.u8(2) & 1)
   st.setV128(1, st.v128(0))
   st.setLaneU64(1, lane, mem.u64())
@@ -1363,15 +1523,25 @@ func ipintSimdV128Load64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store8_lane_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Store8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard var mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 1, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Store8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Store8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Store8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  var mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 1)
   let lane = Int(t4.u8(2) & 15)
   let val = st.laneU8(0, lane)
 #if IPINT_SIMD_NEG
@@ -1384,15 +1554,25 @@ func ipintSimdV128Store8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store16_lane_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Store16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard var mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 2, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Store16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Store16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Store16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  var mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 2)
   let lane = Int(t4.u8(2) & 7)
   let val = st.laneU16(0, lane)
 #if IPINT_SIMD_NEG
@@ -1405,15 +1585,25 @@ func ipintSimdV128Store16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store32_lane_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Store32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard var mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 4, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Store32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Store32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Store32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  var mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 4)
   let lane = Int(t4.u8(2) & 3)
   let val = st.laneU32(0, lane)
 #if IPINT_SIMD_NEG
@@ -1426,15 +1616,25 @@ func ipintSimdV128Store32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store64_lane_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Store64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard var mem = IPIntMemory.simdSlice(t4, st.u64(1), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Store64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Store64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Store64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  var mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   let lane = Int(t4.u8(2) & 1)
   let val = st.laneU64(0, lane)
 #if IPINT_SIMD_NEG
@@ -1447,30 +1647,50 @@ func ipintSimdV128Store64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load32_zero_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load32ZeroMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 4, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load32ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load32ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load32ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 4)
   st.setV128(0, SIMD2<UInt64>(UInt64(mem.u32()), 0))
   ipintSimdNegateTop()
   let next = t4 + 2
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load64_zero_mem")
 @convention(preserve: "x19")
 func ipintSimdV128Load64ZeroMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
-  guard let mem = IPIntMemory.simdSlice(t4, st.u64(0), size: 8, mb) else {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+  let h = IPIntMemory.simdMemargHalfword(t4)
+  if _slowPath(!IPIntMemory.isShortMemarg(h)) {
+    become ipintSimdV128Load64ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
+  if _slowPath(fa.address >= UInt64(bc)) {
+    become ipintSimdV128Load64ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+    become ipintSimdV128Load64ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: 8)
   st.setV128(0, SIMD2<UInt64>(mem.u64(), 0))
   ipintSimdNegateTop()
   let next = t4 + 2
@@ -3728,4 +3948,565 @@ func ipintSimdI32x4RelaxedDotI8x16I7x16AddS(_ a: UInt, _ b: UInt, _ mb: UInt, _ 
   st.drop(2)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 16, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  st.setV128(0, mem.v128())
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load_8x8s_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load8x8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let dv = mem.half8x8()
+  st.setVec16x8(0, Builtin.sext_Vec8xInt8_Vec8xInt16(dv))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load_8x8u_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load8x8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let dv = mem.half8x8()
+  st.setVec16x8(0, Builtin.zext_Vec8xInt8_Vec8xInt16(dv))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load_16x4s_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load16x4sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let dv = mem.half16x4()
+  st.setVec32x4(0, Builtin.sext_Vec4xInt16_Vec4xInt32(dv))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load_16x4u_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load16x4uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let dv = mem.half16x4()
+  st.setVec32x4(0, Builtin.zext_Vec4xInt16_Vec4xInt32(dv))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load_32x2s_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load32x2sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let dv = mem.half32x2()
+  st.setVec64x2(0, Builtin.sext_Vec2xInt32_Vec2xInt64(dv))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load_32x2u_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load32x2uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let dv = mem.half32x2()
+  st.setVec64x2(0, Builtin.zext_Vec2xInt32_Vec2xInt64(dv))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load8_splat_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load8SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  st.setSplat8(0, mem.u8())
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load16_splat_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load16SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  st.setSplat16(0, mem.u16())
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load32_splat_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load32SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  st.setSplat32(0, mem.u32())
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load64_splat_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load64SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let x = mem.u64()
+  st.setV128(0, SIMD2<UInt64>(x, x))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_store_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 16, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+#if IPINT_SIMD_NEG
+  let v = st.v128(0)
+  mem.storeV128(SIMD2<UInt64>(v[0] ^ 1, v[1]))
+#elseif IPINT_NEG
+  mem.storeV128(SIMD2<UInt64>(st.v128(0)[0] &+ 1, st.v128(0)[1]))  // negative control
+#else
+  mem.storeV128(st.v128(0))
+#endif
+  st.drop(2)
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load8_lane_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let lane = Int(m.next.u8(0) & 15)
+  st.setV128(1, st.v128(0))
+  st.setLaneU8(1, lane, mem.u8())
+  st.drop(1)
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next + 1
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load16_lane_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let lane = Int(m.next.u8(0) & 7)
+  st.setV128(1, st.v128(0))
+  st.setLaneU16(1, lane, mem.u16())
+  st.drop(1)
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next + 1
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load32_lane_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let lane = Int(m.next.u8(0) & 3)
+  st.setV128(1, st.v128(0))
+  st.setLaneU32(1, lane, mem.u32())
+  st.drop(1)
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next + 1
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load64_lane_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let lane = Int(m.next.u8(0) & 1)
+  st.setV128(1, st.v128(0))
+  st.setLaneU64(1, lane, mem.u64())
+  st.drop(1)
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next + 1
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_store8_lane_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Store8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let lane = Int(m.next.u8(0) & 15)
+  let val = st.laneU8(0, lane)
+#if IPINT_SIMD_NEG
+  mem.storeU8(val ^ 1)
+#elseif IPINT_NEG
+  mem.storeU8(val &+ 1)  // negative control
+#else
+  mem.storeU8(val)
+#endif
+  st.drop(2)
+  let next = m.next + 1
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_store16_lane_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Store16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let lane = Int(m.next.u8(0) & 7)
+  let val = st.laneU16(0, lane)
+#if IPINT_SIMD_NEG
+  mem.storeU16(val ^ 1)
+#elseif IPINT_NEG
+  mem.storeU16(val &+ 1)  // negative control
+#else
+  mem.storeU16(val)
+#endif
+  st.drop(2)
+  let next = m.next + 1
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_store32_lane_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Store32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let lane = Int(m.next.u8(0) & 3)
+  let val = st.laneU32(0, lane)
+#if IPINT_SIMD_NEG
+  mem.storeU32(val ^ 1)
+#elseif IPINT_NEG
+  mem.storeU32(val &+ 1)  // negative control
+#else
+  mem.storeU32(val)
+#endif
+  st.drop(2)
+  let next = m.next + 1
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_store64_lane_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Store64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  let lane = Int(m.next.u8(0) & 1)
+  let val = st.laneU64(0, lane)
+#if IPINT_SIMD_NEG
+  mem.storeU64(val ^ 1)
+#elseif IPINT_NEG
+  mem.storeU64(val &+ 1)  // negative control
+#else
+  mem.storeU64(val)
+#endif
+  st.drop(2)
+  let next = m.next + 1
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load32_zero_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load32ZeroMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  st.setV128(0, SIMD2<UInt64>(UInt64(mem.u32()), 0))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@section("__TEXT,__swift_ipint,regular,pure_instructions")
+@_silgen_name("swift_ipint_simd_v128_load64_zero_mem_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintSimdV128Load64ZeroMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+    _ d: UInt, _ e: UInt) {
+  let t4 = ipintAfterSimdOp1(pc)
+  let st = IPIntStack()
+  let m = IPIntMemory.memarg(t4, at: 0)
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, mb, bc) else {
+    IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
+    become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
+  }
+  st.setV128(0, SIMD2<UInt64>(mem.u64(), 0))
+  ipintSimdNegateTop()
+#if IPINT_NEG
+  let negst = IPIntStack()  // negative control (the stack as it is now, after any drop)
+  let negv = negst.v128(0)
+  negst.setV128(0, SIMD2<UInt64>(negv[0] &+ 1, negv[1]))
+#endif
+  let next = m.next
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

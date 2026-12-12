@@ -70,9 +70,16 @@ $swiftLLIntDrops = Set.new
 $swiftLLIntExports = Set.new
 # A line "<label> =region" compiles out an out-of-line block that a listed handler alone branches to: the local label
 # (named like an =export one, without the macro-scope prefix) owns the code from it to the next top-level local label
-# or global label, macro-expansion labels inside it (whose names start with the expansion's number) included, and
-# whatever in that region nothing kept reaches is removed, as in a handler's region. For the IPInt memory
-# instructions' out-of-line slow paths (.ipint_i32_load_mem_slow_path, ...), which only their slots branch to.
+# or global label, the labels of the macro expansions inside it included, and whatever in that region nothing kept
+# reaches is removed, as in a handler's region (so a region that runs on too far still keeps everything kept code
+# reaches). A macro expansion's label is <macro>__<label>, with the expansion's number somewhere unless it is the
+# macro's first expansion: loadStoreMakePointerSlow__done, 940_loadStoreMakePointerSlow__done,
+# loadStoreMakePointerSlow__decodeLEBVarUInt32__decodeMultiByteLEBVarUInt32__941_decodeMultiByteLEBVarUInt__loop.
+# A region ends at a local label with no "__" once swiftLLIntLocalLabelBase has taken off its first "<word>__", which
+# is the top-level label's form only inside a macro scope (_wasmScope__ipint_i32_load_mem_slow_path): outside any scope
+# that strips a macro label's own "<macro>__" (_mac__x becomes x) and ends the region early, which only keeps dead
+# code. The =region labels are the IPInt memory instructions' out-of-line slow paths (.ipint_i32_load_mem_slow_path,
+# .simd_v128_load_slow_path, ...), which only their slots branch to, all inside wasmScope.
 $swiftLLIntRegions = Set.new
 
 def swiftLLIntLocalLabelBase(name)
@@ -157,7 +164,8 @@ def swiftLLIntCompileOut(ast, path)
                 raise "#{path}: =region #{base} names more than one local label" if regionLabels[base]
                 regionLabels[base] = i
                 localOwner = node
-            elsif base !~ /\A\d/
+            elsif not base.include? "__"
+                # A top-level local label, if it sat in a macro scope (see $swiftLLIntRegions above).
                 localOwner = nil
             end
         end
