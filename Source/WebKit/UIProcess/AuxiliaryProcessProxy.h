@@ -357,7 +357,9 @@ private:
 #endif
 
     // Connection::Client
-    void requestRemoteProcessTermination() final;
+    void requestRemoteProcessTermination() final { terminateForConnection(); }
+    // FIXME: Move requestRemoteProcessTermination to Swift when a Swift @implementation of a virtual from a non-primary C++ base gets the right this on Windows (interop limitation 138).
+    void terminateForConnection();
 
     bool sendMessageImpl(UniqueRef<IPC::Encoder>&&, OptionSet<IPC::SendOption>, ReplyHandler&&, ShouldStartProcessThrottlerActivity);
     static IPC::Error sendOverConnection(IPC::Connection&, UniqueRef<IPC::Encoder>&&, ReplyHandler&, OptionSet<IPC::SendOption>);

@@ -89,7 +89,7 @@ extension WebKit.AuxiliaryProcessProxy {
 
     @cxx
     @implementation
-    func requestRemoteProcessTermination() {
+    func terminateForConnection() {
         terminateWithoutInvalidMessageName()
     }
 
