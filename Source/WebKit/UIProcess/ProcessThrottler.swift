@@ -206,7 +206,7 @@ extension WebKit.ProcessThrottler {
             return
         }
 
-        if let pendingRequestID = Swift.Optional(fromCxx: m_pendingRequestToSuspendID) {
+        if let pendingRequestID = Swift.Optional(scalarFromCxx: m_pendingRequestToSuspendID) {
             // Do not send a new PrepareToSuspend IPC for imminent suspension if we've already sent a non-imminent PrepareToSuspend IPC.
             precondition(isSuspensionImminent == .Yes)
             logProcessSuspension(
@@ -240,7 +240,7 @@ extension WebKit.ProcessThrottler {
                 remainingRunTime,
                 consuming: .init {
                     if let throttler = weakThis.get(),
-                        let pendingID = Swift.Optional(fromCxx: throttler.m_pendingRequestToSuspendID),
+                        let pendingID = Swift.Optional(scalarFromCxx: throttler.m_pendingRequestToSuspendID),
                         UInt64(pendingID) == requestID
                     {
                         throttler.processReadyToSuspend()

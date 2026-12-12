@@ -461,3 +461,41 @@
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR)
 #include "WasmDebuggerDebuggable.h"
 #endif
+
+namespace WebKit {
+
+// The value a std::optional of a scalar holds, for Swift. Swift's own way to read a std::optional, CxxOptional
+// (Optional(fromCxx:), .value), fails for these types with the MSVC STL: there std::optional's operator* is a member of
+// a base class, which Swift calls through a thunk it synthesizes, and WebKit's Swift cannot read the copy of that
+// conformance that WebCore's Swift module holds ("broken by a context change"). Swift reads them with
+// Optional(scalarFromCxx:) and Optional(sizeFromCxx:) (WTFExpected+Extras.swift), which check has_value() first.
+// OptionalUInt64 and OptionalSize are NetworkStorageSwiftTypes.h's.
+using OptionalUInt32 = std::optional<uint32_t>;
+using OptionalBool = std::optional<bool>;
+
+inline uint64_t optionalScalarValue(const std::optional<uint64_t>& value)
+{
+    RELEASE_ASSERT(value);
+    return *value;
+}
+
+inline uint32_t optionalScalarValue(const std::optional<uint32_t>& value)
+{
+    RELEASE_ASSERT(value);
+    return *value;
+}
+
+inline bool optionalScalarValue(const std::optional<bool>& value)
+{
+    RELEASE_ASSERT(value);
+    return *value;
+}
+
+// Not an optionalScalarValue overload: size_t is uint64_t on some platforms and not on others.
+inline size_t optionalSizeValue(const std::optional<size_t>& value)
+{
+    RELEASE_ASSERT(value);
+    return *value;
+}
+
+} // namespace WebKit

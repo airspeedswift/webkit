@@ -67,13 +67,13 @@ final class NetworkCacheBlobStorage: Sendable {
                 return
             }
             let path = networkCachePath(blobDirectory, name)
-            let linkCount = WTF.FileSystemImpl.hardLinkCount(path).value
+            let linkCount = Optional(scalarFromCxx: WTF.FileSystemImpl.hardLinkCount(path))
             // No clients left for this blob.
             if linkCount == 1 {
                 _ = WTF.FileSystemImpl.deleteFile(path)
                 memoryCache?.remove(path)
             } else {
-                let size = WTF.FileSystemImpl.fileSize(path).value ?? 0
+                let size = Optional(scalarFromCxx: WTF.FileSystemImpl.fileSize(path)) ?? 0
                 approximateSizeInBytes.wrappingAdd(UInt(truncatingIfNeeded: size), ordering: .sequentiallyConsistent)
             }
         }
@@ -165,7 +165,7 @@ final class NetworkCacheBlobStorage: Sendable {
 
     func shareCount(_ path: borrowing WTF.String) -> UInt32 {
         assert(!WTF.RunLoop.isMain())
-        guard let linkCount = WTF.FileSystemImpl.hardLinkCount(path).value else {
+        guard let linkCount = Optional(scalarFromCxx: WTF.FileSystemImpl.hardLinkCount(path)) else {
             return 0
         }
         // Link count is 2 in the single client case (the blob file and a link).

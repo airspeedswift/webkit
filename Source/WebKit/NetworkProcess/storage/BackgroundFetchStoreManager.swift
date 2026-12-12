@@ -81,7 +81,7 @@ extension WebKit.BackgroundFetchStoreManager {
         let fileNames = WTF.FileSystemImpl.listDirectory(directoryPath)
         for fileName in fileNames where fileName.hasSuffix(utf16Units: fetchSuffix) {
             let fetchPath = WebKit.fileSystemPathByAppendingComponent(directoryPath, fileName)
-            guard let fileSize = WTF.FileSystemImpl.fileSize(fetchPath).value else {
+            guard let fileSize = Optional(scalarFromCxx: WTF.FileSystemImpl.fileSize(fetchPath)) else {
                 continue
             }
             fetches.append(consuming: .init(first: fileContents(fetchPath, UInt64(fileSize)), second: fileName))
@@ -92,7 +92,7 @@ extension WebKit.BackgroundFetchStoreManager {
     @cxx
     @implementation
     static func readResponseBody(_ filePath: WTF.String) -> WebKit.SharedBufferRefPtr {
-        guard let fileSize = WTF.FileSystemImpl.fileSize(filePath).value else {
+        guard let fileSize = Optional(scalarFromCxx: WTF.FileSystemImpl.fileSize(filePath)) else {
             return WebKit.SharedBufferRefPtr()
         }
         return fileContents(filePath, UInt64(fileSize))
@@ -107,11 +107,11 @@ extension WebKit.BackgroundFetchStoreManager {
     ) -> WebCore.BackgroundFetchStore.StoreResult {
         let size = UInt64(data.size())
         let writtenSize = WebKit.fileSystemOverwriteEntireFile(filePath, data)
-        guard let written = writtenSize.value, UInt64(written) == size else {
+        guard let written = Optional(scalarFromCxx: writtenSize), written == size else {
             return .InternalError
         }
-        if let index = responseBodyIndexToClear.value {
-            _ = WTF.FileSystemImpl.deleteFile(createFetchResponseBodyFile(filePath, Int(bitPattern: UInt(truncatingIfNeeded: index))))
+        if let index = Optional(sizeFromCxx: responseBodyIndexToClear) {
+            _ = WTF.FileSystemImpl.deleteFile(createFetchResponseBodyFile(filePath, index))
         }
         return .OK
     }

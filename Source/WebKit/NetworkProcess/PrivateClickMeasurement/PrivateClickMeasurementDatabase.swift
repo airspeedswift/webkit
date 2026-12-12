@@ -171,8 +171,8 @@ extension WebKit.PCM.Database {
         let sourceEarliestTimeToSend = timesToSend.first.value
         let destinationEarliestTimeToSend = timesToSend.second.value
 
-        let sourceSiteDomainID = domainID(attribution.sourceSiteCopy().registrableDomain).value
-        let destinationSiteDomainID = domainID(attribution.destinationSiteCopy().registrableDomain).value
+        let sourceSiteDomainID = Optional(scalarFromCxx: domainID(attribution.sourceSiteCopy().registrableDomain))
+        let destinationSiteDomainID = Optional(scalarFromCxx: domainID(attribution.destinationSiteCopy().registrableDomain))
         let sourceApplicationBundleID = attribution.sourceApplicationBundleIDCopy()
 
         guard let sourceSiteDomainID, let destinationSiteDomainID else {

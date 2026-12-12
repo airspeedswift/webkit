@@ -28,6 +28,8 @@
 #if hasFeature(Embedded)
 import _Concurrency
 #endif
+// For Optional(scalarFromCxx:)'s accessors, WebKit::optionalScalarValue.
+import WebKit_Internal
 
 /// Represents an `unexpected` value of an `std::expected<T, E>`.
 struct CxxUnexpected<Failure: Sendable>: Error {
@@ -276,6 +278,32 @@ extension CxxInitializableExpected {
         } catch {
             self.init(unexpected: error.error)
         }
+    }
+}
+
+// A std::optional of a scalar as a Swift optional, without CxxOptional, whose MSVC STL conformance WebKit's Swift cannot
+// read from WebCore's Swift module (WebKit::optionalScalarValue, WebKitInternalCxx.h).
+extension Optional where Wrapped == UInt64 {
+    init(scalarFromCxx value: borrowing WebKit.OptionalUInt64) {
+        self = value.has_value() ? WebKit.optionalScalarValue(value) : nil
+    }
+}
+
+extension Optional where Wrapped == UInt32 {
+    init(scalarFromCxx value: borrowing WebKit.OptionalUInt32) {
+        self = value.has_value() ? WebKit.optionalScalarValue(value) : nil
+    }
+}
+
+extension Optional where Wrapped == Bool {
+    init(scalarFromCxx value: borrowing WebKit.OptionalBool) {
+        self = value.has_value() ? WebKit.optionalScalarValue(value) : nil
+    }
+}
+
+extension Optional where Wrapped == Int {
+    init(sizeFromCxx value: borrowing WebKit.OptionalSize) {
+        self = value.has_value() ? WebKit.optionalSizeValue(value) : nil
     }
 }
 

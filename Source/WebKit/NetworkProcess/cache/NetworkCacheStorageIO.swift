@@ -167,7 +167,7 @@ final class NetworkCacheStorageIO: Sendable {
         if cached != 0 {
             return cached
         }
-        let size = UInt64(WTF.FileSystemImpl.volumeFileBlockSize(basePath.string).value ?? 4 * 1024)
+        let size = UInt64(Optional(scalarFromCxx: WTF.FileSystemImpl.volumeFileBlockSize(basePath.string)) ?? 4 * 1024)
         volumeBlockSizeCache.store(size, ordering: .relaxed)
         return size
     }

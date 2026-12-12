@@ -423,7 +423,7 @@ private func getDirectorySize(_ originDirectory: WTF.String) -> UInt64 {
             }
             continue
         }
-        directorySize &+= WTF.FileSystemImpl.fileSize(path).value.map { UInt64($0) } ?? 0
+        directorySize &+= Optional(scalarFromCxx: WTF.FileSystemImpl.fileSize(path)) ?? 0
     }
     return directorySize
 }

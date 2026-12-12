@@ -104,6 +104,12 @@ inline void setOptionalUInt32Value(std::optional<uint32_t>& optional, uint32_t v
     optional = value;
 }
 
+// Assigning nil from Swift goes through CxxOptional, which the MSVC STL breaks for std::optional<uint32_t> (WebKit::optionalScalarValue, WebKitInternalCxx.h).
+inline void clearOptionalUInt32Value(std::optional<uint32_t>& optional)
+{
+    optional = std::nullopt;
+}
+
 // WebFrameProxy::webFrame() takes a std::optional, which Swift cannot construct.
 inline WebKit::WebFrameProxy* webFrameForFrameID(WebCore::FrameIdentifier frameID)
 {

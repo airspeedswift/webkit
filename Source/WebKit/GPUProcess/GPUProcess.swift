@@ -660,12 +660,12 @@ extension WebKit.GPUProcess {
             setEnvironmentVariable("MTL_SHADER_VALIDATION_GPUOPT_ENABLE_RUNTIME_STACKTRACE", "0")
         }
         #if ENABLE_VP9
-        if let available = Optional(fromCxx: parameters.hasVP9HardwareDecoder) {
+        if let available = Optional(scalarFromCxx: parameters.hasVP9HardwareDecoder) {
             WebCore.setVP9HardwareDecoderAvailableInProcess(available)
         }
         #endif
         #if ENABLE_AV1
-        if let available = Optional(fromCxx: parameters.hasAV1HardwareDecoder) {
+        if let available = Optional(scalarFromCxx: parameters.hasAV1HardwareDecoder) {
             WebCore.setAV1HardwareDecoderAvailable(available)
         }
         #endif
@@ -767,14 +767,14 @@ extension WebKit.GPUProcess {
     func updateGPUProcessPreferences(_ preferences: WebKit.GPUProcessPreferences) {
         let state = state
         #if WTF_PLATFORM_COCOA
-        let timeout = Optional(fromCxx: preferences.mediaResourceLoadTimeoutForTesting)
+        let timeout = Optional(scalarFromCxx: preferences.mediaResourceLoadTimeoutForTesting)
         if timeout != state.preferences.mediaResourceLoadTimeoutForTesting {
             state.preferences.mediaResourceLoadTimeoutForTesting = timeout
             WebCore.DeprecatedGlobalSettings.setMediaResourceLoadTimeoutForTesting(timeout ?? 0)
         }
         #endif
         #if ENABLE_VP9
-        if updatePreference(&state.preferences.vp9DecoderEnabled, Optional(fromCxx: preferences.vp9DecoderEnabled)) {
+        if updatePreference(&state.preferences.vp9DecoderEnabled, Optional(scalarFromCxx: preferences.vp9DecoderEnabled)) {
             let enabled = state.preferences.vp9DecoderEnabled ?? false
             WebCore.VP9TestingOverrides.singleton().setShouldEnableVP9Decoder(enabled)
             if !state.haveEnabledVP9Decoder && enabled {

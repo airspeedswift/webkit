@@ -742,7 +742,7 @@ final class WebBackForwardList {
             if hasFilter {
                 let protectedEntry = WebKit.RefWebBackForwardListItem(entries[i])
                 if !filter(protectedEntry.get()) {
-                    if let stateCurrentIndex = Optional(fromCxx: backForwardListState.currentIndex),
+                    if let stateCurrentIndex = Optional(scalarFromCxx: backForwardListState.currentIndex),
                         i <= stateCurrentIndex, stateCurrentIndex != 0
                     {
                         setOptionalUInt32Value(&backForwardListState.currentIndex, stateCurrentIndex - 1)
@@ -757,8 +757,8 @@ final class WebBackForwardList {
         }
 
         if backForwardListState.items.isEmpty() {
-            backForwardListState.currentIndex = nil
-        } else if let currentIndex = Optional(fromCxx: backForwardListState.currentIndex) {
+            clearOptionalUInt32Value(&backForwardListState.currentIndex)
+        } else if let currentIndex = Optional(scalarFromCxx: backForwardListState.currentIndex) {
             if backForwardListState.items.size() <= currentIndex {
                 setOptionalUInt32Value(&backForwardListState.currentIndex, UInt32(backForwardListState.items.size()) - 1)
             }
@@ -776,7 +776,7 @@ final class WebBackForwardList {
         entries.removeAll()
 
         let stateCount = backForwardListState.items.size()
-        let restoredIndex = Optional(fromCxx: backForwardListState.currentIndex).map({ val in Int(val) })
+        let restoredIndex = Optional(scalarFromCxx: backForwardListState.currentIndex).map({ val in Int(val) })
         if let restoredIndex, restoredIndex < stateCount {
             entries.reserveCapacity(stateCount)
             for i in 0..<stateCount {

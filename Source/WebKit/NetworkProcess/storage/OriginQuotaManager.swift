@@ -167,8 +167,8 @@ extension WebKit.OriginQuotaManager {
             guard case .awaitingQuotaIncrease(let request, identifier.toUInt64()) = state.currentRequest else {
                 return nil
             }
-            if let newQuota = newQuota.value {
-                state.quota = UInt64(newQuota)
+            if let newQuota = Optional(scalarFromCxx: newQuota) {
+                state.quota = newQuota
                 // Recalculate quotaCountdown based on usage.
                 state.quotaCountdown = 0
             }

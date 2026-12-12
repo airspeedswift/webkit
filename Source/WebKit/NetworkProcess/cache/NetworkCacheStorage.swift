@@ -510,7 +510,7 @@ final class NetworkCacheStorage {
                     if type != .directory {
                         return
                     }
-                    guard let directoryVersion = WebKit.NetworkCache.versionOfDirectory(subdirName).value,
+                    guard let directoryVersion = Optional(scalarFromCxx: WebKit.NetworkCache.versionOfDirectory(subdirName)),
                         directoryVersion < WebKit.NetworkCache.Storage.version
                     else {
                         return

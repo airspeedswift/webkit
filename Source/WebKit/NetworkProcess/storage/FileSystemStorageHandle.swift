@@ -444,7 +444,7 @@ extension WebKit.FileSystemStorageHandle {
             return 0
         }
 
-        let actualSize = UInt64(WTF.FileSystemImpl.fileSize(path()).value ?? 0)
+        let actualSize = Optional(scalarFromCxx: WTF.FileSystemImpl.fileSize(path())) ?? 0
         return actualSize > capacity ? 0 : capacity - actualSize
     }
 }
@@ -550,12 +550,12 @@ extension WebKit.FileSystemStorageHandle {
             switch type {
             case .write:
                 if let position {
-                    if file.handle.seek(Int64(bitPattern: position), .Beginning).value == nil {
+                    if !file.handle.seek(Int64(bitPattern: position), .Beginning).has_value() {
                         return .unknown
                     }
                 }
 
-                if WebKit.fileHandleWrite(&file.handle, dataBytes.span).value == nil {
+                if !WebKit.fileHandleWrite(&file.handle, dataBytes.span).has_value() {
                     return .unknown
                 }
 
@@ -565,7 +565,7 @@ extension WebKit.FileSystemStorageHandle {
                     return .missingArgument
                 }
 
-                if file.handle.seek(Int64(bitPattern: position), .Beginning).value == nil {
+                if !file.handle.seek(Int64(bitPattern: position), .Beginning).has_value() {
                     return .unknown
                 }
 
@@ -579,7 +579,7 @@ extension WebKit.FileSystemStorageHandle {
                     return .unknown
                 }
 
-                if let currentOffset = file.handle.seek(0, .Current).value, currentOffset <= size {
+                if let currentOffset = Optional(scalarFromCxx: file.handle.seek(0, .Current)), currentOffset <= size {
                     return nil
                 }
                 _ = file.handle.seek(Int64(bitPattern: size), .Beginning)
@@ -608,7 +608,7 @@ extension WebKit.FileSystemStorageHandle {
                 return nil
             }
 
-            guard let fileSize = WTF.FileSystemImpl.fileSize(WTF.String(utf16Units: state.path)).value.map({ UInt64($0) }) else {
+            guard let fileSize = Optional(scalarFromCxx: WTF.FileSystemImpl.fileSize(WTF.String(utf16Units: state.path))) else {
                 return nil
             }
 
@@ -623,7 +623,7 @@ extension WebKit.FileSystemStorageHandle {
             if let position {
                 writeStart = position
             } else {
-                guard let currentOffset = file.handle.seek(0, .Current).value.map({ UInt64($0) }) else {
+                guard let currentOffset = Optional(scalarFromCxx: file.handle.seek(0, .Current)) else {
                     return nil
                 }
                 writeStart = currentOffset
