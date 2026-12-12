@@ -26,7 +26,10 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+#if canImport(Darwin)
+// Foundation on Windows brings its own copy of ICU, whose enums clash with WebKit's ICU in the importer.
 import Foundation
+#endif
 import Synchronization
 import WebKit_Platform_IPC
 
@@ -1607,4 +1610,6 @@ func makeConnectionState(_ key: IPC.ConnectionStateKey) -> ConnectionState {
     ConnectionState.create(key)
 }
 
+#if canImport(Darwin)
 private let shouldLogIncomingMessageHandling = ProcessInfo.processInfo.environment["WEBKIT_LOG_INCOMING_MESSAGES"] != nil
+#endif
