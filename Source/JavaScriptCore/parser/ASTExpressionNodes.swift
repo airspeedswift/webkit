@@ -1131,25 +1131,34 @@ extension ASTArena {
     }
 
     mutating func makeUnaryOp(_ location: JSC.JSTokenLocation, _ operation: UnaryOpNode.Operation, _ expr: ExprID) -> ExprID {
+        makeUnaryOp(location, operation, expr, Self.header(of: expr, in: Ref(self)).resultDescriptor)
+    }
+
+    /// A unary operator whose operand's result type the caller has.
+    mutating func makeUnaryOp(
+        _ location: JSC.JSTokenLocation,
+        _ operation: UnaryOpNode.Operation,
+        _ expr: ExprID,
+        _ operandType: JSC.ResultType
+    ) -> ExprID {
         let node = UnaryOpNode(expr: expr, operation: operation)
-        let operandType = Self.header(of: expr, in: Ref(self)).resultDescriptor
-        let nodeHeader = ExprHeader(location, resultType: node.resultType(operand: operandType))
-        return make(.unaryOp, nodeHeader, node)
+        return make(.unaryOp, ExprHeader(location, resultType: node.resultType(operand: operandType)), node)
     }
 
     /// A binary operator; `instanceof` and `in` are made as the `instanceOf` and `in` kinds, with `exceptionData`.
+    ///
+    /// The operands' result types come from the parser's operand stack, so making it reads neither operand.
     mutating func makeBinaryOp(
         _ location: JSC.JSTokenLocation,
         _ operation: BinaryOpNode.Operation,
         _ lhs: ExprID,
         _ rhs: ExprID,
+        _ operandTypes: (JSC.ResultType, JSC.ResultType),
         rightHasAssignments: Bool,
         exceptionData: ThrowableExpressionData = ThrowableExpressionData()
     ) -> ExprID {
         let binary = BinaryOpNode(operation: operation, lhs: lhs, rhs: rhs, rightHasAssignments: rightHasAssignments)
-        let lhsType = Self.header(of: lhs, in: Ref(self)).resultDescriptor
-        let rhsType = Self.header(of: rhs, in: Ref(self)).resultDescriptor
-        let resultType = operation.resultType(lhs: lhsType, rhs: rhsType)
+        let resultType = operation.resultType(lhs: operandTypes.0, rhs: operandTypes.1)
         let nodeHeader = ExprHeader(location, resultType: resultType)
         switch operation {
         case .instanceOf: return make(.instanceOf, nodeHeader, ThrowableBinaryOpNode(exceptionData: exceptionData, binary: binary))
@@ -1162,11 +1171,10 @@ extension ASTArena {
         _ location: JSC.JSTokenLocation,
         _ expr1: ExprID,
         _ expr2: ExprID,
+        _ operandTypes: (JSC.ResultType, JSC.ResultType),
         _ logicalOperator: LogicalOperator
     ) -> ExprID {
-        let expr1Type = Self.header(of: expr1, in: Ref(self)).resultDescriptor
-        let expr2Type = Self.header(of: expr2, in: Ref(self)).resultDescriptor
-        let resultType = JSC.ResultType.forLogicalOp(expr1Type, expr2Type)
+        let resultType = JSC.ResultType.forLogicalOp(operandTypes.0, operandTypes.1)
         let node = LogicalOpNode(operator: logicalOperator, expr1: expr1, expr2: expr2)
         return make(.logicalOp, ExprHeader(location, resultType: resultType), node)
     }
@@ -1175,11 +1183,10 @@ extension ASTArena {
         _ location: JSC.JSTokenLocation,
         _ expr1: ExprID,
         _ expr2: ExprID,
+        _ operandTypes: (JSC.ResultType, JSC.ResultType),
         hasAbsorbedOptionalChain: Bool
     ) -> ExprID {
-        let expr1Type = Self.header(of: expr1, in: Ref(self)).resultDescriptor
-        let expr2Type = Self.header(of: expr2, in: Ref(self)).resultDescriptor
-        let resultType = JSC.ResultType.forCoalesce(expr1Type, expr2Type)
+        let resultType = JSC.ResultType.forCoalesce(operandTypes.0, operandTypes.1)
         let node = CoalesceNode(expr1: expr1, expr2: expr2, hasAbsorbedOptionalChain: hasAbsorbedOptionalChain)
         return make(.coalesce, ExprHeader(location, resultType: resultType), node)
     }

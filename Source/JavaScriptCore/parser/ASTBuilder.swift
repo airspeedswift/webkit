@@ -83,9 +83,12 @@ struct ASTBuilder: TreeBuilder, ~Copyable {
         }
     }
 
+    /// An operand on the binary operator stack, with its result type, so making the operator reads no operand's
+    /// header.
     struct BinaryOperand: BitwiseCopyable {
         var expression: ExprID
         var info: BinaryOpInfo
+        var resultType: JSC.ResultType
     }
 
     fileprivate struct AssignmentInfo {
@@ -387,18 +390,19 @@ extension ASTBuilder {
     ) -> Node {
         let expr1 = lhs.expression
         let expr2 = rhs.expression
+        let types = (lhs.resultType, rhs.resultType)
         let rightHasAssignments = rhs.info.hasAssignment
         let tokenType = JSC.JSTokenType(rawValue: JSC.JSTokenType.RawValue(truncatingIfNeeded: token))
         if let operation = Self.plainBinaryOperation(tokenType) {
-            return .expression(arena.makeBinaryOp(location, operation, expr1, expr2, rightHasAssignments: rightHasAssignments))
+            return .expression(arena.makeBinaryOp(location, operation, expr1, expr2, types, rightHasAssignments: rightHasAssignments))
         }
         switch tokenType {
         case .coalesce:
-            return makeCoalesceNode(location, expr1, expr2)
+            return makeCoalesceNode(location, expr1, expr2, types)
         case .or:
-            return .expression(arena.makeLogicalOp(location, expr1, expr2, .or))
+            return .expression(arena.makeLogicalOp(location, expr1, expr2, types, .or))
         case .and:
-            return .expression(arena.makeLogicalOp(location, expr1, expr2, .and))
+            return .expression(arena.makeLogicalOp(location, expr1, expr2, types, .and))
         case .instanceofKeyword, .inKeyword:
             let operation: BinaryOpNode.Operation = tokenType == .inKeyword ? .in : .instanceOf
             let exceptionData = Self.exceptionData(divot: rhs.info.start, divotStart: lhs.info.start, divotEnd: rhs.info.end)
@@ -408,46 +412,47 @@ extension ASTBuilder {
                     operation,
                     expr1,
                     expr2,
+                    types,
                     rightHasAssignments: rightHasAssignments,
                     exceptionData: exceptionData
                 )
             )
         case .bitOr:
-            return makeIntegerFold(location, expr1, expr2, .bitOr, rightHasAssignments) { JSC.toInt32($0) | JSC.toInt32($1) }
+            return makeIntegerFold(location, expr1, expr2, types, .bitOr, rightHasAssignments) { JSC.toInt32($0) | JSC.toInt32($1) }
         case .bitXor:
-            return makeIntegerFold(location, expr1, expr2, .bitXOr, rightHasAssignments) { JSC.toInt32($0) ^ JSC.toInt32($1) }
+            return makeIntegerFold(location, expr1, expr2, types, .bitXOr, rightHasAssignments) { JSC.toInt32($0) ^ JSC.toInt32($1) }
         case .bitAnd:
-            return makeIntegerFold(location, expr1, expr2, .bitAnd, rightHasAssignments) { JSC.toInt32($0) & JSC.toInt32($1) }
+            return makeIntegerFold(location, expr1, expr2, types, .bitAnd, rightHasAssignments) { JSC.toInt32($0) & JSC.toInt32($1) }
         case .lShift:
-            return makeIntegerFold(location, expr1, expr2, .leftShift, rightHasAssignments) {
+            return makeIntegerFold(location, expr1, expr2, types, .leftShift, rightHasAssignments) {
                 JSC.toInt32($0) &<< (JSC.toUInt32($1) & 0x1f)
             }
         case .rShift:
-            return makeIntegerFold(location, expr1, expr2, .rightShift, rightHasAssignments) {
+            return makeIntegerFold(location, expr1, expr2, types, .rightShift, rightHasAssignments) {
                 JSC.toInt32($0) &>> (JSC.toUInt32($1) & 0x1f)
             }
         case .urShift:
             guard let (a, b) = numbers(expr1, expr2) else {
                 return .expression(
-                    arena.makeBinaryOp(location, .unsignedRightShift, expr1, expr2, rightHasAssignments: rightHasAssignments)
+                    arena.makeBinaryOp(location, .unsignedRightShift, expr1, expr2, types, rightHasAssignments: rightHasAssignments)
                 )
             }
             return makeIntegerLikeNumber(location, Double(JSC.toUInt32(a.value) &>> (JSC.toUInt32(b.value) & 0x1f)))
         case .plus:
-            return makeArithmeticFold(location, expr1, expr2, .add, rightHasAssignments, +)
+            return makeArithmeticFold(location, expr1, expr2, types, .add, rightHasAssignments, +)
         case .minus:
-            return makeArithmeticFold(location, expr1, expr2, .sub, rightHasAssignments, -)
+            return makeArithmeticFold(location, expr1, expr2, types, .sub, rightHasAssignments, -)
         case .times:
-            return makeMultNode(location, expr1, expr2, rightHasAssignments)
+            return makeMultNode(location, expr1, expr2, types, rightHasAssignments)
         case .divide:
-            return makeDivNode(location, expr1, expr2, rightHasAssignments)
+            return makeDivNode(location, expr1, expr2, types, rightHasAssignments)
         case .mod:
             guard let (a, b) = numbers(expr1, expr2) else {
-                return .expression(arena.makeBinaryOp(location, .mod, expr1, expr2, rightHasAssignments: rightHasAssignments))
+                return .expression(arena.makeBinaryOp(location, .mod, expr1, expr2, types, rightHasAssignments: rightHasAssignments))
             }
             return makeIntegerLikeNumber(location, a.value.truncatingRemainder(dividingBy: b.value))
         case .pow:
-            return makeArithmeticFold(location, expr1, expr2, .pow, rightHasAssignments) { JSC.JSParseMathPow($0, $1) }
+            return makeArithmeticFold(location, expr1, expr2, types, .pow, rightHasAssignments) { JSC.JSParseMathPow($0, $1) }
         default:
             preconditionFailure("not a binary operator token")
         }
@@ -458,12 +463,13 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ expr1: ExprID,
         _ expr2: ExprID,
+        _ types: (JSC.ResultType, JSC.ResultType),
         _ operation: BinaryOpNode.Operation,
         _ rightHasAssignments: Bool,
         _ fold: (Double, Double) -> Int32
     ) -> Node {
         guard let (a, b) = numbers(expr1, expr2) else {
-            return .expression(arena.makeBinaryOp(location, operation, expr1, expr2, rightHasAssignments: rightHasAssignments))
+            return .expression(arena.makeBinaryOp(location, operation, expr1, expr2, types, rightHasAssignments: rightHasAssignments))
         }
         return makeIntegerLikeNumber(location, Double(fold(a.value, b.value)))
     }
@@ -473,12 +479,13 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ expr1: ExprID,
         _ expr2: ExprID,
+        _ types: (JSC.ResultType, JSC.ResultType),
         _ operation: BinaryOpNode.Operation,
         _ rightHasAssignments: Bool,
         _ fold: (Double, Double) -> Double
     ) -> Node {
         guard let (a, b) = numbers(expr1, expr2) else {
-            return .expression(arena.makeBinaryOp(location, operation, expr1, expr2, rightHasAssignments: rightHasAssignments))
+            return .expression(arena.makeBinaryOp(location, operation, expr1, expr2, types, rightHasAssignments: rightHasAssignments))
         }
         return makeNumber(location, fold(a.value, b.value), from: a, b)
     }
@@ -487,28 +494,30 @@ extension ASTBuilder {
         _ location: JSC.JSTokenLocation,
         _ expr1: ExprID,
         _ expr2: ExprID,
+        _ types: (JSC.ResultType, JSC.ResultType),
         _ rightHasAssignments: Bool
     ) -> Node {
         if let (a, b) = numbers(expr1, expr2) {
             return makeNumber(location, a.value * b.value, from: a, b)
         }
         if let a = number(expr1), a.value == 1 {
-            return createUnaryPlus(location, expr2)
+            return createUnaryPlus(location, expr2, types.1)
         }
         if let b = number(expr2), b.value == 1 {
-            return createUnaryPlus(location, expr1)
+            return createUnaryPlus(location, expr1, types.0)
         }
-        return .expression(arena.makeBinaryOp(location, .mult, expr1, expr2, rightHasAssignments: rightHasAssignments))
+        return .expression(arena.makeBinaryOp(location, .mult, expr1, expr2, types, rightHasAssignments: rightHasAssignments))
     }
 
     private mutating func makeDivNode(
         _ location: JSC.JSTokenLocation,
         _ expr1: ExprID,
         _ expr2: ExprID,
+        _ types: (JSC.ResultType, JSC.ResultType),
         _ rightHasAssignments: Bool
     ) -> Node {
         guard let (a, b) = numbers(expr1, expr2) else {
-            return .expression(arena.makeBinaryOp(location, .div, expr1, expr2, rightHasAssignments: rightHasAssignments))
+            return .expression(arena.makeBinaryOp(location, .div, expr1, expr2, types, rightHasAssignments: rightHasAssignments))
         }
         let result = a.value / b.value
         if Double(WTF.truncateDoubleToInt64(result)) == result {
@@ -517,23 +526,35 @@ extension ASTBuilder {
         return makeDoubleLikeNumber(location, result)
     }
 
-    private mutating func makeCoalesceNode(_ location: JSC.JSTokenLocation, _ expr1: ExprID, _ expr2: ExprID) -> Node {
+    private mutating func makeCoalesceNode(
+        _ location: JSC.JSTokenLocation,
+        _ expr1: ExprID,
+        _ expr2: ExprID,
+        _ types: (JSC.ResultType, JSC.ResultType)
+    ) -> Node {
         // Optimization for `x?.y ?? z`.
         if arena.kind(of: expr1) == .optionalChain {
             let optionalChain = arena.optionalChain(expr1).payload
             if !arena.kind(of: optionalChain.expr).isDeleteNode {
-                return .expression(arena.makeCoalesce(location, optionalChain.expr, expr2, hasAbsorbedOptionalChain: true))
+                let chainedType = ASTArena.header(of: optionalChain.expr, in: Ref(arena)).resultDescriptor
+                return .expression(
+                    arena.makeCoalesce(location, optionalChain.expr, expr2, (chainedType, types.1), hasAbsorbedOptionalChain: true)
+                )
             }
         }
-        return .expression(arena.makeCoalesce(location, expr1, expr2, hasAbsorbedOptionalChain: false))
+        return .expression(arena.makeCoalesce(location, expr1, expr2, types, hasAbsorbedOptionalChain: false))
     }
 
     private mutating func createUnaryPlus(_ location: JSC.JSTokenLocation, _ expr: ExprID) -> Node {
+        createUnaryPlus(location, expr, ASTArena.header(of: expr, in: Ref(arena)).resultDescriptor)
+    }
+
+    private mutating func createUnaryPlus(_ location: JSC.JSTokenLocation, _ expr: ExprID, _ type: JSC.ResultType) -> Node {
         // Unary plus is ToNumber, which is the identity for Number. For anything else, it is observable.
-        if ASTArena.header(of: expr, in: Ref(arena)).resultDescriptor.definitelyIsNumber() {
+        if type.definitelyIsNumber() {
             return .expression(expr)
         }
-        return .expression(arena.makeUnaryOp(location, .plus, expr))
+        return .expression(arena.makeUnaryOp(location, .plus, expr, type))
     }
 }
 
@@ -1328,7 +1349,8 @@ extension ASTBuilder {
         scratch.binaryOperandStack.append(
             BinaryOperand(
                 expression: expression(current),
-                info: BinaryOpInfo(start: exprStart, divot: lhs, end: rhs, hasAssignment: hasAssignments)
+                info: BinaryOpInfo(start: exprStart, divot: lhs, end: rhs, hasAssignment: hasAssignments),
+                resultType: ASTArena.header(of: expression(current), in: Ref(arena)).resultDescriptor
             )
         )
     }
@@ -1371,9 +1393,10 @@ extension ASTBuilder {
     ) {
         operandStackDepth += 1
         let token = scratch.binaryOperatorStack[scratch.binaryOperatorStack.count - 1].token
-        let node = makeBinaryNode(&facade, location, token, lhs, rhs)
+        let made = expression(makeBinaryNode(&facade, location, token, lhs, rhs))
+        let resultType = ASTArena.header(of: made, in: Ref(arena)).resultDescriptor
         scratch.binaryOperandStack.append(
-            BinaryOperand(expression: expression(node), info: BinaryOpInfo(lhs.info, rhs.info))
+            BinaryOperand(expression: made, info: BinaryOpInfo(lhs.info, rhs.info), resultType: resultType)
         )
     }
 
