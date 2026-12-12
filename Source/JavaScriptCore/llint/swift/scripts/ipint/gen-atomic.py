@@ -27,24 +27,32 @@
 the asm in InPlaceInterpreter64.asm (ipintAtomicOp, loadStoreMakePointerFast) as offlineasm expands it.
 
 The prefix handler is table-only, like gen-conv.py's: the main Swift table's 0xFE entry is
-swift_ipint_atomic_prefix, which dispatches sub-opcode pc[1] (one LEB128 byte) through swift_ipint_atomic_table
-(IPIntTable.c, gen-table.py). Entry 79 and every sub-opcode not ported here is the asm 0xFE slot, which decodes the
-instruction again from the same state. Not ported here: memory.atomic.notify / wait32 / wait64 (C calls; next) and
-the reserved sub-opcodes 0x04..0x0f.
+swift_ipint_atomic_prefix, which dispatches a one-byte sub-opcode pc[1] < 79 through swift_ipint_atomic_table
+(IPIntTable.c, gen-table.py); a longer one, and entry 79, go to the asm 0xFE slot, which decodes the sub-opcode and
+branches to the asm atomic slot. Every atomic instruction runs in Swift, so all 67 asm slots are compiled out
+(list-atomic-compiled-out.txt goes into SwiftLLIntCompiledOut.txt): each is a branch to _swift_ipint_<name>, which
+handles a multi-byte sub-opcode. The reserved sub-opcodes 0x04..0x0f stay asm traps.
 
-The 64 ported ones: atomic.fence, 7 loads, 7 stores, 7 x 7 read-modify-writes (add, sub, and, or, xor, xchg,
-cmpxchg). Each takes the asm's fast path and hands anything else back to the asm slot, which redoes the instruction:
-  * the memarg at pc + 2: its first two bytes as the asm reads them (ldrh [x4]); an alignment byte with bit 6 (a
-    memory index) or bit 7 (a longer LEB), or an offset byte with bit 7, go to the asm (its slow path);
-  * address (zero-extended unless memory 0 is 64-bit) + offset + size - 1, without overflow, below memory 0's size
-    (as gen-mem.py: with a guard-page memory the bounds-checking size covers the reservation and the asm relies on
-    the fault handler, which recognizes faults in the asm only; so out of bounds goes back to the asm, which traps);
-  * the effective address aligned to the access size (else the asm, which throws UnalignedMemoryAccess);
-  * then the access, sequentially consistent, with Swift's Builtin atomics (the Synchronization module's own
-    spellings; LLVM lowers them to ldar / stlr and LSE ldaddal / casal etc. where the asm uses ldaxr / stlxr loops:
-    the same semantics, wasm's seq-cst);
-  * the result zero-extended from the access width, as the asm's ldaxrb / ldar w push it; PC += 4 (prefix,
-    sub-opcode, the two memarg bytes); fence PC += 3."""
+memory.atomic.notify / wait32 / wait64 call C, so they stay outside __TEXT,__swift_ipint; their swift_ipint_<name>
+forward to them (the metadata gives the instruction's length).
+
+The other 64: atomic.fence, 7 loads, 7 stores, 7 x 7 read-modify-writes (add, sub, and, or, xor, xchg, cmpxchg). The
+63 memory ops are a fast and a slow handler each in __TEXT,__swift_ipint, which LLInt::isWasmIPIntPC includes, so a
+guard-page fault in either is the fault handler's OutOfBoundsMemoryAccess as in the asm (check-ipint-section.py), the
+same scheme as gen-mem.py's loads and stores:
+  * the fast handler swift_ipint_atomic_<name>, the asm's loadStoreMakePointerFast: the memarg halfword at pc + 2 (one
+    flags byte without a memory index and one offset byte, isShortMemarg), the address (zero-extended unless memory 0
+    is 64-bit) and the access's end against the bounds-checking size (x23), then the host address aligned to the
+    access size, each by its own compare and branch to the slow handler, with no overflow arithmetic;
+  * the slow handler swift_ipint_<name>, the asm's loadStoreMakePointerSlow: the LEB128 sub-opcode, the full memarg
+    (flags, memory index, 64-bit offset), zero-extension per memory, the end against that memory's bounds-checking
+    size without wrapping (OutOfBoundsMemoryAccess), then the alignment (UnalignedMemoryAccess), in the asm's order,
+    before any access; IPINT_NEG gives it a wrong result or stored value (a negative control for tests of it);
+  * then the access, sequentially consistent, with Swift's Builtin atomics (LLVM lowers them to ldar / stlr and LSE
+    ldaddal / casal etc. where the asm uses ldaxr / stlxr loops: the same semantics, wasm's seq-cst);
+  * the result zero-extended from the access width, as the asm's ldaxrb / ldar w push it; PC past the memarg (fast:
+    PC += 4); fence PC += 3 (slow: past the sub-opcode and the zero byte).
+IPINT_ATOMIC_NEG gives both handlers a wrong result or stored value."""
 import os, re
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -76,55 +84,96 @@ def classify(name):
         return 'fence', 0, 0, None
     return None
 
+SECTION = '@section("__TEXT,__swift_ipint,regular,pure_instructions")'
+
+
+def throw(code):
+    return (f'    IPIntFrame.setExceptionCode({code})\n'
+            f'    become ipintCheckDebuggerHookAndThrowTrap({ARGS})\n  }}\n')
+
+
 def handler(name, kind, bits, width, rop):
+    """(fast, slow): the fast handler swift_ipint_atomic_<name>, which the 0xFE sub-table reaches, and the slow
+    handler swift_ipint_<name>, which the fast one and the compiled-out asm slot (_ipint_<name>: b _swift_ipint_<name>,
+    reached from the asm 0xFE slot for a sub-opcode of more than one byte) branch to."""
     C = camel(name)
-    head = f'''@_silgen_name("swift_ipint_atomic_{name}")
+    if kind == 'fence':
+        fast = f'''@_silgen_name("swift_ipint_atomic_{name}")
 @convention(preserve: "x19")
 func ipintAtomic{C}({SIG}) {{
-'''
-    if kind == 'fence':
-        return head + f'''  IPIntMemory.fenceSeqCst()
+  IPIntMemory.fenceSeqCst()
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }}
 '''
-    n = {'load': 1, 'store': 2, 'rmw': 2, 'cmpxchg': 3}[kind]
-    U = 'UInt%d' % width
-    body = f'''  let st = IPIntStack()
-  guard let ref = IPIntMemory.atomicRef(pc, st.u64({n - 1}), size: {width // 8}, mb) else {{
-    become ipintAtomicAsmSlot()({ARGS})
-  }}
-'''
-    if kind == 'load':
-        body += f'  var r = ref.load{width}()\n'
-    elif kind == 'store':
-        body += f'''#if IPINT_ATOMIC_NEG
-  let v = {U}(truncatingIfNeeded: st.u64(0) &+ 1)  // negative control
-#else
-  let v = {U}(truncatingIfNeeded: st.u64(0))
-#endif
-  ref.store{width}(v)
-'''
-    elif kind == 'rmw':
-        body += f'  var r = ref.rmw{RMW[rop]}{width}({U}(truncatingIfNeeded: st.u64(0)))\n'
-    else:
-        body += f'''  var r = ref.cmpxchg{width}({U}(truncatingIfNeeded: st.u64(1)), {U}(truncatingIfNeeded: st.u64(0)))
-'''
-    if kind != 'store':
-        body += f'''#if IPINT_ATOMIC_NEG
-  r = r &+ 1  // negative control
-#endif
-  st.setInt({n - 1}, r)
-'''
-        if n > 1:
-            body += f'  st.drop({n - 1})\n'
-    else:
-        body += '  st.drop(2)\n'
-    body += '''  let next = pc + 4
+        slow = f'''@_silgen_name("swift_ipint_{name}")
+@convention(preserve: "x19")
+@inline(never)
+func ipintAtomic{C}Slow({SIG}) {{
+  IPIntMemory.fenceSeqCst()
+  let next = IPIntMemory.atomicMemarg(pc) + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}}
+'''
+        return fast, slow
+    n = {'load': 1, 'store': 2, 'rmw': 2, 'cmpxchg': 3}[kind]
+    size = width // 8
+    U = 'UInt%d' % width
+    to_slow = f'    become ipintAtomic{C}Slow({ARGS})\n  }}\n'
+    fast_access = (f'  let h = IPIntMemory.atomicMemargHalfword(pc)\n'
+                   f'  if _slowPath(!IPIntMemory.isShortMemarg(h)) {{\n' + to_slow +
+                   f'  let fa = IPIntMemory.shortMemargStart(h, st.u64({n - 1}))\n'
+                   f'  if _slowPath(fa.address >= UInt64(bc)) {{\n' + to_slow +
+                   f'  if _slowPath(fa.start &+ ({size} - 1) >= UInt64(bc)) {{\n' + to_slow +
+                   f'  let p = UInt(fa.start) &+ mb\n')
+    if size > 1:
+        fast_access += f'  if _slowPath(p & {size - 1} != 0) {{\n' + to_slow
+    slow_access = (f'  let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)\n'
+                   f'  guard let p = IPIntMemory.anyAddress(memory: m.memory, offset: m.offset, st.u64({n - 1}), '
+                   f'size: {size}, mb, bc) else {{\n' + throw('IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS'))
+    if size > 1:
+        slow_access += f'  if _slowPath(p & {size - 1} != 0) {{\n' + throw('IPINT_EXC_UNALIGNED_MEMORY_ACCESS')
+
+    def body(slow):
+        neg = '#if IPINT_ATOMIC_NEG || IPINT_NEG\n' if slow else '#if IPINT_ATOMIC_NEG\n'
+        b = '  let ref = unsafe IPIntAtomicRef(at: p)\n'
+        if kind == 'load':
+            b += f'  var r = ref.load{width}()\n'
+        elif kind == 'store':
+            b += (neg + f'  let v = {U}(truncatingIfNeeded: st.u64(0) &+ 1)  // negative control\n#else\n'
+                  f'  let v = {U}(truncatingIfNeeded: st.u64(0))\n#endif\n  ref.store{width}(v)\n')
+        elif kind == 'rmw':
+            b += f'  var r = ref.rmw{RMW[rop]}{width}({U}(truncatingIfNeeded: st.u64(0)))\n'
+        else:
+            b += f'  var r = ref.cmpxchg{width}({U}(truncatingIfNeeded: st.u64(1)), {U}(truncatingIfNeeded: st.u64(0)))\n'
+        if kind != 'store':
+            b += neg + '  r = r &+ 1  // negative control\n#endif\n'
+            b += f'  st.setInt({n - 1}, r)\n'
+            if n > 1:
+                b += f'  st.drop({n - 1})\n'
+        else:
+            b += '  st.drop(2)\n'
+        return b
+
+    tail = '  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)\n}\n'
+    fast = (f'{SECTION}\n@_silgen_name("swift_ipint_atomic_{name}")\n@convention(preserve: "x19")\n'
+            f'func ipintAtomic{C}({SIG}) {{\n  let st = IPIntStack()\n' + fast_access + body(False) +
+            '  let next = pc + 4\n' + tail)
+    slow = (f'{SECTION}\n@_silgen_name("swift_ipint_{name}")\n@convention(preserve: "x19")\n@inline(never)\n'
+            f'func ipintAtomic{C}Slow({SIG}) {{\n  let st = IPIntStack()\n' + slow_access + body(True) +
+            '  let next = m.next\n' + tail)
+    return fast, slow
+
+
+# The asm slots of memory.atomic.notify / wait32 / wait64 are compiled out to b _swift_ipint_<name> (reached from the
+# asm 0xFE slot for a sub-opcode of more than one byte); these take them to the Swift handlers, which read the
+# instruction's length from its metadata.
+FORWARD = '''@_silgen_name("swift_ipint_%(n)s")
+@convention(preserve: "x19")
+func ipintAtomic%(c)sFromAsmSlot(%(sig)s) {
+  become ipintAtomic%(c)s(%(args)s)
 }
 '''
-    return head + body
 
 
 def wait_notify_handlers():
@@ -274,15 +323,24 @@ func ipintAtomicPrefix(%s) {
 ''' % (SIG, ARGS)]
     out.append(wait_notify_handlers())
     ported = ['memory_atomic_notify', 'memory_atomic_wait32', 'memory_atomic_wait64']
+    for name in ported:
+        out.append(FORWARD % dict(n=name, c=camel(name), sig=SIG, args=ARGS))
+    slow_handlers = []
     for op, name in ops():
         c = classify(name)
         if c is None:
             continue
         ported.append(name)
-        out.append(handler(name, *c))
+        fast, slow = handler(name, *c)
+        out.append(fast)
+        slow_handlers.append(slow)
+    out += slow_handlers
     open(OUT, 'w').write(license_header.SWIFT + '\n'.join(out))
     open(os.path.join(HERE, 'list-atomic.txt'), 'w').write(
         '# the 0xFE sub-opcodes reached in Swift (gen-atomic.py writes this; gen-table.py reads it)\n' + '\n'.join(ported) + '\n')
+    with_slow_path = [n for n in ported if classify(n) and classify(n)[0] != 'fence']
+    open(os.path.join(HERE, 'list-atomic-compiled-out.txt'), 'w').write(
+        ''.join('ipint_%s\n' % n for n in ported) + ''.join('ipint_%s_slow_path =region\n' % n for n in with_slow_path))
     print('%d of %d atomic sub-opcodes -> %s' % (len(ported), len(ops()), OUT))
 
 if __name__ == '__main__':

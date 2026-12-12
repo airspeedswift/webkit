@@ -152,9 +152,6 @@ private func makeIPIntTableSpan(_ base: UnsafeRawPointer, _ count: Int) -> Span<
 @inline(always) func ipintAsmSlot(_ pc: IPIntPC) -> IPIntHandler {
   unsafe unsafeBitCast(swift_ipint_dispatch_base_address() &+ (UInt(pc.u8(0)) &<< 7), to: IPIntHandler.self)
 }
-@inline(always) func ipintAtomicAsmSlot() -> IPIntHandler {
-  unsafe unsafeBitCast(swift_ipint_dispatch_base_address() &+ (0xfe &<< 7), to: IPIntHandler.self)
-}
 @inline(always) func ipintTargetHandler(_ address: UInt) -> IPIntHandler {
   unsafe unsafeBitCast(address, to: IPIntHandler.self)
 }
@@ -330,6 +327,13 @@ enum IPIntMemory {
   @inline(always)
   static func anySlice(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ mb: UInt, _ bc: UInt)
       -> MutableRawSpan? {
+    guard let p = anyAddress(memory: memory, offset: offset, addr0, size: size, mb, bc) else { return nil }
+    return unsafe _overrideLifetime(MutableRawSpan(_unsafeStart: ipintMutPtr(p), byteCount: size), copying: ())
+  }
+
+  // The host address of the access anySlice checks, nil if out of bounds.
+  @inline(always)
+  static func anyAddress(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ mb: UInt, _ bc: UInt) -> UInt? {
     let instance = IPIntInstance()
     let addr = instance.isMemory64(index: memory) ? addr0 : addr0 & 0xffff_ffff
     let (start, o1) = addr.addingReportingOverflow(offset)
@@ -343,26 +347,17 @@ enum IPIntMemory {
       bound = pair[1]
     }
     if end >= bound { return nil }
-    return unsafe _overrideLifetime(
-      MutableRawSpan(_unsafeStart: ipintMutPtr(UInt(start) &+ base), byteCount: size),
-      copying: ()
-    )
+    return UInt(start) &+ base
   }
 
+  // An atomic memory op's memarg: after the 0xFE prefix and the sub-opcode. The fast handlers take the sub-opcode as
+  // one byte (the Swift 0xFE prefix sends any other to the asm 0xFE slot, which decodes it and branches to the slow
+  // handler through the compiled-out asm slot), so their memarg halfword is at pc + 2; the slow handlers decode the
+  // LEB128 sub-opcode.
   @inline(always)
-  static func atomicRef(_ pc: IPIntPC, _ addr0: UInt64, size: Int, _ mb: UInt) -> IPIntAtomicRef? {
-    let h = UInt32(pc.u16(2))
-    if (h | (h &<< 9)) & 0x18000 != 0 { return nil }
-    let offset = UInt64(h &>> 8)
-    let instance = IPIntInstance()
-    let addr = instance.memory0Is64Bit ? addr0 : addr0 & 0xffff_ffff
-    let (start, o1) = addr.addingReportingOverflow(offset)
-    let (end, o2) = start.addingReportingOverflow(UInt64(size &- 1))
-    if o1 || o2 || end >= instance.memory0Size { return nil }
-    let p = UInt(start) &+ mb
-    if p & UInt(size &- 1) != 0 { return nil }
-    return unsafe IPIntAtomicRef(Builtin.inttoptr_Word(p._builtinWordValue))
-  }
+  static func atomicMemargHalfword(_ pc: IPIntPC) -> UInt32 { UInt32(pc.u16(2)) }
+  @inline(always)
+  static func atomicMemarg(_ pc: IPIntPC) -> IPIntPC { (pc + 1).lebU32().1 }
 
   @inline(always) static func fenceSeqCst() { Builtin.fence_seqcst() }
 }
@@ -391,6 +386,7 @@ extension MutableRawSpan {
 struct IPIntAtomicRef {
   @unsafe let raw: Builtin.RawPointer
   @unsafe @inline(always) init(_ raw: Builtin.RawPointer) { unsafe self.raw = raw }
+  @unsafe @inline(always) init(at p: UInt) { unsafe self.raw = Builtin.inttoptr_Word(p._builtinWordValue) }
 
   @inline(always) func load8() -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicload_seqcst_Int8(raw))) }
   @inline(always) func load16() -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicload_seqcst_Int16(raw))) }

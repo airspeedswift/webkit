@@ -623,6 +623,7 @@ ROWS = [
     ("OFFLINE_ASM_OFFSETOF(IPInt::BranchMetadata, instructionLength)", 12, "br_if / br_on_null / br_on_cast fallthrough", "IPINT_BRANCH_METADATA_LENGTH"),
     # the exception opcodes and atomic wait/notify (IPIntException.swift / IPIntAtomic.swift, ip27)
     ("static_cast<unsigned>(Wasm::ExceptionType::OutOfBoundsMemoryAccess)", 0, "atomic.notify / wait OOB", "IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS", "uint32_t"),
+    ("static_cast<unsigned>(Wasm::ExceptionType::UnalignedMemoryAccess)", 1, "misaligned atomic access", "IPINT_EXC_UNALIGNED_MEMORY_ACCESS", "uint32_t"),
     ("static_cast<unsigned>(Wasm::ExceptionType::NullExnrefReference)", 5, "throw_ref on null", "IPINT_EXC_NULL_EXNREF", "uint32_t"),
     ("OFFLINE_ASM_OFFSETOF(IPInt::ThrowMetadata, exceptionIndex)", 0, "throw", "IPINT_THROW_METADATA_EXCEPTION_INDEX"),
     ("OFFLINE_ASM_OFFSETOF(IPInt::RethrowMetadata, tryDepth)", 0, "rethrow", "IPINT_RETHROW_METADATA_TRY_DEPTH"),

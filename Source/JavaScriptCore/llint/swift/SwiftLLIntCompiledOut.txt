@@ -1,4 +1,4 @@
-# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,223 offlineasm handler and glue labels and 45 out-of-line blocks (=region) compiled out by
+# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,290 offlineasm handler and glue labels and 108 out-of-line blocks (=region) compiled out by
 # offlineasm/swift_llint.rb,
 # one label per line. Every label has a Swift replacement in Source/JavaScriptCore/llint/swift/.
 llint_op_mov
@@ -1284,3 +1284,137 @@ simd_v128_store32_lane_slow_path =region
 simd_v128_store64_lane_slow_path =region
 simd_v128_load32_zero_slow_path =region
 simd_v128_load64_zero_slow_path =region
+
+# The IPInt atomics (ipint/IPIntAtomic.swift, scripts/ipint/gen-atomic.py): every case runs in Swift, the memory ops in
+# __TEXT,__swift_ipint as for the loads and stores above; each slot branches to the Swift handler that decodes a
+# multi-byte sub-opcode (the asm 0xFE slot dispatches those), and the out-of-line slow paths (=region) are compiled out.
+ipint_memory_atomic_notify
+ipint_memory_atomic_wait32
+ipint_memory_atomic_wait64
+ipint_atomic_fence
+ipint_i32_atomic_load
+ipint_i64_atomic_load
+ipint_i32_atomic_load8_u
+ipint_i32_atomic_load16_u
+ipint_i64_atomic_load8_u
+ipint_i64_atomic_load16_u
+ipint_i64_atomic_load32_u
+ipint_i32_atomic_store
+ipint_i64_atomic_store
+ipint_i32_atomic_store8_u
+ipint_i32_atomic_store16_u
+ipint_i64_atomic_store8_u
+ipint_i64_atomic_store16_u
+ipint_i64_atomic_store32_u
+ipint_i32_atomic_rmw_add
+ipint_i64_atomic_rmw_add
+ipint_i32_atomic_rmw8_add_u
+ipint_i32_atomic_rmw16_add_u
+ipint_i64_atomic_rmw8_add_u
+ipint_i64_atomic_rmw16_add_u
+ipint_i64_atomic_rmw32_add_u
+ipint_i32_atomic_rmw_sub
+ipint_i64_atomic_rmw_sub
+ipint_i32_atomic_rmw8_sub_u
+ipint_i32_atomic_rmw16_sub_u
+ipint_i64_atomic_rmw8_sub_u
+ipint_i64_atomic_rmw16_sub_u
+ipint_i64_atomic_rmw32_sub_u
+ipint_i32_atomic_rmw_and
+ipint_i64_atomic_rmw_and
+ipint_i32_atomic_rmw8_and_u
+ipint_i32_atomic_rmw16_and_u
+ipint_i64_atomic_rmw8_and_u
+ipint_i64_atomic_rmw16_and_u
+ipint_i64_atomic_rmw32_and_u
+ipint_i32_atomic_rmw_or
+ipint_i64_atomic_rmw_or
+ipint_i32_atomic_rmw8_or_u
+ipint_i32_atomic_rmw16_or_u
+ipint_i64_atomic_rmw8_or_u
+ipint_i64_atomic_rmw16_or_u
+ipint_i64_atomic_rmw32_or_u
+ipint_i32_atomic_rmw_xor
+ipint_i64_atomic_rmw_xor
+ipint_i32_atomic_rmw8_xor_u
+ipint_i32_atomic_rmw16_xor_u
+ipint_i64_atomic_rmw8_xor_u
+ipint_i64_atomic_rmw16_xor_u
+ipint_i64_atomic_rmw32_xor_u
+ipint_i32_atomic_rmw_xchg
+ipint_i64_atomic_rmw_xchg
+ipint_i32_atomic_rmw8_xchg_u
+ipint_i32_atomic_rmw16_xchg_u
+ipint_i64_atomic_rmw8_xchg_u
+ipint_i64_atomic_rmw16_xchg_u
+ipint_i64_atomic_rmw32_xchg_u
+ipint_i32_atomic_rmw_cmpxchg
+ipint_i64_atomic_rmw_cmpxchg
+ipint_i32_atomic_rmw8_cmpxchg_u
+ipint_i32_atomic_rmw16_cmpxchg_u
+ipint_i64_atomic_rmw8_cmpxchg_u
+ipint_i64_atomic_rmw16_cmpxchg_u
+ipint_i64_atomic_rmw32_cmpxchg_u
+ipint_i32_atomic_load_slow_path =region
+ipint_i64_atomic_load_slow_path =region
+ipint_i32_atomic_load8_u_slow_path =region
+ipint_i32_atomic_load16_u_slow_path =region
+ipint_i64_atomic_load8_u_slow_path =region
+ipint_i64_atomic_load16_u_slow_path =region
+ipint_i64_atomic_load32_u_slow_path =region
+ipint_i32_atomic_store_slow_path =region
+ipint_i64_atomic_store_slow_path =region
+ipint_i32_atomic_store8_u_slow_path =region
+ipint_i32_atomic_store16_u_slow_path =region
+ipint_i64_atomic_store8_u_slow_path =region
+ipint_i64_atomic_store16_u_slow_path =region
+ipint_i64_atomic_store32_u_slow_path =region
+ipint_i32_atomic_rmw_add_slow_path =region
+ipint_i64_atomic_rmw_add_slow_path =region
+ipint_i32_atomic_rmw8_add_u_slow_path =region
+ipint_i32_atomic_rmw16_add_u_slow_path =region
+ipint_i64_atomic_rmw8_add_u_slow_path =region
+ipint_i64_atomic_rmw16_add_u_slow_path =region
+ipint_i64_atomic_rmw32_add_u_slow_path =region
+ipint_i32_atomic_rmw_sub_slow_path =region
+ipint_i64_atomic_rmw_sub_slow_path =region
+ipint_i32_atomic_rmw8_sub_u_slow_path =region
+ipint_i32_atomic_rmw16_sub_u_slow_path =region
+ipint_i64_atomic_rmw8_sub_u_slow_path =region
+ipint_i64_atomic_rmw16_sub_u_slow_path =region
+ipint_i64_atomic_rmw32_sub_u_slow_path =region
+ipint_i32_atomic_rmw_and_slow_path =region
+ipint_i64_atomic_rmw_and_slow_path =region
+ipint_i32_atomic_rmw8_and_u_slow_path =region
+ipint_i32_atomic_rmw16_and_u_slow_path =region
+ipint_i64_atomic_rmw8_and_u_slow_path =region
+ipint_i64_atomic_rmw16_and_u_slow_path =region
+ipint_i64_atomic_rmw32_and_u_slow_path =region
+ipint_i32_atomic_rmw_or_slow_path =region
+ipint_i64_atomic_rmw_or_slow_path =region
+ipint_i32_atomic_rmw8_or_u_slow_path =region
+ipint_i32_atomic_rmw16_or_u_slow_path =region
+ipint_i64_atomic_rmw8_or_u_slow_path =region
+ipint_i64_atomic_rmw16_or_u_slow_path =region
+ipint_i64_atomic_rmw32_or_u_slow_path =region
+ipint_i32_atomic_rmw_xor_slow_path =region
+ipint_i64_atomic_rmw_xor_slow_path =region
+ipint_i32_atomic_rmw8_xor_u_slow_path =region
+ipint_i32_atomic_rmw16_xor_u_slow_path =region
+ipint_i64_atomic_rmw8_xor_u_slow_path =region
+ipint_i64_atomic_rmw16_xor_u_slow_path =region
+ipint_i64_atomic_rmw32_xor_u_slow_path =region
+ipint_i32_atomic_rmw_xchg_slow_path =region
+ipint_i64_atomic_rmw_xchg_slow_path =region
+ipint_i32_atomic_rmw8_xchg_u_slow_path =region
+ipint_i32_atomic_rmw16_xchg_u_slow_path =region
+ipint_i64_atomic_rmw8_xchg_u_slow_path =region
+ipint_i64_atomic_rmw16_xchg_u_slow_path =region
+ipint_i64_atomic_rmw32_xchg_u_slow_path =region
+ipint_i32_atomic_rmw_cmpxchg_slow_path =region
+ipint_i64_atomic_rmw_cmpxchg_slow_path =region
+ipint_i32_atomic_rmw8_cmpxchg_u_slow_path =region
+ipint_i32_atomic_rmw16_cmpxchg_u_slow_path =region
+ipint_i64_atomic_rmw8_cmpxchg_u_slow_path =region
+ipint_i64_atomic_rmw16_cmpxchg_u_slow_path =region
+ipint_i64_atomic_rmw32_cmpxchg_u_slow_path =region

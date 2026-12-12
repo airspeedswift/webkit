@@ -575,6 +575,7 @@ static const intptr_t  IPINT_REF_TEST_CAST_METADATA_ALLOW_NULL                = 
 static const intptr_t  IPINT_BRANCH_METADATA_SIZE                             = 13; // sizeof(IPInt::BranchMetadata)
 static const intptr_t  IPINT_BRANCH_METADATA_LENGTH                           = 12; // OFFLINE_ASM_OFFSETOF(IPInt::BranchMetadata, instructionLength)
 static const uint32_t  IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS                  = 0U; // static_cast<unsigned>(Wasm::ExceptionType::OutOfBoundsMemoryAccess)
+static const uint32_t  IPINT_EXC_UNALIGNED_MEMORY_ACCESS                      = 1U; // static_cast<unsigned>(Wasm::ExceptionType::UnalignedMemoryAccess)
 static const uint32_t  IPINT_EXC_NULL_EXNREF                                  = 5U; // static_cast<unsigned>(Wasm::ExceptionType::NullExnrefReference)
 static const intptr_t  IPINT_THROW_METADATA_EXCEPTION_INDEX                   = 0; // OFFLINE_ASM_OFFSETOF(IPInt::ThrowMetadata, exceptionIndex)
 static const intptr_t  IPINT_RETHROW_METADATA_TRY_DEPTH                       = 0; // OFFLINE_ASM_OFFSETOF(IPInt::RethrowMetadata, tryDepth)
