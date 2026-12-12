@@ -1166,12 +1166,18 @@ extension WebKit.ResourceLoadStatisticsStore {
         return body()
     }
 
+    /// The domain ID `domainID` holds, nil when it holds none. Not CxxOptional's `Optional(fromCxx:)`, which the MSVC
+    /// STL breaks for this type (`WebKit::domainIDValue`, ResourceLoadStatisticsStore.h).
+    static func domainID(fromCxx domainID: WebKit.OptionalDomainID) -> UInt32? {
+        domainID.has_value() ? WebKit.domainIDValue(domainID) : nil
+    }
+
     private func ensureDomainID(_ domain: WebCore.RegistrableDomain, _ reason: EnsureResourceStatisticsReason) -> UInt32? {
-        Optional(fromCxx: ensureResourceStatistics(domain, reason).second)
+        WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: ensureResourceStatistics(domain, reason).second)
     }
 
     private func existingDomainID(_ domain: WebCore.RegistrableDomain) -> UInt32? {
-        Optional(fromCxx: domainID(domain))
+        WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: domainID(domain))
     }
 
     private func updateLastSeenRecord(_ domain: WebCore.RegistrableDomain, _ lastSeen: Double) {
@@ -2017,7 +2023,7 @@ extension WebKit.ResourceLoadStatisticsStore {
     ) -> WebCore.PermissionState {
         assert(!WTF.RunLoop.isMain())
 
-        guard let subFrameDomainID = Optional(fromCxx: domainID(subFrameDomain)),
+        guard let subFrameDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: domainID(subFrameDomain)),
             hasUserGrantedStorageAccessThroughPrompt(subFrameDomainID, topFrameDomain)
         else {
             return .Prompt
@@ -2033,7 +2039,7 @@ extension WebKit.ResourceLoadStatisticsStore {
         assert(!WTF.RunLoop.isMain())
 
         let result = ensureResourceStatistics(firstPartyDomain, .literal("hasUserGrantedStorageAccessThroughPrompt"))
-        guard let firstPartyPrimaryDomainID = Optional(fromCxx: result.second) else {
+        guard let firstPartyPrimaryDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: result.second) else {
             return false
         }
 
@@ -2060,7 +2066,7 @@ extension WebKit.ResourceLoadStatisticsStore {
         assert(!WTF.RunLoop.isMain())
 
         let subFrameStatus = ensureResourceStatistics(subFrameDomain, .literal("grantStorageAccessPermission"))
-        guard let subFrameDomainID = Optional(fromCxx: subFrameStatus.second) else {
+        guard let subFrameDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: subFrameStatus.second) else {
             return subFrameStatus
         }
 
@@ -2203,7 +2209,7 @@ extension WebKit.ResourceLoadStatisticsStore {
             var statisticsWereUpdated = false
             if !isMainFrame && !(areTargetAndTopFrameDomainsSameSite || areTargetAndSourceDomainsSameSite) {
                 let targetResult = ensureResourceStatistics(targetDomain, .literal("logFrameNavigation"))
-                guard let targetDomainID = Optional(fromCxx: targetResult.second) else {
+                guard let targetDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: targetResult.second) else {
                     return
                 }
 
@@ -2220,8 +2226,8 @@ extension WebKit.ResourceLoadStatisticsStore {
                     if isRedirect || wasNavigatedAfterShortDelayWithoutUserInteraction {
                         let redirectingDomainResult = ensureResourceStatistics(sourceDomain, .literal("logFrameNavigation"))
                         let targetResult = ensureResourceStatistics(targetDomain, .literal("logFrameNavigation"))
-                        guard let targetDomainID = Optional(fromCxx: targetResult.second),
-                            let redirectingDomainID = Optional(fromCxx: redirectingDomainResult.second)
+                        guard let targetDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: targetResult.second),
+                            let redirectingDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: redirectingDomainResult.second)
                         else {
                             return
                         }
@@ -2253,8 +2259,8 @@ extension WebKit.ResourceLoadStatisticsStore {
                 } else if isRedirect {
                     let redirectingDomainResult = ensureResourceStatistics(sourceDomain, .literal("logFrameNavigation"))
                     let targetResult = ensureResourceStatistics(targetDomain, .literal("logFrameNavigation"))
-                    guard let targetDomainID = Optional(fromCxx: targetResult.second),
-                        let redirectingDomainID = Optional(fromCxx: redirectingDomainResult.second)
+                    guard let targetDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: targetResult.second),
+                        let redirectingDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: redirectingDomainResult.second)
                     else {
                         return
                     }
@@ -2283,7 +2289,7 @@ extension WebKit.ResourceLoadStatisticsStore {
 
         withTransaction {
             let toDomainResult = ensureResourceStatistics(toDomain, .literal("logCrossSiteLoadWithLinkDecoration"))
-            guard let toDomainID = Optional(fromCxx: toDomainResult.second) else {
+            guard let toDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: toDomainResult.second) else {
                 return
             }
 
@@ -2465,7 +2471,7 @@ extension WebKit.ResourceLoadStatisticsStore {
 
         withTransaction {
             let targetResult = ensureResourceStatistics(domain, .literal("clearTopFrameUniqueRedirectsToSinceSameSiteStrictEnforcement"))
-            guard let targetDomainID = Optional(fromCxx: targetResult.second) else {
+            guard let targetDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: targetResult.second) else {
                 return
             }
 
@@ -3850,7 +3856,7 @@ extension WebKit.ResourceLoadStatisticsStore {
         assert(!WTF.RunLoop.isMain())
 
         let result = ensureResourceStatisticsForRegistrableDomain(subFrameDomain, WTF.String("hasStorageAccess"))
-        if Optional(fromCxx: result.second) == nil {
+        if WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: result.second) == nil {
             completion(false)
             return
         }
@@ -3904,7 +3910,7 @@ extension WebKit.ResourceLoadStatisticsStore {
         assert(!WTF.RunLoop.isMain())
 
         let subFrameStatus = ensureResourceStatisticsForRegistrableDomain(subFrameDomain, WTF.String("requestStorageAccess"))
-        guard let subFrameDomainID = Optional(fromCxx: subFrameStatus.second) else {
+        guard let subFrameDomainID = WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: subFrameStatus.second) else {
             completion(.CannotRequestAccess)
             return
         }
@@ -4074,7 +4080,7 @@ extension WebKit.ResourceLoadStatisticsStore {
                     }
                     if promptWasShown == .Yes {
                         let subFrameStatus = store.grantStorageAccessPermission(topFrameDomain, subFrameDomain)
-                        if Optional(fromCxx: subFrameStatus.second) == nil {
+                        if WebKit.ResourceLoadStatisticsStore.domainID(fromCxx: subFrameStatus.second) == nil {
                             completion(.no)
                             return
                         }

@@ -58,6 +58,17 @@ namespace WebKit {
 
 // Names for Swift, which cannot spell a class template specialization.
 using OptionalDomainID = std::optional<unsigned>;
+
+// The domain ID an OptionalDomainID that holds one holds, for Swift. Swift's own way to read a std::optional,
+// CxxOptional, fails for this type with the MSVC STL: there std::optional's operator* is a member of a base class,
+// which Swift calls through a thunk it synthesizes, and WebKit's Swift cannot read the copy of that conformance that
+// WebCore's Swift module holds ("broken by a context change").
+inline unsigned domainIDValue(const OptionalDomainID& domainID)
+{
+    RELEASE_ASSERT(domainID);
+    return *domainID;
+}
+
 using RegistrableDomainVector = Vector<WebCore::RegistrableDomain>;
 using DomainIDVector = Vector<unsigned>;
 using ITPThirdPartyDataVector = Vector<ITPThirdPartyData>;
