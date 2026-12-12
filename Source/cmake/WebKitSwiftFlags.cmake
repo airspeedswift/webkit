@@ -521,9 +521,3 @@ else ()
     )
 endif ()
 
-# An assertions swift-frontend's AST verifier aborts on WTF::ThreadLike::s_uid, a
-# protected static std::atomic<uint32_t>, as imported into WorkQueue ("VarDecl is
-# missing a Generic Environment"). The verifier checks the AST and runs only in
-# assertions compilers, so turning it off does not change the code.
-# FIXME: remove when the importer bug is fixed.
-webkit_add_swift_options("-Xfrontend -disable-ast-verifier")

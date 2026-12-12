@@ -40,9 +40,6 @@
 
 #if defined(__swift__)
 #include <WebCore/StyleComputedStyle.h>
-// Instantiated here so that the importer does not instantiate it, which crashes newer compilers, when it forwards
-// the arguments of renderer constructors (rdar://194699278).
-static_assert(sizeof(WTF::UniqueRef<WebCore::Style::ComputedStyle>) == sizeof(void*));
 #endif
 
 namespace WTF {
