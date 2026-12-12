@@ -434,7 +434,7 @@ inline WKStorageBlockingPolicy toAPI(WebCore::StorageBlockingPolicy policy)
 }
 
 // Typed forms of toImpl and toAPI for Swift. The handle is never null.
-// FIXME: (rdar://N) Swift cannot call toImpl with its defaulted template parameter or import toAPI.
+// FIXME: Swift cannot call toImpl with its defaulted template parameter or import toAPI.
 inline WebsiteDataStore& toWebsiteDataStore(WKWebsiteDataStoreRef WTF_NONNULL ref)
 {
     return *toImpl<WKWebsiteDataStoreRef, WebsiteDataStore>(ref);
@@ -453,6 +453,12 @@ SWIFT_RETURNS_UNRETAINED inline WKWebsiteDataStoreRef WTF_NONNULL toWebsiteDataS
 SWIFT_RETURNS_UNRETAINED inline WKWebsiteDataStoreConfigurationRef WTF_NONNULL toWebsiteDataStoreConfigurationHandle(WebsiteDataStoreConfiguration& configuration)
 {
     return toAPI<WebsiteDataStoreConfiguration, WKWebsiteDataStoreConfigurationRef>(&configuration);
+}
+
+// FIXME: A defaulted pointer parameter makes WTF::URL's String constructor unsafe to call from Swift; remove this when it is safe.
+inline URL toURL(WKStringRef WTF_NONNULL ref)
+{
+    return URL { toWTFString(ref) };
 }
 
 } // namespace WebKit
