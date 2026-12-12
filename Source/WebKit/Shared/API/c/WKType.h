@@ -28,6 +28,16 @@
 
 #include <WebKit/WKBase.h>
 
+// The function returns a +1 reference to its caller, which Swift takes ownership of.
+#if defined(__has_attribute)
+#if __has_attribute(swift_attr)
+#define WK_SWIFT_RETURNS_RETAINED __attribute__((swift_attr("returns_retained")))
+#endif
+#endif
+#ifndef WK_SWIFT_RETURNS_RETAINED
+#define WK_SWIFT_RETURNS_RETAINED
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
