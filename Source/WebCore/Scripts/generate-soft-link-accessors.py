@@ -44,6 +44,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 FRAMEWORK_HEADERS = {
     'AVFAudio': '#import <AVFAudio/AVFAudio.h>',
@@ -962,10 +963,15 @@ class Synthesizer:
         command = self.tool + ['-sdk', self.sdk, '-target', self.target, '-module-name', module] + self.extra_arguments
         for directory in include_dirs:
             command += ['-I', directory]
-        result = subprocess.run(command + ['-o', '/dev/stdout'], capture_output=True, text=True)
-        if result.returncode:
-            raise GeneratorError(f'swift-synthesize-interface {module} failed:\n{result.stderr}')
-        return result.stdout
+        # Write to a temporary file rather than `-o /dev/stdout`: a sandboxed build may not be allowed to open
+        # /dev/stdout when it is a pipe.
+        with tempfile.TemporaryDirectory() as directory:
+            output = os.path.join(directory, f'{module}.swiftinterface')
+            result = subprocess.run(command + ['-o', output], capture_output=True, text=True)
+            if result.returncode:
+                raise GeneratorError(f'swift-synthesize-interface {module} failed:\n{result.stderr}')
+            with open(output) as file:
+                return file.read()
 
     def module_and_submodules(self, module):
         if module not in self.cache:
