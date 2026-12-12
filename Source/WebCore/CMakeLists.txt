@@ -5700,7 +5700,8 @@ else ()
             platform/graphics/filters/parameters/FEDisplacementMapParameters.h
             platform/graphics/filters/parameters/FEMorphologyParameters.h
             platform/graphics/filters/parameters/FETurbulenceParameters.h platform/graphics/ImageBufferFormat.h
-            platform/graphics/ImageBufferResourceLimits.h platform/mediastream/MediaConstraintsEvaluation.h)
+            platform/graphics/ImageBufferResourceLimits.h platform/mediastream/MediaConstraintsEvaluation.h
+            Modules/permissions/PermissionController.h)
         string(APPEND _webcore_swift_modules "        header \"${WEBCORE_DIR}/${_h}\"\n")
     endforeach ()
     string(APPEND _webcore_swift_modules
