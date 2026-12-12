@@ -421,6 +421,8 @@ private:
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
     void didReceiveSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&) override;
     void didClose(IPC::Connection&) override;
+    // FIXME: Move didClose to Swift when a Swift @implementation of a virtual from a non-primary C++ base gets the right this on Windows (interop limitation 138).
+    void didCloseConnection(IPC::Connection&);
     void didReceiveInvalidMessage(IPC::Connection&, IPC::MessageName, const Vector<uint32_t>& indicesOfObjectsFailingDecoding) override;
     // Note: uses dispatchSyncMessage from superclass.
     bool dispatchMessage(IPC::Connection&, IPC::Decoder&);

@@ -32,7 +32,7 @@ import Foundation
 extension WebKit.WebProcessProxy {
     @cxx
     @implementation
-    func didClose(_ connection: IPC.Connection) {
+    func didCloseConnection(_ connection: IPC.Connection) {
         #if WTF_PLATFORM_COCOA
         logError("didClose: (web process \(connection.remoteProcessID()) crash)")
         #else

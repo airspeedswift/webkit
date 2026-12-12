@@ -539,6 +539,11 @@ bool NetworkProcessProxy::dispatchMessage(IPC::Connection& connection, IPC::Deco
     return false;
 }
 
+void NetworkProcessProxy::didClose(IPC::Connection& connection)
+{
+    didCloseConnection(connection);
+}
+
 void NetworkProcessProxy::didReceiveInvalidMessage(IPC::Connection& connection, IPC::MessageName messageName, const Vector<uint32_t>&)
 {
     logInvalidMessage(connection, messageName);

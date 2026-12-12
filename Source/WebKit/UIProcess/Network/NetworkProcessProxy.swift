@@ -61,7 +61,7 @@ extension WebKit.NetworkProcessProxy {
 
     @cxx
     @implementation
-    func didClose(_ connection: IPC.Connection) {
+    func didCloseConnection(_ connection: IPC.Connection) {
         let log = WebKit.LogChannel.Process().releaseLog
         #if WTF_PLATFORM_COCOA
         let pid = connection.remoteProcessID()

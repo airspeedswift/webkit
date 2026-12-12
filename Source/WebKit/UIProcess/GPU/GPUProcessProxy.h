@@ -251,6 +251,8 @@ private:
     // IPC::Connection::Client
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
     void didClose(IPC::Connection&) override;
+    // FIXME: Move didClose to Swift when a Swift @implementation of a virtual from a non-primary C++ base gets the right this on Windows (interop limitation 138).
+    void didCloseConnection(IPC::Connection&);
     void didReceiveInvalidMessage(IPC::Connection&, IPC::MessageName, const Vector<uint32_t>& indicesOfObjectsFailingDecoding) override;
 
     // ResponsivenessTimer::Client

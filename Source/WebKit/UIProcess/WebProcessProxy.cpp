@@ -1996,6 +1996,11 @@ bool WebProcessProxy::detectAndHandleTermination()
     return true;
 }
 
+void WebProcessProxy::didClose(IPC::Connection& connection)
+{
+    didCloseConnection(connection);
+}
+
 void WebProcessProxy::didReceiveInvalidMessage(IPC::Connection& connection, IPC::MessageName messageName, const Vector<uint32_t>& indexOfObjectFailingDecoding)
 {
     logInvalidMessage(connection, messageName);
