@@ -39,7 +39,7 @@ private func withProtectedSelf(_ protectedThis: consuming WebKit.WebProcessProxy
 extension WebKit.WebProcessProxy {
     @cxx
     @implementation
-    func didClose(_ connection: IPC.Connection) {
+    func didCloseConnection(_ connection: IPC.Connection) {
         withProtectedSelf(self) {
             #if WTF_PLATFORM_COCOA
             logError("didClose: (web process \(connection.remoteProcessID()) crash)")

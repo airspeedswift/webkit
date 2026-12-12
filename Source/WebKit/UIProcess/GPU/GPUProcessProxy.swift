@@ -56,7 +56,7 @@ extension WebKit.GPUProcessProxy {
 
     @cxx
     @implementation
-    func didClose(_ connection: IPC.Connection) {
+    func didCloseConnection(_ connection: IPC.Connection) {
         let log = WebKit.LogChannel.Process().releaseLog
         log.error("\(self.logIdentifier().description, privacy: .public) - GPUProcessProxy::didClose:")
         gpuProcessExited(.Crash) // May cause |this| to get deleted.
