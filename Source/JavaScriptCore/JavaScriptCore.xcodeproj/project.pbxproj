@@ -2509,8 +2509,10 @@
 				"$(SRCROOT)/offlineasm/riscv64.rb",
 				"$(SRCROOT)/offlineasm/self_hash.rb",
 				"$(SRCROOT)/offlineasm/settings.rb",
+				"$(SRCROOT)/offlineasm/swift_llint.rb",
 				"$(SRCROOT)/offlineasm/transform.rb",
 				"$(SRCROOT)/offlineasm/x86.rb",
+				"$(SRCROOT)/llint/swift/SwiftLLIntCompiledOut.txt",
 			);
 			isEditable = 1;
 			outputFiles = (

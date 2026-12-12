@@ -31,7 +31,8 @@
 #      and prints the opcode lists LLIntData.cpp uses, into <outdir>/<label>-entries.txt;
 #   2. the LLInt module (compile-llint.sh), checked: frameless handlers, no d8..d15, frame records, and the handler
 #      section the sampling profiler reads like the asm LLInt's range (check-handler-section.py);
-#   3. the return stub (compile-retstub.sh) and, unless SWIFT_LLINT_IPINT=0, the IPInt module and its dispatch table;
+#   3. the return stub (compile-retstub.sh) and, unless SWIFT_LLINT_IPINT=0, the IPInt module, checked: the memory
+#      handlers' section the Wasm fault handler takes as IPInt code (check-ipint-section.py), and its dispatch table;
 #   4. SwiftLLIntShims.s;
 #   5. ld -r, then nmedit so only _swift_llint_* / _swift_ipint_* / _vmEntry* / _g_swiftLLIntDefaultOn stay external
 #      (the Embedded Swift runtime symbols must not collide with JavaScriptCore's own Swift).
@@ -59,6 +60,7 @@ OBJS="$OUTD/$L-main.o"
 bash $S/scripts/compile-retstub.sh $OUTD/$L-retstub.o; OBJS="$OBJS $OUTD/$L-retstub.o"
 if [ "${SWIFT_LLINT_IPINT:-1}" = 1 ]; then
   bash $S/scripts/compile-ipint.sh $OUTD/$L-ipint.o ${IPINT_FLAGS:-}; OBJS="$OBJS $OUTD/$L-ipint.o"
+  python3 $S/scripts/check-ipint-section.py $OUTD/$L-ipint.o
   $TC/clang -target arm64-apple-macos14 -O2 -c $S/ipint/IPIntTable.c -o $OUTD/$L-ipinttable.o; OBJS="$OBJS $OUTD/$L-ipinttable.o"
 fi
 $TC/clang -target arm64-apple-macos14 -x assembler-with-cpp -I$S ${SHIMS_FLAGS:-} -c $S/SwiftLLIntShims.s -o $OUTD/$L-shims.o

@@ -68,6 +68,12 @@ $swiftLLIntDrops = Set.new
 # output);
 # it must then name exactly one local label, and it is a reachability root, since only Swift branches to it.
 $swiftLLIntExports = Set.new
+# A line "<label> =region" compiles out an out-of-line block that a listed handler alone branches to: the local label
+# (named like an =export one, without the macro-scope prefix) owns the code from it to the next top-level local label
+# or global label, macro-expansion labels inside it (whose names start with the expansion's number) included, and
+# whatever in that region nothing kept reaches is removed, as in a handler's region. For the IPInt memory
+# instructions' out-of-line slow paths (.ipint_i32_load_mem_slow_path, ...), which only their slots branch to.
+$swiftLLIntRegions = Set.new
 
 def swiftLLIntLocalLabelBase(name)
     name.sub(/\A[._]/, "").sub(/\A\w+?__/, "")
@@ -89,6 +95,9 @@ def swiftLLIntCompileOutList(path)
                 $swiftLLIntDrops << line
             elsif line =~ /\A(\S+)\s+=export\z/
                 $swiftLLIntExports << $1
+                next
+            elsif line =~ /\A(\S+)\s+=region\z/
+                $swiftLLIntRegions << $1
                 next
             end
             names << line
@@ -131,17 +140,31 @@ def swiftLLIntCompileOut(ast, path)
     # placed after their return location) goes too; nothing outside these regions is touched.
     owned = Array.new(list.size, false)
     owner = nil
+    localOwner = nil
+    regionLabels = {}
     list.each_with_index {
         | node, i |
         if node.is_a? Label
+            localOwner = nil
             if listed.call(node)
                 owner = node
             elsif node.name.start_with?("_llint_") or node.name.start_with?("_ipint_")
                 owner = nil
             end
+        elsif node.is_a? LocalLabel
+            base = swiftLLIntLocalLabelBase(node.name)
+            if $swiftLLIntRegions.include? base
+                raise "#{path}: =region #{base} names more than one local label" if regionLabels[base]
+                regionLabels[base] = i
+                localOwner = node
+            elsif base !~ /\A\d/
+                localOwner = nil
+            end
         end
-        owned[i] = !owner.nil?
+        owned[i] = !owner.nil? || !localOwner.nil?
     }
+    unmatched = $swiftLLIntRegions.reject { | n | regionLabels[n] }
+    raise "#{path}: =region names no local label: #{unmatched.sort.join(', ')}" unless unmatched.empty?
 
     # Reachability. Roots: every Label that is not listed, and every node outside the owned regions (kept as is,
     # so whatever it names must stay).

@@ -1,0 +1,46 @@
+ipint_i32_load_mem
+ipint_i64_load_mem
+ipint_i32_load8s_mem
+ipint_i32_load8u_mem
+ipint_i32_load16s_mem
+ipint_i32_load16u_mem
+ipint_i64_load8s_mem
+ipint_i64_load8u_mem
+ipint_i64_load16s_mem
+ipint_i64_load16u_mem
+ipint_i64_load32s_mem
+ipint_i64_load32u_mem
+ipint_f32_load_mem
+ipint_f64_load_mem
+ipint_i32_store_mem
+ipint_i64_store_mem
+ipint_i32_store8_mem
+ipint_i32_store16_mem
+ipint_i64_store8_mem
+ipint_i64_store16_mem
+ipint_i64_store32_mem
+ipint_f32_store_mem
+ipint_f64_store_mem
+ipint_i32_load_mem_slow_path =region
+ipint_i64_load_mem_slow_path =region
+ipint_i32_load8s_mem_slow_path =region
+ipint_i32_load8u_mem_slow_path =region
+ipint_i32_load16s_mem_slow_path =region
+ipint_i32_load16u_mem_slow_path =region
+ipint_i64_load8s_mem_slow_path =region
+ipint_i64_load8u_mem_slow_path =region
+ipint_i64_load16s_mem_slow_path =region
+ipint_i64_load16u_mem_slow_path =region
+ipint_i64_load32s_mem_slow_path =region
+ipint_i64_load32u_mem_slow_path =region
+ipint_f32_load_mem_slow_path =region
+ipint_f64_load_mem_slow_path =region
+ipint_i32_store_mem_slow_path =region
+ipint_i64_store_mem_slow_path =region
+ipint_i32_store8_mem_slow_path =region
+ipint_i32_store16_mem_slow_path =region
+ipint_i64_store8_mem_slow_path =region
+ipint_i64_store16_mem_slow_path =region
+ipint_i64_store32_mem_slow_path =region
+ipint_f32_store_mem_slow_path =region
+ipint_f64_store_mem_slow_path =region

@@ -72,9 +72,23 @@ ALWAYS_INLINE bool isLLIntPC(void* pc)
 }
 
 #if ENABLE(WEBASSEMBLY)
+#if WK_SWIFT_LLINT_COMPILE_OUT && CPU(ARM64) && !CPU(ARM64E)
+// The Swift IPInt handlers that access Wasm memory keep the instance in x19 and the frame in x29 as the asm IPInt
+// does, and call nothing (llint/swift/scripts/check-ipint-section.py checks them on every build), so a fault in their
+// section is handled as a fault in the asm IPInt's range: OutOfBoundsMemoryAccess, thrown from that frame.
+extern "C" {
+    extern const char swiftIPIntPCRangeStart __asm__("section$start$__TEXT$__swift_ipint");
+    extern const char swiftIPIntPCRangeEnd __asm__("section$end$__TEXT$__swift_ipint");
+}
+#endif
+
 ALWAYS_INLINE bool isWasmIPIntPC(void* pc)
 {
     uintptr_t pcAsInt = std::bit_cast<uintptr_t>(pc);
+#if WK_SWIFT_LLINT_COMPILE_OUT && CPU(ARM64) && !CPU(ARM64E)
+    if (std::bit_cast<uintptr_t>(&swiftIPIntPCRangeStart) <= pcAsInt && pcAsInt < std::bit_cast<uintptr_t>(&swiftIPIntPCRangeEnd))
+        return true;
+#endif
     uintptr_t start = untagCodePtr<uintptr_t, CFunctionPtrTag>(wasmIPIntPCRangeStart);
     uintptr_t end = untagCodePtr<uintptr_t, CFunctionPtrTag>(wasmIPIntPCRangeEnd);
     RELEASE_ASSERT(start < end);

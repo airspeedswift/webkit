@@ -93,6 +93,17 @@ struct IPIntPC {
     }
   }
 
+  // Unsigned 64-bit LEB128, at most 10 bytes (a memarg's offset).
+  @inline(always) func lebU64() -> (UInt64, IPIntPC) {
+    var p = self, result: UInt64 = 0, shift: UInt64 = 0
+    while true {
+      let b = p.u8(0); p = p + 1
+      result |= UInt64(b & 0x7f) &<< shift
+      if b < 0x80 { return (result, p) }
+      shift &+= 7
+    }
+  }
+
   // Signed 64-bit LEB128, at most 10 bytes.
   @inline(always) func lebS64() -> (Int64, IPIntPC) {
     var p = self, result: UInt64 = 0, shift: UInt64 = 0
@@ -291,6 +302,72 @@ enum IPIntMemory {
     checkedSlice(UInt32(pc.u16(1)), addr0, size, mb)
   }
 
+  // The fast path of the handlers in __TEXT,__swift_ipint, which LLInt::isWasmIPIntPC includes, so a fault in them is
+  // the fault handler's OutOfBoundsMemoryAccess as in the asm IPInt: memory 0 and a one-byte flags and offset
+  // (isShortMemarg of the halfword after the opcode), then the address and the access's end checked against the
+  // bounds-checking size (x23, `bc`) as the asm's loadStoreMakePointerFast checks them. Past memory 0's current size
+  // but below that, the access faults (guard pages) and the handler throws. No overflow checks: the offset (< 128)
+  // plus size - 1 (< 8) is tiny and the bounds-checking size is far below 2^64, so addr < bc means start and end did
+  // not wrap. The handler tests each condition in its own `if _slowPath(...)`, so each is a compare fused with its
+  // branch: folding them into one flag (cset / cinc / orr, then one cbnz) cost gcc-loops-wasm 3% cycles in map-stage
+  // dispatch bubbles (MAP_DISPATCH_BUBBLE_SLOT 4.1x) though it ran fewer instructions (pmu-w5a).
+  @inline(always)
+  static func memargHalfword(_ pc: IPIntPC) -> UInt32 { UInt32(pc.u16(1)) }
+  @inline(always)
+  static func isShortMemarg(_ h: UInt32) -> Bool { (h | (h &<< 9)) & 0x18000 == 0 }
+  // The address, zero-extended unless memory 0 is 64-bit, and the access's start (address + the one-byte offset).
+  @inline(always)
+  static func shortMemargStart(_ h: UInt32, _ addr0: UInt64) -> (address: UInt64, start: UInt64) {
+    let addr = IPIntInstance().memory0Is64Bit ? addr0 : addr0 & 0xffff_ffff
+    return (addr, addr &+ UInt64(h &>> 8))
+  }
+
+  // The span for a fast-path address (start + memory base).
+  @_lifetime(immortal)
+  @inline(always)
+  static func span(at p: UInt, size: Int) -> MutableRawSpan {
+    unsafe _overrideLifetime(MutableRawSpan(_unsafeStart: ipintMutPtr(p), byteCount: size), copying: ())
+  }
+
+  // A memarg, `at` bytes after the opcode's pc: LEB128 flags (alignment, and bit 6 for an explicit memory index),
+  // the memory index if bit 6 is set, the LEB128 64-bit offset. Returns them and the pc after the memarg.
+  @inline(always)
+  static func memarg(_ pc: IPIntPC, at: Int) -> (memory: UInt32, offset: UInt64, next: IPIntPC) {
+    let (flags, p1) = (pc + at).lebU32()
+    var memory: UInt32 = 0
+    var p = p1
+    if flags & 0x40 != 0 { (memory, p) = p1.lebU32() }
+    let (offset, next) = p.lebU64()
+    return (memory, offset, next)
+  }
+
+  // The asm's loadStoreMakePointerSlow, for any memory: zero-extend the address unless that memory is 64-bit, add
+  // the offset and size - 1 without wrapping, and check the end against the bounds-checking size (memory 0: x23;
+  // another memory: its cached mapped capacity). nil: out of bounds (the caller throws OutOfBoundsMemoryAccess).
+  // Past the current size but within the bounds-checking size the access faults, as above.
+  @_lifetime(immortal)
+  @inline(always)
+  static func anySlice(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ mb: UInt, _ bc: UInt)
+      -> MutableRawSpan? {
+    let instance = IPIntInstance()
+    let addr = instance.isMemory64(index: memory) ? addr0 : addr0 & 0xffff_ffff
+    let (start, o1) = addr.addingReportingOverflow(offset)
+    let (end, o2) = start.addingReportingOverflow(UInt64(size &- 1))
+    if o1 || o2 { return nil }
+    var base = mb
+    var bound = UInt64(bc)
+    if memory != 0 {
+      let pair = instance.memoryBaseSizePair(index: memory)
+      base = UInt(pair[0])
+      bound = pair[1]
+    }
+    if end >= bound { return nil }
+    return unsafe _overrideLifetime(
+      MutableRawSpan(_unsafeStart: ipintMutPtr(UInt(start) &+ base), byteCount: size),
+      copying: ()
+    )
+  }
+
   @_lifetime(immortal)
   @inline(always)
   static func simdSlice(_ t4: IPIntPC, _ addr0: UInt64, size: Int, _ mb: UInt) -> MutableRawSpan? {
@@ -431,6 +508,17 @@ struct IPIntInstance {
   }
   @inline(always) var memoryBaseSizePair: SIMD2<UInt64> {
     unsafe base.load(fromByteOffset: IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET, as: SIMD2<UInt64>.self)
+  }
+  // Any memory, by its full index (a memarg's): JSWebAssemblyInstance's memory-64 bitmap, and its cached
+  // {base pointer, mapped capacity} pair (the asm's bounds-checking size for that memory).
+  @inline(always) func isMemory64(index: UInt32) -> Bool {
+    let off = IPINT_INSTANCE_MEMORY_IS_MEMORY64_OFFSET + Int(index >> 6) &* 8
+    let bits = unsafe base.load(fromByteOffset: off, as: UInt64.self)
+    return (bits &>> UInt64(index & 63)) & 1 != 0
+  }
+  @inline(always) func memoryBaseSizePair(index: UInt32) -> SIMD2<UInt64> {
+    let off = IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET + Int(index) &* 16
+    return unsafe base.load(fromByteOffset: off, as: SIMD2<UInt64>.self)
   }
 
   @unsafe @inline(always) private func globalPtr(index: Int, bindingMode: UInt8) -> UnsafeMutableRawPointer {

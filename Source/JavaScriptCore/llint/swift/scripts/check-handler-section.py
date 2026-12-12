@@ -47,7 +47,7 @@ symbols = subprocess.run([f'{TC}/llvm-nm', '-m', '--defined-only', obj], capture
                          check=True).stdout
 # name -> address of every symbol in the section (the disassembly names a block after one symbol at its address).
 in_section = {m.group(2): int(m.group(1), 16) for m in re.finditer(
-    r'^([0-9a-f]+) \(%s,%s\) (?:external |non-external )*(\S+)$' % SECTION, symbols, re.M)}
+    r'^([0-9a-f]+) \(%s,%s\) (?:\S.*? )?(\S+)$' % SECTION, symbols, re.M)}
 if not in_section:
     sys.exit('check-handler-section.py: refusing %s: nothing in %s,%s' % ((obj,) + SECTION))
 # The section holds instructions, as __text does (S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS), so tools take

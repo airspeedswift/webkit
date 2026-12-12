@@ -320,6 +320,7 @@ set(OFFLINE_ASM
     offlineasm/riscv64.rb
     offlineasm/self_hash.rb
     offlineasm/settings.rb
+    offlineasm/swift_llint.rb
     offlineasm/transform.rb
     offlineasm/x86.rb
 )
@@ -535,14 +536,16 @@ WEBKIT_EXECUTABLE(LLIntOffsetsExtractor)
 # after every asm.rb run.
 set(LLIntOutput LLIntAssembly.h)
 set(SWIFT_LLINT_OFFLINE_ASM_ARGS "")
+set(SWIFT_LLINT_OFFLINE_ASM_DEPENDS "")
 if (WK_SWIFT_LLINT_COMPILE_OUT)
     list(APPEND SWIFT_LLINT_OFFLINE_ASM_ARGS "--swift-llint-compile-out=${JAVASCRIPTCORE_DIR}/llint/swift/SwiftLLIntCompiledOut.txt")
+    list(APPEND SWIFT_LLINT_OFFLINE_ASM_DEPENDS ${JAVASCRIPTCORE_DIR}/llint/swift/SwiftLLIntCompiledOut.txt)
 endif ()
 
 add_custom_command(
     OUTPUT ${JavaScriptCore_DERIVED_SOURCES_DIR}/${LLIntOutput}
     MAIN_DEPENDENCY ${JAVASCRIPTCORE_DIR}/offlineasm/asm.rb
-    DEPENDS LLIntOffsetsExtractor ${LLINT_ASM} ${OFFLINE_ASM} ${JavaScriptCore_DERIVED_SOURCES_DIR}/InitBytecodes.asm
+    DEPENDS LLIntOffsetsExtractor ${LLINT_ASM} ${OFFLINE_ASM} ${SWIFT_LLINT_OFFLINE_ASM_DEPENDS} ${JavaScriptCore_DERIVED_SOURCES_DIR}/InitBytecodes.asm
     COMMAND ${CMAKE_COMMAND} -E env CMAKE_CXX_COMPILER_ID=${CMAKE_CXX_COMPILER_ID} GCC_OFFLINEASM_SOURCE_MAP=${GCC_OFFLINEASM_SOURCE_MAP} ${Ruby_EXECUTABLE} ${JAVASCRIPTCORE_DIR}/offlineasm/asm.rb -I${JavaScriptCore_DERIVED_SOURCES_DIR}/ ${OFFLINE_ASM_INCLUDE_DIRS} ${JAVASCRIPTCORE_DIR}/llint/LowLevelInterpreter.asm $<TARGET_FILE:LLIntOffsetsExtractor> ${JavaScriptCore_DERIVED_SOURCES_DIR}/${LLIntOutput} ${BUILD_VARIANTS} ${OFFLINE_ASM_ARGS} ${OFFLINE_ASM_FORMAT_ARGS} ${SWIFT_LLINT_OFFLINE_ASM_ARGS}
     COMMAND ${CMAKE_COMMAND} -E touch_nocreate ${JavaScriptCore_DERIVED_SOURCES_DIR}/${LLIntOutput}
     WORKING_DIRECTORY ${JavaScriptCore_DERIVED_SOURCES_DIR}
