@@ -36,7 +36,8 @@ import os
 /// On Cocoa both are an `os.Logger` for the channel's os_log handle, so call sites get os_log's compile-time
 /// handling. `debugLog` discards everything unless the channel is enabled. Where LOG or RELEASE_LOG is compiled out,
 /// `debugLog` or `releaseLog` is a `NullLogger`, so that neither the messages nor the calls remain in the binary.
-/// Use only the `privacy:` interpolation option so that code also builds against `PortableLogger` and `NullLogger`.
+/// Use only the `privacy:` interpolation option, and `format: .fixed(precision:)` for a `Double`, so that code also
+/// builds against `PortableLogger` and `NullLogger`.
 extension WTFLogChannel {
     #if !LOG_DISABLED
     #if canImport(os)
@@ -83,6 +84,15 @@ struct PortableLogPrivacy {
     static var auto: Self { Self() }
 }
 
+/// The subset of `os.OSLogFloatFormatting` available to portable code.
+struct PortableLogFloatFormatting {
+    let decimalPlaces: UInt32
+
+    static func fixed(precision: Int) -> Self {
+        Self(decimalPlaces: UInt32(precision))
+    }
+}
+
 struct PortableLogMessage: ExpressibleByStringInterpolation {
     struct StringInterpolation: StringInterpolationProtocol {
         fileprivate var output = ""
@@ -108,6 +118,14 @@ struct PortableLogMessage: ExpressibleByStringInterpolation {
             output += String(describing: value())
         }
         #endif
+
+        mutating func appendInterpolation(
+            _ value: @autoclosure () -> Double,
+            format: PortableLogFloatFormatting,
+            privacy: PortableLogPrivacy = .auto
+        ) {
+            output += WTF.String.numberToStringFixedWidth(value(), format.decimalPlaces).description
+        }
     }
 
     fileprivate let output: String
