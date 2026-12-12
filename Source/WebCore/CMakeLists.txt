@@ -4236,8 +4236,7 @@ if (APPLE)
 
     webkit_target_add_swift_options(WebCore
         "-library-level spi"
-        # WebCore.xcconfig's OTHER_SWIFT_FLAGS and SWIFT_TREAT_WARNINGS_AS_ERRORS, with its -O2 for the imported C++
-        # outside Debug only.
+        # WebCore.xcconfig's OTHER_SWIFT_FLAGS, with its -O2 for the imported C++ outside Debug only.
         "-Xcc -fno-exceptions"
         "-Xcc -fignore-exceptions"
         "$<$<AND:$<COMPILE_LANGUAGE:Swift>,$<NOT:$<CONFIG:Debug>>>:SHELL:-Xcc -O2>"
@@ -5305,7 +5304,7 @@ else ()
         "-Werror DeprecatedDeclaration"
         # As WebCore.xcconfig: Swift that holds C++ state must not let it reach another thread. Several of the
         # diagnostics that catch that are warnings in Swift 6 mode outside any diagnostic group, so warnings are
-        # errors too (SWIFT_TREAT_WARNINGS_AS_ERRORS).
+        # errors too.
         "-Werror SendableClosureCaptures"
         -warnings-as-errors
         # See the FIXME on UnusedImportAccess in WebKitSwiftFlags.cmake.
