@@ -103,14 +103,11 @@ struct IdentifierHashTable<Value: ~Copyable & Sendable>: ~Copyable, Sendable {
         slot(of: key) != nil
     }
 
+    // FIXME: Use a subscript with _read and _modify once a noncopyable value's _read links under ThinLTO on Windows
+    // (undefined "_TC" symbol).
     @inline(always)
-    subscript(valueAt slot: Int) -> Value? {
-        _read {
-            yield slots[slot].value
-        }
-        _modify {
-            yield &slots[slot].value
-        }
+    func withValue<Result: ~Copyable>(atSlot slot: Int, _ body: (borrowing Value?) -> Result) -> Result {
+        body(slots[slot].value)
     }
 
     /// Takes the value out of the full slot `slot`, leaving the entry in place with no value; for walking a table that

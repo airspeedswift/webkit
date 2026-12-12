@@ -78,7 +78,7 @@ final class AsyncReplyHandlers: Sendable {
                 guard state.isLive(key) else {
                     return
                 }
-                _ = state[key.slot][table].add(replyID, from: &handler)
+                _ = state.updateTable(key.slot, table) { $0.add(replyID, from: &handler) }
             }
     }
 
@@ -96,7 +96,7 @@ final class AsyncReplyHandlers: Sendable {
         stripes[key.stripe]
             .withLock { state in
                 if state.isLive(key) {
-                    handler = state[key.slot][table].take(replyID)
+                    handler = state.updateTable(key.slot, table) { $0.take(replyID) }
                 }
             }
         guard let box = handler.take()?.takeBox() else {
@@ -119,11 +119,11 @@ final class AsyncReplyHandlers: Sendable {
                 guard state.isLive(key) else {
                     return false
                 }
-                handler = state[key.slot][table].take(replyID)
+                handler = state.updateTable(key.slot, table) { $0.take(replyID) }
                 guard handler?.hasBox ?? false else {
                     return false
                 }
-                guard state[key.slot][.taken].add(replyID, from: &handler).isNewEntry else {
+                guard state.updateTable(key.slot, .taken, { $0.add(replyID, from: &handler).isNewEntry }) else {
                     // A second taken handler for one replyID cannot happen (reply IDs are unique per process), but if
                     // it did, the box goes back to `table`: dropping it here would release it inside the caller's
                     // lock.
@@ -146,7 +146,7 @@ final class AsyncReplyHandlers: Sendable {
         stripes[key.stripe]
             .withLock { state in
                 if state.isLive(key) {
-                    handler = state[key.slot][table].take(replyID)
+                    handler = state.updateTable(key.slot, table) { $0.take(replyID) }
                 }
             }
         guard let box = handler.take()?.takeBox() else {
@@ -159,7 +159,7 @@ final class AsyncReplyHandlers: Sendable {
         let key = OwnerKey(owner.identifier)
         return stripes[key.stripe]
             .withLock { state in
-                state.isLive(key) && state[key.slot][table].contains(replyID)
+                state.isLive(key) && state.withTable(key.slot, table) { $0.contains(replyID) }
             }
     }
 
@@ -168,10 +168,22 @@ final class AsyncReplyHandlers: Sendable {
         let key = OwnerKey(owner.identifier)
         return stripes[key.stripe]
             .withLock { state in
-                guard state.isLive(key), let slot = state[key.slot][.main].slot(of: replyID) else {
+                guard state.isLive(key) else {
                     return false
                 }
-                return state[key.slot][.main][valueAt: slot]?.canDispatchOutOfOrder ?? false // a Bool, never the box
+                return state.withTable(key.slot, .main) { handlers in
+                    guard let slot = handlers.slot(of: replyID) else {
+                        return false
+                    }
+                    return handlers.withValue(atSlot: slot) { value in
+                        switch value {
+                        case .some(let handler):
+                            handler.canDispatchOutOfOrder // a Bool, never the box
+                        case .none:
+                            false
+                        }
+                    }
+                }
             }
     }
 
@@ -187,8 +199,8 @@ final class AsyncReplyHandlers: Sendable {
                 guard state.isLive(key) else {
                     return
                 }
-                swap(&handlers, &state[key.slot][.main])
-                swap(&handlersWithDispatcher, &state[key.slot][.withDispatcher])
+                state.updateTable(key.slot, .main) { swap(&handlers, &$0) }
+                state.updateTable(key.slot, .withDispatcher) { swap(&handlersWithDispatcher, &$0) }
             }
         for slot in handlers.slotIndices where handlers.isFull(slot) {
             if let box = handlers.takeValue(atSlot: slot)?.takeBox() {
@@ -275,14 +287,22 @@ struct OwnerHandlers: ~Copyable {
 
     var isEmpty: Bool { tables[0].isEmpty && tables[1].isEmpty && tables[2].isEmpty }
 
+    // FIXME: Use a subscript with _read and _modify once a noncopyable value's _read links under ThinLTO on Windows
+    // (undefined "_TC" symbol).
     @inline(always)
-    subscript(table: AsyncReplyHandlerTable) -> IdentifierHashTable<ParkedHandler> {
-        _read {
-            yield tables[table.rawValue]
-        }
-        _modify {
-            yield &tables[table.rawValue]
-        }
+    func withTable<Result: ~Copyable>(
+        _ table: AsyncReplyHandlerTable,
+        _ body: (borrowing IdentifierHashTable<ParkedHandler>) -> Result
+    ) -> Result {
+        body(tables[table.rawValue])
+    }
+
+    @inline(always)
+    mutating func updateTable<Result: ~Copyable>(
+        _ table: AsyncReplyHandlerTable,
+        _ body: (inout IdentifierHashTable<ParkedHandler>) -> Result
+    ) -> Result {
+        body(&tables[table.rawValue])
     }
 }
 
@@ -305,14 +325,24 @@ struct AsyncReplyHandlersState: ~Copyable {
         key.slot < slots.count && slots[key.slot].generation == key.generation
     }
 
+    // FIXME: Use a subscript with _read and _modify once a noncopyable value's _read links under ThinLTO on Windows
+    // (undefined "_TC" symbol).
     @inline(always)
-    subscript(slot: Int) -> OwnerHandlers {
-        _read {
-            yield slots[slot].handlers
-        }
-        _modify {
-            yield &slots[slot].handlers
-        }
+    func withTable<Result: ~Copyable>(
+        _ slot: Int,
+        _ table: AsyncReplyHandlerTable,
+        _ body: (borrowing IdentifierHashTable<ParkedHandler>) -> Result
+    ) -> Result {
+        slots[slot].handlers.withTable(table, body)
+    }
+
+    @inline(always)
+    mutating func updateTable<Result: ~Copyable>(
+        _ slot: Int,
+        _ table: AsyncReplyHandlerTable,
+        _ body: (inout IdentifierHashTable<ParkedHandler>) -> Result
+    ) -> Result {
+        slots[slot].handlers.updateTable(table, body)
     }
 
     @inline(never)
@@ -334,7 +364,7 @@ struct AsyncReplyHandlersState: ~Copyable {
 
     @inline(never)
     mutating func putBack(_ key: OwnerKey, _ table: AsyncReplyHandlerTable, _ replyID: UInt64, from handler: inout ParkedHandler?) {
-        _ = self[key.slot][table].add(replyID, from: &handler)
+        _ = updateTable(key.slot, table) { $0.add(replyID, from: &handler) }
     }
 
     /// Moves the slot's handlers into `handlers`, which the caller drops after the lock, and puts the slot on the free
