@@ -225,7 +225,8 @@ extension AsyncReplyHandlers: CustomReflectable {
 }
 
 /// An owner's key: its slot's generation, the slot and the stripe, from the high bits to the low.
-private struct OwnerKey {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct OwnerKey {
     let stripe: Int
     let slot: Int
     let generation: UInt64
@@ -251,7 +252,8 @@ private struct OwnerKey {
 ///
 /// Not copyable, and its box is private: the box leaves a table only by taking the entry, and then only through
 /// `takeBox()`, so no member can copy a box out under a lock.
-private struct ParkedHandler: ~Copyable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ParkedHandler: ~Copyable, Sendable {
     private var box: IPC.AsyncReplyHandlerBox?
     let canDispatchOutOfOrder: Bool
 
@@ -267,7 +269,8 @@ private struct ParkedHandler: ~Copyable, Sendable {
     }
 }
 
-private struct OwnerHandlers: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct OwnerHandlers: ~Copyable {
     private var tables: [3 of IdentifierHashTable<ParkedHandler>] = InlineArray { _ in IdentifierHashTable() }
 
     var isEmpty: Bool { tables[0].isEmpty && tables[1].isEmpty && tables[2].isEmpty }
@@ -283,14 +286,16 @@ private struct OwnerHandlers: ~Copyable {
     }
 }
 
-private struct OwnerSlot: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct OwnerSlot: ~Copyable {
     /// The generation of the key the slot's owner holds, or of the next key the slot issues if it is free.
     var generation: UInt64
     var nextFree = -1
     var handlers = OwnerHandlers()
 }
 
-private struct AsyncReplyHandlersState: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct AsyncReplyHandlersState: ~Copyable {
     private var slots = UniqueArray<OwnerSlot>(capacity: 0)
     private var firstFree = -1
     private var padding: [27 of UInt64] = InlineArray(repeating: 0)

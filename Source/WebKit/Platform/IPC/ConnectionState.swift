@@ -206,8 +206,10 @@ extension WaitForMessageState: Sendable {
 }
 
 /// The connection's receive queues, and the receiver names and destinations of the messages each takes.
-private struct ReceiveQueues {
-    private struct DestinationKey: Hashable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ReceiveQueues {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct DestinationKey: Hashable {
         let receiverName: UInt8
         let destinationID: UInt64
 
