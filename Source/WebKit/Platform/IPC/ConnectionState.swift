@@ -1393,7 +1393,7 @@ extension IPC.Connection {
         let isDispatchingMessageWhileWaitingForSyncReply =
             dispatchWhenWaitingForSyncReply == .Yes
             || (dispatchWhenWaitingForSyncReply == .YesDuringUnboundedIPC
-                && IPC.UnboundedSynchronousIPCScope.hasOngoingUnboundedSyncIPC())
+                && IPC.hasOngoingUnboundedSyncIPC())
 
         if isDispatchingMessageWhileWaitingForSyncReply {
             // The C++'s unsigned `++` wraps, not on purpose: a wrap needs 2^32 nested dispatches, and would make the count read as zero.
