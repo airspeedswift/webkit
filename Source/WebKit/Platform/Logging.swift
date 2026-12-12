@@ -83,6 +83,13 @@ struct PortableLogPrivacy {
     static var auto: Self { Self() }
 }
 
+/// The subset of `os.OSLogFloatFormatting` available to portable code.
+///
+/// Ignored: these backends print the value in full.
+struct PortableLogFloatFormatting {
+    static func fixed(precision: Int) -> Self { Self() }
+}
+
 struct PortableLogMessage: ExpressibleByStringInterpolation {
     struct StringInterpolation: StringInterpolationProtocol {
         fileprivate var output = ""
@@ -108,6 +115,14 @@ struct PortableLogMessage: ExpressibleByStringInterpolation {
             output += String(describing: value())
         }
         #endif
+
+        mutating func appendInterpolation<T: CustomStringConvertible>(
+            _ value: @autoclosure () -> T,
+            format: PortableLogFloatFormatting,
+            privacy: PortableLogPrivacy = .auto
+        ) {
+            output += value().description
+        }
     }
 
     fileprivate let output: String
