@@ -1,4 +1,4 @@
-# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,290 offlineasm handler and glue labels and 108 out-of-line blocks (=region) compiled out by
+# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,296 offlineasm handler and glue labels and 108 out-of-line blocks (=region) compiled out by
 # offlineasm/swift_llint.rb,
 # one label per line. Every label has a Swift replacement in Source/JavaScriptCore/llint/swift/.
 llint_op_mov
@@ -1180,6 +1180,15 @@ ipint_op_throw =drop
 ipint_op_rethrow =drop
 ipint_op_throw_ref =drop
 ipint_op_memory_grow =drop
+# The IPInt's catch entries (ipint/IPIntCatch.swift). llint_entry no longer stores these labels in the opcode map, so
+# LLIntData.cpp installs swift_<label> there, where the catch thunks read it. (Like every compiled-out ipint_ label,
+# each label itself stays as a branch to _swift_<label>.)
+ipint_catch_entry
+ipint_catch_all_entry
+ipint_table_catch_entry
+ipint_table_catch_ref_entry
+ipint_table_catch_all_entry
+ipint_table_catch_allref_entry
 llint_op_save_generator_locals
 llint_op_save_generator_locals_wide16
 llint_op_save_generator_locals_wide32

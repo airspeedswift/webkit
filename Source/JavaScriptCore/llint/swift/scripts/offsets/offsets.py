@@ -91,6 +91,7 @@ ROWS = [
     ("OFFLINE_ASM_OFFSETOF(VM, callFrameForCatch)", 0x1a038, "VM::callFrameForCatch", "LLINT_VM_CALL_FRAME_FOR_CATCH"),
     ("OFFLINE_ASM_OFFSETOF(VM, targetMachinePCForThrow)", 0x1a040, "VM::targetMachinePCForThrow", "LLINT_VM_TARGET_MACHINE_PC_FOR_THROW"),
     ("OFFLINE_ASM_OFFSETOF(VM, targetInterpreterPCForThrow)", 0x1a050, "VM::targetInterpreterPCForThrow", "LLINT_VM_TARGET_INTERPRETER_PC_FOR_THROW"),
+    ("OFFLINE_ASM_OFFSETOF(VM, targetInterpreterMetadataPCForThrow)", 0x1a060, "IPInt catch entries: the handler's MC offset", "LLINT_VM_TARGET_INTERPRETER_METADATA_PC_FOR_THROW"),
     # JSCell, JSObject, Butterfly, Structure, and functions
     ("JSCell::structureIDOffset()", 0, "Handlers: JSCell::m_structureID", "LLINT_JSCELL_STRUCTURE_ID_OFFSET"),
     ("JSCell::indexingTypeAndMiscOffset()", 4, "Handlers: JSCell::m_indexingTypeAndMisc", "LLINT_JSCELL_INDEXING_TYPE_AND_MISC_OFFSET"),
@@ -578,6 +579,11 @@ ROWS = [
     ("sizeof(ThreadSafeLazyUniquePtr<const Wasm::IPIntSharedBytecode>)", 8, "tail calls: the lazy pointer is the pointer", "IPINT_LAZY_SHARED_BYTECODE_PTR_SIZE"),
     ("Wasm::IPIntSharedBytecode::offsetOfData()", 4, "tail calls: + offsetOfData()", "IPINT_SHARED_BYTECODE_DATA_OFFSET"),
     ("-static_cast<int>(Wasm::numberOfIPIntCalleeSaveRegisters * 8) - 8", -24, "UnboxedWasmCalleeStackSlot = cfr - 24, the IPIntCallee the exception path reloads", "IPINT_UNBOXED_CALLEE_STACK_SLOT"),
+    # the catch entries (IPIntCatch.swift, R4a)
+    ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_metadata) + Vector<uint8_t>::dataMemoryOffset()", 0x48, "catch entries: MC base (the metadata vector's buffer)", "IPINT_CALLEE_METADATA_BUFFER_OFFSET"),
+    ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_numRethrowSlotsToAlloc)", 0x9c, "catch entries: the rethrow slots below the locals", "IPINT_CALLEE_NUM_RETHROW_SLOTS_OFFSET"),
+    ("static_cast<int>(((Wasm::numberOfIPIntCalleeSaveRegisters + Wasm::numberOfIPIntInternalRegisters) * 8 + 15) & ~15)", 32, "catch entries: IPIntCalleeSaveSpaceStackAligned", "IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED"),
+    ("WTF::startOffsetOfWTFConfig + static_cast<ptrdiff_t>(WTF::offsetOfWTFConfigLowestAccessibleAddress)", 0x1a0, "catch entries: unboxWasmCallee's g_config + it", "IPINT_WTF_CONFIG_LOWEST_ACCESSIBLE_ADDRESS_OFFSET"),
     # the 0xFB GC opcodes (IPIntGC.swift, ip25)
     ("JSWebAssemblyArray::offsetOfSize()", 8, "array.len: m_size on JSWebAssemblyArray", "IPINT_WASM_ARRAY_SIZE_OFFSET"),
     ("static_cast<uint64_t>(JSValue::ValueNull)", 2, "GC null checks", "LLINT_JSVALUE_NULL", "uint64_t"),

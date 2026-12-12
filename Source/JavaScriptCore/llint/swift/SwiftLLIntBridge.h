@@ -155,6 +155,11 @@ static inline __attribute__((always_inline)) uintptr_t swift_llint_structure_bas
 {
     return *(const uintptr_t *)(g_config + LLINT_JSCCONFIG_STRUCTURE_ID_BASE_OFFSET);
 }
+// WTF::Config::lowestAccessibleAddress, which unboxWasmCallee adds to a boxed native callee (the IPInt catch entries).
+static inline __attribute__((always_inline)) uintptr_t swift_ipint_lowest_accessible_address(void)
+{
+    return *(const uintptr_t *)(g_config + IPINT_WTF_CONFIG_LOWEST_ACCESSIBLE_ADDRESS_OFFSET);
+}
 
 // batch 6.
 SWIFT_LLINT_SLOW(slow_path_div)
@@ -357,6 +362,11 @@ SwiftIPIntPair ipint_extern_ref_cast(SwiftIPIntPtr instance, int32_t heapType, _
 SwiftIPIntPair ipint_extern_throw_exception(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, SwiftIPIntPtr arguments, uint32_t exceptionIndex);
 SwiftIPIntPair ipint_extern_rethrow_exception(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, uint32_t tryDepth);
 SwiftIPIntPair ipint_extern_throw_ref(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, uint64_t exnref);
+// the catch entries (ipint/IPIntCatch.swift): the exception's payload (and / or the exnref) onto the value stack at
+// stack (none when stack is 0), its value into the frame's rethrow slot, then the exception cleared.
+SwiftIPIntPair ipint_extern_retrieve_and_clear_exception(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, SwiftIPIntPtr stack);
+SwiftIPIntPair ipint_extern_retrieve_clear_and_push_exception(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, SwiftIPIntPtr stack);
+SwiftIPIntPair ipint_extern_retrieve_clear_and_push_exception_and_arguments(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, SwiftIPIntPtr stack);
 SwiftIPIntPair ipint_extern_memory_atomic_notify(SwiftIPIntPtr instance, SwiftIPIntPtr sp);
 SwiftIPIntPair ipint_extern_memory_atomic_wait32(SwiftIPIntPtr instance, SwiftIPIntPtr sp);
 SwiftIPIntPair ipint_extern_memory_atomic_wait64(SwiftIPIntPtr instance, SwiftIPIntPtr sp);

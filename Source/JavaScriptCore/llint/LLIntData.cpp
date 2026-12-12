@@ -77,6 +77,11 @@ void swift_llint_op_wide32();
 SWIFT_LLINT_HANDLED_OPCODES(SWIFT_LLINT_DECLARE)
 SWIFT_LLINT_WIDE_OPCODES(SWIFT_LLINT_DECLARE_WIDE)
 #undef SWIFT_LLINT_DECLARE
+#if ENABLE(WEBASSEMBLY)
+#define SWIFT_IPINT_DECLARE_GLUE(name) void swift_##name();
+SWIFT_IPINT_GLUE_ENTRIES(SWIFT_IPINT_DECLARE_GLUE)
+#undef SWIFT_IPINT_DECLARE_GLUE
+#endif
 }
 
 // Whether name is one of the comma-separated entries of list (exact match, so
@@ -147,6 +152,15 @@ static void installSwiftLLIntHandlers(JSC::Opcode* opcodeMap, JSC::Opcode* opcod
     SWIFT_LLINT_WIDE_OPCODES(SWIFT_LLINT_INSTALL_WIDE)
     swiftLLIntInstallReturnLocations(opcodeMap, opcodeMapWide16, opcodeMapWide32);
 #undef SWIFT_LLINT_INSTALL_WIDE
+#if ENABLE(WEBASSEMBLY)
+    // The IPInt glue entry points in Swift (the catch entries, llint/swift/ipint/IPIntCatch.swift): the opcode map
+    // entry is the Swift function swift_<name> itself (it takes no asm registers; the catch thunks read the map).
+#define SWIFT_IPINT_INSTALL_GLUE(name) \
+    if (!only || swiftLLIntListed(only, #name)) \
+        opcodeMap[JSC::name] = reinterpret_cast<JSC::Opcode>(swift_##name);
+    SWIFT_IPINT_GLUE_ENTRIES(SWIFT_IPINT_INSTALL_GLUE)
+#undef SWIFT_IPINT_INSTALL_GLUE
+#endif
 }
 #endif
 
