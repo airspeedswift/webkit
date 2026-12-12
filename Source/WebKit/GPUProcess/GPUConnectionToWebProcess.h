@@ -485,7 +485,9 @@ private:
 #endif
 
     // IPC::Connection::Client
-    SWIFT_MAIN_ACTOR void didClose(IPC::Connection&) final;
+    void didClose(IPC::Connection& connection) final { didCloseConnection(connection); }
+    // FIXME: Move didClose to Swift when a Swift @implementation of a virtual from a non-primary C++ base gets the right this on Windows (interop limitation 138).
+    SWIFT_MAIN_ACTOR void didCloseConnection(IPC::Connection&);
     void didReceiveInvalidMessage(IPC::Connection&, IPC::MessageName, const Vector<uint32_t>& indicesOfObjectsFailingDecoding) final;
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) final;
     void didReceiveSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&) final;

@@ -287,9 +287,11 @@ private:
 #else
     void runScheduledWork() final { }
 #endif
+    void didStopReceiving() final { stopReceiving(); }
+    // FIXME: Move didStopReceiving to Swift when a Swift @implementation of a virtual from a non-primary C++ base gets the right this on Windows (interop limitation 138).
     // Implemented in Swift: ends every receiver, which releases the references that they and the recorders' resources hold
     // to this, and empties the display lists and the caches.
-    void didStopReceiving() final;
+    void stopReceiving();
     void didStopWorkQueue() final { }
 
     // Messages to be received.

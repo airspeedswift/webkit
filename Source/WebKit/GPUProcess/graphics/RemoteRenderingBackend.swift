@@ -263,7 +263,7 @@ extension WebKit.RemoteRenderingBackend {
     // display lists and the caches, which the work queue fills, once the owner has stopped the stream connection.
     @cxx
     @implementation
-    func didStopReceiving() {
+    func stopReceiving() {
         let state = self.state
         for receiver in state.removeAllImageBuffers().values {
             receiver.stopReceivingMessages()

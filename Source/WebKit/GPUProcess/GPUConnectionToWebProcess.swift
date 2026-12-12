@@ -1179,7 +1179,7 @@ extension WebKit.GPUConnectionToWebProcess {
     @cxx
     @implementation
     @MainActor
-    func didClose(_ connection: IPC.Connection) {
+    func didCloseConnection(_ connection: IPC.Connection) {
         MainActor.assertIsolated()
         if m_isNowPlayingManagerClient {
             nowPlayingClientDidClose()
