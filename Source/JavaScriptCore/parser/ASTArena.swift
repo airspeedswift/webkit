@@ -845,63 +845,69 @@ struct ASTArena: ~Copyable {
         }
     }
 
-    mutating func modifyHeader(of id: ExprID, _ body: (inout ExprHeader) -> Void) {
+    /// Runs `body` on an expression's header in its slot, and returns what it returns, so a caller that changes the
+    /// header and reads it back dispatches on the kind once.
+    @discardableResult
+    mutating func modifyHeader<Result>(of id: ExprID, _ body: (inout ExprHeader) -> Result) -> Result {
         let index = slotIndex(of: id)
         switch kind(of: id) {
-        case .null, .this, .super, .newTarget: emptyPayloads.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .boolean: booleans.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .number: numbers.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .string, .privateIdentifier, .emptyVar, .emptyLet: identifiers.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .bigInt: bigInts.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .templateString: templateStrings.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .templateLiteral: templateLiterals.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .taggedTemplate: taggedTemplates.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .regExp: regExps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .import: imports.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .importMeta, .objectLiteral: optionalExpressions.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .resolve: resolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .array: arrays.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .propertyList: propertyLists.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .bracketAccessor: bracketAccessors.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .dotAccessor: dotAccessors.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .spread, .objectSpread: spreads.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .argumentList: argumentLists.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .new: news.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .evalFunctionCall: evalFunctionCalls.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .functionCallValue: functionCallValues.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .staticBlockFunctionCall: staticBlockFunctionCalls.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .functionCallResolve: functionCallResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .functionCallBracket: functionCallBrackets.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .null, .this, .super, .newTarget: return emptyPayloads.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .boolean: return booleans.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .number: return numbers.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .string, .privateIdentifier, .emptyVar, .emptyLet: return identifiers.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .bigInt: return bigInts.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .templateString: return templateStrings.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .templateLiteral: return templateLiterals.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .taggedTemplate: return taggedTemplates.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .regExp: return regExps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .import: return imports.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .importMeta, .objectLiteral: return optionalExpressions.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .resolve: return resolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .array: return arrays.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .propertyList: return propertyLists.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .bracketAccessor: return bracketAccessors.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .dotAccessor: return dotAccessors.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .spread, .objectSpread: return spreads.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .argumentList: return argumentLists.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .new: return news.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .evalFunctionCall: return evalFunctionCalls.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .functionCallValue: return functionCallValues.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .staticBlockFunctionCall: return staticBlockFunctionCalls.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .functionCallResolve: return functionCallResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .functionCallBracket: return functionCallBrackets.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
         case .functionCallDot, .hasOwnPropertyFunctionCallDot, .reflectConstructFunctionCallDot:
-            functionCallDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .callFunctionCallDot, .applyFunctionCallDot: callApplyDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .bytecodeIntrinsic: bytecodeIntrinsics.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .deleteResolve: deleteResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .deleteBracket: deleteBrackets.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .deleteDot: deleteDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .deleteValue, .void, .typeOfValue: operands.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .typeOfResolve: typeOfResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .prefix, .postfix: prefixes.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .unaryOp: unaryOps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .binaryOp: binaryOps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .instanceOf, .in: throwableBinaryOps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .logicalOp: logicalOps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .coalesce: coalesces.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .optionalChain: optionalChains.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .conditional: conditionals.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .readModifyResolve, .shortCircuitReadModifyResolve: readModifyResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .assignResolve: assignResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .readModifyBracket, .shortCircuitReadModifyBracket: readModifyBrackets.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .assignBracket: assignBrackets.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .assignDot: assignDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .readModifyDot, .shortCircuitReadModifyDot: readModifyDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .assignError: assignErrors.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .comma: commas.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .funcExpr, .arrowFuncExpr, .methodDefinition: functionExpressions.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .yield: yields.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .await: awaits.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .classExpr: classExpressionHandles.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
-        case .destructuringAssignment: destructuringAssignments.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+            return functionCallDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .callFunctionCallDot, .applyFunctionCallDot: return callApplyDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .bytecodeIntrinsic: return bytecodeIntrinsics.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .deleteResolve: return deleteResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .deleteBracket: return deleteBrackets.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .deleteDot: return deleteDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .deleteValue, .void, .typeOfValue: return operands.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .typeOfResolve: return typeOfResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .prefix, .postfix: return prefixes.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .unaryOp: return unaryOps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .binaryOp: return binaryOps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .instanceOf, .in: return throwableBinaryOps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .logicalOp: return logicalOps.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .coalesce: return coalesces.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .optionalChain: return optionalChains.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .conditional: return conditionals.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .readModifyResolve, .shortCircuitReadModifyResolve:
+            return readModifyResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .assignResolve: return assignResolves.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .readModifyBracket, .shortCircuitReadModifyBracket:
+            return readModifyBrackets.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .assignBracket: return assignBrackets.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .assignDot: return assignDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .readModifyDot, .shortCircuitReadModifyDot: return readModifyDots.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .assignError: return assignErrors.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .comma: return commas.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .funcExpr, .arrowFuncExpr, .methodDefinition:
+            return functionExpressions.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .yield: return yields.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .await: return awaits.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .classExpr: return classExpressionHandles.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
+        case .destructuringAssignment: return destructuringAssignments.modify(ASTNodeIndex(index: index)) { body(&$0.header) }
         }
     }
 

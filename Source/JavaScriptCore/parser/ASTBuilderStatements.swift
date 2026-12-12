@@ -1280,8 +1280,10 @@ extension ASTBuilder {
         if case .expression(let expression) = node {
             let hooked = expression.settingNeedsDebugHook()
             node = .expression(hooked)
-            arena.modifyHeader(of: hooked) { $0.flags.insert(.debugHook) }
-            return ASTArena.header(of: hooked, in: Ref(arena)).position
+            return arena.modifyHeader(of: hooked) {
+                $0.flags.insert(.debugHook)
+                return $0.position
+            }
         }
         return breakpointLocation(node.statement)
     }
