@@ -32,7 +32,7 @@ internal import wtf
 extension WebKit.WebGPU.RemoteXRSubImageProxy {
     @cxx
     @implementation
-    public override func colorTexture() -> WebGPU.RefPtrTexture {
+    override func colorTexture() -> WebGPU.RefPtrTexture {
         if m_currentTexture.get() == nil {
             let identifier = WebKit.WebGPUTextureIdentifier.generate()
             guard Messages.RemoteXRSubImage.sendGetColorTexture(streamClientConnection(), m_backing, identifier) == .NoError else {
@@ -47,7 +47,7 @@ extension WebKit.WebGPU.RemoteXRSubImageProxy {
 
     @cxx
     @implementation
-    public override func depthStencilTexture() -> WebGPU.RefPtrTexture {
+    override func depthStencilTexture() -> WebGPU.RefPtrTexture {
         if m_currentDepthTexture.get() == nil {
             let identifier = WebKit.WebGPUTextureIdentifier.generate()
             guard Messages.RemoteXRSubImage.sendGetDepthTexture(streamClientConnection(), m_backing, identifier) == .NoError else {
@@ -62,7 +62,7 @@ extension WebKit.WebGPU.RemoteXRSubImageProxy {
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

@@ -36,13 +36,13 @@ internal import WebKitGPUProxySwift
 extension WebKit.WebGPU.RemoteDeviceProxy {
     @cxx
     @implementation
-    public override func queue() -> WebGPU.RefQueue {
+    override func queue() -> WebGPU.RefQueue {
         WebGPU.RefQueue(m_queue.get())
     }
 
     @cxx
     @implementation
-    public override func destroy() {
+    override func destroy() {
         // Destroying the device loses it.
         m_isLost = true
         _ = Messages.RemoteDevice.sendDestroy(streamClientConnection(), m_backing)
@@ -50,7 +50,7 @@ extension WebKit.WebGPU.RemoteDeviceProxy {
 
     @cxx
     @implementation
-    public override func createXRBinding() -> WebGPU.RefPtrXRBinding {
+    override func createXRBinding() -> WebGPU.RefPtrXRBinding {
         let identifier = WebKit.WebGPUXRBindingIdentifier.generate()
         guard Messages.RemoteDevice.sendCreateXRBinding(streamClientConnection(), m_backing, identifier) == .NoError else {
             return WebGPU.RefPtrXRBinding()
@@ -64,7 +64,7 @@ extension WebKit.WebGPU.RemoteDeviceProxy {
     #if WTF_PLATFORM_COCOA
     @cxx
     @implementation
-    public override func importExternalTexture(_ descriptor: WebGPU.ExternalTextureDescriptor) -> WebGPU.RefPtrExternalTexture {
+    override func importExternalTexture(_ descriptor: WebGPU.ExternalTextureDescriptor) -> WebGPU.RefPtrExternalTexture {
         // The Web Process cannot send a pixel buffer to the GPU process. RemoteGPUProxy sends the
         // WebCore source instead, through the overload that takes it.
         fatalError()
@@ -74,7 +74,7 @@ extension WebKit.WebGPU.RemoteDeviceProxy {
     #if WTF_PLATFORM_COCOA && ENABLE_VIDEO
     @cxx
     @implementation
-    public func updateExternalTexture(
+    func updateExternalTexture(
         _ externalTexture: borrowing WebGPU.ExternalTexture,
         _ mediaPlayerIdentifier: WebCore.MediaPlayerIdentifier
     ) {
@@ -91,25 +91,25 @@ extension WebKit.WebGPU.RemoteDeviceProxy {
 
     @cxx
     @implementation
-    public override func pushErrorScope(_ errorFilter: WebGPU.ErrorFilter) {
+    override func pushErrorScope(_ errorFilter: WebGPU.ErrorFilter) {
         _ = Messages.RemoteDevice.sendPushErrorScope(streamClientConnection(), m_backing, errorFilter)
     }
 
     @cxx
     @implementation
-    public override func pauseAllErrorReporting(_ pause: Bool) {
+    override func pauseAllErrorReporting(_ pause: Bool) {
         _ = Messages.RemoteDevice.sendPauseAllErrorReporting(streamClientConnection(), m_backing, pause)
     }
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = Messages.RemoteDevice.sendSetLabel(streamClientConnection(), m_backing, label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

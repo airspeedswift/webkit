@@ -31,20 +31,20 @@ internal import wtf
 extension WebKit.WebGPU.RemoteExternalTextureProxy {
     @cxx
     @implementation
-    public override func destroy() {
+    override func destroy() {
         _ = Messages.RemoteExternalTexture.sendDestroy(streamClientConnection(), m_backing)
     }
 
     @cxx
     @implementation
-    public override func undestroy() {
+    override func undestroy() {
         _ = Messages.RemoteExternalTexture.sendUndestroy(streamClientConnection(), m_backing)
     }
 
     #if WTF_PLATFORM_COCOA
     @cxx
     @implementation
-    public override func updateExternalTexture(_ pixelBuffer: CVPixelBuffer?) {
+    override func updateExternalTexture(_ pixelBuffer: CVPixelBuffer?) {
         // The Web Process cannot send a pixel buffer to the GPU process. RemoteGPUProxy updates the
         // texture from its media player instead.
         fatalError()
@@ -53,13 +53,13 @@ extension WebKit.WebGPU.RemoteExternalTextureProxy {
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = Messages.RemoteExternalTexture.sendSetLabel(streamClientConnection(), m_backing, label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

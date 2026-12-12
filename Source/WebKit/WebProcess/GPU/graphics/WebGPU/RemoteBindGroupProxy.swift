@@ -31,7 +31,7 @@ internal import wtf
 extension WebKit.WebGPU.RemoteBindGroupProxy {
     @cxx
     @implementation
-    public override func updateExternalTextures(_ externalTexture: WebGPU.ExternalTexture) -> Bool {
+    override func updateExternalTextures(_ externalTexture: WebGPU.ExternalTexture) -> Bool {
         // A failed send answers false.
         let identifier = WebKit.WebGPU.identifier(externalTexture)
         return Messages.RemoteBindGroup.sendUpdateExternalTextures(streamClientConnection(), m_backing, identifier).success
@@ -39,13 +39,13 @@ extension WebKit.WebGPU.RemoteBindGroupProxy {
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = Messages.RemoteBindGroup.sendSetLabel(streamClientConnection(), m_backing, label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

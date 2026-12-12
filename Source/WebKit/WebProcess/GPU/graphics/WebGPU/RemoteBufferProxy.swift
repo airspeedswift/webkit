@@ -31,7 +31,7 @@ internal import wtf
 extension WebKit.WebGPU.RemoteBufferProxy {
     @cxx
     @implementation
-    public override func destroy() {
+    override func destroy() {
         _ = Messages.RemoteBuffer.sendDestroy(streamClientConnection(), m_backing)
 
         // https://gpuweb.github.io/gpuweb/#dom-gpubuffer-destroy unmaps the buffer, without writing
@@ -46,13 +46,13 @@ extension WebKit.WebGPU.RemoteBufferProxy {
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = Messages.RemoteBuffer.sendSetLabel(streamClientConnection(), m_backing, label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

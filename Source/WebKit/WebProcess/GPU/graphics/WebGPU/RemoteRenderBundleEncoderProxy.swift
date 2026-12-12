@@ -32,13 +32,13 @@ internal import wtf
 extension WebKit.WebGPU.RemoteRenderBundleEncoderProxy {
     @cxx
     @implementation
-    public override func setPipeline(_ renderPipeline: borrowing WebGPU.RenderPipeline) {
+    override func setPipeline(_ renderPipeline: borrowing WebGPU.RenderPipeline) {
         sendSetPipeline(renderPipeline)
     }
 
     @cxx
     @implementation
-    public override func setIndexBuffer(
+    override func setIndexBuffer(
         _ buffer: borrowing WebGPU.Buffer,
         _ indexFormat: WebGPU.IndexFormat,
         _ offset: UInt64,
@@ -49,7 +49,7 @@ extension WebKit.WebGPU.RemoteRenderBundleEncoderProxy {
 
     @cxx
     @implementation
-    public override func setVertexBuffer(_ slot: UInt32, _ buffer: WebGPU.Buffer?, _ offset: UInt64, _ size: WebKit.OptionalUInt64) {
+    override func setVertexBuffer(_ slot: UInt32, _ buffer: WebGPU.Buffer?, _ offset: UInt64, _ size: WebKit.OptionalUInt64) {
         guard let buffer else {
             _ = Messages.RemoteRenderBundleEncoder.sendUnsetVertexBuffer(streamClientConnection(), m_backing, slot, offset, size)
             return
@@ -59,7 +59,7 @@ extension WebKit.WebGPU.RemoteRenderBundleEncoderProxy {
 
     @cxx
     @implementation
-    public override func draw(_ vertexCount: UInt32, _ instanceCount: UInt32, _ firstVertex: UInt32, _ firstInstance: UInt32) {
+    override func draw(_ vertexCount: UInt32, _ instanceCount: UInt32, _ firstVertex: UInt32, _ firstInstance: UInt32) {
         _ = Messages.RemoteRenderBundleEncoder.sendDraw(
             streamClientConnection(),
             m_backing,
@@ -72,7 +72,7 @@ extension WebKit.WebGPU.RemoteRenderBundleEncoderProxy {
 
     @cxx
     @implementation
-    public override func drawIndexed(
+    override func drawIndexed(
         _ indexCount: UInt32,
         _ instanceCount: UInt32,
         _ firstIndex: UInt32,
@@ -92,43 +92,43 @@ extension WebKit.WebGPU.RemoteRenderBundleEncoderProxy {
 
     @cxx
     @implementation
-    public override func drawIndirect(_ indirectBuffer: borrowing WebGPU.Buffer, _ indirectOffset: UInt64) {
+    override func drawIndirect(_ indirectBuffer: borrowing WebGPU.Buffer, _ indirectOffset: UInt64) {
         sendDrawIndirect(indirectBuffer, indirectOffset)
     }
 
     @cxx
     @implementation
-    public override func drawIndexedIndirect(_ indirectBuffer: borrowing WebGPU.Buffer, _ indirectOffset: UInt64) {
+    override func drawIndexedIndirect(_ indirectBuffer: borrowing WebGPU.Buffer, _ indirectOffset: UInt64) {
         sendDrawIndexedIndirect(indirectBuffer, indirectOffset)
     }
 
     @cxx
     @implementation
-    public override func setBindGroup(_ index: UInt32, _ bindGroup: WebGPU.BindGroup?, _ dynamicOffsets: WebGPU.OptionalVectorUInt32) {
+    override func setBindGroup(_ index: UInt32, _ bindGroup: WebGPU.BindGroup?, _ dynamicOffsets: WebGPU.OptionalVectorUInt32) {
         sendSetBindGroup(index, bindGroup, dynamicOffsets)
     }
 
     @cxx
     @implementation
-    public override func pushDebugGroup(_ groupLabel: WTF.String) {
+    override func pushDebugGroup(_ groupLabel: WTF.String) {
         _ = Messages.RemoteRenderBundleEncoder.sendPushDebugGroup(streamClientConnection(), m_backing, groupLabel)
     }
 
     @cxx
     @implementation
-    public override func popDebugGroup() {
+    override func popDebugGroup() {
         _ = Messages.RemoteRenderBundleEncoder.sendPopDebugGroup(streamClientConnection(), m_backing)
     }
 
     @cxx
     @implementation
-    public override func insertDebugMarker(_ markerLabel: WTF.String) {
+    override func insertDebugMarker(_ markerLabel: WTF.String) {
         _ = Messages.RemoteRenderBundleEncoder.sendInsertDebugMarker(streamClientConnection(), m_backing, markerLabel)
     }
 
     @cxx
     @implementation
-    public override func finish(_ descriptor: WebGPU.RenderBundleDescriptor) -> WebGPU.RefPtrRenderBundle {
+    override func finish(_ descriptor: WebGPU.RenderBundleDescriptor) -> WebGPU.RefPtrRenderBundle {
         let identifier = WebKit.WebGPURenderBundleIdentifier.generate()
         guard Messages.RemoteRenderBundleEncoder.sendFinish(streamClientConnection(), m_backing, descriptor, identifier) == .NoError else {
             return WebGPU.RefPtrRenderBundle()
@@ -140,13 +140,13 @@ extension WebKit.WebGPU.RemoteRenderBundleEncoderProxy {
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = Messages.RemoteRenderBundleEncoder.sendSetLabel(streamClientConnection(), m_backing, label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

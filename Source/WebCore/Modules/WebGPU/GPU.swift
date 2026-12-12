@@ -22,6 +22,8 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+// Public: `backing()` is called from WebKit, so it must stay public, and so must the C++ types its
+// extension uses.
 public import WebCore_Private.Core.GPU
 public import WebCore_Private.Core.GPUTextureFormat
 public import WebCore_Private.Core.WebGPU

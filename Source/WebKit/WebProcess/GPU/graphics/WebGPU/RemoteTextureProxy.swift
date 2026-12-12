@@ -49,7 +49,7 @@ private func equalDescriptors(_ a: WebGPU.OptionalTextureViewDescriptor, _ b: We
 extension WebKit.WebGPU.RemoteTextureProxy {
     @cxx
     @implementation
-    public override func createView(_ descriptor: WebGPU.OptionalTextureViewDescriptor) -> WebGPU.RefPtrTextureView {
+    override func createView(_ descriptor: WebGPU.OptionalTextureViewDescriptor) -> WebGPU.RefPtrTextureView {
         if m_isCanvasBacking && m_lastCreatedView.get() != nil && equalDescriptors(descriptor, m_lastCreatedViewDescriptor) {
             return m_lastCreatedView
         }
@@ -74,25 +74,25 @@ extension WebKit.WebGPU.RemoteTextureProxy {
 
     @cxx
     @implementation
-    public override func destroy() {
+    override func destroy() {
         _ = Messages.RemoteTexture.sendDestroy(streamClientConnection(), m_backing)
     }
 
     @cxx
     @implementation
-    public override func undestroy() {
+    override func undestroy() {
         _ = Messages.RemoteTexture.sendUndestroy(streamClientConnection(), m_backing)
     }
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = Messages.RemoteTexture.sendSetLabel(streamClientConnection(), m_backing, label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

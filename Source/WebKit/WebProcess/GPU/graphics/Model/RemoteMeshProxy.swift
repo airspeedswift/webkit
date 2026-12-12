@@ -202,7 +202,7 @@ private func makeCenterAndExtents(_ minCorner: simd_float4, _ maxCorner: simd_fl
 extension WebKit.RemoteMeshProxy {
     @cxx
     @implementation
-    public override func updateModel(_ nodeID: WebCore.NodeIdentifier, _ descriptorArray: WebKit.VectorUpdateMeshDescriptor) {
+    override func updateModel(_ nodeID: WebCore.NodeIdentifier, _ descriptorArray: WebKit.VectorUpdateMeshDescriptor) {
         #if ENABLE_GPU_PROCESS_MODEL
         var needBoundingBoxUpdate = false
 
@@ -223,7 +223,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func setLabelInternal(_ label: WTF.String) {
+    override func setLabelInternal(_ label: WTF.String) {
         #if ENABLE_GPU_PROCESS_MODEL
         _ = Messages.RemoteMesh.sendSetLabel(streamClientConnection(), m_backing, label)
         #endif
@@ -232,7 +232,7 @@ extension WebKit.RemoteMeshProxy {
     #if WTF_PLATFORM_COCOA
     @cxx
     @implementation
-    public override func centerAndExtents(_ nodeID: WebCore.NodeIdentifier) -> WebKit.OptionalMeshCenterAndExtents {
+    override func centerAndExtents(_ nodeID: WebCore.NodeIdentifier) -> WebKit.OptionalMeshCenterAndExtents {
         let bounds = modelBounds(nodeID)
         if bounds.boundsAreEmpty() {
             return .init()
@@ -243,7 +243,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func removeModel(_ nodeID: WebCore.NodeIdentifier) {
+    override func removeModel(_ nodeID: WebCore.NodeIdentifier) {
         #if ENABLE_GPU_PROCESS_MODEL
         _ = Messages.RemoteMesh.sendRemoveModel(streamClientConnection(), m_backing, nodeID)
         #endif
@@ -260,7 +260,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func setEntityTransform(_ transform: WebModel.Float4x4) {
+    override func setEntityTransform(_ transform: WebModel.Float4x4) {
         applyEntityTransform(transform)
     }
 
@@ -276,7 +276,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public func setEntityTransformInternal(_ transform: WebModel.Float4x4) {
+    func setEntityTransformInternal(_ transform: WebModel.Float4x4) {
         #if ENABLE_GPU_PROCESS_MODEL
         #if ENABLE_SPATIAL_PORTAL
         m_sentEntityTransform = .init(transform)
@@ -287,7 +287,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func play(_ playing: Bool) {
+    override func play(_ playing: Bool) {
         #if ENABLE_GPU_PROCESS_MODEL
         _ = Messages.RemoteMesh.sendPlay(streamClientConnection(), m_backing, playing)
         #endif
@@ -296,7 +296,7 @@ extension WebKit.RemoteMeshProxy {
     #if ENABLE_SPATIAL_PORTAL
     @cxx
     @implementation
-    public override func setDefaultEnvironmentMap() {
+    override func setDefaultEnvironmentMap() {
         #if ENABLE_GPU_PROCESS_MODEL
         _ = Messages.RemoteMesh.sendSetDefaultEnvironmentMap(streamClientConnection(), m_backing)
         #endif
@@ -304,7 +304,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func removeEnvironmentMap() {
+    override func removeEnvironmentMap() {
         #if ENABLE_GPU_PROCESS_MODEL
         _ = Messages.RemoteMesh.sendRemoveEnvironmentMap(streamClientConnection(), m_backing)
         #endif
@@ -313,7 +313,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func updateContentsHeadroom(_ headroom: Float) {
+    override func updateContentsHeadroom(_ headroom: Float) {
         #if ENABLE_GPU_PROCESS_MODEL
         _ = Messages.RemoteMesh.sendUpdateContentsHeadroom(streamClientConnection(), m_backing, headroom)
         #endif
@@ -322,7 +322,7 @@ extension WebKit.RemoteMeshProxy {
     #if WTF_PLATFORM_COCOA
     @cxx
     @implementation
-    public override func paintCurrentFrameToImageBuffer(_ imageBufferIdentifier: WebCore.RenderingResourceIdentifier, _ bufferIndex: UInt32)
+    override func paintCurrentFrameToImageBuffer(_ imageBufferIdentifier: WebCore.RenderingResourceIdentifier, _ bufferIndex: UInt32)
     {
         #if ENABLE_GPU_PROCESS_MODEL
         _ = Messages.RemoteMesh.sendPaintCurrentFrameToImageBuffer(streamClientConnection(), m_backing, imageBufferIdentifier, bufferIndex)
@@ -331,14 +331,14 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func entityTransform() -> WebKit.OptionalFloat4x4 {
+    override func entityTransform() -> WebKit.OptionalFloat4x4 {
         m_computedTransform
     }
     #endif
 
     @cxx
     @implementation
-    public override func setFOV(_ fovY: Float) {
+    override func setFOV(_ fovY: Float) {
         #if ENABLE_GPU_PROCESS_MODEL
         _ = Messages.RemoteMesh.sendSetFOV(streamClientConnection(), m_backing, fovY)
         #endif
@@ -346,7 +346,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public static func supportsTransform(_ transformationMatrix: WebCore.TransformationMatrix) -> Bool {
+    static func supportsTransform(_ transformationMatrix: WebCore.TransformationMatrix) -> Bool {
         #if ENABLE_GPU_PROCESS_MODEL
         let matrix = matrixOf(transformationMatrix)
 
@@ -374,7 +374,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func setScale(_ scale: Float) {
+    override func setScale(_ scale: Float) {
         #if ENABLE_GPU_PROCESS_MODEL
         var transform = matrix_identity_float4x4
         if let existing = Optional(fromCxx: m_transform) {
@@ -392,7 +392,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func setViewportSize(_ width: Float, _ height: Float) {
+    override func setViewportSize(_ width: Float, _ height: Float) {
         #if ENABLE_GPU_PROCESS_MODEL
         m_viewportWidth = width
         m_viewportHeight = height
@@ -402,7 +402,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func setStageMode(_ stageMode: WebCore.StageModeOperation) {
+    override func setStageMode(_ stageMode: WebCore.StageModeOperation) {
         applyStageMode(stageMode)
     }
 
@@ -433,7 +433,7 @@ extension WebKit.RemoteMeshProxy {
     #if ENABLE_GPU_PROCESS_MODEL
     @cxx
     @implementation
-    public func computeTransform() {
+    func computeTransform() {
         if m_entityTransformSetByScript {
             return
         }
@@ -516,7 +516,7 @@ extension WebKit.RemoteMeshProxy {
     #if ENABLE_SPATIAL_PORTAL && WTF_PLATFORM_COCOA
     @cxx
     @implementation
-    public override func setPortalTransform(_ portalTransform: WebCore.UsedPortalTransform) {
+    override func setPortalTransform(_ portalTransform: WebCore.UsedPortalTransform) {
         #if ENABLE_GPU_PROCESS_MODEL
         if let current = Optional(fromCxx: m_portalTransform), current == portalTransform {
             return
@@ -530,7 +530,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func setPortalChildTransform(_ nodeID: WebCore.NodeIdentifier, _ transform: WebModel.Float4x4) {
+    override func setPortalChildTransform(_ nodeID: WebCore.NodeIdentifier, _ transform: WebModel.Float4x4) {
         #if ENABLE_GPU_PROCESS_MODEL
         var matrix = Self.matrixOf(transform)
         matrix.columns.3 = simd_float4(simd_make_float3(matrix.columns.3) / kCSSPixelsPerMeter, 1)
@@ -541,7 +541,7 @@ extension WebKit.RemoteMeshProxy {
 
     @cxx
     @implementation
-    public override func resolvedPortalTransform() -> WebKit.OptionalFloat4x4 {
+    override func resolvedPortalTransform() -> WebKit.OptionalFloat4x4 {
         #if ENABLE_GPU_PROCESS_MODEL
         guard let portalTransform = Optional(fromCxx: m_portalTransform), let fitted = Optional(fromCxx: m_fittedPortalTransform) else {
             return .init()
@@ -568,7 +568,7 @@ extension WebKit.RemoteMeshProxy {
     #if ENABLE_GPU_PROCESS_MODEL
     @cxx
     @implementation
-    public override func setRotation(_ yaw: Float, _ pitch: Float, _ roll: Float) {
+    override func setRotation(_ yaw: Float, _ pitch: Float, _ roll: Float) {
         m_transform = .init(WebModel.Float4x4(buildRotation(yaw, pitch)))
         applyStageMode(m_stageMode)
     }

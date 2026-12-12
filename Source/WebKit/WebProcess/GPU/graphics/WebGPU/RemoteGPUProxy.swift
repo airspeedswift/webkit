@@ -37,14 +37,14 @@ internal import WebKitGPUProxySwift
 extension WebKit.RemoteGPUProxy {
     @cxx
     @implementation
-    public func didClose(_ connection: IPC.Connection) {
+    func didClose(_ connection: IPC.Connection) {
         assert(m_streamConnection.get() != nil)
         gpuProcessConnectionDidClose()
     }
 
     @cxx
     @implementation
-    public func isCurrent() -> Bool {
+    func isCurrent() -> Bool {
         guard let dispatcher = m_dispatcher.get().get() else {
             return false
         }
@@ -53,7 +53,7 @@ extension WebKit.RemoteGPUProxy {
 
     @cxx
     @implementation
-    public func wasCreated(_ didSucceed: Bool) {
+    func wasCreated(_ didSucceed: Bool) {
         assert(!m_didInitialize)
         m_didInitialize = true
         if !didSucceed {
@@ -63,7 +63,7 @@ extension WebKit.RemoteGPUProxy {
 
     @cxx
     @implementation
-    public func createPresentationContext(_ descriptor: WebCore.WebGPUPresentationContextDescriptor) -> WebGPU.RefPtrPresentationContext {
+    func createPresentationContext(_ descriptor: WebCore.WebGPUPresentationContextDescriptor) -> WebGPU.RefPtrPresentationContext {
         // FIXME: Should we be consulting m_lost?
         guard let convertedDescriptor = WebKit.WebGPU.serialize(descriptor).value else {
             return WebGPU.RefPtrPresentationContext()
@@ -84,7 +84,7 @@ extension WebKit.RemoteGPUProxy {
 
     @cxx
     @implementation
-    public func createCompositorIntegration() -> WebCore.RefPtrWebGPUCompositorIntegration {
+    func createCompositorIntegration() -> WebCore.RefPtrWebGPUCompositorIntegration {
         // FIXME: Should we be consulting m_lost?
         let identifier = WebKit.WebGPUCompositorIntegrationIdentifier.generate()
         guard Messages.RemoteGPU.sendCreateCompositorIntegration(streamClientConnection(), m_backing, identifier) == .NoError else {
@@ -98,7 +98,7 @@ extension WebKit.RemoteGPUProxy {
 
     @cxx
     @implementation
-    public func copyExternalImageToTexture(
+    func copyExternalImageToTexture(
         _ queue: WebGPU.Queue,
         _ source: WebCore.WebGPUExternalImageSource,
         _ destination: WebCore.WebGPUImageCopyTextureTagged,
@@ -110,13 +110,13 @@ extension WebKit.RemoteGPUProxy {
 
     @cxx
     @implementation
-    public func nativeImage(_ queue: WebGPU.Queue, _ videoFrame: WebCore.VideoFrame) -> WebCore.RefPtrNativeImage {
+    func nativeImage(_ queue: WebGPU.Queue, _ videoFrame: WebCore.VideoFrame) -> WebCore.RefPtrNativeImage {
         WebKit.WebGPU.RemoteQueueProxy.from(queue).getNativeImage(videoFrame)
     }
 
     @cxx
     @implementation
-    public func importExternalTexture(
+    func importExternalTexture(
         _ device: WebGPU.Device,
         _ descriptor: WebCore.WebGPUExternalTextureDescriptor
     ) -> WebGPU.RefPtrExternalTexture {
@@ -127,7 +127,7 @@ extension WebKit.RemoteGPUProxy {
     #if WTF_PLATFORM_COCOA && ENABLE_VIDEO
     @cxx
     @implementation
-    public func updateExternalTexture(
+    func updateExternalTexture(
         _ device: WebGPU.Device,
         _ externalTexture: borrowing WebGPU.ExternalTexture,
         _ mediaPlayerIdentifier: WebCore.MediaPlayerIdentifier

@@ -32,7 +32,7 @@ internal import wtf
 extension WebKit.WebGPU.RemoteCommandEncoderProxy {
     @cxx
     @implementation
-    public override func beginRenderPass(_ descriptor: WebGPU.RenderPassDescriptor) -> WebGPU.RefPtrRenderPassEncoder {
+    override func beginRenderPass(_ descriptor: WebGPU.RenderPassDescriptor) -> WebGPU.RefPtrRenderPassEncoder {
         guard let convertedDescriptor = WebKit.WebGPU.serialize(descriptor).value else {
             return WebGPU.RefPtrRenderPassEncoder()
         }
@@ -54,7 +54,7 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func beginComputePass(_ descriptor: WebGPU.OptionalComputePassDescriptor) -> WebGPU.RefPtrComputePassEncoder {
+    override func beginComputePass(_ descriptor: WebGPU.OptionalComputePassDescriptor) -> WebGPU.RefPtrComputePassEncoder {
         let convertedDescriptor: WebKit.WebGPU.OptionalComputePassDescriptor
         if let descriptor = Optional(fromCxx: descriptor) {
             convertedDescriptor = WebKit.WebGPU.serialize(consume descriptor)
@@ -79,7 +79,7 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func copyBufferToBuffer(
+    override func copyBufferToBuffer(
         _ source: borrowing WebGPU.Buffer,
         _ sourceOffset: UInt64,
         _ destination: borrowing WebGPU.Buffer,
@@ -102,7 +102,7 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func copyBufferToTexture(
+    override func copyBufferToTexture(
         _ source: WebGPU.TexelCopyBufferInfo,
         _ destination: WebGPU.TexelCopyTextureInfo,
         _ copySize: WebGPU.Extent3D
@@ -126,7 +126,7 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func copyTextureToBuffer(
+    override func copyTextureToBuffer(
         _ source: WebGPU.TexelCopyTextureInfo,
         _ destination: WebGPU.TexelCopyBufferInfo,
         _ copySize: WebGPU.Extent3D
@@ -150,7 +150,7 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func copyTextureToTexture(
+    override func copyTextureToTexture(
         _ source: WebGPU.TexelCopyTextureInfo,
         _ destination: WebGPU.TexelCopyTextureInfo,
         _ copySize: WebGPU.Extent3D
@@ -174,7 +174,7 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func clearBuffer(_ buffer: borrowing WebGPU.Buffer, _ offset: UInt64, _ size: WebKit.OptionalUInt64) {
+    override func clearBuffer(_ buffer: borrowing WebGPU.Buffer, _ offset: UInt64, _ size: WebKit.OptionalUInt64) {
         let convertedBuffer = WebKit.WebGPU.identifier(buffer)
 
         _ = Messages.RemoteCommandEncoder.sendClearBuffer(streamClientConnection(), m_backing, convertedBuffer, offset, size)
@@ -182,25 +182,25 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func pushDebugGroup(_ groupLabel: WTF.String) {
+    override func pushDebugGroup(_ groupLabel: WTF.String) {
         _ = Messages.RemoteCommandEncoder.sendPushDebugGroup(streamClientConnection(), m_backing, groupLabel)
     }
 
     @cxx
     @implementation
-    public override func popDebugGroup() {
+    override func popDebugGroup() {
         _ = Messages.RemoteCommandEncoder.sendPopDebugGroup(streamClientConnection(), m_backing)
     }
 
     @cxx
     @implementation
-    public override func insertDebugMarker(_ markerLabel: WTF.String) {
+    override func insertDebugMarker(_ markerLabel: WTF.String) {
         _ = Messages.RemoteCommandEncoder.sendInsertDebugMarker(streamClientConnection(), m_backing, markerLabel)
     }
 
     @cxx
     @implementation
-    public override func writeTimestamp(_ querySet: borrowing WebGPU.QuerySet, _ queryIndex: UInt32) {
+    override func writeTimestamp(_ querySet: borrowing WebGPU.QuerySet, _ queryIndex: UInt32) {
         let convertedQuerySet = WebKit.WebGPU.identifier(querySet)
 
         _ = Messages.RemoteCommandEncoder.sendWriteTimestamp(streamClientConnection(), m_backing, convertedQuerySet, queryIndex)
@@ -208,7 +208,7 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func resolveQuerySet(
+    override func resolveQuerySet(
         _ querySet: borrowing WebGPU.QuerySet,
         _ firstQuery: UInt32,
         _ queryCount: UInt32,
@@ -231,7 +231,7 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func finish(_ descriptor: WebGPU.CommandBufferDescriptor) -> WebGPU.RefPtrCommandBuffer {
+    override func finish(_ descriptor: WebGPU.CommandBufferDescriptor) -> WebGPU.RefPtrCommandBuffer {
         let identifier = WebKit.WebGPUCommandBufferIdentifier.generate()
         guard Messages.RemoteCommandEncoder.sendFinish(streamClientConnection(), m_backing, descriptor, identifier) == .NoError else {
             return WebGPU.RefPtrCommandBuffer()
@@ -242,13 +242,13 @@ extension WebKit.WebGPU.RemoteCommandEncoderProxy {
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = sendSetLabel(label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

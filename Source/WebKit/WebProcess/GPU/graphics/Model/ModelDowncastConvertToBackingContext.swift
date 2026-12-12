@@ -31,7 +31,7 @@ internal import wtf
 extension WebKit.ModelDowncastConvertToBackingContext {
     @cxx
     @implementation
-    public override func convertToBacking(_ mesh: borrowing WebKit.Mesh) -> WebKit.WebModelIdentifier {
+    override func convertToBacking(_ mesh: borrowing WebKit.Mesh) -> WebKit.WebModelIdentifier {
         WebKit.RemoteMeshProxy.backingOf(mesh)
     }
 }

@@ -31,19 +31,19 @@ internal import wtf
 extension WebKit.WebGPU.RemoteXRProjectionLayerProxy {
     @cxx
     @implementation
-    public override func endFrame() {
+    override func endFrame() {
         _ = Messages.RemoteXRProjectionLayer.sendEndFrame(streamClientConnection(), m_backing)
     }
 
     @cxx
     @implementation
-    public override func destroy() {
+    override func destroy() {
         _ = Messages.RemoteXRProjectionLayer.sendDestroy(streamClientConnection(), m_backing)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

@@ -32,7 +32,7 @@ internal import wtf
 extension WebKit.WebGPU.RemoteComputePipelineProxy {
     @cxx
     @implementation
-    public override func getBindGroupLayout(_ index: UInt32) -> WebGPU.RefBindGroupLayout {
+    override func getBindGroupLayout(_ index: UInt32) -> WebGPU.RefBindGroupLayout {
         // "A new GPUBindGroupLayout wrapper is returned each time"
         let identifier = WebKit.WebGPUBindGroupLayoutIdentifier.generate()
         _ = Messages.RemoteComputePipeline.sendGetBindGroupLayout(streamClientConnection(), m_backing, index, identifier)
@@ -41,13 +41,13 @@ extension WebKit.WebGPU.RemoteComputePipelineProxy {
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = Messages.RemoteComputePipeline.sendSetLabel(streamClientConnection(), m_backing, label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

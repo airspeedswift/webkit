@@ -32,7 +32,7 @@ internal import wtf
 extension WebKit.WebGPU.RemotePresentationContextProxy {
     @cxx
     @implementation
-    public override func configure(_ canvasConfiguration: WebGPU.CanvasConfiguration) {
+    override func configure(_ canvasConfiguration: WebGPU.CanvasConfiguration) {
         guard let convertedConfiguration = WebKit.WebGPU.serialize(canvasConfiguration).value else {
             return
         }
@@ -52,7 +52,7 @@ extension WebKit.WebGPU.RemotePresentationContextProxy {
 
     @cxx
     @implementation
-    public override func unconfigure() {
+    override func unconfigure() {
         for index in 0..<m_currentTexture.size() {
             m_currentTexture[index] = .init()
         }
@@ -63,7 +63,7 @@ extension WebKit.WebGPU.RemotePresentationContextProxy {
 
     @cxx
     @implementation
-    public override func getCurrentTexture(_ frameIndex: UInt32) -> WebGPU.RefPtrTexture {
+    override func getCurrentTexture(_ frameIndex: UInt32) -> WebGPU.RefPtrTexture {
         let index = Int(frameIndex)
         guard index < m_currentTexture.size() else {
             return WebGPU.RefPtrTexture()
@@ -93,7 +93,7 @@ extension WebKit.WebGPU.RemotePresentationContextProxy {
 
     @cxx
     @implementation
-    public override func renderBufferWasReplaced(_ frameIndex: UInt32) {
+    override func renderBufferWasReplaced(_ frameIndex: UInt32) {
         let index = Int(frameIndex)
         if index < m_currentTexture.size() {
             m_currentTexture[index] = .init()
@@ -102,28 +102,28 @@ extension WebKit.WebGPU.RemotePresentationContextProxy {
 
     @cxx
     @implementation
-    public override func present(_ frameIndex: UInt32) {
+    override func present(_ frameIndex: UInt32) {
         // The Web Process does not present: RemoteCompositorIntegrationProxy does.
         fatalError()
     }
 
     @cxx
     @implementation
-    public override func lastFrameGPUCost() -> WTF.Seconds {
+    override func lastFrameGPUCost() -> WTF.Seconds {
         // RemoteCompositorIntegrationProxy reports the cost of a frame to the Web Process.
         fatalError()
     }
 
     @cxx
     @implementation
-    public override func lastFramePresentStall() -> WTF.Seconds {
+    override func lastFramePresentStall() -> WTF.Seconds {
         // RemoteCompositorIntegrationProxy reports the present stall of a frame to the Web Process.
         fatalError()
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

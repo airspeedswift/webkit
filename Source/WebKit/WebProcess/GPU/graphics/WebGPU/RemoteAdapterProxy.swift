@@ -31,7 +31,7 @@ internal import wtf
 extension WebKit.WebGPU.RemoteAdapterProxy {
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

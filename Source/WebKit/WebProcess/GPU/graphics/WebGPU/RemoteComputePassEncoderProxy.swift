@@ -32,13 +32,13 @@ internal import wtf
 extension WebKit.WebGPU.RemoteComputePassEncoderProxy {
     @cxx
     @implementation
-    public override func setPipeline(_ computePipeline: borrowing WebGPU.ComputePipeline) {
+    override func setPipeline(_ computePipeline: borrowing WebGPU.ComputePipeline) {
         sendSetPipeline(computePipeline)
     }
 
     @cxx
     @implementation
-    public override func dispatch(_ workgroupCountX: UInt32, _ workgroupCountY: UInt32, _ workgroupCountZ: UInt32) {
+    override func dispatch(_ workgroupCountX: UInt32, _ workgroupCountY: UInt32, _ workgroupCountZ: UInt32) {
         _ = Messages.RemoteComputePassEncoder.sendDispatch(
             streamClientConnection(),
             m_backing,
@@ -50,49 +50,49 @@ extension WebKit.WebGPU.RemoteComputePassEncoderProxy {
 
     @cxx
     @implementation
-    public override func dispatchIndirect(_ indirectBuffer: borrowing WebGPU.Buffer, _ indirectOffset: UInt64) {
+    override func dispatchIndirect(_ indirectBuffer: borrowing WebGPU.Buffer, _ indirectOffset: UInt64) {
         sendDispatchIndirect(indirectBuffer, indirectOffset)
     }
 
     @cxx
     @implementation
-    public override func end() {
+    override func end() {
         _ = sendEnd()
     }
 
     @cxx
     @implementation
-    public override func setBindGroup(_ index: UInt32, _ bindGroup: WebGPU.BindGroup?, _ dynamicOffsets: WebGPU.OptionalVectorUInt32) {
+    override func setBindGroup(_ index: UInt32, _ bindGroup: WebGPU.BindGroup?, _ dynamicOffsets: WebGPU.OptionalVectorUInt32) {
         sendSetBindGroup(index, bindGroup, dynamicOffsets)
     }
 
     @cxx
     @implementation
-    public override func pushDebugGroup(_ groupLabel: WTF.String) {
+    override func pushDebugGroup(_ groupLabel: WTF.String) {
         _ = Messages.RemoteComputePassEncoder.sendPushDebugGroup(streamClientConnection(), m_backing, groupLabel)
     }
 
     @cxx
     @implementation
-    public override func popDebugGroup() {
+    override func popDebugGroup() {
         _ = Messages.RemoteComputePassEncoder.sendPopDebugGroup(streamClientConnection(), m_backing)
     }
 
     @cxx
     @implementation
-    public override func insertDebugMarker(_ markerLabel: WTF.String) {
+    override func insertDebugMarker(_ markerLabel: WTF.String) {
         _ = Messages.RemoteComputePassEncoder.sendInsertDebugMarker(streamClientConnection(), m_backing, markerLabel)
     }
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = sendSetLabel(label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

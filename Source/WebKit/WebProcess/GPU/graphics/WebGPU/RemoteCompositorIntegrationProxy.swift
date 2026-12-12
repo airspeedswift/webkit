@@ -32,7 +32,7 @@ extension WebKit.WebGPU.RemoteCompositorIntegrationProxy {
     #if WTF_PLATFORM_COCOA
     @cxx
     @implementation
-    public override func recreateRenderBuffers(
+    override func recreateRenderBuffers(
         _ width: Int32,
         _ height: Int32,
         _ destinationColorSpace: WebCore.ColorSpace,
@@ -58,7 +58,7 @@ extension WebKit.WebGPU.RemoteCompositorIntegrationProxy {
 
     @cxx
     @implementation
-    public override func paintCompositedResultsToCanvas(_ buffer: WebCore.ImageBuffer, _ bufferIndex: UInt32) {
+    override func paintCompositedResultsToCanvas(_ buffer: WebCore.ImageBuffer, _ bufferIndex: UInt32) {
         buffer.flushDrawingContext()
         _ = Messages.RemoteCompositorIntegration.sendPaintCompositedResultsToCanvas(
             streamClientConnection(),
@@ -70,7 +70,7 @@ extension WebKit.WebGPU.RemoteCompositorIntegrationProxy {
 
     @cxx
     @implementation
-    public override func updateContentsHeadroom(_ headroom: Float) {
+    override func updateContentsHeadroom(_ headroom: Float) {
         _ = Messages.RemoteCompositorIntegration.sendUpdateContentsHeadroom(streamClientConnection(), m_backing, headroom)
     }
 }

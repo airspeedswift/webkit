@@ -32,7 +32,7 @@ internal import wtf
 extension WebKit.WebGPU.RemoteXRBindingProxy {
     @cxx
     @implementation
-    public override func createProjectionLayer(_ descriptor: WebGPU.XRProjectionLayerDescriptor) -> WebGPU.RefPtrXRProjectionLayer {
+    override func createProjectionLayer(_ descriptor: WebGPU.XRProjectionLayerDescriptor) -> WebGPU.RefPtrXRProjectionLayer {
         let identifier = WebKit.WebGPUXRProjectionLayerIdentifier.generate()
         guard
             Messages.RemoteXRBinding.sendCreateProjectionLayer(
@@ -53,7 +53,7 @@ extension WebKit.WebGPU.RemoteXRBindingProxy {
 
     @cxx
     @implementation
-    public override func getViewSubImage(_ projectionLayer: WebGPU.XRProjectionLayer) -> WebGPU.RefPtrXRSubImage {
+    override func getViewSubImage(_ projectionLayer: WebGPU.XRProjectionLayer) -> WebGPU.RefPtrXRSubImage {
         let identifier = WebKit.WebGPUXRSubImageIdentifier.generate()
         guard
             Messages.RemoteXRBinding.sendGetViewSubImage(
@@ -71,7 +71,7 @@ extension WebKit.WebGPU.RemoteXRBindingProxy {
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }

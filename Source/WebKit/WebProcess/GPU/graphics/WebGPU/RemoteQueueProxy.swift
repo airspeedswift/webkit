@@ -36,14 +36,14 @@ internal import WebKitGPUProxySwift
 extension WebKit.WebGPU.RemoteQueueProxy {
     @cxx
     @implementation
-    public override func submit(_ commandBuffers: WebGPU.VectorRefCommandBuffer) {
+    override func submit(_ commandBuffers: WebGPU.VectorRefCommandBuffer) {
         sendSubmit(commandBuffers)
     }
 
     #if WTF_PLATFORM_COCOA
     @cxx
     @implementation
-    public override func copyExternalImageToTexture(
+    override func copyExternalImageToTexture(
         _ source: WebGPU.ImageCopyExternalImage,
         _ destination: WebGPU.ImageCopyTextureTagged,
         _ copySize: WebGPU.Extent3D
@@ -56,7 +56,7 @@ extension WebKit.WebGPU.RemoteQueueProxy {
 
     @cxx
     @implementation
-    public func copyExternalImageToTexture(
+    func copyExternalImageToTexture(
         _ source: WebCore.WebGPUExternalImageSource,
         _ destination: WebCore.WebGPUImageCopyTextureTagged,
         _ copySize: WebGPU.Extent3D
@@ -98,7 +98,7 @@ extension WebKit.WebGPU.RemoteQueueProxy {
     #if WTF_PLATFORM_COCOA && ENABLE_VIDEO
     @cxx
     @implementation
-    public func copyExternalImageFromVideoFrameToTexture(
+    func copyExternalImageFromVideoFrameToTexture(
         _ source: WebCore.WebGPUExternalImageSource,
         _ destination: WebCore.WebGPUImageCopyTextureTagged,
         _ copySize: WebGPU.Extent3D
@@ -138,7 +138,7 @@ extension WebKit.WebGPU.RemoteQueueProxy {
 
     @cxx
     @implementation
-    public func getNativeImage(_ videoFrame: WebCore.VideoFrame) -> WebCore.RefPtrNativeImage {
+    func getNativeImage(_ videoFrame: WebCore.VideoFrame) -> WebCore.RefPtrNativeImage {
         var nativeImage: WebCore.NativeImage? = nil
         #if ENABLE_VIDEO && WTF_PLATFORM_COCOA && ENABLE_WEB_CODECS
         // swift-format-ignore: NeverForceUnwrap
@@ -155,13 +155,13 @@ extension WebKit.WebGPU.RemoteQueueProxy {
 
     @cxx
     @implementation
-    public override func setLabel(_ label: WTF.String) {
+    override func setLabel(_ label: WTF.String) {
         _ = Messages.RemoteQueue.sendSetLabel(streamClientConnection(), m_backing, label)
     }
 
     @cxx
     @implementation
-    public override func isValid() -> Bool {
+    override func isValid() -> Bool {
         // The Web Process cannot know. RemoteGPU::isValid() answers it for tests.
         fatalError()
     }
