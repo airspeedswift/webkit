@@ -606,6 +606,8 @@ extension WebCore.MockVideoSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func destroy() {
         let identifier = m_identifier
         m_identifier = 0
@@ -614,6 +616,8 @@ extension WebCore.MockVideoSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func setState(_ state: WebCore.MockVideoSourceState) {
         generator?.updateFrameState {
             $0.apply(state)
@@ -622,36 +626,48 @@ extension WebCore.MockVideoSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func startProducingData(_ frameRate: Double) {
         generator?.startProducingData(frameRate: frameRate)
     }
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func stopProducingData() {
         generator?.stopProducingData()
     }
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func startTimer(_ frameRate: Double) {
         generator?.startTimer(frameRate: frameRate)
     }
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func stopTimer() {
         generator?.stopTimer()
     }
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func delaySamples(_ seconds: Double) {
         generator?.delaySamples(seconds)
     }
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func takePhoto(_ drawsContent: Bool, _ requestIdentifier: UInt64) {
         let identifier = m_identifier
         guard let generator else {
@@ -669,6 +685,8 @@ extension WebCore.MockVideoSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func configurationWillChange() {
         generator?.configurationWillChange()
     }

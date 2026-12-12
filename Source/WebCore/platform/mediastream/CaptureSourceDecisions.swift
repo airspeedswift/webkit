@@ -135,6 +135,8 @@ extension WebCore.CaptureSourceDecisions {
 extension WebCore.CaptureVideoCapabilityRanges {
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func addPreset(_ width: Int32, _ height: Int32, _ minZoom: Double, _ maxZoom: Double, _ maxFrameRate: Double) {
         minimumWidth = min(minimumWidth, width)
         maximumWidth = max(maximumWidth, width)
@@ -150,6 +152,8 @@ extension WebCore.CaptureVideoCapabilityRanges {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func ranges(_ canResizeVideoFrames: Bool) -> WebCore.CaptureCapabilityValues {
         var capabilities = WebCore.CaptureCapabilityValues()
         guard maximumWidth != 0, maximumHeight != 0, maximumFrameRate != 0 else {

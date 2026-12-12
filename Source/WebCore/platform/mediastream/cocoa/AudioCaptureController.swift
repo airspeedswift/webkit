@@ -1748,6 +1748,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func destroy() {
         let identifier = m_identifier
         m_identifier = 0
@@ -1764,6 +1766,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func state() -> WebCore.AudioCaptureControllerState {
         MainActor.assumeIsolated {
             controller?.state ?? WebCore.AudioCaptureControllerState()
@@ -1772,6 +1776,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func configureMock(_ usesMockUnit: Bool, _ sampleRateOverride: Int32) {
         MainActor.assumeIsolated {
             controller?.configureMock(usesMockUnit: usesMockUnit, sampleRateOverride: sampleRateOverride == 0 ? nil : Int(sampleRateOverride))
@@ -1780,6 +1786,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func clientWasRemoved() {
         MainActor.assumeIsolated {
             controller?.clientWasRemoved()
@@ -1788,6 +1796,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func startProducingData() {
         MainActor.assumeIsolated {
             controller?.startProducingData()
@@ -1796,6 +1806,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func stopProducingData() {
         MainActor.assumeIsolated {
             controller?.stopProducingData()
@@ -1804,6 +1816,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func prepareForNewCapture() {
         MainActor.assumeIsolated {
             controller?.prepareForNewCapture()
@@ -1812,6 +1826,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func changeCaptureDevice(_ change: WebCore.AudioCaptureDeviceChange, _ deviceID: UInt32) {
         MainActor.assumeIsolated {
             controller?.changeCaptureDevice(change, deviceID)
@@ -1820,6 +1836,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func setEnableEchoCancellation(_ value: Bool) {
         MainActor.assumeIsolated {
             controller?.setEnableEchoCancellation(value)
@@ -1828,6 +1846,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func setSampleRate(_ value: Int32) {
         MainActor.assumeIsolated {
             controller?.setSampleRate(Int(value))
@@ -1836,6 +1856,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func reconfigure() {
         MainActor.assumeIsolated {
             controller?.reconfigure()
@@ -1844,6 +1866,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func suspend() {
         MainActor.assumeIsolated {
             controller?.suspend()
@@ -1852,6 +1876,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func resume() {
         MainActor.assumeIsolated {
             controller?.resume()
@@ -1860,6 +1886,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func delaySamples(_ seconds: Double) {
         MainActor.assumeIsolated {
             controller?.delaySamples(seconds)
@@ -1868,6 +1896,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func validateOutputDevice() {
         MainActor.assumeIsolated {
             controller?.validateOutputDevice()
@@ -1876,6 +1906,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func captureFailed() {
         MainActor.assumeIsolated {
             controller?.captureFailed()
@@ -1884,6 +1916,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func setHasVoiceActivityListener(_ value: Bool) {
         MainActor.assumeIsolated {
             controller?.setHasVoiceActivityListener(value)
@@ -1907,6 +1941,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func prewarmAudioUnitCreation() {
 #if os(macOS)
         MainActor.assumeIsolated {
@@ -1917,6 +1953,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func attachSink(_ sinkIdentifier: UInt64, _ attach: Bool) {
         MainActor.assumeIsolated {
             controller?.attachSink(sinkIdentifier, attach)
@@ -1925,6 +1963,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func setCxxMicrophoneOptions(_ deliversToCxx: Bool, _ needsFirstQuantum: Bool) {
         MainActor.assumeIsolated {
             controller?.setCxxMicrophoneOptions(deliversToCxx: deliversToCxx, needsFirstQuantum: needsFirstQuantum)
@@ -1933,6 +1973,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func setVolume(_ value: Double) {
         MainActor.assumeIsolated {
             controller?.setVolume(value)
@@ -1941,6 +1983,8 @@ extension WebCore.AudioCaptureControllerHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func captureDeviceDidChange(_ event: WebCore.AudioCaptureDeviceEvent, _ persistentID: CFString, _ label: CFString) {
         let persistentID = persistentID as Swift.String
         let label = label as Swift.String

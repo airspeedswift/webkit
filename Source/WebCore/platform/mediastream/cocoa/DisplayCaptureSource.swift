@@ -776,6 +776,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func destroy() {
         let identifier = m_identifier
         m_identifier = 0
@@ -786,6 +788,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func startProducingData(_ frameRate: Double, _ width: UInt32, _ height: UInt32, _ settingsFrameRate: Float) {
         MainActor.assumeIsolated {
             source?.startProducingData(frameRate: frameRate, width: width, height: height, settingsFrameRate: settingsFrameRate)
@@ -794,6 +798,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func stopProducingData() {
         MainActor.assumeIsolated {
             source?.stopProducingData()
@@ -802,6 +808,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func endProducingData() {
         MainActor.assumeIsolated {
             source?.endProducingData()
@@ -810,6 +818,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func setFrameRate(_ frameRate: Double) {
         MainActor.assumeIsolated {
             source?.setFrameRate(frameRate)
@@ -818,6 +828,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func commitConfiguration(_ width: UInt32, _ height: UInt32, _ frameRate: Float) {
         MainActor.assumeIsolated {
             source?.commitConfiguration(width: width, height: height, frameRate: frameRate)
@@ -826,6 +838,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func whenReady() {
         MainActor.assumeIsolated {
             source?.whenReady()
@@ -834,6 +848,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func intrinsicSize() -> WebCore.DisplayCaptureSize {
         MainActor.assumeIsolated {
             source?.intrinsicSize() ?? WebCore.DisplayCaptureSize()
@@ -842,6 +858,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func surface() -> WebCore.DisplayCaptureSurface {
         MainActor.assumeIsolated {
             source?.surface ?? .Monitor
@@ -850,6 +868,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func settings(_ frameRate: Double, _ width: Int32, _ height: Int32) -> WebCore.CaptureSettingsValues {
         MainActor.assumeIsolated {
             source?.settings(frameRate: frameRate, width: width, height: height) ?? WebCore.CaptureSettingsValues()
@@ -858,6 +878,8 @@ extension WebCore.DisplayCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func capabilities(_ settingsSupportedConstraints: UInt32) -> WebCore.CaptureCapabilityValues {
         MainActor.assumeIsolated {
             source?.capabilities(settingsSupportedConstraints: settingsSupportedConstraints) ?? WebCore.CaptureCapabilityValues()

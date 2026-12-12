@@ -2308,6 +2308,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func destroy() {
         let identifier = m_identifier
         m_identifier = 0
@@ -2318,6 +2320,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func startProducingData() {
         MainActor.assumeIsolated {
             source?.startProducingData()
@@ -2326,6 +2330,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func stopProducingData() {
         MainActor.assumeIsolated {
             source?.stopProducingData()
@@ -2334,6 +2340,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func startApplyingConstraints() {
         MainActor.assumeIsolated {
             source?.startApplyingConstraints()
@@ -2342,6 +2350,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func endApplyingConstraints() {
         MainActor.assumeIsolated {
             source?.endApplyingConstraints()
@@ -2350,6 +2360,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func settingsDidChange(_ whiteBalanceModeChanged: Bool, _ torchChanged: Bool, _ torch: Bool, _ whiteBalanceMode: WebCore.MeteringMode) {
         MainActor.assumeIsolated {
             source?.setTorchAndWhiteBalanceMode(torch: torch, whiteBalanceMode: whiteBalanceMode)
@@ -2359,6 +2371,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func setTorchAndWhiteBalanceMode(_ torch: Bool, _ whiteBalanceMode: WebCore.MeteringMode) {
         MainActor.assumeIsolated {
             source?.setTorchAndWhiteBalanceMode(torch: torch, whiteBalanceMode: whiteBalanceMode)
@@ -2367,6 +2381,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func applyFrameRateAndZoomWithPreset(_ frameRate: Double, _ zoom: Double, _ presetIndex: Int32) -> Bool {
         MainActor.assumeIsolated {
             source?.applyFrameRateAndZoom(frameRate: frameRate, zoom: zoom, presetIndex: presetIndex) ?? false
@@ -2375,6 +2391,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func monitorOrientation(_ orientation: Int32) {
         MainActor.assumeIsolated {
             source?.monitorOrientation(orientation)
@@ -2383,6 +2401,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func orientationChanged(_ orientation: Int32) {
         MainActor.assumeIsolated {
             source?.orientationChanged(orientation)
@@ -2391,6 +2411,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func rotationAngleForHorizonLevelDisplayChanged(_ rotation: UInt16) {
         MainActor.assumeIsolated {
             source?.rotationAngleForHorizonLevelDisplayChanged(rotation)
@@ -2399,6 +2421,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func takePhoto(_ request: WebCore.CameraCapturePhotoRequest) {
         MainActor.assumeIsolated {
             source?.takePhoto(request)
@@ -2407,6 +2431,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func videoFrameRotation() -> UInt16 {
         MainActor.assumeIsolated {
             source?.videoFrameRotation ?? 0
@@ -2415,6 +2441,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func isInterrupted() -> Bool {
         MainActor.assumeIsolated {
             source?.isInterrupted ?? false
@@ -2423,6 +2451,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func facingModeFitnessScoreAdjustment() -> Double {
         MainActor.assumeIsolated {
             source?.facingModeFitnessScoreAdjustment() ?? 0
@@ -2431,6 +2461,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func deviceValues() -> WebCore.CameraCaptureDeviceValues {
         MainActor.assumeIsolated {
             source?.deviceValues() ?? WebCore.CameraCaptureDeviceValues()
@@ -2439,6 +2471,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func settings(_ inputs: WebCore.CameraCaptureSettingsInputs) -> WebCore.CaptureSettingsValues {
         MainActor.assumeIsolated {
             source?.settings(inputs) ?? WebCore.CaptureSettingsValues()
@@ -2447,6 +2481,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func capabilities(_ settingsSupportedConstraints: UInt32, _ ranges: WebCore.CaptureCapabilityValues, _ canBePowerEfficient: Bool) -> WebCore.CaptureCapabilityValues {
         MainActor.assumeIsolated {
             source?.capabilities(settingsSupportedConstraints: settingsSupportedConstraints, ranges: ranges, canBePowerEfficient: canBePowerEfficient) ?? ranges
@@ -2455,6 +2491,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func fillLightMode() -> WebCore.CameraCaptureFillLightMode {
         MainActor.assumeIsolated {
             source?.fillLightMode() ?? WebCore.CameraCaptureFillLightMode()
@@ -2463,6 +2501,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func presetCount() -> UInt32 {
         MainActor.assumeIsolated {
             source?.generatePresets() ?? 0
@@ -2471,6 +2511,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func preset(_ index: UInt32) -> WebCore.CameraCapturePresetValues {
         MainActor.assumeIsolated {
             source?.preset(index) ?? WebCore.CameraCapturePresetValues()
@@ -2479,6 +2521,8 @@ extension WebCore.CameraCaptureSourceHandle {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     func presetFrameRateRange(_ presetIndex: UInt32, _ rangeIndex: UInt32) -> WebCore.CameraCaptureFrameRateRange {
         MainActor.assumeIsolated {
             source?.presetFrameRateRange(presetIndex, rangeIndex) ?? WebCore.CameraCaptureFrameRateRange()

@@ -2440,6 +2440,8 @@ extension WebCore.MacControlPainter {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func updateCellStates(_ bounds: CGRect, _ state: WebCore.MacControlState) {
         enterControlDrawing((controlCells(), MacFloatRect(bounds), state)) { arguments in
             arguments.0.updateCellStates(arguments.1, arguments.2)
@@ -2448,6 +2450,8 @@ extension WebCore.MacControlPainter {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func sizeForBounds(_ bounds: CGRect, _ state: WebCore.MacControlState) -> CGSize {
         enterControlDrawing((controlCells(), MacFloatRect(bounds), state)) { arguments in
             arguments.0.sizeForBounds(arguments.1, arguments.2).cgSize
@@ -2456,6 +2460,8 @@ extension WebCore.MacControlPainter {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func rectForBounds(_ bounds: CGRect, _ state: WebCore.MacControlState) -> CGRect {
         enterControlDrawing((controlCells(), MacFloatRect(bounds), state)) { arguments in
             arguments.0.rectForBounds(arguments.1, arguments.2).cgRect
@@ -2464,6 +2470,8 @@ extension WebCore.MacControlPainter {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func draw(
         _ context: CGContext?,
         _ borderRect: CGRect,
@@ -2501,6 +2509,8 @@ extension WebCore.MacControlPainter {
 
     @cxx
     @implementation
+    // Safety: C++ code may access `this` or a C++ reference parameter during the call (swift 781f7be9510).
+    @unsafe
     mutating func servicesRolloverButtonCellSize() -> CGSize {
         #if ENABLE_SERVICE_CONTROLS
         enterControlDrawing(controlCells()) { cells in
