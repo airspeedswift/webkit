@@ -1711,7 +1711,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
             return emitThrowExpressionTooDeepException(in: &context)
         }
         // The handle's bit is the debug hook; the node's record of it catches a handle stored before the hook was set.
-        assert(node.needsDebugHook == arena.value.header(of: node).flags.contains(.debugHook))
+        assert(node.needsDebugHook == ASTArena.header(of: node, in: arena).flags.contains(.debugHook))
         if node.needsDebugHook {
             emitDebugHook(node, in: &context)
         }

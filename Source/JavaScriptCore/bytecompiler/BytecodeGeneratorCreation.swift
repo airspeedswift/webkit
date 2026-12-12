@@ -586,7 +586,7 @@ extension BytecodeGenerator {
             }
             templateString = arena.value[current].next
         }
-        let constant = addTemplateObjectConstant(endOffset: arena.value.header(of: node).endOffset, in: &context)
+        let constant = addTemplateObjectConstant(endOffset: ASTArena.header(of: node, in: arena).endOffset, in: &context)
         scratch.value.registers.retainUse(constant)
         defer { scratch.value.registers.releaseUse(constant) }
         guard let dst else {

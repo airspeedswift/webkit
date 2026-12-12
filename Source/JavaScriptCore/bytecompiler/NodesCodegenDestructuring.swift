@@ -815,7 +815,7 @@ extension BytecodeGenerator {
             let node = arena.value.dotAccessor(element.assignmentTarget).payload
             _ = emitPutProperty(
                 node,
-                at: arena.value.header(of: element.assignmentTarget).position,
+                at: ASTArena.header(of: element.assignmentTarget, in: arena).position,
                 base: pair.base,
                 value: value,
                 in: &context
@@ -902,7 +902,7 @@ extension BytecodeGenerator {
             )
             defer { scratch.value.registers.releaseUse(base) }
             emitExpressionInfo(divot: element.divotEnd, divotStart: element.divotStart, divotEnd: element.divotEnd, in: &context)
-            _ = emitPutProperty(lhs, at: arena.value.header(of: element.assignmentTarget).position, base: base, value: value, in: &context)
+            _ = emitPutProperty(lhs, at: ASTArena.header(of: element.assignmentTarget, in: arena).position, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: element.divotStart, endDivot: element.divotEnd, in: &context)
         case .bracketAccessor:
             let lhs = arena.value.bracketAccessor(element.assignmentTarget).payload

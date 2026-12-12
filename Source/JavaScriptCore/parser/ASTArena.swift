@@ -741,19 +741,25 @@ struct ASTArena: ~Copyable {
 
     /// An expression's kind: its handle's, or for an overflow handle its entry's in the overflow table.
     func kind(of id: ExprID) -> ExprKind {
-        id.isPrimary ? id.primaryKind : overflowKind(id)
+        id.isPrimary ? id.primaryKind : Self.overflowKind(overflow, id)
     }
 
     /// The index of an expression's slot in its kind's slab.
     func slotIndex(of id: ExprID) -> UInt32 {
-        id.isPrimary ? id.index : overflowSlotIndex(id)
+        id.isPrimary ? id.index : Self.overflowSlotIndex(overflow, id)
+    }
+
+    // The overflow reads take the table, not the arena: a call that took the arena would make every inlined read of
+    // an expression copy the whole arena to pass it, before testing whether the handle is primary.
+    @inline(never)
+    private static func overflowKind(_ overflow: borrowing UniqueArray<ExprOverflowEntry>, _ id: ExprID) -> ExprKind {
+        overflow[id.overflowOrdinal].kind
     }
 
     @inline(never)
-    private func overflowKind(_ id: ExprID) -> ExprKind { overflow[id.overflowOrdinal].kind }
-
-    @inline(never)
-    private func overflowSlotIndex(_ id: ExprID) -> UInt32 { overflow[id.overflowOrdinal].slotIndex }
+    private static func overflowSlotIndex(_ overflow: borrowing UniqueArray<ExprOverflowEntry>, _ id: ExprID) -> UInt32 {
+        overflow[id.overflowOrdinal].slotIndex
+    }
 
     /// The handle of the node just stored in a slot of a kind's slab.
     ///
@@ -772,7 +778,16 @@ struct ASTArena: ~Copyable {
     }
 
     /// An expression's header: where it starts and ends, its result type and its flags.
-    func header(of id: ExprID) -> ExprHeader {
+    ///
+    /// It takes a reference to the arena, not the arena: an out-of-line call that took the arena would copy it whole
+    /// at every call site to pass it.
+    static func header(of id: ExprID, in arenaRef: Ref<ASTArena>) -> ExprHeader {
+        arenaRef.value.header(of: id)
+    }
+
+    /// Only `header(of:in:)` calls it, so that it is inlined there and the arena is read where it is.
+    @inline(__always)
+    private func header(of id: ExprID) -> ExprHeader {
         switch kind(of: id) {
         case .null, .this, .super, .newTarget: emptyPayload(id).header
         case .boolean: boolean(id).header
@@ -1435,7 +1450,7 @@ struct ASTArena: ~Copyable {
             let id = handles[i]
             let slot = i < 5 ? i : i < 10 ? i - 5 : i - 10
             holds = holds && id.isPrimary == (slot < 2) && arena.slotIndex(of: id) == UInt32(slot)
-            holds = holds && arena.header(of: id).position.offset == Int32(i)
+            holds = holds && header(of: id, in: Ref(arena)).position.offset == Int32(i)
             for j in 0..<i {
                 holds = holds && handles[j] != id
             }
@@ -1455,9 +1470,10 @@ struct ASTArena: ~Copyable {
         arena.modifyHeader(of: hooked) { $0.endOffset = 77 }
         arena.identifiers.modify(ASTNodeIndex(index: arena.slotIndex(of: hooked))) { $0.payload = renamed }
         arena.modifyHeader(of: handles[9]) { $0.flags.insert(.parenthesized) }
-        holds = holds && arena.header(of: handles[4]).endOffset == 77 && arena.identifier(handles[4]).payload.index == 7
-        holds = holds && arena.header(of: handles[3]).endOffset == -1 && arena.identifier(handles[3]).payload.index == 103
-        holds = holds && arena.header(of: handles[9]).isParenthesized && !arena.header(of: handles[8]).isParenthesized
+        holds = holds && header(of: handles[4], in: Ref(arena)).endOffset == 77 && arena.identifier(handles[4]).payload.index == 7
+        holds = holds && header(of: handles[3], in: Ref(arena)).endOffset == -1 && arena.identifier(handles[3]).payload.index == 103
+        holds = holds && header(of: handles[9], in: Ref(arena)).isParenthesized
+            && !header(of: handles[8], in: Ref(arena)).isParenthesized
         arena.removeAll(sourceLength: 0)
         return holds && arena.overflow.count == 0 && arena.usedSlabs == 0 && arena.identifiers.count == 0
             && arena.booleans.count == 0 && arena.emptyPayloads.count == 0

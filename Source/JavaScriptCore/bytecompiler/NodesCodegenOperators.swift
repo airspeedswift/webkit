@@ -694,7 +694,7 @@ extension BytecodeGenerator {
         let r0 = unwrap(retain(emitNode(delete.base, in: &context)))
         defer { scratch.value.registers.releaseUse(r0) }
 
-        if arena.value.header(of: delete.base).isOptionalChainBase {
+        if ASTArena.header(of: delete.base, in: arena).isOptionalChainBase {
             emitOptionalCheck(r0, in: &context)
         }
 
@@ -723,7 +723,7 @@ extension BytecodeGenerator {
         let r0 = unwrap(retain(emitNode(delete.base, in: &context)))
         defer { scratch.value.registers.releaseUse(r0) }
 
-        if arena.value.header(of: delete.base).isOptionalChainBase {
+        if ASTArena.header(of: delete.base, in: arena).isOptionalChainBase {
             emitOptionalCheck(r0, in: &context)
         }
 
@@ -1196,7 +1196,7 @@ extension BytecodeGenerator {
             unary.opcodeID,
             dst: finalDestination(dst, in: &context),
             src,
-            arena.value.header(of: unary.expr).resultDescriptor,
+            ASTArena.header(of: unary.expr, in: arena).resultDescriptor,
             in: &context
         )
     }
@@ -1237,7 +1237,7 @@ enum FoldedBranch {
 extension BytecodeGenerator {
     private func isStringAdd(_ node: ExprID) -> BinaryOpNode? {
         guard let binary = arena.value.asBinaryOp(node), binary.operation == .add,
-            arena.value.header(of: node).resultDescriptor.definitelyIsString()
+            ASTArena.header(of: node, in: arena).resultDescriptor.definitelyIsString()
         else {
             return nil
         }
@@ -1458,7 +1458,7 @@ extension BytecodeGenerator {
 
     // canFoldToBranch
     private func canFoldToBranch(_ opcodeID: OpcodeID, _ branchExpression: ExprID, _ constant: FoldedConstant) -> Bool {
-        let expressionType = arena.value.header(of: branchExpression).resultDescriptor
+        let expressionType = ASTArena.header(of: branchExpression, in: arena).resultDescriptor
 
         if expressionType.definitelyIsBoolean() && constant.isBoolean {
             return true
@@ -1541,8 +1541,8 @@ extension BytecodeGenerator {
         let left = binary.lhs
         let right = binary.rhs
         // A result type is the parser's, so it is read before the operands are emitted.
-        let leftType = arena.value.header(of: left).resultDescriptor
-        let rightType = arena.value.header(of: right).resultDescriptor
+        let leftType = ASTArena.header(of: left, in: arena).resultDescriptor
+        let rightType = ASTArena.header(of: right, in: arena).resultDescriptor
         for operand in [left, right] {
             if let operandBinary = arena.value.asBinaryOp(operand) {
                 assert(operandBinary.opcodeID == .urshift)
@@ -1642,7 +1642,7 @@ extension BytecodeGenerator {
             }
         }
         // Read before the operands are emitted: a result type is the parser's.
-        let operandTypes = JSC.OperandTypes(arena.value.header(of: left).resultDescriptor, arena.value.header(of: right).resultDescriptor)
+        let operandTypes = JSC.OperandTypes(ASTArena.header(of: left, in: arena).resultDescriptor, ASTArena.header(of: right, in: arena).resultDescriptor)
 
         let src1 = unwrap(
             emitNodeForLeftHandSide(
@@ -2089,18 +2089,18 @@ extension BytecodeGenerator {
         )
         emitLabel(beforeThen, in: &context)
 
-        emitProfileControlFlow(Int32(truncatingIfNeeded: arena.value.header(of: conditional.expr1).startOffset), in: &context)
+        emitProfileControlFlow(Int32(truncatingIfNeeded: ASTArena.header(of: conditional.expr1, in: arena).startOffset), in: &context)
         emitNodeInTailPosition(newDst, conditional.expr1, in: &context)
         emitJump(afterElse, in: &context)
 
         emitLabel(beforeElse, in: &context)
         // endOffset is an int: adding 1 in int arithmetic turns -1 (unset) into 0.
-        emitProfileControlFlow(arena.value.header(of: conditional.expr1).endOffset &+ 1, in: &context)
+        emitProfileControlFlow(ASTArena.header(of: conditional.expr1, in: arena).endOffset &+ 1, in: &context)
         emitNodeInTailPosition(newDst, conditional.expr2, in: &context)
 
         emitLabel(afterElse, in: &context)
 
-        emitProfileControlFlow(arena.value.header(of: conditional.expr2).endOffset &+ 1, in: &context)
+        emitProfileControlFlow(ASTArena.header(of: conditional.expr2, in: arena).endOffset &+ 1, in: &context)
 
         return newDst
     }
@@ -2303,7 +2303,7 @@ extension BytecodeGenerator {
     }
 
     private func readModifyTypes(_ right: ExprID) -> JSC.OperandTypes {
-        JSC.OperandTypes(.unknownType(), arena.value.header(of: right).resultDescriptor)
+        JSC.OperandTypes(.unknownType(), ASTArena.header(of: right, in: arena).resultDescriptor)
     }
 
     private var resolveModeForPut: JSC.ResolveMode {

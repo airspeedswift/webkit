@@ -530,7 +530,7 @@ extension ASTBuilder {
 
     private mutating func createUnaryPlus(_ location: JSC.JSTokenLocation, _ expr: ExprID) -> Node {
         // Unary plus is ToNumber, which is the identity for Number. For anything else, it is observable.
-        if arena.header(of: expr).resultDescriptor.definitelyIsNumber() {
+        if ASTArena.header(of: expr, in: Ref(arena)).resultDescriptor.definitelyIsNumber() {
             return .expression(expr)
         }
         return .expression(arena.makeUnaryOp(location, .plus, expr))
@@ -1499,7 +1499,7 @@ extension ASTBuilder {
         switch locKind {
         case .resolve:
             let resolve = arena.resolve(loc).payload
-            if (op == .equal || isShortCircuit) && !arena.header(of: loc).isParenthesized {
+            if (op == .equal || isShortCircuit) && !ASTArena.header(of: loc, in: Ref(arena)).isParenthesized {
                 inferName(&facade, resolve.identifier, for: expr)
             }
             guard op == .equal else {

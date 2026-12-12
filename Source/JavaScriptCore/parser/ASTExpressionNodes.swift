@@ -1132,7 +1132,8 @@ extension ASTArena {
 
     mutating func makeUnaryOp(_ location: JSC.JSTokenLocation, _ operation: UnaryOpNode.Operation, _ expr: ExprID) -> ExprID {
         let node = UnaryOpNode(expr: expr, operation: operation)
-        let nodeHeader = ExprHeader(location, resultType: node.resultType(operand: header(of: expr).resultDescriptor))
+        let operandType = Self.header(of: expr, in: Ref(self)).resultDescriptor
+        let nodeHeader = ExprHeader(location, resultType: node.resultType(operand: operandType))
         return make(.unaryOp, nodeHeader, node)
     }
 
@@ -1146,7 +1147,9 @@ extension ASTArena {
         exceptionData: ThrowableExpressionData = ThrowableExpressionData()
     ) -> ExprID {
         let binary = BinaryOpNode(operation: operation, lhs: lhs, rhs: rhs, rightHasAssignments: rightHasAssignments)
-        let resultType = operation.resultType(lhs: header(of: lhs).resultDescriptor, rhs: header(of: rhs).resultDescriptor)
+        let lhsType = Self.header(of: lhs, in: Ref(self)).resultDescriptor
+        let rhsType = Self.header(of: rhs, in: Ref(self)).resultDescriptor
+        let resultType = operation.resultType(lhs: lhsType, rhs: rhsType)
         let nodeHeader = ExprHeader(location, resultType: resultType)
         switch operation {
         case .instanceOf: return make(.instanceOf, nodeHeader, ThrowableBinaryOpNode(exceptionData: exceptionData, binary: binary))
@@ -1161,7 +1164,9 @@ extension ASTArena {
         _ expr2: ExprID,
         _ logicalOperator: LogicalOperator
     ) -> ExprID {
-        let resultType = JSC.ResultType.forLogicalOp(header(of: expr1).resultDescriptor, header(of: expr2).resultDescriptor)
+        let expr1Type = Self.header(of: expr1, in: Ref(self)).resultDescriptor
+        let expr2Type = Self.header(of: expr2, in: Ref(self)).resultDescriptor
+        let resultType = JSC.ResultType.forLogicalOp(expr1Type, expr2Type)
         let node = LogicalOpNode(operator: logicalOperator, expr1: expr1, expr2: expr2)
         return make(.logicalOp, ExprHeader(location, resultType: resultType), node)
     }
@@ -1172,7 +1177,9 @@ extension ASTArena {
         _ expr2: ExprID,
         hasAbsorbedOptionalChain: Bool
     ) -> ExprID {
-        let resultType = JSC.ResultType.forCoalesce(header(of: expr1).resultDescriptor, header(of: expr2).resultDescriptor)
+        let expr1Type = Self.header(of: expr1, in: Ref(self)).resultDescriptor
+        let expr2Type = Self.header(of: expr2, in: Ref(self)).resultDescriptor
+        let resultType = JSC.ResultType.forCoalesce(expr1Type, expr2Type)
         let node = CoalesceNode(expr1: expr1, expr2: expr2, hasAbsorbedOptionalChain: hasAbsorbedOptionalChain)
         return make(.coalesce, ExprHeader(location, resultType: resultType), node)
     }

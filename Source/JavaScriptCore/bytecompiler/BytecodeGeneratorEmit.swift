@@ -1222,7 +1222,7 @@ extension BytecodeGenerator {
     }
 
     mutating func emitDebugHook(_ node: ExprID, data: RegisterID? = nil, in context: inout GeneratorContext) {
-        emitDebugHook(JSC.WillExecuteStatement, arena.value.header(of: node).position, data: data, in: &context)
+        emitDebugHook(JSC.WillExecuteStatement, ASTArena.header(of: node, in: arena).position, data: data, in: &context)
     }
 
     mutating func emitWillLeaveCallFrameDebugHook(in context: inout GeneratorContext) {

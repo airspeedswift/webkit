@@ -756,7 +756,7 @@ extension ASTBuilder {
             inferName(&facade, binding.boundProperty, for: defaultValue)
         case .assignmentElement(let element):
             let target = element.assignmentTarget
-            if arena.kind(of: target) == .resolve && !arena.header(of: target).isParenthesized {
+            if arena.kind(of: target) == .resolve && !ASTArena.header(of: target, in: Ref(arena)).isParenthesized {
                 inferName(&facade, arena.resolve(target).payload.identifier, for: defaultValue)
             }
         case .array, .object, .rest:
@@ -1281,7 +1281,7 @@ extension ASTBuilder {
             let hooked = expression.settingNeedsDebugHook()
             node = .expression(hooked)
             arena.modifyHeader(of: hooked) { $0.flags.insert(.debugHook) }
-            return arena.header(of: hooked).position
+            return ASTArena.header(of: hooked, in: Ref(arena)).position
         }
         return breakpointLocation(node.statement)
     }
@@ -1301,7 +1301,7 @@ extension ASTBuilder {
     func endOffset(_ facade: inout JSC.JSParseFacade, _ node: Node) -> Int32 {
         switch node {
         case .expression(let expression):
-            arena.header(of: expression).endOffset
+            ASTArena.header(of: expression, in: Ref(arena)).endOffset
         case .functionMetadata(let metadata):
             facade.functionMetadataEndOffset(metadata.index)
         default:

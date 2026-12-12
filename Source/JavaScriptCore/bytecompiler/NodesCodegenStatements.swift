@@ -480,7 +480,7 @@ extension BytecodeGenerator {
         guard shouldEmitTypeProfilerHooks else { return nil }
 
         let ident = identifier(name, in: &context)
-        let position = arena.value.header(of: node).position
+        let position = ASTArena.header(of: node, in: arena).position
         let variable = variable(ident, in: &context)
         if let local = variable.local {
             emitProfileType(
@@ -523,7 +523,7 @@ extension BytecodeGenerator {
         // Lexical declarations like 'let' must move undefined into their variables so we don't
         // get TDZ errors for situations like this: `let x; x;`
         let ident = identifier(name, in: &context)
-        let position = arena.value.header(of: node).position
+        let position = ASTArena.header(of: node, in: arena).position
         let variable = variable(ident, in: &context)
         if let local = variable.local {
             emitLoadUndefined(local, in: &context)
@@ -860,7 +860,7 @@ extension BytecodeGenerator {
         propertyName: RegisterID,
         in context: inout GeneratorContext
     ) {
-        let lexprPosition = arena.value.header(of: node.lexpr).position
+        let lexprPosition = ASTArena.header(of: node.lexpr, in: arena).position
         func emitResolveVariable(
             _ generator: inout BytecodeGenerator,
             _ name: JSC.JSParseIdentifier,
@@ -929,7 +929,7 @@ extension BytecodeGenerator {
             defer { scratch.value.registers.releaseUse(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitPutProperty(assignNode, at: arena.value.header(of: node.lexpr).position, base: base, value: propertyName, in: &context)
+            emitPutProperty(assignNode, at: ASTArena.header(of: node.lexpr, in: arena).position, base: base, value: propertyName, in: &context)
             emitProfileType(propertyName, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         case .bracketAccessor:
@@ -1176,7 +1176,7 @@ extension BytecodeGenerator {
                     in: &context
                 )
             }
-            let position = arena.value.header(of: node.lexpr).position
+            let position = ASTArena.header(of: node.lexpr, in: arena).position
             emitProfileType(
                 value,
                 variable,
@@ -1200,7 +1200,7 @@ extension BytecodeGenerator {
             defer { scratch.value.registers.releaseUse(base) }
             let data = assignNode.exceptionData
             emitExpressionInfo(divot: data.divot, divotStart: data.divotStart, divotEnd: data.divotEnd, in: &context)
-            emitPutProperty(assignNode, at: arena.value.header(of: node.lexpr).position, base: base, value: value, in: &context)
+            emitPutProperty(assignNode, at: ASTArena.header(of: node.lexpr, in: arena).position, base: base, value: value, in: &context)
             emitProfileType(value, startDivot: data.divotStart, endDivot: data.divotEnd, in: &context)
 
         case .bracketAccessor:
@@ -2509,7 +2509,7 @@ extension BytecodeGenerator {
         let arg = unwrap(emitNode(awaitNode.argument, in: &context))
         scratch.value.registers.retainUse(arg)
         defer { scratch.value.registers.releaseUse(arg) }
-        return emitAwait(dst ?? newTemporary(in: &context), arg, arena.value.header(of: node).position, in: &context)
+        return emitAwait(dst ?? newTemporary(in: &context), arg, ASTArena.header(of: node, in: arena).position, in: &context)
     }
 
     // MARK: Class fields
@@ -2615,7 +2615,7 @@ extension BytecodeGenerator {
             preconditionFailure("not a class expression")
         }
         let classNode = arena.value[classID]
-        let position = arena.value.header(of: node).position
+        let position = ASTArena.header(of: node, in: arena).position
         return withStrictMode { generator in
             generator.emitClassExpression(classNode, position, dst, in: &context)
         }
