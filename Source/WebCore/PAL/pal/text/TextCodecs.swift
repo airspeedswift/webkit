@@ -330,7 +330,8 @@ protocol TextCodecBytesMaker {
 }
 
 /// A Vector that `textCodecVector` made and had its encoder fill: only it makes one.
-private struct TextCodecFilledVector: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct TextCodecFilledVector: ~Copyable {
     private var vector: WTF.VectorUInt8
 
     fileprivate init(filled vector: consuming WTF.VectorUInt8) {

@@ -442,7 +442,8 @@ extension CJKCodePointEncoder {
 }
 
 /// Some bytes of a CJK encoder's pass.
-private struct CJKEncodedChunk {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CJKEncodedChunk {
     static let capacity = 256
 
     var bytes = InlineArray<256, UInt8>(repeating: 0)
@@ -453,7 +454,8 @@ private struct CJKEncodedChunk {
 ///
 /// It writes into a chunk and sets the chunk aside when it may not have room for the next code point, so a
 /// byte costs a bounds check, and the array's uniqueness test and capacity check come once for each chunk.
-private struct CJKEncodedBuffer: TextCodecByteSink {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CJKEncodedBuffer: TextCodecByteSink {
     /// More than the most bytes an encoder writes for one code point: the 3 bytes of an ISO-2022-JP escape
     /// sequence and then an entity for a URL, `%26%23`, 7 digits and `%3B`, are 19.
     private static let mostBytesPerCodePoint = 32
