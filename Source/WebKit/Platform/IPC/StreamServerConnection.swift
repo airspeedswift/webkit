@@ -112,9 +112,15 @@ extension IPC.StreamServerConnection {
         var removed: IPC.StreamMessageReceiver?
         return StreamServerReceiversLock.shared.withLock { connections -> Bool in
             incrementReceiversGeneration()
-            removed = connections[connection]?.receivers.removeValue(forKey: key)
+            // FIXME: Mutate the receivers in place once a Dictionary _modify links under ThinLTO on Windows (undefined
+            // "_TC" symbol). Until then they are taken out, so that they are not copied, and put back.
+            guard var state = connections.removeValue(forKey: connection) else {
+                return false
+            }
+            removed = state.receivers.removeValue(forKey: key)
+            connections[connection] = state
             // Receivers can be unregistered after invalidate(), which has already let go of them.
-            return removed != nil || connections[connection]?.didInvalidate == true
+            return removed != nil || state.didInvalidate
         }
     }
 

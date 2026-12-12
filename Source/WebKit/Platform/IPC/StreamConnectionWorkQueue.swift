@@ -103,10 +103,15 @@ extension IPC.StreamConnectionWorkQueue {
         // Released after the lock.
         var removed: IPC.StreamServerConnection?
         StreamConnectionWorkQueueLock.shared.withLock { queues in
-            guard let index = queues[queue]?.connections.firstIndex(where: { $0.identityForSwift() == identity }) else {
+            // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol). Until then the state is taken out, so that its connections are not copied, and put back.
+            guard var state = queues.removeValue(forKey: queue) else {
                 return
             }
-            removed = queues[queue]?.connections.remove(at: index)
+            if let index = state.connections.firstIndex(where: { $0.identityForSwift() == identity }) {
+                removed = state.connections.remove(at: index)
+            }
+            queues[queue] = state
         }
         assert(removed != nil)
         wakeUp()
@@ -137,7 +142,12 @@ extension IPC.StreamConnectionWorkQueue {
         // Released after the lock.
         var stoppedThread: WTF.Thread?
         StreamConnectionWorkQueueLock.shared.withLock { queues in
-            stoppedThread = queues[queue]?.processingThread.take()
+            // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol).
+            if var state = queues[queue] {
+                stoppedThread = state.processingThread.take()
+                queues[queue] = state
+            }
         }
         _ = stoppedThread
     }
@@ -181,11 +191,18 @@ extension IPC.StreamConnectionWorkQueue {
     private func takeCleanupFunctionIfIdle() -> (idle: Bool, cleanup: IPC.StreamConnectionWorkQueue.WorkItemArgument?) {
         let queue = stateKey
         return StreamConnectionWorkQueueLock.shared.withLock { queues in
-            guard queues[queue]?.functions.isEmpty ?? true else {
+            // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol).
+            guard var state = queues[queue] else {
+                return (true, nil)
+            }
+            guard state.functions.isEmpty else {
                 return (false, nil)
             }
-            queues[queue]?.isStopped = true
-            return (true, queues[queue]?.cleanupFunction.take())
+            state.isStopped = true
+            let cleanup = state.cleanupFunction.take()
+            queues[queue] = state
+            return (true, cleanup)
         }
     }
 
@@ -260,11 +277,15 @@ extension IPC.StreamConnectionWorkQueue {
     ) {
         let queue = stateKey
         return StreamConnectionWorkQueueLock.shared.withLock { queues in
-            guard let state = queues[queue] else {
+            // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol).
+            guard var state = queues[queue] else {
                 return ([], [])
             }
-            queues[queue]?.functions.removeAll()
-            return (state.functions, state.connections)
+            let work = (state.functions, state.connections)
+            state.functions.removeAll()
+            queues[queue] = state
+            return work
         }
     }
 }
