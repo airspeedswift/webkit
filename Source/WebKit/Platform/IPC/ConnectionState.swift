@@ -26,7 +26,9 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
+#if canImport(Darwin)
 import Foundation
+#endif
 import Synchronization
 import WebKit_Platform_IPC
 
@@ -1393,7 +1395,7 @@ extension IPC.Connection {
         let isDispatchingMessageWhileWaitingForSyncReply =
             dispatchWhenWaitingForSyncReply == .Yes
             || (dispatchWhenWaitingForSyncReply == .YesDuringUnboundedIPC
-                && IPC.UnboundedSynchronousIPCScope.hasOngoingUnboundedSyncIPC())
+                && IPC.hasOngoingUnboundedSyncIPC())
 
         if isDispatchingMessageWhileWaitingForSyncReply {
             // The C++'s unsigned `++` wraps, not on purpose: a wrap needs 2^32 nested dispatches, and would make the count read as zero.
@@ -1607,4 +1609,6 @@ func makeConnectionState(_ key: IPC.ConnectionStateKey) -> ConnectionState {
     ConnectionState.create(key)
 }
 
+#if canImport(Darwin)
 private let shouldLogIncomingMessageHandling = ProcessInfo.processInfo.environment["WEBKIT_LOG_INCOMING_MESSAGES"] != nil
+#endif
