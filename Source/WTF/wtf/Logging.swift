@@ -251,6 +251,17 @@ public struct PortableLogPrivacy {
     public static var auto: Self { Self() }
 }
 
+/// The subset of `os.OSLogFloatFormatting` available to portable code.
+///
+/// Ignored: these backends print the value in full.
+@frozen
+public struct PortableLogFloatFormatting {
+    /// Matches `os.OSLogFloatFormatting.fixed(precision:)`.
+    @_alwaysEmitIntoClient
+    @inline(always)
+    public static func fixed(precision: Int) -> Self { Self() }
+}
+
 /// A log message that takes interpolations the way `os.OSLogMessage` does.
 @frozen
 public struct PortableLogMessage: ExpressibleByStringInterpolation {
@@ -289,6 +300,16 @@ public struct PortableLogMessage: ExpressibleByStringInterpolation {
             output += Swift.String(describing: value())
         }
         #endif
+
+        /// Appends the description of a value to the message, ignoring the float format.
+        @_alwaysEmitIntoClient
+        public mutating func appendInterpolation<T: CustomStringConvertible>(
+            _ value: @autoclosure () -> T,
+            format: PortableLogFloatFormatting,
+            privacy: PortableLogPrivacy = .auto
+        ) {
+            output += value().description
+        }
     }
 
     @usableFromInline
