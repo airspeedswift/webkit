@@ -271,6 +271,9 @@ private struct CollectorWorkspace: ~Copyable {
     var usingMatchedOverflow: Bool = false
     var transferIndex: Int = 0
     var disabledWords = InlineArray<8, UInt64>(repeating: 0)
+    // perf/01 (Fix 2A): Moved from ElementPassState so ElementPassState can be ~Copyable.
+    // Only read in 2 @inline(never) cold functions that already have workspace in scope.
+    var requestedPseudoNameOpt: WTF.AtomString?
 
     init(buffers: consuming CollectorSessionBuffers) {
         self.buffers = buffers
@@ -499,7 +502,10 @@ private struct CollectorWorkspace: ~Copyable {
 }
 
 /// Stack-local per-element state passed by `inout` across RuleSet visits (keeps `CollectorWorkspace` small & copy-free).
-private struct ElementPassState {
+// perf/01 (Fix 2A): ~Copyable prevents SILGen from emitting `outlined init with copy` at the 17
+// collectorVisitCandidateSpan call sites in visitFrozenRuleSetDirect. requestedPseudoNameOpt has
+// moved to CollectorWorkspace (which is already ~Copyable) so all remaining fields are BitwiseCopyable.
+private struct ElementPassState: ~Copyable {
     static let lazyQueriedUAPart: UInt16 = 1 << 0
     static let lazyQueriedCue: UInt16 = 1 << 1
     static let lazyQueriedFocus: UInt16 = 1 << 2
@@ -520,7 +526,6 @@ private struct ElementPassState {
 
     var cfg: CollectorConfig
     var cursor: WebCore.ElementCursor
-    var requestedPseudoNameOpt: WTF.AtomString?
     var presentRuleSetsMask: UInt8
     var hasContainingUAShadowHost: Bool = false
 
@@ -1438,7 +1443,7 @@ private func collectorVisitScopedOrContainerCandidate(
                         hasSelectorMatchingState: pass.cfg.hasSelectorFilter,
                         resolvingMode: resolvingMode,
                         requestedPseudoType: reqPseudoByte,
-                        requestedPseudoName: pass.requestedPseudoNameOpt ?? WTF.AtomString(),
+                        requestedPseudoName: workspace.requestedPseudoNameOpt ?? WTF.AtomString(),
                         styleScopeOrdinal: scopeOrdinal,
                         skipRightmostFast: false,
                         collector: &collector
@@ -1533,7 +1538,7 @@ private func collectorVisitScopedOrContainerCandidate(
                 hasSelectorMatchingState: pass.cfg.hasSelectorFilter,
                 resolvingMode: resolvingMode,
                 requestedPseudoType: reqPseudoByte,
-                requestedPseudoName: pass.requestedPseudoNameOpt ?? WTF.AtomString(),
+                requestedPseudoName: workspace.requestedPseudoNameOpt ?? WTF.AtomString(),
                 styleScopeOrdinal: scopeOrdinal,
                 skipRightmostFast: false,
                 collector: &collector
@@ -1589,6 +1594,7 @@ private func collectorRunNoJITCandidate(
     generatesBox: Bool,
     scopeOrdinal: Int8,
     frozen: borrowing FrozenRuleSet,
+    workspace: inout CollectorWorkspace,
     pass: borrowing ElementPassState,
     collector: inout WebCore.Style.ElementRuleCollectorFacade
 ) -> (Bool, UInt32) {
@@ -1613,7 +1619,7 @@ private func collectorRunNoJITCandidate(
         hasSelectorMatchingState: cfg.hasSelectorFilter,
         resolvingMode: cfg.mode.rawValue,
         requestedPseudoType: reqPseudoByte,
-        requestedPseudoName: pass.requestedPseudoNameOpt ?? WTF.AtomString(),
+        requestedPseudoName: workspace.requestedPseudoNameOpt ?? WTF.AtomString(),
         styleScopeOrdinal: scopeOrdinal,
         skipRightmostFast: true,
         collector: &collector
@@ -1708,6 +1714,7 @@ private func collectorMatchPostBloomJITCandidate(
             generatesBox: generatesBox,
             scopeOrdinal: scopeOrdinal,
             frozen: frozen,
+            workspace: &workspace,
             pass: pass,
             collector: &collector
         )
@@ -1826,6 +1833,7 @@ private func collectorMatchGeneralCandidate(
                 generatesBox: generatesBox,
                 scopeOrdinal: scopeOrdinal,
                 frozen: frozen,
+                workspace: &workspace,
                 pass: pass,
                 collector: &collector
             )
@@ -2817,9 +2825,9 @@ func swiftElementCollectorMatchRules(
     var pass = ElementPassState(
         cfg: cfg,
         cursor: elementCursor,
-        requestedPseudoNameOpt: hasReqPseudo ? requestedPseudoName : nil,
         presentRuleSetsMask: UInt8(truncatingIfNeeded: (configFlags >> 24) & 0x1F)
     )
+    ws.requestedPseudoNameOpt = hasReqPseudo ? requestedPseudoName : nil
     if inUAShadow, let element = elementCursor.targetElement() {
         let uaPart = WebCore.elementSelectorQueryAtom(element, 1, 0, WTF.AtomString())
         uaPartIsNonNull = !uaPart.isNull()

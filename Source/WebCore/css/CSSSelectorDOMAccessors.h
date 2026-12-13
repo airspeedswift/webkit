@@ -283,4 +283,65 @@ inline int8_t elementMatchesRightmostCompoundFast(const Element& el, const CSSSe
 ALWAYS_INLINE int8_t cursorMatchesRightmostCompoundFast(ElementCursor c, const CSSSelectorListStorage& st, bool isQuirksMode, uint32_t startIndex = 0) { const auto* p = c.targetElement(); return p ? elementMatchesRightmostCompoundFast(*p, st, isQuirksMode, startIndex) : 0; }
 ALWAYS_INLINE int8_t cursorMatchesListRightmostFast(ElementCursor c, const CSSSelectorList& list, bool isQuirksMode, uint32_t startIndex, int32_t scopeOrdinal, bool allowStatefulPseudos) { const auto* p = c.targetElement(); return (p && list.storage()) ? elementMatchesRightmostCompoundFast(*p, *list.storage(), isQuirksMode, startIndex, nullptr, scopeOrdinal, allowStatefulPseudos, allowStatefulPseudos) : 0; }
 
+// perf/01: Direct sibling traversal helpers — bypass ElementCursor::intern + WTF::isMainThread().
+// ClangImporter imports Element* as Element? safely via SWIFT_SHARED_REFERENCE(.ref,.deref).
+ALWAYS_INLINE Element* elementPreviousSiblingDirect(const Element& element)
+{
+    return ElementTraversal::previousSibling(element);
+}
+ALWAYS_INLINE Element* elementNextSiblingDirect(const Element& element)
+{
+    return ElementTraversal::nextSibling(element);
+}
+// perf/01: Reference tag-name comparison — no QualifiedName value copy, no refcount.
+// Uses .matches() (localName+namespaceURI) rather than operator== (m_impl pointer including prefix)
+// for correct CSS *-of-type semantics in XML documents (RULES R10).
+ALWAYS_INLINE bool elementHasSameTagQName(const Element& a, const Element& b)
+{
+    return a.tagQName().matches(b.tagQName());
+}
+// perf/01: cursorCountElementsBefore restores the O(1) childIndex() short-circuit that was
+// missing from countElementsBeforeCursor, fixing an O(N²) :nth-child regression.
+ALWAYS_INLINE uint32_t cursorCountElementsBefore(ElementCursor cur)
+{
+    const auto* p = cur.targetElement();
+    if (!p)
+        return 0;
+    uint32_t count = 0;
+    for (const Element* s = ElementTraversal::previousSibling(*p); s; s = ElementTraversal::previousSibling(*s)) {
+        if (unsigned index = s->childIndex())
+            return count + index;
+        ++count;
+    }
+    return count;
+}
+ALWAYS_INLINE uint32_t cursorCountElementsAfter(ElementCursor cur)
+{
+    const auto* p = cur.targetElement();
+    if (!p)
+        return 0;
+    uint32_t count = 0;
+    for (const Element* s = ElementTraversal::nextSibling(*p); s; s = ElementTraversal::nextSibling(*s))
+        ++count;
+    return count;
+}
+ALWAYS_INLINE uint32_t cursorCountSiblingsOfType(ElementCursor cur, bool previous, bool stopAtFirst)
+{
+    const auto* el = cur.targetElement();
+    if (!el)
+        return 0;
+    uint32_t count = 0;
+    const auto& qn = el->tagQName();
+    for (const Element* s = previous ? ElementTraversal::previousSibling(*el) : ElementTraversal::nextSibling(*el);
+         s;
+         s = previous ? ElementTraversal::previousSibling(*s) : ElementTraversal::nextSibling(*s)) {
+        if (s->tagQName().matches(qn)) {
+            ++count;
+            if (stopAtFirst)
+                return 1;
+        }
+    }
+    return count;
+}
+
 } // namespace WebCore

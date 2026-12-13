@@ -2597,36 +2597,34 @@ private func checkOne<Backend: SelectorCheckingBackend & ~Copyable>(
 }
 
 private func isFirstOfType(
-    _ element: borrowing WebCore.Element,
-    typeQName: WebCore.QualifiedName
+    _ element: borrowing WebCore.Element
 ) -> Bool {
-    var siblingOpt = WebCore.elementPreviousSibling(element)
+    var siblingOpt = WebCore.elementPreviousSiblingDirect(element)
     while let sibling = siblingOpt {
-        if typeQName.matches(WebCore.elementTagQNameCopy(sibling)) {
+        if WebCore.elementHasSameTagQName(sibling, element) {
             return false
         }
-        siblingOpt = WebCore.elementPreviousSibling(sibling)
+        siblingOpt = WebCore.elementPreviousSiblingDirect(sibling)
     }
     return true
 }
 
 private func isLastOfType(
-    _ element: borrowing WebCore.Element,
-    typeQName: WebCore.QualifiedName
+    _ element: borrowing WebCore.Element
 ) -> Bool {
-    var siblingOpt = WebCore.elementNextSibling(element)
+    var siblingOpt = WebCore.elementNextSiblingDirect(element)
     while let sibling = siblingOpt {
-        if typeQName.matches(WebCore.elementTagQNameCopy(sibling)) {
+        if WebCore.elementHasSameTagQName(sibling, element) {
             return false
         }
-        siblingOpt = WebCore.elementNextSibling(sibling)
+        siblingOpt = WebCore.elementNextSiblingDirect(sibling)
     }
     return true
 }
 
 private func countElementsBefore(_ element: borrowing WebCore.Element) -> Int64 {
     var count: Int64 = 0
-    var siblingOpt = WebCore.elementPreviousSibling(element)
+    var siblingOpt = WebCore.elementPreviousSiblingDirect(element)
     while let sibling = siblingOpt {
         let index = WebCore.elementChildIndex(sibling)
         if index != 0 {
@@ -2634,47 +2632,45 @@ private func countElementsBefore(_ element: borrowing WebCore.Element) -> Int64 
             break
         }
         count &+= 1
-        siblingOpt = WebCore.elementPreviousSibling(sibling)
+        siblingOpt = WebCore.elementPreviousSiblingDirect(sibling)
     }
     return count
 }
 
 private func countElementsAfter(_ element: borrowing WebCore.Element) -> Int64 {
     var count: Int64 = 0
-    var siblingOpt = WebCore.elementNextSibling(element)
+    var siblingOpt = WebCore.elementNextSiblingDirect(element)
     while let sibling = siblingOpt {
         count &+= 1
-        siblingOpt = WebCore.elementNextSibling(sibling)
+        siblingOpt = WebCore.elementNextSiblingDirect(sibling)
     }
     return count
 }
 
 private func countElementsOfTypeBefore(
-    _ element: borrowing WebCore.Element,
-    typeQName: WebCore.QualifiedName
+    _ element: borrowing WebCore.Element
 ) -> Int64 {
     var count: Int64 = 0
-    var siblingOpt = WebCore.elementPreviousSibling(element)
+    var siblingOpt = WebCore.elementPreviousSiblingDirect(element)
     while let sibling = siblingOpt {
-        if typeQName.matches(WebCore.elementTagQNameCopy(sibling)) {
+        if WebCore.elementHasSameTagQName(sibling, element) {
             count &+= 1
         }
-        siblingOpt = WebCore.elementPreviousSibling(sibling)
+        siblingOpt = WebCore.elementPreviousSiblingDirect(sibling)
     }
     return count
 }
 
 private func countElementsOfTypeAfter(
-    _ element: borrowing WebCore.Element,
-    typeQName: WebCore.QualifiedName
+    _ element: borrowing WebCore.Element
 ) -> Int64 {
     var count: Int64 = 0
-    var siblingOpt = WebCore.elementNextSibling(element)
+    var siblingOpt = WebCore.elementNextSiblingDirect(element)
     while let sibling = siblingOpt {
-        if typeQName.matches(WebCore.elementTagQNameCopy(sibling)) {
+        if WebCore.elementHasSameTagQName(sibling, element) {
             count &+= 1
         }
-        siblingOpt = WebCore.elementNextSibling(sibling)
+        siblingOpt = WebCore.elementNextSiblingDirect(sibling)
     }
     return count
 }
@@ -3111,14 +3107,12 @@ private func checkViewTransitionPseudoClass<Backend: SelectorCheckingBackend & ~
 }
 
 @inline(always)
+// perf/01: Restored O(1) childIndex() short-circuit that was absent from the original
+// countElementsBeforeCursor, causing O(N²) sibling walks for :nth-child (StyleBench
+// "Nth pseudo classes" regression +63 ms/iter). C++ cursorCountElementsBefore in
+// CSSSelectorDOMAccessors.h performs the same early-exit as the C++ SelectorChecker.
 private func countElementsBeforeCursor(_ element: WebCore.ElementCursor) -> Int64 {
-    var count: Int64 = 0
-    var sibling = element.previousElementSibling()
-    while !sibling.isNull() {
-        count &+= 1
-        sibling = sibling.previousElementSibling()
-    }
-    return count
+    return Int64(WebCore.cursorCountElementsBefore(element))
 }
 
 @inline(always)
@@ -3464,7 +3458,7 @@ private func checkElementPseudoClassOnElement<Backend: SelectorCheckingBackend &
                 ? .childrenAffectedByForwardPositionalRules : .descendantsAffectedByForwardPositionalRules
             recordStyleRelation(frame.session, &backend, parent, rel)
         }
-        return isFirstOfType(elem, typeQName: WebCore.elementTagQNameCopy(copy elem))
+        return isFirstOfType(elem)
 
     case pc.LastOfType.rawValue:
         let parent = element.parentElement()
@@ -3475,7 +3469,7 @@ private func checkElementPseudoClassOnElement<Backend: SelectorCheckingBackend &
             recordStyleRelation(frame.session, &backend, parent, rel)
             if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
         }
-        return isLastOfType(elem, typeQName: WebCore.elementTagQNameCopy(copy elem))
+        return isLastOfType(elem)
 
     case pc.OnlyOfType.rawValue:
         let parent = element.parentElement()
@@ -3490,9 +3484,8 @@ private func checkElementPseudoClassOnElement<Backend: SelectorCheckingBackend &
             recordStyleRelation(frame.session, &backend, parent, backwardRel)
             if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
         }
-        let qname = WebCore.elementTagQNameCopy(copy elem)
-        if !isFirstOfType(elem, typeQName: qname) { return false }
-        return isLastOfType(elem, typeQName: qname)
+        if !isFirstOfType(elem) { return false }
+        return isLastOfType(elem)
 
     case pc.PlaceholderShown.rawValue:
         return WebCore.elementIsPlaceholderVisible(elem)
@@ -3510,7 +3503,7 @@ private func checkElementPseudoClassOnElement<Backend: SelectorCheckingBackend &
                 ? .childrenAffectedByForwardPositionalRules : .descendantsAffectedByForwardPositionalRules
             recordStyleRelation(frame.session, &backend, parent, rel)
         }
-        let count: Int64 = 1 &+ countElementsOfTypeBefore(elem, typeQName: WebCore.elementTagQNameCopy(copy elem))
+        let count: Int64 = 1 &+ countElementsOfTypeBefore(elem)
         return matchNthEquation(nthA: payload.nthA, nthB: payload.nthB, count: count)
 
     case pc.NthLastOfType.rawValue:
@@ -3524,7 +3517,7 @@ private func checkElementPseudoClassOnElement<Backend: SelectorCheckingBackend &
             recordStyleRelation(frame.session, &backend, parent, rel)
             if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
         }
-        let count: Int64 = 1 &+ countElementsOfTypeAfter(elem, typeQName: WebCore.elementTagQNameCopy(copy elem))
+        let count: Int64 = 1 &+ countElementsOfTypeAfter(elem)
         return matchNthEquation(nthA: payload.nthA, nthB: payload.nthB, count: count)
 
     case pc.Target.rawValue:
