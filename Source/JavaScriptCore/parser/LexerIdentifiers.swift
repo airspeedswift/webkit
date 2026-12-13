@@ -62,7 +62,8 @@ extension Lexer {
     }
 
     /// The identifier or private name at the cursor, once no keyword starts there.
-    @inline(never)
+    /// Always inlined, as the C++ Lexer's parseIdentifier was (ALWAYS_INLINE): out of line it cost a call per identifier.
+    @inline(always)
     private mutating func parseIdentifierAfterKeywordProbe(
         _ data: inout TokenData,
         lexerFlags: LexerFlags,
@@ -294,6 +295,7 @@ extension Lexer {
     }
 
     /// An identifier, keyword or private name at the cursor, or a one-character identifier when the next character ends it.
+    @inline(always)
     mutating func lexIdentifierStartingAtCursor(
         _ data: inout TokenData,
         _ lexerFlags: LexerFlags,
