@@ -2164,11 +2164,12 @@ if (DEVELOPER_MODE)
 endif ()
 
 set(_jsc_json_swift_dir "${JavaScriptCore_DERIVED_SOURCES_DIR}/LiteralParserSwift")
+set(_jsc_json_swift_boundary_dir "${_jsc_json_swift_dir}/boundary")
 set(_jsc_json_swift_obj "${_jsc_json_swift_dir}/LiteralParserSwift.${_jsc_swift_object_suffix}")
 set(_jsc_json_swift_hdr "${JavaScriptCore_DERIVED_SOURCES_DIR}/JavaScriptCore-Swift.h")
-file(MAKE_DIRECTORY "${_jsc_json_swift_dir}")
-# JavaScriptCore_Private.modulemap's LiteralParserSwiftTypes, the one submodule the Swift imports.
-# Off the Apple ports, also JSCSwift's empty JavaScriptCore_Private.Cxx (above).
+file(MAKE_DIRECTORY "${_jsc_json_swift_dir}" "${_jsc_json_swift_boundary_dir}")
+# Off the Apple ports, JavaScriptCore_Private's LiteralParserSwiftTypes and JSCSwift's empty JavaScriptCore_Private.Cxx
+# come from this module map (above); on Apple ports, JavaScriptCore_Private is the framework module.
 set(_jsc_json_swift_private_cxx "")
 if (NOT APPLE)
     set(_jsc_json_swift_private_cxx "    explicit module Cxx {\n    }\n")
@@ -2182,11 +2183,58 @@ file(WRITE "${_jsc_json_swift_dir}/module.modulemap"
     "    }\n"
     ${_jsc_json_swift_private_cxx}
     "}\n")
+# The project headers LiteralParserSwiftInlines.h reaches, copied away from the source directories so the Clang
+# importer resolves installed private headers through JavaScriptCore_Private rather than parsing them a second time.
+file(WRITE "${_jsc_json_swift_boundary_dir}/module.modulemap"
+    "module LiteralParserSwiftBoundary {\n"
+    "    header \"LiteralParserSwiftInlines.h\"\n"
+    "    requires cplusplus\n"
+    "    export *\n"
+    "}\n")
+set(_jsc_json_swift_boundary_headers
+    runtime/JSONCacheInlines.h
+    runtime/LiteralParser.h
+    runtime/LiteralParserSwiftInlines.h
+)
+set(_jsc_json_swift_boundary_inputs "")
+set(_jsc_json_swift_boundary_outputs "")
+set(_jsc_json_swift_boundary_copies "")
+foreach (_header IN LISTS _jsc_json_swift_boundary_headers)
+    cmake_path(GET _header FILENAME _header_name)
+    list(APPEND _jsc_json_swift_boundary_inputs "${JAVASCRIPTCORE_DIR}/${_header}")
+    list(APPEND _jsc_json_swift_boundary_outputs "${_jsc_json_swift_boundary_dir}/${_header_name}")
+    list(APPEND _jsc_json_swift_boundary_copies COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${JAVASCRIPTCORE_DIR}/${_header}" "${_jsc_json_swift_boundary_dir}/${_header_name}")
+endforeach ()
+add_custom_command(
+    OUTPUT ${_jsc_json_swift_boundary_outputs}
+    ${_jsc_json_swift_boundary_copies}
+    DEPENDS ${_jsc_json_swift_boundary_inputs}
+    COMMENT "Copying LiteralParserSwiftBoundary headers"
+    VERBATIM)
 set(_jsc_json_swift_flags
     -module-name JavaScriptCore -parse-as-library ${_jsc_swift_shared_flags} ${_jsc_swift_platform_flags}
-    -Xcc "-I${_jsc_json_swift_dir}" -warnings-as-errors -Werror SendableClosureCaptures)
+    "@${_jsc_swift_importer_resp}" "@${_jsc_swift_platform_resp}" "@${WEBKIT_SWIFT_THIRD_PARTY_DEFINES_RESP}"
+    ${_jsc_swift_importer_defines}
+    -Xcc "-fmodule-map-file=${_jsc_json_swift_boundary_dir}/module.modulemap"
+    -Xcc "-I${_jsc_json_swift_boundary_dir}"
+    -Xcc -fno-exceptions -Xcc -fignore-exceptions -Xcc -Wno-incomplete-umbrella
+    -enable-experimental-feature ForeignReferenceTypeInheritance
+    -warnings-as-errors -Werror StrictMemorySafety -Werror SendableClosureCaptures)
+if (APPLE)
+    list(APPEND _jsc_json_swift_flags -F "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+    if (USE_APPLE_INTERNAL_SDK)
+        list(APPEND _jsc_json_swift_flags -F "${CMAKE_OSX_SYSROOT}/System/Library/PrivateFrameworks"
+            -Xcc "-iframework${CMAKE_OSX_SYSROOT}/System/Library/PrivateFrameworks")
+    endif ()
+else ()
+    list(APPEND _jsc_json_swift_flags -Xcc "-I${_jsc_json_swift_dir}")
+endif ()
 if (WIN32)
     list(APPEND _jsc_json_swift_flags -num-threads 0)
+    if (WTF_CPU_X86_64)
+        list(APPEND _jsc_json_swift_flags -Xcc -mno-cx16)
+    endif ()
 endif ()
 add_custom_command(
     OUTPUT "${_jsc_json_swift_obj}" "${_jsc_json_swift_hdr}"
@@ -2194,6 +2242,7 @@ add_custom_command(
         -emit-clang-header-path "${_jsc_json_swift_hdr}"
         -c "${JAVASCRIPTCORE_DIR}/runtime/LiteralParserSwift.swift" -o "${_jsc_json_swift_obj}"
     DEPENDS "${JAVASCRIPTCORE_DIR}/runtime/LiteralParserSwift.swift" "${JAVASCRIPTCORE_DIR}/runtime/LiteralParserSwiftTypes.h"
+        ${_jsc_json_swift_boundary_outputs} "${_jsc_swift_importer_resp}" "${_jsc_swift_platform_resp}"
     COMMENT "Compiling LiteralParserSwift.swift"
     VERBATIM)
 list(APPEND JavaScriptCore_SOURCES runtime/LiteralParserSwiftFacade.cpp "${_jsc_json_swift_obj}")
