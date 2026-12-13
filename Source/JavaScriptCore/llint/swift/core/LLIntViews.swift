@@ -2818,11 +2818,13 @@ extension JSCellView {
 // its inline storage; or a JSArray (ArrayType, so `length` is its own non-configurable property) with Int32 or
 // Contiguous storage (copy-on-write included, which JSArray::copyToArguments reads the same way), whose length is the
 // butterfly's publicLength. A hole (the empty value, 0) sends JSArray::copyToArguments to a [[Get]] on the prototype
-// chain, so hasNoHole must hold for the elements that are copied.
+// chain, so hasNoHole must hold for the elements that are copied (a DirectArguments without mapped arguments has
+// none, so it is not scanned).
 @safe
 struct VarargsElements {
   let address: UInt
   let count: UInt32
+  let mayHaveHoles: Bool
 
   @_lifetime(immortal)
   @inline(always) func span() -> Span<UInt64> {
@@ -2831,6 +2833,7 @@ struct VarargsElements {
   }
 
   @inline(always) func hasNoHole(from first: UInt32) -> Bool {
+    if !mayHaveHoles { return true }
     let elements = span()
     var i = Int(first)
     while i < elements.count {
@@ -2844,9 +2847,9 @@ struct VarargsElements {
 extension JSCellView {
   @inline(always) var varargsFastElements: VarargsElements? {
     let type = jsType
-    if type == LLINT_JSTYPE_DIRECT_ARGUMENTS {
+    if _fastPath(type == LLINT_JSTYPE_DIRECT_ARGUMENTS) {  // tested first: f.apply(this, arguments) predates the rest
       guard let length = directArgumentsVarargsLength else { return nil }
-      return VarargsElements(address: raw &+ UInt(LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET), count: length)
+      return VarargsElements(address: raw &+ UInt(LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET), count: length, mayHaveHoles: false)
     }
     if type == LLINT_JSTYPE_CELL_BUTTERFLY { return cellButterflyContiguousElements }
     guard type == LLINT_JSTYPE_ARRAY else { return nil }
@@ -2854,7 +2857,21 @@ extension JSCellView {
     guard shape == LLINT_INDEXING_IS_ARRAY | LLINT_INDEXING_INT32_SHAPE
        || shape == LLINT_INDEXING_IS_ARRAY | LLINT_INDEXING_CONTIGUOUS_SHAPE else { return nil }
     let b = butterfly
-    return VarargsElements(address: b.raw, count: b.publicLength)
+    return VarargsElements(address: b.raw, count: b.publicLength, mayHaveHoles: true)
+  }
+}
+
+extension JSCellView {
+  // varargsFastElements for a cell it has already accepted, with nothing run since (the frameless fill): the same
+  // elements without repeating the checks.
+  @inline(always) var acceptedVarargsElements: VarargsElements {
+    let type = jsType
+    if _fastPath(type == LLINT_JSTYPE_DIRECT_ARGUMENTS) {
+      return VarargsElements(address: raw &+ UInt(LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET),
+                             count: load(CellFields.directArgumentsLength), mayHaveHoles: false)
+    }
+    let b = type == LLINT_JSTYPE_CELL_BUTTERFLY ? ButterflyView(raw &+ UInt(LLINT_CELL_BUTTERFLY_DATA_OFFSET)) : butterfly
+    return VarargsElements(address: b.raw, count: b.publicLength, mayHaveHoles: true)
   }
 }
 
@@ -2864,7 +2881,7 @@ extension JSCellView {
   @inline(always) var cellButterflyContiguousElements: VarargsElements? {
     guard indexingTypeAndMisc & LLINT_INDEXING_SHAPE_MASK == LLINT_INDEXING_CONTIGUOUS_SHAPE else { return nil }
     let b = ButterflyView(raw &+ UInt(LLINT_CELL_BUTTERFLY_DATA_OFFSET))
-    return VarargsElements(address: b.raw, count: b.publicLength)
+    return VarargsElements(address: b.raw, count: b.publicLength, mayHaveHoles: true)
   }
 }
 
@@ -2877,11 +2894,12 @@ extension CalleeFrameView {
     let thisSlot = LLINT_CALL_FRAME_HEADER_SLOTS
     var frame = unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw, count: thisSlot &+ 1 &+ Int(length)), copying: ())
     let source = elements.span()
+    let first = Int(firstVarArg)
     frame[0] = UInt64(callerFrame)
     frame[3] = callee
     frame[thisSlot] = thisValue
     for i in 0..<Int(length) {
-      frame[thisSlot &+ 1 &+ i] = source[Int(firstVarArg) &+ i]
+      frame[thisSlot &+ 1 &+ i] = source[first &+ i]
     }
     setArgCountIncludingThis(length &+ 1)
   }

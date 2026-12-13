@@ -122,7 +122,7 @@ func varargsFastFill(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: M
   varargsSetFrame(pc, cfr, frame)
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  let elements = JSCellView(f.operandW(Narrow.self, bs, pc, 4), notCellMask).varargsFastElements ?? VarargsElements(address: 0, count: 0)
+  let elements = JSCellView(f.operandW(Narrow.self, bs, pc, 4), notCellMask).acceptedVarargsElements
   let firstVarArg = Narrow.uns(bs, pc, 6)
   let total = elements.count
   var length = total >= firstVarArg ? total &- firstVarArg : 0
