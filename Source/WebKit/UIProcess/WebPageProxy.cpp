@@ -7449,11 +7449,6 @@ void WebPageProxy::continueNavigationInNewProcess(API::Navigation& navigation, W
         continuation();
 }
 
-bool WebPageProxy::isPageOpenedByDOMShowingInitialEmptyDocument() const
-{
-    return openedByDOM() && !hasCommittedAnyProvisionalLoads();
-}
-
 void WebPageProxy::setUserAgent(String&& userAgent, IsCustomUserAgent isCustomUserAgent)
 {
     if (m_userAgent == userAgent)
@@ -8076,16 +8071,6 @@ RectEdges<bool> WebPageProxy::rubberBandableEdges() const
 void WebPageProxy::setRubberBandableEdges(RectEdges<bool> edges)
 {
     internals().rubberBandableEdges = edges;
-}
-
-void WebPageProxy::setAlwaysBounceVertical(bool value)
-{
-    internals().alwaysBounceVertical = value;
-}
-
-void WebPageProxy::setAlwaysBounceHorizontal(bool value)
-{
-    internals().alwaysBounceHorizontal = value;
 }
 
 RectEdges<bool> WebPageProxy::rubberBandableEdgesRespectingHistorySwipe(const WebWheelEvent& wheelEvent) const

@@ -306,6 +306,24 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setAlwaysBounceVertical(_ value: Bool) {
+        WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceVertical = value
+    }
+
+    @cxx
+    @implementation
+    func setAlwaysBounceHorizontal(_ value: Bool) {
+        WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceHorizontal = value
+    }
+
+    @cxx
+    @implementation
+    func isPageOpenedByDOMShowingInitialEmptyDocument() -> Bool {
+        openedByDOM() && !hasCommittedAnyProvisionalLoads()
+    }
+
+    @cxx
+    @implementation
     func alwaysBounceHorizontal() -> Bool {
         WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceHorizontal
     }
