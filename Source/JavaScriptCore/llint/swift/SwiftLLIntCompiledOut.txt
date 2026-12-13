@@ -733,10 +733,10 @@ llint_throw_during_call_trampoline
 llint_generic_return_point
 llint_generic_return_point_wide16
 llint_generic_return_point_wide32
-llint_throw_from_slow_path_trampoline =swift
+llint_throw_from_slow_path_trampoline
 llint_handle_uncaught_exception
 fuzzer_return_early_from_loop_hint
-llint_default_call_trampoline =swift
+llint_default_call_trampoline
 vmEntryToJavaScript =drop
 vmEntryToNative =drop
 vmEntryToJavaScriptWith0Arguments =drop
@@ -749,6 +749,9 @@ vmEntryToJavaScriptWith6Arguments =drop
 llint_call_javascript =drop
 llint_throw_stack_overflow_error_from_vm_entry =drop
 vmEntryRecord =drop
+# llint_entry, which filled the opcode maps: the entries of the labels kept as asm are a data table offlineasm
+# writes instead (swift_llint.rb), and LLIntData.cpp fills the maps from it (swiftLLIntFillOpcodeMaps).
+llint_entry =drop
 ipint_local_get
 ipint_i32_const
 ipint_i32_add

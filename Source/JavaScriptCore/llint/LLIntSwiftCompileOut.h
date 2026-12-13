@@ -42,6 +42,31 @@
 
 #if WK_SWIFT_LLINT_COMPILE_OUT
 
+// llint_entry is compiled out too (SwiftLLIntCompiledOut.txt: llint_entry =drop): the opcode map entries it still
+// stored, the asm labels that are not compiled out (the Wasm glue that stays asm, the wide glue labels' trap stubs),
+// are a table offlineasm writes in their place (swift_llint.rb, SWIFT_LLINT_OPCODE_MAP_TABLE), ended by a zero entry.
+// Every other entry stays zero for the install, as llint_entry left it.
+#if !ENABLE(OFFLINE_ASM_ALT_ENTRY)
+#error "swift_llint_opcode_map_table names the asm labels by their alt-entry symbols"
+#endif
+struct SwiftLLIntOpcodeMapTableEntry {
+    JSC::Opcode code;
+    uint32_t opcodeID;
+    uint32_t map; // 0 narrow, 1 wide16, 2 wide32
+};
+extern "C" const SwiftLLIntOpcodeMapTableEntry swift_llint_opcode_map_table[];
+
+static void swiftLLIntFillOpcodeMaps(JSC::Opcode* opcodeMap, JSC::Opcode* opcodeMapWide16, JSC::Opcode* opcodeMapWide32)
+{
+    // llint_entry crashed when called after the config was frozen.
+    RELEASE_ASSERT(!g_jscConfig.initializeHasBeenCalled);
+    JSC::Opcode* maps[] = { opcodeMap, opcodeMapWide16, opcodeMapWide32 };
+    for (const SwiftLLIntOpcodeMapTableEntry* entry = swift_llint_opcode_map_table; entry->code; ++entry) {
+        RELEASE_ASSERT(entry->map < 3 && entry->opcodeID < JSC::numOpcodeIDs);
+        maps[entry->map][entry->opcodeID] = entry->code;
+    }
+}
+
 // A compiled-out handler: swift_llint.rb leaves its label as a trap (brk #0x5c1d) and drops its llint_entry store, so
 // its map entry is still zero before the install (a map entry is zero for no other reason).
 static bool swiftLLIntIsCompiledOut(JSC::Opcode handler)

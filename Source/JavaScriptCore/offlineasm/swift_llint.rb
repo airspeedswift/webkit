@@ -29,9 +29,9 @@ require "set"
 # here runs and the generated code is the normal one.
 #
 # <file> lists handler labels, one per line, without the leading underscore (llint_op_add,
-# llint_op_add_wide16, ...); '#' starts a comment. A listed label is no longer an entry point: it stays (llint_entry,
-# InitBytecodes.asm, still fills the opcode maps from it, and installSwiftLLIntHandlers copies those maps before
-# overwriting the entries with the Swift handlers) but is followed by one trap instruction, so a hand-back that
+# llint_op_add_wide16, ...); '#' starts a comment. A listed label is no longer an entry point: it stays (its opcode
+# map entry is no longer filled from it, see below, and installSwiftLLIntHandlers puts the Swift handler there) but
+# is followed by one trap instruction, so a hand-back that
 # should no longer exist traps instead of running stale asm. Then, in the region a listed handler owns (from its
 # label to the next handler label, i.e. including the glue labels after its body such as _js_trampoline_<op> and
 # _<op>_return_location), every instruction and local label that nothing else reaches is removed. "Reaches" is
@@ -54,7 +54,8 @@ SWIFT_LLINT_COMPILE_OUT_TRAP = "brk #0x5c1d"
 
 # A line "<label> =swift" compiles the label out like the others, but leaves it as a branch to its Swift entry,
 # _swift_llint_entry_<label>, instead of a trap: for a label that asm still kept names directly (the throw
-# trampoline, which vmEntry's llint_call_javascript and llint_default_call_trampoline jump to).
+# trampoline, which vmEntry's llint_call_javascript and llint_default_call_trampoline jumped to; no line uses it since
+# vmEntry and llint_entry went to Swift and C++).
 $swiftLLIntRedirects = Set.new
 # A line "<label> =drop" compiles the label out and does not emit it at all: for a global C symbol that Swift now
 # defines under the same name (vmEntry, which C++ calls directly), where a trap or a branch would be a
@@ -86,6 +87,13 @@ $swiftLLIntRegions = Set.new
 # asm (_wasm_ipint_call_return_location, after mINT's `call ws0`), where the callee returns to the label and the
 # branch takes the results, still live in their registers, into Swift.
 $swiftLLIntResumes = {}
+# The line "llint_entry =drop" removes the function that fills the opcode maps (InitBytecodes.asm, one
+# pcrtoaddr / move / storep per entry) from the asm: the entries it still stores (the labels that are not listed: the
+# Wasm glue that stays asm and the trap stubs of the wide glue labels) become a data table instead,
+# _swift_llint_opcode_map_table in __DATA,__const: { .quad label, .long opcode index, .long map (0 narrow, 1 wide16,
+# 2 wide32) } per entry, ended by a zero entry, from which LLIntData.cpp (swiftLLIntFillOpcodeMaps,
+# LLIntSwiftCompileOut.h) fills the maps. The label is its alt-entry symbol (OFFLINE_ASM_LOCAL_LABEL's global alias).
+SWIFT_LLINT_OPCODE_MAP_TABLE = "_swift_llint_opcode_map_table"
 
 def swiftLLIntLocalLabelBase(name)
     name.sub(/\A[._]/, "").sub(/\A\w+?__/, "")
@@ -235,17 +243,34 @@ def swiftLLIntCompileOut(ast, path)
     # handler).
     entryStore = Array.new(list.size, false)
     entries = 0
+    # With llint_entry =drop, the stores of the labels that are not listed go into the data table (see
+    # SWIFT_LLINT_OPCODE_MAP_TABLE); only the ones inside llint_entry, from its label to the next handler label.
+    mapTable = $swiftLLIntDrops.include?("llint_entry")
+    mapTableEntries = []
+    entryStart = list.index { | node | node.is_a? Label and node.name == "_llint_entry" }
+    raise "#{path}: llint_entry =drop, but there is no _llint_entry" if mapTable and not entryStart
+    entryEnd = entryStart && ((entryStart + 1...list.size).find { | j | list[j].is_a? Label and (list[j].name.start_with?("_llint_") or list[j].name.start_with?("_ipint_")) } || list.size)
     list.each_with_index {
         | node, i |
         next unless node.is_a? Instruction and node.opcode == "pcrtoaddr"
         target = node.operands[0]
-        next unless target.is_a? LabelReference and wanted.include? target.label.name[1..-1]
+        next unless target.is_a? LabelReference
         mv = list[i + 1]
         st = list[i + 2]
         next unless mv.is_a? Instruction and mv.opcode == "move" and st.is_a? Instruction and st.opcode == "storep"
-        entryStore[i] = entryStore[i + 1] = entryStore[i + 2] = true
-        entries += 1
+        if wanted.include? target.label.name[1..-1]
+            entryStore[i] = entryStore[i + 1] = entryStore[i + 2] = true
+            entries += 1
+        elsif mapTable and entryStart < i and i < entryEnd
+            index = mv.operands[0]
+            address = st.operands[1]
+            raise "#{path}: llint_entry store of #{target.label.name}: unexpected operands" unless index.is_a? Immediate and address.is_a? BaseIndex and address.base.is_a? RegisterID
+            map = { "t0" => 0, "t1" => 1, "t2" => 2 }[address.base.name] # a0, a1, a2 on ARM64 (LowLevelInterpreter.asm)
+            raise "#{path}: llint_entry store of #{target.label.name} into #{address.base.name}" unless map
+            mapTableEntries << [target.label.name, index.value, map]
+        end
     }
+    raise "#{path}: llint_entry =drop, but no map store is left for the table" if mapTable and mapTableEntries.empty?
 
     found = Set.new
     newList = []
@@ -316,6 +341,17 @@ def swiftLLIntCompileOut(ast, path)
         kept += 1 if owned[i] and node.is_a? Instruction
         newList << node
     }
+    if mapTable
+        # The table, in a data section, then back to the asm's text section (OFFLINE_ASM_TEXT_SECTION on Darwin) for
+        # OFFLINE_ASM_END's trailing trap.
+        origin = list[entryStart].codeOrigin
+        lines = [".section __DATA,__const", ".p2align 3", ".globl #{SWIFT_LLINT_OPCODE_MAP_TABLE}",
+                 ".private_extern #{SWIFT_LLINT_OPCODE_MAP_TABLE}", "#{SWIFT_LLINT_OPCODE_MAP_TABLE}:"]
+        mapTableEntries.each { | label, index, map | lines += [".quad #{label}", ".long #{index}", ".long #{map}"] }
+        lines += [".quad 0", ".long 0", ".long 0", ".section __TEXT,__jsc_int,regular,pure_instructions"]
+        lines.each { | line | newList << Instruction.new(origin, "emit", [StringLiteral.new(origin, "\"#{line}\"")]) }
+        $stderr.puts "offlineasm: llint_entry dropped: #{mapTableEntries.size} opcode map entries in #{SWIFT_LLINT_OPCODE_MAP_TABLE}"
+    end
     exportedGlobals = Set.new(list.select { | node | node.is_a? Label }.map { | node | node.name[1..-1] })
     unexported = $swiftLLIntExports.reject { | n | exportedGlobals.include? n or localExports[n] }
     raise "#{path}: =export names no label: #{unexported.sort.join(', ')}" unless unexported.empty?

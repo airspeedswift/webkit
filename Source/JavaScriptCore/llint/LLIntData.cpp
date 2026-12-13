@@ -314,7 +314,11 @@ void initialize()
 #endif
 
     // Step 1: fill in opcodeMaps.
+#if WK_SWIFT_LLINT && CPU(ARM64) && !CPU(ARM64E) && WK_SWIFT_LLINT_COMPILE_OUT
+    swiftLLIntFillOpcodeMaps(opcodeMap, opcodeMapWide16, opcodeMapWide32);
+#else
     llint_entry(opcodeMap, opcodeMapWide16, opcodeMapWide32);
+#endif
 
 #if WK_SWIFT_LLINT && CPU(ARM64) && !CPU(ARM64E)
     if (swiftLLIntCompileOutRequired() || Options::useSwiftLLIntHandlers())
