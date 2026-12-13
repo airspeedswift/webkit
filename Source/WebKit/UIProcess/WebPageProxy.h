@@ -871,7 +871,7 @@ public:
     NODELETE PAL::SessionID sessionID() const;
 
     WebFrameProxy* mainFrame() const { return m_mainFrame.get(); }
-    void setTopDocumentSyncData(Ref<WebCore::DocumentSyncData>&&);
+    void setTopDocumentSyncData(Ref<WebCore::DocumentSyncData>);
     Ref<WebCore::DocumentSyncData> topDocumentSyncData() const;
     WebFrameProxy* focusedFrame() const LIFETIME_BOUND { return m_focusedFrame.get(); }
     WebFrameProxy* focusedOrMainFrame() const LIFETIME_BOUND { return m_focusedFrame ? m_focusedFrame.get() : m_mainFrame.get(); }
@@ -886,7 +886,7 @@ public:
 
     std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess(IPC::Connection&) const;
 
-    void addPreviouslyVisitedPath(const String&);
+    void addPreviouslyVisitedPath(String);
 
     bool isLockdownModeExplicitlySet() const { return m_isLockdownModeExplicitlySet; }
     bool shouldEnableLockdownMode() const;
@@ -967,7 +967,7 @@ public:
     bool inspectable() const;
     void setInspectable(bool);
     String remoteInspectionNameOverride() const;
-    void setRemoteInspectionNameOverride(const String&);
+    void setRemoteInspectionNameOverride(String);
     void remoteInspectorInformationDidChange();
 #endif
 
@@ -1181,7 +1181,7 @@ public:
 
     void triggerBrowsingContextGroupSwitchForNavigation(WebCore::NavigationIdentifier, WebCore::BrowsingContextGroupSwitchDecision, const NavigationResponseForProcessSwap&, WebCore::ProcessIdentifier loadingWebProcess, NetworkResourceLoadIdentifier existingNetworkResourceLoadIdentifierToResume, MonotonicTime originalNavigationStartTime, CompletionHandler<void(NavigationResponseProcessSwapResult&&)>&&);
     void triggerProcessSwapForEnhancedSecurity(WebCore::NavigationIdentifier, const WebCore::Site& responseSite, WebCore::ProcessIdentifier loadingWebProcess, NetworkResourceLoadIdentifier existingNetworkResourceLoadIdentifierToResume, MonotonicTime originalNavigationStartTime, CompletionHandler<void(NavigationResponseProcessSwapResult&&)>&&);
-    bool needsDocumentIsolationPolicyProcess(const URL&, WebCore::DocumentIsolationPolicyValue headerPolicy, bool isMainFrame) const;
+    bool needsDocumentIsolationPolicyProcess(URL, WebCore::DocumentIsolationPolicyValue headerPolicy, bool isMainFrame) const;
     void triggerProcessSwapForDocumentIsolationPolicy(WebCore::NavigationIdentifier, const NavigationResponseForProcessSwap&, WebCore::ProcessIdentifier loadingWebProcess, NetworkResourceLoadIdentifier existingNetworkResourceLoadIdentifierToResume, MonotonicTime originalNavigationStartTime, CompletionHandler<void(NavigationResponseProcessSwapResult&&)>&&);
 
     // At this time, pageExtendedBackgroundColor can be set via pageExtendedBackgroundColorDidChange() which is a message
@@ -1217,7 +1217,7 @@ public:
     NODELETE PageClient* pageClient() const;
 
     void setViewNeedsDisplay(const WebCore::Region&);
-    void requestScroll(const WebCore::FloatPoint& scrollPosition, const WebCore::IntPoint& scrollOrigin, WebCore::ScrollIsAnimated, WebCore::InterruptScrollAnimation);
+    void requestScroll(WebCore::FloatPoint scrollPosition, WebCore::IntPoint scrollOrigin, WebCore::ScrollIsAnimated, WebCore::InterruptScrollAnimation);
 
     // FIXME: This is a scroll offset, unadjusted for content insets.
     WebCore::FloatPoint viewScrollPosition() const;
@@ -1609,7 +1609,7 @@ public:
     void sendMouseEvent(WebCore::FrameIdentifier, Ref<NativeWebMouseEvent>&&, std::optional<Vector<SandboxExtensionHandle>>&&, UpdateProcessAwaitingMouseEventReply = UpdateProcessAwaitingMouseEventReply::Yes);
     void handleMouseEvent(Ref<NativeWebMouseEvent>&&);
     void recordUIProcessUserActivation(const WebEvent&);
-    void dispatchMouseDidMoveOverElementForModifierFlagsChange(Ref<NativeWebMouseEvent>&&);
+    void dispatchMouseDidMoveOverElementForModifierFlagsChange(Ref<NativeWebMouseEvent>);
 
     void doAfterProcessingAllPendingMouseEvents(CompletionHandler<void()>&&);
     void didFinishProcessingAllPendingMouseEvents();
@@ -1679,7 +1679,7 @@ public:
 
     const String& userAgent() const LIFETIME_BOUND { return m_userAgent; }
     NODELETE String userAgentForURL(const URL&);
-    void setApplicationNameForUserAgent(const String&);
+    void setApplicationNameForUserAgent(String);
     const String& applicationNameForUserAgent() const LIFETIME_BOUND { return m_applicationNameForUserAgent; }
     void setApplicationNameForDesktopUserAgent(const String& applicationName) { m_applicationNameForDesktopUserAgent = applicationName; }
     const String& applicationNameForDesktopUserAgent() const LIFETIME_BOUND { return m_applicationNameForDesktopUserAgent; }
@@ -1693,7 +1693,7 @@ public:
 #endif
 
     bool supportsTextEncoding() const;
-    void setCustomTextEncodingName(const String&);
+    void setCustomTextEncodingName(String);
     String customTextEncodingName() const { return m_customTextEncodingName; }
 
     bool areActiveDOMObjectsAndAnimationsSuspended() const { return m_areActiveDOMObjectsAndAnimationsSuspended; }
@@ -1882,8 +1882,8 @@ public:
     void hideFindUI();
     void countStringMatches(const String&, OptionSet<FindOptions>, unsigned maxMatchCount);
     void replaceMatches(Vector<uint32_t>&& matchIndices, const String& replacementText, bool selectionOnly, CompletionHandler<void(uint64_t)>&&);
-    void setTextIndicator(RefPtr<WebCore::TextIndicator>&&, WebCore::TextIndicatorLifetime);
-    void updateTextIndicator(RefPtr<WebCore::TextIndicator>&&);
+    void setTextIndicator(RefPtr<WebCore::TextIndicator>, WebCore::TextIndicatorLifetime);
+    void updateTextIndicator(RefPtr<WebCore::TextIndicator>);
     void setTextIndicatorAnimationProgress(float);
     void clearTextIndicator();
     void clearTextIndicatorWithAnimation(WebCore::TextIndicatorDismissalAnimation);
@@ -1973,7 +1973,7 @@ public:
     void performDragOperation(WebCore::DragData&, const String& dragStorageName, SandboxExtensionHandle&&, Vector<SandboxExtensionHandle>&&);
 
     void didPerformDragControllerAction(std::optional<WebCore::DragOperation>, WebCore::DragHandlingMethod, bool mouseIsOverFileInput, unsigned numberOfItemsToBeAccepted, const WebCore::IntRect& insertionRect, const WebCore::IntRect& editableElementRect);
-    void dragEnded(const WebCore::IntPoint& clientPosition, const WebCore::IntPoint& globalPosition, OptionSet<WebCore::DragOperation>);
+    void dragEnded(WebCore::IntPoint clientPosition, WebCore::IntPoint globalPosition, OptionSet<WebCore::DragOperation>);
     void didStartDrag(std::optional<WebCore::FrameIdentifier> = std::nullopt);
     void dragCancelled(std::optional<WebCore::FrameIdentifier> = std::nullopt);
     void setDragCaretRect(const WebCore::IntRect&);
@@ -2042,7 +2042,7 @@ public:
 
     void addEditCommand(WebEditCommandProxy&);
     void removeEditCommand(WebEditCommandProxy&);
-    void registerEditCommand(Ref<WebEditCommandProxy>&&, UndoOrRedo);
+    void registerEditCommand(Ref<WebEditCommandProxy>, UndoOrRedo);
 
     bool canUndo();
     bool canRedo();
@@ -2133,7 +2133,7 @@ public:
     void dataTaskWithRequest(WebCore::ResourceRequest&&, const std::optional<WebCore::SecurityOriginData>& topOrigin, bool shouldRunAtForegroundPriority, CompletionHandler<void(API::DataTask&)>&&);
 
     void advanceToNextMisspelling(bool startBeforeSelection);
-    void changeSpellingToWord(const String& word);
+    void changeSpellingToWord(String word);
 #if USE(APPKIT)
     void uppercaseWord();
     void lowercaseWord();
@@ -2281,14 +2281,14 @@ public:
 
     void setViewportSegments(const WebCore::ViewportSegments&);
 
-    void didReceiveAuthenticationChallengeProxy(Ref<AuthenticationChallengeProxy>&&, NegotiatedLegacyTLS);
+    void didReceiveAuthenticationChallengeProxy(Ref<AuthenticationChallengeProxy>, NegotiatedLegacyTLS);
     bool canShowLocalNetworkAccessPrompt(const WebCore::ClientOrigin&) const;
     void requestLocalNetworkAccessPermission(const WebCore::ClientOrigin&, WebCore::IPAddressSpace, CompletionHandler<void(bool)>&&);
     void queryLocalNetworkAccessPermission(const WebCore::SecurityOriginData& topOrigin, WebCore::IPAddressSpace, CompletionHandler<void(std::optional<WebCore::PermissionState>)>&&);
     void negotiatedLegacyTLS();
-    void didNegotiateModernTLS(const URL&);
+    void didNegotiateModernTLS(URL);
 
-    void didBlockLoadToKnownTracker(const URL&);
+    void didBlockLoadToKnownTracker(URL);
     void didApplyLinkDecorationFiltering(const URL&, const URL&);
 
     SpellDocumentTag spellDocumentTag();
@@ -2543,7 +2543,7 @@ public:
     static RefPtr<WebPageProxy> nonEphemeralWebPageProxy();
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    RefPtr<API::Attachment> attachmentForIdentifier(const String& identifier) const;
+    RefPtr<API::Attachment> attachmentForIdentifier(String identifier) const;
     void insertAttachment(Ref<API::Attachment>&&, CompletionHandler<void()>&&);
     void updateAttachmentAttributes(const API::Attachment&, CompletionHandler<void()>&&);
     void serializedAttachmentDataForIdentifiers(const Vector<String>&, CompletionHandler<void(Vector<WebCore::SerializedAttachmentData>&&)>&&);
@@ -2563,9 +2563,9 @@ public:
 
     NODELETE bool isPageOpenedByDOMShowingInitialEmptyDocument() const;
 
-    WebCore::IntRect syncRootViewToScreen(const WebCore::IntRect& viewRect);
+    WebCore::IntRect syncRootViewToScreen(WebCore::IntRect viewRect);
 
-    void didSelectOption(const String&, std::optional<WebCore::FrameIdentifier>);
+    void didSelectOption(String, std::optional<WebCore::FrameIdentifier>);
     void didCloseSuggestions(std::optional<WebCore::FrameIdentifier>);
 
     void didChooseDate(StringView);
@@ -2930,7 +2930,7 @@ public:
     WKQuickLookPreviewController *quickLookPreviewController() const LIFETIME_BOUND { return m_quickLookPreviewController.get(); }
 #endif
 
-    RefPtr<WebProcessProxy> processForSite(const WebCore::Site&);
+    RefPtr<WebProcessProxy> processForSite(WebCore::Site);
 
     void observeAndCreateRemoteSubframesInOtherProcesses(WebFrameProxy&, const String& frameName);
     void broadcastDocumentSyncData(IPC::Connection&, const WebCore::DocumentSyncSerializationData&);
@@ -3282,7 +3282,7 @@ public:
 #if ENABLE(WEB_ARCHIVE)
     bool didLoadWebArchive() const { return !!m_replacedDataStoreForWebArchiveLoad; }
     WebsiteDataStore* replacedDataStoreForWebArchiveLoad() const LIFETIME_BOUND { return m_replacedDataStoreForWebArchiveLoad.get(); }
-    void setReplacedDataStoreForWebArchiveLoad(Ref<WebsiteDataStore>&&);
+    void setReplacedDataStoreForWebArchiveLoad(Ref<WebsiteDataStore>);
 #else
     bool didLoadWebArchive() const { return false; }
 #endif
@@ -3298,7 +3298,7 @@ public:
 #endif
 
 #if ENABLE(VIDEO)
-    void setCaptionDisplaySettingsPreviewProfileID(WebProcessProxy&, const String&);
+    void setCaptionDisplaySettingsPreviewProfileID(WebProcessProxy&, String);
     void showCaptionDisplaySettingsPreview(WebProcessProxy&, WebCore::HTMLMediaElementIdentifier);
     void hideCaptionDisplaySettingsPreview(WebProcessProxy&, WebCore::HTMLMediaElementIdentifier);
 #endif
@@ -3490,7 +3490,7 @@ private:
     RefPtr<FrameState> frameStateForBackForwardChildFrame(WebFrameProxy&, WebCore::BackForwardItemIdentifier);
     void decidePolicyForNewWindowAction(IPC::Connection&, NavigationActionData&&, const String& frameName, CompletionHandler<void(PolicyDecision&&)>&&);
     void decidePolicyForResponse(IPC::Connection&, FrameInfoData&&, std::optional<WebCore::NavigationIdentifier>, const WebCore::ResourceResponse&, const WebCore::ResourceRequest&, bool canShowMIMEType, String&& downloadAttribute, bool isShowingInitialAboutBlank, WebCore::CrossOriginOpenerPolicyValue activeDocumentCOOPValue, CompletionHandler<void(PolicyDecision&&)>&&);
-    void beginSafeBrowsingCheck(const URL&, API::Navigation&, bool forMainFrameNavigation);
+    void beginSafeBrowsingCheck(URL, API::Navigation&, bool forMainFrameNavigation);
     void showBrowsingWarning(RefPtr<WebKit::BrowsingWarning>&&);
     void completeSafeBrowsingCheckForModals(bool userProceeded);
     void drainDeferredModalsForNewNavigation();
@@ -3522,7 +3522,7 @@ private:
     void runJavaScriptAlert(IPC::Connection&, WebCore::FrameIdentifier, FrameInfoData&&, String&&, CompletionHandler<void()>&&);
     void runJavaScriptConfirm(IPC::Connection&, WebCore::FrameIdentifier, FrameInfoData&&, String&&, CompletionHandler<void(bool)>&&);
     void runJavaScriptPrompt(IPC::Connection&, WebCore::FrameIdentifier, FrameInfoData&&, String&&, String&&, CompletionHandler<void(const String&)>&&);
-    void setStatusText(const String&);
+    void setStatusText(String);
     void mouseDidMoveOverElement(WebHitTestResultData&&, OptionSet<WebEventModifier>);
     void dispatchFakeMouseMoveEventInRemoteFrame(IPC::Connection&, WebCore::FrameIdentifier, const WebCore::DoublePoint&, const WebCore::DoublePoint&);
     void performHitTestForModifierFlagsChangeInFrame(WebCore::FrameIdentifier, Ref<WebMouseEvent>&&);
@@ -3912,7 +3912,7 @@ private:
     void didInsertAttachmentWithIdentifier(IPC::Connection&, const String& identifier, const String& source, WebCore::AttachmentAssociatedElementType);
     void didRemoveAttachmentWithIdentifier(IPC::Connection&, const String& identifier);
     void didRemoveAttachment(API::Attachment&);
-    Ref<API::Attachment> ensureAttachment(const String& identifier);
+    Ref<API::Attachment> ensureAttachment(String identifier);
     void invalidateAllAttachments();
 
 #if PLATFORM(IOS_FAMILY)
