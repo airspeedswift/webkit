@@ -56,7 +56,7 @@ extension JSC.JSTokenType {
 extension Parser {
     // MARK: Source elements
 
-    mutating func isArrowFunctionParameters<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> Bool {
+    mutating func isArrowFunctionParameters<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> Bool {
         if match(.openParen) {
             let saveArrowFunctionPoint = createSavePoint(&context, &facade)
             next([], &facade)
@@ -101,12 +101,12 @@ extension Parser {
         return false
     }
 
-    mutating func parseExpression<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
         guard canRecurse(&facade) else {
             return failForStackOverflow()
         }
         let headLocation = tokenLocation
-        let node = parseAssignmentExpression(&context, &facade)
+        var node = parseAssignmentExpression(&context, &facade)
         if node.isNull {
             return fail("Cannot parse expression")
         }
@@ -114,7 +114,7 @@ extension Parser {
         if !match(.comma) {
             return node
         }
-        recordPauseLocation(context.breakpointLocation(&facade, node), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &node), &facade)
         next([], &facade)
         parserState.nonTrivialExpressionCount &+= 1
         parserState.nonLHSCount &+= 1
@@ -123,7 +123,7 @@ extension Parser {
         if right.isNull {
             return fail("Cannot parse expression in a comma expression")
         }
-        recordPauseLocation(context.breakpointLocation(&facade, right), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &right), &facade)
         context.setEndOffset(&facade, right, Int32(bitPattern: lastTokenLocation.endOffset))
         let head = context.createCommaExpr(&facade, headLocation, node)
         var tail = context.appendToCommaExpr(&facade, tailLocation, head, right)
@@ -135,14 +135,14 @@ extension Parser {
                 return fail("Cannot parse expression in a comma expression")
             }
             context.setEndOffset(&facade, right, Int32(bitPattern: lastTokenLocation.endOffset))
-            recordPauseLocation(context.breakpointLocation(&facade, right), &facade)
+            recordPauseLocation(context.breakpointLocation(&facade, &right), &facade)
             tail = context.appendToCommaExpr(&facade, tailLocation, tail, right)
         }
         context.setEndOffset(&facade, head, Int32(bitPattern: lastTokenLocation.endOffset))
         return head
     }
 
-    func metaPropertyName<B: TreeBuilder>(
+    func metaPropertyName<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ expr: B.Expression,
         _ facade: inout JSC.JSParseFacade
@@ -156,7 +156,7 @@ extension Parser {
         fatalError("metaPropertyName: not new.target or import.meta")
     }
 
-    mutating func isSimpleAssignmentTarget<B: TreeBuilder>(
+    mutating func isSimpleAssignmentTarget<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ expr: B.Expression,
         ignoringStrictCheck ignoreStrictCheck: Bool,
@@ -167,7 +167,7 @@ extension Parser {
         context.isLocation(&facade, expr) || (!(strictMode || ignoreStrictCheck) && context.isFunctionCall(&facade, expr))
     }
 
-    mutating func parseDestructuringAssignment<B: TreeBuilder>(
+    mutating func parseDestructuringAssignment<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ savePoint: SavePoint,
         _ location: JSC.JSTokenLocation,
@@ -198,7 +198,7 @@ extension Parser {
         return context.createDestructuringAssignment(&facade, location, pattern, rhs)
     }
 
-    mutating func parseArrowFunctionCandidate<B: TreeBuilder>(
+    mutating func parseArrowFunctionCandidate<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ savePoint: SavePoint,
         _ location: JSC.JSTokenLocation,
@@ -239,7 +239,10 @@ extension Parser {
         return nil
     }
 
-    mutating func parseAssignmentExpression<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseAssignmentExpression<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.Expression {
         assert(!hasError)
 
         guard canRecurse(&facade) else {
@@ -435,7 +438,7 @@ extension Parser {
     }
 
     @inline(never)
-    private mutating func failMetaPropertyAssignment<B: TreeBuilder>(
+    private mutating func failMetaPropertyAssignment<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ lhs: B.Expression,
         _ facade: inout JSC.JSParseFacade
@@ -453,7 +456,7 @@ extension Parser {
         .source(start: Int(token.startPosition.offset), end: Int(token.endPosition.offset))
     }
 
-    mutating func parseYieldExpression<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseYieldExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
         // YieldExpression[In] :
         //     yield
         //     yield [no LineTerminator here] AssignmentExpression[?In, Yield]
@@ -488,7 +491,7 @@ extension Parser {
         return context.createYield(&facade, location, argument, delegate, divotStart, argumentStart, lastTokenEndPosition)
     }
 
-    mutating func parseAwaitExpression<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseAwaitExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
         assert(match(.awaitKeyword))
         assert(scopes[topScope].isAsyncFunction || isModuleParseMode)
         assert(JSC.isAsyncFunctionParseMode(parseMode) || isModuleParseMode)
@@ -511,7 +514,10 @@ extension Parser {
         return context.createAwait(&facade, location, argument, divotStart, argumentStart, lastTokenEndPosition)
     }
 
-    mutating func parseConditionalExpression<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseConditionalExpression<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.Expression {
         let location = tokenLocation
         let cond = parseBinaryExpression(&context, &facade)
         if cond.isNull {
@@ -557,7 +563,7 @@ extension Parser {
         return Int32(token.rawValue & JSC.JSTokenType.binaryOpPrecedenceMask)
     }
 
-    mutating func parseBinaryExpression<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
+    mutating func parseBinaryExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
         var operandStackDepth: Int32 = 0
         var operatorStackDepth: Int32 = 0
         let savedBinaryExpression = context.enterBinaryExpression()

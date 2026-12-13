@@ -98,6 +98,7 @@ namespace JSC {
 
 class ArgList;
 class BuiltinExecutables;
+class BytecodeGeneratorContextState;
 class BytecodeIntrinsicRegistry;
 class CallFrame;
 enum class CallMode;
@@ -1315,6 +1316,9 @@ private:
 #endif
 
     DoublyLinkedList<Debugger> m_debuggers;
+public:
+    // Last, so every member before it keeps its offset: the generator's state, cleared after each function, keeps its capacity.
+    std::unique_ptr<BytecodeGeneratorContextState> bytecodeGeneratorContextState;
 
     friend class Heap;
     friend class ExceptionScope; // Friend for exception checking purpose only.

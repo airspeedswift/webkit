@@ -28,7 +28,7 @@ private enum ForHeader {
 }
 
 extension Parser {
-    mutating func parseDoWhileStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseDoWhileStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.doKeyword))
         next([], &facade)
         let statement = parseLoopBody(&context, &facade)
@@ -45,11 +45,11 @@ extension Parser {
         if match(.closeParen) {
             return semanticFail("Must provide an expression as a do-while loop condition")
         }
-        let expr = parseExpression(&context, &facade)
+        var expr = parseExpression(&context, &facade)
         if expr.isNull {
             return fail("Unable to parse do-while loop condition")
         }
-        recordPauseLocation(context.breakpointLocation(&facade, expr), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &expr), &facade)
         if !handleProductionOrFail(.closeParen, ")", "end", "a do-while loop condition", &facade) {
             return .null
         }
@@ -57,7 +57,7 @@ extension Parser {
         return context.createDoWhileStatement(&facade, location, statement, expr)
     }
 
-    mutating func parseWhileStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseWhileStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.whileKeyword))
         let location = tokenLocation
         next([], &facade)
@@ -68,11 +68,11 @@ extension Parser {
         if match(.closeParen) {
             return semanticFail("Must provide an expression as a while loop condition")
         }
-        let expr = parseExpression(&context, &facade)
+        var expr = parseExpression(&context, &facade)
         if expr.isNull {
             return fail("Unable to parse while loop condition")
         }
-        recordPauseLocation(context.breakpointLocation(&facade, expr), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &expr), &facade)
         if !handleProductionOrFail(.closeParen, ")", "end", "a while loop condition", &facade) {
             return .null
         }
@@ -85,7 +85,7 @@ extension Parser {
     }
 
     /// Pops the for loop's lexical scope, if it pushed one.
-    private mutating func popForLoopLexicalScope<B: TreeBuilder>(
+    private mutating func popForLoopLexicalScope<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ lexicalScope: inout ScopeRef?,
         _ facade: inout JSC.JSParseFacade
@@ -97,7 +97,7 @@ extension Parser {
         return popScope(scope, shouldTrackClosedVariables: B.needsFreeVariableInfo, takeContainers: B.createsAST, &facade).lexicalVariables
     }
 
-    mutating func parseForStatement<B: TreeBuilder>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
+    mutating func parseForStatement<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Statement {
         assert(match(.forKeyword))
         let location = tokenLocation
         var isAwaitFor = false
@@ -286,7 +286,7 @@ extension Parser {
 
                 // While for-in uses Expression, for-of / for-await-of use AssignmentExpression.
                 // https://tc39.es/ecma262/#sec-for-in-and-for-of-statements
-                let expr: B.Expression
+                var expr: B.Expression
                 if isOfEnumeration {
                     expr = parseAssignmentExpression(&context, &facade)
                 } else {
@@ -295,7 +295,7 @@ extension Parser {
                 if expr.isNull {
                     return fail("Expected expression to enumerate")
                 }
-                recordPauseLocation(context.breakpointLocation(&facade, expr), &facade)
+                recordPauseLocation(context.breakpointLocation(&facade, &expr), &facade)
                 let exprEnd = lastTokenEndPosition
 
                 if !handleProductionOrFail(.closeParen, ")", "end", isOfEnumeration ? "a for-of header" : "a for-in header", &facade) {
@@ -384,7 +384,7 @@ extension Parser {
                     if decls.isNull {
                         return fail("Cannot parse for loop declarations")
                     }
-                    recordPauseLocation(context.breakpointLocation(&facade, decls), &facade)
+                    recordPauseLocation(context.breakpointLocation(&facade, &decls), &facade)
                 }
             }
         }
@@ -395,7 +395,7 @@ extension Parser {
             }
             // Standard for loop
             if !decls.isNull {
-                recordPauseLocation(context.breakpointLocation(&facade, decls), &facade)
+                recordPauseLocation(context.breakpointLocation(&facade, &decls), &facade)
             }
             next([], &facade)
             var condition = B.Expression.null
@@ -411,7 +411,7 @@ extension Parser {
                 if condition.isNull {
                     return fail("Cannot parse for loop condition expression")
                 }
-                recordPauseLocation(context.breakpointLocation(&facade, condition), &facade)
+                recordPauseLocation(context.breakpointLocation(&facade, &condition), &facade)
             }
             if !consumeOrFail(.semicolon, "Expected a ';' after the for loop condition expression", &facade) {
                 return .null
@@ -423,7 +423,7 @@ extension Parser {
                 if increment.isNull {
                     return fail("Cannot parse for loop iteration expression")
                 }
-                recordPauseLocation(context.breakpointLocation(&facade, increment), &facade)
+                recordPauseLocation(context.breakpointLocation(&facade, &increment), &facade)
             }
             if !handleProductionOrFail(.closeParen, ")", "end", "a for-loop header", &facade) {
                 return .null
@@ -472,7 +472,7 @@ extension Parser {
 
         // While for-in uses Expression, for-of / for-await-of use AssignmentExpression.
         // https://tc39.es/ecma262/#sec-for-in-and-for-of-statements
-        let expr: B.Expression
+        var expr: B.Expression
         if isOfEnumeration {
             expr = parseAssignmentExpression(&context, &facade)
         } else {
@@ -481,7 +481,7 @@ extension Parser {
         if expr.isNull {
             return fail(ErrorMessage.text("Cannot parse subject for-" + (isOfEnumeration ? "of" : "in") + " statement"))
         }
-        recordPauseLocation(context.breakpointLocation(&facade, expr), &facade)
+        recordPauseLocation(context.breakpointLocation(&facade, &expr), &facade)
         let exprEnd = lastTokenEndPosition
 
         if !handleProductionOrFail(.closeParen, ")", "end", isOfEnumeration ? "a for-of header" : "a for-in header", &facade) {
