@@ -175,10 +175,13 @@ def swiftLLIntCompileOut(ast, path)
     raise "#{path}: =region names no local label: #{unmatched.sort.join(', ')}" unless unmatched.empty?
 
     # Reachability. Roots: every Label that is not listed, and every node outside the owned regions (kept as is,
-    # so whatever it names must stay).
+    # so whatever it names must stay), except those that emit no code (a Skip, an annotation): they name nothing, and
+    # control reaches what follows one only by falling through the code before it, which the walk from that code
+    # follows. As a root, the Skip that an `if` leaves between a noWide stub's break and an =region label right after
+    # it (ipint_entry's .ipint_entry_end_local) would otherwise "fall" into the region and keep it.
     reached = Array.new(list.size, false)
     work = []
-    list.each_with_index { | node, i | work << i if (node.is_a? Label and not listed.call(node)) or not owned[i] }
+    list.each_with_index { | node, i | work << i if (node.is_a? Label and not listed.call(node)) or (not owned[i] and not (node.is_a? Skip or swiftLLIntAnnotation?(node))) }
     localExports = {}
     list.each_with_index {
         | node, i |

@@ -35,11 +35,16 @@ N=${SWIFT_LLINT_TOOLCHAIN:?set SWIFT_LLINT_TOOLCHAIN to the swift-macosx-arm64 b
 SDK=${SWIFT_LLINT_SDK:-$(xcrun --sdk macosx --show-sdk-path)}
 OD=/Applications/XcodeMeadowE.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/llvm-objdump
 rm -f $OUT
-$N/bin/swiftc -target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature Embedded \
-  -enable-experimental-feature Lifetimes -strict-memory-safety -Werror StrictMemorySafety \
-  -enable-experimental-feature BecomeStatements -enable-experimental-feature BuiltinModule -wmo -parse-as-library -O -module-name SwiftIPInt \
-  -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 ${VSF:+-Xllvm -aarch64-enable-value-stack-copy-fold} \
-  -import-objc-header $S/SwiftLLIntBridge.h "$@" -c $S/ipint/IPInt.swift $([ -f $S/ipint/IPIntViews.swift ] && echo $S/ipint/IPIntViews.swift) $([ -f $S/ipint/IPIntI32.swift ] && echo $S/ipint/IPIntI32.swift) $([ -f $S/ipint/IPIntI64.swift ] && echo $S/ipint/IPIntI64.swift) $([ -f $S/ipint/IPIntMem.swift ] && echo $S/ipint/IPIntMem.swift) $([ -f $S/ipint/IPIntControl.swift ] && echo $S/ipint/IPIntControl.swift) $([ -f $S/ipint/IPIntDiv.swift ] && echo $S/ipint/IPIntDiv.swift) $([ -f $S/ipint/IPIntFloat.swift ] && echo $S/ipint/IPIntFloat.swift) $([ -f $S/ipint/IPIntCall.swift ] && echo $S/ipint/IPIntCall.swift) $([ -f $S/ipint/IPIntConv.swift ] && echo $S/ipint/IPIntConv.swift) $([ -f $S/ipint/IPIntAtomic.swift ] && echo $S/ipint/IPIntAtomic.swift) $([ -f $S/ipint/IPIntGC.swift ] && echo $S/ipint/IPIntGC.swift) $([ -f $S/ipint/IPIntSimd.swift ] && echo $S/ipint/IPIntSimd.swift) $([ -f $S/ipint/IPIntException.swift ] && echo $S/ipint/IPIntException.swift) $([ -f $S/ipint/IPIntCatch.swift ] && echo $S/ipint/IPIntCatch.swift) -o $OUT
+SWIFTC_FLAGS=(-target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature Embedded
+  -enable-experimental-feature Lifetimes -strict-memory-safety -Werror StrictMemorySafety
+  -enable-experimental-feature BecomeStatements -enable-experimental-feature BuiltinModule -wmo -parse-as-library -O -module-name SwiftIPInt
+  -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 ${VSF:+-Xllvm -aarch64-enable-value-stack-copy-fold}
+  -import-objc-header $S/SwiftLLIntBridge.h "$@")
+FILES=($S/ipint/IPInt.swift)
+for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry; do
+  [ -f $S/ipint/IPInt$f.swift ] && FILES+=($S/ipint/IPInt$f.swift)
+done
+$N/bin/swiftc "${SWIFTC_FLAGS[@]}" -c "${FILES[@]}" -o $OUT
 # By symbol (the first function in the section shows as ltmp0 in a plain -d, which an earlier label-based check missed:
 # local.get's windowed LEB used x19 and clobbered the instance). Both code sections: __text and __swift_ipint (the
 # handlers the Wasm fault handler takes as IPInt code; a plain nm types those `S`, not `T`, so select by section).
@@ -59,13 +64,48 @@ X9_SAVERS='^_swift_ipint_((call|call_indirect|call_ref|return_call|return_call_i
 # `mov x19, xN`), and their C-calling pieces set x9 = the IPIntCallee after the call (`mov x9, xN`) and may save and
 # restore x19 on their own frame; nothing else in them may name x9..x12 or x19.
 CATCH='^_swift_ipint_(table_)?catch_(all_|ref_|allref_)?entry(_call)?$'
-bad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v savers="$X9_SAVERS" -v catch="$CATCH" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} {sv = (f ~ savers); if ($0 ~ /mov[[:space:]]+x[0-9]+, x19$/) next; if (f ~ catch && ($0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]$/ || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f == "_swift_ipint_call_throw_reloading_callee" && $0 ~ /ldur[[:space:]]+x9, \[x[0-9]+, #-0x18\]$/) next; if (f ~ /^_swift_ipint_(tail_)?call_finish$/ && ($0 ~ /mov[[:space:]]+x10, x[0-9]+$/ || $0 ~ /ldp[[:space:]]+x10, x9, \[sp\]/)) next; if (sv && ($0 ~ /mov[[:space:]]+x[0-9]+, x9$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/ || $0 ~ /ldr[[:space:]]+x[0-9]+, \[x9, #0x38\]$/)) next; print}' | grep -cE '[[:space:],\[](x9|w9|x1[0-2]|w1[0-2]|x19|w19)\b' || true)
+# R4b: the function entry's C-calling pieces (IPIntEntry.swift): swift_ipint_entry_call sets x9 = the IPIntCallee
+# after its call (`mov x9, xN`); they are ordinary functions, so they may save x19 on their own frame and use it to
+# keep an argument register across the C call (`mov x19, xN`; they read the instance from the frame, never from x19).
+# The frameless entry pieces name none of x9..x12 / x19 beyond the instance read every function may make.
+ENTRY='^_swift_ipint_entry_(call|stack_check_call|osr_call)$'
+bad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v savers="$X9_SAVERS" -v catch="$CATCH" -v entry="$ENTRY" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} {sv = (f ~ savers); if ($0 ~ /mov[[:space:]]+x[0-9]+, x19$/) next; if (f ~ catch && ($0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]$/ || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f ~ entry && ((f == "_swift_ipint_entry_call" && $0 ~ /mov[[:space:]]+x9, x[0-9]+$/) || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f == "_swift_ipint_call_throw_reloading_callee" && $0 ~ /ldur[[:space:]]+x9, \[x[0-9]+, #-0x18\]$/) next; if (f ~ /^_swift_ipint_(tail_)?call_finish$/ && ($0 ~ /mov[[:space:]]+x10, x[0-9]+$/ || $0 ~ /ldp[[:space:]]+x10, x9, \[sp\]/)) next; if (sv && ($0 ~ /mov[[:space:]]+x[0-9]+, x9$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/ || $0 ~ /ldr[[:space:]]+x[0-9]+, \[x9, #0x38\]$/)) next; print}' | grep -cE '[[:space:],\[](x9|w9|x1[0-2]|w1[0-2]|x19|w19)\b' || true)
 echo "checked: $SYMS"
 echo "checked in __swift_ipint: $INSECT"
 echo "ipint handlers naming x9..x12 / x19: $bad"
 [ "$bad" = 0 ] || { echo "refusing: an IPInt handler uses a register IPInt keeps"; exit 3; }
+# v8..v15 (d8..d15) are callee-saved for the IPInt's caller, and the IPInt never names them: preserve_none lets the
+# allocator use them (R4b's first entry used q8 as a temporary). Only the throw / catch pieces may, to copy them to and
+# from the VM entry frame's callee-save buffer (Builtin.storeD8ToD15 / loadD8ToD15).
+D8SAVERS='^_swift_ipint_((table_)?catch_(all_|ref_|allref_)?entry|throw|throw_ref|rethrow)$'
+vbad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v ok="$D8SAVERS" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} f !~ ok && /[[:space:],\[\{]([qdsvbh](8|9|1[0-5]))([.,\]\}]|$)/{print f, $0}' | wc -l | tr -d ' ')
+echo "ipint handlers naming v8..v15: $vbad"
+[ "$vbad" = 0 ] || { echo "refusing: an IPInt handler uses a callee-saved vector register"; exit 3; }
 # Frameless handlers run with sp = the Wasm value stack, so an LLVM stack alloca (`sub sp, sp, #imm`) in any
 # non-(_call|_prepare) symbol corrupts stack slot addressing (caught f64x2.pmin / pmax in ip26's first build).
 allocas=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} f !~ /_(call|prepare)$/ && /sub[[:space:]]+sp, sp, #/{print f, $0}' | wc -l | tr -d ' ')
 echo "ipint frameless handlers with sub sp alloca: $allocas"
 [ "$allocas" = 0 ] || { echo "refusing: a frameless IPInt handler allocated stack space on sp"; exit 3; }
+# x19 in the ordinary (C-calling) pieces. x19 is callee-saved there, so the allocator may keep a value of the function's
+# own in it (across the C call, say), and Builtin.readX19 / IPIntRegs.instance() then reads that value, not the
+# instance (R4b's first entry did, in swift_ipint_entry_stack_check_call: wrong code, no diagnostic). These pieces read
+# the instance from the frame's CodeBlock slot or take it as an argument. Checked on the optimized IR, where the read
+# is a llvm.read_register of x19 wherever it lands after inlining: a function with a call that is not a become
+# (musttail), an intrinsic or a call to another handler (preserve_none: a become of a never-returning piece, as with
+# IPINT_ENTRY_NEG3, is a plain call) must not read x19. The object check below adds, for the entry's C-calling pieces, that no
+# `mov xN, x19` precedes the function's first write of x19 (the allocator's own uses come after it saved and set x19).
+IR=$(mktemp -t ipint-ll)
+$N/bin/swiftc "${SWIFTC_FLAGS[@]}" -emit-ir "${FILES[@]}" -o $IR
+X19MD=$(grep -E '^![0-9]+ = !\{!"x19"\}' $IR | cut -d' ' -f1 || true)
+x19ir=$(awk -v m="metadata ${X19MD:-!none})" '/^define /{f=$0; sub(/\(.*/,"",f); sub(/.*@/,"",f); c=0; r=0; next}
+  f != "" && / call / && !/musttail/ && !/@llvm\./ && !/preserve_nonecc/ {c=1}
+  f != "" && /read_register/ && index($0, m) {r++}
+  /^}/{if (f ~ /^swift_ipint_/ && c && r) print f; f=""}' $IR)
+rm -f $IR
+echo "ipint ordinary functions reading x19 (IR): $(echo -n "$x19ir" | grep -c . || true) ${x19ir//$'\n'/ }"
+[ -z "$x19ir" ] || { echo "refusing: an ordinary IPInt function reads x19 (Builtin.readX19); read the instance from the frame"; exit 3; }
+x19obj=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v entry="$ENTRY" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); w=0; next}
+  f ~ entry && /(mov|ldr|ldp)[[:space:]]+x19,|ldp[[:space:]]+x[0-9]+, x19,/ {w=1}
+  f ~ entry && !w && /mov[[:space:]]+x[0-9]+, x19$/ {print f, $0}')
+echo "ipint entry C-calling pieces reading x19 before writing it: $(echo -n "$x19obj" | grep -c . || true)"
+[ -z "$x19obj" ] || { echo "$x19obj"; echo "refusing: an entry C-calling piece reads the incoming x19"; exit 3; }

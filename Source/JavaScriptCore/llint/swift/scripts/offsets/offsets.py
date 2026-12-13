@@ -584,6 +584,18 @@ ROWS = [
     ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_numRethrowSlotsToAlloc)", 0x9c, "catch entries: the rethrow slots below the locals", "IPINT_CALLEE_NUM_RETHROW_SLOTS_OFFSET"),
     ("static_cast<int>(((Wasm::numberOfIPIntCalleeSaveRegisters + Wasm::numberOfIPIntInternalRegisters) * 8 + 15) & ~15)", 32, "catch entries: IPIntCalleeSaveSpaceStackAligned", "IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED"),
     ("WTF::startOffsetOfWTFConfig + static_cast<ptrdiff_t>(WTF::offsetOfWTFConfigLowestAccessibleAddress)", 0x1a0, "catch entries: unboxWasmCallee's g_config + it", "IPINT_WTF_CONFIG_LOWEST_ACCESSIBLE_ADDRESS_OFFSET"),
+    # the function entry (IPIntEntry.swift, R4b)
+    ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_maxFrameSizeInV128)", 0xa8, "entry: checkStackOverflow's frame size", "IPINT_CALLEE_MAX_FRAME_SIZE_IN_V128_OFFSET"),
+    ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_localSizeToAlloc)", 0x98, "entry: the locals to allocate (the rethrow-slot count follows it)", "IPINT_CALLEE_LOCAL_SIZE_TO_ALLOC_OFFSET"),
+    ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_signatureRTT)", 0x68, "entry: the signature's RTT (its argumINT bytecode)", "IPINT_CALLEE_SIGNATURE_RTT_OFFSET"),
+    ("OFFLINE_ASM_OFFSETOF(Wasm::IPIntCallee, m_localInitBytecode) + Vector<uint8_t>::dataMemoryOffset()", 0x58, "entry: the locals' initial values (0 or null per byte)", "IPINT_CALLEE_LOCAL_INIT_BYTECODE_OFFSET"),
+    ("Wasm::RTT::offsetOfArgumINTBytecode()", 0x38, "entry: the RTT's argumINT bytecode", "IPINT_RTT_ARGUMINT_BYTECODE_OFFSET"),
+    ("OFFLINE_ASM_OFFSETOF(JSWebAssemblyInstance, m_stackMirror) + OFFLINE_ASM_OFFSETOF(StackManager::Mirror, m_trapAwareSoftStackLimit)", 0x50, "entry: checkStackOverflow's limit", "IPINT_INSTANCE_TRAP_AWARE_SOFT_STACK_LIMIT_OFFSET"),
+    ("CallFrameSlot::firstArgument * static_cast<int>(sizeof(Register))", 0x30, "entry: the stack-passed arguments (FirstArgumentOffset)", "IPINT_FIRST_ARGUMENT_OFFSET"),
+    ("static_cast<unsigned>(IPInt::ArgumINTBytecode::ArgFPR)", 8, "entry: argumINT's first FPR argument opcode", "IPINT_ARGUMINT_FPR", "uint8_t"),
+    ("static_cast<unsigned>(IPInt::ArgumINTBytecode::Stack)", 0x10, "entry: argumINT's stack argument opcode", "IPINT_ARGUMINT_STACK", "uint8_t"),
+    ("static_cast<unsigned>(IPInt::ArgumINTBytecode::StackVector)", 0x11, "entry: argumINT's stack v128 argument opcode", "IPINT_ARGUMINT_STACK_VECTOR", "uint8_t"),
+    ("static_cast<unsigned>(IPInt::ArgumINTBytecode::End)", 0x12, "entry: argumINT's end opcode", "IPINT_ARGUMINT_END", "uint8_t"),
     # the 0xFB GC opcodes (IPIntGC.swift, ip25)
     ("JSWebAssemblyArray::offsetOfSize()", 8, "array.len: m_size on JSWebAssemblyArray", "IPINT_WASM_ARRAY_SIZE_OFFSET"),
     ("static_cast<uint64_t>(JSValue::ValueNull)", 2, "GC null checks", "LLINT_JSVALUE_NULL", "uint64_t"),

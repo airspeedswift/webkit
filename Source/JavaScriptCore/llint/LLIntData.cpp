@@ -153,13 +153,20 @@ static void installSwiftLLIntHandlers(JSC::Opcode* opcodeMap, JSC::Opcode* opcod
     swiftLLIntInstallReturnLocations(opcodeMap, opcodeMapWide16, opcodeMapWide32);
 #undef SWIFT_LLINT_INSTALL_WIDE
 #if ENABLE(WEBASSEMBLY)
-    // The IPInt glue entry points in Swift (the catch entries, llint/swift/ipint/IPIntCatch.swift): the opcode map
-    // entry is the Swift function swift_<name> itself (it takes no asm registers; the catch thunks read the map).
+    // The IPInt glue entry points in Swift (the catch entries, llint/swift/ipint/IPIntCatch.swift; the function entry,
+    // IPIntEntry.swift): the opcode map entry is the Swift function swift_<name> itself (the catch thunks, the entry
+    // thunk and IPIntPlan read the map). An alias is a glue label whose asm only branched to another one: its entry
+    // is that one's Swift function (ipint_trampoline, the entry point without the JIT, is swift_ipint_entry).
 #define SWIFT_IPINT_INSTALL_GLUE(name) \
     if (!only || swiftLLIntListed(only, #name)) \
         opcodeMap[JSC::name] = reinterpret_cast<JSC::Opcode>(swift_##name);
     SWIFT_IPINT_GLUE_ENTRIES(SWIFT_IPINT_INSTALL_GLUE)
 #undef SWIFT_IPINT_INSTALL_GLUE
+#define SWIFT_IPINT_INSTALL_GLUE_ALIAS(name, target) \
+    if (!only || swiftLLIntListed(only, #target)) \
+        opcodeMap[JSC::name] = reinterpret_cast<JSC::Opcode>(swift_##target);
+    SWIFT_IPINT_GLUE_ALIASES(SWIFT_IPINT_INSTALL_GLUE_ALIAS)
+#undef SWIFT_IPINT_INSTALL_GLUE_ALIAS
 #endif
 }
 #endif

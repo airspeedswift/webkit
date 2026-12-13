@@ -367,6 +367,11 @@ SwiftIPIntPair ipint_extern_throw_ref(SwiftIPIntPtr instance, SwiftIPIntPtr call
 SwiftIPIntPair ipint_extern_retrieve_and_clear_exception(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, SwiftIPIntPtr stack);
 SwiftIPIntPair ipint_extern_retrieve_clear_and_push_exception(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, SwiftIPIntPtr stack);
 SwiftIPIntPair ipint_extern_retrieve_clear_and_push_exception_and_arguments(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame, SwiftIPIntPtr stack);
+// the function entry (ipint/IPIntEntry.swift): the stack and VM-traps check, the prologue tier-up, and the per-call
+// bookkeeping before the first instruction.
+SwiftIPIntPair ipint_extern_check_stack_and_vm_traps(SwiftIPIntPtr instance, SwiftIPIntPtr candidateNewStackPointer, SwiftIPIntPtr callee, SwiftIPIntPtr callFrame);
+SwiftIPIntPair ipint_extern_prologue_osr(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
+SwiftIPIntPair ipint_extern_prepare_function_body(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
 SwiftIPIntPair ipint_extern_memory_atomic_notify(SwiftIPIntPtr instance, SwiftIPIntPtr sp);
 SwiftIPIntPair ipint_extern_memory_atomic_wait32(SwiftIPIntPtr instance, SwiftIPIntPtr sp);
 SwiftIPIntPair ipint_extern_memory_atomic_wait64(SwiftIPIntPtr instance, SwiftIPIntPtr sp);

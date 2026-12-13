@@ -1,4 +1,4 @@
-# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,296 offlineasm handler and glue labels and 108 out-of-line blocks (=region) compiled out by
+# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,312 offlineasm handler and glue labels and 115 out-of-line blocks (=region) compiled out by
 # offlineasm/swift_llint.rb,
 # one label per line. Every label has a Swift replacement in Source/JavaScriptCore/llint/swift/.
 llint_op_mov
@@ -1189,6 +1189,37 @@ ipint_table_catch_entry
 ipint_table_catch_ref_entry
 ipint_table_catch_all_entry
 ipint_table_catch_allref_entry
+# The IPInt's function entry (ipint/IPIntEntry.swift), installed in the opcode map like the catch entries (the entry
+# thunk reads it there); ipint_trampoline, the entry point without the JIT, whose asm only branched to _ipint_entry
+# (its map entry is swift_ipint_entry too, SWIFT_IPINT_GLUE_ALIASES; nothing else names it); the entry's out-of-line
+# tail (the locals' initialisation, ipintPrologueOSR, the first dispatch; .ipint_exit stays, uINT's _ret jumps there);
+# and the argumINT argument handlers, whose slots stay (InPlaceInterpreter.cpp checks their spacing at
+# _ipint_argumINT_<op>_validate) as traps.
+ipint_entry
+ipint_trampoline =drop
+ipint_entry_end_local =region
+ipint_entry_end_local_loop =region
+ipint_entry_finish_zero =region
+argumINT_begin
+argumINT_a0
+argumINT_a1
+argumINT_a2
+argumINT_a3
+argumINT_a4
+argumINT_a5
+argumINT_a6
+argumINT_a7
+argumINT_fa0
+argumINT_fa1
+argumINT_fa2
+argumINT_fa3
+argumINT_fa4
+argumINT_fa5
+argumINT_fa6
+argumINT_fa7
+argumINT_stack
+argumINT_stack_vector
+argumINT_end
 llint_op_save_generator_locals
 llint_op_save_generator_locals_wide16
 llint_op_save_generator_locals_wide32

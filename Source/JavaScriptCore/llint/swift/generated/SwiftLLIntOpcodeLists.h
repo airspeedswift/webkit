@@ -22,5 +22,8 @@
 // op_instanceof's hasInstance call return point.
 #define SWIFT_LLINT_INSTANCEOF_RETURN_POINTS(macro) macro(op_instanceof, op_instanceof, narrow) macro(op_instanceof_wide16, op_instanceof, wide16) macro(op_instanceof_wide32, op_instanceof, wide32)
 
-// IPInt glue entry points in Swift (opcodeMap[name] = swift_<name>, e.g. swift_ipint_catch_entry; ipint/IPIntCatch.swift).
-#define SWIFT_IPINT_GLUE_ENTRIES(macro) macro(ipint_catch_entry) macro(ipint_catch_all_entry) macro(ipint_table_catch_entry) macro(ipint_table_catch_ref_entry) macro(ipint_table_catch_all_entry) macro(ipint_table_catch_allref_entry)
+// IPInt glue entry points in Swift (opcodeMap[name] = swift_<name>, e.g. swift_ipint_catch_entry; ipint/IPIntCatch.swift, ipint/IPIntEntry.swift).
+#define SWIFT_IPINT_GLUE_ENTRIES(macro) macro(ipint_entry) macro(ipint_catch_entry) macro(ipint_catch_all_entry) macro(ipint_table_catch_entry) macro(ipint_table_catch_ref_entry) macro(ipint_table_catch_all_entry) macro(ipint_table_catch_allref_entry)
+
+// IPInt glue labels whose asm only branched to another glue entry (opcodeMap[name] = swift_<target>).
+#define SWIFT_IPINT_GLUE_ALIASES(macro) macro(ipint_trampoline, ipint_entry)
