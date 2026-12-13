@@ -29,7 +29,7 @@ C++ foreign reference types, so the findings generalize.
 
 ## Your task
 
-- Reduce the SIL verifier bug to a standalone repro (attempts that did NOT reproduce are listed in its memory note;
+- Reduce the SIL verifier bug to a standalone repro (attempts that did NOT reproduce are listed in its memory note and are in ~/src/webkit/WebKitBuild/bench/mb/silrepro;
   try two inheritance levels, `-swift-version 6`, `-strict-memory-safety`, `SafeInteropWrappers`, `Lifetimes`, WMO), and
   if you can, fix it in the Swift compiler on a branch off `main` with a lit test (the swift checkout may not be writable
   from your sandbox — request write access to `~/src/swift/swift` naming this task, or record a precise diagnosis).

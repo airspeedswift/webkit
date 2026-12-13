@@ -6235,6 +6235,7 @@ extension WebCore.RenderLayerCompositor {
     }
 
     static func styleChangeAffectsSeparatedProperties(_ renderer: borrowing WebCore.RenderLayerModelObject) -> Bool {
+        let renderer = copy renderer // See rendererNeedsPixelSnapping: avoids an upcast of the borrowed parameter.
         #if HAVE_CORE_ANIMATION_SEPARATED_LAYERS
         if !renderer.hasOldStyle() {
             return renderer[.Style].usedTransformStyle3D() == .Separated

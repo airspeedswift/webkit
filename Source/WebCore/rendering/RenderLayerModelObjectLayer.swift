@@ -823,6 +823,9 @@ extension WebCore {
     @cxx
     @implementation
     public static func rendererNeedsPixelSnapping(_ renderer: borrowing WebCore.RenderLayerModelObject) -> Bool {
+        // A copy: calling an inherited RenderObject method on the `borrowing` foreign-reference parameter itself
+        // upcasts the move-only-wrapped value, which the development compiler's SIL verifier rejects.
+        let renderer = copy renderer
         if renderer.document().settings().layerBasedSVGEngineEnabled()
             && renderer.isSVGLayerAwareRenderer()
             && !renderer.isRenderSVGRoot()
@@ -839,6 +842,7 @@ extension WebCore {
         _ rect: WebCore.LayoutRect,
         _ renderer: borrowing WebCore.RenderLayerModelObject
     ) -> WebCore.FloatRect {
+        let renderer = copy renderer // See rendererNeedsPixelSnapping: avoids an upcast of the borrowed parameter.
         if !WebCore.rendererNeedsPixelSnapping(renderer) {
             return modelObjectFloatRect(rect)
         }
@@ -852,6 +856,7 @@ extension WebCore {
         _ rect: WebCore.FloatRect,
         _ renderer: borrowing WebCore.RenderLayerModelObject
     ) -> WebCore.FloatRect {
+        let renderer = copy renderer // See rendererNeedsPixelSnapping: avoids an upcast of the borrowed parameter.
         if !WebCore.rendererNeedsPixelSnapping(renderer) {
             return rect
         }
