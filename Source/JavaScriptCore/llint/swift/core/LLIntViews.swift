@@ -2848,11 +2848,22 @@ extension JSCellView {
       guard let length = directArgumentsVarargsLength else { return nil }
       return VarargsElements(address: raw &+ UInt(LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET), count: length)
     }
+    if type == LLINT_JSTYPE_CELL_BUTTERFLY { return cellButterflyContiguousElements }
     guard type == LLINT_JSTYPE_ARRAY else { return nil }
     let shape = indexingTypeAndMisc & (LLINT_INDEXING_SHAPE_MASK | LLINT_INDEXING_IS_ARRAY)
     guard shape == LLINT_INDEXING_IS_ARRAY | LLINT_INDEXING_INT32_SHAPE
        || shape == LLINT_INDEXING_IS_ARRAY | LLINT_INDEXING_CONTIGUOUS_SHAPE else { return nil }
     let b = butterfly
+    return VarargsElements(address: b.raw, count: b.publicLength)
+  }
+}
+
+extension JSCellView {
+  // A JSCellButterfly's elements (JSCellButterfly::copyToArguments reads get(i), the raw word, for a Contiguous one;
+  // op_spread's results always are Contiguous), nil for a Double one.
+  @inline(always) var cellButterflyContiguousElements: VarargsElements? {
+    guard indexingTypeAndMisc & LLINT_INDEXING_SHAPE_MASK == LLINT_INDEXING_CONTIGUOUS_SHAPE else { return nil }
+    let b = ButterflyView(raw &+ UInt(LLINT_CELL_BUTTERFLY_DATA_OFFSET))
     return VarargsElements(address: b.raw, count: b.publicLength)
   }
 }
@@ -2874,6 +2885,49 @@ extension CalleeFrameView {
     }
     setArgCountIncludingThis(length &+ 1)
   }
+}
+
+extension CalleeFrameView {
+  // setupVarargsFrameWithSpreadAndSetThis + varargsSetup's stores (llint_slow_path_call_varargs_with_spread): the
+  // argument list's slots argv, argv - 1, ..., argv - (argc - 1) in order, each JSCellButterfly (a spread) replaced by
+  // its elements, after `this`; argumentCountIncludingThis = length + 1, the callee and the caller frame. `length` is
+  // what varargsWithSpreadFrame summed; every Contiguous check it made still holds (nothing ran in between).
+  @inline(always) func fillVarargsFrameWithSpread(from f: FrameSpan, argv: Int, argc: Int, length: Int, notCellMask: UInt64,
+                                                  thisValue: UInt64, callee: UInt64, callerFrame: UInt) {
+    let thisSlot = LLINT_CALL_FRAME_HEADER_SLOTS
+    var frame = unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw, count: thisSlot &+ 1 &+ length), copying: ())
+    frame[0] = UInt64(callerFrame)
+    frame[3] = callee
+    frame[thisSlot] = thisValue
+    var k = thisSlot &+ 1
+    for i in 0..<argc {
+      let v = f.read(argv &- i)
+      if let spread = spreadCell(v, notCellMask) {
+        guard let elements = spread.cellButterflyContiguousElements else { LLIntRegs.trap() }
+        let source = elements.span()
+        for j in 0..<source.count {
+#if LLINT_VARARGS_SPREAD_NEG
+          frame[k] = source[source.count &- 1 &- j]  // negative control: a spread's elements in reverse order
+#else
+          frame[k] = source[j]
+#endif
+          k &+= 1
+        }
+      } else {
+        frame[k] = v
+        k &+= 1
+      }
+    }
+    setArgCountIncludingThis(UInt32(truncatingIfNeeded: length &+ 1))
+  }
+}
+
+// A slot of a call_varargs_with_spread argument list is a spread iff it holds a JSCellButterfly: op_spread's result,
+// never a user value (sizeFrameForVarargsWithSpreadBuffer relies on the same fact, without the bit vector).
+@inline(always) func spreadCell(_ v: UInt64, _ notCellMask: UInt64) -> JSCellView? {
+  guard v & notCellMask == 0 else { return nil }
+  let cell = JSCellView(v, notCellMask)
+  return cell.jsType == LLINT_JSTYPE_CELL_BUTTERFLY ? cell : nil
 }
 
 extension MetadataEntry {

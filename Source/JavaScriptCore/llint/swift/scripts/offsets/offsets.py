@@ -322,6 +322,8 @@ ROWS = [
     ("OFFLINE_ASM_OFFSETOF(OpCallVarargs::Metadata, m_callLinkInfo)", 0, "op_call_varargs's CallLinkInfo is at the start of its metadata", "LLINT_OP_CALL_VARARGS_CALL_LINK_INFO"),
     ("OFFLINE_ASM_OFFSETOF(OpConstructVarargs::Metadata, m_callLinkInfo)", 0, "op_construct_varargs's CallLinkInfo (varargsFastFill)", "LLINT_OP_CONSTRUCT_VARARGS_CALL_LINK_INFO"),
     ("OFFLINE_ASM_OFFSETOF(OpSuperConstructVarargs::Metadata, m_callLinkInfo)", 0, "op_super_construct_varargs's CallLinkInfo (varargsFastFill)", "LLINT_OP_SUPER_CONSTRUCT_VARARGS_CALL_LINK_INFO"),
+    ("OFFLINE_ASM_OFFSETOF(OpCallVarargsWithSpread::Metadata, m_callLinkInfo)", 0, "op_call_varargs_with_spread's CallLinkInfo (varargsWithSpreadFill)", "LLINT_OP_CALL_VARARGS_WITH_SPREAD_CALL_LINK_INFO"),
+    ("static_cast<unsigned>(JSCellButterflyType)", 19, "JSType::JSCellButterflyType: op_spread's result, never a user value (varargsWithSpreadFrame)", "LLINT_JSTYPE_CELL_BUTTERFLY", "uint8_t"),
     ("maxArguments", 0x100000, "sizeFrameForVarargs's argument limit", "LLINT_INTERPRETER_MAX_ARGUMENTS"),
     ("OFFLINE_ASM_OFFSETOF(VM, heap) + OFFLINE_ASM_OFFSETOF(Heap, cellSpace) + CompleteSubspace::offsetOfAllocatorForSizeStep()", 14944, "heap.cellSpace's Allocator (LocalAllocator*) per size step", "LLINT_VM_CELL_SPACE_ALLOCATORS"),
     ("sizeof(Allocator)", 8, "an Allocator is a LocalAllocator*", "LLINT_ALLOCATOR_SIZE"),

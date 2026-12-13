@@ -98,10 +98,15 @@ func varargsFastFrame(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: 
   guard elements.hasNoHole(from: firstVarArg) else { return nil }
 #endif
   let length = total >= firstVarArg ? total &- firstVarArg : 0
-  // calleeFrameForVarargs: align the argument count (+ header) and the frame offset to stackAlignmentRegisters (2).
+  return varargsCalleeFrame(cfr, x23, length: Int(length), numUsedStackSlots: -Narrow.reg(bs, pc, 5))
+}
+
+// calleeFrameForVarargs: align the argument count (+ header) and the frame offset to stackAlignmentRegisters (2); nil
+// when the frame would lie below the soft stack limit (sizeFrameForVarargs's ensureJSStackCapacityFor).
+@inline(always)
+func varargsCalleeFrame(_ cfr: CallFrame, _ x23: CodeBlockView, length: Int, numUsedStackSlots: Int) -> UInt? {
   let header = LLINT_CALL_FRAME_HEADER_SLOTS
-  let argc = ((Int(length) &+ 1 &+ header &+ 1) & ~1) &- header
-  let numUsedStackSlots = -Narrow.reg(bs, pc, 5)
+  let argc = ((length &+ 1 &+ header &+ 1) & ~1) &- header
   let padded = (numUsedStackSlots &+ argc &+ header &+ 1) & ~1
   let frame = cfr.address &- UInt(padded) &* 8
   guard frame >= x23.vm.softStackLimit else { return nil }
@@ -128,4 +133,52 @@ func varargsFastFill(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: M
       thisValue: f.operandW(Narrow.self, bs, pc, 3), callee: f.operandW(Narrow.self, bs, pc, 2), callerFrame: cfr.address)
   md.entry(opcodeID, Narrow.uns(bs, pc, 8), size: metadataSize, align: 8)
     .updateVarargsMaxArgumentCount(length &+ 1, callLinkInfo: callLinkInfo)
+}
+
+// llint_slow_path_size_frame_for_varargs_with_spread and llint_slow_path_call_varargs_with_spread in Swift, for the
+// narrow op_call_varargs_with_spread: the argument list's slots argv, argv - 1, ..., each spread (a JSCellButterfly,
+// spreadCell) counted as its publicLength. Returns the callee frame when every check sizeFrameForVarargsWithSpread
+// makes passes (the total <= maxArguments, the frame above the soft stack limit) and every spread is Contiguous; nil
+// sends the instruction to the C pieces unchanged. Operands: dst 1, callee 2, thisValue 3, firstFree 4, argv 5,
+// argc 6, bitVector 7, valueProfile 8, metadata 9.
+@inline(always)
+func varargsWithSpreadLength(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
+                             _ notCellMask: UInt64) -> Int? {
+  let bs = pb.stream(x23.unlinked)
+  let f = cfr.open(x23)
+  let argv = Narrow.reg(bs, pc, 5)
+  let argc = Int(Narrow.uns(bs, pc, 6))
+  var length = 0
+  for i in 0..<argc {
+    if let spread = spreadCell(f.read(argv &- i), notCellMask) {
+      guard let elements = spread.cellButterflyContiguousElements else { return nil }
+      length &+= Int(elements.count)
+    } else {
+      length &+= 1
+    }
+    guard length <= LLINT_INTERPRETER_MAX_ARGUMENTS else { return nil }
+  }
+  return length
+}
+
+@inline(always)
+func varargsWithSpreadFrame(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
+                            _ notCellMask: UInt64) -> UInt? {
+  guard let length = varargsWithSpreadLength(pc, cfr, x23, pb, notCellMask) else { return nil }
+  return varargsCalleeFrame(cfr, x23, length: length, numUsedStackSlots: -Narrow.reg(pb.stream(x23.unlinked), pc, 4))
+}
+
+// The frameless piece of op_call_varargs_with_spread, as varargsFastFill.
+@inline(always)
+func varargsWithSpreadFill(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable, _ pb: BytecodePtr,
+                           _ notCellMask: UInt64, frame: UInt, opcodeID: Int, metadataSize: UInt32, callLinkInfo: Int) {
+  varargsSetFrame(pc, cfr, frame)
+  let bs = pb.stream(x23.unlinked)
+  let f = cfr.open(x23)
+  guard let length = varargsWithSpreadLength(pc, cfr, x23, pb, notCellMask) else { LLIntRegs.trap() }
+  CalleeFrameView(atAddress: frame).fillVarargsFrameWithSpread(from: f, argv: Narrow.reg(bs, pc, 5),
+      argc: Int(Narrow.uns(bs, pc, 6)), length: length, notCellMask: notCellMask,
+      thisValue: f.operandW(Narrow.self, bs, pc, 3), callee: f.operandW(Narrow.self, bs, pc, 2), callerFrame: cfr.address)
+  md.entry(opcodeID, Narrow.uns(bs, pc, 9), size: metadataSize, align: 8)
+    .updateVarargsMaxArgumentCount(UInt32(truncatingIfNeeded: length &+ 1), callLinkInfo: callLinkInfo)
 }
