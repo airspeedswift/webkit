@@ -178,6 +178,7 @@ func divideSingleInPlace(_ digits: consuming MutableSpan<UInt64>, _ b: UInt64) -
 }
 
 // z[zStart...] := x - y over y's digits. Returns the borrow, 0 or 1.
+@inline(always)
 func subtractAndReturnBorrow(_ z: inout MutableSpan<UInt64>, _ zStart: Int, _ x: Span<UInt64>, _ y: Span<UInt64>) -> UInt64 {
     // zStart is an index into z and the counts are digit counts, so this arithmetic cannot overflow.
     precondition(z.count &- zStart >= y.count && x.count >= y.count)
@@ -191,6 +192,7 @@ func subtractAndReturnBorrow(_ z: inout MutableSpan<UInt64>, _ zStart: Int, _ x:
 }
 
 // z[zStart...] += x. Returns the carry (0 or 1) after adding all of x's digits.
+@inline(always)
 func inplaceAdd(_ z: inout MutableSpan<UInt64>, _ zStart: Int, _ x: Span<UInt64>) -> UInt64 {
     // zStart is an index into z and x.count a digit count, so this cannot overflow.
     precondition(z.count &- zStart >= x.count)
@@ -204,6 +206,7 @@ func inplaceAdd(_ z: inout MutableSpan<UInt64>, _ zStart: Int, _ x: Span<UInt64>
 }
 
 // z[zStart...] -= x. Returns the borrow (0 or 1) after subtracting all of x's digits.
+@inline(always)
 func inplaceSub(_ z: inout MutableSpan<UInt64>, _ zStart: Int, _ x: Span<UInt64>) -> UInt64 {
     // zStart is an index into z and x.count a digit count, so this cannot overflow.
     precondition(z.count &- zStart >= x.count)
@@ -1310,9 +1313,14 @@ func cachedModBarrett(_ remainder: inout MutableSpan<UInt64>, _ a: Span<UInt64>,
     // The counts are digit counts, so their sum cannot overflow.
     let scratchSpace = a.count &+ inverse.count
     if scratchSpace <= 3 * maxCachedModDivisorSize + 1 {
-        var scratchStorage = [97 of UInt64](repeating: 0)
-        var scratch = scratchStorage.mutableSpan
-        cachedModBarrett(&remainder, a, b, inverse, &scratch, scratchSpace)
+        // Use withTemporaryAllocation to allocate exactly scratchSpace elements rather than
+        // the worst-case ceiling of 97. LLVM can then prove the initialisation stores dead and
+        // eliminate the bzero entirely (or reduce it from 776 bytes to scratchSpace*8 bytes).
+        withTemporaryAllocation(of: UInt64.self, capacity: scratchSpace) { output in
+            output.append(repeating: 0, count: output.freeCapacity)
+            var scratch = output.mutableSpan
+            cachedModBarrett(&remainder, a, b, inverse, &scratch, scratchSpace)
+        }
     } else {
         var scratchStorage = UniqueArray<UInt64>(repeating: 0, count: scratchSpace)
         var scratch = scratchStorage.mutableSpan
