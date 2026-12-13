@@ -79,6 +79,11 @@ css/parser/CSSParser.cpp
 css/parser/CSSParserObserverWrapper.cpp
 css/parser/CSSPropertyParser.cpp
 css/parser/CSSPropertyParserConsumer+Image.cpp
+css/parser/CSSSelectorParser.cpp
+css/query/GenericMediaQueryEvaluator.h
+css/query/GenericMediaQuerySerialization.cpp
+css/query/GenericMediaQueryTypes.h
+css/query/MediaQueryEvaluator.cpp
 css/typedom/CSSNumericValue.cpp
 css/typedom/CSSStyleValueFactory.cpp
 css/typedom/CSSUnparsedValue.cpp

@@ -55,6 +55,11 @@ css/calc/CSSCalcExecutor.h
 css/calc/CSSCalcTree+Simplification.cpp
 css/parser/CSSParser.cpp
 css/parser/CSSPropertyParserCustom.h
+css/parser/CSSSelectorParser.cpp
+css/query/ContainerQuery.cpp
+css/query/ContainerQueryFeatures.cpp
+css/query/GenericMediaQueryEvaluator.h
+css/query/GenericMediaQuerySerialization.cpp
 css/typedom/CSSUnparsedValue.cpp
 css/typedom/StylePropertyMap.cpp
 css/typedom/StylePropertyMapReadOnly.cpp
