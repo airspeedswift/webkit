@@ -2019,6 +2019,25 @@ func llintEnumCold_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ 
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
 }
 
+@_silgen_name("swift_llint_iter_open_slow_iterator_open")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintIterOpenSlow_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let r = callModePath(iterator_open_try_fast_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if r.mode != 1 {
+    let next = r.pc &+ Narrow.length(9)
+    let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  }
+  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let c = iteratorOpenGenericW(Narrow.self, pc, cfr, x23, md, pb, notCellMask)
+  if _fastPath(c.monomorphic) {
+    become llintCallTail7_IteratorOpen(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  }
+  become llintCallTailLinkInfo7_IteratorOpen(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+}
+
 @_silgen_name("swift_llint_iterator_next_try_fast")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
@@ -2335,6 +2354,25 @@ func llintEnumCold_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodeP
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
 }
 
+@_silgen_name("swift_llint_iter_open_slow_iterator_open_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintIterOpenSlow_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let r = callModePath(iterator_open_try_fast_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if r.mode != 1 {
+    let next = r.pc &+ Wide16.length(9)
+    let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  }
+  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let c = iteratorOpenGenericW(Wide16.self, pc, cfr, x23, md, pb, notCellMask)
+  if _fastPath(c.monomorphic) {
+    become llintCallTail7_IteratorOpenWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  }
+  become llintCallTailLinkInfo7_IteratorOpenWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+}
+
 @_silgen_name("swift_llint_iterator_next_try_fast_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
@@ -2649,6 +2687,25 @@ func llintEnumCold_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodeP
   let next = pc &+ Wide32.length(8)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_iter_open_slow_iterator_open_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintIterOpenSlow_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let r = callModePath(iterator_open_try_fast_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if r.mode != 1 {
+    let next = r.pc &+ Wide32.length(9)
+    let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  }
+  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let c = iteratorOpenGenericW(Wide32.self, pc, cfr, x23, md, pb, notCellMask)
+  if _fastPath(c.monomorphic) {
+    become llintCallTail7_IteratorOpenWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  }
+  become llintCallTailLinkInfo7_IteratorOpenWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
 @_silgen_name("swift_llint_iterator_next_try_fast_wide32")
@@ -3884,6 +3941,7 @@ func opEnumeratorHasOwnProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ number
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
 func opIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -3892,18 +3950,7 @@ func opIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
     let next = pc &+ Narrow.length(9)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
-  guard let r = callModePath(iterator_open_try_fast_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  if r.mode != 1 {
-    let next = r.pc &+ Narrow.length(9)
-    let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
-  }
-  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let c = iteratorOpenGenericW(Narrow.self, pc, cfr, x23, md, pb, notCellMask)
-  if _fastPath(c.monomorphic) {
-    become llintCallTail7_IteratorOpen(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
-  }
-  become llintCallTailLinkInfo7_IteratorOpen(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  become llintIterOpenSlow_IteratorOpen(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -5109,6 +5156,7 @@ func opEnumeratorHasOwnPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -5117,18 +5165,7 @@ func opIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
     let next = pc &+ Wide16.length(9)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
-  guard let r = callModePath(iterator_open_try_fast_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  if r.mode != 1 {
-    let next = r.pc &+ Wide16.length(9)
-    let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
-  }
-  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let c = iteratorOpenGenericW(Wide16.self, pc, cfr, x23, md, pb, notCellMask)
-  if _fastPath(c.monomorphic) {
-    become llintCallTail7_IteratorOpenWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
-  }
-  become llintCallTailLinkInfo7_IteratorOpenWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  become llintIterOpenSlow_IteratorOpenWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -6380,6 +6417,7 @@ func opEnumeratorHasOwnPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
@@ -6388,18 +6426,7 @@ func opIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
     let next = pc &+ Wide32.length(9)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
-  guard let r = callModePath(iterator_open_try_fast_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  if r.mode != 1 {
-    let next = r.pc &+ Wide32.length(9)
-    let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
-  }
-  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let c = iteratorOpenGenericW(Wide32.self, pc, cfr, x23, md, pb, notCellMask)
-  if _fastPath(c.monomorphic) {
-    become llintCallTail7_IteratorOpenWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
-  }
-  become llintCallTailLinkInfo7_IteratorOpenWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  become llintIterOpenSlow_IteratorOpenWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -6484,31 +6511,23 @@ func opTailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
   become llintVarargs_TailCallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_direct_eval")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func opCallDirectEval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let r = callDirectEval(llint_slow_path_call_direct_eval, pc, cfr, pb)
-  become llintCallEvalTail(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
+  let _ = bounds
+  become llintDirectEval_CallDirectEval(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
 func opAsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let r = callModePath(async_iterator_open_try_fast_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  if r.mode != 1 {
-    let next = r.pc &+ Narrow.length(9)
-    let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
-  }
-  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let c = asyncIteratorOpenGenericW(Narrow.self, pc, cfr, x23, md, pb)
-  if _fastPath(c.monomorphic) {
-    become llintCallTail7_AsyncIteratorOpen(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
-  }
-  become llintCallTailLinkInfo7_AsyncIteratorOpen(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  let _ = bounds
+  become llintIterOpenSlow_AsyncIteratorOpen(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -6555,6 +6574,34 @@ func llintSlowDirect_IteratorCloseCheck(_ md: MetadataTable, _ pb: BytecodePtr, 
   let next = p &+ Narrow.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_direct_eval")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintDirectEval_CallDirectEval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  let r = callDirectEval(llint_slow_path_call_direct_eval, pc, cfr, pb)
+  become llintCallEvalTail(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
+}
+
+@_silgen_name("swift_llint_iter_open_slow_async_iterator_open")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintIterOpenSlow_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let r = callModePath(async_iterator_open_try_fast_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if r.mode != 1 {
+    let next = r.pc &+ Narrow.length(9)
+    let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  }
+  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let c = asyncIteratorOpenGenericW(Narrow.self, pc, cfr, x23, md, pb)
+  if _fastPath(c.monomorphic) {
+    become llintCallTail7_AsyncIteratorOpen(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  }
+  become llintCallTailLinkInfo7_AsyncIteratorOpen(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
 @_silgen_name("swift_llint_varargs_op_tail_call_varargs")
@@ -6626,31 +6673,23 @@ func opTailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
   become llintVarargs_TailCallVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_direct_eval_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func opCallDirectEvalWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let r = callDirectEval(llint_slow_path_call_direct_eval_wide16, pc, cfr, pb)
-  become llintCallEvalTailWide16(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
+  let _ = bounds
+  become llintDirectEval_CallDirectEvalWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opAsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let r = callModePath(async_iterator_open_try_fast_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  if r.mode != 1 {
-    let next = r.pc &+ Wide16.length(9)
-    let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
-  }
-  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let c = asyncIteratorOpenGenericW(Wide16.self, pc, cfr, x23, md, pb)
-  if _fastPath(c.monomorphic) {
-    become llintCallTail7_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
-  }
-  become llintCallTailLinkInfo7_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  let _ = bounds
+  become llintIterOpenSlow_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -6697,6 +6736,34 @@ func llintSlowDirect_IteratorCloseCheckWide16(_ md: MetadataTable, _ pb: Bytecod
   let next = p &+ Wide16.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_direct_eval_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintDirectEval_CallDirectEvalWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  let r = callDirectEval(llint_slow_path_call_direct_eval_wide16, pc, cfr, pb)
+  become llintCallEvalTailWide16(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
+}
+
+@_silgen_name("swift_llint_iter_open_slow_async_iterator_open_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintIterOpenSlow_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let r = callModePath(async_iterator_open_try_fast_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if r.mode != 1 {
+    let next = r.pc &+ Wide16.length(9)
+    let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  }
+  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let c = asyncIteratorOpenGenericW(Wide16.self, pc, cfr, x23, md, pb)
+  if _fastPath(c.monomorphic) {
+    become llintCallTail7_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  }
+  become llintCallTailLinkInfo7_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
 @_silgen_name("swift_llint_varargs_op_tail_call_varargs_wide16")
@@ -6768,31 +6835,23 @@ func opTailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
   become llintVarargs_TailCallVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_direct_eval_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func opCallDirectEvalWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let r = callDirectEval(llint_slow_path_call_direct_eval_wide32, pc, cfr, pb)
-  become llintCallEvalTailWide32(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
+  let _ = bounds
+  become llintDirectEval_CallDirectEvalWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opAsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let r = callModePath(async_iterator_open_try_fast_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  if r.mode != 1 {
-    let next = r.pc &+ Wide32.length(9)
-    let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
-  }
-  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let c = asyncIteratorOpenGenericW(Wide32.self, pc, cfr, x23, md, pb)
-  if _fastPath(c.monomorphic) {
-    become llintCallTail7_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
-  }
-  become llintCallTailLinkInfo7_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  let _ = bounds
+  become llintIterOpenSlow_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -6839,6 +6898,34 @@ func llintSlowDirect_IteratorCloseCheckWide32(_ md: MetadataTable, _ pb: Bytecod
   let next = p &+ Wide32.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_direct_eval_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintDirectEval_CallDirectEvalWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  let r = callDirectEval(llint_slow_path_call_direct_eval_wide32, pc, cfr, pb)
+  become llintCallEvalTailWide32(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
+}
+
+@_silgen_name("swift_llint_iter_open_slow_async_iterator_open_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintIterOpenSlow_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let r = callModePath(async_iterator_open_try_fast_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if r.mode != 1 {
+    let next = r.pc &+ Wide32.length(9)
+    let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  }
+  guard r.nonNull else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let c = asyncIteratorOpenGenericW(Wide32.self, pc, cfr, x23, md, pb)
+  if _fastPath(c.monomorphic) {
+    become llintCallTail7_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+  }
+  become llintCallTailLinkInfo7_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
 @_silgen_name("swift_llint_varargs_op_tail_call_varargs_wide32")

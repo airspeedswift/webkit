@@ -40,8 +40,7 @@ import os, re
 # native frame (they call C or Swift helpers directly) or reuse x0, so they stay in __text. A slow-call handler
 # (body7 'slowcall7', the cores' 'direct') of an opcode not listed here calls its C slow path from a cold tail
 # instead (slow_tail), entered with become, so the handler itself is frameless.
-OUTSIDE_HANDLER_SECTION = {'async_iterator_open', 'call_direct_eval', 'catch', 'create_rest', 'instanceof',
-    'iterator_open', 'new_func', 'new_func_exp', 'switch_string', 'tail_call'}
+OUTSIDE_HANDLER_SECTION = {'create_rest', 'instanceof', 'new_func', 'new_func_exp', 'switch_string', 'tail_call'}
 HANDLER_SECTION = '@section("__TEXT,__swift_llint,regular,pure_instructions")'
 
 
@@ -325,16 +324,10 @@ def body11(op, kind, w, W):
     if kind == 'tailvarargs':
         return ('  guard tailCallCounter(cfr, x23, x24) else { become llintTailCallVarargsReplace%s(%s) }\n  canaryTrap()\n'
                 '  become llintVarargs_%s(%s)\n') % (camel(w), PASS, t, PASS)
-    if kind == 'directeval':
-        return ('  let r = callDirectEval(llint_slow_path_call_direct_eval%s, pc, cfr, pb)\n'
-                '  become llintCallEvalTail%s(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)\n'
-                % (sfx(w), camel(w)))
-    if kind == 'asynciteropen':
-        return ('  guard let r = callModePath(async_iterator_open_try_fast_%s, pc, cfr, pb) else { become llintThrow(%s) }\n'
-                '  if r.mode != 1 {\n    let next = r.pc &+ %s.length(9)\n  %s\n  }\n'
-                '  guard r.nonNull else { become llintThrow(%s) }\n'
-                '  let c = asyncIteratorOpenGenericW(%s.self, pc, cfr, x23, md, pb)\n'
-                % (w or 'narrow', PASS, W, DISPATCH_RELOAD, PASS, W) + call_tail_become(op, w))
+    if kind == 'directeval':  # the C call in a tail (extra11), so the handler is frameless
+        return '  let _ = bounds\n  become llintDirectEval_%s(%s)\n' % (t, PASS)
+    if kind == 'asynciteropen':  # the C call and the generic call in a tail (extra11)
+        return '  let _ = bounds\n  become llintIterOpenSlow_%s(%s)\n' % (t, PASS)
     if kind == 'asynciternext':
         return ('  if asyncIteratorNextIsDriverW(%s.self, pc, cfr, pb, notCellMask) { become llintSlowDirect_%s(%s) }\n'
                 '  let c = asyncIteratorNextGenericW(%s.self, pc, cfr, x23, md, pb)\n' % (W, t, PASS, W)
@@ -356,6 +349,13 @@ def extra11(w, W):
                    '@inline(never)\nfunc llintSlowDirect_%s(%s) {\n'
                    '  guard let p = callSlowPath(%s, pc, cfr, pb) else { become llintThrow(%s) }\n'
                    '  let next = p &+ %s.length(%d)\n%s\n}\n' % (op, sfx(w), tail_name(op, w), ARGS9, f, PASS, W, n, DISPATCH_RELOAD))
+    # call_direct_eval's C call and async_iterator_open's whole body, out of their handlers (body11).
+    out.append('@_silgen_name("swift_llint_direct_eval%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
+               '@inline(never)\nfunc llintDirectEval_%s(%s) {\n'
+               '  let r = callDirectEval(llint_slow_path_call_direct_eval%s, pc, cfr, pb)\n'
+               '  become llintCallEvalTail%s(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)\n}\n'
+               % (sfx(w), tail_name('call_direct_eval', w), ARGS9, sfx(w), camel(w)))
+    out.append(iter_open_slow('async_iterator_open', w, W))
     t = tail_name('tail_call_varargs', w)
     out.append(varargs_pieces('op_tail_call_varargs%s' % sfx(w), t, TAILVARARGS11[0], TAILVARARGS11[1]))
     out.append('// x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).\n'
@@ -434,6 +434,20 @@ def enum_cold_tail(op, w, W):
                slow(w), PASS, rare, PASS, W, NOPS[op], DISPATCH_RELOAD))
 
 
+def iter_open_slow(op, w, W):
+    """iterator_open / async_iterator_open after their inline cases: the try-fast C call, then the generic call."""
+    generic = ('asyncIteratorOpenGenericW(%s.self, pc, cfr, x23, md, pb)' % W if op == 'async_iterator_open' else
+               'iteratorOpenGenericW(%s.self, pc, cfr, x23, md, pb, notCellMask)' % W)
+    return ('@_silgen_name("swift_llint_iter_open_slow_%s%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
+            '@inline(never)\nfunc llintIterOpenSlow_%s(%s) {\n'
+            '  guard let r = callModePath(%s_try_fast_%s, pc, cfr, pb) else { become llintThrow(%s) }\n'
+            '  if r.mode != 1 {\n    let next = r.pc &+ %s.length(9)\n  %s\n  }\n'
+            '  guard r.nonNull else { become llintThrow(%s) }\n'
+            '  let c = %s\n%s}\n'
+            % (op, sfx(w), tail_name(op, w), ARGS9, op, w or 'narrow', PASS, W, DISPATCH_RELOAD, PASS, generic,
+               call_tail_become(op, w)))
+
+
 def body8(op, kind, w, W):
     if kind == 'call8':
         oid, size, ap, ce, ac, av, mi = CALLS8[op]
@@ -456,13 +470,9 @@ def body8(op, kind, w, W):
         return ('  switch %s {\n  case .done: break\n  case .slow: become %s(%s)\n  case .asm: become %s(%s)\n  }\n'
                 '  let next = pc &+ %s.length(%d)\n%s\n') % (call, slowT, PASS, rare, PASS, W, NOPS[op], DISPATCH)
     t = tail_name(op, w)
-    if kind == 'iteropen':
-        return ('  if iteratorOpenFastArrayW(%s.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {\n    let next = pc &+ %s.length(9)\n  %s\n  }\n' % (W, W, DISPATCH) +
-                '  guard let r = callModePath(iterator_open_try_fast_%s, pc, cfr, pb) else { become llintThrow(%s) }\n'
-                '  if r.mode != 1 {\n    let next = r.pc &+ %s.length(9)\n  %s\n  }\n'
-                '  guard r.nonNull else { become llintThrow(%s) }\n'
-                '  let c = iteratorOpenGenericW(%s.self, pc, cfr, x23, md, pb, notCellMask)\n'
-                % (w or 'narrow', PASS, W, DISPATCH_RELOAD, PASS, W) + call_tail_become(op, w))
+    if kind == 'iteropen':  # the fast-array case inline, the C call and the generic call in a tail (extra8)
+        return ('  if iteratorOpenFastArrayW(%s.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {\n    let next = pc &+ %s.length(9)\n  %s\n  }\n'
+                '  become llintIterOpenSlow_%s(%s)\n' % (W, W, DISPATCH, t, PASS))
     if kind == 'iternext':
         return ('  switch iteratorNextW(%s.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {\n  case .done: break\n'
                 '  case .tryFast: become iteratorNextTryFast%s(%s)\n  case .fastArray: become iteratorNextFastArray%s(%s)\n'
@@ -496,6 +506,7 @@ def extra8():
                        % (op, sfx(w), t, ARGS9, W, oid, size, mi, call_tail_become(op, w)))
         for op in ENUM_COLD:
             out.append(enum_cold_tail(op, w, W))
+        out.append(iter_open_slow('iterator_open', w, W))
         t = tail_name('iterator_next', w)
         for nm, cf in (('TryFast', 'try_fast'), ('FastArray', 'fast_array'), ('FastString', 'fast_string')):
             gen = '  if r.mode == 1 { become iteratorNextGeneric%s(%s) }\n' % (t, PASS) if nm == 'TryFast' else ''
@@ -887,8 +898,11 @@ def p13_entries(op, kind, core, n, slowf, barrier, rare, w, W):
                 + p13_dispatch_after(n, W, 'p', reload_b=True))
     elif kind == 'trap':
         body = '  %s\n' % dead
-    elif kind == 'catch':
-        body = '  guard let next = catchW(%s.self, pc, cfr, x23, x24, pb) else { become llintThrow(%s) }\n%s\n' % (W, PASS, DISPATCH_RELOAD)
+    elif kind == 'catch':  # two C calls: the whole body in a tail
+        body = '  let _ = bounds\n  become llintCatchSlow_%s(%s)\n' % (t, PASS)
+        direct_tail = p13_fn('swift_llint_catch_slow%s' % sfx(w), 'llintCatchSlow_' + t,
+                             '  guard let next = catchW(%s.self, pc, cfr, x23, x24, pb) else { become llintThrow(%s) }\n%s\n'
+                             % (W, PASS, DISPATCH_RELOAD), args=ARGS9)
     else:
         raise Exception(kind)
     out.append(p13_fn('swift_llint_op_%s%s' % (op, sfx(w)), 'op%s%s' % (camel(op), camel(w)), body, inline_never=(kind == 'trap')))

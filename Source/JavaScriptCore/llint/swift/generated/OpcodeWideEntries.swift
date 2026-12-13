@@ -2918,28 +2918,58 @@ func opCreateGeneratorFrameEnvironmentWide32(_ md: MetadataTable, _ pb: Bytecode
   swift_llint_not_supported()
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_catch")
 @convention(preserve: "x19-x24,d8-d15")
 func opCatch(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
+  let _ = bounds
+  become llintCatchSlow_Catch(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+}
+
+@_silgen_name("swift_llint_catch_slow")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintCatchSlow_Catch(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = catchW(Narrow.self, pc, cfr, x23, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_catch_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opCatchWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
+  let _ = bounds
+  become llintCatchSlow_CatchWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+}
+
+@_silgen_name("swift_llint_catch_slow_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintCatchSlow_CatchWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = catchW(Wide16.self, pc, cfr, x23, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_catch_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opCatchWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
+  let _ = bounds
+  become llintCatchSlow_CatchWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+}
+
+@_silgen_name("swift_llint_catch_slow_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintCatchSlow_CatchWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = catchW(Wide32.self, pc, cfr, x23, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
