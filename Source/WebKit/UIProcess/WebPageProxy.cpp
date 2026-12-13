@@ -3805,15 +3805,6 @@ WebCore::FloatPoint WebPageProxy::viewScrollPosition() const
     return pageClient ? pageClient->viewScrollPosition() : WebCore::FloatPoint { };
 }
 
-void WebPageProxy::setNeedsScrollGeometryUpdates(bool needsScrollGeometryUpdates)
-{
-    if (m_needsScrollGeometryUpdates == needsScrollGeometryUpdates)
-        return;
-
-    m_needsScrollGeometryUpdates = needsScrollGeometryUpdates;
-    send(Messages::WebPage::SetNeedsScrollGeometryUpdates(m_needsScrollGeometryUpdates));
-}
-
 void WebPageProxy::setSuppressVisibilityUpdates(bool flag)
 {
     if (m_suppressVisibilityUpdates == flag)
@@ -4310,11 +4301,6 @@ bool WebPageProxy::maintainsInactiveSelection() const
     return m_maintainsInactiveSelection;
 }
 
-void WebPageProxy::setMaintainsInactiveSelection(bool newValue)
-{
-    m_maintainsInactiveSelection = newValue;
-}
-
 static std::optional<DOMPasteAccessCategory> pasteAccessCategoryForCommand(const String& commandName)
 {
     static NeverDestroyed<HashMap<String, DOMPasteAccessCategory, ASCIICaseInsensitiveHash>> pasteCommandNames = HashMap<String, DOMPasteAccessCategory, ASCIICaseInsensitiveHash> {
@@ -4499,15 +4485,6 @@ void WebPageProxy::layerTreeCommitComplete()
 {
 }
 #endif
-
-void WebPageProxy::didUpdateRenderingAfterCommittingLoad()
-{
-    if (m_hasUpdatedRenderingAfterDidCommitLoad)
-        return;
-
-    m_hasUpdatedRenderingAfterDidCommitLoad = true;
-    stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary();
-}
 
 void WebPageProxy::stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary()
 {
@@ -16599,11 +16576,6 @@ void WebPageProxy::tryReloadAfterProcessTermination()
 void WebPageProxy::resetRecentCrashCountSoon()
 {
     internals().resetRecentCrashCountTimer.startOneShot(resetRecentCrashCountDelay);
-}
-
-void WebPageProxy::resetRecentCrashCount()
-{
-    m_recentCrashCount = 0;
 }
 
 void WebPageProxy::stopAllURLSchemeTasks(WebProcessProxy* process)

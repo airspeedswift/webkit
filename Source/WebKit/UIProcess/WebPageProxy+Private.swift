@@ -244,6 +244,44 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setNeedsScrollGeometryUpdates(_ needsScrollGeometryUpdates: Bool) {
+        guard needsScrollGeometryUpdates != m_needsScrollGeometryUpdates else {
+            return
+        }
+
+        m_needsScrollGeometryUpdates = needsScrollGeometryUpdates
+        Messages.WebPage.sendSetNeedsScrollGeometryUpdates(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            needsScrollGeometryUpdates
+        )
+    }
+
+    @cxx
+    @implementation
+    func setMaintainsInactiveSelection(_ newValue: Bool) {
+        m_maintainsInactiveSelection = newValue
+    }
+
+    @cxx
+    @implementation
+    func didUpdateRenderingAfterCommittingLoad() {
+        guard !m_hasUpdatedRenderingAfterDidCommitLoad else {
+            return
+        }
+
+        m_hasUpdatedRenderingAfterDidCommitLoad = true
+        stopMakingViewBlankDueToLackOfRenderingUpdateIfNecessary()
+    }
+
+    @cxx
+    @implementation
+    func resetRecentCrashCount() {
+        m_recentCrashCount = 0
+    }
+
+    @cxx
+    @implementation
     // A download is attributed to the page whose frame started its navigation, when that page shares this page's
     // browsing context group.
     func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {
