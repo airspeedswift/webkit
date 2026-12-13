@@ -1034,6 +1034,9 @@ set(WebKit_SWIFT_INTEROP_SOURCES
     UIProcess/WebBackForwardList.cpp
     UIProcess/WebPageProxy.cpp
 
+    UIProcess/WebsiteData/IsolatedSiteStore.cpp
+    UIProcess/WebsiteData/WebsiteDataStore.cpp
+
     UIProcess/Automation/WebAutomationSession.cpp
 
     WebProcess/WebPage/IPCTestingAPI.cpp
@@ -1143,6 +1146,12 @@ if (APPLE)
         UIProcess/RemoteLayerTree/mac/RemoteLayerTreeEventDispatcher.mm
         WebProcess/WebPage/MomentumEventDispatcher.cpp
         WebProcess/WebPage/RemoteLayerTree/RemoteScrollingCoordinator.mm
+
+        # Website data store
+        UIProcess/API/Cocoa/WKWebsiteDataStore.mm
+
+        UIProcess/WebsiteData/Cocoa/ScreenTimeWebsiteDataSupport.mm
+        UIProcess/WebsiteData/Cocoa/WebsiteDataStoreCocoa.mm
 
         # Web Authentication
         UIProcess/API/Cocoa/_WKWebAuthenticationPanel.mm
@@ -1823,6 +1832,7 @@ set_source_files_properties(
     ${WebKit_DERIVED_SOURCES_DIR}/IPCTesterMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkConnectionToWebProcessMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkProcessMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/NetworkProcessProxyMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkStorageManagerMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/RemoteVideoFrameObjectHeapMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/ServiceWorkerFetchTaskMessageReceiver.swift
@@ -1866,6 +1876,7 @@ list(APPEND WebKit_SOURCES
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkStorageManagerMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkConnectionToWebProcessMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkProcessMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/NetworkProcessProxyMessageReceiver.swift
     ${WEBKIT_DIR}/NetworkProcess/DatabaseUtilities.swift
     ${WEBKIT_DIR}/NetworkProcess/storage/SQLiteStorageArea.swift
     ${WebKit_DERIVED_SOURCES_DIR}/RemoteVideoFrameObjectHeapMessageReceiver.swift
@@ -1924,6 +1935,8 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreIdentifiersCallbackHolder.swift
     ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreRuleListCallbackHolder.swift
     ${WEBKIT_DIR}/UIProcess/API/ContentRuleListStoreSourceCallbackHolder.swift
+    ${WEBKIT_DIR}/UIProcess/Network/NetworkProcessProxy+Messages.swift
+    ${WEBKIT_DIR}/UIProcess/Network/NetworkProcessProxy+Storage.swift
     ${WEBKIT_DIR}/UIProcess/StdlibExtras.swift
     ${WEBKIT_DIR}/UIProcess/WebBackForwardList.swift
 )
