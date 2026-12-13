@@ -528,13 +528,31 @@ def call_sites():
             + [(op, w) for op, k in OPS_CALLS_ITERATORS if k in ('asynciteropen', 'asynciternext') for w, _ in ALLW])
 
 
-# narrow op_call_varargs with a DirectArguments source skips both C calls
-# (interpreter/VarargsAndConstruct.swift varargsDirectArgumentsFrame / llintVarargsFast_CallVarargs).
-FAST_VARARGS = ('#if !LLINT_NO_FAST_VARARGS\n'
-                '  if let frame = varargsDirectArgumentsFrame(pc, cfr, x23, pb, notCellMask) {\n'
-                '    become llintVarargsFast_CallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame))\n'
-                '  }\n'
-                '#endif\n')
+# narrow op_call_varargs / op_construct_varargs / op_super_construct_varargs from a DirectArguments or an Int32 /
+# Contiguous JSArray skip both C calls (interpreter/VarargsAndConstruct.swift varargsFastFrame / varargsFastFill): the
+# CallLinkInfo's offset in each one's metadata.
+FAST_VARARGS_OPS = {'op_call_varargs': 'LLINT_OP_CALL_VARARGS_CALL_LINK_INFO',
+                    'op_construct_varargs': 'LLINT_OP_CONSTRUCT_VARARGS_CALL_LINK_INFO',
+                    'op_super_construct_varargs': 'LLINT_OP_SUPER_CONSTRUCT_VARARGS_CALL_LINK_INFO'}
+
+
+def fast_varargs(t):
+    return ('#if !LLINT_NO_FAST_VARARGS\n'
+            '  if let frame = varargsFastFrame(pc, cfr, x23, pb, notCellMask) {\n'
+            '    become llintVarargsFast_%s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame))\n'
+            '  }\n'
+            '#endif\n') % t
+
+
+def fast_varargs_piece(name, t):
+    oid, size, _mi, _f, _c = VARARGS8[name[3:]]
+    return ('@_silgen_name("swift_llint_varargs_fast_%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
+            '@_semantics("experimental.fp_lr_are_data")\n@inline(never)\n'
+            'func llintVarargsFast_%s(%s) {\n'
+            '  let frame = x24.raw\n'
+            '  varargsFastFill(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: %d, metadataSize: %d, callLinkInfo: %s)\n'
+            '  become llintVarargsCallee_%s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame &+ 16))\n}\n'
+            % (name, t, ARGS9, oid, size, FAST_VARARGS_OPS[name], t))
 
 
 def varargs_pieces(name, t, frame_fn, call_fn):
@@ -563,10 +581,10 @@ def varargs_pieces(name, t, frame_fn, call_fn):
             'func llintVarargsCallee_%s(%s) {\n'
             '  let callee = varargsCalleeSP(x24.raw)\n'
             '  become %s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(callee: callee))\n}\n'
-            % (name, t, ARGS9, FAST_VARARGS if name == 'op_call_varargs' else '', frame_fn, t,
+            % (name, t, ARGS9, fast_varargs(t) if name in FAST_VARARGS_OPS else '', frame_fn, t,
                name, t, ARGS9, t, PASS,
                name, t, ARGS9, call_fn, t,
-               name, t, ARGS9, 'opVarargsLink' + t))
+               name, t, ARGS9, 'opVarargsLink' + t)) + (fast_varargs_piece(name, t) if name in FAST_VARARGS_OPS else '')
 
 
 def call_tails():

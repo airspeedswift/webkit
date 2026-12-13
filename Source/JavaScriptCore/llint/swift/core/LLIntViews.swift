@@ -2813,28 +2813,74 @@ extension JSCellView {
   }
 }
 
+// The elements of a varargs source that sizeOfVarargs and loadVarargs read without running JS or looking at a
+// prototype: a DirectArguments without mapped (overridden) arguments, whose length is m_length and whose values are
+// its inline storage; or a JSArray (ArrayType, so `length` is its own non-configurable property) with Int32 or
+// Contiguous storage (copy-on-write included, which JSArray::copyToArguments reads the same way), whose length is the
+// butterfly's publicLength. A hole (the empty value, 0) sends JSArray::copyToArguments to a [[Get]] on the prototype
+// chain, so hasNoHole must hold for the elements that are copied.
+@safe
+struct VarargsElements {
+  let address: UInt
+  let count: UInt32
+
+  @_lifetime(immortal)
+  @inline(always) func span() -> Span<UInt64> {
+    unsafe _overrideLifetime(Span(_unsafeStart: UnsafePointer<UInt64>(Builtin.inttoptr_Word(address._builtinWordValue)),
+                                  count: Int(count)), copying: ())
+  }
+
+  @inline(always) func hasNoHole(from first: UInt32) -> Bool {
+    let elements = span()
+    var i = Int(first)
+    while i < elements.count {
+      if elements[i] == 0 { return false }
+      i &+= 1
+    }
+    return true
+  }
+}
+
+extension JSCellView {
+  @inline(always) var varargsFastElements: VarargsElements? {
+    let type = jsType
+    if type == LLINT_JSTYPE_DIRECT_ARGUMENTS {
+      guard let length = directArgumentsVarargsLength else { return nil }
+      return VarargsElements(address: raw &+ UInt(LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET), count: length)
+    }
+    guard type == LLINT_JSTYPE_ARRAY else { return nil }
+    let shape = indexingTypeAndMisc & (LLINT_INDEXING_SHAPE_MASK | LLINT_INDEXING_IS_ARRAY)
+    guard shape == LLINT_INDEXING_IS_ARRAY | LLINT_INDEXING_INT32_SHAPE
+       || shape == LLINT_INDEXING_IS_ARRAY | LLINT_INDEXING_CONTIGUOUS_SHAPE else { return nil }
+    let b = butterfly
+    return VarargsElements(address: b.raw, count: b.publicLength)
+  }
+}
+
 extension CalleeFrameView {
-  // setupVarargsFrameAndSetThis + llint_slow_path_call_varargs's stores for a DirectArguments source without mapped
-  // arguments (DirectArguments::copyToArguments's first loop): arguments[firstVarArg ..< firstVarArg + length] after
+  // setupVarargsFrameAndSetThis + varargsSetup's stores (llint_slow_path_call_varargs, construct_varargs,
+  // super_construct_varargs) for a VarargsElements source: elements[firstVarArg ..< firstVarArg + length] after
   // `this`, argumentCountIncludingThis = length + 1, the callee and the caller frame. The frame lies below sp.
-  @inline(always) func fillVarargsFrame(from arguments: JSCellView, firstVarArg: UInt32, length: UInt32,
+  @inline(always) func fillVarargsFrame(from elements: VarargsElements, firstVarArg: UInt32, length: UInt32,
                                         thisValue: UInt64, callee: UInt64, callerFrame: UInt) {
     let thisSlot = LLINT_CALL_FRAME_HEADER_SLOTS
     var frame = unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw, count: thisSlot &+ 1 &+ Int(length)), copying: ())
+    let source = elements.span()
     frame[0] = UInt64(callerFrame)
     frame[3] = callee
     frame[thisSlot] = thisValue
     for i in 0..<Int(length) {
-      frame[thisSlot &+ 1 &+ i] = arguments.directArgument(firstVarArg &+ UInt32(i))
+      frame[thisSlot &+ 1 &+ i] = source[Int(firstVarArg) &+ i]
     }
     setArgCountIncludingThis(length &+ 1)
   }
 }
 
 extension MetadataEntry {
-  // CallLinkInfo::updateMaxArgumentCountIncludingThisForVarargs for op_call_varargs's metadata (uint8_t, capped).
-  @inline(always) func updateVarargsMaxArgumentCount(_ argumentCountIncludingThis: UInt32) {
-    let at = LLINT_OP_CALL_VARARGS_CALL_LINK_INFO &+ LLINT_CALL_LINK_INFO_MAX_VARARGS_ARGC
+  // CallLinkInfo::updateMaxArgumentCountIncludingThisForVarargs for a varargs call's metadata (uint8_t, capped); `at`
+  // is the CallLinkInfo's offset in the metadata.
+  @inline(always) func updateVarargsMaxArgumentCount(_ argumentCountIncludingThis: UInt32, callLinkInfo: Int) {
+    let at = callLinkInfo &+ LLINT_CALL_LINK_INFO_MAX_VARARGS_ARGC
     let current = u8(at)
     if UInt32(current) < argumentCountIncludingThis {
       setU8(at, UInt8(truncatingIfNeeded: Swift.min(argumentCountIncludingThis, 255)))

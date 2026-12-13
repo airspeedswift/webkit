@@ -320,6 +320,8 @@ ROWS = [
     ("GetterSetter::offsetOfGetter()", 8, "GetterSetter::m_getter", "LLINT_GETTER_SETTER_GETTER"),
     ("CallLinkInfo::offsetOfMaxArgumentCountIncludingThisForVarargs()", 19, "the profiled varargs argument count (uint8_t)", "LLINT_CALL_LINK_INFO_MAX_VARARGS_ARGC"),
     ("OFFLINE_ASM_OFFSETOF(OpCallVarargs::Metadata, m_callLinkInfo)", 0, "op_call_varargs's CallLinkInfo is at the start of its metadata", "LLINT_OP_CALL_VARARGS_CALL_LINK_INFO"),
+    ("OFFLINE_ASM_OFFSETOF(OpConstructVarargs::Metadata, m_callLinkInfo)", 0, "op_construct_varargs's CallLinkInfo (varargsFastFill)", "LLINT_OP_CONSTRUCT_VARARGS_CALL_LINK_INFO"),
+    ("OFFLINE_ASM_OFFSETOF(OpSuperConstructVarargs::Metadata, m_callLinkInfo)", 0, "op_super_construct_varargs's CallLinkInfo (varargsFastFill)", "LLINT_OP_SUPER_CONSTRUCT_VARARGS_CALL_LINK_INFO"),
     ("maxArguments", 0x100000, "sizeFrameForVarargs's argument limit", "LLINT_INTERPRETER_MAX_ARGUMENTS"),
     ("OFFLINE_ASM_OFFSETOF(VM, heap) + OFFLINE_ASM_OFFSETOF(Heap, cellSpace) + CompleteSubspace::offsetOfAllocatorForSizeStep()", 14944, "heap.cellSpace's Allocator (LocalAllocator*) per size step", "LLINT_VM_CELL_SPACE_ALLOCATORS"),
     ("sizeof(Allocator)", 8, "an Allocator is a LocalAllocator*", "LLINT_ALLOCATOR_SIZE"),

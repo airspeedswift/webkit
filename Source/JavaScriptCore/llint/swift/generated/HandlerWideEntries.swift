@@ -1794,7 +1794,7 @@ func llintSlowDirect_ToNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 func llintVarargs_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
 #if !LLINT_NO_FAST_VARARGS
-  if let frame = varargsDirectArgumentsFrame(pc, cfr, x23, pb, notCellMask) {
+  if let frame = varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
     become llintVarargsFast_CallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame))
   }
 #endif
@@ -1828,6 +1828,16 @@ func llintVarargsCallee_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = varargsCalleeSP(x24.raw)
   become opVarargsLinkCallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(callee: callee))
+}
+@_silgen_name("swift_llint_varargs_fast_op_call_varargs")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintVarargsFast_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  let frame = x24.raw
+  varargsFastFill(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: 1, metadataSize: 80, callLinkInfo: LLINT_OP_CALL_VARARGS_CALL_LINK_INFO)
+  become llintVarargsCallee_CallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame &+ 16))
 }
 
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
@@ -1896,6 +1906,11 @@ func opVarargsLinkCallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, 
 @inline(never)
 func llintVarargs_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+#if !LLINT_NO_FAST_VARARGS
+  if let frame = varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
+    become llintVarargsFast_ConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame))
+  }
+#endif
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
   become llintVarargsFrame_ConstructVarargs(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: r.sp))
@@ -1927,6 +1942,16 @@ func llintVarargsCallee_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr,
   let callee = varargsCalleeSP(x24.raw)
   become opVarargsLinkConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(callee: callee))
 }
+@_silgen_name("swift_llint_varargs_fast_op_construct_varargs")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintVarargsFast_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  let frame = x24.raw
+  varargsFastFill(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: 4, metadataSize: 80, callLinkInfo: LLINT_OP_CONSTRUCT_VARARGS_CALL_LINK_INFO)
+  become llintVarargsCallee_ConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame &+ 16))
+}
 
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_construct_varargs")
@@ -1945,6 +1970,11 @@ func opVarargsLinkConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @inline(never)
 func llintVarargs_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+#if !LLINT_NO_FAST_VARARGS
+  if let frame = varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
+    become llintVarargsFast_SuperConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame))
+  }
+#endif
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
   become llintVarargsFrame_SuperConstructVarargs(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: r.sp))
@@ -1975,6 +2005,16 @@ func llintVarargsCallee_SuperConstructVarargs(_ md: MetadataTable, _ pb: Bytecod
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = varargsCalleeSP(x24.raw)
   become opVarargsLinkSuperConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(callee: callee))
+}
+@_silgen_name("swift_llint_varargs_fast_op_super_construct_varargs")
+@convention(preserve: "x19-x24,d8-d15")
+@_semantics("experimental.fp_lr_are_data")
+@inline(never)
+func llintVarargsFast_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  let frame = x24.raw
+  varargsFastFill(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: 5, metadataSize: 88, callLinkInfo: LLINT_OP_SUPER_CONSTRUCT_VARARGS_CALL_LINK_INFO)
+  become llintVarargsCallee_SuperConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame &+ 16))
 }
 
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).

@@ -76,22 +76,28 @@ func varargsLinkW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x2
   return linkCallFrame(meta, CalleeFrameView(atAddress: calleeFrame), callee)
 }
 
-// op_call_varargs (narrow) with a DirectArguments source and no mapped arguments, sized and copied in Swift
-// (llint_slow_path_size_frame_for_varargs + llint_slow_path_call_varargs). Returns the callee frame when every check
-// sizeFrameForVarargs makes passes (length <= maxArguments, the frame above the soft stack limit); nil sends the
-// instruction to the C pieces unchanged. op_call_varargs: dst 1, callee 2, thisValue 3, arguments 4, firstFree 5,
-// firstVarArg 6, valueProfile 7, metadata 8.
+// llint_slow_path_size_frame_for_varargs and llint_slow_path_{call,construct,super_construct}_varargs in Swift, for
+// the narrow op_call_varargs / op_construct_varargs / op_super_construct_varargs whose `arguments` operand is a
+// VarargsElements source with no hole in what is copied. The first piece (varargsFastFrame, in the handler's ordinary
+// varargs function) returns the callee frame when every check sizeFrameForVarargs makes passes (the source's length
+// <= maxArguments before firstVarArg is taken off, as sizeOfVarargs checks it; the frame above the soft stack limit;
+// the frame placed as calleeFrameForVarargs places it); nil sends the instruction to the C pieces unchanged. Nothing
+// between the two pieces runs JS or allocates, so the source is unchanged when the frameless piece copies it.
+// Operands (all three): dst 1, callee 2, thisValue 3, arguments 4, firstFree 5, firstVarArg 6, valueProfile 7,
+// metadata 8.
 @inline(always)
-func varargsDirectArgumentsFrame(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
-                                 _ notCellMask: UInt64) -> UInt? {
+func varargsFastFrame(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
+                      _ notCellMask: UInt64) -> UInt? {
   let bs = pb.stream(x23.unlinked)
   let arguments = cfr.open(x23).operandW(Narrow.self, bs, pc, 4)
-  guard arguments & notCellMask == 0 else { return nil }
-  let cell = JSCellView(arguments, notCellMask)
-  guard cell.jsType == LLINT_JSTYPE_DIRECT_ARGUMENTS, let total = cell.directArgumentsVarargsLength else { return nil }
+  guard arguments & notCellMask == 0, let elements = JSCellView(arguments, notCellMask).varargsFastElements else { return nil }
+  let total = elements.count
+  guard total <= UInt32(LLINT_INTERPRETER_MAX_ARGUMENTS) else { return nil }
   let firstVarArg = Narrow.uns(bs, pc, 6)
+#if !LLINT_VARARGS_HOLE_NEG  // negative control: copies holes (the empty value) instead of reading the prototype
+  guard elements.hasNoHole(from: firstVarArg) else { return nil }
+#endif
   let length = total >= firstVarArg ? total &- firstVarArg : 0
-  guard length <= UInt32(LLINT_INTERPRETER_MAX_ARGUMENTS) else { return nil }
   // calleeFrameForVarargs: align the argument count (+ header) and the frame offset to stackAlignmentRegisters (2).
   let header = LLINT_CALL_FRAME_HEADER_SLOTS
   let argc = ((Int(length) &+ 1 &+ header &+ 1) & ~1) &- header
@@ -102,27 +108,24 @@ func varargsDirectArgumentsFrame(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockV
   return frame
 }
 
-// The frameless half: sp = the callee frame and the call-site index (as llintVarargsFrame_* does), the frame filled,
-// the CallLinkInfo's varargs argument count profiled, then the call-link piece with sp = the frame + 16.
-@_silgen_name("swift_llint_varargs_fast_op_call_varargs")
-@convention(preserve: "x19-x24,d8-d15")
-@_semantics("experimental.fp_lr_are_data")
-@inline(never)
-func llintVarargsFast_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
-    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  let frame = x24.raw
+// The frameless piece (generate-entries.py's llintVarargsFast_<op>): sp = the callee frame and the call-site index
+// (as llintVarargsFrame_* does), the frame filled, the CallLinkInfo's varargs argument count profiled; the caller then
+// becomes the call-link piece with sp = the frame + 16.
+@inline(always)
+func varargsFastFill(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable, _ pb: BytecodePtr,
+                     _ notCellMask: UInt64, frame: UInt, opcodeID: Int, metadataSize: UInt32, callLinkInfo: Int) {
   varargsSetFrame(pc, cfr, frame)
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  let arguments = JSCellView(f.operandW(Narrow.self, bs, pc, 4), notCellMask)
+  let elements = JSCellView(f.operandW(Narrow.self, bs, pc, 4), notCellMask).varargsFastElements ?? VarargsElements(address: 0, count: 0)
   let firstVarArg = Narrow.uns(bs, pc, 6)
-  let total = arguments.directArgumentsVarargsLength ?? 0
+  let total = elements.count
   var length = total >= firstVarArg ? total &- firstVarArg : 0
 #if LLINT_VARARGS_NEG
   if length > 0 { length &-= 1 }  // negative control: drops the last argument
 #endif
-  CalleeFrameView(atAddress: frame).fillVarargsFrame(from: arguments, firstVarArg: firstVarArg, length: length,
+  CalleeFrameView(atAddress: frame).fillVarargsFrame(from: elements, firstVarArg: firstVarArg, length: length,
       thisValue: f.operandW(Narrow.self, bs, pc, 3), callee: f.operandW(Narrow.self, bs, pc, 2), callerFrame: cfr.address)
-  md.entry(1, Narrow.uns(bs, pc, 8), size: 80, align: 8).updateVarargsMaxArgumentCount(length &+ 1)
-  become llintVarargsCallee_CallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame &+ 16))
+  md.entry(opcodeID, Narrow.uns(bs, pc, 8), size: metadataSize, align: 8)
+    .updateVarargsMaxArgumentCount(length &+ 1, callLinkInfo: callLinkInfo)
 }
