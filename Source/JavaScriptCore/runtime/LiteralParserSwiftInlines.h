@@ -38,6 +38,7 @@
 #include <optional>
 #include <type_traits>
 #include <utility>
+#include <wtf/FastFloat.h>
 #include <wtf/ForbidHeapAllocation.h>
 #include <wtf/Range.h>
 #include <wtf/SIMDHelpers.h>
@@ -344,7 +345,7 @@ ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::beginObject(size_t start)
 {
     auto& state = static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this);
     Structure* pendingStructure = state.pendingPropertyStructure();
-    JSObject* object = constructEmptyObject(state.globalObject);
+    JSObject* object = JSFinalObject::createDefaultEmptyObject(state.globalObject);
     ensureStillAliveHere(pendingStructure);
     if (!state.ranges() && state.savedFrameCount < state.savedFrames.size()) [[likely]] {
         state.saveTopFrame(state.savedFrames[state.savedFrameCount++], pendingStructure);
@@ -373,7 +374,7 @@ ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::emptyObject(size_t start, 
     if (state.ranges()) [[unlikely]]
         return beginObject(start) && endObject(end);
     Structure* pendingStructure = state.pendingPropertyStructure();
-    JSObject* object = constructEmptyObject(state.globalObject);
+    JSObject* object = JSFinalObject::createDefaultEmptyObject(state.globalObject);
     ensureStillAliveHere(pendingStructure);
     return state.template storeValue<true>(object);
 }
@@ -477,6 +478,12 @@ ALWAYS_INLINE double JSONParseSink<CharType, sinkMode>::parseNumber(std::span<co
     if (!result)
         length = 0;
     return result.value_or(0);
+}
+
+template<typename CharType, JSONParseSinkMode sinkMode>
+ALWAYS_INLINE double JSONParseSink<CharType, sinkMode>::parseDoubleFromDecimalDigitsSlow(uint64_t mantissa, int64_t exponent)
+{
+    return WTF::parseDoubleFromDecimalDigitsSlow(mantissa, exponent);
 }
 
 } // namespace JSC

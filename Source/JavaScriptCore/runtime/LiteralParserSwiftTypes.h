@@ -131,6 +131,8 @@ public:
     bool literalValue(JSONParseLiteral);
     // The number WTF::parseJSONDouble reads at the start of the remaining input; length is 0 when it reads none.
     double parseNumber(std::span<const CharType> remaining [[clang::noescape]], size_t& length);
+    // WTF::parseDoubleFromDecimalDigitsSlow for a mantissa of at most 19 significant digits.
+    double parseDoubleFromDecimalDigitsSlow(uint64_t mantissa, int64_t exponent);
 
     // Why the parse failed, when it stops with neither an exception nor a message of its own.
     void fail(JSONParseFailure);
