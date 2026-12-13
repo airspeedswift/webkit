@@ -29,8 +29,9 @@
 # x29 there as the CallFrame. So every function in the section must be an opcode handler, entered with the bytecode
 # offset as its pc argument (x0) and its CallFrame as its cfr argument (x1) and in x29, that
 #   - sets up no frame record, never writes x29 and calls nothing;
-#   - writes x0 only in the last four instructions before an unconditional branch: the next bytecode offset before a
-#     dispatch, as the asm LLInt advances PC, or an argument of the call path;
+#   - writes x0 only in the last four instructions before an unconditional branch, not counting the restores of
+#     x19..x24 from the stack: the next bytecode offset before a dispatch, as the asm LLInt advances PC, or an argument
+#     of the call path;
 #   - writes x1 only on paths that leave the section by a direct branch (the call path, where the callee's prologue
 #     sets x29 to the new frame). A dispatch or return after such a write would run code whose x1 and x29 name
 #     different frames.
@@ -86,6 +87,7 @@ WRITES_X0 = re.compile(r'^(?!(str|stp|stur|stlr|cmp|cmn|ccmp|ccmn|fcmp|tst|b|br|
 CALL = re.compile(r'^(bl|blr) ')
 WRITES_X1 = re.compile(r'^(?!(str|stp|stur|stlr|cmp|cmn|ccmp|ccmn|fcmp|tst|b|br|cb|tb|ret|prfm)\b)\S+ [xw]1(,|$)'
                        r'|^ldn?p \w+, [xw]1,')
+RESTORE = re.compile(r'^(ldp x(19|2[0-4]), x(19|2[0-4]), \[sp(, #0x[0-9a-f]+)?\](, #0x[0-9a-f]+)?|ldr x(19|2[0-4]), \[sp(, #0x[0-9a-f]+)?\](, #0x[0-9a-f]+)?|add sp, sp, #0x[0-9a-f]+)$')
 UNCOND = re.compile(r'^(br|b|ret)( |$)')
 COND = re.compile(r'^(b\.|cbn?z|tbn?z)')
 TARGET = re.compile(r'(?:^b |^b\.\w+ |^cbn?z \w+, |^tbn?z \w+, #\w+, )0x([0-9a-f]+)')
@@ -149,7 +151,9 @@ for f in sorted(in_section):
                 bad.append((f, 'writes x1 (the CallFrame) and then reaches %s, not the call path: %s' % (reached, i)))
                 break
         if WRITES_X0.match(i):
-            tail = text[k + 1:k + 5]
+            # The restores of x19..x24 a handler with a fast path spilled them for are not bytecode work: skipped, so
+            # the four instructions are the dispatch's own.
+            tail = [t for t in text[k + 1:] if not RESTORE.match(t)][:4]
             j = next((n for n, t in enumerate(tail) if UNCOND.match(t)), None)
             if j is None or any(COND.match(t) or CALL.match(t) for t in tail[:j]):
                 bad.append((f, 'writes x0 other than to dispatch: %s' % i))
