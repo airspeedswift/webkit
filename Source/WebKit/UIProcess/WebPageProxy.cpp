@@ -20054,18 +20054,6 @@ void WebPageProxy::showValidationMessage(const IntRect& anchorClientRect, String
 }
 #endif
 
-// FIXME: Consolidate with dismissContentRelativeChildWindows
-void WebPageProxy::closeOverlayedViews()
-{
-    hideValidationMessage();
-
-    endDataListSuggestions();
-
-    endColorPicker();
-
-    endDateTimePicker();
-}
-
 #if ENABLE(POINTER_LOCK)
 void WebPageProxy::requestPointerLock(IPC::Connection& connection, CompletionHandler<void(bool)>&& completionHandler)
 {

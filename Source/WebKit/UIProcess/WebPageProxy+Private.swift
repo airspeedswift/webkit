@@ -497,4 +497,14 @@ extension WebKit.WebPageProxy {
         )
         _ = consume transaction
     }
+
+    // FIXME: Consolidate with dismissContentRelativeChildWindows
+    @cxx
+    @implementation
+    func closeOverlayedViews() {
+        hideValidationMessage()
+        endDataListSuggestions()
+        endColorPicker()
+        endDateTimePicker()
+    }
 }
