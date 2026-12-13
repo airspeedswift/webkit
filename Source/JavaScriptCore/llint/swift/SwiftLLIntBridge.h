@@ -395,6 +395,20 @@ SwiftIPIntPtr swift_ipint_wasm_to_js_unwind(SwiftIPIntPtr instance, SwiftIPIntPt
 // JSPI's suspending entry (ipint/IPIntJSPI.swift): WebAssemblySuspending.cpp's C++ half, null (an exception) or the
 // frame to return from.
 SwiftIPIntPtr runWebAssemblySuspendingFunction(SwiftIPIntPtr globalObject, SwiftIPIntPtr callFrame, SwiftIPIntPtr originalCalleeSaves);
+// JSPI's pinball handlers (ipint/IPIntJSPI.swift): PinballCompletion.cpp's C++ half, WasmIPIntSlowPaths.cpp's unwind
+// (the asm's wasm_unwind_from_slow_path_trampoline), and the points the sentinel frame returns to (Swift functions
+// whose address the sentinel's return PC holds; the asm's return locations after its `call`s).
+void pinballHandlerInitContextForFulfill(SwiftIPIntPtr globalObject, SwiftIPIntPtr callFrame, SwiftIPIntPtr context);
+void pinballHandlerInitContextForReject(SwiftIPIntPtr globalObject, SwiftIPIntPtr callFrame, SwiftIPIntPtr context);
+void pinballHandlerImplantSlice(SwiftIPIntPtr context, SwiftIPIntPtr base, SwiftIPIntPtr sentinelFrame, SwiftIPIntPtr returnFrame);
+uintptr_t pinballHandlerFulfillFunctionContinue(SwiftIPIntPtr context);
+void pinballHandlerFinishReject(SwiftIPIntPtr context);
+void pinballHandlerRejectWithStackOverflow(SwiftIPIntPtr context);
+SwiftIPIntPtr slow_path_wasm_unwind_exception(SwiftIPIntPtr callFrame, SwiftIPIntPtr instance);
+void swift_ipint_pinball_fulfill_resume(void);
+void swift_ipint_pinball_reject_resume(void);
+static inline __attribute__((always_inline)) uintptr_t swift_ipint_pinball_fulfill_resume_address(void) { return (uintptr_t)&swift_ipint_pinball_fulfill_resume; }
+static inline __attribute__((always_inline)) uintptr_t swift_ipint_pinball_reject_resume_address(void) { return (uintptr_t)&swift_ipint_pinball_reject_resume; }
 // llint_default_call_trampoline's Swift entry (interpreter/CallTrampolines.swift), the target of the wrapper's call
 // through an unlinked CallLinkInfo (the asm label is only a branch to it).
 extern __attribute__((visibility("hidden"))) char swift_llint_entry_llint_default_call_trampoline[];

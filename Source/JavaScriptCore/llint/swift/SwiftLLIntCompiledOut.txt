@@ -1226,6 +1226,14 @@ wasm_to_js_wrapper_entry
 # JSPI's suspending entry (ipint/IPIntJSPI.swift), the host function of WebAssembly.Suspending: a global C symbol
 # Swift now defines under the same name (as vmEntry's).
 enterWebAssemblySuspendingFunction =drop
+# JSPI's pinball handlers (ipint/IPIntJSPI.swift), the host functions of a suspension promise's fulfill and reject
+# handlers: global C symbols Swift now defines (their local blocks, .jspi_execute_evacuated_slice and
+# .jspi_unwind_current_slice, go with them as unreachable). The sentinel frame's return code exit_implanted_slice,
+# whose address C++ hands out (LLIntData.cpp, the getSentinelFrameReturnPC trampoline's pcrtoaddr), stays as a branch
+# to swift_ipint_jspi_exit_implanted_slice (=resume), which takes the result registers still live.
+pinballHandlerFulfillFunction =drop
+pinballHandlerRejectFunction =drop
+exit_implanted_slice =resume swift_ipint_jspi_exit_implanted_slice
 # The IPInt's returns (ipint/IPIntReturn.swift). The call return location: the label right after mINT's `call ws0`
 # (which stays asm) is a branch to swift_ipint_call_return_location (=resume: the call falls through into it), its
 # wide aliases are traps (nothing reaches them), and LLIntData.cpp installs the Swift function as their opcode map

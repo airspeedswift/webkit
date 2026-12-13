@@ -606,6 +606,18 @@ ROWS = [
     ("static_cast<uint64_t>(CallLinkInfo::polymorphicCalleeMask)", 1, "wasm_to_js: m_callee's polymorphic bit", "LLINT_CALL_LINK_INFO_POLYMORPHIC_CALLEE_MASK", "uint64_t"),
     # JSPI's suspending entry (IPIntJSPI.swift, R4f)
     ("NUMBER_OF_CALLEE_SAVES_REGISTERS", 18, "jspi: the callee-save buffer's slots (x19..x28, d8..d15)", "IPINT_NUMBER_OF_CALLEE_SAVES_REGISTERS"),
+    # JSPI's pinball handlers (IPIntJSPI.swift, R4g)
+    ("sizeof(PinballHandlerContext)", 0x180, "pinball: the context the handler allocates below its frame record", "IPINT_PINBALL_CONTEXT_SIZE"),
+    ("OFFLINE_ASM_OFFSETOF(PinballHandlerContext, vm)", 8, "pinball: the VM (the sentinel's VMEntryRecord)", "IPINT_PINBALL_CONTEXT_VM"),
+    ("OFFLINE_ASM_OFFSETOF(PinballHandlerContext, sliceByteSize)", 0x20, "pinball: the stack space the slice to implant takes", "IPINT_PINBALL_CONTEXT_SLICE_BYTE_SIZE"),
+    ("OFFLINE_ASM_OFFSETOF(PinballHandlerContext, evacuatedCalleeSaves)", 0x50, "pinball: the evacuated Wasm code's callee saves (a buffer)", "IPINT_PINBALL_CONTEXT_EVACUATED_CALLEE_SAVES"),
+    ("OFFLINE_ASM_OFFSETOF(PinballHandlerContext, handlerCalleeSaves)", 0x58, "pinball: the handler's caller's callee saves", "IPINT_PINBALL_CONTEXT_HANDLER_CALLEE_SAVES"),
+    ("OFFLINE_ASM_OFFSETOF(PinballHandlerContext, arguments)", 0xe8, "pinball: the Wasm argument registers' spill buffer (x0..x7, d0..d7)", "IPINT_PINBALL_CONTEXT_ARGUMENTS"),
+    ("OFFLINE_ASM_OFFSETOF(PinballHandlerContext, zombieFrameCallee)", 0x168, "pinball: the pretend throwing frame's callee (reject)", "IPINT_PINBALL_CONTEXT_ZOMBIE_FRAME_CALLEE"),
+    ("OFFLINE_ASM_OFFSETOF(PinballHandlerContext, exception)", 0x170, "pinball: the exception a rejection throws into the slice", "IPINT_PINBALL_CONTEXT_EXCEPTION"),
+    ("OFFLINE_ASM_OFFSETOF(PinballHandlerContext, stackOverflowDetected)", 0x178, "pinball: set when the slice does not fit the stack", "IPINT_PINBALL_CONTEXT_STACK_OVERFLOW_DETECTED"),
+    ("OFFLINE_ASM_OFFSETOF(JSWebAssemblyInstance, m_stackMirror) + OFFLINE_ASM_OFFSETOF(StackManager::Mirror, m_softStackLimit)", 0x58, "pinball: the implantation's stack check", "IPINT_INSTANCE_SOFT_STACK_LIMIT_OFFSET"),
+    ("CallFrameSlot::argumentCountIncludingThis * static_cast<int>(sizeof(Register))", 0x20, "pinball: the pretend throwing frame's argument count slot", "IPINT_CALL_FRAME_ARGUMENT_COUNT_SLOT"),
     # the call return location, uINT and the tail calls (IPIntReturn.swift, R4e)
     ("OFFLINE_ASM_OFFSETOF(IPInt::CallReturnMetadata, stackFrameSize)", 0, "call return: the callee frame's size (the saved caller group above it)", "IPINT_CALL_RETURN_METADATA_STACK_FRAME_SIZE"),
     ("OFFLINE_ASM_OFFSETOF(IPInt::CallReturnMetadata, firstStackResultSPOffset)", 4, "call return: the stack results from the callee's sp", "IPINT_CALL_RETURN_METADATA_FIRST_STACK_RESULT_SP_OFFSET"),
@@ -788,7 +800,7 @@ def main():
         '#include "PolymorphicCallStubRoutine.h"', '#include "ProtoCallFrame.h"', '#include "ShadowChicken.h"',
         '#include "Structure.h"', '#include "StructureChain.h"', '#include "TypeProfilerLog.h"', '#include "UnlinkedCodeBlock.h"',
         '#include "ValueProfile.h"', '#include "VM.h"', '#include "MegamorphicCache.h"', '#include "LocalAllocator.h"', '#include "FunctionRareData.h"', '#include "SmallStrings.h"', '#include "JSCellButterfly.h"', '#include "JSWrapperObject.h"', '#include "RegExpObject.h"', '#include \"ArrayConventions.h\"', '#include \"SymbolTable.h\"', '#include "GetterSetter.h"', '#include "ObjectAllocationProfile.h"', '#include "Identifier.h"', '#include "VMEntryRecord.h"', '#include "VMTraps.h"',
-        '#include "JSWebAssemblyArray.h"', '#include "JSWebAssemblyInstance.h"', '#include "WasmCallee.h"',
+        '#include "JSWebAssemblyArray.h"', '#include "JSWebAssemblyInstance.h"', '#include "PinballHandlerContext.h"', '#include "WasmCallee.h"',
         '#include "WasmExceptionType.h"', '#include "WasmIPIntGenerator.h"', '#include "WasmTypeDefinition.h"',
         '#include "WasmCallingConvention.h"', '#include "WasmFormat.h"', '#include <wtf/text/StringImpl.h>',
         '#include "../SwiftLLIntOffsets.h"', '',

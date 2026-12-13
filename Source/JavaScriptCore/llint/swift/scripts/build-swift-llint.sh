@@ -35,7 +35,8 @@
 #      handlers' section the Wasm fault handler takes as IPInt code (check-ipint-section.py), and its dispatch table;
 #   4. SwiftLLIntShims.s;
 #   5. ld -r, then nmedit so only _swift_llint_* / _swift_ipint_* / _vmEntry* / _g_swiftLLIntDefaultOn /
-#      _enterWebAssemblySuspendingFunction / _wasm_restore_frame_return stay external
+#      _enterWebAssemblySuspendingFunction / _pinballHandler{Fulfill,Reject}Function / _wasm_restore_frame_return stay
+#      external
 #      (the Embedded Swift runtime symbols must not collide with JavaScriptCore's own Swift).
 # Environment: SWIFT_LLINT_TOOLCHAIN (see compile-llint.sh); SWIFT_LLINT_IPINT=0 leaves the IPInt out;
 # SWIFT_LLINT_GENERATE=0 skips step 1 and uses the checked-in generated/ (the Xcode build phase: a build writes
@@ -66,7 +67,7 @@ if [ "${SWIFT_LLINT_IPINT:-1}" = 1 ]; then
 fi
 $TC/clang -target arm64-apple-macos14 -x assembler-with-cpp -I$S ${SHIMS_FLAGS:-} -c $S/SwiftLLIntShims.s -o $OUTD/$L-shims.o
 $TC/ld -r -keep_private_externs $OBJS $OUTD/$L-shims.o -o $OUTD/$L.o
-$TC/nm -g $OUTD/$L.o | awk '/ [TSD] (_swift_llint_|_swift_ipint_|_vmEntry|_g_swiftLLIntDefaultOn|_enterWebAssemblySuspendingFunction$|_wasm_restore_frame_return$)/ {print $3}' > $OUTD/$L.exports
+$TC/nm -g $OUTD/$L.o | awk '/ [TSD] (_swift_llint_|_swift_ipint_|_vmEntry|_g_swiftLLIntDefaultOn|_enterWebAssemblySuspendingFunction$|_pinballHandlerFulfillFunction$|_pinballHandlerRejectFunction$|_wasm_restore_frame_return$)/ {print $3}' > $OUTD/$L.exports
 $TC/nmedit -s $OUTD/$L.exports $OUTD/$L.o
 if [ -n "${STAMP:-}" ]; then echo "$STAMP" > "$OUTD/$L.stamp"; fi
 echo "built $OUTD/$L.o"
