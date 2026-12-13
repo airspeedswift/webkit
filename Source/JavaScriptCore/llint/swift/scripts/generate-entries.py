@@ -40,9 +40,8 @@ import os, re
 # native frame (they call C or Swift helpers directly) or reuse x0, so they stay in __text. A slow-call handler
 # (body7 'slowcall7', the cores' 'direct') of an opcode not listed here calls its C slow path from a cold tail
 # instead (slow_tail), entered with become, so the handler itself is frameless.
-OUTSIDE_HANDLER_SECTION = {'async_iterator_open', 'call_direct_eval', 'catch', 'create_lexical_environment',
-    'create_rest', 'enumerator_next', 'enumerator_put_by_val', 'in_by_val', 'instanceof', 'iterator_open',
-    'new_func', 'new_func_exp', 'new_object', 'switch_string', 'tail_call'}
+OUTSIDE_HANDLER_SECTION = {'async_iterator_open', 'call_direct_eval', 'catch', 'create_rest', 'enumerator_next',
+    'enumerator_put_by_val', 'instanceof', 'iterator_open', 'new_func', 'new_func_exp', 'switch_string', 'tail_call'}
 HANDLER_SECTION = '@section("__TEXT,__swift_llint,regular,pure_instructions")'
 
 

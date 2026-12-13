@@ -326,43 +326,37 @@ func opRetWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
   become llintRetTail(md, pb, numberTag, notCellMask, pc, cfr, table, value, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_object_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opNewObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
-  guard let p = callSlowPath(llint_slow_path_new_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let next = p &+ Wide16.length(3)
-  let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  become llintSlowDirect_NewObjectWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_lexical_environment_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opCreateLexicalEnvironmentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  canaryTrap()
   if createLexicalEnvironmentW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Wide16.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
-  guard let p = callSlowPath(llint_slow_path_create_lexical_environment, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let next = p &+ Wide16.length(4)
-  let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  canaryTrap()
+  become llintSlowDirect_CreateLexicalEnvironmentWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_in_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
-  guard let p = callSlowPath(llint_slow_path_in_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let next = p &+ Wide16.length(4)
-  let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  become llintSlowDirect_InByValWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
 @_silgen_name("swift_llint_op_switch_string_wide16")
@@ -856,43 +850,37 @@ func opRetWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
   become llintRetTail(md, pb, numberTag, notCellMask, pc, cfr, table, value, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_object_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opNewObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
-  guard let p = callSlowPath(llint_slow_path_new_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let next = p &+ Wide32.length(3)
-  let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  become llintSlowDirect_NewObjectWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_lexical_environment_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opCreateLexicalEnvironmentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  canaryTrap()
   if createLexicalEnvironmentW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Wide32.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
-  guard let p = callSlowPath(llint_slow_path_create_lexical_environment, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let next = p &+ Wide32.length(4)
-  let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  canaryTrap()
+  become llintSlowDirect_CreateLexicalEnvironmentWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_in_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
-  guard let p = callSlowPath(llint_slow_path_in_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let next = p &+ Wide32.length(4)
-  let rb = LLIntBounds(x23, x24)
-  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+  become llintSlowDirect_InByValWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 
 @_silgen_name("swift_llint_op_switch_string_wide32")
@@ -7127,6 +7115,72 @@ func llintBarrier12_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: Bytecode
   cfr.writeBarrier(JSCellView(f.operandW(Wide32.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
   let next = pc &+ Wide32.length(8)
     let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_slow_direct_new_object_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintSlowDirect_NewObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let p = callSlowPath(llint_slow_path_new_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let next = p &+ Wide16.length(3)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_slow_direct_create_lexical_environment_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintSlowDirect_CreateLexicalEnvironmentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let p = callSlowPath(llint_slow_path_create_lexical_environment, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let next = p &+ Wide16.length(4)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_slow_direct_in_by_val_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintSlowDirect_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let p = callSlowPath(llint_slow_path_in_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let next = p &+ Wide16.length(4)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_slow_direct_new_object_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintSlowDirect_NewObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let p = callSlowPath(llint_slow_path_new_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let next = p &+ Wide32.length(3)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_slow_direct_create_lexical_environment_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintSlowDirect_CreateLexicalEnvironmentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let p = callSlowPath(llint_slow_path_create_lexical_environment, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let next = p &+ Wide32.length(4)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_slow_direct_in_by_val_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintSlowDirect_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  guard let p = callSlowPath(llint_slow_path_in_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  let next = p &+ Wide32.length(4)
+  let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
 }
 
