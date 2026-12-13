@@ -122,6 +122,49 @@ private func collectorCompareMatchedRules(_ lhs: CollectorMatchedRule, _ rhs: Co
     return lhs.rulePosition < rhs.rulePosition
 }
 
+/// Sorts span[lo...hi] by collectorCompareMatchedRules: insertion sort for short ranges, otherwise quicksort with a
+/// median-of-three pivot, recursing into the smaller side. Unstable, like the std::sort the C++ collector used.
+private func collectorUnstableSort(_ span: inout MutableSpan<CollectorMatchedRule>, _ lo0: Int, _ hi0: Int) {
+    var lo = lo0
+    var hi = hi0
+    while hi &- lo > 16 {
+        let mid = lo &+ (hi &- lo) / 2
+        if collectorCompareMatchedRules(span[mid], span[lo]) { span.swapAt(mid, lo) }
+        if collectorCompareMatchedRules(span[hi], span[lo]) { span.swapAt(hi, lo) }
+        if collectorCompareMatchedRules(span[hi], span[mid]) { span.swapAt(hi, mid) }
+        let pivot = span[mid]
+        var i = lo
+        var j = hi
+        while i <= j {
+            while collectorCompareMatchedRules(span[i], pivot) { i &+= 1 }
+            while collectorCompareMatchedRules(pivot, span[j]) { j &-= 1 }
+            if i <= j {
+                span.swapAt(i, j)
+                i &+= 1
+                j &-= 1
+            }
+        }
+        if j &- lo < hi &- i {
+            collectorUnstableSort(&span, lo, j)
+            lo = i
+        } else {
+            collectorUnstableSort(&span, i, hi)
+            hi = j
+        }
+    }
+    var i = lo &+ 1
+    while i <= hi {
+        let key = span[i]
+        var j = i &- 1
+        while j >= lo && collectorCompareMatchedRules(key, span[j]) {
+            span[j &+ 1] = span[j]
+            j &-= 1
+        }
+        span[j &+ 1] = key
+        i &+= 1
+    }
+}
+
 private struct CollectorConfig: BitwiseCopyable {
     var mode: CollectorCheckingMode = .resolvingStyle
     var shouldIncludeEmptyRules: Bool = false
@@ -313,7 +356,11 @@ private struct CollectorWorkspace: ~Copyable {
 
     @inline(never)
     private mutating func sortOverflowMatchedSlow() {
-        buffers.matchedRules.sort(by: collectorCompareMatchedRules)
+        // Unstable: collectorCompareMatchedRules is a total order (rule positions are unique), so stability buys
+        // nothing, and the stable `sort(by:)` (merge plus insertion runs) is ~1.9x the cost of the C++ std::sort
+        // this replaced on 24-64 matched rules.
+        var span = buffers.matchedRules.mutableSpan
+        collectorUnstableSort(&span, 0, span.count &- 1)
     }
 
     @inline(always)
