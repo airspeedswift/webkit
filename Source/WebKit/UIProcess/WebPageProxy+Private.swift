@@ -334,6 +334,42 @@ extension WebKit.WebPageProxy {
         setUseColorAppearance(useDarkAppearance(), useElevatedUserInterfaceLevel())
     }
 
+    @cxx
+    @implementation
+    func minimumUnobscuredSize() -> WebCore.FloatSize {
+        WebKit.WebPageProxy.Internals.fromPage(self).minimumUnobscuredSize
+    }
+
+    @cxx
+    @implementation
+    func maximumUnobscuredSize() -> WebCore.FloatSize {
+        WebKit.WebPageProxy.Internals.fromPage(self).maximumUnobscuredSize
+    }
+
+    @cxx
+    @implementation
+    func visibleScrollerThumbRect() -> WebCore.IntRect {
+        WebKit.WebPageProxy.Internals.fromPage(self).visibleScrollerThumbRect
+    }
+
+    @cxx
+    @implementation
+    func scrollPinningBehavior() -> WebCore.ScrollPinningBehavior {
+        WebKit.WebPageProxy.Internals.fromPage(self).scrollPinningBehavior
+    }
+
+    @cxx
+    @implementation
+    func minimumSizeForAutoLayout() -> WebCore.IntSize {
+        WebKit.WebPageProxy.Internals.fromPage(self).minimumSizeForAutoLayout
+    }
+
+    @cxx
+    @implementation
+    func sizeToContentAutoSizeMaximumSize() -> WebCore.IntSize {
+        WebKit.WebPageProxy.Internals.fromPage(self).sizeToContentAutoSizeMaximumSize
+    }
+
     #if ENABLE_DRAG_SUPPORT
     @cxx
     @implementation

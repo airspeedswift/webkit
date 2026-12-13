@@ -7966,11 +7966,6 @@ void WebPageProxy::setDefaultUnobscuredSize(FloatSize size)
     send(Messages::WebPage::SetDefaultUnobscuredSize(internals().defaultUnobscuredSize));
 }
 
-FloatSize WebPageProxy::minimumUnobscuredSize() const
-{
-    return internals().minimumUnobscuredSize;
-}
-
 void WebPageProxy::setMinimumUnobscuredSize(FloatSize size)
 {
     if (size == internals().minimumUnobscuredSize)
@@ -7982,11 +7977,6 @@ void WebPageProxy::setMinimumUnobscuredSize(FloatSize size)
         return;
 
     send(Messages::WebPage::SetMinimumUnobscuredSize(internals().minimumUnobscuredSize));
-}
-
-FloatSize WebPageProxy::maximumUnobscuredSize() const
-{
-    return internals().maximumUnobscuredSize;
 }
 
 void WebPageProxy::setMaximumUnobscuredSize(FloatSize size)
@@ -21759,26 +21749,6 @@ void WebPageProxy::isLoadingChanged()
 GeolocationPermissionRequestManagerProxy& WebPageProxy::geolocationPermissionRequestManager()
 {
     return internals().geolocationPermissionRequestManager;
-}
-
-ScrollPinningBehavior WebPageProxy::scrollPinningBehavior() const
-{
-    return internals().scrollPinningBehavior;
-}
-
-IntRect WebPageProxy::visibleScrollerThumbRect() const
-{
-    return internals().visibleScrollerThumbRect;
-}
-
-IntSize WebPageProxy::minimumSizeForAutoLayout() const
-{
-    return internals().minimumSizeForAutoLayout;
-}
-
-IntSize WebPageProxy::sizeToContentAutoSizeMaximumSize() const
-{
-    return internals().sizeToContentAutoSizeMaximumSize;
 }
 
 FloatSize WebPageProxy::viewportSizeForCSSViewportUnits() const
