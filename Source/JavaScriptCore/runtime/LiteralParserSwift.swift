@@ -24,6 +24,7 @@
 // swift-format-ignore-file: UseEarlyExits
 
 internal import JavaScriptCore_Private.LiteralParserSwiftTypes
+internal import LiteralParserSwiftBoundary
 
 // LiteralParser's lexer and grammar: JSON, the JSON subset eval accepts, and JSONP. The C++ entry points in
 // LiteralParserSwiftFacade.cpp call these with the characters, a JSONParseEntry, the parse's options and the sink.
@@ -278,7 +279,7 @@ private enum JSONParseMessage: UInt8 {
     case unexpectedLeftBrace
     case unexpectedRightBrace
 
-    var text: String {
+    var text: Swift.String {
         switch self {
         case .couldNotParseStatement:
             "Could not parse statement"
@@ -2307,7 +2308,7 @@ func jsonParseErrorMessage16(_ input: JSC.JSONParseInput16, _ failure: JSC.JSONP
 
 /// Appends ASCII text to the message, and returns false if it could not be allocated.
 @discardableResult
-private func appendText(_ text: String, _ message: inout JSC.JSONParseErrorMessage) -> Bool {
+private func appendText(_ text: Swift.String, _ message: inout JSC.JSONParseErrorMessage) -> Bool {
     UInt8.append(text.utf8.span, to: &message)
 }
 

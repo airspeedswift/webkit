@@ -290,7 +290,7 @@ private:
     static ALWAYS_INLINE std::optional<size_t> boundedValueLength(std::span<const Latin1Character> source);
     static ALWAYS_INLINE bool longTextMatches(std::span<const Latin1Character> expected, std::span<const Latin1Character> source);
     ALWAYS_INLINE const StringEntry* findShortString(std::span<const Latin1Character> source) LIFETIME_BOUND;
-    ALWAYS_INLINE const StringEntry* findLongString(VM&, std::span<const Latin1Character> source, StructureID keepAlive) LIFETIME_BOUND;
+    NEVER_INLINE const StringEntry* findLongString(VM&, std::span<const Latin1Character> source, StructureID keepAlive) LIFETIME_BOUND;
     // Records a value that findLongString() did not find, and returns its entry, unless the lexer has to read it.
     const StringEntry* addLongString(VM&, std::span<const Latin1Character> source, size_t searchedLength, LongStringIndex, StructureID keepAlive) LIFETIME_BOUND;
     // Whether JSON must escape any of these characters between quotes: '"', '\', or a control character.

@@ -94,7 +94,10 @@ inline unsigned JSONCache::addAtomString(uint64_t key, std::span<const Character
     }
     slot.m_impl = WTF::move(impl);
     slot.m_length = characters.size();
-    WTF::copyElements(std::span<char16_t> { slot.m_buffer }, characters);
+    if constexpr (sizeof(CharacterType) == 1)
+        WTF::copyElements(WTF::spanReinterpretCast<uint16_t>(std::span<char16_t> { slot.m_buffer }), WTF::byteCast<uint8_t>(characters));
+    else
+        WTF::copyElements(std::span<char16_t> { slot.m_buffer }, characters);
     m_jsStrings[index] = nullptr;
     return index;
 }
@@ -501,10 +504,20 @@ ALWAYS_INLINE const JSONCache::StringEntry* JSONCache::findShortString(std::span
         return first;
     if (second) {
         std::swap(m_strings.m_entries[set], m_strings.m_entries[set + 1]);
-        // Copying the texts whole is a few vector moves, where std::swap would exchange them a character at a time.
-        NameText text = m_strings.m_texts[set];
-        m_strings.m_texts[set] = m_strings.m_texts[set + 1];
-        m_strings.m_texts[set + 1] = text;
+        // Two 16-byte vector swaps avoid both byte-by-byte std::swap and a 32-byte char-array stack buffer
+        // that would trigger -fstack-protector-strong in callers.
+        constexpr size_t stride = SIMD::stride<uint8_t>;
+        static_assert(std::tuple_size_v<NameText> == 2 * stride);
+        auto firstText = std::span { m_strings.m_texts[set] };
+        auto secondText = std::span { m_strings.m_texts[set + 1] };
+        auto a0 = SIMD::load(std::bit_cast<const uint8_t*>(firstText.data()));
+        auto a1 = SIMD::load(std::bit_cast<const uint8_t*>(firstText.last<stride>().data()));
+        auto b0 = SIMD::load(std::bit_cast<const uint8_t*>(secondText.data()));
+        auto b1 = SIMD::load(std::bit_cast<const uint8_t*>(secondText.last<stride>().data()));
+        SIMD::store(b0, std::bit_cast<uint8_t*>(firstText.data()));
+        SIMD::store(b1, std::bit_cast<uint8_t*>(firstText.last<stride>().data()));
+        SIMD::store(a0, std::bit_cast<uint8_t*>(secondText.data()));
+        SIMD::store(a1, std::bit_cast<uint8_t*>(secondText.last<stride>().data()));
         return &m_strings.m_entries[set];
     }
     return nullptr;
@@ -609,7 +622,7 @@ ALWAYS_INLINE bool JSONCache::longTextMatches(std::span<const Latin1Character> e
     return true;
 }
 
-ALWAYS_INLINE const JSONCache::StringEntry* JSONCache::findLongString(VM& vm, std::span<const Latin1Character> source, StructureID keepAlive)
+NEVER_INLINE inline const JSONCache::StringEntry* JSONCache::findLongString(VM& vm, std::span<const Latin1Character> source, StructureID keepAlive)
 {
     auto length = boundedValueLength(source);
     if (!length || *length <= maxAtomizeStringLength)
