@@ -1764,7 +1764,7 @@ void WebPageProxy::showCaptionDisplaySettings(WebCore::HTMLMediaElementIdentifie
     completionHandler(makeUnexpected<WebCore::ExceptionData>({ ExceptionCode::NotSupportedError, "Caption Display Settings are not supported."_s }));
 }
 
-void WebPageProxy::setCaptionDisplaySettingsPreviewProfileID(WebProcessProxy& process, const String& profileID)
+void WebPageProxy::setCaptionDisplaySettingsPreviewProfileID(WebProcessProxy& process, String profileID)
 {
     process.send(Messages::WebPage::SetCaptionDisplaySettingsPreviewProfileID(profileID), webPageIDInProcess(process));
 }
@@ -3593,7 +3593,7 @@ String WebPageProxy::remoteInspectionNameOverride() const
     return m_inspectorDebuggable ? protect(m_inspectorDebuggable)->nameOverride() : nullString();
 }
 
-void WebPageProxy::setRemoteInspectionNameOverride(const String& name)
+void WebPageProxy::setRemoteInspectionNameOverride(String name)
 {
     if (RefPtr inspectorDebuggable = m_inspectorDebuggable)
         inspectorDebuggable->setNameOverride(name);
@@ -3816,7 +3816,7 @@ void WebPageProxy::setViewNeedsDisplay(const Region& region)
         pageClient->setViewNeedsDisplay(region);
 }
 
-void WebPageProxy::requestScroll(const FloatPoint& scrollPosition, const IntPoint& scrollOrigin, ScrollIsAnimated animated, WebCore::InterruptScrollAnimation interruptAnimation)
+void WebPageProxy::requestScroll(FloatPoint scrollPosition, IntPoint scrollOrigin, ScrollIsAnimated animated, WebCore::InterruptScrollAnimation interruptAnimation)
 {
     if (RefPtr pageClient = this->pageClient())
         pageClient->requestScroll(scrollPosition, scrollOrigin, animated, interruptAnimation);
@@ -4935,7 +4935,7 @@ void WebPageProxy::startDrag(SelectionData&& selectionData, OptionSet<WebCore::D
 }
 #endif
 
-void WebPageProxy::dragEnded(const IntPoint& clientPosition, const IntPoint& globalPosition, OptionSet<WebCore::DragOperation> dragOperationMask)
+void WebPageProxy::dragEnded(IntPoint clientPosition, IntPoint globalPosition, OptionSet<WebCore::DragOperation> dragOperationMask)
 {
     if (!hasRunningProcess())
         return;
@@ -5223,7 +5223,7 @@ void WebPageProxy::handleMouseEvent(Ref<NativeWebMouseEvent>&& event)
         WEBPAGEPROXY_RELEASE_LOG(MouseHandling, "handleMouseEvent: skipped called processNextQueuedMouseEvent 20 times, possibly stuck?");
 }
 
-void WebPageProxy::dispatchMouseDidMoveOverElementForModifierFlagsChange(Ref<NativeWebMouseEvent>&& event)
+void WebPageProxy::dispatchMouseDidMoveOverElementForModifierFlagsChange(Ref<NativeWebMouseEvent> event)
 {
     if (RefPtr mainFrame = m_mainFrame)
         performHitTestForModifierFlagsChangeInFrame(mainFrame->frameID(), WTF::move(event));
@@ -6487,7 +6487,7 @@ std::expected<WebPageProxy::DataStoreUpdateResult, WebCore::ResourceError> WebPa
     return DataStoreUpdateResult { updatedWebsiteDataStore, loadedWebArchive };
 }
 
-void WebPageProxy::setReplacedDataStoreForWebArchiveLoad(Ref<WebsiteDataStore>&& dataStore)
+void WebPageProxy::setReplacedDataStoreForWebArchiveLoad(Ref<WebsiteDataStore> dataStore)
 {
     m_replacedDataStoreForWebArchiveLoad = WTF::move(dataStore);
 }
@@ -7727,7 +7727,7 @@ void WebPageProxy::setUserAgent(String&& userAgent, IsCustomUserAgent isCustomUs
     });
 }
 
-void WebPageProxy::setApplicationNameForUserAgent(const String& applicationName)
+void WebPageProxy::setApplicationNameForUserAgent(String applicationName)
 {
     if (m_applicationNameForUserAgent == applicationName)
         return;
@@ -7818,7 +7818,7 @@ bool WebPageProxy::supportsTextEncoding() const
     return mainFrame && !mainFrame->isDisplayingStandaloneImageDocument();
 }
 
-void WebPageProxy::setCustomTextEncodingName(const String& encodingName)
+void WebPageProxy::setCustomTextEncodingName(String encodingName)
 {
     if (m_customTextEncodingName == encodingName)
         return;
@@ -10985,7 +10985,7 @@ void WebPageProxy::observeAndCreateRemoteSubframesInOtherProcesses(WebFrameProxy
     });
 }
 
-void WebPageProxy::setTopDocumentSyncData(Ref<WebCore::DocumentSyncData>&& data)
+void WebPageProxy::setTopDocumentSyncData(Ref<WebCore::DocumentSyncData> data)
 {
     m_topDocumentSyncData = WTF::move(data);
 }
@@ -11907,7 +11907,7 @@ void WebPageProxy::mainFramePluginHandlesPageScaleGestureDidChange(bool mainFram
 }
 
 #if !PLATFORM(COCOA)
-void WebPageProxy::beginSafeBrowsingCheck(const URL&, API::Navigation&, bool forMainFrameNavigation)
+void WebPageProxy::beginSafeBrowsingCheck(URL, API::Navigation&, bool forMainFrameNavigation)
 {
 }
 #endif
@@ -12956,7 +12956,7 @@ void WebPageProxy::triggerBrowsingContextGroupSwitchForNavigation(WebCore::Navig
     performProcessSwapForNavigationResponse(*navigation, WTF::move(browsingContextGroupForSwap), WTF::move(processForNavigation), loadingWebProcess, existingNetworkResourceLoadIdentifierToResume, originalNavigationStartTime, WTF::move(completionHandler));
 }
 
-bool WebPageProxy::needsDocumentIsolationPolicyProcess(const URL& url, WebCore::DocumentIsolationPolicyValue headerPolicy, bool isMainFrame) const
+bool WebPageProxy::needsDocumentIsolationPolicyProcess(URL url, WebCore::DocumentIsolationPolicyValue headerPolicy, bool isMainFrame) const
 {
     return documentIsolationPolicyForNavigationResponse(url, headerPolicy, topLevelIsSecureContext(url, isMainFrame) ? IsSecureContext::Yes : IsSecureContext::No, protect(preferences())) != WebCore::DocumentIsolationPolicyValue::None;
 }
@@ -13764,7 +13764,7 @@ void WebPageProxy::runJavaScriptPrompt(IPC::Connection& connection, FrameIdentif
     });
 }
 
-void WebPageProxy::setStatusText(const String& text)
+void WebPageProxy::setStatusText(String text)
 {
     m_uiClient->setStatusText(this, text);
 }
@@ -13898,7 +13898,7 @@ void WebPageProxy::rootViewRectToScreen(const IntRect& viewRect, CompletionHandl
     reply(pageClient ? pageClient->rootViewToScreen(viewRect) : IntRect { });
 }
 
-IntRect WebPageProxy::syncRootViewToScreen(const IntRect& viewRect)
+IntRect WebPageProxy::syncRootViewToScreen(IntRect viewRect)
 {
     RefPtr pageClient = this->pageClient();
     return pageClient ? pageClient->rootViewToScreen(viewRect) : IntRect { };
@@ -14896,7 +14896,7 @@ void WebPageProxy::didCloseSuggestions(std::optional<WebCore::FrameIdentifier> t
     sendToProcessContainingFrame(targetFrameID, Messages::WebPage::DidCloseSuggestions());
 }
 
-void WebPageProxy::didSelectOption(const String& selectedOption, std::optional<WebCore::FrameIdentifier> targetFrameID)
+void WebPageProxy::didSelectOption(String selectedOption, std::optional<WebCore::FrameIdentifier> targetFrameID)
 {
     if (!hasRunningProcess())
         return;
@@ -15282,7 +15282,7 @@ void WebPageProxy::setTextIndicatorFromFrame(FrameIdentifier frameID, RefPtr<Web
     notImplemented();
 }
 
-void WebPageProxy::setTextIndicator(RefPtr<WebCore::TextIndicator>&& textIndicator, WebCore::TextIndicatorLifetime lifetime)
+void WebPageProxy::setTextIndicator(RefPtr<WebCore::TextIndicator> textIndicator, WebCore::TextIndicatorLifetime lifetime)
 {
     notImplemented();
 }
@@ -15292,7 +15292,7 @@ void WebPageProxy::updateTextIndicatorFromFrame(FrameIdentifier frameID, RefPtr<
     notImplemented();
 }
 
-void WebPageProxy::updateTextIndicator(RefPtr<WebCore::TextIndicator>&& textIndicator)
+void WebPageProxy::updateTextIndicator(RefPtr<WebCore::TextIndicator> textIndicator)
 {
     notImplemented();
 }
@@ -15954,7 +15954,7 @@ void WebPageProxy::advanceToNextMisspelling(bool startBeforeSelection)
     sendToFocusedOrMainFrameProcess(Messages::WebPage::AdvanceToNextMisspelling(startBeforeSelection));
 }
 
-void WebPageProxy::changeSpellingToWord(const String& word)
+void WebPageProxy::changeSpellingToWord(String word)
 {
     if (word.isEmpty())
         return;
@@ -15962,7 +15962,7 @@ void WebPageProxy::changeSpellingToWord(const String& word)
     sendToFocusedOrMainFrameProcess(Messages::WebPage::ChangeSpellingToWord(word));
 }
 
-void WebPageProxy::registerEditCommand(Ref<WebEditCommandProxy>&& commandProxy, UndoOrRedo undoOrRedo)
+void WebPageProxy::registerEditCommand(Ref<WebEditCommandProxy> commandProxy, UndoOrRedo undoOrRedo)
 {
     if (RefPtr pageClient = this->pageClient())
         pageClient->registerEditCommand(WTF::move(commandProxy), undoOrRedo);
@@ -17800,7 +17800,7 @@ void WebPageProxy::allowGamepadAccess()
 
 #endif // ENABLE(GAMEPAD)
 
-void WebPageProxy::didReceiveAuthenticationChallengeProxy(Ref<AuthenticationChallengeProxy>&& authenticationChallenge, NegotiatedLegacyTLS negotiatedLegacyTLS)
+void WebPageProxy::didReceiveAuthenticationChallengeProxy(Ref<AuthenticationChallengeProxy> authenticationChallenge, NegotiatedLegacyTLS negotiatedLegacyTLS)
 {
     if (negotiatedLegacyTLS == NegotiatedLegacyTLS::Yes) {
         m_navigationClient->shouldAllowLegacyTLS(*this, authenticationChallenge.get(), [this, protectedThis = Ref { *this }, authenticationChallenge] (bool shouldAllowLegacyTLS) {
@@ -17842,12 +17842,12 @@ void WebPageProxy::negotiatedLegacyTLS()
     protectedPageLoadState->negotiatedLegacyTLS(transaction);
 }
 
-void WebPageProxy::didNegotiateModernTLS(const URL& url)
+void WebPageProxy::didNegotiateModernTLS(URL url)
 {
     m_navigationClient->didNegotiateModernTLS(url);
 }
 
-void WebPageProxy::didBlockLoadToKnownTracker(const URL& url)
+void WebPageProxy::didBlockLoadToKnownTracker(URL url)
 {
     m_navigationClient->didBlockLoadToKnownTracker(*this, url);
 }
@@ -20885,7 +20885,7 @@ void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const Stri
     updateAttachmentIcon();
 }
 
-RefPtr<API::Attachment> WebPageProxy::attachmentForIdentifier(const String& identifier) const
+RefPtr<API::Attachment> WebPageProxy::attachmentForIdentifier(String identifier) const
 {
     if (identifier.isEmpty())
         return nullptr;
@@ -21084,7 +21084,7 @@ void WebPageProxy::didRemoveAttachment(API::Attachment& attachment)
         pageClient->didRemoveAttachment(attachment);
 }
 
-Ref<API::Attachment> WebPageProxy::ensureAttachment(const String& identifier)
+Ref<API::Attachment> WebPageProxy::ensureAttachment(String identifier)
 {
     if (RefPtr existingAttachment = attachmentForIdentifier(identifier))
         return existingAttachment.releaseNonNull();
@@ -21237,7 +21237,7 @@ bool WebPageProxy::checkURLReceivedFromCurrentOrPreviousWebProcess(WebProcessPro
     return process.checkURLReceivedFromWebProcess(url);
 }
 
-void WebPageProxy::addPreviouslyVisitedPath(const String& path)
+void WebPageProxy::addPreviouslyVisitedPath(String path)
 {
     m_previouslyVisitedPaths.add(path);
 }
@@ -22142,7 +22142,7 @@ void WebPageProxy::generateTestReport(String message, String group)
     send(Messages::WebPage::GenerateTestReport(message, group));
 }
 
-RefPtr<WebProcessProxy> WebPageProxy::processForSite(const Site& site)
+RefPtr<WebProcessProxy> WebPageProxy::processForSite(Site site)
 {
     if (RefPtr process = protect(browsingContextGroup())->processForSite(site))
         return process->process();
