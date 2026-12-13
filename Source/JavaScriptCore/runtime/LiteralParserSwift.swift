@@ -168,6 +168,7 @@ private protocol JSONSink: ~Copyable {
     mutating func numberValue(_ value: Double) -> Bool
     mutating func literalValue(_ literal: JSC.JSONParseLiteral) -> Bool
     mutating func parseNumber(_ remaining: Span<CodeUnit>, _ length: inout Int) -> Double
+    mutating func parseDoubleFromDecimalDigitsSlow(_ mantissa: UInt64, _ exponent: Int64) -> Double
     mutating func fail(_ failure: JSC.JSONParseFailure)
     mutating func appendJSONPPathEntry(_ type: UInt8, _ start: Int, _ length: Int, _ index: Int32) -> Bool
     mutating func beginJSONPValue()
@@ -415,26 +416,196 @@ private func isASCIIDigit<Unit: FixedWidthInteger & UnsignedInteger>(_ character
 // always in range of Int32.
 private let numberOfDigitsForSafeInt32 = 9
 
+// DecimalNumberScanner.h's maxMantissaDigitsForDecimalNumber, which LiteralParserSwiftFacade.cpp pins.
+private let maxMantissaDigitsForDecimalNumber = 19
+
 /// LiteralParser.cpp's scanJSONIntegerDigits: scans (0 | [1-9][0-9]*) from `character`, the digit at `start`, and
-/// returns the end of the scan. The value wraps beyond numberOfDigitsForSafeInt32 digits, so the caller must check the
-/// length before using it.
+/// returns the end of the scan. The value wraps beyond maxMantissaDigitsForDecimalNumber digits, so the caller must
+/// check the length before using it.
 @inline(always)
 private func scanIntegerDigits<Unit: FixedWidthInteger & UnsignedInteger>(
     _ input: Span<Unit>,
     _ character: Unit,
     at start: Int,
-    _ accumulated: inout UInt32
+    count: Int,
+    _ accumulated: inout UInt64
 ) -> Int {
-    var index = start + 1
-    accumulated = UInt32(truncatingIfNeeded: character) - 0x30
+    // start is below count, so this cannot overflow.
+    var index = start &+ 1
+    accumulated = UInt64(truncatingIfNeeded: character) &- 0x30
     if character != 0x30 {
-        while isInBounds(index, input.count) && isASCIIDigit(input[index]) {
-            // Wraps past 9 digits, as LiteralParser.cpp's scanJSONIntegerDigits does; such a value is not used.
-            accumulated = accumulated &* 10 &+ (UInt32(truncatingIfNeeded: input[index]) &- 0x30)
-            index += 1
+        while isInBounds(index, count) && isASCIIDigit(input[index]) {
+            // Wraps past 19 digits, as LiteralParser.cpp's scanJSONIntegerDigits does; such a value is not used.
+            accumulated = accumulated &* 10 &+ (UInt64(truncatingIfNeeded: input[index]) &- 0x30)
+            // index is below count, so this cannot overflow.
+            index &+= 1
         }
     }
     return index
+}
+
+@inline(always)
+private func valueOf8Digits(_ digits: UInt64) -> UInt64 {
+    // Each byte is in 0...9, so none of these steps can overflow.
+    let pairs = digits &* 10 &+ (digits &>> 8)
+    let quads = ((pairs & 0x0000_00FF_0000_00FF) &* 0x000F_4240_0000_0064)
+        &+ (((pairs &>> 16) & 0x0000_00FF_0000_00FF) &* 0x0000_2710_0000_0001)
+    return quads &>> 32
+}
+
+@inline(always)
+private func powerOfTenU64(_ count: Int) -> UInt64 {
+    switch count & 7 {
+    case 0: 1
+    case 1: 10
+    case 2: 100
+    case 3: 1_000
+    case 4: 10_000
+    case 5: 100_000
+    case 6: 1_000_000
+    default: 10_000_000
+    }
+}
+
+@inline(always)
+private func exactPowerOfTen(_ exponent: Int) -> Double {
+    switch exponent {
+    case 0: 1e0
+    case 1: 1e1
+    case 2: 1e2
+    case 3: 1e3
+    case 4: 1e4
+    case 5: 1e5
+    case 6: 1e6
+    case 7: 1e7
+    case 8: 1e8
+    case 9: 1e9
+    case 10: 1e10
+    case 11: 1e11
+    case 12: 1e12
+    case 13: 1e13
+    case 14: 1e14
+    case 15: 1e15
+    case 16: 1e16
+    case 17: 1e17
+    case 18: 1e18
+    case 19: 1e19
+    case 20: 1e20
+    case 21: 1e21
+    default: 1e22
+    }
+}
+
+private struct ScannedDecimalNumber {
+    var end: Int
+    var mantissa: UInt64
+    var exponent: Int64
+    var digitCount: Int
+}
+
+/// DecimalNumberScanner.h's scanDecimalNumber<RequiresDigit> for a number whose integer digits start..<integerEnd
+/// have the value `integer`.
+@inline(always)
+private func scanDecimalNumber<Unit: JSONCharacter>(
+    _ input: Span<Unit>,
+    count: Int,
+    start: Int,
+    integerEnd: Int,
+    integer: UInt64
+) -> ScannedDecimalNumber? {
+    // integerEnd is after start, so this cannot overflow.
+    let integerDigits = integerEnd &- start
+    if integerDigits > maxMantissaDigitsForDecimalNumber {
+        return nil
+    }
+
+    var mantissa = integer
+    var cursor = integerEnd
+    var fractionStart = integerEnd
+    if isInBounds(cursor, count) && input[cursor] == 0x2E {
+        // cursor is below count, so this cannot overflow.
+        cursor &+= 1
+        fractionStart = cursor
+        cursor = Unit.scanFractionDigits(input, from: cursor, &mantissa)
+        if cursor == fractionStart {
+            return nil
+        }
+    }
+
+    let fractionEnd = cursor
+    // fractionEnd is at least fractionStart, so this cannot overflow.
+    let fractionDigits = fractionEnd &- fractionStart
+    // fractionDigits is non-negative, so negating it in Int64 cannot overflow.
+    var exponent: Int64 = 0 &- Int64(fractionDigits)
+
+    if isInBounds(cursor, count) && (input[cursor] == 0x65 || input[cursor] == 0x45) {
+        // cursor is below count, so this cannot overflow.
+        cursor &+= 1
+        var negativeExponent = false
+        if isInBounds(cursor, count) {
+            let sign = input[cursor]
+            if sign == 0x2B || sign == 0x2D {
+                negativeExponent = sign == 0x2D
+                // cursor is below count, so this cannot overflow.
+                cursor &+= 1
+            }
+        }
+        if !isInBounds(cursor, count) || !isASCIIDigit(input[cursor]) {
+            return nil
+        }
+        let maxExplicitExponent: Int64 = 100_000
+        var explicitExponent: Int64 = 0
+        while isInBounds(cursor, count) && isASCIIDigit(input[cursor]) {
+            // Bounded by maxExplicitExponent, so this cannot overflow.
+            explicitExponent = explicitExponent &* 10 &+ Int64(input[cursor] &- 0x30)
+            if explicitExponent >= maxExplicitExponent {
+                return nil
+            }
+            // cursor is below count, so this cannot overflow.
+            cursor &+= 1
+        }
+        // fractionDigits is at most count and explicitExponent is below maxExplicitExponent, so this cannot overflow.
+        exponent &+= negativeExponent ? (0 &- explicitExponent) : explicitExponent
+    }
+
+    // integerDigits and fractionDigits are disjoint ranges in 0..<count, so their sum cannot overflow.
+    var digitCount = integerDigits &+ fractionDigits
+    if digitCount > maxMantissaDigitsForDecimalNumber {
+        // An integer part of 0 and the zeros after it are not significant, and add nothing to the mantissa.
+        if integer != 0 {
+            return nil
+        }
+        var firstSignificant = fractionStart
+        while firstSignificant < fractionEnd && input[firstSignificant] == 0x30 {
+            // firstSignificant is below fractionEnd, so this cannot overflow.
+            firstSignificant &+= 1
+        }
+        // fractionEnd is at least firstSignificant, so this cannot overflow.
+        digitCount = fractionEnd &- firstSignificant
+        if digitCount > maxMantissaDigitsForDecimalNumber {
+            return nil
+        }
+    }
+    return ScannedDecimalNumber(end: cursor, mantissa: mantissa, exponent: exponent, digitCount: digitCount)
+}
+
+/// FastFloat.h's parseDoubleFromDecimalDigits: 15 digits are below 2^53, and 10^0...10^22 are exact Doubles.
+@inline(always)
+private func parseDoubleFromDecimalDigits<Sink: JSONSink & ~Copyable>(
+    _ mantissa: UInt64,
+    _ exponent: Int64,
+    _ digitCount: Int,
+    _ sink: inout Sink
+) -> Double {
+    if digitCount <= 15 && exponent >= -22 && exponent <= 22 {
+        let value = Double(mantissa)
+        if exponent < 0 {
+            // exponent is in -22...22, so negating it cannot overflow.
+            return value / exactPowerOfTen(Int(truncatingIfNeeded: 0 &- exponent))
+        }
+        return value * exactPowerOfTen(Int(truncatingIfNeeded: exponent))
+    }
+    return sink.parseDoubleFromDecimalDigitsSlow(mantissa, exponent)
 }
 
 @inline(always)
@@ -696,6 +867,10 @@ private struct DecodedString: ~Copyable {
 private protocol JSONCharacter: FixedWidthInteger & UnsignedInteger {
     /// The offset of the first character at or after `start` that is not safe, or the input's count.
     static func findUnsafeStringCharacter(_ input: Span<Self>, from start: Int, _ kind: SafeStringCharacters, terminator: Self) -> Int
+    /// Scans ASCII decimal fraction digits from `start`, accumulating into `mantissa`, and returns the end offset.
+    static func scanFractionDigits(_ input: Span<Self>, from start: Int, _ mantissa: inout UInt64) -> Int
+    /// Whether four ASCII characters at `start` match `expected8` (8-bit) / `expected16` (16-bit) in little-endian order.
+    static func matchesFourASCII(_ input: Span<Self>, at start: Int, _ expected8: UInt32, _ expected16: UInt64) -> Bool
     static func append(_ run: Span<Self>, to string: inout DecodedString)
     /// Appends the characters to the message, and returns false if it could not be allocated.
     @discardableResult
@@ -810,6 +985,63 @@ extension UInt8: JSONCharacter {
         }
         return index
     }
+
+    @inline(always)
+    fileprivate static func scanFractionDigits(_ input: Span<UInt8>, from start: Int, _ mantissa: inout UInt64) -> Int {
+        var cursor = start
+        var sawNonDigit = false
+        let bytes = input.bytes
+        let byteCount = bytes.byteCount
+        if byteCount >= 8 {
+            // byteCount is at least 8, so this cannot overflow.
+            let limit = byteCount &- 8
+            while UInt(bitPattern: cursor) <= UInt(bitPattern: limit) {
+                let characters = UInt64(littleEndian: bytes.load(fromByteOffset: cursor, as: UInt64.self))
+                let nonDigits = ((characters &+ 0x4646_4646_4646_4646) | (characters &- 0x3030_3030_3030_3030)) & 0x8080_8080_8080_8080
+                let digits = characters &- 0x3030_3030_3030_3030
+                if nonDigits != 0 {
+                    let count = nonDigits.trailingZeroBitCount >> 3
+                    if count != 0 {
+                        // Wraps past 19 significant digits, as DecimalNumberScanner.h does; such a value is not used.
+                        mantissa = mantissa &* powerOfTenU64(count) &+ valueOf8Digits(digits &<< (64 &- (count &<< 3)))
+                        // cursor + count is at most byteCount, so this cannot overflow.
+                        cursor &+= count
+                    }
+                    sawNonDigit = true
+                    break
+                }
+                // Wraps past 19 significant digits, as DecimalNumberScanner.h does; such a value is not used.
+                mantissa = mantissa &* 100_000_000 &+ valueOf8Digits(digits)
+                // cursor <= byteCount - 8, so this cannot overflow.
+                cursor &+= 8
+            }
+        }
+        if !sawNonDigit {
+            let count = input.count
+            while isInBounds(cursor, count) && isASCIIDigit(input[cursor]) {
+                // Wraps past 19 significant digits, as DecimalNumberScanner.h does; such a value is not used.
+                mantissa = mantissa &* 10 &+ UInt64(input[cursor] &- 0x30)
+                // cursor is below count, so this cannot overflow.
+                cursor &+= 1
+            }
+        }
+        return cursor
+    }
+
+    @inline(always)
+    fileprivate static func matchesFourASCII(
+        _ input: Span<UInt8>,
+        at start: Int,
+        _ expected8: UInt32,
+        _ expected16: UInt64
+    ) -> Bool {
+        let bytes = input.bytes
+        let byteCount = bytes.byteCount
+        guard byteCount >= 4 && UInt(bitPattern: start) <= UInt(bitPattern: byteCount &- 4) else {
+            return false
+        }
+        return UInt32(littleEndian: bytes.load(fromByteOffset: start, as: UInt32.self)) == expected8
+    }
 }
 
 extension UInt16: JSONCharacter {
@@ -918,6 +1150,36 @@ extension UInt16: JSONCharacter {
         }
         return index
     }
+
+    @inline(always)
+    fileprivate static func scanFractionDigits(_ input: Span<UInt16>, from start: Int, _ mantissa: inout UInt64) -> Int {
+        let count = input.count
+        var cursor = start
+        while isInBounds(cursor, count) && isASCIIDigit(input[cursor]) {
+            // Wraps past 19 significant digits, as DecimalNumberScanner.h does; such a value is not used.
+            mantissa = mantissa &* 10 &+ UInt64(input[cursor] &- 0x30)
+            // cursor is below count, so this cannot overflow.
+            cursor &+= 1
+        }
+        return cursor
+    }
+
+    @inline(always)
+    fileprivate static func matchesFourASCII(
+        _ input: Span<UInt16>,
+        at start: Int,
+        _ expected8: UInt32,
+        _ expected16: UInt64
+    ) -> Bool {
+        let bytes = input.bytes
+        let byteCount = bytes.byteCount
+        // start <= input.count, so this is at most the byte count; the compiler does not see that.
+        let offset = start &* 2
+        guard byteCount >= 8 && offset >= 0 && offset <= byteCount &- 8 else {
+            return false
+        }
+        return UInt64(littleEndian: bytes.load(fromByteOffset: offset, as: UInt64.self)) == expected16
+    }
 }
 
 private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Copyable where Sink.CodeUnit == Unit {
@@ -979,9 +1241,13 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// Sets the current token to the single-character token at `start`.
     @inline(always)
     mutating func setPunctuator(_ type: JSONToken, at start: Int) -> JSONToken {
-        tokenStart = start
-        position = start + 1
-        tokenEnd = start + 1
+        // start is below count, so this cannot overflow.
+        let end = start &+ 1
+        if recordsRanges {
+            tokenStart = start
+            tokenEnd = end
+        }
+        position = end
         token = type
         return type
     }
@@ -991,8 +1257,9 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// A bracket, brace, comma or colon is taken without the lexer, after any whitespace.
     @inline(always)
     mutating func next(_ input: Span<Unit>, _ sink: inout Sink, maybeIdentifier: Bool = false) -> JSONToken {
+        let count = input.count
         var start = position
-        while isInBounds(start, input.count) {
+        while isInBounds(start, count) {
             switch input[start] {
             case 0x2C:
                 return setPunctuator(.comma, at: start)
@@ -1007,7 +1274,8 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
             case 0x7D:
                 return setPunctuator(.rightBrace, at: start)
             case 0x20, 0x0A, 0x0D, 0x09:
-                start += 1
+                // start is below count, so this cannot overflow.
+                start &+= 1
                 continue
             default:
                 break
@@ -1016,7 +1284,9 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
         }
         position = start
         token = lex(input, &sink, maybeIdentifier: maybeIdentifier)
-        tokenEnd = position
+        if recordsRanges {
+            tokenEnd = position
+        }
         return token
     }
 
@@ -1024,8 +1294,9 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// whitespace.
     @inline(always)
     mutating func nextAfterValue(_ input: Span<Unit>, _ sink: inout Sink) -> JSONToken {
+        let count = input.count
         var start = position
-        while isInBounds(start, input.count) {
+        while isInBounds(start, count) {
             switch input[start] {
             case 0x2C:
                 return setPunctuator(.comma, at: start)
@@ -1034,7 +1305,8 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
             case 0x7D:
                 return setPunctuator(.rightBrace, at: start)
             case 0x20, 0x0A, 0x0D, 0x09:
-                start += 1
+                // start is below count, so this cannot overflow.
+                start &+= 1
                 continue
             default:
                 break
@@ -1043,7 +1315,9 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
         }
         position = start
         token = lex(input, &sink, maybeIdentifier: false)
-        tokenEnd = position
+        if recordsRanges {
+            tokenEnd = position
+        }
         return token
     }
 
@@ -1065,7 +1339,8 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
         let count = input.count
         var start = position
         while isInBounds(start, count) && isJSONWhiteSpace(input[start]) {
-            start += 1
+            // start is below count, so this cannot overflow.
+            start &+= 1
         }
         position = start
         if isInBounds(start, count) {
@@ -1081,28 +1356,41 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                 }
             }
             if isString {
-                tokenStart = start
-                let runStart = start + 1
+                if recordsRanges {
+                    tokenStart = start
+                }
+                // start is below count, so this cannot overflow.
+                let runStart = start &+ 1
                 if let end = lexStringRun(input, runStart: runStart, terminator: character, maybeIdentifier: maybeIdentifier) {
                     token = .string
-                    tokenEnd = position
+                    if recordsRanges {
+                        tokenEnd = position
+                    }
                     key = input.extracting(first: end).extracting(droppingFirst: runStart)
-                    keyCharactersToEnd = count - runStart
+                    // runStart is at most count, so this cannot overflow.
+                    keyCharactersToEnd = count &- runStart
                     return true
                 }
                 token = lexStringSlow(input, &sink, runStart: runStart, terminator: character)
-                tokenEnd = position
+                if recordsRanges {
+                    tokenEnd = position
+                }
                 return false
             }
             if isIdentifier {
-                tokenStart = start
+                if recordsRanges {
+                    tokenStart = start
+                }
                 token = lexIdentifier(input)
-                tokenEnd = position
+                if recordsRanges {
+                    tokenEnd = position
+                }
                 if mode == .strict {
                     return false
                 }
                 key = input.extracting(first: position).extracting(droppingFirst: start)
-                keyCharactersToEnd = count - start
+                // start is below count, so this cannot overflow.
+                keyCharactersToEnd = count &- start
                 return true
             }
         }
@@ -1116,16 +1404,11 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// Returns nil, with nothing consumed, when no keyword is there.
     @inline(always)
     mutating func consumeKeywordValue(_ input: Span<Unit>, _ sink: inout Sink, _ character: Unit) -> Bool? {
-        let count = input.count
         let start = position
         let succeeded: Bool
         switch character {
         case 0x74: // t
-            guard count - start >= 4 else {
-                return nil
-            }
-            let word = input.extracting(droppingFirst: start).extracting(0..<4)
-            guard word[1] == 0x72 && word[2] == 0x75 && word[3] == 0x65 else {
+            guard Unit.matchesFourASCII(input, at: start, 0x6575_7274, 0x0065_0075_0072_0074) else {
                 return nil
             }
             token = .trueLiteral
@@ -1133,11 +1416,8 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
             position = start &+ 4
             succeeded = sink.literalValue(.True)
         case 0x66: // f
-            guard count - start >= 5 else {
-                return nil
-            }
-            let word = input.extracting(droppingFirst: start).extracting(0..<5)
-            guard word[1] == 0x61 && word[2] == 0x6C && word[3] == 0x73 && word[4] == 0x65 else {
+            // character is non-zero, so start is below input.count and this cannot overflow.
+            guard Unit.matchesFourASCII(input, at: start &+ 1, 0x6573_6C61, 0x0065_0073_006C_0061) else {
                 return nil
             }
             token = .falseLiteral
@@ -1145,11 +1425,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
             position = start &+ 5
             succeeded = sink.literalValue(.False)
         case 0x6E: // n
-            guard count - start >= 4 else {
-                return nil
-            }
-            let word = input.extracting(droppingFirst: start).extracting(0..<4)
-            guard word[1] == 0x75 && word[2] == 0x6C && word[3] == 0x6C else {
+            guard Unit.matchesFourASCII(input, at: start, 0x6C6C_756E, 0x006C_006C_0075_006E) else {
                 return nil
             }
             token = .nullLiteral
@@ -1159,8 +1435,10 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
         default:
             return nil
         }
-        tokenStart = start
-        tokenEnd = position
+        if recordsRanges {
+            tokenStart = start
+            tokenEnd = position
+        }
         if !succeeded {
             return stop()
         }
@@ -1173,10 +1451,13 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
         let count = input.count
         var start = position
         while isInBounds(start, count) && isJSONWhiteSpace(input[start]) {
-            start += 1
+            // start is below count, so this cannot overflow.
+            start &+= 1
         }
         position = start
-        tokenStart = start
+        if recordsRanges {
+            tokenStart = start
+        }
         if !isInBounds(start, count) {
             return .end
         }
@@ -1191,25 +1472,24 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                 }
                 return lexString(input, &sink, terminator: character, maybeIdentifier: maybeIdentifier)
             case 0x74: // t
-                if count - position >= 4 && input[position + 1] == 0x72 && input[position + 2] == 0x75 && input[position + 3] == 0x65 {
+                if Unit.matchesFourASCII(input, at: start, 0x6575_7274, 0x0065_0075_0072_0074) {
                     // At least 4 characters remain, so this cannot overflow.
-                    position &+= 4
+                    position = start &+ 4
                     return .trueLiteral
                 }
                 return lexIdentifier(input)
             case 0x66: // f
-                if count - position >= 5 && input[position + 1] == 0x61 && input[position + 2] == 0x6C && input[position + 3] == 0x73
-                    && input[position + 4] == 0x65
-                {
+                // start is below count, so start + 1 cannot overflow.
+                if Unit.matchesFourASCII(input, at: start &+ 1, 0x6573_6C61, 0x0065_0073_006C_0061) {
                     // At least 5 characters remain, so this cannot overflow.
-                    position &+= 5
+                    position = start &+ 5
                     return .falseLiteral
                 }
                 return lexIdentifier(input)
             case 0x6E: // n
-                if count - position >= 4 && input[position + 1] == 0x75 && input[position + 2] == 0x6C && input[position + 3] == 0x6C {
+                if Unit.matchesFourASCII(input, at: start, 0x6C6C_756E, 0x006C_006C_0075_006E) {
                     // At least 4 characters remain, so this cannot overflow.
-                    position &+= 4
+                    position = start &+ 4
                     return .nullLiteral
                 }
                 return lexIdentifier(input)
@@ -1420,26 +1700,35 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     @inline(always)
     mutating func lexNumber(_ input: Span<Unit>, _ sink: inout Sink) -> JSONToken {
         let initial = position
-        if let token = lexShortNumber(input) {
+        var start = initial
+        var negative = false
+        var accumulated: UInt64 = 0
+        if let token = lexShortNumber(input, count: input.count, start: &start, negative: &negative, accumulated: &accumulated) {
             return token
         }
-        return lexNumberSlow(input, &sink, from: initial)
+        return lexNumberSlow(input, &sink, initial: initial, start: start, negative: negative, integer: accumulated)
     }
 
     /// The token of a number of at most 9 digits with no fraction or exponent, or of input that cannot start one;
     /// nil for any other number, with `position` after its integer digits.
     @inline(always)
-    mutating func lexShortNumber(_ input: Span<Unit>) -> JSONToken? {
-        let count = input.count
+    mutating func lexShortNumber(
+        _ input: Span<Unit>,
+        count: Int,
+        start: inout Int,
+        negative: inout Bool,
+        accumulated: inout UInt64
+    ) -> JSONToken? {
         var index = position
         guard isInBounds(index, count) else {
             lexError = .invalidNumber
             return .error
         }
         var character = input[index]
-        let negative = character == 0x2D
+        negative = character == 0x2D
         if negative {
-            index += 1
+            // index is below count, so this cannot overflow.
+            index &+= 1
             guard isInBounds(index, count) else {
                 position = index
                 lexError = .invalidNumber
@@ -1447,11 +1736,10 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
             }
             character = input[index]
         }
-        let start = index
+        start = index
 
-        var accumulated: UInt32 = 0
         if isASCIIDigit(character) {
-            index = scanIntegerDigits(input, character, at: index, &accumulated)
+            index = scanIntegerDigits(input, character, at: index, count: count, &accumulated)
         } else {
             position = index
             lexError = .invalidNumber
@@ -1459,8 +1747,9 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
         }
         position = index
 
+        // index is after start, so this cannot overflow.
         if isInBounds(index, count), input[index] != 0x2E && input[index] != 0x65 && input[index] != 0x45,
-            index - start <= numberOfDigitsForSafeInt32
+            index &- start <= numberOfDigitsForSafeInt32
         {
             let result = Int32(truncatingIfNeeded: accumulated)
             if !negative {
@@ -1480,7 +1769,20 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
 
     /// A number that is not a short integer: fractions, exponents, more than 9 digits, and errors.
     @inline(never)
-    mutating func lexNumberSlow(_ input: Span<Unit>, _ sink: inout Sink, from initial: Int) -> JSONToken {
+    mutating func lexNumberSlow(
+        _ input: Span<Unit>,
+        _ sink: inout Sink,
+        initial: Int,
+        start: Int,
+        negative: Bool,
+        integer: UInt64
+    ) -> JSONToken {
+        if let decimal = scanDecimalNumber(input, count: input.count, start: start, integerEnd: position, integer: integer) {
+            let value = parseDoubleFromDecimalDigits(decimal.mantissa, decimal.exponent, decimal.digitCount, &sink)
+            position = decimal.end
+            numberToken = negative ? -value : value
+            return .number
+        }
         var length = 0
         let value = sink.parseNumber(input.extracting(droppingFirst: initial), &length)
         if length != 0 {
@@ -1530,17 +1832,22 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
 
     @inline(always)
     mutating func consumeColon(_ input: Span<Unit>, _ sink: inout Sink) -> Bool {
-        while isInBounds(position, input.count) {
-            let character = input[position]
+        let count = input.count
+        var index = position
+        while isInBounds(index, count) {
+            let character = input[index]
             if character == 0x3A {
-                position += 1
+                // index is below count, so this cannot overflow.
+                position = index &+ 1
                 return true
             }
             if !isJSONWhiteSpace(character) {
                 break
             }
-            position += 1
+            // index is below count, so this cannot overflow.
+            index &+= 1
         }
+        position = index
         return next(input, &sink) == .colon
     }
 
@@ -1548,7 +1855,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     @inline(always)
     mutating func consumeCachedKey(_ input: Span<Unit>, _ sink: inout Sink, consumedColon: inout Bool) -> Bool {
         var index = position
-        let consumed = Self.consumeCachedKey(input, &sink, at: &index)
+        let consumed = Self.consumeCachedKey(input, &sink, count: input.count, at: &index)
         position = index
         if consumed {
             consumedColon = true
@@ -1559,16 +1866,20 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// The next key and the colon after it at `index`, after any whitespace, when JSONCache predicts them: StrictJSON
     /// only. `index` is after the colon if so, and after the whitespace if not.
     @inline(always)
-    static func consumeCachedKey(_ input: Span<Unit>, _ sink: inout Sink, at index: inout Int) -> Bool {
-        if isInBounds(index, input.count) && input[index] != quote {
-            while isInBounds(index, input.count) && isJSONWhiteSpace(input[index]) {
-                index += 1
+    static func consumeCachedKey(_ input: Span<Unit>, _ sink: inout Sink, count: Int, at index: inout Int) -> Bool {
+        if isInBounds(index, count) && input[index] != quote {
+            while isInBounds(index, count) && isJSONWhiteSpace(input[index]) {
+                // index is below count, so this cannot overflow.
+                index &+= 1
             }
         }
+        guard isInBounds(index, count) && input[index] == quote else {
+            return false
+        }
         // JSONCache matches only Latin1 names.
-        // index is at most the count, so this cannot overflow.
+        // index is below count, so this cannot overflow.
         let afterQuote = index &+ 1
-        if Unit.bitWidth == 16 && isInBounds(afterQuote, input.count) && input[index] == quote && input[afterQuote] > 0xFF {
+        if Unit.bitWidth == 16 && isInBounds(afterQuote, count) && input[afterQuote] > 0xFF {
             return false
         }
         let length = sink.consumeCachedKey(input.extracting(droppingFirst: index))
@@ -1585,8 +1896,9 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// Otherwise the whitespace after the opener is skipped.
     @inline(always)
     mutating func consumeEmptyContainerEnd(_ input: Span<Unit>, closer: Unit) -> Bool {
+        let count = input.count
         var end = position
-        while isInBounds(end, input.count) {
+        while isInBounds(end, count) {
             let character = input[end]
             if character == closer {
                 _ = setPunctuator(closer == 0x5D ? .rightBracket : .rightBrace, at: end)
@@ -1595,7 +1907,8 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
             if !isJSONWhiteSpace(character) {
                 break
             }
-            end += 1
+            // end is below count, so this cannot overflow.
+            end &+= 1
         }
         position = end
         return false
@@ -1644,11 +1957,19 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// A number where the innermost container expects a value.
     @inline(always)
     mutating func parseNumberValue(_ input: Span<Unit>, _ sink: inout Sink) -> Bool {
+        let count = input.count
         let initial = position
-        tokenStart = initial
-        if let short = lexShortNumber(input) {
+        if recordsRanges {
+            tokenStart = initial
+        }
+        var start = initial
+        var negative = false
+        var accumulated: UInt64 = 0
+        if let short = lexShortNumber(input, count: count, start: &start, negative: &negative, accumulated: &accumulated) {
             token = short
-            tokenEnd = position
+            if recordsRanges {
+                tokenEnd = position
+            }
             if short == .numberInt32 {
                 guard sink.int32Value(int32Token) else {
                     return stop()
@@ -1656,19 +1977,43 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                 _ = nextAfterValue(input, &sink)
                 return true
             }
+            if short == .number {
+                guard sink.numberValue(numberToken) else {
+                    return stop()
+                }
+                _ = nextAfterValue(input, &sink)
+                return true
+            }
             return parsePrimitiveValue(input, &sink)
+        }
+        if let decimal = scanDecimalNumber(input, count: count, start: start, integerEnd: position, integer: accumulated) {
+            let absValue = parseDoubleFromDecimalDigits(decimal.mantissa, decimal.exponent, decimal.digitCount, &sink)
+            position = decimal.end
+            token = .number
+            if recordsRanges {
+                tokenEnd = position
+            }
+            guard sink.numberValue(negative ? -absValue : absValue) else {
+                return stop()
+            }
+            _ = nextAfterValue(input, &sink)
+            return true
         }
         var length = 0
         let value = sink.parseNumber(input.extracting(droppingFirst: initial), &length)
         if length == 0 {
             token = lexNumberError(input)
-            tokenEnd = position
+            if recordsRanges {
+                tokenEnd = position
+            }
             return parsePrimitiveValue(input, &sink)
         }
         // length is at most the count of characters after initial, so this cannot overflow.
         position = initial &+ length
         token = .number
-        tokenEnd = position
+        if recordsRanges {
+            tokenEnd = position
+        }
         guard sink.numberValue(value) else {
             return stop()
         }
@@ -1735,6 +2080,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// parse(), uses no cached key, transition or string from JSONCache. A parse that records source ranges takes each
     /// primitive value through the `.value` step, which records its range.
     mutating func parseRecursively(_ input: Span<Unit>, _ sink: inout Sink) -> Bool {
+        let count = input.count
         var containers = JSONContainers()
         let isStrict = mode == .strict && !iterative
         var consumedColon = false
@@ -1746,31 +2092,31 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
             case .value:
                 switch token {
                 case .leftBracket:
-                    let start = tokenStart
+                    let start = recordsRanges ? tokenStart : 0
                     if consumeEmptyContainerEnd(input, closer: 0x5D) {
-                        guard sink.emptyArray(start, tokenEnd) else {
+                        guard sink.emptyArray(start, recordsRanges ? tokenEnd : 0) else {
                             return stop()
                         }
                         _ = nextAfterValue(input, &sink)
                         step = .afterValue
                         continue
                     }
-                    guard sink.beginArray(tokenStart) else {
+                    guard sink.beginArray(start) else {
                         return stop()
                     }
                     containers.push(isObject: false, &spilledContainers)
                     step = .arrayStart(afterComma: false)
                 case .leftBrace:
-                    let start = tokenStart
+                    let start = recordsRanges ? tokenStart : 0
                     if consumeEmptyContainerEnd(input, closer: 0x7D) {
-                        guard sink.emptyObject(start, tokenEnd) else {
+                        guard sink.emptyObject(start, recordsRanges ? tokenEnd : 0) else {
                             return stop()
                         }
                         _ = nextAfterValue(input, &sink)
                         step = .afterValue
                         continue
                     }
-                    guard sink.beginObject(tokenStart) else {
+                    guard sink.beginObject(start) else {
                         return stop()
                     }
                     let consumed = isStrict && consumeCachedKey(input, &sink, consumedColon: &consumedColon)
@@ -1806,13 +2152,53 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
 
             case .arrayStart(let afterComma):
                 // Dispatching on the first character skips the generic token dispatch.
-                let character: Unit = !recordsRanges && isInBounds(position, input.count) ? input[position] : 0
-                if character == quote {
-                    tokenStart = position
+                let character: Unit = !recordsRanges && isInBounds(position, count) ? input[position] : 0
+                if character == 0x7B {
+                    // position is below count, so this cannot overflow.
+                    position &+= 1
+                    if consumeEmptyContainerEnd(input, closer: 0x7D) {
+                        guard sink.emptyObject(0, 0) else {
+                            return stop()
+                        }
+                        _ = nextAfterValue(input, &sink)
+                        step = .afterValue
+                        continue
+                    }
+                    guard sink.beginObject(0) else {
+                        return stop()
+                    }
+                    let consumed = isStrict && consumeCachedKey(input, &sink, consumedColon: &consumedColon)
+                    var sliced = false
+                    if !consumed {
+                        if isStrict {
+                            _ = next(input, &sink, maybeIdentifier: Unit.bitWidth == 16 && !iterative)
+                        } else {
+                            sliced = nextPropertyName(
+                                input,
+                                &sink,
+                                maybeIdentifier: Unit.bitWidth == 16 && !iterative,
+                                &key,
+                                &keyCharactersToEnd
+                            )
+                        }
+                    }
+                    if consumed || isPropertyKey {
+                        containers.push(isObject: true, &spilledContainers)
+                        step = .key(consumed: consumed, sliced: sliced)
+                    } else {
+                        return fail(.expectedRightBrace)
+                    }
+                } else if character == quote {
                     token = lexString(input, &sink, terminator: Unit(truncatingIfNeeded: quote), maybeIdentifier: false)
-                    tokenEnd = position
-                    guard parsePrimitiveValue(input, &sink) else {
-                        return false
+                    if token == .string {
+                        guard reportString(&sink, cache: false) else {
+                            return stop()
+                        }
+                        _ = nextAfterValue(input, &sink)
+                    } else {
+                        guard parsePrimitiveValue(input, &sink) else {
+                            return false
+                        }
                     }
                     step = .afterValue
                 } else if character == 0x2D || isASCIIDigit(character) {
@@ -1824,7 +2210,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                     if afterComma {
                         return fail(.trailingComma)
                     }
-                    guard sink.endArray(tokenEnd) else {
+                    guard sink.endArray(recordsRanges ? tokenEnd : 0) else {
                         return stop()
                     }
                     containers.pop(&spilledContainers)
@@ -1856,14 +2242,13 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                 var lookedUpString = false
                 if consumed {
                     // JSON.parse meets same-shaped objects repeatedly, so the keys JSONCache predicts, and their values
-                    // when they are strings JSONCache holds or integers of at most numberOfDigitsForSafeInt32 digits
-                    // that end the property, are read here through a local cursor. Any other value is read below from
-                    // the same position, and any other key after a comma takes the `.key` step.
+                    // when they are cached strings, numbers, literals or empty containers, are read here through a
+                    // local cursor. Any other value is read below from the same position.
                     var cursor = position
                     while true {
                         // The name text ends at the colon. Whitespace after it is left to the code below.
                         var taken = false
-                        if isInBounds(cursor, input.count) {
+                        if isInBounds(cursor, count) {
                             let first = input[cursor]
                             if Unit.bitWidth == 8 && first == quote {
                                 var length = 0
@@ -1878,19 +2263,103 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                                 } else {
                                     lookedUpString = true
                                 }
-                            } else if isASCIIDigit(first) {
-                                // Anything else, including a fraction, an exponent or a leading zero, is left to the
-                                // code below.
-                                var integer: UInt32 = 0
-                                let digits = scanIntegerDigits(input, first, at: cursor, &integer)
-                                // digits is after cursor, so this cannot overflow.
-                                if digits &- cursor <= numberOfDigitsForSafeInt32 && isInBounds(digits, input.count)
-                                    && (input[digits] == 0x2C || input[digits] == 0x7D)
-                                {
-                                    guard sink.int32Value(Int32(truncatingIfNeeded: integer)) else {
+                            } else if first == 0x2D || isASCIIDigit(first) {
+                                let negative = first == 0x2D
+                                // cursor is below count, so this cannot overflow.
+                                let digitStart = negative ? cursor &+ 1 : cursor
+                                if !negative || (isInBounds(digitStart, count) && isASCIIDigit(input[digitStart])) {
+                                    let firstDigit = negative ? input[digitStart] : first
+                                    var integer: UInt64 = 0
+                                    let digits = scanIntegerDigits(input, firstDigit, at: digitStart, count: count, &integer)
+                                    // digits is after digitStart, so this cannot overflow.
+                                    if digits &- digitStart <= numberOfDigitsForSafeInt32 && isInBounds(digits, count)
+                                        && (input[digits] == 0x2C || input[digits] == 0x7D)
+                                    {
+                                        let intValue = Int32(truncatingIfNeeded: integer)
+                                        let succeeded: Bool
+                                        if !negative {
+                                            succeeded = sink.int32Value(intValue)
+                                        } else if intValue == 0 {
+                                            succeeded = sink.numberValue(-0.0)
+                                        } else {
+                                            // At most 9 digits, so this cannot overflow.
+                                            succeeded = sink.int32Value(0 &- intValue)
+                                        }
+                                        guard succeeded else {
+                                            return stop()
+                                        }
+                                        cursor = digits
+                                        taken = true
+                                    } else if let decimal = scanDecimalNumber(
+                                        input,
+                                        count: count,
+                                        start: digitStart,
+                                        integerEnd: digits,
+                                        integer: integer
+                                    ),
+                                        isInBounds(decimal.end, count) && (input[decimal.end] == 0x2C || input[decimal.end] == 0x7D)
+                                    {
+                                        let absValue = parseDoubleFromDecimalDigits(
+                                            decimal.mantissa,
+                                            decimal.exponent,
+                                            decimal.digitCount,
+                                            &sink
+                                        )
+                                        guard sink.numberValue(negative ? -absValue : absValue) else {
+                                            return stop()
+                                        }
+                                        cursor = decimal.end
+                                        taken = true
+                                    }
+                                }
+                            } else if first == 0x74 {
+                                if Unit.matchesFourASCII(input, at: cursor, 0x6575_7274, 0x0065_0075_0072_0074) {
+                                    guard sink.literalValue(.True) else {
                                         return stop()
                                     }
-                                    cursor = digits
+                                    // At least 4 characters remain, so this cannot overflow.
+                                    cursor &+= 4
+                                    taken = true
+                                }
+                            } else if first == 0x66 {
+                                // cursor is below count, so cursor + 1 cannot overflow.
+                                if Unit.matchesFourASCII(input, at: cursor &+ 1, 0x6573_6C61, 0x0065_0073_006C_0061) {
+                                    guard sink.literalValue(.False) else {
+                                        return stop()
+                                    }
+                                    // At least 5 characters remain, so this cannot overflow.
+                                    cursor &+= 5
+                                    taken = true
+                                }
+                            } else if first == 0x6E {
+                                if Unit.matchesFourASCII(input, at: cursor, 0x6C6C_756E, 0x006C_006C_0075_006E) {
+                                    guard sink.literalValue(.Null) else {
+                                        return stop()
+                                    }
+                                    // At least 4 characters remain, so this cannot overflow.
+                                    cursor &+= 4
+                                    taken = true
+                                }
+                            } else if first == 0x5B {
+                                // cursor is below count, so this cannot overflow.
+                                let nextIndex = cursor &+ 1
+                                if isInBounds(nextIndex, count) && input[nextIndex] == 0x5D {
+                                    guard sink.emptyArray(0, 0) else {
+                                        return stop()
+                                    }
+                                    // nextIndex is below count, so this cannot overflow.
+                                    cursor = nextIndex &+ 1
+                                    taken = true
+                                }
+                            } else if first == 0x7B {
+                                // cursor is below count, so this cannot overflow.
+                                let nextIndex = cursor &+ 1
+                                if isInBounds(nextIndex, count) && input[nextIndex] == 0x7D {
+                                    guard sink.emptyObject(0, 0) else {
+                                        return stop()
+                                    }
+                                    // nextIndex is below count, so this cannot overflow.
+                                    cursor = nextIndex &+ 1
                                     taken = true
                                 }
                             }
@@ -1900,21 +2369,94 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                             break
                         }
 
-                        if isInBounds(cursor, input.count) && input[cursor] == 0x2C {
-                            cursor += 1
-                        } else if isInBounds(cursor, input.count) && input[cursor] == 0x7D {
-                            _ = setPunctuator(.rightBrace, at: cursor)
-                            step = .afterValue
-                            continue steps
-                        } else {
-                            position = cursor
-                            if nextAfterValue(input, &sink) != .comma {
+                        if isInBounds(cursor, count) {
+                            let sep = input[cursor]
+                            if sep == 0x2C {
+                                // cursor is below count, so this cannot overflow.
+                                cursor &+= 1
+                            } else if sep == 0x7D {
+                                // cursor is below count, so this cannot overflow.
+                                let afterBrace = cursor &+ 1
+                                guard sink.endObject(0) else {
+                                    return stop()
+                                }
+                                containers.pop(&spilledContainers)
+                                if !containers.isEmpty {
+                                    if !containers.innermostIsObject {
+                                        // afterBrace <= count; when afterBrace < count, afterBrace + 1 cannot overflow.
+                                        if isInBounds(afterBrace, count) && input[afterBrace] == 0x2C,
+                                            isInBounds(afterBrace &+ 1, count) && input[afterBrace &+ 1] == 0x7B
+                                        {
+                                            // afterBrace + 1 is below count, so this cannot overflow.
+                                            cursor = afterBrace &+ 2
+                                            if isInBounds(cursor, count) && input[cursor] == 0x7D {
+                                                guard sink.emptyObject(0, 0) else {
+                                                    return stop()
+                                                }
+                                                // cursor is below count, so this cannot overflow.
+                                                position = cursor &+ 1
+                                                _ = nextAfterValue(input, &sink)
+                                                step = .afterValue
+                                                continue steps
+                                            }
+                                            guard sink.beginObject(0) else {
+                                                return stop()
+                                            }
+                                            if Self.consumeCachedKey(input, &sink, count: count, at: &cursor) {
+                                                containers.push(isObject: true, &spilledContainers)
+                                                continue
+                                            }
+                                            position = cursor
+                                            _ = next(input, &sink)
+                                            if isPropertyKey {
+                                                containers.push(isObject: true, &spilledContainers)
+                                                step = .key(consumed: false, sliced: false)
+                                                continue steps
+                                            }
+                                            if token == .rightBrace {
+                                                guard sink.endObject(0) else {
+                                                    return stop()
+                                                }
+                                                _ = nextAfterValue(input, &sink)
+                                                step = .afterValue
+                                                continue steps
+                                            }
+                                            return fail(.expectedRightBrace)
+                                        }
+                                    } else if isInBounds(afterBrace, count) && input[afterBrace] == 0x2C {
+                                        // afterBrace is below count, so this cannot overflow.
+                                        cursor = afterBrace &+ 1
+                                        if Self.consumeCachedKey(input, &sink, count: count, at: &cursor) {
+                                            continue
+                                        }
+                                        position = cursor
+                                        _ = next(input, &sink)
+                                        if !isPropertyKey {
+                                            return fail(.propertyNameNotString)
+                                        }
+                                        step = .key(consumed: false, sliced: false)
+                                        continue steps
+                                    }
+                                }
+                                position = afterBrace
+                                _ = nextAfterValue(input, &sink)
                                 step = .afterValue
                                 continue steps
+                            } else {
+                                position = cursor
+                                if nextAfterValue(input, &sink) != .comma {
+                                    step = .afterValue
+                                    continue steps
+                                }
+                                cursor = position
                             }
-                            cursor = position
+                        } else {
+                            position = cursor
+                            _ = nextAfterValue(input, &sink)
+                            step = .afterValue
+                            continue steps
                         }
-                        if Self.consumeCachedKey(input, &sink, at: &cursor) {
+                        if Self.consumeCachedKey(input, &sink, count: count, at: &cursor) {
                             continue
                         }
                         position = cursor
@@ -1926,14 +2468,15 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                         continue steps
                     }
                 }
-                while isInBounds(position, input.count) {
+                while isInBounds(position, count) {
                     character = input[position]
                     if !isJSONWhiteSpace(character) {
                         break
                     }
                     character = 0
                     cachesString = false
-                    position += 1
+                    // position is below count, so this cannot overflow.
+                    position &+= 1
                 }
                 step = .afterValue
                 if character == quote {
@@ -1950,9 +2493,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                             continue
                         }
                     }
-                    tokenStart = position
                     token = lexString(input, &sink, terminator: Unit(truncatingIfNeeded: quote), maybeIdentifier: false)
-                    tokenEnd = position
                     if token == .string {
                         guard reportString(&sink, cache: cachesString && !stringIsDecoded) else {
                             return stop()
@@ -1988,7 +2529,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                     if token != .rightBracket {
                         return fail(.expectedRightBracket)
                     }
-                    guard sink.endArray(tokenEnd) else {
+                    guard sink.endArray(recordsRanges ? tokenEnd : 0) else {
                         return stop()
                     }
                 } else {
@@ -2012,7 +2553,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                     if token != .rightBrace {
                         return fail(.expectedRightBrace)
                     }
-                    guard sink.endObject(tokenEnd) else {
+                    guard sink.endObject(recordsRanges ? tokenEnd : 0) else {
                         return stop()
                     }
                 }

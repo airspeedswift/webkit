@@ -31,6 +31,7 @@
 #include "LiteralParser.h"
 
 #include "CodeBlock.h"
+#include "DecimalNumberScanner.h"
 #include "LiteralParserSwiftInlines.h"
 #include "Lookup.h"
 
@@ -405,6 +406,7 @@ void JSONParseSink<CharType, sinkMode>::fail(JSONParseFailure failure)
     static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this).failure = failure;
 }
 
+static_assert(maxMantissaDigitsForDecimalNumber == 19);
 static_assert(JSONPPathEntryTypeDeclareVar == 0 && JSONPPathEntryTypeDot == 1 && JSONPPathEntryTypeLookup == 2 && JSONPPathEntryTypeCall == 3);
 
 template<typename CharType, JSONParseSinkMode sinkMode>
