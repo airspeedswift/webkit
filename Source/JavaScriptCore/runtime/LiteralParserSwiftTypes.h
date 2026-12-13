@@ -103,8 +103,10 @@ public:
     // Containers, from the offset of '[' or '{' and to the offset after ']' or '}'.
     bool beginArray(size_t start);
     bool endArray(size_t end);
+    bool emptyArray(size_t start, size_t end);
     bool beginObject(size_t start);
     bool endObject(size_t end);
+    bool emptyObject(size_t start, size_t end);
     // JSONCache::ParsingScope for the rest of the parse.
     void beginCacheScope();
 
