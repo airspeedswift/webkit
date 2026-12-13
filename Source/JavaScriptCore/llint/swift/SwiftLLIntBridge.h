@@ -381,6 +381,9 @@ SwiftIPIntPtr operationWasmToJSExitMarshalReturnValues(SwiftIPIntPtr sp, SwiftIP
 // operationWasmUnwind with the wrapper's frame as an argument (it finds it as its caller's frame pointer, which in a
 // Swift function with a frame of its own is that frame; WasmOperations.cpp).
 SwiftIPIntPtr swift_ipint_wasm_to_js_unwind(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
+// JSPI's suspending entry (ipint/IPIntJSPI.swift): WebAssemblySuspending.cpp's C++ half, null (an exception) or the
+// frame to return from.
+SwiftIPIntPtr runWebAssemblySuspendingFunction(SwiftIPIntPtr globalObject, SwiftIPIntPtr callFrame, SwiftIPIntPtr originalCalleeSaves);
 // llint_default_call_trampoline's Swift entry (interpreter/CallTrampolines.swift), the target of the wrapper's call
 // through an unlinked CallLinkInfo (the asm label is only a branch to it).
 extern __attribute__((visibility("hidden"))) char swift_llint_entry_llint_default_call_trampoline[];

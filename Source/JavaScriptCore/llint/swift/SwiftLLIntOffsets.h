@@ -555,6 +555,7 @@ static const intptr_t  IPINT_WASM_TO_JS_SCRATCH_SPACE_SIZE                    = 
 static const intptr_t  IPINT_IMPORTABLE_FUNCTION_IMPORT_FUNCTION_OFFSET       = 40; // OFFLINE_ASM_OFFSETOF(Wasm::WasmOrJSImportableFunctionCallLinkInfo, importFunction)
 static const intptr_t  IPINT_IMPORTABLE_FUNCTION_CALL_LINK_INFO_OFFSET        = 48; // Wasm::WasmOrJSImportableFunctionCallLinkInfo::offsetOfCallLinkInfo()
 static const uint64_t  LLINT_CALL_LINK_INFO_POLYMORPHIC_CALLEE_MASK           = 0x1ULL; // static_cast<uint64_t>(CallLinkInfo::polymorphicCalleeMask)
+static const intptr_t  IPINT_NUMBER_OF_CALLEE_SAVES_REGISTERS                 = 18; // NUMBER_OF_CALLEE_SAVES_REGISTERS
 static const intptr_t  IPINT_WASM_ARRAY_SIZE_OFFSET                           = 8; // JSWebAssemblyArray::offsetOfSize()
 static const uint64_t  LLINT_JSVALUE_NULL                                     = 0x2ULL; // static_cast<uint64_t>(JSValue::ValueNull)
 static const uint64_t  LLINT_JSVALUE_NUMBER_TAG                               = 0xfffe000000000000ULL; // static_cast<uint64_t>(JSValue::NumberTag)

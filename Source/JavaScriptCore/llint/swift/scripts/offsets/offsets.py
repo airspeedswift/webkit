@@ -604,6 +604,8 @@ ROWS = [
     ("OFFLINE_ASM_OFFSETOF(Wasm::WasmOrJSImportableFunctionCallLinkInfo, importFunction)", 0x28, "wasm_to_js: the JS callee", "IPINT_IMPORTABLE_FUNCTION_IMPORT_FUNCTION_OFFSET"),
     ("Wasm::WasmOrJSImportableFunctionCallLinkInfo::offsetOfCallLinkInfo()", 0x30, "wasm_to_js: its DataOnlyCallLinkInfo", "IPINT_IMPORTABLE_FUNCTION_CALL_LINK_INFO_OFFSET"),
     ("static_cast<uint64_t>(CallLinkInfo::polymorphicCalleeMask)", 1, "wasm_to_js: m_callee's polymorphic bit", "LLINT_CALL_LINK_INFO_POLYMORPHIC_CALLEE_MASK", "uint64_t"),
+    # JSPI's suspending entry (IPIntJSPI.swift, R4f)
+    ("NUMBER_OF_CALLEE_SAVES_REGISTERS", 18, "jspi: the callee-save buffer's slots (x19..x28, d8..d15)", "IPINT_NUMBER_OF_CALLEE_SAVES_REGISTERS"),
     # the 0xFB GC opcodes (IPIntGC.swift, ip25)
     ("JSWebAssemblyArray::offsetOfSize()", 8, "array.len: m_size on JSWebAssemblyArray", "IPINT_WASM_ARRAY_SIZE_OFFSET"),
     ("static_cast<uint64_t>(JSValue::ValueNull)", 2, "GC null checks", "LLINT_JSVALUE_NULL", "uint64_t"),

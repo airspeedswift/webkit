@@ -46,3 +46,12 @@ public func ipintWasmRetStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt,
                              _ f0: Double, _ f1: Double, _ f2: Double, _ f3: Double, _ f4: Double, _ f5: Double,
                              _ f6: Double, _ f7: Double) {
 }
+
+// JSPI's suspending entry's return stub (ipint/IPIntJSPI.swift, enterWebAssemblySuspendingFunction's normal return and
+// teleport): a bare `ret` with x20..x28 the callee saves its C caller gets back and x0 the result (0). The IPInt
+// handlers' convention, as `become` requires; nothing here touches d8..d15.
+@_silgen_name("swift_ipint_jspi_ret_stub")
+@convention(preserve: "x19")
+public func ipintJSPIRetStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
+                             _ x26: UInt, _ x27: UInt, _ x28: UInt, _ r0: UInt) {
+}

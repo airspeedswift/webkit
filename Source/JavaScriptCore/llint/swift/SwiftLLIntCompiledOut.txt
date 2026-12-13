@@ -1224,6 +1224,9 @@ argumINT_end
 # is swift_ipint_wasm_to_js_wrapper_entry (SWIFT_IPINT_WRAPPER_ENTRIES), where WasmEntryPlan reads it; the label
 # itself is a trap.
 wasm_to_js_wrapper_entry
+# JSPI's suspending entry (ipint/IPIntJSPI.swift), the host function of WebAssembly.Suspending: a global C symbol
+# Swift now defines under the same name (as vmEntry's).
+enterWebAssemblySuspendingFunction =drop
 llint_op_save_generator_locals
 llint_op_save_generator_locals_wide16
 llint_op_save_generator_locals_wide32
