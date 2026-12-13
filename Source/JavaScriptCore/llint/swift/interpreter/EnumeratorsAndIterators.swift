@@ -93,7 +93,8 @@ func enumeratorGetByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFram
 }
 
 @inline(always)
-func enumeratorPutByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
+// cold: false in the handler, which leaves enumeratorPutMegamorphicW (a call) to its .slow tail, true there.
+func enumeratorPutByValW<W: OperandWidth>(_: W.Type, cold: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
@@ -109,7 +110,7 @@ func enumeratorPutByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFram
 #if LLINT_NO_MEGAMORPHIC
     return .slow
 #else
-    return enumeratorPutMegamorphicW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask, baseCell)
+    return cold ? enumeratorPutMegamorphicW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask, baseCell) : .slow
 #endif
   }
   let v = canaryValue(f.operandW(W.self, bs, pc, 6), numberTag)

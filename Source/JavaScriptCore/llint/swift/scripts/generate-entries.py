@@ -40,8 +40,8 @@ import os, re
 # native frame (they call C or Swift helpers directly) or reuse x0, so they stay in __text. A slow-call handler
 # (body7 'slowcall7', the cores' 'direct') of an opcode not listed here calls its C slow path from a cold tail
 # instead (slow_tail), entered with become, so the handler itself is frameless.
-OUTSIDE_HANDLER_SECTION = {'async_iterator_open', 'call_direct_eval', 'catch', 'create_rest', 'enumerator_next',
-    'enumerator_put_by_val', 'instanceof', 'iterator_open', 'new_func', 'new_func_exp', 'switch_string', 'tail_call'}
+OUTSIDE_HANDLER_SECTION = {'async_iterator_open', 'call_direct_eval', 'catch', 'create_rest', 'instanceof',
+    'iterator_open', 'new_func', 'new_func_exp', 'switch_string', 'tail_call'}
 HANDLER_SECTION = '@section("__TEXT,__swift_llint,regular,pure_instructions")'
 
 
@@ -418,6 +418,22 @@ def call_tail_become(op, w):
             % (t, t))
 
 
+# The enumerator opcodes whose fast path calls a Swift cold path (enumeratorNextColdW, enumeratorPutMegamorphicW): the
+# handler leaves it out (cold: false, .slow where it was called) and the .slow tail runs the whole thing (cold: true;
+# the fast checks again, their only side effect an idempotent metadata or), then the C slow path.
+ENUM_COLD = ('enumerator_next', 'enumerator_put_by_val')
+
+
+def enum_cold_tail(op, w, W):
+    rare = 'llintBarrier12_' + tail_name(op, w) if op in BARRIER_TAILS else asm(w)
+    return ('@_silgen_name("swift_llint_enum_cold_%s%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
+            '@inline(never)\nfunc llintEnumCold_%s(%s) {\n'
+            '  switch %s {\n  case .done: break\n  case .slow: become %s(%s)\n  case .asm: become %s(%s)\n  }\n'
+            '  let next = pc &+ %s.length(%d)\n%s\n}\n'
+            % (op, sfx(w), tail_name(op, w), ARGS9, ENUM8[op].replace('%s.self', '%s.self, cold: true') % W,
+               slow(w), PASS, rare, PASS, W, NOPS[op], DISPATCH_RELOAD))
+
+
 def body8(op, kind, w, W):
     if kind == 'call8':
         oid, size, ap, ce, ac, av, mi = CALLS8[op]
@@ -434,8 +450,11 @@ def body8(op, kind, w, W):
                 % (W, PASS, DISPATCH))
     if kind == 'enum':
         rare = 'llintBarrier12_' + tail_name(op, w) if op in BARRIER_TAILS else asm(w)
+        call, slowT = ENUM8[op] % W, slow(w)
+        if op in ENUM_COLD:  # the handler without the Swift cold path, which its .slow tail tries first (enum_cold_tail)
+            call, slowT = ENUM8[op].replace('%s.self', '%s.self, cold: false') % W, 'llintEnumCold_' + tail_name(op, w)
         return ('  switch %s {\n  case .done: break\n  case .slow: become %s(%s)\n  case .asm: become %s(%s)\n  }\n'
-                '  let next = pc &+ %s.length(%d)\n%s\n') % (ENUM8[op] % W, slow(w), PASS, rare, PASS, W, NOPS[op], DISPATCH)
+                '  let next = pc &+ %s.length(%d)\n%s\n') % (call, slowT, PASS, rare, PASS, W, NOPS[op], DISPATCH)
     t = tail_name(op, w)
     if kind == 'iteropen':
         return ('  if iteratorOpenFastArrayW(%s.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {\n    let next = pc &+ %s.length(9)\n  %s\n  }\n' % (W, W, DISPATCH) +
@@ -475,6 +494,8 @@ def extra8():
                        'func opVarargsLink%s(%s) {\n'
                        '  let c = varargsLinkW(%s.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: %d, metadataSize: %d, metadataAt: %d)\n%s}\n'
                        % (op, sfx(w), t, ARGS9, W, oid, size, mi, call_tail_become(op, w)))
+        for op in ENUM_COLD:
+            out.append(enum_cold_tail(op, w, W))
         t = tail_name('iterator_next', w)
         for nm, cf in (('TryFast', 'try_fast'), ('FastArray', 'fast_array'), ('FastString', 'fast_string')):
             gen = '  if r.mode == 1 { become iteratorNextGeneric%s(%s) }\n' % (t, PASS) if nm == 'TryFast' else ''

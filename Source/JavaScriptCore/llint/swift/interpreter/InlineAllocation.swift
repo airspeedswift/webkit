@@ -293,11 +293,12 @@ func getPropertyEnumeratorW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallF
 }
 
 @inline(always)
-func enumeratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
+// cold: false in the handler, which leaves enumeratorNextColdW (a call) to its .slow tail, true there.
+func enumeratorNextW<W: OperandWidth>(_: W.Type, cold: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                       _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  guard UInt32(truncatingIfNeeded: f.read(W.reg(bs, pc, 2))) == 2 else { return enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) }
+  guard UInt32(truncatingIfNeeded: f.read(W.reg(bs, pc, 2))) == 2 else { return cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
   let base = f.operandW(W.self, bs, pc, 4)
   guard base & notCellMask == 0 else { return .slow }
   let e = f.bytecodeCellOperand(W.reg(bs, pc, 5))
@@ -306,7 +307,7 @@ func enumeratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
   let index = f.read(indexReg) &+ 1
   let idx32 = UInt32(truncatingIfNeeded: index)
   let end = e.enumeratorEndPropertyIndex
-  guard idx32 < end else { return enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) }
+  guard idx32 < end else { return cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
   canaryTrap()
   f.write(indexReg, index)
   f.storeW(W.self, bs, pc, 1, e.enumeratorName(at: idx32, end: end))

@@ -1989,6 +1989,36 @@ func opVarargsLinkSuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, 
   become llintCallTailLinkInfo7_SuperConstructVarargs(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
+@_silgen_name("swift_llint_enum_cold_enumerator_next")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintEnumCold_EnumeratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  switch enumeratorNextW(Narrow.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  case .done: break
+  case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  }
+  let next = pc &+ Narrow.length(6)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_enum_cold_enumerator_put_by_val")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintEnumCold_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  switch enumeratorPutByValW(Narrow.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  case .done: break
+  case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .asm: become llintBarrier12_EnumeratorPutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  }
+  let next = pc &+ Narrow.length(8)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
 @_silgen_name("swift_llint_iterator_next_try_fast")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
@@ -2275,6 +2305,36 @@ func opVarargsLinkSuperConstructVarargsWide16(_ md: MetadataTable, _ pb: Bytecod
   become llintCallTailLinkInfo7_SuperConstructVarargsWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
+@_silgen_name("swift_llint_enum_cold_enumerator_next_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintEnumCold_EnumeratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  switch enumeratorNextW(Wide16.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  case .done: break
+  case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  }
+  let next = pc &+ Wide16.length(6)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_enum_cold_enumerator_put_by_val_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintEnumCold_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  switch enumeratorPutByValW(Wide16.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  case .done: break
+  case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .asm: become llintBarrier12_EnumeratorPutByValWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  }
+  let next = pc &+ Wide16.length(8)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
 @_silgen_name("swift_llint_iterator_next_try_fast_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
@@ -2559,6 +2619,36 @@ func opVarargsLinkSuperConstructVarargsWide32(_ md: MetadataTable, _ pb: Bytecod
     become llintCallTail7_SuperConstructVarargsWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
   }
   become llintCallTailLinkInfo7_SuperConstructVarargsWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
+}
+
+@_silgen_name("swift_llint_enum_cold_enumerator_next_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintEnumCold_EnumeratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  switch enumeratorNextW(Wide32.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  case .done: break
+  case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  }
+  let next = pc &+ Wide32.length(6)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
+}
+
+@_silgen_name("swift_llint_enum_cold_enumerator_put_by_val_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+@inline(never)
+func llintEnumCold_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
+  switch enumeratorPutByValW(Wide32.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  case .done: break
+  case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .asm: become llintBarrier12_EnumeratorPutByValWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  }
+  let next = pc &+ Wide32.length(8)
+  let rb = LLIntBounds(x23, x24)
+  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
 }
 
 @_silgen_name("swift_llint_iterator_next_try_fast_wide32")
@@ -3724,13 +3814,14 @@ func opGetPropertyEnumerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_next")
 @convention(preserve: "x19-x24,d8-d15")
 func opEnumeratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch enumeratorNextW(Narrow.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Narrow.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
-  case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .slow: become llintEnumCold_EnumeratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Narrow.length(6)
@@ -3751,13 +3842,14 @@ func opEnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_put_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 func opEnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch enumeratorPutByValW(Narrow.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorPutByValW(Narrow.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
-  case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .slow: become llintEnumCold_EnumeratorPutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintBarrier12_EnumeratorPutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Narrow.length(8)
@@ -4947,13 +5039,14 @@ func opGetPropertyEnumeratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opEnumeratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch enumeratorNextW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Wide16.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
-  case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .slow: become llintEnumCold_EnumeratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide16.length(6)
@@ -4974,13 +5067,14 @@ func opEnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_put_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 func opEnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch enumeratorPutByValW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorPutByValW(Wide16.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
-  case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .slow: become llintEnumCold_EnumeratorPutByValWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintBarrier12_EnumeratorPutByValWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide16.length(8)
@@ -6216,13 +6310,14 @@ func opGetPropertyEnumeratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opEnumeratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch enumeratorNextW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Wide32.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
-  case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .slow: become llintEnumCold_EnumeratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide32.length(6)
@@ -6243,13 +6338,14 @@ func opEnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
+@section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_put_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 func opEnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch enumeratorPutByValW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorPutByValW(Wide32.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
-  case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
+  case .slow: become llintEnumCold_EnumeratorPutByValWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintBarrier12_EnumeratorPutByValWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide32.length(8)
