@@ -27,3 +27,6 @@
 
 // IPInt glue labels whose asm only branched to another glue entry (opcodeMap[name] = swift_<target>).
 #define SWIFT_IPINT_GLUE_ALIASES(macro) macro(ipint_trampoline, ipint_entry)
+
+// Wasm wrapper entry points in Swift (opcodeMap[name] = swift_ipint_<name>; ipint/IPIntWasmToJS.swift).
+#define SWIFT_IPINT_WRAPPER_ENTRIES(macro) macro(wasm_to_js_wrapper_entry)

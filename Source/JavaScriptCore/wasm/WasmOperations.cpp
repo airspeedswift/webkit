@@ -1208,6 +1208,22 @@ JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationWasmUnwind, void*, (JSWebAssemblyInst
     return vm.targetMachinePCForThrow;
 }
 
+#if WK_SWIFT_LLINT_COMPILE_OUT
+// operationWasmUnwind for the Swift IPInt's Wasm-to-JS wrapper (llint/swift/ipint/IPIntWasmToJS.swift): it calls from
+// a function with a frame of its own, so the wrapper's frame is an argument, not the caller's frame pointer.
+extern "C" void* swift_ipint_wasm_to_js_unwind(JSWebAssemblyInstance* instance, CallFrame* callFrame);
+extern "C" void* swift_ipint_wasm_to_js_unwind(JSWebAssemblyInstance* instance, CallFrame* callFrame)
+{
+    ASSERT(instance->type() == WebAssemblyInstanceType);
+    VM& vm = instance->vm();
+    WasmOperationPrologueCallFrameTracer tracer(vm, callFrame, OUR_RETURN_ADDRESS);
+    genericUnwind(vm, callFrame);
+    ASSERT(!!vm.callFrameForCatch);
+    ASSERT(!!vm.targetMachinePCForThrow);
+    return vm.targetMachinePCForThrow;
+}
+#endif
+
 JSC_DEFINE_JIT_OPERATION(operationConvertToI64, int64_t, (JSWebAssemblyInstance* instance, EncodedJSValue v))
 {
     CallFrame* callFrame = DECLARE_WASM_CALL_FRAME(instance);

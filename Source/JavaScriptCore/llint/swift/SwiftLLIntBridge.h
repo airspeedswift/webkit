@@ -372,6 +372,19 @@ SwiftIPIntPair ipint_extern_retrieve_clear_and_push_exception_and_arguments(Swif
 SwiftIPIntPair ipint_extern_check_stack_and_vm_traps(SwiftIPIntPtr instance, SwiftIPIntPtr candidateNewStackPointer, SwiftIPIntPtr callee, SwiftIPIntPtr callFrame);
 SwiftIPIntPair ipint_extern_prologue_osr(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
 SwiftIPIntPair ipint_extern_prepare_function_body(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
+// the Wasm-to-JS wrapper (ipint/IPIntWasmToJS.swift): WasmOperations.h's JIT operations, which the asm
+// wasm_to_js_wrapper_entry calls. The two marshalling operations return ExceptionOperationResult<void>, the
+// pending Exception* (null: none) in x0.
+uint64_t operationGetWasmCalleeStackSize(SwiftIPIntPtr instance, SwiftIPIntPtr functionInfo);
+SwiftIPIntPtr operationWasmToJSExitMarshalArguments(SwiftIPIntPtr sp, SwiftIPIntPtr callFrame, SwiftIPIntPtr argumentRegisters, SwiftIPIntPtr instance);
+SwiftIPIntPtr operationWasmToJSExitMarshalReturnValues(SwiftIPIntPtr sp, SwiftIPIntPtr callFrame, SwiftIPIntPtr instance);
+// operationWasmUnwind with the wrapper's frame as an argument (it finds it as its caller's frame pointer, which in a
+// Swift function with a frame of its own is that frame; WasmOperations.cpp).
+SwiftIPIntPtr swift_ipint_wasm_to_js_unwind(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
+// llint_default_call_trampoline's Swift entry (interpreter/CallTrampolines.swift), the target of the wrapper's call
+// through an unlinked CallLinkInfo (the asm label is only a branch to it).
+extern __attribute__((visibility("hidden"))) char swift_llint_entry_llint_default_call_trampoline[];
+static inline __attribute__((always_inline)) uintptr_t swift_ipint_default_call_trampoline_address(void) { return (uintptr_t)swift_llint_entry_llint_default_call_trampoline; }
 SwiftIPIntPair ipint_extern_memory_atomic_notify(SwiftIPIntPtr instance, SwiftIPIntPtr sp);
 SwiftIPIntPair ipint_extern_memory_atomic_wait32(SwiftIPIntPtr instance, SwiftIPIntPtr sp);
 SwiftIPIntPair ipint_extern_memory_atomic_wait64(SwiftIPIntPtr instance, SwiftIPIntPtr sp);

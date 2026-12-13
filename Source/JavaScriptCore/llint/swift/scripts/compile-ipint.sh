@@ -41,7 +41,7 @@ SWIFTC_FLAGS=(-target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature
   -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 ${VSF:+-Xllvm -aarch64-enable-value-stack-copy-fold}
   -import-objc-header $S/SwiftLLIntBridge.h "$@")
 FILES=($S/ipint/IPInt.swift)
-for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry; do
+for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS; do
   [ -f $S/ipint/IPInt$f.swift ] && FILES+=($S/ipint/IPInt$f.swift)
 done
 $N/bin/swiftc "${SWIFTC_FLAGS[@]}" -c "${FILES[@]}" -o $OUT
@@ -69,15 +69,18 @@ CATCH='^_swift_ipint_(table_)?catch_(all_|ref_|allref_)?entry(_call)?$'
 # keep an argument register across the C call (`mov x19, xN`; they read the instance from the frame, never from x19).
 # The frameless entry pieces name none of x9..x12 / x19 beyond the instance read every function may make.
 ENTRY='^_swift_ipint_entry_(call|stack_check_call|osr_call)$'
-bad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v savers="$X9_SAVERS" -v catch="$CATCH" -v entry="$ENTRY" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} {sv = (f ~ savers); if ($0 ~ /mov[[:space:]]+x[0-9]+, x19$/) next; if (f ~ catch && ($0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]$/ || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f ~ entry && ((f == "_swift_ipint_entry_call" && $0 ~ /mov[[:space:]]+x9, x[0-9]+$/) || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f == "_swift_ipint_call_throw_reloading_callee" && $0 ~ /ldur[[:space:]]+x9, \[x[0-9]+, #-0x18\]$/) next; if (f ~ /^_swift_ipint_(tail_)?call_finish$/ && ($0 ~ /mov[[:space:]]+x10, x[0-9]+$/ || $0 ~ /ldp[[:space:]]+x10, x9, \[sp\]/)) next; if (sv && ($0 ~ /mov[[:space:]]+x[0-9]+, x9$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/ || $0 ~ /ldr[[:space:]]+x[0-9]+, \[x9, #0x38\]$/)) next; print}' | grep -cE '[[:space:],\[](x9|w9|x1[0-2]|w1[0-2]|x19|w19)\b' || true)
+# R4c: the Wasm-to-JS wrapper's exit (IPIntWasmToJS.swift) sets x19 = the instance from the CodeBlock slot (an
+# `ldr x19, [xN, #0x10]`, pre-indexed or not); nothing else in the wrapper names x19 beyond the instance read.
+W2JEXIT='^_swift_ipint_wasm_to_js_exit$'
+bad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v savers="$X9_SAVERS" -v catch="$CATCH" -v entry="$ENTRY" -v w2jexit="$W2JEXIT" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} {sv = (f ~ savers); if ($0 ~ /mov[[:space:]]+x[0-9]+, x19$/) next; if (f ~ w2jexit && $0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]!?$/) next; if (f ~ catch && ($0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]$/ || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f ~ entry && ((f == "_swift_ipint_entry_call" && $0 ~ /mov[[:space:]]+x9, x[0-9]+$/) || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f == "_swift_ipint_call_throw_reloading_callee" && $0 ~ /ldur[[:space:]]+x9, \[x[0-9]+, #-0x18\]$/) next; if (f ~ /^_swift_ipint_(tail_)?call_finish$/ && ($0 ~ /mov[[:space:]]+x10, x[0-9]+$/ || $0 ~ /ldp[[:space:]]+x10, x9, \[sp\]/)) next; if (sv && ($0 ~ /mov[[:space:]]+x[0-9]+, x9$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/ || $0 ~ /ldr[[:space:]]+x[0-9]+, \[x9, #0x38\]$/)) next; print}' | grep -cE '[[:space:],\[](x9|w9|x1[0-2]|w1[0-2]|x19|w19)\b' || true)
 echo "checked: $SYMS"
 echo "checked in __swift_ipint: $INSECT"
 echo "ipint handlers naming x9..x12 / x19: $bad"
 [ "$bad" = 0 ] || { echo "refusing: an IPInt handler uses a register IPInt keeps"; exit 3; }
 # v8..v15 (d8..d15) are callee-saved for the IPInt's caller, and the IPInt never names them: preserve_none lets the
 # allocator use them (R4b's first entry used q8 as a temporary). Only the throw / catch pieces may, to copy them to and
-# from the VM entry frame's callee-save buffer (Builtin.storeD8ToD15 / loadD8ToD15).
-D8SAVERS='^_swift_ipint_((table_)?catch_(all_|ref_|allref_)?entry|throw|throw_ref|rethrow)$'
+# from the VM entry frame's callee-save buffer (Builtin.storeD8ToD15 / loadD8ToD15; R4c: the Wasm-to-JS wrapper's throw).
+D8SAVERS='^_swift_ipint_((table_)?catch_(all_|ref_|allref_)?entry|throw|throw_ref|rethrow|wasm_to_js_throw)$'
 vbad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v ok="$D8SAVERS" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} f !~ ok && /[[:space:],\[\{]([qdsvbh](8|9|1[0-5]))([.,\]\}]|$)/{print f, $0}' | wc -l | tr -d ' ')
 echo "ipint handlers naming v8..v15: $vbad"
 [ "$vbad" = 0 ] || { echo "refusing: an IPInt handler uses a callee-saved vector register"; exit 3; }

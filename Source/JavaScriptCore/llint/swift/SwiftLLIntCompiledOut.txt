@@ -1,4 +1,4 @@
-# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,312 offlineasm handler and glue labels and 115 out-of-line blocks (=region) compiled out by
+# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,313 offlineasm handler and glue labels and 115 out-of-line blocks (=region) compiled out by
 # offlineasm/swift_llint.rb,
 # one label per line. Every label has a Swift replacement in Source/JavaScriptCore/llint/swift/.
 llint_op_mov
@@ -1220,6 +1220,10 @@ argumINT_fa7
 argumINT_stack
 argumINT_stack_vector
 argumINT_end
+# The Wasm-to-JS wrapper (ipint/IPIntWasmToJS.swift), the JS imports' exit stub without the JIT: its opcode map entry
+# is swift_ipint_wasm_to_js_wrapper_entry (SWIFT_IPINT_WRAPPER_ENTRIES), where WasmEntryPlan reads it; the label
+# itself is a trap.
+wasm_to_js_wrapper_entry
 llint_op_save_generator_locals
 llint_op_save_generator_locals_wide16
 llint_op_save_generator_locals_wide32

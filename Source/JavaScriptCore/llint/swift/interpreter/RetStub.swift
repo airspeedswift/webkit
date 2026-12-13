@@ -31,3 +31,18 @@
 public func llintRetStub(_ x25: UInt, _ x26: UInt, _ x27: UInt64, _ x28: UInt64, _ value: UInt) -> UInt {
   value
 }
+
+// The IPInt's Wasm return stub (ipint/IPIntWasmToJS.swift, the Wasm-to-JS wrapper's exit): a bare `ret` whose
+// parameters are the registers a Wasm callee returns with, x20..x28 (the caller's callee saves, restored) then
+// x0..x7 and d0..d7 (the results; preserve_none passes floating-point parameters in v0..v7). Its own module, so no
+// caller sees the empty body and drops the parameters it would otherwise consider dead. The convention is the
+// IPInt handlers' (preserve_none keeping x19), as `become` requires; nothing here touches d8..d15.
+@_silgen_name("swift_ipint_wasm_ret_stub")
+@convention(preserve: "x19")
+public func ipintWasmRetStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
+                             _ x26: UInt, _ x27: UInt, _ x28: UInt,
+                             _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt,
+                             _ r7: UInt,
+                             _ f0: Double, _ f1: Double, _ f2: Double, _ f3: Double, _ f4: Double, _ f5: Double,
+                             _ f6: Double, _ f7: Double) {
+}

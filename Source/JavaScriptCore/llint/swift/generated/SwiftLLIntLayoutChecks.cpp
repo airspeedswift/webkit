@@ -64,6 +64,7 @@
 #include "WasmIPIntGenerator.h"
 #include "WasmTypeDefinition.h"
 #include "WasmCallingConvention.h"
+#include "WasmFormat.h"
 #include <wtf/text/StringImpl.h>
 #include "../SwiftLLIntOffsets.h"
 
@@ -614,6 +615,13 @@ public:
     static_assert(((static_cast<unsigned>(IPInt::ArgumINTBytecode::Stack)) == 16U) && (static_cast<uint8_t>(static_cast<unsigned>(IPInt::ArgumINTBytecode::Stack)) == IPINT_ARGUMINT_STACK), "static_cast<unsigned>(IPInt::ArgumINTBytecode::Stack) == 0x10: entry: argumINT's stack argument opcode");
     static_assert(((static_cast<unsigned>(IPInt::ArgumINTBytecode::StackVector)) == 17U) && (static_cast<uint8_t>(static_cast<unsigned>(IPInt::ArgumINTBytecode::StackVector)) == IPINT_ARGUMINT_STACK_VECTOR), "static_cast<unsigned>(IPInt::ArgumINTBytecode::StackVector) == 0x11: entry: argumINT's stack v128 argument opcode");
     static_assert(((static_cast<unsigned>(IPInt::ArgumINTBytecode::End)) == 18U) && (static_cast<uint8_t>(static_cast<unsigned>(IPInt::ArgumINTBytecode::End)) == IPINT_ARGUMINT_END), "static_cast<unsigned>(IPInt::ArgumINTBytecode::End) == 0x12: entry: argumINT's end opcode");
+    static_assert(((Wasm::WasmToJSCallableFunctionSlot) == -8) && (static_cast<intptr_t>(Wasm::WasmToJSCallableFunctionSlot) == IPINT_WASM_TO_JS_CALLABLE_FUNCTION_SLOT), "Wasm::WasmToJSCallableFunctionSlot == -0x8: wasm_to_js: the WasmOrJSImportableFunctionCallLinkInfo, at cfr - 8");
+    static_assert(((Wasm::WasmToJSIPIntReturnPCSlot) == -16) && (static_cast<intptr_t>(Wasm::WasmToJSIPIntReturnPCSlot) == IPINT_WASM_TO_JS_RETURN_PC_SLOT), "Wasm::WasmToJSIPIntReturnPCSlot == -0x10: wasm_to_js: the caller's IPInt PC (x26), at cfr - 16");
+    static_assert(((Wasm::WasmToJSIPIntMCSlot) == -24) && (static_cast<intptr_t>(Wasm::WasmToJSIPIntMCSlot) == IPINT_WASM_TO_JS_MC_SLOT), "Wasm::WasmToJSIPIntMCSlot == -0x18: wasm_to_js: the caller's IPInt MC (x25), at cfr - 24");
+    static_assert(((Wasm::WasmToJSScratchSpaceSize) == 32) && (static_cast<intptr_t>(Wasm::WasmToJSScratchSpaceSize) == IPINT_WASM_TO_JS_SCRATCH_SPACE_SIZE), "Wasm::WasmToJSScratchSpaceSize == 0x20: wasm_to_js: the scratch slots below cfr (the register save area follows)");
+    static_assert(((OFFLINE_ASM_OFFSETOF(Wasm::WasmOrJSImportableFunctionCallLinkInfo, importFunction)) == 40) && (static_cast<intptr_t>(OFFLINE_ASM_OFFSETOF(Wasm::WasmOrJSImportableFunctionCallLinkInfo, importFunction)) == IPINT_IMPORTABLE_FUNCTION_IMPORT_FUNCTION_OFFSET), "OFFLINE_ASM_OFFSETOF(Wasm::WasmOrJSImportableFunctionCallLinkInfo, importFunction) == 0x28: wasm_to_js: the JS callee");
+    static_assert(((Wasm::WasmOrJSImportableFunctionCallLinkInfo::offsetOfCallLinkInfo()) == 48) && (static_cast<intptr_t>(Wasm::WasmOrJSImportableFunctionCallLinkInfo::offsetOfCallLinkInfo()) == IPINT_IMPORTABLE_FUNCTION_CALL_LINK_INFO_OFFSET), "Wasm::WasmOrJSImportableFunctionCallLinkInfo::offsetOfCallLinkInfo() == 0x30: wasm_to_js: its DataOnlyCallLinkInfo");
+    static_assert(((static_cast<uint64_t>(CallLinkInfo::polymorphicCalleeMask)) == 0x1ULL) && (static_cast<uint64_t>(static_cast<uint64_t>(CallLinkInfo::polymorphicCalleeMask)) == LLINT_CALL_LINK_INFO_POLYMORPHIC_CALLEE_MASK), "static_cast<uint64_t>(CallLinkInfo::polymorphicCalleeMask) == 0x1: wasm_to_js: m_callee's polymorphic bit");
     static_assert(((JSWebAssemblyArray::offsetOfSize()) == 8) && (static_cast<intptr_t>(JSWebAssemblyArray::offsetOfSize()) == IPINT_WASM_ARRAY_SIZE_OFFSET), "JSWebAssemblyArray::offsetOfSize() == 0x8: array.len: m_size on JSWebAssemblyArray");
     static_assert(((static_cast<uint64_t>(JSValue::ValueNull)) == 0x2ULL) && (static_cast<uint64_t>(static_cast<uint64_t>(JSValue::ValueNull)) == LLINT_JSVALUE_NULL), "static_cast<uint64_t>(JSValue::ValueNull) == 0x2: GC null checks");
     static_assert(((static_cast<uint64_t>(JSValue::NumberTag)) == 0xfffe000000000000ULL) && (static_cast<uint64_t>(static_cast<uint64_t>(JSValue::NumberTag)) == LLINT_JSVALUE_NUMBER_TAG), "static_cast<uint64_t>(JSValue::NumberTag) == 0xfffe000000000000: ref.i31 / LLInt: JSValue integer tag");

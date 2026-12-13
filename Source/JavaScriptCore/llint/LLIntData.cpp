@@ -81,6 +81,9 @@ SWIFT_LLINT_WIDE_OPCODES(SWIFT_LLINT_DECLARE_WIDE)
 #define SWIFT_IPINT_DECLARE_GLUE(name) void swift_##name();
 SWIFT_IPINT_GLUE_ENTRIES(SWIFT_IPINT_DECLARE_GLUE)
 #undef SWIFT_IPINT_DECLARE_GLUE
+#define SWIFT_IPINT_DECLARE_WRAPPER(name) void swift_ipint_##name();
+SWIFT_IPINT_WRAPPER_ENTRIES(SWIFT_IPINT_DECLARE_WRAPPER)
+#undef SWIFT_IPINT_DECLARE_WRAPPER
 #endif
 }
 
@@ -167,6 +170,13 @@ static void installSwiftLLIntHandlers(JSC::Opcode* opcodeMap, JSC::Opcode* opcod
         opcodeMap[JSC::name] = reinterpret_cast<JSC::Opcode>(swift_##target);
     SWIFT_IPINT_GLUE_ALIASES(SWIFT_IPINT_INSTALL_GLUE_ALIAS)
 #undef SWIFT_IPINT_INSTALL_GLUE_ALIAS
+    // The Wasm wrapper entry points in Swift (wasm_to_js_wrapper_entry, IPIntWasmToJS.swift): the entry is
+    // swift_ipint_<name>, a name the Swift object keeps external (build-swift-llint.sh), where WasmEntryPlan reads it.
+#define SWIFT_IPINT_INSTALL_WRAPPER(name) \
+    if (!only || swiftLLIntListed(only, #name)) \
+        opcodeMap[JSC::name] = reinterpret_cast<JSC::Opcode>(swift_ipint_##name);
+    SWIFT_IPINT_WRAPPER_ENTRIES(SWIFT_IPINT_INSTALL_WRAPPER)
+#undef SWIFT_IPINT_INSTALL_WRAPPER
 #endif
 }
 #endif

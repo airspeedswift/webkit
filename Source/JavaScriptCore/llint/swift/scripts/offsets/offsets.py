@@ -596,6 +596,14 @@ ROWS = [
     ("static_cast<unsigned>(IPInt::ArgumINTBytecode::Stack)", 0x10, "entry: argumINT's stack argument opcode", "IPINT_ARGUMINT_STACK", "uint8_t"),
     ("static_cast<unsigned>(IPInt::ArgumINTBytecode::StackVector)", 0x11, "entry: argumINT's stack v128 argument opcode", "IPINT_ARGUMINT_STACK_VECTOR", "uint8_t"),
     ("static_cast<unsigned>(IPInt::ArgumINTBytecode::End)", 0x12, "entry: argumINT's end opcode", "IPINT_ARGUMINT_END", "uint8_t"),
+    # the Wasm-to-JS wrapper (IPIntWasmToJS.swift, R4c)
+    ("Wasm::WasmToJSCallableFunctionSlot", -8, "wasm_to_js: the WasmOrJSImportableFunctionCallLinkInfo, at cfr - 8", "IPINT_WASM_TO_JS_CALLABLE_FUNCTION_SLOT"),
+    ("Wasm::WasmToJSIPIntReturnPCSlot", -0x10, "wasm_to_js: the caller's IPInt PC (x26), at cfr - 16", "IPINT_WASM_TO_JS_RETURN_PC_SLOT"),
+    ("Wasm::WasmToJSIPIntMCSlot", -0x18, "wasm_to_js: the caller's IPInt MC (x25), at cfr - 24", "IPINT_WASM_TO_JS_MC_SLOT"),
+    ("Wasm::WasmToJSScratchSpaceSize", 0x20, "wasm_to_js: the scratch slots below cfr (the register save area follows)", "IPINT_WASM_TO_JS_SCRATCH_SPACE_SIZE"),
+    ("OFFLINE_ASM_OFFSETOF(Wasm::WasmOrJSImportableFunctionCallLinkInfo, importFunction)", 0x28, "wasm_to_js: the JS callee", "IPINT_IMPORTABLE_FUNCTION_IMPORT_FUNCTION_OFFSET"),
+    ("Wasm::WasmOrJSImportableFunctionCallLinkInfo::offsetOfCallLinkInfo()", 0x30, "wasm_to_js: its DataOnlyCallLinkInfo", "IPINT_IMPORTABLE_FUNCTION_CALL_LINK_INFO_OFFSET"),
+    ("static_cast<uint64_t>(CallLinkInfo::polymorphicCalleeMask)", 1, "wasm_to_js: m_callee's polymorphic bit", "LLINT_CALL_LINK_INFO_POLYMORPHIC_CALLEE_MASK", "uint64_t"),
     # the 0xFB GC opcodes (IPIntGC.swift, ip25)
     ("JSWebAssemblyArray::offsetOfSize()", 8, "array.len: m_size on JSWebAssemblyArray", "IPINT_WASM_ARRAY_SIZE_OFFSET"),
     ("static_cast<uint64_t>(JSValue::ValueNull)", 2, "GC null checks", "LLINT_JSVALUE_NULL", "uint64_t"),
@@ -758,7 +766,7 @@ def main():
         '#include "ValueProfile.h"', '#include "VM.h"', '#include "MegamorphicCache.h"', '#include "LocalAllocator.h"', '#include "FunctionRareData.h"', '#include "SmallStrings.h"', '#include "JSCellButterfly.h"', '#include "JSWrapperObject.h"', '#include "RegExpObject.h"', '#include \"ArrayConventions.h\"', '#include \"SymbolTable.h\"', '#include "GetterSetter.h"', '#include "ObjectAllocationProfile.h"', '#include "Identifier.h"', '#include "VMEntryRecord.h"', '#include "VMTraps.h"',
         '#include "JSWebAssemblyArray.h"', '#include "JSWebAssemblyInstance.h"', '#include "WasmCallee.h"',
         '#include "WasmExceptionType.h"', '#include "WasmIPIntGenerator.h"', '#include "WasmTypeDefinition.h"',
-        '#include "WasmCallingConvention.h"', '#include <wtf/text/StringImpl.h>',
+        '#include "WasmCallingConvention.h"', '#include "WasmFormat.h"', '#include <wtf/text/StringImpl.h>',
         '#include "../SwiftLLIntOffsets.h"', '',
         'namespace JSC {',
         '#define OFFLINE_ASM_OFFSETOF(clazz, field) (static_cast<unsigned>(OBJECT_OFFSETOF(clazz, field)))',
