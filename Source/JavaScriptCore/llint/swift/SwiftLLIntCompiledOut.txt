@@ -752,6 +752,8 @@ vmEntryRecord =drop
 # llint_entry, which filled the opcode maps: the entries of the labels kept as asm are a data table offlineasm
 # writes instead (swift_llint.rb), and LLIntData.cpp fills the maps from it (swiftLLIntFillOpcodeMaps).
 llint_entry =drop
+# sanitizeStackForVMImpl, the dead-stack zero fill VM.cpp calls: in Swift (LLIntFrameOps.sanitizeStack).
+sanitizeStackForVMImpl =drop
 ipint_local_get
 ipint_i32_const
 ipint_i32_add

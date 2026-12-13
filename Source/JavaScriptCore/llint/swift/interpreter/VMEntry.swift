@@ -187,6 +187,14 @@ func llintVMEntryStackOverflow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27
   become llintVMEntryReturn(a25, a26, a27, a28, UInt(LLINT_JSVALUE_UNDEFINED))
 }
 
+// void sanitizeStackForVMImpl(VM*) (VM.cpp sanitizeStackForVM), frameless: see LLIntFrameOps.sanitizeStack. The C
+// symbol is a thunk that branches here (inlined into the thunk, the fill's asm helpers were calls and it had a frame);
+// check-frameless.sh checks both.
+@_cdecl("sanitizeStackForVMImpl")
+func llintSanitizeStackForVMImpl(_ vm: UInt) {
+  LLIntFrameOps.sanitizeStack(vm)
+}
+
 @_cdecl("vmEntryRecord")
 func llintVMEntryRecord(_ entryFrame: UInt) -> UInt {
   entryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE)

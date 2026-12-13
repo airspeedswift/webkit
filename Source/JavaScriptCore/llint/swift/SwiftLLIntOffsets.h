@@ -340,6 +340,7 @@ static const intptr_t  LLINT_JSCELL_INDEXING_TYPE_AND_MISC                    = 
 static const uint8_t   LLINT_TYPE_FLAG_PER_CELL_BIT                           = 128U; // static_cast<unsigned>(TypeInfoPerCellBit)
 static const uint8_t   LLINT_JSTYPE_NATIVE_EXECUTABLE                         = 8U; // static_cast<unsigned>(NativeExecutableType)
 static const intptr_t  LLINT_VM_MEGAMORPHIC_CACHE                             = 109128; // OFFLINE_ASM_OFFSETOF(VM, m_megamorphicCache)
+static const intptr_t  LLINT_VM_LAST_STACK_TOP                                = 109184; // OFFLINE_ASM_OFFSETOF(VM, m_lastStackTop)
 static const intptr_t  LLINT_MEGAMORPHIC_EPOCH                                = 140800; // MegamorphicCache::offsetOfEpoch()
 static const intptr_t  LLINT_MEGAMORPHIC_LOAD_PRIMARY                         = 0; // MegamorphicCache::offsetOfLoadCachePrimaryEntries()
 static const intptr_t  LLINT_MEGAMORPHIC_LOAD_SECONDARY                       = 49152; // MegamorphicCache::offsetOfLoadCacheSecondaryEntries()

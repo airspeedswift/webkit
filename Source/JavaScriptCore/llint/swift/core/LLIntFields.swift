@@ -52,6 +52,7 @@ enum VMFields {
   @inline(always) static var encodedHostCallReturnValue: Field<VMView, UInt> { Field(LLINT_VM_ENCODED_HOST_CALL_RETURN_VALUE) }
   @inline(always) static var exception: Field<VMView, UInt> { Field(LLINT_VM_EXCEPTION) }
   @inline(always) static var fastArraySentinel: Field<VMView, UInt64> { Field(LLINT_VM_FAST_ARRAY_SENTINEL) }
+  @inline(always) static var lastStackTop: Field<VMView, UInt> { Field(LLINT_VM_LAST_STACK_TOP) }
   @inline(always) static var fastStringSentinel: Field<VMView, UInt64> { Field(LLINT_VM_FAST_STRING_SENTINEL) }
   @inline(always) static var heapBarrierThreshold: Field<VMView, UInt32> { Field(LLINT_VM_HEAP_BARRIER_THRESHOLD) }
   @inline(always) static var megamorphicCache: Field<VMView, UInt> { Field(LLINT_VM_MEGAMORPHIC_CACHE) }

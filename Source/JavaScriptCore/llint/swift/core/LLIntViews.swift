@@ -2212,6 +2212,61 @@ enum LLIntFrameOps {
     return fp
   }
 
+  // sanitizeStackForVMImpl (interpreter/VMEntry.swift; LowLevelInterpreter.asm's, which upstream gave the dc zva
+  // fill): zero the stack the last sanitize left in use and this one does not, [vm.m_lastStackTop, sp), and leave sp
+  // in m_lastStackTop. sp moves down to the start of the region while it is zeroed, so every write is above sp (a
+  // signal handler's frame never lands in it), and nothing is written below that start: the caller must be frameless
+  // (a frame or a spill would sit inside the region; check-frameless.sh). Each store and dc zva is its own asm
+  // statement (SwiftLLIntBridge.h), so LLVM's loop-idiom pass cannot make a loop a bzero call.
+  @inline(always) static func sanitizeStack(_ vmAddr: UInt) {
+    let vm = VMView(vmAddr)
+    var address = vm.load(VMFields.lastStackTop)
+    let end = LLIntRegs.sp()
+    // Negative controls (-D LLINT_SANITIZE_NEG<k>): 1 zeroes one pair past the end, 2 leaves m_lastStackTop as it was,
+    // 3 rounds the dc zva blocks' end up instead of down, 4 traps on a region of 4 KB or more on the dc zva path (a
+    // probe: the tests reach it).
+#if !LLINT_SANITIZE_NEG2
+    vm.store(VMFields.lastStackTop, end)
+#endif
+    if end <= address { return }
+    LLIntRegs.setSP(address)
+    fill: do {
+      // sp, the end, is 16-byte aligned (AAPCS64); m_lastStackTop may be 8-byte aligned only.
+      if address & 15 != 0 {
+        address = swift_llint_zero_word_post(address)
+        if end <= address { break fill }
+      }
+      // dc zva clears one 64-byte block per instruction when DCZID_EL0 reads 4 (a block of 2^4 four-byte words, use allowed).
+      if swift_llint_dczid() == 4 {
+        while address & 63 != 0 {
+          address = swift_llint_zero_pair_post(address)
+          if end <= address { break fill }
+        }
+#if LLINT_SANITIZE_NEG4
+        if end &- address >= 4096 { LLIntRegs.trap() }
+#endif
+#if LLINT_SANITIZE_NEG3
+        let blocks = (end &+ 63) & ~UInt(63)
+#else
+        let blocks = end & ~UInt(63)
+#endif
+        while address < blocks {
+          address = swift_llint_dc_zva_post(address)
+        }
+        if end <= address { break fill }
+      }
+#if LLINT_SANITIZE_NEG1
+      let stop = end &+ 16
+#else
+      let stop = end
+#endif
+      repeat {
+        address = swift_llint_zero_pair_post(address)
+      } while address < stop
+    }
+    LLIntRegs.setSP(end)
+  }
+
   @inline(always) static func restoreVMRecord(entryFrame: UInt) -> (callerFP: UInt, returnPC: UInt) {
     let rec = VMEntryRecordView(entryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE))
     let vm = VMView(rec.load(VMEntryRecordFields.vm))

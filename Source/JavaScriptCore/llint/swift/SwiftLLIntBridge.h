@@ -87,6 +87,21 @@ static inline __attribute__((always_inline)) void swift_llint_memfence(void) { _
 static inline __attribute__((always_inline)) void swift_llint_zero_words(uint64_t *p, unsigned long n) {
     for (unsigned long i = 0; i < n; ++i) { p[i] = 0; __asm__ volatile("" ::: "memory"); }
 }
+// sanitizeStackForVMImpl's fill (LLIntFrameOps.sanitizeStack): DCZID_EL0, and one post-incrementing store of zeros
+// per call (str xzr, stp xzr, xzr, dc zva of a 64-byte block), each an asm statement so the fill loops stay loops of
+// stores (LLVM's loop-idiom pass would make them a bzero call, and the call a frame inside the region being zeroed).
+static inline __attribute__((always_inline)) uint64_t swift_llint_dczid(void) {
+    uint64_t value; __asm__ volatile("mrs %0, dczid_el0" : "=r"(value)); return value;
+}
+static inline __attribute__((always_inline)) uintptr_t swift_llint_zero_word_post(uintptr_t p) {
+    __asm__ volatile("str xzr, [%0], #8" : "+r"(p) :: "memory"); return p;
+}
+static inline __attribute__((always_inline)) uintptr_t swift_llint_zero_pair_post(uintptr_t p) {
+    __asm__ volatile("stp xzr, xzr, [%0], #16" : "+r"(p) :: "memory"); return p;
+}
+static inline __attribute__((always_inline)) uintptr_t swift_llint_dc_zva_post(uintptr_t p) {
+    __asm__ volatile("dc zva, %0\n\tadd %0, %0, #64" : "+r"(p) :: "memory"); return p;
+}
 // host functions the Swift op_call answers inline (exported by StringPrototype.cpp).
 extern const uintptr_t g_swiftLLIntStringCharCodeAt;
 extern const uintptr_t g_swiftLLIntArrayPush;

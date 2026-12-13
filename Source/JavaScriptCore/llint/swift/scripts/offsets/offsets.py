@@ -374,6 +374,8 @@ ROWS = [
     # VM::m_megamorphicCache (LazyUniqueRef<VM, MegamorphicCache>: the pointer, low bits tagged until created)
     # probed by the narrow get_by_id slow tail; UnlinkedCodeBlock::m_identifiers gives the uid.
     ("OFFLINE_ASM_OFFSETOF(VM, m_megamorphicCache)", 109128, "VM::m_megamorphicCache", "LLINT_VM_MEGAMORPHIC_CACHE"),
+    # sanitizeStackForVMImpl (interpreter/VMEntry.swift): the stack top the last sanitize left
+    ("OFFLINE_ASM_OFFSETOF(VM, m_lastStackTop)", 109184, "sanitizeStackForVMImpl: VM::m_lastStackTop", "LLINT_VM_LAST_STACK_TOP"),
     ("MegamorphicCache::offsetOfEpoch()", 140800, "MegamorphicCache::m_epoch (uint16)", "LLINT_MEGAMORPHIC_EPOCH"),
     ("MegamorphicCache::offsetOfLoadCachePrimaryEntries()", 0, "load cache primary entries", "LLINT_MEGAMORPHIC_LOAD_PRIMARY"),
     ("MegamorphicCache::offsetOfLoadCacheSecondaryEntries()", 49152, "load cache secondary entries", "LLINT_MEGAMORPHIC_LOAD_SECONDARY"),
