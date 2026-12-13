@@ -815,8 +815,10 @@ using ImmersiveElementDetails = Variant<
 #endif
 >;
 #endif
+using BoolRectEdges = WebCore::RectEdges<bool>;
 using LayerHostingContextID = uint32_t;
 using NetworkResourceLoadIdentifier = ObjectIdentifier<NetworkResourceLoadIdentifierType>;
+using OptionalInt = std::optional<int>;
 using PDFPluginIdentifier = ObjectIdentifier<PDFPluginIdentifierType>;
 using PlaybackSessionContextIdentifier = WebCore::ProcessQualified<WebCore::HTMLMediaElementIdentifier>;
 using SnapshotOptions = OptionSet<SnapshotOption>;
@@ -1498,8 +1500,8 @@ public:
         
     void requestScrollToRect(const WebCore::FloatRect& targetRect, const WebCore::FloatPoint& origin);
     void scrollToRect(WebCore::FloatRect targetRect, WebCore::FloatPoint origin);
-    void setContentOffset(std::optional<int> x, std::optional<int> y, WebCore::ScrollIsAnimated);
-    void scrollToEdge(WebCore::RectEdges<bool>, WebCore::ScrollIsAnimated);
+    void setContentOffset(OptionalInt x, OptionalInt y, WebCore::ScrollIsAnimated);
+    void scrollToEdge(BoolRectEdges, WebCore::ScrollIsAnimated);
 
 #if PLATFORM(COCOA)
     _WKRemoteObjectRegistry* remoteObjectRegistry();

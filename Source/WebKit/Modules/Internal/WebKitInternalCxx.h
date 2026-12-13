@@ -75,6 +75,9 @@
 #include <sqlite3.h>
 #endif
 
+// WebPageProxy::changeFontAttributes() takes one by value; WebPageProxy.h only forward-declares it.
+#include <WebCore/FontAttributeChanges.h>
+
 #if ENABLE(GPU_PROCESS) && ENABLE(MEDIA_STREAM) && PLATFORM(COCOA)
 #include "RemoteSampleBufferDisplayLayerManagerMessages.h"
 #include "RemoteSampleBufferDisplayLayerMessages.h"
