@@ -77,6 +77,18 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setContentOffset(_ x: WebKit.OptionalInt, _ y: WebKit.OptionalInt, _ animated: WebCore.ScrollIsAnimated) {
+        Messages.WebPage.sendSetContentOffset(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), x, y, animated)
+    }
+
+    @cxx
+    @implementation
+    func scrollToEdge(_ edges: WebKit.BoolRectEdges, _ animated: WebCore.ScrollIsAnimated) {
+        Messages.WebPage.sendScrollToEdge(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), edges, animated)
+    }
+
+    @cxx
+    @implementation
     func generateTestReport(_ message: WTF.String, _ group: WTF.String) {
         Messages.WebPage.sendGenerateTestReport(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), message, group)
     }
@@ -96,6 +108,16 @@ extension WebKit.WebPageProxy {
 // Members of WebPageProxy whose whole work is one message to the web page in the focused frame's process, or the
 // main frame's when no frame has focus: the process and page that sendToFocusedOrMainFrameProcess() picks.
 extension WebKit.WebPageProxy {
+    @cxx
+    @implementation
+    func changeFontAttributes(_ changes: WebCore.FontAttributeChanges) {
+        guard hasRunningProcess() else {
+            return
+        }
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendChangeFontAttributes(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), changes)
+    }
+
     @cxx
     @implementation
     func restoreSelectionInFocusedEditableElement() {

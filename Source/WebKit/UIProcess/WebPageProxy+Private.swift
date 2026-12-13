@@ -69,6 +69,181 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setSuppressScrollbarAnimations(_ suppressAnimations: Bool) {
+        guard suppressAnimations != m_suppressScrollbarAnimations else {
+            return
+        }
+
+        m_suppressScrollbarAnimations = suppressAnimations
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetSuppressScrollbarAnimations(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            suppressAnimations
+        )
+    }
+
+    @cxx
+    @implementation
+    func setEnableVerticalRubberBanding(_ enableVerticalRubberBanding: Bool) {
+        guard enableVerticalRubberBanding != m_enableVerticalRubberBanding else {
+            return
+        }
+
+        m_enableVerticalRubberBanding = enableVerticalRubberBanding
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetEnableVerticalRubberBanding(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            enableVerticalRubberBanding
+        )
+    }
+
+    @cxx
+    @implementation
+    func setEnableHorizontalRubberBanding(_ enableHorizontalRubberBanding: Bool) {
+        guard enableHorizontalRubberBanding != m_enableHorizontalRubberBanding else {
+            return
+        }
+
+        m_enableHorizontalRubberBanding = enableHorizontalRubberBanding
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetEnableHorizontalRubberBanding(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            enableHorizontalRubberBanding
+        )
+    }
+
+    @cxx
+    @implementation
+    func setPaginationMode(_ mode: WebCore.PaginationMode) {
+        guard mode != m_paginationMode else {
+            return
+        }
+
+        m_paginationMode = mode
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetPaginationMode(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), mode)
+    }
+
+    @cxx
+    @implementation
+    func setPaginationBehavesLikeColumns(_ behavesLikeColumns: Bool) {
+        guard behavesLikeColumns != m_paginationBehavesLikeColumns else {
+            return
+        }
+
+        m_paginationBehavesLikeColumns = behavesLikeColumns
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetPaginationBehavesLikeColumns(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            behavesLikeColumns
+        )
+    }
+
+    @cxx
+    @implementation
+    func setPageLength(_ pageLength: Double) {
+        guard pageLength != m_pageLength else {
+            return
+        }
+
+        m_pageLength = pageLength
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetPageLength(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), pageLength)
+    }
+
+    @cxx
+    @implementation
+    func setGapBetweenPages(_ gap: Double) {
+        guard gap != m_gapBetweenPages else {
+            return
+        }
+
+        m_gapBetweenPages = gap
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetGapBetweenPages(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), gap)
+    }
+
+    @cxx
+    @implementation
+    func setShouldScaleViewToFitDocument(_ shouldScaleViewToFitDocument: Bool) {
+        guard shouldScaleViewToFitDocument != m_shouldScaleViewToFitDocument else {
+            return
+        }
+
+        m_shouldScaleViewToFitDocument = shouldScaleViewToFitDocument
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetShouldScaleViewToFitDocument(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            shouldScaleViewToFitDocument
+        )
+    }
+
+    @cxx
+    @implementation
+    func setAutoSizingShouldExpandToViewHeight(_ shouldExpand: Bool) {
+        guard shouldExpand != m_autoSizingShouldExpandToViewHeight else {
+            return
+        }
+
+        m_autoSizingShouldExpandToViewHeight = shouldExpand
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetAutoSizingShouldExpandToViewHeight(
+            legacyMainFrameProcess(),
+            webPageIDInMainFrameProcess().toUInt64(),
+            shouldExpand
+        )
+    }
+
+    @cxx
+    @implementation
+    func setScrollPinningBehavior(_ pinning: WebCore.ScrollPinningBehavior) {
+        let internals = WebKit.WebPageProxy.Internals.fromPage(self)
+        guard pinning != internals.scrollPinningBehavior else {
+            return
+        }
+
+        internals.scrollPinningBehavior = pinning
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetScrollPinningBehavior(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), pinning)
+    }
+
+    @cxx
+    @implementation
     // A download is attributed to the page whose frame started its navigation, when that page shares this page's
     // browsing context group.
     func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {

@@ -8111,19 +8111,6 @@ void WebPageProxy::listenForLayoutMilestones(OptionSet<WebCore::LayoutMilestone>
     send(Messages::WebPage::ListenForLayoutMilestones(milestones));
 }
 
-void WebPageProxy::setSuppressScrollbarAnimations(bool suppressAnimations)
-{
-    if (suppressAnimations == m_suppressScrollbarAnimations)
-        return;
-
-    m_suppressScrollbarAnimations = suppressAnimations;
-
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetSuppressScrollbarAnimations(suppressAnimations));
-}
-
 void WebPageProxy::setScrollbarStyleOverride(std::optional<WebCore::ScrollbarStyle> styleOverride)
 {
     if (styleOverride == m_scrollbarStyleOverride)
@@ -8221,33 +8208,9 @@ void WebPageProxy::setRubberBandsAtBottom(bool rubberBandsAtBottom)
     internals().rubberBandableEdges.setBottom(rubberBandsAtBottom);
 }
 
-void WebPageProxy::setEnableVerticalRubberBanding(bool enableVerticalRubberBanding)
-{
-    if (enableVerticalRubberBanding == m_enableVerticalRubberBanding)
-        return;
-
-    m_enableVerticalRubberBanding = enableVerticalRubberBanding;
-
-    if (!hasRunningProcess())
-        return;
-    send(Messages::WebPage::SetEnableVerticalRubberBanding(enableVerticalRubberBanding));
-}
-
 bool WebPageProxy::verticalRubberBandingIsEnabled() const
 {
     return m_enableVerticalRubberBanding;
-}
-
-void WebPageProxy::setEnableHorizontalRubberBanding(bool enableHorizontalRubberBanding)
-{
-    if (enableHorizontalRubberBanding == m_enableHorizontalRubberBanding)
-        return;
-
-    m_enableHorizontalRubberBanding = enableHorizontalRubberBanding;
-
-    if (!hasRunningProcess())
-        return;
-    send(Messages::WebPage::SetEnableHorizontalRubberBanding(enableHorizontalRubberBanding));
 }
 
 bool WebPageProxy::horizontalRubberBandingIsEnabled() const
@@ -8272,54 +8235,6 @@ void WebPageProxy::setBackgroundExtendsBeyondPage(bool backgroundExtendsBeyondPa
 bool WebPageProxy::backgroundExtendsBeyondPage() const
 {
     return m_backgroundExtendsBeyondPage;
-}
-
-void WebPageProxy::setPaginationMode(WebCore::Pagination::Mode mode)
-{
-    if (mode == m_paginationMode)
-        return;
-
-    m_paginationMode = mode;
-
-    if (!hasRunningProcess())
-        return;
-    send(Messages::WebPage::SetPaginationMode(mode));
-}
-
-void WebPageProxy::setPaginationBehavesLikeColumns(bool behavesLikeColumns)
-{
-    if (behavesLikeColumns == m_paginationBehavesLikeColumns)
-        return;
-
-    m_paginationBehavesLikeColumns = behavesLikeColumns;
-
-    if (!hasRunningProcess())
-        return;
-    send(Messages::WebPage::SetPaginationBehavesLikeColumns(behavesLikeColumns));
-}
-
-void WebPageProxy::setPageLength(double pageLength)
-{
-    if (pageLength == m_pageLength)
-        return;
-
-    m_pageLength = pageLength;
-
-    if (!hasRunningProcess())
-        return;
-    send(Messages::WebPage::SetPageLength(pageLength));
-}
-
-void WebPageProxy::setGapBetweenPages(double gap)
-{
-    if (gap == m_gapBetweenPages)
-        return;
-
-    m_gapBetweenPages = gap;
-
-    if (!hasRunningProcess())
-        return;
-    send(Messages::WebPage::SetGapBetweenPages(gap));
 }
 
 void WebPageProxy::didSetPageScaleFactor(IPC::Connection& connection, double scaleFactor)
@@ -19055,19 +18970,6 @@ void WebPageProxy::setSizeToContentAutoSizeMaximumSize(const IntSize& size)
 #endif
 }
 
-void WebPageProxy::setAutoSizingShouldExpandToViewHeight(bool shouldExpand)
-{
-    if (m_autoSizingShouldExpandToViewHeight == shouldExpand)
-        return;
-
-    m_autoSizingShouldExpandToViewHeight = shouldExpand;
-
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetAutoSizingShouldExpandToViewHeight(shouldExpand));
-}
-
 void WebPageProxy::setViewportSizeForCSSViewportUnits(const FloatSize& viewportSize)
 {
     if (internals().viewportSizeForCSSViewportUnits && *internals().viewportSizeForCSSViewportUnits == viewportSize)
@@ -19270,17 +19172,6 @@ void WebPageProxy::deleteSurrounding(int64_t offset, unsigned characterCount)
 
 #endif // PLATFORM(GTK) || PLATFORM(WPE)
 
-void WebPageProxy::setScrollPinningBehavior(ScrollPinningBehavior pinning)
-{
-    if (internals().scrollPinningBehavior == pinning)
-        return;
-
-    internals().scrollPinningBehavior = pinning;
-
-    if (hasRunningProcess())
-        send(Messages::WebPage::SetScrollPinningBehavior(pinning));
-}
-
 void WebPageProxy::setOverlayScrollbarStyle(std::optional<WebCore::ScrollbarOverlayStyle> scrollbarStyle)
 {
     if (!m_scrollbarOverlayStyle && !scrollbarStyle)
@@ -19348,14 +19239,6 @@ void WebPageProxy::unwrapCryptoKey(WrappedCryptoKey&& wrappedKey, CompletionHand
         completionHandler(std::nullopt);
     });
 
-}
-
-void WebPageProxy::changeFontAttributes(WebCore::FontAttributeChanges changes)
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::ChangeFontAttributes(WTF::move(changes)));
 }
 
 void WebPageProxy::changeFont(WebCore::FontChanges&& changes)
@@ -20177,19 +20060,6 @@ void WebPageProxy::callAfterNextPresentationUpdate(CompletionHandler<void()>&& c
 #endif
 }
 #endif
-
-void WebPageProxy::setShouldScaleViewToFitDocument(bool shouldScaleViewToFitDocument)
-{
-    if (m_shouldScaleViewToFitDocument == shouldScaleViewToFitDocument)
-        return;
-
-    m_shouldScaleViewToFitDocument = shouldScaleViewToFitDocument;
-
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetShouldScaleViewToFitDocument(shouldScaleViewToFitDocument));
-}
 
 void WebPageProxy::getLoadDecisionForIcons(IPC::Connection& connection, const Vector<std::pair<CallbackID, WebCore::LinkIcon>>& icons)
 {
@@ -21618,16 +21488,6 @@ void WebPageProxy::createMediaSessionCoordinator(Ref<MediaSessionCoordinatorProx
     });
 }
 #endif
-
-void WebPageProxy::setContentOffset(std::optional<int> x, std::optional<int> y, WebCore::ScrollIsAnimated animated)
-{
-    send(Messages::WebPage::SetContentOffset(x, y, animated));
-}
-
-void WebPageProxy::scrollToEdge(WebCore::RectEdges<bool> edges, WebCore::ScrollIsAnimated animated)
-{
-    send(Messages::WebPage::ScrollToEdge(edges, animated));
-}
 
 bool WebPageProxy::shouldEnableLockdownMode() const
 {
