@@ -282,6 +282,56 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func didFinishProcessingAllPendingMouseEvents() {
+        flushPendingMouseEventCallbacks()
+    }
+
+    @cxx
+    @implementation
+    func didFinishProcessingAllPendingKeyEvents() {
+        flushPendingKeyEventCallbacks()
+    }
+
+    @cxx
+    @implementation
+    func defaultUnobscuredSize() -> WebCore.FloatSize {
+        WebKit.WebPageProxy.Internals.fromPage(self).defaultUnobscuredSize
+    }
+
+    @cxx
+    @implementation
+    func alwaysBounceVertical() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceVertical
+    }
+
+    @cxx
+    @implementation
+    func alwaysBounceHorizontal() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).alwaysBounceHorizontal
+    }
+
+    @cxx
+    @implementation
+    func backgroundExtendsBeyondPage() -> Bool {
+        m_backgroundExtendsBeyondPage
+    }
+
+    #if ENABLE_DRAG_SUPPORT
+    @cxx
+    @implementation
+    func currentDragCaretRect() -> WebCore.IntRect {
+        WebKit.WebPageProxy.Internals.fromPage(self).currentDragCaretRect
+    }
+
+    @cxx
+    @implementation
+    func currentDragCaretEditableElementRect() -> WebCore.IntRect {
+        WebKit.WebPageProxy.Internals.fromPage(self).currentDragCaretEditableElementRect
+    }
+    #endif
+
+    @cxx
+    @implementation
     // A download is attributed to the page whose frame started its navigation, when that page shares this page's
     // browsing context group.
     func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {

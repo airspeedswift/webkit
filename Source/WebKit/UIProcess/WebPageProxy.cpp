@@ -4531,16 +4531,6 @@ DragHandlingMethod WebPageProxy::currentDragHandlingMethod() const
     return internals().currentDragHandlingMethod;
 }
 
-IntRect WebPageProxy::currentDragCaretRect() const
-{
-    return internals().currentDragCaretRect;
-}
-
-IntRect WebPageProxy::currentDragCaretEditableElementRect() const
-{
-    return internals().currentDragCaretEditableElementRect;
-}
-
 void WebPageProxy::dragEntered(DragData& dragData, const String& dragStorageName)
 {
 #if PLATFORM(COCOA)
@@ -5217,11 +5207,6 @@ void WebPageProxy::doAfterProcessingAllPendingMouseEvents(CompletionHandler<void
     internals().callbackHandlersAfterProcessingPendingMouseEvents.append(WTF::move(action));
 }
 
-void WebPageProxy::didFinishProcessingAllPendingMouseEvents()
-{
-    flushPendingMouseEventCallbacks();
-}
-
 void WebPageProxy::flushPendingMouseEventCallbacks()
 {
     for (auto&& callback : std::exchange(internals().callbackHandlersAfterProcessingPendingMouseEvents, { }))
@@ -5236,11 +5221,6 @@ void WebPageProxy::doAfterProcessingAllPendingKeyEvents(CompletionHandler<void()
     }
 
     internals().callbackHandlersAfterProcessingPendingKeyEvents.append(WTF::move(action));
-}
-
-void WebPageProxy::didFinishProcessingAllPendingKeyEvents()
-{
-    flushPendingKeyEventCallbacks();
 }
 
 void WebPageProxy::flushPendingKeyEventCallbacks()
@@ -7973,11 +7953,6 @@ void WebPageProxy::setFixedLayoutSize(IntSize size)
     send(Messages::WebPage::SetFixedLayoutSize(size));
 }
 
-FloatSize WebPageProxy::defaultUnobscuredSize() const
-{
-    return internals().defaultUnobscuredSize;
-}
-
 void WebPageProxy::setDefaultUnobscuredSize(FloatSize size)
 {
     if (size == internals().defaultUnobscuredSize)
@@ -8113,19 +8088,9 @@ void WebPageProxy::setRubberBandableEdges(RectEdges<bool> edges)
     internals().rubberBandableEdges = edges;
 }
 
-bool WebPageProxy::alwaysBounceVertical() const
-{
-    return internals().alwaysBounceVertical;
-}
-
 void WebPageProxy::setAlwaysBounceVertical(bool value)
 {
     internals().alwaysBounceVertical = value;
-}
-
-bool WebPageProxy::alwaysBounceHorizontal() const
-{
-    return internals().alwaysBounceHorizontal;
 }
 
 void WebPageProxy::setAlwaysBounceHorizontal(bool value)
@@ -8207,11 +8172,6 @@ void WebPageProxy::setBackgroundExtendsBeyondPage(bool backgroundExtendsBeyondPa
     forEachWebContentProcess([&](auto& process, auto pageID) {
         process.send(Messages::WebPage::SetBackgroundExtendsBeyondPage(backgroundExtendsBeyondPage), pageID);
     });
-}
-
-bool WebPageProxy::backgroundExtendsBeyondPage() const
-{
-    return m_backgroundExtendsBeyondPage;
 }
 
 void WebPageProxy::didSetPageScaleFactor(IPC::Connection& connection, double scaleFactor)
