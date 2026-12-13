@@ -37,21 +37,14 @@ import os, re
 # The opcode handlers go in their own section, one contiguous range the sampling profiler takes as interpreter code,
 # as it takes the asm LLInt's (LLInt::isSwiftLLIntPC): in it x29 is the CallFrame and x0 the bytecode offset
 # throughout, which scripts/check-handler-section.py checks on every build. The handlers of these opcodes set up a
-# native frame (they call C or Swift helpers directly) or reuse x0, so they stay in __text.
-OUTSIDE_HANDLER_SECTION = {'async_iterator_open', 'call_direct_eval', 'catch', 'create_async_generator',
-    'create_cloned_arguments', 'create_direct_arguments', 'create_generator', 'create_lexical_environment',
-    'create_promise', 'create_rest', 'create_scoped_arguments', 'create_this', 'define_accessor_property',
-    'define_data_property', 'del_by_id', 'del_by_val', 'enumerator_next', 'enumerator_put_by_val',
-    'get_by_id_with_this', 'get_by_val_with_this', 'has_private_brand', 'has_private_name', 'in_by_id', 'in_by_val',
-    'instanceof', 'is_callable', 'is_constructor', 'iterator_open', 'new_array', 'new_array_buffer',
-    'new_array_with_size', 'new_array_with_species', 'new_array_with_spread', 'new_async_func', 'new_async_func_exp',
-    'new_async_function_generator', 'new_async_generator_func', 'new_async_generator_func_exp', 'new_func',
-    'new_func_exp', 'new_generator', 'new_generator_func', 'new_generator_func_exp', 'new_object', 'new_promise',
-    'new_reg_exp', 'push_with_scope', 'put_by_id_with_this', 'put_by_val_with_this', 'put_getter_by_id',
-    'put_getter_by_val', 'put_getter_setter_by_id', 'put_setter_by_id', 'put_setter_by_val',
-    'resolve_scope_for_hoisting_func_decl_in_eval', 'restore_generator_locals', 'save_generator_locals',
-    'set_function_name', 'spread', 'strcat', 'switch_string', 'tail_call', 'throw', 'throw_static_error', 'typeof',
-    'typeof_is_object', 'unreachable'}
+# native frame (they call C or Swift helpers directly) or reuse x0, so they stay in __text. A slow-call handler
+# (body7 'slowcall7', the cores' 'direct') of an opcode not listed here calls its C slow path from a cold tail
+# instead (slow_tail), entered with become, so the handler itself is frameless.
+OUTSIDE_HANDLER_SECTION = {'async_iterator_open', 'call_direct_eval', 'catch', 'create_cloned_arguments',
+    'create_direct_arguments', 'create_this', 'create_lexical_environment', 'create_rest', 'enumerator_next',
+    'enumerator_put_by_val', 'in_by_val', 'instanceof', 'is_callable', 'iterator_open', 'new_array',
+    'new_array_buffer', 'new_array_with_size', 'new_func', 'new_func_exp', 'new_object', 'new_reg_exp', 'strcat',
+    'switch_string', 'tail_call', 'typeof', 'typeof_is_object'}
 HANDLER_SECTION = '@section("__TEXT,__swift_llint,regular,pure_instructions")'
 
 
@@ -221,9 +214,32 @@ TAIL_BECOME = ('  if _slowPath(t.copy) {\n'
                '  become llintTailCallTail(pb, t.callee, t.linked, t.x2, t.destination, cfr, t.callerFrame, t.sp, t.returnPC)\n')
 
 
+# The cold tails of the slow-call handlers in the handler section (body7), emitted after everything else.
+SLOW_TAILS = []
+
+
+def slow_tail(op, w, W, f, n):
+    """The C slow path f of op (n operands) called directly, then the dispatch from the pc it returns: the frame
+    the call needs is this function's, not the handler's."""
+    return ('@_silgen_name("swift_llint_slow_direct_%s%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
+            '@inline(never)\nfunc llintSlowDirect_%s(%s) {\n'
+            '  guard let p = callSlowPath(%s, pc, cfr, pb) else { become llintThrow(%s) }\n'
+            '  let next = p &+ %s.length(%d)\n%s\n}\n' % (op, sfx(w), tail_name(op, w), ARGS9, f, PASS, W, n, DISPATCH_RELOAD))
+
+
 def body7(op, kind, w, W):
     p7 = ('  switch %%s {\n  case .done: break\n  case .slow: become %s(%s)\n  case .asm: become %s(%s)\n  }\n'
           '  let next = pc &+ %s.length(%%d)\n%s\n') % (slow(w), PASS, asm(w), PASS, W, DISPATCH)
+    if kind == 'slowcall7' and op not in OUTSIDE_HANDLER_SECTION:
+        # The C call in a cold tail of its own (slow_tail), so the handler has no frame and sits in the handler section.
+        f, n = SLOWFN7[op]
+        SLOW_TAILS.append(slow_tail(op, w, W, f, n))
+        fast = ''
+        if op in FAST7:  # an inline fast path first; false falls through to the tail
+            fast = ('  if %s {\n    let next = pc &+ %s.length(%d)\n  %s\n  }\n') % (FAST7[op] % W, W, n, DISPATCH)
+        else:
+            fast = '  let _ = bounds\n'
+        return '%s  canaryTrap()\n  become llintSlowDirect_%s(%s)\n' % (fast, tail_name(op, w), PASS)
     if kind == 'slowcall7':  # the C call made directly (reload bounds after C call instead of spilling x0..x2)
         f, n = SLOWFN7[op]
         fast = ''
@@ -700,6 +716,7 @@ for w, W in ALLW:
 # Last, so nothing that existed before moves.
 for w, W in ALLW:
     out += extra12(w, W)
+out += SLOW_TAILS
 open(os.path.join(GEN, 'HandlerWideEntries.swift'), 'w').write(in_handler_section('\n'.join(out)))
 inc = ['// GENERATED by scripts/generate-entries.py: the entry shims of the wide handlers (SwiftLLIntShims.s includes this).']
 for w, _ in WIDTHS:
@@ -834,6 +851,7 @@ def p13_entries(op, kind, core, n, slowf, barrier, rare, w, W):
     d = dict(W=W)
     slowT, barT, rareT = 'llintSlow13_' + t, 'llintBarrier13_' + t, 'llintRare13_' + t
     dead = 'swift_llint_not_supported()'
+    direct_tail = None
     def tail_or_dead(present, name):
         return 'become %s(%s)' % (name, PASS) if present else dead
     if kind == 'value':
@@ -843,6 +861,9 @@ def p13_entries(op, kind, core, n, slowf, barrier, rare, w, W):
         body = with_views(check_stmt + p13_dispatch_after(n, W))
     elif kind == 'jump':
         body = with_views('  guard let next = %s else { become llintJumpOutOfLine(%s) }\n%s\n' % (core % d, PASS, DISPATCH))
+    elif kind == 'direct' and op not in OUTSIDE_HANDLER_SECTION:  # the C call in a cold tail (slow_tail)
+        body = '  let _ = bounds\n  become llintSlowDirect_%s(%s)\n' % (t, PASS)
+        direct_tail = slow_tail(op, w, W, slowf % d, n)
     elif kind == 'direct':
         body = ('  guard let p = callSlowPath(%s, pc, cfr, pb) else { become llintThrow(%s) }\n' % (slowf % d, PASS)
                 + p13_dispatch_after(n, W, 'p', reload_b=True))
@@ -853,6 +874,8 @@ def p13_entries(op, kind, core, n, slowf, barrier, rare, w, W):
     else:
         raise Exception(kind)
     out.append(p13_fn('swift_llint_op_%s%s' % (op, sfx(w)), 'op%s%s' % (camel(op), camel(w)), body, inline_never=(kind == 'trap')))
+    if direct_tail:
+        out.append(direct_tail)
     if kind == 'value' and slowf:
         out.append(p13_fn('swift_llint_slow13_%s%s' % (op, sfx(w)), slowT,
                           with_views('  guard let p = callSlowPath(%s, pc, cfr, pb) else { become llintThrow(%s) }\n' % (slowf % d, PASS), reload_bounds=True)
