@@ -61,6 +61,10 @@ JSONParseState<CharType, sinkMode>::JSONParseState(JSGlobalObject* globalObject,
     : globalObject(globalObject)
     , vm(globalObject->vm())
     , jsonCache(vm.jsonCache())
+    , m_emptyObjectStructure(globalObject->objectStructureForObjectConstructor())
+    , m_emptyObjectStructureID(globalObject->objectStructureIDForObjectConstructor())
+    , m_emptyObjectNameIndex(static_cast<uint8_t>(JSONCache::nameIndex(m_emptyObjectStructureID)))
+    , m_emptyArrayStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithUndecided))
     , nullOrCodeBlock(nullOrCodeBlock)
     , parserMode(mode)
     , isIterative(iterative)
@@ -68,6 +72,7 @@ JSONParseState<CharType, sinkMode>::JSONParseState(JSGlobalObject* globalObject,
     , sourceRanges(ranges)
     , jsonpResults(jsonpResults)
 {
+    ASSERT(m_emptyObjectStructure->id() == m_emptyObjectStructureID);
     // Source ranges are recorded only by the iterative parse, which keeps every frame in frames.
     RELEASE_ASSERT(!ranges || iterative);
     RELEASE_ASSERT(sinkMode == JSONParseSinkMode::Any || (!iterative && mode == this->mode()));
@@ -76,11 +81,9 @@ JSONParseState<CharType, sinkMode>::JSONParseState(JSGlobalObject* globalObject,
 template<typename CharType, JSONParseSinkMode sinkMode>
 JSONParseState<CharType, sinkMode>::~JSONParseState()
 {
-    // A moved-from frame owns nothing: only propertyName has a destructor, and moving it leaves it null. A copy or
-    // move of the state would destroy the saved frames twice.
-    static_assert(std::is_nothrow_move_constructible_v<Frame> && !std::is_copy_constructible_v<JSONParseState> && !std::is_move_constructible_v<JSONParseState>);
-    for (auto& saved : std::span { savedFrames }.first(savedFrameCount))
-        std::destroy_at(&saved.frame);
+    static_assert(sizeof(Frame) == 32 && sizeof(SavedFrame) == 32);
+    static_assert(std::is_trivially_copyable_v<Frame> && std::is_trivially_destructible_v<Frame> && std::is_trivially_destructible_v<SavedFrame>);
+    static_assert(!std::is_copy_constructible_v<JSONParseState> && !std::is_move_constructible_v<JSONParseState>);
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
@@ -92,19 +95,30 @@ NEVER_INLINE COLD bool JSONParseState<CharType, sinkMode>::throwOutOfMemory()
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
+NEVER_INLINE COLD JSArray* JSONParseState<CharType, sinkMode>::createEmptyArraySlow()
+{
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    throwOutOfMemoryError(globalObject, scope);
+    return nullptr;
+}
+
+template<typename CharType, JSONParseSinkMode sinkMode>
 NEVER_INLINE void JSONParseState<CharType, sinkMode>::recordValueRange(JSValue value)
 {
     lastValueRange = { ranges()->record(value), valueRange, { } };
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
-NEVER_INLINE void JSONParseState<CharType, sinkMode>::growOutOfLineStorage(JSObject* object, Structure* originalStructure, Structure* newStructure)
+NEVER_INLINE void JSONParseState<CharType, sinkMode>::growOutOfLineStorage(JSObject* object, StructureID originalStructureID, StructureID newStructureID)
 {
+    Structure* originalStructure = originalStructureID.decode();
+    Structure* newStructure = newStructureID.decode();
     if (originalStructure->outOfLineCapacity() == newStructure->outOfLineCapacity())
         return;
     ASSERT(newStructure != originalStructure);
+    EnsureStillAliveScope keepAlive(newStructure);
     Butterfly* newButterfly = object->allocateMoreOutOfLineStorage(vm, originalStructure->outOfLineCapacity(), newStructure->outOfLineCapacity());
-    object->nukeStructureAndSetButterfly(vm, originalStructure->id(), newButterfly);
+    object->nukeStructureAndSetButterfly(vm, originalStructureID, newButterfly);
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
@@ -124,8 +138,8 @@ NEVER_INLINE bool JSONParseState<CharType, sinkMode>::beginContainerSlow(Frame&&
             rangesStack.append({ ranges()->record(frame.container), range, JSONRanges::Object { } });
     }
     frameCells.append(top.container ? JSValue(top.container) : jsNull());
-    frameCells.append(top.originalStructure ? JSValue(top.originalStructure) : jsNull());
-    frameCells.append(top.propertyStructure ? JSValue(top.propertyStructure) : jsNull());
+    frameCells.append(top.structureID ? JSValue(top.structureID.decode()) : jsNull());
+    frameCells.append(top.propertyStructureID ? JSValue(top.propertyStructureID.decode()) : jsNull());
     if (frameCells.hasOverflowed()) [[unlikely]]
         return throwOutOfMemory();
     frames.append(std::exchange(top, WTF::move(frame)));
@@ -166,6 +180,7 @@ NEVER_INLINE bool JSONParseState<CharType, sinkMode>::deliver(JSValue value)
         return true;
     }
     case JSONParseFrameKind::Object:
+    case JSONParseFrameKind::ObjectWithName:
         return storeProperty(top, value);
     }
     RELEASE_ASSERT_NOT_REACHED();
@@ -175,20 +190,22 @@ template<typename CharType, JSONParseSinkMode sinkMode>
 NEVER_INLINE bool JSONParseState<CharType, sinkMode>::storeProperty(Frame& frame, JSValue value)
 {
     JSObject* object = frame.container;
+    Identifier ident;
 
-    // After a nested value, user code may have run (e.g. due to a __proto__ setter in a nested object), which may
-    // have changed the structure of the object. This invalidates any cached transition, so reset it to Identifier
-    // to take the slow path. StrictJSON runs no user code.
-    if (mode() != StrictJSON && frame.propertyStructure && object->structure() != frame.originalStructure) [[unlikely]] {
-        frame.propertyName = Identifier::fromUid(vm, frame.propertyStructure->transitionPropertyName());
-        frame.propertyStructure = nullptr;
-    }
-
-    if (frame.propertyStructure)
+    if (frame.kind == JSONParseFrameKind::ObjectWithName) {
+        RELEASE_ASSERT(!pendingPropertyNames.isEmpty());
+        ident = pendingPropertyNames.takeLast();
+        frame.kind = JSONParseFrameKind::Object;
+    } else if (mode() != StrictJSON && frame.propertyStructureID && object->structureID() != frame.structureID) [[unlikely]] {
+        // After a nested value, user code may have run (e.g. due to a __proto__ setter in a nested object), which may
+        // have changed the structure of the object. This invalidates any cached transition, so reset it to Identifier
+        // to take the slow path. StrictJSON runs no user code.
+        ident = Identifier::fromUid(vm, frame.propertyStructureID.decode()->transitionPropertyName());
+        frame.propertyStructureID = { };
+    } else if (frame.propertyStructureID)
         return storeTransition(frame, value);
 
     auto scope = DECLARE_THROW_SCOPE(vm);
-    Identifier ident = std::exchange(frame.propertyName, Identifier { });
     RELEASE_ASSERT(!ident.isNull());
     if (mode() != StrictJSON && ident == vm.propertyNames->underscoreProto) [[unlikely]] {
         if (!visitedUnderscoreProto.add(object).isNewEntry) [[unlikely]] {
@@ -198,6 +215,7 @@ NEVER_INLINE bool JSONParseState<CharType, sinkMode>::storeProperty(Frame& frame
         PutPropertySlot slot(object, nullOrCodeBlock && nullOrCodeBlock->ownerExecutable()->isInStrictContext());
         JSValue(object).put(globalObject, ident, value, slot);
         RETURN_IF_EXCEPTION(scope, false);
+        m_emptyArrayStructure = globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithUndecided);
     } else {
         if (std::optional<uint32_t> index = parseIndex(ident)) {
             object->putDirectIndex(globalObject, index.value(), value);
@@ -208,9 +226,9 @@ NEVER_INLINE bool JSONParseState<CharType, sinkMode>::storeProperty(Frame& frame
             std::get<JSONRanges::Object>(rangesStack.last().properties).set(ident.impl(), WTF::move(lastValueRange));
     }
     if (!ranges()) {
-        frame.structure = object->structure();
+        frame.structureID = object->structureID();
         if (mode() == StrictJSON)
-            frame.structureNameIndex = static_cast<uint8_t>(JSONCache::nameIndex(StructureID::encode(frame.structure)));
+            frame.structureNameIndex = static_cast<uint8_t>(JSONCache::nameIndex(frame.structureID));
     }
     return true;
 }
@@ -220,12 +238,17 @@ NEVER_INLINE void JSONParseState<CharType, sinkMode>::resolveKeySlow(std::span<c
 {
     Frame& frame = top;
     RELEASE_ASSERT(frame.kind == JSONParseFrameKind::Object);
-    Structure* originalStructure = frame.structure;
     auto existingProperty = [&](Structure* structure, PropertyOffset offset) ALWAYS_INLINE_LAMBDA {
+        StructureID structureID = StructureID::encode(structure);
         if (mode() == StrictJSON)
-            frame.structureNameIndex = static_cast<uint8_t>(JSONCache::nameIndex(StructureID::encode(structure)));
-        frame.propertyStructure = structure;
+            frame.structureNameIndex = static_cast<uint8_t>(JSONCache::nameIndex(structureID));
+        frame.propertyStructureID = structureID;
         frame.propertyOffset = offset;
+    };
+    auto uncachedProperty = [&](Identifier&& ident) ALWAYS_INLINE_LAMBDA {
+        frame.propertyStructureID = { };
+        pendingPropertyNames.append(WTF::move(ident));
+        frame.kind = JSONParseFrameKind::ObjectWithName;
     };
 
     // LiteralParser.cpp's iterative parse() makes an Identifier for every key and caches no transitions, so the
@@ -233,21 +256,22 @@ NEVER_INLINE void JSONParseState<CharType, sinkMode>::resolveKeySlow(std::span<c
     // directly.
     if (iterative()) {
         Ref<AtomStringImpl> ident = jsonCache.makeIdentifier(vm, key);
-        if (!ranges() && !originalStructure->isDictionary()) {
-            ASSERT(frame.container->structure() == originalStructure);
-            frame.originalStructure = originalStructure;
-            PropertyOffset offset = 0;
-            if (Structure* newStructure = Structure::addPropertyTransitionToExistingStructure(originalStructure, ident.ptr(), 0, offset)) {
-                if (mode() == StrictJSON || (newStructure->transitionPropertyName() != vm.propertyNames->underscoreProto && visitedUnderscoreProto.isEmpty()))
-                    return existingProperty(newStructure, offset);
+        if (!ranges()) {
+            Structure* originalStructure = frame.container->structure();
+            ASSERT(originalStructure->id() == frame.structureID);
+            if (!originalStructure->isDictionary()) {
+                PropertyOffset offset = 0;
+                if (Structure* newStructure = Structure::addPropertyTransitionToExistingStructure(originalStructure, ident.ptr(), 0, offset)) {
+                    if (mode() == StrictJSON || (newStructure->transitionPropertyName() != vm.propertyNames->underscoreProto && visitedUnderscoreProto.isEmpty()))
+                        return existingProperty(newStructure, offset);
+                }
             }
         }
-        frame.propertyName = Identifier::fromString(vm, WTF::move(ident));
-        return;
+        return uncachedProperty(Identifier::fromString(vm, WTF::move(ident)));
     }
 
-    ASSERT(frame.container->structure() == originalStructure);
-    frame.originalStructure = originalStructure;
+    Structure* originalStructure = frame.container->structure();
+    ASSERT(originalStructure->id() == frame.structureID);
 
     if (Structure* transition = originalStructure->trySingleTransition()) {
         // This check avoids hash lookup and refcount churn in the common case of a matching single transition.
@@ -293,11 +317,10 @@ NEVER_INLINE void JSONParseState<CharType, sinkMode>::resolveKeySlow(std::span<c
                 if (newStructure->transitionPropertyName() != vm.propertyNames->underscoreProto && visitedUnderscoreProto.isEmpty())
                     return existingProperty(newStructure, offset);
             }
-            frame.propertyName = Identifier::fromString(vm, ident);
-            return;
+            return uncachedProperty(Identifier::fromString(vm, ident));
         }
     }
-    frame.propertyName = Identifier::fromString(vm, jsonCache.makeIdentifier(vm, key));
+    uncachedProperty(Identifier::fromString(vm, jsonCache.makeIdentifier(vm, key)));
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
@@ -454,7 +477,7 @@ NEVER_INLINE static JSValue parseWithSink(JSGlobalObject* globalObject, CodeBloc
     clearParserStack<1024>();
     if (succeeded) {
         RELEASE_ASSERT(!scope.exception());
-        RELEASE_ASSERT(state.top.kind == JSONParseFrameKind::None && !state.savedFrameCount && state.frames.isEmpty() && state.rangesStack.isEmpty() && state.elementStack.isEmpty());
+        RELEASE_ASSERT(state.top.kind == JSONParseFrameKind::None && !state.savedFrameCount && state.frames.isEmpty() && state.pendingPropertyNames.isEmpty() && state.rangesStack.isEmpty() && state.elementStack.isEmpty());
         RELEASE_ASSERT(state.result);
         RELEASE_ASSERT(entry != JSONParseEntry::PrimitiveValue || state.result.isPrimitive());
         RELEASE_ASSERT(entry != JSONParseEntry::Program || !jsonpResults->isEmpty());

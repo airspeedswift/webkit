@@ -152,8 +152,10 @@ private protocol JSONSink: ~Copyable {
     static var fixedMode: JSONMode? { get }
     mutating func beginArray(_ start: Int) -> Bool
     mutating func endArray(_ end: Int) -> Bool
+    mutating func emptyArray(_ start: Int, _ end: Int) -> Bool
     mutating func beginObject(_ start: Int) -> Bool
     mutating func endObject(_ end: Int) -> Bool
+    mutating func emptyObject(_ start: Int, _ end: Int) -> Bool
     mutating func beginCacheScope()
     mutating func key(_ characters: Span<CodeUnit>, _ charactersToEnd: Int)
     mutating func decodedKey(_ characters8: Span<UInt8>, _ characters16: Span<UInt16>)
@@ -1746,7 +1748,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                 case .leftBracket:
                     let start = tokenStart
                     if consumeEmptyContainerEnd(input, closer: 0x5D) {
-                        guard sink.beginArray(start) && sink.endArray(tokenEnd) else {
+                        guard sink.emptyArray(start, tokenEnd) else {
                             return stop()
                         }
                         _ = nextAfterValue(input, &sink)
@@ -1761,7 +1763,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                 case .leftBrace:
                     let start = tokenStart
                     if consumeEmptyContainerEnd(input, closer: 0x7D) {
-                        guard sink.beginObject(start) && sink.endObject(tokenEnd) else {
+                        guard sink.emptyObject(start, tokenEnd) else {
                             return stop()
                         }
                         _ = nextAfterValue(input, &sink)
@@ -1789,14 +1791,8 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                     if consumed || isPropertyKey {
                         containers.push(isObject: true, &spilledContainers)
                         step = .key(consumed: consumed, sliced: sliced)
-                    } else if token != .rightBrace {
-                        return fail(.expectedRightBrace)
                     } else {
-                        guard sink.endObject(tokenEnd) else {
-                            return stop()
-                        }
-                        _ = nextAfterValue(input, &sink)
-                        step = .afterValue
+                        return fail(.expectedRightBrace)
                     }
                 default:
                     if recordsRanges {
