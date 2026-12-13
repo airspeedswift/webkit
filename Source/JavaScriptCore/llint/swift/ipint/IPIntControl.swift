@@ -120,13 +120,14 @@ func ipintLoop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UI
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
 
-// end (table-only): the function's last end returns (the asm slot's _ipint_end_ret); any other end just continues.
+// end (table-only): the function's last end returns (swift_ipint_end_ret, IPIntReturn.swift); any other end just
+// continues.
 @_silgen_name("swift_ipint_end")
 @convention(preserve: "x19")
 func ipintEnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
               _ d: UInt, _ e: UInt) {
   if _slowPath(pc.address == IPIntFrame.calleeBytecodeEnd()) {
-    become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
+    become ipintEndRet(a, b, mb, bc, c, mc, pc, d, e)
   }
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)

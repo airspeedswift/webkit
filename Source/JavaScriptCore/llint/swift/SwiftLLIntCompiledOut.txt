@@ -1,4 +1,4 @@
-# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,313 offlineasm handler and glue labels and 115 out-of-line blocks (=region) compiled out by
+# WK_SWIFT_LLINT_COMPILE_OUT=YES: the 1,365 offlineasm handler and glue labels and 121 out-of-line blocks (=region) compiled out by
 # offlineasm/swift_llint.rb,
 # one label per line. Every label has a Swift replacement in Source/JavaScriptCore/llint/swift/.
 llint_op_mov
@@ -899,9 +899,8 @@ ipint_return_call
 ipint_return_call_indirect
 ipint_call_ref
 ipint_return_call_ref
-ipint_end_ret =export
+ipint_end_ret
 ipint_call_common =export
-ipint_tail_call_common =export
 ipint_gc_prefix
 ipint_struct_new
 ipint_struct_new_default
@@ -1227,6 +1226,72 @@ wasm_to_js_wrapper_entry
 # JSPI's suspending entry (ipint/IPIntJSPI.swift), the host function of WebAssembly.Suspending: a global C symbol
 # Swift now defines under the same name (as vmEntry's).
 enterWebAssemblySuspendingFunction =drop
+# The IPInt's returns (ipint/IPIntReturn.swift). The call return location: the label right after mINT's `call ws0`
+# (which stays asm) is a branch to swift_ipint_call_return_location (=resume: the call falls through into it), its
+# wide aliases are traps (nothing reaches them), and LLIntData.cpp installs the Swift function as their opcode map
+# entries; the mINT result handlers it dispatched to are traps in their slots (InPlaceInterpreter.cpp checks their
+# spacing). The function return: _ipint_end_ret (the asm end slot still jumps to it) branches to swift_ipint_end_ret;
+# the uINT result handlers are traps in their slots, and .ipint_exit, which only uINT's _ret jumped to, goes.
+wasm_ipint_call_return_location =resume swift_ipint_call_return_location
+wasm_ipint_call_return_location_wide16
+wasm_ipint_call_return_location_wide32
+mint_begin_return
+mint_r0
+mint_r1
+mint_r2
+mint_r3
+mint_r4
+mint_r5
+mint_r6
+mint_r7
+mint_fr0
+mint_fr1
+mint_fr2
+mint_fr3
+mint_fr4
+mint_fr5
+mint_fr6
+mint_fr7
+mint_result_stack
+mint_result_stack_vector
+mint_end
+uint_begin
+uint_r0
+uint_r1
+uint_r2
+uint_r3
+uint_r4
+uint_r5
+uint_r6
+uint_r7
+uint_fr0
+uint_fr1
+uint_fr2
+uint_fr3
+uint_fr4
+uint_fr5
+uint_fr6
+uint_fr7
+uint_stack
+uint_stack_vector
+uint_ret
+ipint_exit =region
+# The tail calls (IPIntReturn.swift swift_ipint_tail_call_common; the return_call* handlers enter it directly):
+# .ipint_tail_call_common's blocks up to mINT's argument dispatch (which the calls still use), the mINT tail-call
+# argument handlers (traps in their slots) and, with them, .ipint_perform_tail_call; and the restore frame's return
+# point, a global C symbol Swift now defines under the same name.
+ipint_tail_call_common =region
+ipint_tail_call_check_existing_frame =region
+ipint_restore_frame_copy_loop =region
+ipint_restore_frame_copy_loop_done =region
+ipint_tail_call_no_restore_frame =region
+mint_tail_call_argument_dec_sp
+mint_tail_call_argument_store_0
+mint_tail_call_argument_dec_sp_store_8
+mint_tail_call_argument_dec_sp_store_vector_0
+mint_tail_call_argument_dec_sp_store_vector_8
+mint_tail_call
+wasm_restore_frame_return =drop
 llint_op_save_generator_locals
 llint_op_save_generator_locals_wide16
 llint_op_save_generator_locals_wide32

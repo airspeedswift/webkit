@@ -41,7 +41,7 @@ SWIFTC_FLAGS=(-target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature
   -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 ${VSF:+-Xllvm -aarch64-enable-value-stack-copy-fold}
   -import-objc-header $S/SwiftLLIntBridge.h "$@")
 FILES=($S/ipint/IPInt.swift)
-for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS JSPI; do
+for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS JSPI Return; do
   [ -f $S/ipint/IPInt$f.swift ] && FILES+=($S/ipint/IPInt$f.swift)
 done
 $N/bin/swiftc "${SWIFTC_FLAGS[@]}" -c "${FILES[@]}" -o $OUT
@@ -49,7 +49,7 @@ $N/bin/swiftc "${SWIFTC_FLAGS[@]}" -c "${FILES[@]}" -o $OUT
 # local.get's windowed LEB used x19 and clobbered the instance). Both code sections: __text and __swift_ipint (the
 # handlers the Wasm fault handler takes as IPInt code; a plain nm types those `S`, not `T`, so select by section).
 NM=/Applications/XcodeMeadowE.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/nm
-SYMS=$($NM -m --defined-only $OUT | awk '$2=="(__TEXT,__text)"||$2=="(__TEXT,__swift_ipint)"{print $NF}' | grep -E '^_(swift_ipint_|enterWebAssemblySuspendingFunction$)' | tr '\n' ',' | sed 's/,$//')
+SYMS=$($NM -m --defined-only $OUT | awk '$2=="(__TEXT,__text)"||$2=="(__TEXT,__swift_ipint)"{print $NF}' | grep -E '^_(swift_ipint_|enterWebAssemblySuspendingFunction$|wasm_restore_frame_return$)' | tr '\n' ',' | sed 's/,$//')
 [ -n "$SYMS" ] || { echo "refusing: no _swift_ipint_ symbols"; exit 3; }
 INSECT=$($NM -m --defined-only $OUT | awk '$2=="(__TEXT,__swift_ipint)"{print $NF}' | grep -c '^_swift_ipint_' || true)
 # A read of the instance (Builtin.readX19, the memory class) is allowed: `mov xN, x19`. Anything else naming x19 is not.
@@ -75,7 +75,14 @@ W2JEXIT='^_swift_ipint_wasm_to_js_exit$'
 # R4f: JSPI's teleport (IPIntJSPI.swift) restores x19 from the VM entry frame's callee-save buffer (an `ldr x19` or
 # `ldp` naming x19, from a GPR-addressed buffer); its entry only reads x19 (`mov xN, x19`, allowed everywhere).
 JSPITELEPORT='^_swift_ipint_jspi_teleport$'
-bad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v savers="$X9_SAVERS" -v catch="$CATCH" -v entry="$ENTRY" -v w2jexit="$W2JEXIT" -v jspitp="$JSPITELEPORT" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} {sv = (f ~ savers); if ($0 ~ /mov[[:space:]]+x[0-9]+, x19$/) next; if (f ~ w2jexit && $0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]!?$/) next; if (f ~ jspitp && $0 ~ /(ldr[[:space:]]+x19|ldp[[:space:]]+x19, x[0-9]+|ldp[[:space:]]+x[0-9]+, x19), \[x([0-9]|1[3-8])(, #-?0x[0-9a-f]+)?\]$/) next; if (f ~ catch && ($0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]$/ || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f ~ entry && ((f == "_swift_ipint_entry_call" && $0 ~ /mov[[:space:]]+x9, x[0-9]+$/) || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f == "_swift_ipint_call_throw_reloading_callee" && $0 ~ /ldur[[:space:]]+x9, \[x[0-9]+, #-0x18\]$/) next; if (f ~ /^_swift_ipint_(tail_)?call_finish$/ && ($0 ~ /mov[[:space:]]+x10, x[0-9]+$/ || $0 ~ /ldp[[:space:]]+x10, x9, \[sp\]/)) next; if (sv && ($0 ~ /mov[[:space:]]+x[0-9]+, x9$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/ || $0 ~ /ldr[[:space:]]+x[0-9]+, \[x9, #0x38\]$/)) next; print}' | grep -cE '[[:space:],\[](x9|w9|x1[0-2]|w1[0-2]|x19|w19)\b' || true)
+# R4e (IPIntReturn.swift): the call return location restores the caller's MC and instance from the group the call
+# pushed (`ldp x25, x19, [xN]`) and sets x9 = the IPIntCallee (`mov x9, xN`); the tail call sets x19 = the target's
+# instance from its pushed group (`ldp xN, x19, [xM, #imm]`) and x9 = the entry point (`mov x9, xN`);
+# wasm_restore_frame_return sets x19 = the instance the restore frame saved (`ldr x19, [xN, #0x10]`, or paired with the
+# return PC below it, `ldp x30, x19, [xN, #0x8]`). Each then
+# reloads the memory registers from that instance (`ldr xN, [x19, #imm]`).
+RESUME='^_(swift_ipint_call_return_location|swift_ipint_tail_call_common|wasm_restore_frame_return)$'
+bad=$($OD -d --no-show-raw-insn --disassemble-symbols=$SYMS $OUT | awk -v savers="$X9_SAVERS" -v catch="$CATCH" -v entry="$ENTRY" -v w2jexit="$W2JEXIT" -v jspitp="$JSPITELEPORT" -v resume="$RESUME" '/^[0-9a-f]+ <.*>:$/{f=$2; gsub(/[<>:]/,"",f); next} {sv = (f ~ savers); if ($0 ~ /mov[[:space:]]+x[0-9]+, x19$/) next; if (f ~ w2jexit && $0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]!?$/) next; if (f ~ resume && ($0 ~ /ldr[[:space:]]+x[0-9]+, \[x19, #0x[0-9a-f]+\]$/ || (f == "_swift_ipint_call_return_location" && ($0 ~ /ldp[[:space:]]+x25, x19, \[x[0-9]+\]$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/)) || (f == "_swift_ipint_tail_call_common" && ($0 ~ /ldp[[:space:]]+x[0-9]+, x19, \[x[0-9]+, #0x[0-9a-f]+\]$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/)) || (f == "_wasm_restore_frame_return" && ($0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]$/ || $0 ~ /ldp[[:space:]]+x30, x19, \[x[0-9]+, #0x8\]$/)))) next; if (f ~ jspitp && $0 ~ /(ldr[[:space:]]+x19|ldp[[:space:]]+x19, x[0-9]+|ldp[[:space:]]+x[0-9]+, x19), \[x([0-9]|1[3-8])(, #-?0x[0-9a-f]+)?\]$/) next; if (f ~ catch && ($0 ~ /ldr[[:space:]]+x19, \[x[0-9]+, #0x10\]$/ || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f ~ entry && ((f == "_swift_ipint_entry_call" && $0 ~ /mov[[:space:]]+x9, x[0-9]+$/) || $0 ~ /mov[[:space:]]+x19, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/)) next; if (f == "_swift_ipint_call_throw_reloading_callee" && $0 ~ /ldur[[:space:]]+x9, \[x[0-9]+, #-0x18\]$/) next; if (f ~ /^_swift_ipint_(tail_)?call_finish$/ && ($0 ~ /mov[[:space:]]+x10, x[0-9]+$/ || $0 ~ /ldp[[:space:]]+x10, x9, \[sp\]/)) next; if (sv && ($0 ~ /mov[[:space:]]+x[0-9]+, x9$/ || $0 ~ /mov[[:space:]]+x9, x[0-9]+$/ || $0 ~ /(str|ldr|stp|ldp)[[:space:]]+x19, .*\[sp/ || $0 ~ /ldr[[:space:]]+x[0-9]+, \[x9, #0x38\]$/)) next; print}' | grep -cE '[[:space:],\[](x9|w9|x1[0-2]|w1[0-2]|x19|w19)\b' || true)
 echo "checked: $SYMS"
 echo "checked in __swift_ipint: $INSECT"
 echo "ipint handlers naming x9..x12 / x19: $bad"

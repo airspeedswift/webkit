@@ -217,21 +217,11 @@ func ipintMemoryGrowResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
   become ipintSlot(next)(a, b, base, size, c, mc &+ UInt(bitPattern: IPINT_MEMORY_GROW_METADATA_SIZE), next, d, e)
 }
 
-// return and the six call opcodes.
-@_silgen_name("swift_ipint_end_ret")
-@convention(preserve: "x19")
-func ipintEndRet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
-                 _ d: UInt, _ e: UInt)
-
+// return and the six call opcodes (the function return, swift_ipint_end_ret, is IPIntReturn.swift).
 @_silgen_name("swift_ipint_call_common")
 @convention(preserve: "x19")
 func ipintCallCommon(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                      _ d: UInt, _ e: UInt, _ entry: UInt, _ instance: UInt)
-
-@_silgen_name("swift_ipint_tail_call_common")
-@convention(preserve: "x19")
-func ipintTailCallCommon(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
-                         _ d: UInt, _ e: UInt, _ entry: UInt, _ instance: UInt, _ unused: UInt, _ callerStackArgSize: UInt)
 
 @_silgen_name("swift_ipint_return")
 @convention(preserve: "x19")
@@ -259,8 +249,15 @@ func ipintCallFinish(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @inline(never)
 func ipintTailCallFinish(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                          _ d: UInt, _ e: UInt, _ entry: UInt, _ instance: UInt, _ callerStackArgSize: UInt) {
-  IPIntFrame.popCallTargetToRegisters()
-  become ipintTailCallCommon(a, b, mb, bc, c, mc, pc, d, e, entry, instance, 0, callerStackArgSize)
+  // the callee and function info the prepare call left at sp (IPIntReturn.swift's tail call takes them as arguments)
+  let top = IPIntRegs.sp()
+  let callee = IPIntStack().u64(0), functionInfo = unsafe IPIntStack().top.load(fromByteOffset: 8, as: UInt64.self)
+  IPIntRegs.setSP(top &+ 16)
+  // IPIntReturn.swift: the tail call takes x0..x7 / q0..q7 so the unused ones pass through; it is entered with the
+  // first 14 arguments only (a direct `b`), the others as they are.
+  let common = unsafe unsafeBitCast(ipintTailCallCommon as IPIntWasmEntry, to: IPIntTailCallCommonEntry.self)
+  become common(a, b, mb, bc, c, mc, pc.address, d, e, entry, instance, UInt(callee), UInt(functionInfo),
+                callerStackArgSize)
 }
 
 @_silgen_name("swift_ipint_call_throw_reloading_callee")

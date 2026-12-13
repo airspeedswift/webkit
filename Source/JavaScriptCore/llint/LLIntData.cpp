@@ -84,6 +84,7 @@ SWIFT_IPINT_GLUE_ENTRIES(SWIFT_IPINT_DECLARE_GLUE)
 #define SWIFT_IPINT_DECLARE_WRAPPER(name) void swift_ipint_##name();
 SWIFT_IPINT_WRAPPER_ENTRIES(SWIFT_IPINT_DECLARE_WRAPPER)
 #undef SWIFT_IPINT_DECLARE_WRAPPER
+void swift_ipint_call_return_location();
 #endif
 }
 
@@ -177,6 +178,14 @@ static void installSwiftLLIntHandlers(JSC::Opcode* opcodeMap, JSC::Opcode* opcod
         opcodeMap[JSC::name] = reinterpret_cast<JSC::Opcode>(swift_ipint_##name);
     SWIFT_IPINT_WRAPPER_ENTRIES(SWIFT_IPINT_INSTALL_WRAPPER)
 #undef SWIFT_IPINT_INSTALL_WRAPPER
+    // The IPInt's call return location (IPIntReturn.swift): the asm label after mINT's call is a branch to
+    // swift_ipint_call_return_location, and its wide aliases are traps; nothing reads the map entries, which are the
+    // Swift function at all three widths so that every compiled-out entry has its replacement.
+    if (!only || swiftLLIntListed(only, "wasm_ipint_call_return_location")) {
+        opcodeMap[JSC::wasm_ipint_call_return_location] = reinterpret_cast<JSC::Opcode>(swift_ipint_call_return_location);
+        opcodeMapWide16[JSC::wasm_ipint_call_return_location] = reinterpret_cast<JSC::Opcode>(swift_ipint_call_return_location);
+        opcodeMapWide32[JSC::wasm_ipint_call_return_location] = reinterpret_cast<JSC::Opcode>(swift_ipint_call_return_location);
+    }
 #endif
 }
 #endif

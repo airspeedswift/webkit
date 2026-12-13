@@ -372,6 +372,17 @@ SwiftIPIntPair ipint_extern_retrieve_clear_and_push_exception_and_arguments(Swif
 SwiftIPIntPair ipint_extern_check_stack_and_vm_traps(SwiftIPIntPtr instance, SwiftIPIntPtr candidateNewStackPointer, SwiftIPIntPtr callee, SwiftIPIntPtr callFrame);
 SwiftIPIntPair ipint_extern_prologue_osr(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
 SwiftIPIntPair ipint_extern_prepare_function_body(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
+// the return (ipint/IPIntReturn.swift): ipintEpilogueOSR's tier-up call.
+SwiftIPIntPair ipint_extern_epilogue_osr(SwiftIPIntPtr instance, SwiftIPIntPtr callFrame);
+// the tail calls (ipint/IPIntReturn.swift): WasmCallee.h's boxed callees a cross-instance or JS tail call compares
+// with / stores into the restore frame it inserts, and the restore frame's return point (wasm_restore_frame_return,
+// defined in Swift there; the asm took its address with pcrtoaddr).
+extern uint64_t g_wasmToJSCalleeBoxed;
+extern uint64_t g_restoreFrameCalleeBoxed;
+void wasm_restore_frame_return(void);
+static inline __attribute__((always_inline)) uint64_t swift_ipint_wasm_to_js_callee_boxed(void) { return g_wasmToJSCalleeBoxed; }
+static inline __attribute__((always_inline)) uint64_t swift_ipint_restore_frame_callee_boxed(void) { return g_restoreFrameCalleeBoxed; }
+static inline __attribute__((always_inline)) uintptr_t swift_ipint_restore_frame_return_address(void) { return (uintptr_t)&wasm_restore_frame_return; }
 // the Wasm-to-JS wrapper (ipint/IPIntWasmToJS.swift): WasmOperations.h's JIT operations, which the asm
 // wasm_to_js_wrapper_entry calls. The two marshalling operations return ExceptionOperationResult<void>, the
 // pending Exception* (null: none) in x0.

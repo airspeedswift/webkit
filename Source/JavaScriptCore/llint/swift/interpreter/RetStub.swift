@@ -55,3 +55,36 @@ public func ipintWasmRetStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt,
 public func ipintJSPIRetStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
                              _ x26: UInt, _ x27: UInt, _ x28: UInt, _ r0: UInt) {
 }
+
+// The IPInt's function return stubs (ipint/IPIntReturn.swift: uINT's exit, wasm_restore_frame_return): bare `ret`s
+// whose parameters are the registers a Wasm function returns with, x20..x28 (the caller's callee saves, with x25 /
+// x26 restored) and then the results that are set. The full form passes x0..x7 and q0..q7 (all 128 bits: a v128
+// result); the others pass none, x0 alone or q0 alone, so the common returns of zero or one result set no other
+// register. The IPInt handlers' convention, as `become` requires; nothing here touches d8..d15.
+@_silgen_name("swift_ipint_return_stub")
+@convention(preserve: "x19")
+public func ipintReturnStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
+                            _ x26: UInt, _ x27: UInt, _ x28: UInt,
+                            _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt,
+                            _ r7: UInt,
+                            _ v0: SIMD2<UInt64>, _ v1: SIMD2<UInt64>, _ v2: SIMD2<UInt64>, _ v3: SIMD2<UInt64>,
+                            _ v4: SIMD2<UInt64>, _ v5: SIMD2<UInt64>, _ v6: SIMD2<UInt64>, _ v7: SIMD2<UInt64>) {
+}
+
+@_silgen_name("swift_ipint_return_stub_void")
+@convention(preserve: "x19")
+public func ipintReturnStubVoid(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
+                                _ x26: UInt, _ x27: UInt, _ x28: UInt) {
+}
+
+@_silgen_name("swift_ipint_return_stub_gpr")
+@convention(preserve: "x19")
+public func ipintReturnStubGPR(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
+                               _ x26: UInt, _ x27: UInt, _ x28: UInt, _ r0: UInt) {
+}
+
+@_silgen_name("swift_ipint_return_stub_fpr")
+@convention(preserve: "x19")
+public func ipintReturnStubFPR(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
+                               _ x26: UInt, _ x27: UInt, _ x28: UInt, _ v0: SIMD2<UInt64>) {
+}

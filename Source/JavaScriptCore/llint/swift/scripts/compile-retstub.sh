@@ -43,3 +43,8 @@ echo "wasm stub: $wbody"
 jbody=$($OD -d --no-show-raw-insn --disassemble-symbols=_swift_ipint_jspi_ret_stub $OUT | grep -E '^\s+[0-9a-f]+:' | awk '{$1=""; print}' | tr -s ' ' | sed 's/^ //')
 echo "jspi stub: $jbody"
 [ "$jbody" = "ret" ] || { echo "refusing: JSPI's return stub is not a bare ret"; exit 3; }
+for s in return_stub return_stub_void return_stub_gpr return_stub_fpr; do
+  rbody=$($OD -d --no-show-raw-insn --disassemble-symbols=_swift_ipint_$s $OUT | grep -E '^\s+[0-9a-f]+:' | awk '{$1=""; print}' | tr -s ' ' | sed 's/^ //')
+  echo "ipint $s: $rbody"
+  [ "$rbody" = "ret" ] || { echo "refusing: the IPInt's $s is not a bare ret"; exit 3; }
+done

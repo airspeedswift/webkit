@@ -81,6 +81,11 @@ $swiftLLIntExports = Set.new
 # code. The =region labels are the IPInt memory instructions' out-of-line slow paths (.ipint_i32_load_mem_slow_path,
 # .simd_v128_load_slow_path, ...), which only their slots branch to, all inside wasmScope.
 $swiftLLIntRegions = Set.new
+# A line "<label> =resume <symbol>" compiles the label out like the others, but leaves it as a branch to <symbol>
+# (a Swift function), and kept code may fall through into it: for a return location right after a call that stays
+# asm (_wasm_ipint_call_return_location, after mINT's `call ws0`), where the callee returns to the label and the
+# branch takes the results, still live in their registers, into Swift.
+$swiftLLIntResumes = {}
 
 def swiftLLIntLocalLabelBase(name)
     name.sub(/\A[._]/, "").sub(/\A\w+?__/, "")
@@ -106,6 +111,9 @@ def swiftLLIntCompileOutList(path)
             elsif line =~ /\A(\S+)\s+=region\z/
                 $swiftLLIntRegions << $1
                 next
+            elsif line =~ /\A(\S+)\s+=resume\s+(\S+)\z/
+                line = $1
+                $swiftLLIntResumes[line] = $2
             end
             names << line
         }
@@ -197,6 +205,7 @@ def swiftLLIntCompileOut(ast, path)
         while i < list.size and not reached[i]
             node = list[i]
             if listed.call(node)
+                break if $swiftLLIntResumes.include? node.name[1..-1]
                 raise "#{path}: kept code falls through into #{node.name} after: #{list[[i-4,0].max...i].map{|n| n.respond_to?(:dump) ? n.dump : n.class.to_s}.join(" / ")}" if fell
                 break
             end
@@ -281,6 +290,8 @@ def swiftLLIntCompileOut(ast, path)
                     # An IPInt dispatch slot (dispatch jumps to base + opcode * alignIPInt, there is no map to
                     # overwrite): the slot keeps its place and branches to the Swift handler instead.
                     newList << Instruction.new(node.codeOrigin, "emit", [StringLiteral.new(node.codeOrigin, "\"b _swift#{node.name}\"")])
+                elsif $swiftLLIntResumes.include? node.name[1..-1]
+                    newList << Instruction.new(node.codeOrigin, "emit", [StringLiteral.new(node.codeOrigin, "\"b _#{$swiftLLIntResumes[node.name[1..-1]]}\"")])
                 elsif $swiftLLIntRedirects.include? node.name[1..-1]
                     newList << Instruction.new(node.codeOrigin, "emit", [StringLiteral.new(node.codeOrigin, "\"b _swift_llint_entry#{node.name}\"")])
                 else
