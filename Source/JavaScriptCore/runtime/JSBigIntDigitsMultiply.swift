@@ -1035,6 +1035,7 @@ func accumulateSlidingColumns(
 }
 
 // result[offset ..< offset + x.count + 1] := multiplicand * multiplier. Returns multiplicand.count + 1.
+@inline(always)
 func multiplySingle(_ multiplicand: Span<UInt64>, _ multiplier: UInt64, _ result: inout MutableSpan<UInt64>, _ offset: Int) -> Int {
     // offset + i is at most result.count, so this arithmetic cannot overflow.
     precondition(result.count &- offset > multiplicand.count)

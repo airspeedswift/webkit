@@ -78,6 +78,7 @@ enum FixedSizeDigits<let N: Int> {
 }
 
 // result := x + y, with x.count >= y.count. Returns x.count + 1.
+@inline(always)
 func addSchoolbook(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout MutableSpan<UInt64>) -> Int {
     precondition(x.count >= y.count)
     precondition(result.count > x.count)
@@ -163,6 +164,7 @@ func subSingle(_ x: Span<UInt64>, _ y: UInt64, _ result: inout MutableSpan<UInt6
 }
 
 // result := x - y, with x >= y. Returns x.count.
+@inline(always)
 func subSchoolbook(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout MutableSpan<UInt64>, _ offset: Int = 0) -> Int {
     precondition(x.count >= y.count)
     // offset is an index into result and x.count a digit count, so this arithmetic cannot overflow.
