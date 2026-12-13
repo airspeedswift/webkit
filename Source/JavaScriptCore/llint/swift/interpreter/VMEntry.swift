@@ -195,6 +195,27 @@ func llintSanitizeStackForVMImpl(_ vm: UInt) {
   LLIntFrameOps.sanitizeStack(vm)
 }
 
+// The C-ABI glue the JIT calls in place of a custom accessor or a host function when Options::useJITCage() is on
+// (LLIntThunks.h; LowLevelInterpreter.asm), which it never is here: JIT cages are ARM64E only. As in the asm on arm64,
+// the custom accessor stubs crash, and vmEntryHostFunction tail-calls its function.
+@_cdecl("vmEntryCustomGetter")
+func llintVMEntryCustomGetter(_ globalObject: UInt, _ base: UInt64, _ propertyName: UInt, _ function: UInt) -> UInt64 {
+  LLIntRegs.trap()
+}
+
+@_cdecl("vmEntryCustomSetter")
+func llintVMEntryCustomSetter(_ globalObject: UInt, _ base: UInt64, _ value: UInt64, _ propertyName: UInt,
+    _ function: UInt) -> Bool {
+  LLIntRegs.trap()
+}
+
+@_cdecl("vmEntryHostFunction")
+func llintVMEntryHostFunction(_ globalObject: UInt, _ callFrame: UInt, _ function: UInt) -> UInt64 {
+  typealias HostFunction = @convention(c) (UInt, UInt) -> UInt64
+  let host = unsafe unsafeBitCast(function, to: HostFunction.self)
+  return host(globalObject, callFrame)
+}
+
 @_cdecl("vmEntryRecord")
 func llintVMEntryRecord(_ entryFrame: UInt) -> UInt {
   entryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE)

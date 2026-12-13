@@ -754,6 +754,10 @@ vmEntryRecord =drop
 llint_entry =drop
 # sanitizeStackForVMImpl, the dead-stack zero fill VM.cpp calls: in Swift (LLIntFrameOps.sanitizeStack).
 sanitizeStackForVMImpl =drop
+# The C-ABI glue of the JIT cage (never used on arm64): in Swift (interpreter/VMEntry.swift).
+vmEntryCustomGetter =drop
+vmEntryCustomSetter =drop
+vmEntryHostFunction =drop
 ipint_local_get
 ipint_i32_const
 ipint_i32_add
