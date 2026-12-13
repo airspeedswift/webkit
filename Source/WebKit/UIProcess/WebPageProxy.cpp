@@ -1764,21 +1764,6 @@ void WebPageProxy::showCaptionDisplaySettings(WebCore::HTMLMediaElementIdentifie
     completionHandler(makeUnexpected<WebCore::ExceptionData>({ ExceptionCode::NotSupportedError, "Caption Display Settings are not supported."_s }));
 }
 
-void WebPageProxy::setCaptionDisplaySettingsPreviewProfileID(WebProcessProxy& process, String profileID)
-{
-    process.send(Messages::WebPage::SetCaptionDisplaySettingsPreviewProfileID(profileID), webPageIDInProcess(process));
-}
-
-void WebPageProxy::showCaptionDisplaySettingsPreview(WebProcessProxy& process, WebCore::HTMLMediaElementIdentifier identifier)
-{
-    process.send(Messages::WebPage::ShowCaptionDisplaySettingsPreview(identifier), webPageIDInProcess(process));
-}
-
-void WebPageProxy::hideCaptionDisplaySettingsPreview(WebProcessProxy& process, WebCore::HTMLMediaElementIdentifier identifier)
-{
-    process.send(Messages::WebPage::HideCaptionDisplaySettingsPreview(identifier), webPageIDInProcess(process));
-}
-
 #endif
 
 void WebPageProxy::swapToProvisionalPage(Ref<ProvisionalPageProxy>&& provisionalPage)
@@ -3563,14 +3548,6 @@ void WebPageProxy::debuggerDidPause(IPC::Connection& connection)
 }
 
 #if ENABLE(REMOTE_INSPECTOR)
-void WebPageProxy::setIndicating(bool indicating)
-{
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetIndicating(indicating));
-}
-
 bool WebPageProxy::inspectable() const
 {
     RefPtr inspectorDebuggable = m_inspectorDebuggable;
@@ -7996,23 +7973,6 @@ void WebPageProxy::setContentInversion(ContentInversion contentInversion)
     });
 }
 
-void WebPageProxy::setUseFixedLayout(bool fixed)
-{
-    // This check is fine as the value is initialized in the web
-    // process as part of the creation parameters.
-    if (fixed == m_useFixedLayout)
-        return;
-
-    m_useFixedLayout = fixed;
-    if (!fixed)
-        internals().fixedLayoutSize = IntSize();
-
-    if (!hasRunningProcess())
-        return;
-
-    send(Messages::WebPage::SetUseFixedLayout(fixed));
-}
-
 IntSize WebPageProxy::fixedLayoutSize() const
 {
     return internals().fixedLayoutSize;
@@ -8381,12 +8341,6 @@ void WebPageProxy::didSetPageScaleFactor(IPC::Connection& connection, double sca
 #endif
 
     pageScaleFactorDidChange();
-}
-
-void WebPageProxy::pageScaleFactorDidChange()
-{
-    if (RefPtr protectedPageClient = this->pageClient())
-        protectedPageClient->pageScaleFactorDidChange();
 }
 
 void WebPageProxy::viewScaleFactorDidChange(IPC::Connection& connection, double scaleFactor)
@@ -11658,12 +11612,6 @@ void WebPageProxy::didReceiveTitleForFrame(IPC::Connection& connection, FrameIde
 #endif
 }
 
-void WebPageProxy::processDidUpdateThrottleState()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->processDidUpdateThrottleState();
-}
-
 
 void WebPageProxy::didFirstLayoutForFrame(FrameIdentifier, const UserData& userData)
 {
@@ -14715,14 +14663,6 @@ void WebPageProxy::didCloseSuggestions(std::optional<WebCore::FrameIdentifier> t
     sendToProcessContainingFrame(targetFrameID, Messages::WebPage::DidCloseSuggestions());
 }
 
-void WebPageProxy::didSelectOption(String selectedOption, std::optional<WebCore::FrameIdentifier> targetFrameID)
-{
-    if (!hasRunningProcess())
-        return;
-
-    sendToProcessContainingFrame(targetFrameID, Messages::WebPage::DidSelectDataListOption(selectedOption));
-}
-
 void WebPageProxy::showDateTimePicker(WebCore::DateTimeChooserParameters&& params)
 {
     if (!m_dateTimePicker) {
@@ -15329,15 +15269,6 @@ void WebPageProxy::showContextMenuFromFrame(IPC::Connection& connection, FrameIn
     activeContextMenu->show();
 }
 
-void WebPageProxy::didShowContextMenu()
-{
-    // Don't send `Messages::WebPage::DidShowContextMenu` as that should've already been eagerly
-    // sent when requesting the context menu to show, regardless of the result of that request.
-
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->didShowContextMenu();
-}
-
 bool WebPageProxy::contextMenuReplyReachesAskingProcess(FrameIdentifier frameID)
 {
     return processContainingFrame(frameID).ptr() == internals().activeContextMenuProcess.get();
@@ -15551,11 +15482,6 @@ void WebPageProxy::contextMenuItemSelected(const WebContextMenuItemData& item, c
     });
 }
 
-void WebPageProxy::handleContextMenuKeyEvent()
-{
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::ContextMenuForKeyEvent());
-}
-
 #endif // ENABLE(CONTEXT_MENUS)
 
 #if ENABLE(CONTEXT_MENU_EVENT)
@@ -15766,19 +15692,6 @@ void WebPageProxy::didCancelForOpenPanel()
         process->send(Messages::WebPage::DidCancelForOpenPanel(), webPageIDInProcess(*process));
 
     openPanelResultListener->invalidate();
-}
-
-void WebPageProxy::advanceToNextMisspelling(bool startBeforeSelection)
-{
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::AdvanceToNextMisspelling(startBeforeSelection));
-}
-
-void WebPageProxy::changeSpellingToWord(String word)
-{
-    if (word.isEmpty())
-        return;
-
-    sendToFocusedOrMainFrameProcess(Messages::WebPage::ChangeSpellingToWord(word));
 }
 
 void WebPageProxy::registerEditCommand(Ref<WebEditCommandProxy> commandProxy, UndoOrRedo undoOrRedo)
@@ -17535,12 +17448,6 @@ void WebPageProxy::enterAcceleratedCompositingMode(const LayerTreeContext& layer
 {
     if (RefPtr pageClient = this->pageClient())
         pageClient->enterAcceleratedCompositingMode(layerTreeContext);
-}
-
-void WebPageProxy::exitAcceleratedCompositingMode()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->exitAcceleratedCompositingMode();
 }
 
 void WebPageProxy::updateAcceleratedCompositingMode(const LayerTreeContext& layerTreeContext)
@@ -19716,18 +19623,6 @@ void WebPageProxy::navigationGestureSnapshotWasRemoved()
     m_navigationClient->didRemoveNavigationGestureSnapshot(*this);
 }
 
-void WebPageProxy::willBeginViewGesture()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->willBeginViewGesture();
-}
-
-void WebPageProxy::didEndViewGesture()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->didEndViewGesture();
-}
-
 void WebPageProxy::setIsPromptingForGetDisplayMedia(WebCore::MediaProducerMediaStateFlags state)
 {
     auto isPrompting = state.containsAny(WebCore::MediaProducer::IsPromptingForDisplayCaptureMask);
@@ -19968,18 +19863,6 @@ void WebPageProxy::updateReportedMediaCaptureState()
 #if ENABLE(EXTENSION_CAPABILITIES)
     updateDisplayCaptureCapability();
 #endif
-}
-
-void WebPageProxy::videoControlsManagerDidChange()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->videoControlsManagerDidChange();
-}
-
-void WebPageProxy::videosInElementFullscreenChanged()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->videosInElementFullscreenChanged();
 }
 
 bool WebPageProxy::hasActiveVideoForControlsManager() const
@@ -20265,12 +20148,6 @@ void WebPageProxy::Internals::playbackTargetPickerWasDismissed(PlaybackTargetCli
 }
 
 #endif
-
-void WebPageProxy::didChangeBackgroundColor()
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->didChangeBackgroundColor();
-}
 
 Awaitable<void> WebPageProxy::nextPresentationUpdate()
 {
@@ -23415,12 +23292,6 @@ void WebPageProxy::setFrameNameAndNotifyOtherProcesses(IPC::Connection& connecti
             return;
         webProcess.send(Messages::WebPage::FrameNameWasChangedInAnotherProcess(frame.frameID(), frameName), pageID);
     });
-}
-
-void WebPageProxy::hasActiveNowPlayingSessionChanged(bool hasActiveNowPlayingSession)
-{
-    if (RefPtr pageClient = this->pageClient())
-        pageClient->hasActiveNowPlayingSessionChanged(hasActiveNowPlayingSession);
 }
 
 void WebPageProxy::setAllowsLayoutViewportHeightExpansion(bool value)

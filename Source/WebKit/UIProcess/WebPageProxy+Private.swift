@@ -50,6 +50,25 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func setUseFixedLayout(_ fixed: Bool) {
+        // This check is fine as the value is initialized in the web process as part of the creation parameters.
+        guard fixed != m_useFixedLayout else {
+            return
+        }
+
+        m_useFixedLayout = fixed
+        if !fixed {
+            WebKit.WebPageProxy.Internals.fromPage(self).fixedLayoutSize = WebCore.IntSize()
+        }
+
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetUseFixedLayout(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), fixed)
+    }
+
+    @cxx
+    @implementation
     // A download is attributed to the page whose frame started its navigation, when that page shares this page's
     // browsing context group.
     func downloadOriginatingPage(_ navigation: API.Navigation?) -> WebKit.RefWebPageProxy {

@@ -2001,6 +2001,7 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/UIProcess/StdlibExtras.swift
     ${WEBKIT_DIR}/UIProcess/WebBackForwardList.swift
     ${WEBKIT_DIR}/UIProcess/WebPageProxy+Messages.swift
+    ${WEBKIT_DIR}/UIProcess/WebPageProxy+PageClient.swift
     ${WEBKIT_DIR}/UIProcess/WebPageProxy+Policy.swift
     ${WEBKIT_DIR}/UIProcess/WebPageProxy+Private.swift
     ${WEBKIT_DIR}/UIProcess/WebPageProxy+Senders.swift

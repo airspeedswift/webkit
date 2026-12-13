@@ -52,6 +52,17 @@ extension WebKit.WebPageProxy {
         )
     }
 
+    #if ENABLE_REMOTE_INSPECTOR
+    @cxx
+    @implementation
+    func setIndicating(_ indicating: Bool) {
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendSetIndicating(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64(), indicating)
+    }
+    #endif
+
     @cxx
     @implementation
     func setNeedsDOMWindowResizeEvent() {
@@ -172,6 +183,36 @@ extension WebKit.WebPageProxy {
         Messages.WebPage.sendCopyLinkWithHighlight(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
+    #if ENABLE_CONTEXT_MENUS
+    @cxx
+    @implementation
+    func handleContextMenuKeyEvent() {
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendContextMenuForKeyEvent(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
+    }
+    #endif
+
+    @cxx
+    @implementation
+    func advanceToNextMisspelling(_ startBeforeSelection: Bool) {
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendAdvanceToNextMisspelling(
+            sendTargetProcess(frameID),
+            sendTargetPageID(frameID).toUInt64(),
+            startBeforeSelection
+        )
+    }
+
+    @cxx
+    @implementation
+    func changeSpellingToWord(_ word: WTF.String) {
+        guard !word.isEmpty() else {
+            return
+        }
+        let frameID = focusedOrMainFrameID()
+        Messages.WebPage.sendChangeSpellingToWord(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64(), word)
+    }
+
     @cxx
     @implementation
     func closeCurrentTypingCommand() {
@@ -208,6 +249,19 @@ extension WebKit.WebPageProxy {
         Messages.WebPage.sendScheduleFullEditorStateUpdate(sendTargetProcess(frameID), sendTargetPageID(frameID).toUInt64())
     }
 
+    @cxx
+    @implementation
+    func didSelectOption(_ selectedOption: WTF.String, _ targetFrameID: WebKit.OptionalFrameIdentifier) {
+        guard hasRunningProcess() else {
+            return
+        }
+        Messages.WebPage.sendDidSelectDataListOption(
+            sendTargetProcess(targetFrameID),
+            sendTargetPageID(targetFrameID).toUInt64(),
+            selectedOption
+        )
+    }
+
     #if ENABLE_DRAG_SUPPORT
     @cxx
     @implementation
@@ -239,4 +293,27 @@ extension WebKit.WebPageProxy {
             requestID
         )
     }
+}
+
+// Members of WebPageProxy whose whole work is one message to the web page in a process the caller names.
+extension WebKit.WebPageProxy {
+    #if ENABLE_VIDEO
+    @cxx
+    @implementation
+    func setCaptionDisplaySettingsPreviewProfileID(_ process: WebKit.WebProcessProxy, _ profileID: WTF.String) {
+        Messages.WebPage.sendSetCaptionDisplaySettingsPreviewProfileID(process, webPageIDInProcess(process).toUInt64(), profileID)
+    }
+
+    @cxx
+    @implementation
+    func showCaptionDisplaySettingsPreview(_ process: WebKit.WebProcessProxy, _ identifier: WebCore.HTMLMediaElementIdentifier) {
+        Messages.WebPage.sendShowCaptionDisplaySettingsPreview(process, webPageIDInProcess(process).toUInt64(), identifier)
+    }
+
+    @cxx
+    @implementation
+    func hideCaptionDisplaySettingsPreview(_ process: WebKit.WebProcessProxy, _ identifier: WebCore.HTMLMediaElementIdentifier) {
+        Messages.WebPage.sendHideCaptionDisplaySettingsPreview(process, webPageIDInProcess(process).toUInt64(), identifier)
+    }
+    #endif
 }
