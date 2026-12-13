@@ -316,6 +316,24 @@ extension WebKit.WebPageProxy {
         m_backgroundExtendsBeyondPage
     }
 
+    @cxx
+    @implementation
+    func verticalRubberBandingIsEnabled() -> Bool {
+        m_enableVerticalRubberBanding
+    }
+
+    @cxx
+    @implementation
+    func horizontalRubberBandingIsEnabled() -> Bool {
+        m_enableHorizontalRubberBanding
+    }
+
+    @cxx
+    @implementation
+    func effectiveAppearanceDidChange() {
+        setUseColorAppearance(useDarkAppearance(), useElevatedUserInterfaceLevel())
+    }
+
     #if ENABLE_DRAG_SUPPORT
     @cxx
     @implementation

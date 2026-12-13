@@ -8150,16 +8150,6 @@ void WebPageProxy::setRubberBandsAtBottom(bool rubberBandsAtBottom)
     internals().rubberBandableEdges.setBottom(rubberBandsAtBottom);
 }
 
-bool WebPageProxy::verticalRubberBandingIsEnabled() const
-{
-    return m_enableVerticalRubberBanding;
-}
-
-bool WebPageProxy::horizontalRubberBandingIsEnabled() const
-{
-    return m_enableHorizontalRubberBanding;
-}
-
 void WebPageProxy::setBackgroundExtendsBeyondPage(bool backgroundExtendsBeyondPage)
 {
     if (backgroundExtendsBeyondPage == m_backgroundExtendsBeyondPage)
@@ -20292,11 +20282,6 @@ void WebPageProxy::setUseColorAppearance(bool useDarkAppearance, bool useElevate
 void WebPageProxy::setUseDarkAppearanceForTesting(bool useDarkAppearance)
 {
     setUseColorAppearance(useDarkAppearance, useElevatedUserInterfaceLevel());
-}
-
-void WebPageProxy::effectiveAppearanceDidChange()
-{
-    setUseColorAppearance(useDarkAppearance(), useElevatedUserInterfaceLevel());
 }
 
 DataOwnerType WebPageProxy::dataOwnerForPasteboard(PasteboardAccessIntent intent) const
