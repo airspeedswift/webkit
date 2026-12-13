@@ -1083,19 +1083,6 @@ css/parser/CSSTokenizer.cpp
 css/parser/CSSTokenizerInputStream.cpp
 css/parser/CSSSubstitutionParser.cpp
 css/parser/SizesAttributeParser.cpp @header:RenderStyleGetters
-css/query/ContainerQuery.cpp
-css/query/ContainerQueryFeatures.cpp @header:RenderStyleGetters
-css/query/ContainerQueryParser.cpp
-css/query/GenericMediaQueryEvaluator.cpp
-css/query/GenericMediaQueryParser.cpp
-css/query/GenericMediaQuerySerialization.cpp
-css/query/MediaQueryEvaluator.cpp
-css/query/MediaQueryFeatures.cpp @header:RenderStyleGetters
-css/query/MediaQueryParser.cpp
-css/typedom/CSSOMKeywordValue.cpp
-css/typedom/CSSNumericFactory.cpp
-css/typedom/CSSNumericValue.cpp
-css/typedom/CSSOMVariableReferenceValue.cpp
 css/typedom/CSSStyleImageValue.cpp
 css/typedom/CSSTypedOMPropertyMapSwiftBridge.cpp @no-unify
 css/typedom/CSSTypedOMSwiftBridge.cpp @no-unify
