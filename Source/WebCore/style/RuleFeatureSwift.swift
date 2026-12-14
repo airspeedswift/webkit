@@ -3017,9 +3017,193 @@ struct RuleFeatureTable {
     }
 }
 
+/// Open-addressed Fibonacci-hashed table mapping `SwiftPseudoClassInvalidationKey` to pooled
+/// `SwiftRuleFeature` chains with zero SipHash overhead and 2 backing buffers instead of N+1.
+struct PseudoClassRuleTable {
+    static let noIndex: UInt32 = .max
+    private static let fibMultiplier: UInt64 = 0x9E37_79B9_7F4A_7C15
+
+    private struct Slot: BitwiseCopyable {
+        var packed: UInt64 = 0
+        var key = SwiftPseudoClassInvalidationKey(pseudoClass: 0, keyType: .Universal, keyAtomIdentity: 0)
+        var head: UInt32 = PseudoClassRuleTable.noIndex
+        var tail: UInt32 = PseudoClassRuleTable.noIndex
+        var count: UInt32 = 0
+    }
+
+    private struct Entry {
+        var feature: SwiftRuleFeature
+        var next: UInt32
+    }
+
+    private var slots: ContiguousArray<Slot> = []
+    private var entries: ContiguousArray<Entry> = []
+    private var shift: Int = 63
+    private var keyCount: Int = 0
+
+    @inline(always)
+    var isEmpty: Bool { keyCount == 0 }
+
+    @inline(always)
+    var count: Int { keyCount }
+
+    @inline(always)
+    private static func packKey(_ key: SwiftPseudoClassInvalidationKey) -> (raw: UInt64, stored: UInt64) {
+        let raw =
+            (UInt64(key.pseudoClass) << 56)
+            ^ (UInt64(key.keyType.rawValue) << 48)
+            ^ key.keyAtomIdentity
+        return (raw, raw == 0 ? UInt64.max : raw)
+    }
+
+    @inline(never)
+    private mutating func rehash(to newCap: Int) {
+        let cap = newCap < 8 ? 8 : newCap
+        let mask = cap &- 1
+        let newShift = 64 &- cap.trailingZeroBitCount
+        var newSlots = ContiguousArray<Slot>(repeating: Slot(), count: cap)
+        do {
+            let oldSpan = slots.span
+            let oldCap = oldSpan.count
+            var newSpan = newSlots.mutableSpan
+            var i = 0
+            while i < oldCap {
+                let s = oldSpan[i]
+                if s.packed != 0 {
+                    let raw =
+                        (UInt64(s.key.pseudoClass) << 56)
+                        ^ (UInt64(s.key.keyType.rawValue) << 48)
+                        ^ s.key.keyAtomIdentity
+                    var slot = Int(truncatingIfNeeded: (raw &* Self.fibMultiplier) >> newShift) & mask
+                    while newSpan[slot].packed != 0 {
+                        slot = (slot &+ 1) & mask
+                    }
+                    newSpan[slot] = s
+                }
+                i &+= 1
+            }
+        }
+        slots = newSlots
+        shift = newShift
+    }
+
+    mutating func reserveCapacity(_ minimumKeys: Int) {
+        guard minimumKeys > 0 else { return }
+        let needed = minimumKeys &* 2
+        if needed <= slots.count { return }
+        var cap = slots.isEmpty ? 8 : slots.count
+        while cap < needed {
+            cap &*= 2
+        }
+        rehash(to: cap)
+    }
+
+    mutating func append(_ feature: SwiftRuleFeature, forKey key: SwiftPseudoClassInvalidationKey) {
+        if slots.isEmpty {
+            rehash(to: 8)
+        } else if (keyCount &+ 1) &* 10 >= slots.count &* 7 {
+            rehash(to: slots.count &* 2)
+        }
+        let (raw, stored) = Self.packKey(key)
+        let entryIdx = UInt32(truncatingIfNeeded: entries.count)
+        entries.append(Entry(feature: feature, next: Self.noIndex))
+        var prevTail = Self.noIndex
+        var insertedNew = false
+        do {
+            var slotsSpan = slots.mutableSpan
+            let mask = slotsSpan.count &- 1
+            var slot = Int(truncatingIfNeeded: (raw &* Self.fibMultiplier) >> shift) & mask
+            while true {
+                var s = slotsSpan[slot]
+                if s.packed == 0 {
+                    slotsSpan[slot] = Slot(packed: stored, key: key, head: entryIdx, tail: entryIdx, count: 1)
+                    insertedNew = true
+                    break
+                }
+                if s.packed == stored && s.key == key {
+                    prevTail = s.tail
+                    s.tail = entryIdx
+                    s.count &+= 1
+                    slotsSpan[slot] = s
+                    break
+                }
+                slot = (slot &+ 1) & mask
+            }
+        }
+        if insertedNew {
+            keyCount &+= 1
+        } else if prevTail != Self.noIndex {
+            entries[Int(prevTail)].next = entryIdx
+        }
+    }
+
+    mutating func merge(from other: borrowing PseudoClassRuleTable) {
+        guard !other.entries.isEmpty else { return }
+        if entries.isEmpty {
+            slots = other.slots
+            entries = other.entries
+            shift = other.shift
+            keyCount = other.keyCount
+            return
+        }
+        reserveCapacity(keyCount &+ other.keyCount)
+        entries.reserveCapacity(entries.count &+ other.entries.count)
+        let otherSlotsSpan = other.slots.span
+        let otherCap = otherSlotsSpan.count
+        var i = 0
+        while i < otherCap {
+            let s = otherSlotsSpan[i]
+            if s.packed != 0 && s.head != Self.noIndex {
+                var idx = s.head
+                while idx != Self.noIndex {
+                    let e = other.entries[Int(idx)]
+                    append(e.feature, forKey: s.key)
+                    idx = e.next
+                }
+            }
+            i &+= 1
+        }
+    }
+
+    subscript(_ key: SwiftPseudoClassInvalidationKey) -> [SwiftRuleFeature]? {
+        guard keyCount > 0 else { return nil }
+        let (raw, stored) = Self.packKey(key)
+        let slotsSpan = slots.span
+        let mask = slotsSpan.count &- 1
+        var slot = Int(truncatingIfNeeded: (raw &* Self.fibMultiplier) >> shift) & mask
+        while true {
+            let s = slotsSpan[slot]
+            if s.packed == 0 {
+                return nil
+            }
+            if s.packed == stored && s.key == key {
+                var result: [SwiftRuleFeature] = []
+                result.reserveCapacity(Int(s.count))
+                var idx = s.head
+                while idx != Self.noIndex {
+                    let e = entries[Int(idx)]
+                    result.append(e.feature)
+                    idx = e.next
+                }
+                return result
+            }
+            slot = (slot &+ 1) & mask
+        }
+    }
+
+    mutating func removeAll() {
+        slots.removeAll()
+        entries.removeAll()
+        shift = 63
+        keyCount = 0
+    }
+}
+
 /// Immutable `let`-only snapshot of aggregated `ScopeRuleSets` features, read via a single pointer load with zero
 /// `swift_beginAccess` or struct value-witness copies.
 final class FrozenScopeFeatures {
+    nonisolated(unsafe) static let empty = FrozenScopeFeatures()
+
     let retainedAtoms: ContiguousArray<WTF.AtomString>
     let idsInRules: AtomIdSet
     let idsMatchingAncestorsInRules: AtomIdSet
@@ -3031,8 +3215,8 @@ final class FrozenScopeFeatures {
     let idRules: RuleFeatureTable
     let classRules: RuleFeatureTable
     let attributeRules: RuleFeatureTable
-    let pseudoClassRules: [SwiftPseudoClassInvalidationKey: [SwiftRuleFeature]]
-    let hasPseudoClassRules: [SwiftPseudoClassInvalidationKey: [SwiftRuleFeature]]
+    let pseudoClassRules: PseudoClassRuleTable
+    let hasPseudoClassRules: PseudoClassRuleTable
     let siblingRules: [SwiftRuleFeature]
     let uncommonAttributeRules: [SwiftRuleFeature]
     let classesAffectingHost: AtomIdSet
@@ -3057,8 +3241,8 @@ final class FrozenScopeFeatures {
         self.idRules = RuleFeatureTable()
         self.classRules = RuleFeatureTable()
         self.attributeRules = RuleFeatureTable()
-        self.pseudoClassRules = [:]
-        self.hasPseudoClassRules = [:]
+        self.pseudoClassRules = PseudoClassRuleTable()
+        self.hasPseudoClassRules = PseudoClassRuleTable()
         self.siblingRules = []
         self.uncommonAttributeRules = []
         self.classesAffectingHost = AtomIdSet()
@@ -3394,8 +3578,8 @@ struct SwiftRuleFeatureSet: ~Copyable {
     var idRules = RuleFeatureTable()
     var classRules = RuleFeatureTable()
     var attributeRules = RuleFeatureTable()
-    var pseudoClassRules: [SwiftPseudoClassInvalidationKey: [SwiftRuleFeature]] = [:]
-    var hasPseudoClassRules: [SwiftPseudoClassInvalidationKey: [SwiftRuleFeature]] = [:]
+    var pseudoClassRules = PseudoClassRuleTable()
+    var hasPseudoClassRules = PseudoClassRuleTable()
     var siblingRules: [SwiftRuleFeature] = []
     var uncommonAttributeRules: [SwiftRuleFeature] = []
 
@@ -4150,13 +4334,13 @@ struct SwiftRuleFeatureSet: ~Copyable {
         usesMatchElementMask |= (1 << UInt32(entry.relationRaw))
         if entry.kind == CollectedInvalidationFeature.kindPseudoClass {
             let pseudoType = UInt8(truncatingIfNeeded: entry.atomKey)
-            pseudoClassRules[entry.invalidationKey, default: []].append(feature)
+            pseudoClassRules.append(feature, forKey: entry.invalidationKey)
             if relation == .Host {
                 pseudoClassesAffectingHostBits.insert(pseudoType)
             }
             pseudoClassesBits.insert(pseudoType)
         } else {
-            hasPseudoClassRules[entry.invalidationKey, default: []].append(feature)
+            hasPseudoClassRules.append(feature, forKey: entry.invalidationKey)
             usesHasPseudoClass = true
         }
         if matchElement.isSiblingRule {
@@ -4424,29 +4608,11 @@ struct SwiftRuleFeatureSet: ~Copyable {
         attributeRules.merge(from: other.attributeRules)
         attributesAffectingHost.formUnion(other.attributesAffectingHost)
 
-        if !other.pseudoClassRules.isEmpty {
-            if pseudoClassRules.isEmpty {
-                pseudoClassRules = other.pseudoClassRules
-            } else {
-                pseudoClassRules.reserveCapacity(pseudoClassRules.count + other.pseudoClassRules.count)
-                for (key, features) in other.pseudoClassRules {
-                    pseudoClassRules[key, default: []].append(contentsOf: features)
-                }
-            }
-        }
+        pseudoClassRules.merge(from: other.pseudoClassRules)
         pseudoClassesAffectingHostBits.formUnion(other.pseudoClassesAffectingHostBits)
         pseudoClassesBits.formUnion(other.pseudoClassesBits)
 
-        if !other.hasPseudoClassRules.isEmpty {
-            if hasPseudoClassRules.isEmpty {
-                hasPseudoClassRules = other.hasPseudoClassRules
-            } else {
-                hasPseudoClassRules.reserveCapacity(hasPseudoClassRules.count + other.hasPseudoClassRules.count)
-                for (key, features) in other.hasPseudoClassRules {
-                    hasPseudoClassRules[key, default: []].append(contentsOf: features)
-                }
-            }
-        }
+        hasPseudoClassRules.merge(from: other.hasPseudoClassRules)
 
         if !other.siblingRules.isEmpty {
             if siblingRules.isEmpty {

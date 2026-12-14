@@ -1890,39 +1890,49 @@ void ScopeRuleSets::initializeUserStyle()
     CheckedRef extensionStyleSheets = protect(styleResolver->document())->extensionStyleSheets();
     auto& mediaQueryEvaluator = styleResolver->mediaQueryEvaluator();
 
-    auto userStyle = RuleSet::create();
+    RefPtr pageUserSheet = extensionStyleSheets->pageUserSheet();
+    bool hasInjectedUserSheets = !extensionStyleSheets->injectedUserStyleSheets().isEmpty();
+    bool hasDocumentUserSheets = !extensionStyleSheets->documentUserStyleSheets().isEmpty();
+    if (pageUserSheet || hasInjectedUserSheets || hasDocumentUserSheets) {
+        auto userStyle = RuleSet::create();
 
-    if (RefPtr pageUserSheet = extensionStyleSheets->pageUserSheet()) {
-        RuleSetBuilder builder(userStyle, mediaQueryEvaluator, styleResolver.ptr());
-        builder.addRulesFromSheet(protect(pageUserSheet->contents()));
-    }
+        if (pageUserSheet) {
+            RuleSetBuilder builder(userStyle, mediaQueryEvaluator, styleResolver.ptr());
+            builder.addRulesFromSheet(protect(pageUserSheet->contents()));
+        }
 
 #if ENABLE(APP_BOUND_DOMAINS)
-    RefPtr page = styleResolver->document().page();
-    RefPtr localMainFrame = page ? dynamicDowncast<LocalFrame>(page->mainFrame()) : nullptr;
-    if (!extensionStyleSheets->injectedUserStyleSheets().isEmpty() && page && localMainFrame && localMainFrame->loader().client().shouldEnableInAppBrowserPrivacyProtections())
-        protect(styleResolver->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "Ignoring user style sheet for non-app bound domain."_s);
-    else {
-        collectRulesFromUserStyleSheets(extensionStyleSheets->injectedUserStyleSheets(), userStyle, mediaQueryEvaluator);
-        if (page && localMainFrame && !extensionStyleSheets->injectedUserStyleSheets().isEmpty())
-            localMainFrame->loader().client().notifyPageOfAppBoundBehavior();
-    }
+        RefPtr page = styleResolver->document().page();
+        RefPtr localMainFrame = page ? dynamicDowncast<LocalFrame>(page->mainFrame()) : nullptr;
+        if (hasInjectedUserSheets && page && localMainFrame && localMainFrame->loader().client().shouldEnableInAppBrowserPrivacyProtections())
+            protect(styleResolver->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "Ignoring user style sheet for non-app bound domain."_s);
+        else {
+            if (hasInjectedUserSheets)
+                collectRulesFromUserStyleSheets(extensionStyleSheets->injectedUserStyleSheets(), userStyle, mediaQueryEvaluator);
+            if (page && localMainFrame && hasInjectedUserSheets)
+                localMainFrame->loader().client().notifyPageOfAppBoundBehavior();
+        }
 #else
-    collectRulesFromUserStyleSheets(extensionStyleSheets->injectedUserStyleSheets(), userStyle, mediaQueryEvaluator);
+        if (hasInjectedUserSheets)
+            collectRulesFromUserStyleSheets(extensionStyleSheets->injectedUserStyleSheets(), userStyle, mediaQueryEvaluator);
 #endif
-    collectRulesFromUserStyleSheets(extensionStyleSheets->documentUserStyleSheets(), userStyle, mediaQueryEvaluator);
+        if (hasDocumentUserSheets)
+            collectRulesFromUserStyleSheets(extensionStyleSheets->documentUserStyleSheets(), userStyle, mediaQueryEvaluator);
 
-    if (userStyle->ruleCount() > 0 || userStyle->m_pageRules.size() > 0)
-        m_userStyle = WTF::move(userStyle);
-
-    auto quirkStyle = RuleSet::create();
-    {
-        RuleSetBuilder quirkBuilder(quirkStyle, mediaQueryEvaluator, styleResolver.ptr());
-        for (auto& sheet : extensionStyleSheets->quirkStyleSheets())
-            quirkBuilder.addRulesFromSheet(protect(sheet->contents()));
+        if (userStyle->ruleCount() > 0 || userStyle->m_pageRules.size() > 0)
+            m_userStyle = WTF::move(userStyle);
     }
-    if (quirkStyle->ruleCount() > 0)
-        m_quirkStyle = WTF::move(quirkStyle);
+
+    if (!extensionStyleSheets->quirkStyleSheets().isEmpty()) {
+        auto quirkStyle = RuleSet::create();
+        {
+            RuleSetBuilder quirkBuilder(quirkStyle, mediaQueryEvaluator, styleResolver.ptr());
+            for (auto& sheet : extensionStyleSheets->quirkStyleSheets())
+                quirkBuilder.addRulesFromSheet(protect(sheet->contents()));
+        }
+        if (quirkStyle->ruleCount() > 0)
+            m_quirkStyle = WTF::move(quirkStyle);
+    }
 }
 
 void ScopeRuleSets::collectRulesFromUserStyleSheets(const Vector<Ref<CSSStyleSheet>>& userSheets, RuleSet& userStyle, const MQ::MediaQueryEvaluator& mediaQueryEvaluator)
@@ -1936,7 +1946,10 @@ void ScopeRuleSets::collectRulesFromUserStyleSheets(const Vector<Ref<CSSStyleShe
 
 void ScopeRuleSets::resetAuthorStyle()
 {
-    m_isAuthorStyleDefined = true;
+    if (!m_isAuthorStyleDefined) {
+        m_isAuthorStyleDefined = true;
+        return;
+    }
     m_authorStyle = RuleSet::create();
 }
 
