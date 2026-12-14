@@ -1131,16 +1131,16 @@ struct SwiftRuleSetState: ~Copyable {
     @inline(never)
     mutating func ensureInitialArenaCapacity() {
         if pendingRules.capacity == 0 {
-            pendingRules.reserveCapacity(128)
+            pendingRules.reserveCapacity(16)
         }
         if bucketNodes.capacity == 0 {
-            bucketNodes.reserveCapacity(128)
+            bucketNodes.reserveCapacity(16)
         }
         if styleRuleTokenForPosition.capacity == 0 {
-            styleRuleTokenForPosition.reserveCapacity(128)
+            styleRuleTokenForPosition.reserveCapacity(16)
         }
         if selectorStorages.capacity == 0 {
-            selectorStorages.reserveCapacity(64)
+            selectorStorages.reserveCapacity(8)
         }
     }
 
