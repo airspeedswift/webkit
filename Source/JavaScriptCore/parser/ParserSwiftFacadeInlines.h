@@ -257,8 +257,14 @@ public:
     // The SourceProviderCache. A hit restores the item's used variables into the
     // scope's last set; Swift checks every offset of the item against the source before it moves the lexer.
     ALWAYS_INLINE bool hasFunctionCache() { return state().hasFunctionCache(); }
-    std::optional<JSParseCachedFunction> findCachedFunction(JSParseScope scope, int32_t parametersStart) { return state().findCachedFunction(scope, parametersStart); }
-    void recordCachedFunction(JSParseScope scope, const JSParseCachedFunction& record) { state().recordCachedFunction(scope, record); }
+    ALWAYS_INLINE std::optional<JSParseCachedFunction> findCachedFunction(JSParseScope scope, int32_t parametersStart)
+    {
+        auto& s = state();
+        if (parametersStart > s.maxCachedFunctionOffset()) [[likely]]
+            return std::nullopt;
+        return s.findCachedFunction(scope, parametersStart);
+    }
+    ALWAYS_INLINE void recordCachedFunction(JSParseScope scope, const JSParseCachedFunction& record) { state().recordCachedFunction(scope, record); }
     void addRecordedCachedFunction(int32_t startOffset) { state().addRecordedCachedFunction(startOffset); }
 
     // The error message, which Swift assembles.
@@ -472,6 +478,7 @@ public:
         return (*m_classElementDefinitions)[i];
     }
     bool hasFunctionCache() { return !!m_functionCache; }
+    int32_t maxCachedFunctionOffset() const { return m_maxCachedFunctionOffset; }
 
     // The identifier table.
     ALWAYS_INLINE JSParseIdentifier addIdentifier(UniquedStringImpl* identifier)
@@ -656,7 +663,21 @@ public:
     void finalizeSloppyModeFunctionHoisting(JSParseScopeStorage&);
     void bubbleSloppyModeFunctionHoistingCandidates(JSParseScopeStorage& from, JSParseScopeStorage& into, bool isSimpleCatchParameterScope);
     std::optional<JSParseCachedFunction> findCachedFunction(JSParseScope, int32_t parametersStart);
-    void recordCachedFunction(JSParseScope, const JSParseCachedFunction&);
+    ALWAYS_INLINE void recordCachedFunction(JSParseScope handle, const JSParseCachedFunction& record)
+    {
+        auto& storage = mutableScope(handle);
+        storage.cacheRecord = record;
+        storage.cacheUsedVariables.shrink(0);
+        for (auto& set : storage.usedVariables) {
+            for (auto* impl : set) {
+                if (!storage.declaredVariables.contains(impl) && !storage.lexicalVariables.contains(impl))
+                    storage.cacheUsedVariables.append(impl);
+            }
+        }
+        storage.cacheFreeVariableCount = storage.cacheUsedVariables.size();
+        for (auto* impl : storage.nonLocalCapturesFromParameterExpressions)
+            storage.cacheUsedVariables.append(impl);
+    }
     void addRecordedCachedFunction(int32_t startOffset);
     JSParseIdentifier markExportedBindingsAsExported(JSParseScope);
     JSParseIdentifier undeclaredPrivateName(JSParseScope);
@@ -689,6 +710,7 @@ private:
     Vector<std::unique_ptr<DeclarationStacks::FunctionStack>, 16> m_functionStacks;
     std::unique_ptr<SourceProviderCacheItem> m_recordedCacheItem;
     RefPtr<SourceProviderCache> m_functionCache;
+    int32_t m_maxCachedFunctionOffset { -1 };
     RefPtr<ModuleScopeData> m_moduleScopeData;
     DebuggerParseData* m_debuggerParseData;
     const PrivateNameEnvironment* m_parentScopePrivateNames;

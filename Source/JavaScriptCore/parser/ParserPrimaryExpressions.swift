@@ -210,6 +210,7 @@ extension Parser {
         return context.createResolve(&facade, location, ident, start, lastTokenEndPosition, true)
     }
 
+    @inline(always)
     mutating func tryParseArgumentsDotLengthForFastPath<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade
@@ -223,6 +224,14 @@ extension Parser {
         if context.hasArgumentsFeature(&facade) || !match(.identifier) || !isArgumentsIdentifier(&facade) {
             return .null
         }
+        return tryParseArgumentsDotLengthSlowPath(&context, &facade)
+    }
+
+    @inline(never)
+    private mutating func tryParseArgumentsDotLengthSlowPath<B: TreeBuilder & ~Copyable>(
+        _ context: inout B,
+        _ facade: inout JSC.JSParseFacade
+    ) -> B.Expression {
 
         // If semantic checks fail here, then let `parsePrimaryExpression` handle the error thrown.
         // Note that these checks must align to the checks in `parsePrimaryExpression` under
@@ -446,6 +455,7 @@ extension Parser {
 
     // MARK: Arguments
 
+    @inline(always)
     mutating func parseArguments<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Arguments {
         if !consume(.openParen, B.dontBuildStrings, &facade) {
             return fail("Expected opening '(' at start of argument list")
@@ -515,6 +525,7 @@ extension Parser {
         return context.createArguments(&facade, argList, initialAssignments != parserState.assignmentCount)
     }
 
+    @inline(always)
     mutating func parseArgument<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade

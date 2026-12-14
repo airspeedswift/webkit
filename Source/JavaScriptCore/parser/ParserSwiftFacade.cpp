@@ -125,6 +125,7 @@ JSParseState::JSParseState(VM& vm, ParserArena& arena, const SourceCode& source,
     , m_arena(arena)
     , m_identifierArena(arena.identifierArena())
     , m_functionCache(vm.addSourceProviderCache(source.provider()))
+    , m_maxCachedFunctionOffset((m_functionCache && !m_functionCache->isEmpty()) ? std::numeric_limits<int32_t>::max() : -1)
     , m_moduleScopeData(isModule ? RefPtr { ModuleScopeData::create() } : nullptr)
     , m_debuggerParseData(debuggerParseData)
     , m_parentScopePrivateNames(parentScopePrivateNames)
@@ -426,30 +427,11 @@ std::optional<JSParseCachedFunction> JSParseState::findCachedFunction(JSParseSco
     return result;
 }
 
-void JSParseState::recordCachedFunction(JSParseScope handle, const JSParseCachedFunction& record)
-{
-    auto& storage = mutableScope(handle);
-    // The record is kept as Swift filled it, one copy; popScope builds the item from it. The used-variable list is sized once.
-    storage.cacheRecord = record;
-    size_t usedCount = storage.nonLocalCapturesFromParameterExpressions.size();
-    for (auto& set : storage.usedVariables)
-        usedCount += set.size();
-    storage.cacheUsedVariables.shrink(0);
-    storage.cacheUsedVariables.reserveCapacity(usedCount);
-    for (auto& set : storage.usedVariables) {
-        for (auto* impl : set) {
-            if (!storage.declaredVariables.contains(impl) && !storage.lexicalVariables.contains(impl))
-                storage.cacheUsedVariables.append(impl);
-        }
-    }
-    storage.cacheFreeVariableCount = storage.cacheUsedVariables.size();
-    for (auto* impl : storage.nonLocalCapturesFromParameterExpressions)
-        storage.cacheUsedVariables.append(impl);
-}
-
 void JSParseState::addRecordedCachedFunction(int32_t startOffset)
 {
     RELEASE_ASSERT(m_recordedCacheItem && m_functionCache);
+    if (startOffset > m_maxCachedFunctionOffset)
+        m_maxCachedFunctionOffset = startOffset;
     m_functionCache->add(startOffset, WTF::move(m_recordedCacheItem));
 }
 

@@ -30,7 +30,11 @@ extension JSC.JSTokenType {
     }
 
     /// The assignment operator this token stands for, or nil when it is not one.
+    @inline(always)
     var assignmentOperator: JSC.Operator? {
+        guard isAssignmentOperator else {
+            return nil
+        }
         switch self {
         case .equal: return .Equal
         case .plusEqual: return .PlusEq
@@ -156,6 +160,7 @@ extension Parser {
         fatalError("metaPropertyName: not new.target or import.meta")
     }
 
+    @inline(always)
     mutating func isSimpleAssignmentTarget<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ expr: B.Expression,
@@ -599,6 +604,23 @@ extension Parser {
                 return fail("Cannot parse expression")
             }
 
+            let precedence = binaryOperatorPrecedence(token.type)
+            if precedence == 0 {
+                if operatorStackDepth == 0 {
+                    return current
+                }
+                context.appendBinaryExpressionInfo(
+                    &facade,
+                    &operandStackDepth,
+                    current,
+                    exprStart,
+                    lastTokenEndPosition,
+                    lastTokenEndPosition,
+                    initialAssignments != parserState.assignmentCount
+                )
+                break
+            }
+
             context.appendBinaryExpressionInfo(
                 &facade,
                 &operandStackDepth,
@@ -608,10 +630,6 @@ extension Parser {
                 lastTokenEndPosition,
                 initialAssignments != parserState.assignmentCount
             )
-            let precedence = binaryOperatorPrecedence(token.type)
-            if precedence == 0 {
-                break
-            }
 
             // 12.6 https://tc39.github.io/ecma262/#sec-exp-operator
             // ExponentiationExpresion is described as follows.
