@@ -31,6 +31,7 @@
 #include "APIDebuggableInfo.h"
 #include "APIInspectorConfiguration.h"
 #include "RemoteWebInspectorUIProxy.h"
+#include "WebPageProxy.h"
 #include <wtf/MainThread.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
