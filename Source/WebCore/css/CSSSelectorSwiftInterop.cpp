@@ -2513,6 +2513,63 @@ WTF::String QueryEvaluationFacade::stringAt(uint8_t index) {
     return index < static_cast<QueryEvaluationState&>(*this).strings.size() ? static_cast<QueryEvaluationState&>(*this).strings[index] : emptyString();
 }
 
+uint64_t QueryEvaluationFacade::extendedFlags(uint32_t neededMask) {
+    auto& s = static_cast<QueryEvaluationState&>(*this);
+    if (!neededMask || (s.styleBuilder && !s.inMediaSubquery) || !s.document || !s.document->view())
+        return 0;
+    auto* frame = s.document->frame();
+    auto* page = s.document->page();
+    auto& settings = s.document->settings();
+    Widget* mainView = (neededMask & ((1u << 1) | (1u << 2) | (1u << 5) | (1u << 11)))
+        ? (frame ? frame->mainFrame().virtualView() : s.document->view())
+        : nullptr;
+    uint64_t result = 0;
+    if (neededMask & (1u << 0)) {
+        result |= (s.document->quirks().shouldSupportHoverMediaQueries() ? 4u : 0)
+            | ((frame && frame->settings().shouldReportDesktopClassPointingDevice()) ? 8u : 0)
+            | ((page && page->chrome().client().hoverSupportedByPrimaryPointingDevice()) ? 16u : 0)
+            | ((page && page->chrome().client().hoverSupportedByAnyAvailablePointingDevice()) ? 32u : 0)
+            | ((page && page->chrome().client().pointerCharacteristicsOfPrimaryPointingDevice() == PointerCharacteristics::Fine) ? 64u : 0)
+            | ((page && page->chrome().client().pointerCharacteristicsOfPrimaryPointingDevice() == PointerCharacteristics::Coarse) ? 128u : 0)
+            | ((page && page->chrome().client().pointerCharacteristicsOfAllAvailablePointingDevices().contains(PointerCharacteristics::Fine)) ? 256u : 0)
+            | ((page && page->chrome().client().pointerCharacteristicsOfAllAvailablePointingDevices().contains(PointerCharacteristics::Coarse)) ? 512u : 0)
+            | (s.document->quirks().shouldHideCoarsePointerCharacteristics() ? 1024u : 0);
+    }
+    if (neededMask & (1u << 1))
+        result |= screenSupportsExtendedColor(mainView) ? 2048u : 0;
+    if (neededMask & (1u << 2))
+        result |= (settings.forcedSupportsHighDynamicRangeValue() == ForcedAccessibilityValue::On || (settings.forcedSupportsHighDynamicRangeValue() == ForcedAccessibilityValue::System && screenSupportsHighDynamicRange(mainView))) ? 4096u : 0;
+    if (neededMask & (1u << 3))
+        result |= (settings.devicePostureAPIEnabled() ? 8192u : 0) | ((page && page->chrome().client().devicePostureType() == DevicePostureType::Folded) ? 16384u : 0);
+    if (neededMask & (1u << 4))
+        result |= (settings.forcedColorsAreInvertedAccessibilityValue() == ForcedAccessibilityValue::On || (settings.forcedColorsAreInvertedAccessibilityValue() == ForcedAccessibilityValue::System && screenHasInvertedColors())) ? (1u << 15) : 0;
+    if (neededMask & (1u << 5))
+        result |= (settings.forcedDisplayIsMonochromeAccessibilityValue() == ForcedAccessibilityValue::On || (settings.forcedDisplayIsMonochromeAccessibilityValue() == ForcedAccessibilityValue::System && screenIsMonochrome(mainView))) ? (1u << 16) : 0;
+    if (neededMask & (1u << 6))
+        result |= (settings.forcedPrefersReducedMotionAccessibilityValue() == ForcedAccessibilityValue::On || (settings.forcedPrefersReducedMotionAccessibilityValue() == ForcedAccessibilityValue::System && Theme::singleton().userPrefersReducedMotion())) ? (1u << 21) : 0;
+    if (neededMask & (1u << 7))
+        result |= (frame && frame->script().canExecuteScripts(ReasonForCallingCanExecuteScripts::NotAboutToExecuteScript)) ? (1u << 22) : 0;
+    if (neededMask & (1u << 8))
+        result |= (s.document->renderView() && s.document->renderView()->compositor().canRender3DTransforms()) ? (1u << 23) : 0;
+    if (neededMask & (1u << 9))
+        result |= (frame && frame->settings().allowsInlineMediaPlayback()) ? (1u << 24) : 0;
+    if (neededMask & (1u << 10)) {
+#if ENABLE(DOCUMENT_PIP)
+        result |= (page && page->isDocumentPictureInPicture()) ? (1u << 26) : 0;
+#endif
+#if ENABLE(APPLICATION_MANIFEST)
+        result |= ((page && page->applicationManifest()) ? (page->applicationManifest()->display == ApplicationManifest::Display::Fullscreen ? 1ull : (page->applicationManifest()->display == ApplicationManifest::Display::Standalone ? 2ull : (page->applicationManifest()->display == ApplicationManifest::Display::MinimalUI ? 3ull : 0ull))) : 0ull) << 52;
+#endif
+    }
+    if ((neededMask & (1u << 11)) || (result & (1u << 16)))
+        result |= (static_cast<uint64_t>(screenDepthPerComponent(mainView)) & 0xFFull) << 40;
+    if (neededMask & (1u << 12))
+        result |= ((settings.forcedPrefersContrastAccessibilityValue() == ForcedAccessibilityValue::On ? 1ull : (settings.forcedPrefersContrastAccessibilityValue() == ForcedAccessibilityValue::Off ? 0ull : std::to_underlying(Theme::singleton().userPreferredContrast()))) & 3ull) << 50;
+    if (neededMask & (1u << 13))
+        result |= page ? ((std::clamp<uint64_t>(page->viewportSegments().columns, 1, 15) << 56) | (std::clamp<uint64_t>(page->viewportSegments().rows, 1, 15) << 60)) : ((1ull << 56) | (1ull << 60));
+    return result;
+}
+
 uint64_t QueryEvaluationFacade::extraFlags(uint8_t mode) {
     auto& s = static_cast<QueryEvaluationState&>(*this);
     if (mode >= 2 || s.container) {
@@ -2520,20 +2577,7 @@ uint64_t QueryEvaluationFacade::extraFlags(uint8_t mode) {
         auto snap = s.container->document().styleScope().scrollStateSnapshotFor(*s.container);
         return mode ? 0 : ((((snap.scrollableEdges.top() ? 1ull : 0) | (snap.scrollableEdges.right() ? 2ull : 0) | (snap.scrollableEdges.bottom() ? 4ull : 0) | (snap.scrollableEdges.left() ? 8ull : 0)) << 12) | (((snap.scrolledDirections.top() ? 1ull : 0) | (snap.scrolledDirections.right() ? 2ull : 0) | (snap.scrolledDirections.bottom() ? 4ull : 0) | (snap.scrolledDirections.left() ? 8ull : 0)) << 16));
     }
-    if ((s.styleBuilder && !s.inMediaSubquery) || !s.document || !s.document->view()) return 0;
-    auto* frame = s.document->frame();
-    auto* page = s.document->page();
-    auto& settings = s.document->settings();
-    Widget* mainView = frame ? frame->mainFrame().virtualView() : s.document->view();
-    uint32_t hp = (s.document->quirks().shouldSupportHoverMediaQueries() ? 4u : 0) | ((frame && frame->settings().shouldReportDesktopClassPointingDevice()) ? 8u : 0) | ((page && page->chrome().client().hoverSupportedByPrimaryPointingDevice()) ? 16u : 0) | ((page && page->chrome().client().hoverSupportedByAnyAvailablePointingDevice()) ? 32u : 0) | ((page && page->chrome().client().pointerCharacteristicsOfPrimaryPointingDevice() == PointerCharacteristics::Fine) ? 64u : 0) | ((page && page->chrome().client().pointerCharacteristicsOfPrimaryPointingDevice() == PointerCharacteristics::Coarse) ? 128u : 0) | ((page && page->chrome().client().pointerCharacteristicsOfAllAvailablePointingDevices().contains(PointerCharacteristics::Fine)) ? 256u : 0) | ((page && page->chrome().client().pointerCharacteristicsOfAllAvailablePointingDevices().contains(PointerCharacteristics::Coarse)) ? 512u : 0) | (s.document->quirks().shouldHideCoarsePointerCharacteristics() ? 1024u : 0);
-    return mode ? hp : (hp | (screenSupportsExtendedColor(mainView) ? 2048u : 0) | ((settings.forcedSupportsHighDynamicRangeValue() == ForcedAccessibilityValue::On || (settings.forcedSupportsHighDynamicRangeValue() == ForcedAccessibilityValue::System && screenSupportsHighDynamicRange(mainView))) ? 4096u : 0) | (settings.devicePostureAPIEnabled() ? 8192u : 0) | ((page && page->chrome().client().devicePostureType() == DevicePostureType::Folded) ? 16384u : 0) | ((settings.forcedColorsAreInvertedAccessibilityValue() == ForcedAccessibilityValue::On || (settings.forcedColorsAreInvertedAccessibilityValue() == ForcedAccessibilityValue::System && screenHasInvertedColors())) ? (1u << 15) : 0) | ((settings.forcedDisplayIsMonochromeAccessibilityValue() == ForcedAccessibilityValue::On || (settings.forcedDisplayIsMonochromeAccessibilityValue() == ForcedAccessibilityValue::System && screenIsMonochrome(mainView))) ? (1u << 16) : 0) | ((settings.forcedPrefersReducedMotionAccessibilityValue() == ForcedAccessibilityValue::On || (settings.forcedPrefersReducedMotionAccessibilityValue() == ForcedAccessibilityValue::System && Theme::singleton().userPrefersReducedMotion())) ? (1u << 21) : 0) | ((frame && frame->script().canExecuteScripts(ReasonForCallingCanExecuteScripts::NotAboutToExecuteScript)) ? (1u << 22) : 0) | ((s.document->renderView() && s.document->renderView()->compositor().canRender3DTransforms()) ? (1u << 23) : 0) | ((frame && frame->settings().allowsInlineMediaPlayback()) ? (1u << 24) : 0)
-#if ENABLE(DOCUMENT_PIP)
-        | ((page && page->isDocumentPictureInPicture()) ? (1u << 26) : 0)
-#endif
-#if ENABLE(APPLICATION_MANIFEST)
-        | (((page && page->applicationManifest()) ? (page->applicationManifest()->display == ApplicationManifest::Display::Fullscreen ? 1ull : (page->applicationManifest()->display == ApplicationManifest::Display::Standalone ? 2ull : (page->applicationManifest()->display == ApplicationManifest::Display::MinimalUI ? 3ull : 0ull))) : 0ull) << 52)
-#endif
-        | ((static_cast<uint64_t>(screenDepthPerComponent(mainView)) & 0xFFull) << 40) | (((settings.forcedPrefersContrastAccessibilityValue() == ForcedAccessibilityValue::On ? 1ull : (settings.forcedPrefersContrastAccessibilityValue() == ForcedAccessibilityValue::Off ? 0ull : std::to_underlying(Theme::singleton().userPreferredContrast()))) & 3ull) << 50) | (page ? ((std::clamp<uint64_t>(page->viewportSegments().columns, 1, 15) << 56) | (std::clamp<uint64_t>(page->viewportSegments().rows, 1, 15) << 60)) : ((1ull << 56) | (1ull << 60))));
+    return extendedFlags(mode ? 1u : 0x3FFFu);
 }
 
 uint8_t QueryEvaluationFacade::lookupCustomPropertyOrSubquery(uint8_t op, const AtomString& name, const AtomString& expr) {

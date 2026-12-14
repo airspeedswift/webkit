@@ -120,6 +120,7 @@ struct SWIFT_NONSENDABLE QueryEvaluationFacade : CSSSelectorSwiftFacade {
     double metricAt(uint8_t index);
     WTF::String stringAt(uint8_t index);
     uint64_t extraFlags(uint8_t mode = 0);
+    uint64_t extendedFlags(uint32_t neededMask);
     uint8_t lookupCustomPropertyOrSubquery(uint8_t op, const AtomString& name, const AtomString& expr);
     uint8_t lookupCustomPropertyBytes(uint8_t op, [[clang::noescape]] CSSSelectorUInt8Span nameBytes, [[clang::noescape]] CSSSelectorUInt8Span exprBytes);
 protected: QueryEvaluationFacade() = default;

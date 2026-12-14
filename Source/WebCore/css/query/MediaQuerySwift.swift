@@ -7658,6 +7658,95 @@ private func evaluateMQCollectDepsSlowPath(
     return (computedMask & 0x07) << 8
 }
 
+private func compiledOpsExtendedFlagMask(_ compiledOps: Span<WebCore.MQ.CompiledQueryOp>) -> UInt32 {
+    var extMask: UInt32 = 0
+    var idx = 0
+    let count = compiledOps.count
+    while idx < count {
+        switch compiledOps[idx].opcode {
+        case CompiledQueryOpcode.hover, CompiledQueryOpcode.anyHover,
+            CompiledQueryOpcode.pointer, CompiledQueryOpcode.anyPointer:
+            extMask |= 1 << 0
+        case CompiledQueryOpcode.colorGamut:
+            extMask |= 1 << 1
+        case CompiledQueryOpcode.dynamicRange:
+            extMask |= 1 << 2
+        case CompiledQueryOpcode.devicePosture:
+            extMask |= 1 << 3
+        case CompiledQueryOpcode.invertedColors:
+            extMask |= 1 << 4
+        case CompiledQueryOpcode.monochrome:
+            extMask |= 1 << 5
+        case CompiledQueryOpcode.prefersReducedMotion:
+            extMask |= 1 << 6
+        case CompiledQueryOpcode.scripting:
+            extMask |= 1 << 7
+        case CompiledQueryOpcode.transform3d:
+            extMask |= 1 << 8
+        case CompiledQueryOpcode.videoPlayableInline:
+            extMask |= 1 << 9
+        case CompiledQueryOpcode.displayMode:
+            extMask |= 1 << 10
+        case CompiledQueryOpcode.color:
+            extMask |= 1 << 11
+        case CompiledQueryOpcode.prefersContrast:
+            extMask |= 1 << 12
+        case CompiledQueryOpcode.horizontalViewportSegments, CompiledQueryOpcode.verticalViewportSegments:
+            extMask |= 1 << 13
+        default:
+            break
+        }
+        idx &+= 1
+    }
+    return extMask
+}
+
+private func collectMQNodeExtendedFlagMask(_ node: GenericMQNode, into extMask: inout UInt32) {
+    switch node {
+    case .condition(let cond):
+        for child in cond.queries {
+            collectMQNodeExtendedFlagMask(child, into: &extMask)
+        }
+    case .feature(let feat):
+        switch feat.featureId {
+        case .hover, .anyHover, .pointer, .anyPointer:
+            extMask |= 1 << 0
+        case .colorGamut:
+            extMask |= 1 << 1
+        case .dynamicRange:
+            extMask |= 1 << 2
+        case .devicePosture:
+            extMask |= 1 << 3
+        case .invertedColors:
+            extMask |= 1 << 4
+        case .monochrome:
+            extMask |= 1 << 5
+        case .prefersReducedMotion:
+            extMask |= 1 << 6
+        case .scripting:
+            extMask |= 1 << 7
+        case .transform3d:
+            extMask |= 1 << 8
+        case .videoPlayableInline:
+            extMask |= 1 << 9
+        case .displayMode:
+            extMask |= 1 << 10
+        case .color:
+            extMask |= 1 << 11
+        case .prefersContrast:
+            extMask |= 1 << 12
+        case .horizontalViewportSegments, .verticalViewportSegments:
+            extMask |= 1 << 13
+        case .none:
+            extMask |= 0x3FFF
+        default:
+            break
+        }
+    case .generalEnclosed:
+        break
+    }
+}
+
 @inline(never)
 private func evaluateMQCompiledWithCallbacks(
     _ evaluator: inout WebCore.Style.QueryEvaluationFacade,
@@ -7671,9 +7760,10 @@ private func evaluateMQCompiledWithCallbacks(
 ) -> UInt16 {
     let fullPacked: UInt64
     if (mask & mqEnvNeedsExtended) != 0 {
-        fullPacked = baseEnvFlags | evaluator.extraFlags(0)
+        let extMask = compiledOpsExtendedFlagMask(compiledOps)
+        fullPacked = extMask != 0 ? (baseEnvFlags | evaluator.extendedFlags(extMask)) : baseEnvFlags
     } else if (mask & mqEnvNeedsHoverPointer) != 0 {
-        fullPacked = baseEnvFlags | UInt64(UInt32(truncatingIfNeeded: evaluator.extraFlags(1)))
+        fullPacked = baseEnvFlags | evaluator.extendedFlags(1)
     } else {
         fullPacked = baseEnvFlags
     }
@@ -7853,9 +7943,11 @@ private func evaluateMQSlowPath(
     let baseEnvFlags = packed0 & 0xFFFF_FFFF
     let packed: UInt64
     if (mask & mqEnvNeedsExtended) != 0 {
-        packed = baseEnvFlags | evaluator.extraFlags(0)
+        var extMask: UInt32 = 0
+        collectMQNodeExtendedFlagMask(.condition(resolvedEntry.condition), into: &extMask)
+        packed = extMask != 0 ? (baseEnvFlags | evaluator.extendedFlags(extMask)) : baseEnvFlags
     } else if (mask & mqEnvNeedsHoverPointer) != 0 {
-        packed = baseEnvFlags | UInt64(UInt32(truncatingIfNeeded: evaluator.extraFlags(1)))
+        packed = baseEnvFlags | evaluator.extendedFlags(1)
     } else {
         packed = baseEnvFlags
     }
