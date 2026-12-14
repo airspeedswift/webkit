@@ -6942,7 +6942,7 @@ extension WebCore.RenderLayerCompositor {
             && !options.contains(.IncludeTileCaches)
             && !options.contains(.IncludeRootLayerProperties)
         {
-            layerTreeText = WTF.String("")
+            layerTreeText = WTF.makeStringFromLatin1Characters("".utf8.span)
         }
 
         // The true root layer is not included in the dump, so if we want to report
@@ -7306,7 +7306,7 @@ extension WebCore.RenderLayerCompositor {
         }
 
         // We need to handle our own scrolling if we're:
-        return frameView.platformWidget() == nil
+        return !WebCore.frameViewHasPlatformWidget(frameView)
             || attachment == WebCore.RenderLayerCompositor.RootLayerAttachedViaEnclosingFrame
     }
 
@@ -7491,7 +7491,7 @@ extension WebCore.RenderLayerCompositor {
     }
 
     private func requiresCompositingForModel(_ renderer: WebCore.RenderLayerModelObject) -> Bool {
-        renderer.isRenderModel()
+        WebCore.rendererIsRenderModel(renderer)
     }
 
     private static func styleChangeMayAffectIndirectCompositingReasons(

@@ -518,6 +518,31 @@ inline bool rendererHasPreserve3DTransformStyle(const RenderElement& renderer)
 
 bool rendererHasHDRContent(const RenderElement&);
 
+// Whether the renderer is a model, which only ENABLE(MODEL_ELEMENT) builds.
+// FIXME: Move to Swift when every build system gives WebCore's Swift ENABLE_MODEL_ELEMENT.
+inline bool rendererIsRenderModel([[maybe_unused]] const RenderLayerModelObject& renderer)
+{
+#if ENABLE(MODEL_ELEMENT)
+    return renderer.isRenderModel();
+#else
+    return false;
+#endif
+}
+
+// Whether the frame view has a platform widget, which is a pointer of a different type on each platform.
+// FIXME: Compare platformWidget() with nil in Swift when every platform's widget type imports as a pointer Swift can name.
+inline bool frameViewHasPlatformWidget(const LocalFrameView& frameView)
+{
+    return !!frameView.platformWidget();
+}
+
+#if !ENABLE(ASYNC_SCROLLING)
+// A name for Swift, which cannot spell a class template specialization. With ENABLE(ASYNC_SCROLLING), ScrollingTree.h
+// gives it, through AsyncScrollingCoordinator.h.
+// FIXME: Remove when Swift can spell a class template specialization (rdar://170854276).
+using OptionalWheelScrollGestureState = std::optional<WheelScrollGestureState>;
+#endif
+
 inline bool isSVGElementReferencedByFEImage(const RenderLayerModelObject& renderer)
 {
     RefPtr svgElement = dynamicDowncast<SVGElement>(renderer.element());

@@ -9902,12 +9902,14 @@ extension WebCore.RenderLayer {
                 }
             }
 
+            #if HAVE_SUPPORT_HDR_DISPLAY
             if !request.isHDRContentSatisfied() && WebCore.rendererHasHDRContent(childRenderElement) {
                 request.setHasHDRContent()
                 if request.isSatisfied() {
                     return
                 }
             }
+            #endif
 
             determineNonLayerDescendantsPaintedContentRecursive(childRenderElement, &renderersTraversed, &request)
             if request.isSatisfied() {
@@ -9963,12 +9965,14 @@ extension WebCore.RenderLayer {
             }
         }
 
+        #if HAVE_SUPPORT_HDR_DISPLAY
         if !request.isHDRContentSatisfied() && WebCore.rendererHasHDRContent(layerRenderer) {
             request.setHasHDRContent()
             if request.isSatisfied() {
                 return true
             }
         }
+        #endif
 
         if hasVisibleBoxDecorationsOrBackground() {
             request.setHasPaintedContent()
@@ -10071,11 +10075,11 @@ extension WebCore.RenderLayer {
     @implementation
     public static func clipRectsTypeDescription(_ clipRectsType: WebCore.ClipRectsType) -> WTF.String {
         switch clipRectsType {
-        case WebCore.PaintingClipRects: return WTF.String("painting")
-        case WebCore.RootRelativeClipRects: return WTF.String("root-relative")
-        case WebCore.AbsoluteClipRects: return WTF.String("absolute")
-        case WebCore.AllClipRectTypes: return WTF.String("all")
-        default: return WTF.String("?")
+        case WebCore.PaintingClipRects: return WTF.makeStringFromLatin1Characters("painting".utf8.span)
+        case WebCore.RootRelativeClipRects: return WTF.makeStringFromLatin1Characters("root-relative".utf8.span)
+        case WebCore.AbsoluteClipRects: return WTF.makeStringFromLatin1Characters("absolute".utf8.span)
+        case WebCore.AllClipRectTypes: return WTF.makeStringFromLatin1Characters("all".utf8.span)
+        default: return WTF.makeStringFromLatin1Characters("?".utf8.span)
         }
     }
 
@@ -10084,10 +10088,10 @@ extension WebCore.RenderLayer {
     @implementation
     public static func clipRectsOptionDescription(_ option: WebCore.RenderLayer.ClipRectsOption) -> WTF.String {
         switch option {
-        case .RespectOverflowClip: return WTF.String("respect-overflow-clip")
-        case .IncludeOverlayScrollbarSize: return WTF.String("include-overlay-scrollbar-size")
-        case .Temporary: return WTF.String("temporary")
-        case .OutsideFilter: return WTF.String("outside-filter")
+        case .RespectOverflowClip: return WTF.makeStringFromLatin1Characters("respect-overflow-clip".utf8.span)
+        case .IncludeOverlayScrollbarSize: return WTF.makeStringFromLatin1Characters("include-overlay-scrollbar-size".utf8.span)
+        case .Temporary: return WTF.makeStringFromLatin1Characters("temporary".utf8.span)
+        case .OutsideFilter: return WTF.makeStringFromLatin1Characters("outside-filter".utf8.span)
         default: return WTF.String()
         }
     }
@@ -10097,15 +10101,15 @@ extension WebCore.RenderLayer {
     @implementation
     public static func indirectCompositingReasonDescription(_ reason: WebCore.IndirectCompositingReason) -> WTF.String {
         switch reason {
-        case .None: return WTF.String("none")
-        case .Clipping: return WTF.String("clipping")
-        case .Stacking: return WTF.String("stacking")
-        case .OverflowScrollPositioning: return WTF.String("overflow positioning")
-        case .Overlap: return WTF.String("overlap")
-        case .BackgroundLayer: return WTF.String("background layer")
-        case .GraphicalEffect: return WTF.String("graphical effect")
-        case .Perspective: return WTF.String("perspective")
-        case .Preserve3D: return WTF.String("preserve-3d")
+        case .None: return WTF.makeStringFromLatin1Characters("none".utf8.span)
+        case .Clipping: return WTF.makeStringFromLatin1Characters("clipping".utf8.span)
+        case .Stacking: return WTF.makeStringFromLatin1Characters("stacking".utf8.span)
+        case .OverflowScrollPositioning: return WTF.makeStringFromLatin1Characters("overflow positioning".utf8.span)
+        case .Overlap: return WTF.makeStringFromLatin1Characters("overlap".utf8.span)
+        case .BackgroundLayer: return WTF.makeStringFromLatin1Characters("background layer".utf8.span)
+        case .GraphicalEffect: return WTF.makeStringFromLatin1Characters("graphical effect".utf8.span)
+        case .Perspective: return WTF.makeStringFromLatin1Characters("perspective".utf8.span)
+        case .Preserve3D: return WTF.makeStringFromLatin1Characters("preserve-3d".utf8.span)
         default: return WTF.String()
         }
     }
@@ -10130,33 +10134,34 @@ extension WebCore.RenderLayer {
     @implementation
     public static func paintBehaviorDescription(_ behavior: WebCore.PaintBehavior) -> WTF.String {
         switch behavior {
-        case .Normal: return WTF.String("Normal")
-        case .SelectionOnly: return WTF.String("SelectionOnly")
-        case .SkipSelectionHighlight: return WTF.String("SkipSelectionHighlight")
-        case .ForceBlackText: return WTF.String("ForceBlackText")
-        case .ForceWhiteText: return WTF.String("ForceWhiteText")
-        case .ForceBlackBorder: return WTF.String("ForceBlackBorder")
-        case .RenderingSVGClipOrMask: return WTF.String("RenderingSVGClipOrMask")
-        case .SkipRootBackground: return WTF.String("SkipRootBackground")
-        case .RootBackgroundOnly: return WTF.String("RootBackgroundOnly")
-        case .SelectionAndBackgroundsOnly: return WTF.String("SelectionAndBackgroundsOnly")
-        case .ExcludeSelection: return WTF.String("ExcludeSelection")
-        case .FlattenCompositingLayers: return WTF.String("FlattenCompositingLayers")
-        case .ForceSynchronousImageDecode: return WTF.String("ForceSynchronousImageDecode")
-        case .DefaultAsynchronousImageDecode: return WTF.String("DefaultAsynchronousImageDecode")
-        case .CompositedOverflowScrollContent: return WTF.String("CompositedOverflowScrollContent")
-        case .AnnotateLinks: return WTF.String("AnnotateLinks")
-        case .EventRegionIncludeForeground: return WTF.String("EventRegionIncludeForeground")
-        case .EventRegionIncludeBackground: return WTF.String("EventRegionIncludeBackground")
-        case .Snapshotting: return WTF.String("Snapshotting")
-        case .DontShowVisitedLinks: return WTF.String("DontShowVisitedLinks")
-        case .ExcludeReplacedContentExceptForIFrames: return WTF.String("ExcludeReplacedContentExceptForIFrames")
-        case .ExcludeText: return WTF.String("ExcludeText")
-        case .FixedAndStickyLayersOnly: return WTF.String("FixedAndStickyLayersOnly")
-        case .DrawsHDRContent: return WTF.String("DrawsHDRContent")
-        case .DraggableSnapshot: return WTF.String("DraggableSnapshot")
-        case .IncludeDocumentMarkers: return WTF.String("IncludeDocumentMarkers")
-        case .FastAndLowQualityFilters: return WTF.String("FastAndLowQualityFilters")
+        case .Normal: return WTF.makeStringFromLatin1Characters("Normal".utf8.span)
+        case .SelectionOnly: return WTF.makeStringFromLatin1Characters("SelectionOnly".utf8.span)
+        case .SkipSelectionHighlight: return WTF.makeStringFromLatin1Characters("SkipSelectionHighlight".utf8.span)
+        case .ForceBlackText: return WTF.makeStringFromLatin1Characters("ForceBlackText".utf8.span)
+        case .ForceWhiteText: return WTF.makeStringFromLatin1Characters("ForceWhiteText".utf8.span)
+        case .ForceBlackBorder: return WTF.makeStringFromLatin1Characters("ForceBlackBorder".utf8.span)
+        case .RenderingSVGClipOrMask: return WTF.makeStringFromLatin1Characters("RenderingSVGClipOrMask".utf8.span)
+        case .SkipRootBackground: return WTF.makeStringFromLatin1Characters("SkipRootBackground".utf8.span)
+        case .RootBackgroundOnly: return WTF.makeStringFromLatin1Characters("RootBackgroundOnly".utf8.span)
+        case .SelectionAndBackgroundsOnly: return WTF.makeStringFromLatin1Characters("SelectionAndBackgroundsOnly".utf8.span)
+        case .ExcludeSelection: return WTF.makeStringFromLatin1Characters("ExcludeSelection".utf8.span)
+        case .FlattenCompositingLayers: return WTF.makeStringFromLatin1Characters("FlattenCompositingLayers".utf8.span)
+        case .ForceSynchronousImageDecode: return WTF.makeStringFromLatin1Characters("ForceSynchronousImageDecode".utf8.span)
+        case .DefaultAsynchronousImageDecode: return WTF.makeStringFromLatin1Characters("DefaultAsynchronousImageDecode".utf8.span)
+        case .CompositedOverflowScrollContent: return WTF.makeStringFromLatin1Characters("CompositedOverflowScrollContent".utf8.span)
+        case .AnnotateLinks: return WTF.makeStringFromLatin1Characters("AnnotateLinks".utf8.span)
+        case .EventRegionIncludeForeground: return WTF.makeStringFromLatin1Characters("EventRegionIncludeForeground".utf8.span)
+        case .EventRegionIncludeBackground: return WTF.makeStringFromLatin1Characters("EventRegionIncludeBackground".utf8.span)
+        case .Snapshotting: return WTF.makeStringFromLatin1Characters("Snapshotting".utf8.span)
+        case .DontShowVisitedLinks: return WTF.makeStringFromLatin1Characters("DontShowVisitedLinks".utf8.span)
+        case .ExcludeReplacedContentExceptForIFrames:
+            return WTF.makeStringFromLatin1Characters("ExcludeReplacedContentExceptForIFrames".utf8.span)
+        case .ExcludeText: return WTF.makeStringFromLatin1Characters("ExcludeText".utf8.span)
+        case .FixedAndStickyLayersOnly: return WTF.makeStringFromLatin1Characters("FixedAndStickyLayersOnly".utf8.span)
+        case .DrawsHDRContent: return WTF.makeStringFromLatin1Characters("DrawsHDRContent".utf8.span)
+        case .DraggableSnapshot: return WTF.makeStringFromLatin1Characters("DraggableSnapshot".utf8.span)
+        case .IncludeDocumentMarkers: return WTF.makeStringFromLatin1Characters("IncludeDocumentMarkers".utf8.span)
+        case .FastAndLowQualityFilters: return WTF.makeStringFromLatin1Characters("FastAndLowQualityFilters".utf8.span)
         default: return WTF.String()
         }
     }
@@ -10166,24 +10171,25 @@ extension WebCore.RenderLayer {
     @implementation
     public static func paintLayerFlagDescription(_ flag: WebCore.RenderLayer.PaintLayerFlag) -> WTF.String {
         switch flag {
-        case .HaveTransparency: return WTF.String("HaveTransparency")
-        case .AppliedTransform: return WTF.String("AppliedTransform")
-        case .TemporaryClipRects: return WTF.String("TemporaryClipRects")
-        case .PaintingReflection: return WTF.String("PaintingReflection")
-        case .PaintingOverlayScrollbars: return WTF.String("PaintingOverlayScrollbars")
-        case .PaintingCompositingBackgroundPhase: return WTF.String("PaintingCompositingBackgroundPhase")
-        case .PaintingCompositingForegroundPhase: return WTF.String("PaintingCompositingForegroundPhase")
-        case .PaintingCompositingMaskPhase: return WTF.String("PaintingCompositingMaskPhase")
-        case .PaintingCompositingClipPathPhase: return WTF.String("PaintingCompositingClipPathPhase")
-        case .PaintingOverflowContainer: return WTF.String("PaintingOverflowContainer")
-        case .PaintingOverflowContents: return WTF.String("PaintingOverflowContents")
-        case .PaintingOverflowContentsRoot: return WTF.String("PaintingOverflowContentsRoot")
-        case .PaintingRootBackgroundOnly: return WTF.String("PaintingRootBackgroundOnly")
-        case .PaintingSkipRootBackground: return WTF.String("PaintingSkipRootBackground")
-        case .PaintingChildClippingMaskPhase: return WTF.String("PaintingChildClippingMaskPhase")
-        case .PaintingSVGClippingMask: return WTF.String("PaintingSVGClippingMask")
-        case .CollectingEventRegion: return WTF.String("CollectingEventRegion")
-        case .PaintingSkipDescendantViewTransition: return WTF.String("PaintingSkipDescendantViewTransition")
+        case .HaveTransparency: return WTF.makeStringFromLatin1Characters("HaveTransparency".utf8.span)
+        case .AppliedTransform: return WTF.makeStringFromLatin1Characters("AppliedTransform".utf8.span)
+        case .TemporaryClipRects: return WTF.makeStringFromLatin1Characters("TemporaryClipRects".utf8.span)
+        case .PaintingReflection: return WTF.makeStringFromLatin1Characters("PaintingReflection".utf8.span)
+        case .PaintingOverlayScrollbars: return WTF.makeStringFromLatin1Characters("PaintingOverlayScrollbars".utf8.span)
+        case .PaintingCompositingBackgroundPhase: return WTF.makeStringFromLatin1Characters("PaintingCompositingBackgroundPhase".utf8.span)
+        case .PaintingCompositingForegroundPhase: return WTF.makeStringFromLatin1Characters("PaintingCompositingForegroundPhase".utf8.span)
+        case .PaintingCompositingMaskPhase: return WTF.makeStringFromLatin1Characters("PaintingCompositingMaskPhase".utf8.span)
+        case .PaintingCompositingClipPathPhase: return WTF.makeStringFromLatin1Characters("PaintingCompositingClipPathPhase".utf8.span)
+        case .PaintingOverflowContainer: return WTF.makeStringFromLatin1Characters("PaintingOverflowContainer".utf8.span)
+        case .PaintingOverflowContents: return WTF.makeStringFromLatin1Characters("PaintingOverflowContents".utf8.span)
+        case .PaintingOverflowContentsRoot: return WTF.makeStringFromLatin1Characters("PaintingOverflowContentsRoot".utf8.span)
+        case .PaintingRootBackgroundOnly: return WTF.makeStringFromLatin1Characters("PaintingRootBackgroundOnly".utf8.span)
+        case .PaintingSkipRootBackground: return WTF.makeStringFromLatin1Characters("PaintingSkipRootBackground".utf8.span)
+        case .PaintingChildClippingMaskPhase: return WTF.makeStringFromLatin1Characters("PaintingChildClippingMaskPhase".utf8.span)
+        case .PaintingSVGClippingMask: return WTF.makeStringFromLatin1Characters("PaintingSVGClippingMask".utf8.span)
+        case .CollectingEventRegion: return WTF.makeStringFromLatin1Characters("CollectingEventRegion".utf8.span)
+        case .PaintingSkipDescendantViewTransition:
+            return WTF.makeStringFromLatin1Characters("PaintingSkipDescendantViewTransition".utf8.span)
         default: return WTF.String()
         }
     }
