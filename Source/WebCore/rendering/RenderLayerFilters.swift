@@ -524,8 +524,11 @@ extension WebCore.RenderLayer {
             return
         }
         renderLayerFiltersTable.withLock { table in
-            if table[owner]?.paintScopeGeneration == generation {
-                table[owner]?.hasPaintScope = false
+            // FIXME: Mutate the filters in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol).
+            if var filters = table[owner], filters.paintScopeGeneration == generation {
+                filters.hasPaintScope = false
+                table[owner] = filters
             }
         }
     }

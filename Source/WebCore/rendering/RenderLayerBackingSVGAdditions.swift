@@ -148,10 +148,16 @@ private func setSVGPaintOrderSegmentBounds(_ bounds: WebCore.FloatRect, for back
     let width = bounds.width()
     let height = bounds.height()
     svgPaintOrderSegmentsTable.withLock { table in
-        table[backingID]?[index].boundsX = x
-        table[backingID]?[index].boundsY = y
-        table[backingID]?[index].boundsWidth = width
-        table[backingID]?[index].boundsHeight = height
+        // FIXME: Mutate the segment list in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+        // symbol). Until then the segment list is taken out, so that its storage is not copied, and put back.
+        guard var segments = table.removeValue(forKey: backingID) else {
+            return
+        }
+        segments[index].boundsX = x
+        segments[index].boundsY = y
+        segments[index].boundsWidth = width
+        segments[index].boundsHeight = height
+        table[backingID] = segments
     }
 }
 

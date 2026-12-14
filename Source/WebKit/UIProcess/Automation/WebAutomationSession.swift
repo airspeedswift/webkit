@@ -1336,7 +1336,12 @@ func swiftSetSessionPermissions(_ stateID: UInt64, _ permissions: WTF.JSONImpl.A
 
     if let updatedGetUserMedia {
         sessionStateTable.withLock { table in
-            table.states[stateID]?.permissionForGetUserMedia = updatedGetUserMedia
+            // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol).
+            if var state = table.states[stateID] {
+                state.permissionForGetUserMedia = updatedGetUserMedia
+                table.states[stateID] = state
+            }
         }
     }
     return WTF.String()
@@ -1403,7 +1408,12 @@ func swiftSetFilesToSelectForFileUpload(
         swiftFiles.append(files[index].description)
     }
     sessionStateTable.withLock { table in
-        table.states[stateID]?.filesToSelectForFileUpload = swiftFiles
+        // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+        // symbol).
+        if var state = table.states[stateID] {
+            state.filesToSelectForFileUpload = swiftFiles
+            table.states[stateID] = state
+        }
     }
 }
 
@@ -1956,7 +1966,12 @@ func swiftUpdateLastPosition(_ stateID: UInt64, _ x: Int32, _ y: Int32, _ maxDis
 @used
 func swiftSetSimulatingTouchInteraction(_ stateID: UInt64, _ simulating: Bool) {
     sessionStateTable.withLock { table in
-        table.states[stateID]?.simulatingTouchInteraction = simulating
+        // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+        // symbol).
+        if var state = table.states[stateID] {
+            state.simulatingTouchInteraction = simulating
+            table.states[stateID] = state
+        }
     }
 }
 
@@ -1989,7 +2004,14 @@ func swiftHasPendingCloseCallbacks(_ stateID: UInt64, _ pageID: UInt64) -> Bool 
 func swiftCompletePendingCloseCallbacks(_ session: WebKit.WebAutomationSession, _ pageID: UInt64) {
     let stateID = session.m_swiftStateID
     let ids: [UInt64] = sessionStateTable.withLock { table in
-        table.states[stateID]?.pendingCloseCallbacksPerPage.removeValue(forKey: pageID) ?? []
+        // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+        // symbol). Until then the state is taken out, so that its callback table is not copied, and put back.
+        guard var state = table.states.removeValue(forKey: stateID) else {
+            return []
+        }
+        let ids = state.pendingCloseCallbacksPerPage.removeValue(forKey: pageID) ?? []
+        table.states[stateID] = state
+        return ids
     }
     let empty = WTF.String()
     for id in ids {
@@ -3266,7 +3288,12 @@ extension WebKit.WebAutomationSession {
     func forgetPressedMouseButton(_ button: WebKit.MouseButton) {
         let stateID = m_swiftStateID
         sessionStateTable.withLock { table in
-            table.states[stateID]?.mouseButtonsCurrentlyDown[Int32(button.rawValue)] = false
+            // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol). Until then the state is taken out, so that its button table is not copied, and put back.
+            if var state = table.states.removeValue(forKey: stateID) {
+                state.mouseButtonsCurrentlyDown[Int32(button.rawValue)] = false
+                table.states[stateID] = state
+            }
         }
         syncMouseButtonDown(button, false)
     }

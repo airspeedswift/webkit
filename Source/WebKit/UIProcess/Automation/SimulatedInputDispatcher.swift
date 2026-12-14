@@ -619,11 +619,17 @@ func beginSimulatedInputDispatcherRun(
     let frameIDValue: UInt64? = frameID != 0 ? frameID : nil
     let optionsValue = RunOptionsValue(options)
     dispatcherStateTable.withLock { table in
-        table.states[stateID]?.frameIDValue = frameIDValue
-        table.states[stateID]?.options = optionsValue
-        table.states[stateID]?.keyframes = []
-        table.states[stateID]?.keyframeIndex = 0
-        table.states[stateID]?.inputSourceStateIndex = 0
+        // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+        // symbol).
+        guard var state = table.states[stateID] else {
+            return
+        }
+        state.frameIDValue = frameIDValue
+        state.options = optionsValue
+        state.keyframes = []
+        state.keyframeIndex = 0
+        state.inputSourceStateIndex = 0
+        table.states[stateID] = state
     }
 }
 
@@ -631,7 +637,13 @@ func beginSimulatedInputDispatcherRun(
 @used
 func appendSimulatedInputKeyFrame(_ stateID: UInt64, _ isResetKeyFrame: Bool) {
     dispatcherStateTable.withLock { table in
-        table.states[stateID]?.keyframes.append(KeyFrame(states: [], isResetKeyFrame: isResetKeyFrame))
+        // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+        // symbol). Until then the state is taken out, so that its key frame list is not copied, and put back.
+        guard var state = table.states.removeValue(forKey: stateID) else {
+            return
+        }
+        state.keyframes.append(KeyFrame(states: [], isResetKeyFrame: isResetKeyFrame))
+        table.states[stateID] = state
     }
 }
 
@@ -1581,16 +1593,21 @@ extension WebKit.SimulatedInputDispatcher {
     ) {
         let stateID = swiftStateID()
         dispatcherStateTable.withLock { table in
-            table.states[stateID]?.pendingMouseInteractions
-                .append(
-                    PendingMouseInteraction(
-                        interaction: interaction,
-                        button: button,
-                        location: location,
-                        pointerType: pointerType,
-                        completion: completion
-                    )
+            // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol). Until then the state is taken out, so that its pending interaction list is not copied, and put back.
+            guard var state = table.states.removeValue(forKey: stateID) else {
+                return
+            }
+            state.pendingMouseInteractions.append(
+                PendingMouseInteraction(
+                    interaction: interaction,
+                    button: button,
+                    location: location,
+                    pointerType: pointerType,
+                    completion: completion
                 )
+            )
+            table.states[stateID] = state
         }
         dispatchNextMouseInteraction()
     }
@@ -1755,10 +1772,15 @@ extension WebKit.SimulatedInputDispatcher {
     ) {
         let stateID = swiftStateID()
         dispatcherStateTable.withLock { table in
-            table.states[stateID]?.pendingWheelInteractions
-                .append(
-                    PendingWheelInteraction(location: location, delta: delta, completion: completion)
-                )
+            // FIXME: Mutate the state in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+            // symbol). Until then the state is taken out, so that its pending interaction list is not copied, and put back.
+            guard var state = table.states.removeValue(forKey: stateID) else {
+                return
+            }
+            state.pendingWheelInteractions.append(
+                PendingWheelInteraction(location: location, delta: delta, completion: completion)
+            )
+            table.states[stateID] = state
         }
         dispatchNextWheelInteraction()
     }

@@ -935,8 +935,11 @@ extension WebCore.RenderLayer {
         clearSVGChildRenderers()
         if renderLayerSVGDataCount.load(ordering: .relaxed) != 0 {
             renderLayerSVGDataTable.withLock { table in
-                if table[owner] != nil {
-                    table[owner]?.dirtyChildrenInDOMOrder()
+                // FIXME: Mutate the SVG data in place once a Dictionary _modify links under ThinLTO on Windows (undefined "_TC"
+                // symbol). Until then the SVG data is taken out, so that its child list is not copied, and put back.
+                if var data = table.removeValue(forKey: owner) {
+                    data.dirtyChildrenInDOMOrder()
+                    table[owner] = data
                 }
             }
         }
