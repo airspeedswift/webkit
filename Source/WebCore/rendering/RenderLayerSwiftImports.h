@@ -735,6 +735,13 @@ inline bool rendererHasPreserve3DTransformStyle(const RenderElement& renderer)
 
 bool rendererHasHDRContent(const RenderElement&);
 
+#if !ENABLE(ASYNC_SCROLLING)
+// A name for Swift, which cannot spell a class template specialization. With ENABLE(ASYNC_SCROLLING), ScrollingTree.h
+// gives it, through AsyncScrollingCoordinator.h.
+// FIXME: Remove when Swift can spell a class template specialization (rdar://170854276).
+using OptionalWheelScrollGestureState = std::optional<WheelScrollGestureState>;
+#endif
+
 inline bool isSVGElementReferencedByFEImage(const RenderLayerModelObject& renderer)
 {
     RefPtr svgElement = dynamicDowncast<SVGElement>(renderer.element());
