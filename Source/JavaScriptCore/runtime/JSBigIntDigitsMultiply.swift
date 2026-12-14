@@ -256,6 +256,121 @@ func squareCombaFixed4(_ x: Span<UInt64>, _ result: inout MutableSpan<UInt64>, _
 }
 
 @inline(never)
+func multiplyCombaFixed6(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout MutableSpan<UInt64>, _ offset: Int) -> Int {
+    precondition(x.count >= 6 && y.count >= 6 && offset >= 0 && result.count - offset >= 12)
+    // Cannot overflow: offset + 12 is at most result.count, so every offset &+ k below is an index in result.
+    let a0 = x[0]
+    let a1 = x[1]
+    let a2 = x[2]
+    let a3 = x[3]
+    let a4 = x[4]
+    let a5 = x[5]
+    let b0 = y[0]
+    let b1 = y[1]
+    let b2 = y[2]
+    let b3 = y[3]
+    let b4 = y[4]
+    let b5 = y[5]
+    var c = CombaAccumulator()
+    c.mac(a0, b0)
+    result[offset &+ 0] = c.storeAndShift()
+    c.mac(a0, b1)
+    c.mac(a1, b0)
+    result[offset &+ 1] = c.storeAndShift()
+    c.mac(a0, b2)
+    c.mac(a1, b1)
+    c.mac(a2, b0)
+    result[offset &+ 2] = c.storeAndShift()
+    c.mac(a0, b3)
+    c.mac(a1, b2)
+    c.mac(a2, b1)
+    c.mac(a3, b0)
+    result[offset &+ 3] = c.storeAndShift()
+    c.mac(a0, b4)
+    c.mac(a1, b3)
+    c.mac(a2, b2)
+    c.mac(a3, b1)
+    c.mac(a4, b0)
+    result[offset &+ 4] = c.storeAndShift()
+    c.mac(a0, b5)
+    c.mac(a1, b4)
+    c.mac(a2, b3)
+    c.mac(a3, b2)
+    c.mac(a4, b1)
+    c.mac(a5, b0)
+    result[offset &+ 5] = c.storeAndShift()
+    c.mac(a1, b5)
+    c.mac(a2, b4)
+    c.mac(a3, b3)
+    c.mac(a4, b2)
+    c.mac(a5, b1)
+    result[offset &+ 6] = c.storeAndShift()
+    c.mac(a2, b5)
+    c.mac(a3, b4)
+    c.mac(a4, b3)
+    c.mac(a5, b2)
+    result[offset &+ 7] = c.storeAndShift()
+    c.mac(a3, b5)
+    c.mac(a4, b4)
+    c.mac(a5, b3)
+    result[offset &+ 8] = c.storeAndShift()
+    c.mac(a4, b5)
+    c.mac(a5, b4)
+    result[offset &+ 9] = c.storeAndShift()
+    c.mac(a5, b5)
+    result[offset &+ 10] = c.storeAndShift()
+    result[offset &+ 11] = c.low()
+    return 12
+}
+
+@inline(never)
+func squareCombaFixed6(_ x: Span<UInt64>, _ result: inout MutableSpan<UInt64>, _ offset: Int) -> Int {
+    precondition(x.count >= 6 && offset >= 0 && result.count - offset >= 12)
+    // Cannot overflow: offset + 12 is at most result.count, so every offset &+ k below is an index in result.
+    let a0 = x[0]
+    let a1 = x[1]
+    let a2 = x[2]
+    let a3 = x[3]
+    let a4 = x[4]
+    let a5 = x[5]
+    var c = CombaAccumulator()
+    c.mac(a0, a0)
+    result[offset &+ 0] = c.storeAndShift()
+    c.macDoubled(a0, a1)
+    result[offset &+ 1] = c.storeAndShift()
+    c.macDoubled(a0, a2)
+    c.mac(a1, a1)
+    result[offset &+ 2] = c.storeAndShift()
+    c.macDoubled(a0, a3)
+    c.macDoubled(a1, a2)
+    result[offset &+ 3] = c.storeAndShift()
+    c.macDoubled(a0, a4)
+    c.macDoubled(a1, a3)
+    c.mac(a2, a2)
+    result[offset &+ 4] = c.storeAndShift()
+    c.macDoubled(a0, a5)
+    c.macDoubled(a1, a4)
+    c.macDoubled(a2, a3)
+    result[offset &+ 5] = c.storeAndShift()
+    c.macDoubled(a1, a5)
+    c.macDoubled(a2, a4)
+    c.mac(a3, a3)
+    result[offset &+ 6] = c.storeAndShift()
+    c.macDoubled(a2, a5)
+    c.macDoubled(a3, a4)
+    result[offset &+ 7] = c.storeAndShift()
+    c.macDoubled(a3, a5)
+    c.mac(a4, a4)
+    result[offset &+ 8] = c.storeAndShift()
+    c.macDoubled(a4, a5)
+    result[offset &+ 9] = c.storeAndShift()
+    c.mac(a5, a5)
+    result[offset &+ 10] = c.storeAndShift()
+    result[offset &+ 11] = c.low()
+    return 12
+}
+
+@inline(never)
 func multiplyCombaFixed8(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout MutableSpan<UInt64>, _ offset: Int) -> Int {
     precondition(x.count >= 8 && y.count >= 8 && offset >= 0 && result.count - offset >= 16)
     // Cannot overflow: offset + 16 is at most result.count, so every offset &+ k below is an index in result.
@@ -956,6 +1071,8 @@ func multiplyCombaFixed(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout Mu
         return multiplyCombaFixed2(x, y, &result, offset)
     case 4:
         return multiplyCombaFixed4(x, y, &result, offset)
+    case 6:
+        return multiplyCombaFixed6(x, y, &result, offset)
     case 8:
         return multiplyCombaFixed8(x, y, &result, offset)
     case maxCombaFixedSize:
@@ -973,6 +1090,8 @@ func squareCombaFixed(_ x: Span<UInt64>, _ result: inout MutableSpan<UInt64>, _ 
         return squareCombaFixed2(x, &result, offset)
     case 4:
         return squareCombaFixed4(x, &result, offset)
+    case 6:
+        return squareCombaFixed6(x, &result, offset)
     case 8:
         return squareCombaFixed8(x, &result, offset)
     case maxCombaFixedSize:
