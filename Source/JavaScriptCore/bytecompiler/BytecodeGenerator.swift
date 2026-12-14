@@ -1469,6 +1469,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     }
 
     // Moves src to dst if dst is not null and is different from src, otherwise just returns src.
+    @inline(always)
     @discardableResult
     mutating func move(_ dst: RegisterID?, _ src: RegisterID, in context: inout GeneratorContext) -> RegisterID? {
         if dst.isIgnoredResult {
@@ -1495,6 +1496,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
     }
 
     // Hands an ignored-result destination on unchanged after the static property analyzer forgets it.
+    @inline(always)
     mutating func kill(_ dst: RegisterID, in context: inout GeneratorContext) -> RegisterID {
         scratch.value.staticPropertyAnalyzer.kill(dst, sink: &sink, context: &context)
         return dst
@@ -1506,6 +1508,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
 
     // MARK: Labels
 
+    @inline(always)
     mutating func newLabel() -> Label {
         // Allocate new label ID.
         sink.labels.newLabel()
@@ -1627,10 +1630,12 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         emitBytecode(node, dst, in: &context)
     }
 
+    @inline(always)
     mutating func emitNodeInTailPosition(_ node: StmtID, in context: inout GeneratorContext) {
         emitNodeInTailPosition(nil, node, in: &context)
     }
 
+    @inline(always)
     @discardableResult
     mutating func emitNode(_ dst: RegisterID?, _ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
         let savedTailCall = exchange(&allowTailCallOptimization, with: false)
@@ -1642,6 +1647,7 @@ struct BytecodeGenerator: ~Copyable, ~Escapable {
         return emitNodeInTailPosition(dst, node, in: &context)
     }
 
+    @inline(always)
     @discardableResult
     mutating func emitNode(_ node: ExprID, in context: inout GeneratorContext) -> RegisterID? {
         emitNode(nil, node, in: &context)

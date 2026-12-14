@@ -1131,7 +1131,7 @@ extension ASTArena {
     }
 
     mutating func makeUnaryOp(_ location: JSC.JSTokenLocation, _ operation: UnaryOpNode.Operation, _ expr: ExprID) -> ExprID {
-        makeUnaryOp(location, operation, expr, Self.header(of: expr, in: Ref(self)).resultDescriptor)
+        makeUnaryOp(location, operation, expr, Self.resultDescriptor(of: expr, in: Ref(self)))
     }
 
     /// A unary operator whose operand's result type the caller has.
