@@ -59,6 +59,7 @@ class InternalFunction;
 class JSFunction;
 class JSString;
 class LLIntOffsetsExtractor;
+class LocalAllocator;
 class MarkedBlock;
 class ObjectInitializationScope;
 class PropertyDescriptor;
@@ -959,6 +960,7 @@ public:
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue, unsigned);
 
     static JSFinalObject* createDefaultEmptyObject(JSGlobalObject*);
+    static JSFinalObject* createDefaultEmptyObjectWithAllocator(VM&, LocalAllocator&, StructureID);
 
     DECLARE_VISIT_CHILDREN_WITH_MODIFIER(JS_EXPORT_PRIVATE);
 

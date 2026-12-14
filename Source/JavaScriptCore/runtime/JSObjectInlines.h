@@ -1304,6 +1304,21 @@ ALWAYS_INLINE JSFinalObject* JSFinalObject::createDefaultEmptyObject(JSGlobalObj
     return finalObject;
 }
 
+ALWAYS_INLINE JSFinalObject* JSFinalObject::createDefaultEmptyObjectWithAllocator(VM& vm, LocalAllocator& allocator, StructureID structureID)
+{
+    static_assert(defaultSizeInBytes == WTF::roundUpToMultipleOf<atomSize>(defaultSizeInBytes));
+    ASSERT(allocator.cellSize() == defaultSizeInBytes);
+    void* mem = allocator.allocate(vm.heap, defaultSizeInBytes, nullptr, AllocationFailureMode::Assert);
+#if ENABLE(GC_VALIDATION)
+    ASSERT(!vm.isInitializingObject());
+    vm.setInitializingObjectClass(info());
+#endif
+    static_cast<JSCell*>(mem)->clearStructure();
+    JSFinalObject* finalObject = new (NotNull, mem) JSFinalObject(CreatingWellDefinedBuiltinCell, structureID);
+    finalObject->finishCreation(vm);
+    return finalObject;
+}
+
 inline ContiguousJSValues JSObject::tryMakeWritableInt32(VM& vm)
 {
     if (hasInt32(indexingType()) && !isCopyOnWrite(indexingMode())) [[likely]]

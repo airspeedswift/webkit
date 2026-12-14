@@ -30,6 +30,7 @@
 #include "config.h"
 #include "LiteralParser.h"
 
+#include "ButterflyInlines.h"
 #include "CodeBlock.h"
 #include "DecimalNumberScanner.h"
 #include "LiteralParserSwiftInlines.h"
@@ -65,6 +66,7 @@ JSONParseState<CharType, sinkMode>::JSONParseState(JSGlobalObject* globalObject,
     , m_emptyObjectStructure(globalObject->objectStructureForObjectConstructor())
     , m_emptyObjectStructureID(globalObject->objectStructureIDForObjectConstructor())
     , m_emptyObjectNameIndex(static_cast<uint8_t>(JSONCache::nameIndex(m_emptyObjectStructureID)))
+    , m_defaultObjectAllocator(vm.cellSpace().allocatorFor(JSFinalObject::allocationSize(JSFinalObject::defaultInlineCapacity), AllocatorForMode::EnsureAllocator).localAllocator())
     , m_emptyArrayStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithUndecided))
     , nullOrCodeBlock(nullOrCodeBlock)
     , parserMode(mode)
@@ -74,6 +76,7 @@ JSONParseState<CharType, sinkMode>::JSONParseState(JSGlobalObject* globalObject,
     , jsonpResults(jsonpResults)
 {
     ASSERT(m_emptyObjectStructure->id() == m_emptyObjectStructureID);
+    RELEASE_ASSERT(m_defaultObjectAllocator);
     // Source ranges are recorded only by the iterative parse, which keeps every frame in frames.
     RELEASE_ASSERT(!ranges || iterative);
     RELEASE_ASSERT(sinkMode == JSONParseSinkMode::Any || (!iterative && mode == this->mode()));
@@ -101,6 +104,12 @@ NEVER_INLINE COLD JSArray* JSONParseState<CharType, sinkMode>::createEmptyArrayS
     auto scope = DECLARE_THROW_SCOPE(vm);
     throwOutOfMemoryError(globalObject, scope);
     return nullptr;
+}
+
+template<typename CharType, JSONParseSinkMode sinkMode>
+NEVER_INLINE JSObject* JSONParseState<CharType, sinkMode>::createDefaultEmptyObjectSlow()
+{
+    return JSFinalObject::createDefaultEmptyObject(globalObject);
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
@@ -346,35 +355,37 @@ NEVER_INLINE JSArray* JSONParseState<CharType, sinkMode>::materializeArray(unsig
         break;
     }
 
-    {
-        ObjectInitializationScope initializationScope(vm);
-        Structure* structure = globalObject->arrayStructureForIndexingTypeDuringAllocation(indexingType);
-        if (JSArray* array = JSArray::tryCreateUninitializedRestricted(initializationScope, structure, length)) [[likely]] {
-            // The structure can have a different shape than requested, for example when double arrays are disabled.
-            IndexingType shape = array->indexingType() & IndexingShapeMask;
+    Structure* structure = globalObject->arrayStructureForIndexingTypeDuringAllocation(indexingType);
+    IndexingType actualIndexingType = structure->indexingType();
+    if (!hasAnyArrayStorage(actualIndexingType) && length <= MAX_STORAGE_VECTOR_LENGTH) [[likely]] {
+        ASSERT(!structure->outOfLineCapacity());
+        unsigned vectorLength = Butterfly::optimalContiguousVectorLength(static_cast<size_t>(0), length);
+        void* memory = vm.auxiliarySpace().allocate(
+            vm,
+            Butterfly::totalSize(0, 0, true, vectorLength * sizeof(EncodedJSValue)),
+            nullptr, AllocationFailureMode::ReturnNull);
+        if (memory) [[likely]] {
+            Butterfly* butterfly = Butterfly::fromBase(memory, 0, 0);
+            butterfly->setVectorLength(vectorLength);
+            butterfly->setPublicLength(length);
             WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-            if (shape == DoubleShape) {
+            if (hasDouble(actualIndexingType)) {
                 // JSON has no NaN, so every element can be stored as a double.
-                double* data = array->butterfly()->contiguousDouble().data();
+                auto data = unsafeMakeSpan(butterfly->contiguousDouble().data(), length);
                 for (unsigned i = 0; i < length; ++i)
                     data[i] = values[i].asNumber();
-            } else if (shape == Int32Shape || shape == ContiguousShape) {
-                ContiguousJSValues data = array->butterfly()->contiguous();
-                for (unsigned i = 0; i < length; ++i)
-                    data.at(array, i).setWithoutWriteBarrier(values[i]);
-                if (shape == ContiguousShape)
-                    vm.writeBarrier(array);
             } else {
-                for (unsigned i = 0; i < length; ++i)
-                    array->initializeIndex(initializationScope, i, values[i]);
+                auto dst = unsafeMakeSpan(std::bit_cast<JSValue*>(butterfly->contiguous().data()), length);
+                WTF::copyElements(dst, values);
             }
             WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
-            return array;
+            Butterfly::clearRange(actualIndexingType, butterfly, length, vectorLength);
+            return JSArray::createWithButterfly(vm, nullptr, structure, butterfly);
         }
     }
 
-    // Lengths beyond what a contiguous vector can hold, and allocation failures, grow an empty array
-    // instead so that they report out of memory rather than crashing.
+    // Array storage shapes take the general path, and so do lengths beyond what a contiguous vector
+    // can hold and allocation failures, which have to report out of memory rather than crash.
     JSArray* array = constructEmptyArray(globalObject, nullptr);
     RETURN_IF_EXCEPTION(scope, nullptr);
     for (unsigned i = 0; i < length; ++i) {

@@ -622,13 +622,14 @@ ALWAYS_INLINE bool JSONCache::longTextMatches(std::span<const Latin1Character> e
     return true;
 }
 
-NEVER_INLINE inline const JSONCache::StringEntry* JSONCache::findLongString(VM& vm, std::span<const Latin1Character> source, StructureID keepAlive)
+ALWAYS_INLINE const JSONCache::StringEntry* JSONCache::findLongString(VM& vm, std::span<const Latin1Character> source, StructureID keepAlive)
 {
     auto length = boundedValueLength(source);
     if (!length || *length <= maxAtomizeStringLength)
         return nullptr;
     auto index = longStringIndex(source.data() + 1, *length);
     auto entries = std::span { m_longStrings }.subspan(index.set, longStringWays);
+#pragma clang loop unroll(disable)
     for (unsigned way = 0; way < longStringWays; ++way) {
         JSString* string = entries[way].string();
         if (!string)

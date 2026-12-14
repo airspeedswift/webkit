@@ -48,7 +48,7 @@ std::span<const Latin1Character> JSONCache::recordableName(Structure* from, Stru
     return characters;
 }
 
-const JSONCache::StringEntry* JSONCache::addLongString(VM& vm, std::span<const Latin1Character> source, size_t searchedLength, LongStringIndex index, StructureID keepAlive)
+NEVER_INLINE const JSONCache::StringEntry* JSONCache::addLongString(VM& vm, std::span<const Latin1Character> source, size_t searchedLength, LongStringIndex index, StructureID keepAlive)
 {
     ASSERT(maxAtomizeStringLength < searchedLength && searchedLength <= longStringSearchLength);
     EnsureStillAliveScope keepAliveScope(keepAlive ? keepAlive.decode() : nullptr);

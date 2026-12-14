@@ -43,6 +43,10 @@
 #include <wtf/Range.h>
 #include <wtf/SIMDHelpers.h>
 
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+#include <wtf/fast_float/fast_float.h>
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+
 namespace JSC {
 
 enum class JSONParseFrameKind : uint8_t { None, Array, Object, ObjectWithName };
@@ -117,6 +121,15 @@ public:
         if (!array) [[unlikely]]
             return createEmptyArraySlow();
         return array;
+    }
+
+    ALWAYS_INLINE JSObject* createDefaultEmptyObject()
+    {
+#if !ENABLE(GC_VALIDATION)
+        return JSFinalObject::createDefaultEmptyObjectWithAllocator(vm, *m_defaultObjectAllocator, m_emptyObjectStructureID);
+#else
+        return createDefaultEmptyObjectSlow();
+#endif
     }
 
     // Saves only kind and elementStackBase when the parent is a non-iterative Array or None; for an Object, decodes
@@ -196,6 +209,7 @@ public:
     NEVER_INLINE bool storeProperty(Frame&, JSValue);
     NEVER_INLINE COLD bool throwOutOfMemory();
     NEVER_INLINE COLD JSArray* createEmptyArraySlow();
+    NEVER_INLINE JSObject* createDefaultEmptyObjectSlow();
     NEVER_INLINE void recordValueRange(JSValue);
     NEVER_INLINE void growOutOfLineStorage(JSObject*, StructureID originalStructureID, StructureID newStructureID);
     template<typename KeyCharType> NEVER_INLINE void resolveKeySlow(std::span<const KeyCharType>, size_t charactersToEnd);
@@ -258,6 +272,7 @@ public:
     Structure* const m_emptyObjectStructure;
     const StructureID m_emptyObjectStructureID;
     const uint8_t m_emptyObjectNameIndex;
+    LocalAllocator* const m_defaultObjectAllocator;
     Structure* m_emptyArrayStructure;
     CodeBlock* const nullOrCodeBlock;
     static constexpr bool is8Bit = std::is_same_v<CharType, Latin1Character>;
@@ -345,7 +360,7 @@ ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::beginObject(size_t start)
 {
     auto& state = static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this);
     Structure* pendingStructure = state.pendingPropertyStructure();
-    JSObject* object = JSFinalObject::createDefaultEmptyObject(state.globalObject);
+    JSObject* object = state.createDefaultEmptyObject();
     ensureStillAliveHere(pendingStructure);
     if (!state.ranges() && state.savedFrameCount < state.savedFrames.size()) [[likely]] {
         state.saveTopFrame(state.savedFrames[state.savedFrameCount++], pendingStructure);
@@ -374,7 +389,7 @@ ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::emptyObject(size_t start, 
     if (state.ranges()) [[unlikely]]
         return beginObject(start) && endObject(end);
     Structure* pendingStructure = state.pendingPropertyStructure();
-    JSObject* object = JSFinalObject::createDefaultEmptyObject(state.globalObject);
+    JSObject* object = state.createDefaultEmptyObject();
     ensureStillAliveHere(pendingStructure);
     return state.template storeValue<true>(object);
 }
@@ -483,7 +498,15 @@ ALWAYS_INLINE double JSONParseSink<CharType, sinkMode>::parseNumber(std::span<co
 template<typename CharType, JSONParseSinkMode sinkMode>
 ALWAYS_INLINE double JSONParseSink<CharType, sinkMode>::parseDoubleFromDecimalDigitsSlow(uint64_t mantissa, int64_t exponent)
 {
-    return WTF::parseDoubleFromDecimalDigitsSlow(mantissa, exponent);
+    // compute_float needs the digits themselves, for a slower comparison, only when the mantissa has been
+    // truncated, and a mantissa of at most 19 digits is exact.
+    WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+    auto adjusted = fast_float::compute_float<fast_float::binary_format<double>>(exponent, mantissa);
+    RELEASE_ASSERT(adjusted.power2 >= 0);
+    double doubleValue = 0;
+    fast_float::to_float(false, adjusted, doubleValue);
+    WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+    return doubleValue;
 }
 
 } // namespace JSC
