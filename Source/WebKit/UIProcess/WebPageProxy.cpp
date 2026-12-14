@@ -21504,6 +21504,11 @@ uint64_t WebPageProxy::logIdentifier() const
     return intHash(identifier().toUInt64());
 }
 
+String WebPageProxy::releaseLogPointer() const
+{
+    return WTF::toString(RawPointer(this));
+}
+
 void WebPageProxy::configureLoggingChannel(const String& channelName, WTFLogChannelState state, WTFLogLevel level)
 {
 #if !RELEASE_LOG_DISABLED
