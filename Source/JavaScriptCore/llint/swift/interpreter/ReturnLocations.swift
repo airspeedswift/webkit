@@ -95,7 +95,7 @@ func llintEnterJITAtLoop(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 #if LLINT_PROBE_LOOP_OSR_ENTRY
   canaryTrapAlways()
 #endif
-  let jitData = unsafe cfr.codeBlockView.jitData
+  let jitData = cfr.codeBlockView.jitData
   unsafe LLIntRegs.setSP(sp.raw)
   let entry = unsafe llintAsJITLoopEntry(target)
   become entry(md, jitData, numberTag, notCellMask)
@@ -107,7 +107,7 @@ func llintReturnFrame() -> (cfr: CallFrame, table: DispatchTable, codeBlock: Cod
 #if LLINT_PROBE_RETURN_FRAME
   if cfr.address != 1 { LLIntRegs.trap() }
 #endif
-  let cb = unsafe cfr.codeBlockView
+  let cb = cfr.codeBlockView
   let ucb = cb.unlinked
   let bounds = LLIntBounds(cb, ucb)
   unsafe LLIntRegs.setSP(cfr.address &- bounds.locals &* 8)
@@ -117,7 +117,7 @@ func llintReturnFrame() -> (cfr: CallFrame, table: DispatchTable, codeBlock: Cod
 @inline(always)
 func llintEntryFrame() -> (cfr: CallFrame, table: DispatchTable, codeBlock: CodeBlockView, x24: UnlinkedCodeBlockView, bounds: LLIntBounds) {
   let cfr = CallFrame.fromFP()
-  let cb = unsafe cfr.codeBlockView
+  let cb = cfr.codeBlockView
   let ucb = cb.unlinked
   return (cfr, .narrow, cb, ucb, LLIntBounds(cb, ucb))
 }

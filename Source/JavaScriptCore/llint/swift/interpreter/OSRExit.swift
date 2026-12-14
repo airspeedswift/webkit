@@ -92,7 +92,7 @@ func llintCheckpointReturnSlow(_ md: MetadataTable?, _ pb: BytecodePtr?, _ numbe
   case 1: r = llint_slow_path_checkpoint_osr_exit_from_inlined_call(cfr.cPtr, UInt64(result))
   default: r = llint_slow_path_array_sort_comparator_return(cfr.cPtr, 0)
   }
-  let cb = unsafe cfr.codeBlockView
+  let cb = cfr.codeBlockView
   let r0 = r.first
   let newPB = r0 == 1 ? cb.jitDataOptional : pb
   if _slowPath(cb.vm.hasException) {

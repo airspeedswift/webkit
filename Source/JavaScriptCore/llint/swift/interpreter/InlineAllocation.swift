@@ -121,7 +121,7 @@ func createClonedArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallF
   let count = Int(cfr.argumentCountIncludingThis) &- 1
   let callee = cfr.calleeValue
   // A local function, not a closure: no `unsafe` is written inside a closure outside the view files.
-  @unsafe func argument(_ i: Int) -> UInt64 { unsafe cfr.argumentValue(1 &+ i) ?? LLINT_JSVALUE_UNDEFINED }
+  func argument(_ i: Int) -> UInt64 { cfr.argumentValue(1 &+ i) ?? LLINT_JSVALUE_UNDEFINED }
   guard count >= 0, count <= 32, callee & notCellMask == 0, unsafe JSCellView(callee, notCellMask).jsType == LLINT_JSTYPE_JS_FUNCTION,
         let v = unsafe x23.vm.makeClonedArguments(globalObject: x23.globalObject, callee: callee, count: count, numberTag: numberTag,
                                            element: argument)
@@ -141,9 +141,9 @@ func createRestW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
   let argc = Int(cfr.argumentCountIncludingThis) &- 1
   let count = argc > skip ? argc &- skip : 0
   // A local function, not a closure: no `unsafe` is written inside a closure outside the view files.
-  @unsafe func argument(_ i: Int) -> UInt64 { unsafe cfr.argumentValue(1 &+ skip &+ i) ?? LLINT_JSVALUE_UNDEFINED }
+  func argument(_ i: Int) -> UInt64 { cfr.argumentValue(1 &+ skip &+ i) ?? LLINT_JSVALUE_UNDEFINED }
   guard count <= 32,
-        let v = unsafe x23.vm.makeRestArray(globalObject: x23.globalObject, count: count, element: argument)
+        let v = x23.vm.makeRestArray(globalObject: x23.globalObject, count: count, element: argument)
   else { return false }
   f.storeW(W.self, bs, pc, 1, v)
   return true

@@ -117,10 +117,11 @@
 #    @safe: a check of one call bounds nothing over repeated calls (IPIntStack.drop(8) in a loop moved sp anywhere).
 #    A private, unmarked helper that stores its parameter (MetadataEntry.setU32) counts as a store, to a fixpoint.
 # 6. In a view file, a function or computed property visible outside the file that makes a view, a TailPtr, a code
-#    pointer or a span (start or count) of a word it reads from a frame slot or the value stack (FrameSpan.read /
-#    value, the header and callee-save slots, the callee / CodeBlock / frame-record / argument-count words, an
-#    IPIntStack slot), unless it is @unsafe: those slots hold whatever the interpreter last stored there
-#    (CallFrame.codeBlockView, calleeCell, callerFPTail, argumentValue, FrameSpan.bytecodeCellOperand).
+#    pointer or a span (start or count) of a word it reads from a writable frame slot or the value stack
+#    (FrameSpan.read / value / operand / thisValue / argumentValue, an IPIntStack slot), unless it is @unsafe: those
+#    slots hold whatever the interpreter last stored there (FrameSpan.bytecodeCellOperand). Header and callee-save
+#    slots [-4, 5) are excluded by FrameSpan.write and written only by @unsafe setters / prologues / typed
+#    storeCalleeSaves, so reads strictly of [-4, 5) may be @safe.
 # 6b. In a view file, any function (private ones too) that applies JSCellView(address:) to a word other than a view's
 #    own `raw`, unless it is @unsafe (a safe setter can store a JSValue in that slot: a property, a lexical variable,
 #    an internal field such as a StringObject's value) or @safe (the comment names a field only C++ or an @unsafe view
@@ -174,10 +175,14 @@ RAW_OPS = re.compile(r'\b(Unsafe\w*Pointer|unsafeBitCast|inttoptr\w*|assumingMem
                      r'_overrideLifetime|unsafeLoad\w*|_unsafeStart|Builtin\.(?:load\w*|store\w*|atomic\w*|cmpxchg\w*|'
                      r'call\w*ReturningTo\w*|RawPointer|write\w+))\b')
 SPAN_CONV = r'(?<![\w.])(?:Mutable)?(?:Raw)?Span\s*(?:<[^>]*>)?\s*\(\s*_unsafeStart\s*:'
-FRAME_WORDS = re.compile(r'(?<![\w])(?:read|value|operand|operandW|valueW|headerSlots|calleeSaveSlots|calleeValue|'
-                         r'codeBlockAddress|codeBlockBits|callerFP|returnPC|thisValue|argumentValue|'
-                         r'argumentCountIncludingThis|argumentCountU32|argumentCountWord|argCountIncludingThis)\b\s*\(?|'
+# Writable frame slots and IPInt value-stack slots (FrameSpan.write excludes [-4, 5) on CallFrame, so CallFrame's own
+# header/callee-save reads strictly within [-4, 5) are not in FRAME_WORDS, while thisValue at slot 5, argumentValue
+# reading [cfr+5, ...), and CalleeFrameView's headerSpan() / calleeValue / codeBlockBits / codeBlockAddress /
+# argCountIncludingThis at [cfr - argv + 2 .. +4] stay tainted).
+FRAME_WORDS = re.compile(r'(?<![\w])(?:read|value|operand|operandW|valueW|thisValue|argumentValue|headerSpan)\b\s*\(?|'
                          r'\b(?:st|IPIntStack\(\))\.(?:u64|u32|v128)\s*\(')
+CALLEE_HEADER_WORDS = re.compile(r'(?<![\w])(?:calleeValue|codeBlockBits|codeBlockAddress|argCountIncludingThis)\b')
+CALLEE_HEADER_DOTTED = re.compile(r'(?<!\bself)\.(?:calleeValue|codeBlockBits|codeBlockAddress|argCountIncludingThis)\b')
 REG_WRITE = re.compile(r'\bBuiltin\.(?:write\w+|load(?:X19ToX24|D8ToD15))\b')
 # The Builtins a file outside the views may use: operations on values (no address, no type pun) and register reads.
 BUILTIN_VALUE_OK = re.compile(
@@ -865,26 +870,28 @@ def main(argv):
         if hits:
             errors.append('%s:%d: %s  [writes a register from %s: @unsafe, not @safe]'
                           % (f.path, f.line, f.text[:120], ', '.join(sorted(hits))))
-    # Rule 6: a trusted read of an untrusted word. A frame slot holds whatever FrameSpan.write last stored there and a
-    # value-stack slot whatever a push stored, so a view function visible outside its file that makes a view, a
-    # TailPtr, a code pointer or a span of a word it reads from either (FrameSpan.read / value, the header and callee-save
-    # slots, the callee / CodeBlock / frame-record words, an IPIntStack slot) is @unsafe, not @safe.
+    # Rule 6: a trusted read of an untrusted word. A writable frame slot holds whatever FrameSpan.write last stored
+    # there and a value-stack slot whatever a push stored, so a view function visible outside its file that makes a
+    # view, a TailPtr, a code pointer or a span of a word it reads from either (FrameSpan.read / value / operand,
+    # thisValue, argumentValue, an IPIntStack slot) is @unsafe, not @safe. Header/callee-save slots [-4, 5) are
+    # excluded by FrameSpan.write and written only by @unsafe setters / prologues / typed storeCalleeSaves.
     view_ctor = re.compile(r'(?<![\w.])(' + '|'.join(sorted(view_types | {'TailPtr'})) + r')(?:\s*\.\s*\w+)?\s*\(|'
                            + SPAN_CONV.replace('(?:Mutable)?(?:Raw)?Span', '((?:Mutable)?(?:Raw)?Span)'))
     for f in view_funcs:
         if f.private or f.unsafe:
             continue
+        extra_fw = CALLEE_HEADER_DOTTED if f.owner == 'CallFrame' else CALLEE_HEADER_WORDS
         words = set()  # locals holding a frame or stack word, or a span over such words
         changed = True
         while changed:
             changed = False
             for lm in re.finditer(r'\b(?:let|var)\s+(\w+)\s*(?::[^=\n]*)?=\s*([^\n;]*)', f.body):
-                if lm.group(1) not in words and (FRAME_WORDS.search(lm.group(2)) or names(lm.group(2)) & words):
+                if lm.group(1) not in words and (FRAME_WORDS.search(lm.group(2)) or extra_fw.search(lm.group(2)) or names(lm.group(2)) & words):
                     words.add(lm.group(1))
                     changed = True
         for vm in view_ctor.finditer(f.body):
             arg = balanced(f.body, f.body.index('(', vm.start()))
-            if FRAME_WORDS.search(arg) or set(re.findall(r'[A-Za-z_]\w*', arg)) & words:
+            if FRAME_WORDS.search(arg) or extra_fw.search(arg) or set(re.findall(r'[A-Za-z_]\w*', arg)) & words:
                 errors.append('%s:%d: %s  [makes %s of a frame or stack word: @unsafe]'
                               % (f.path, f.line, f.text[:120], vm.group(1) or vm.group(2)))
                 break

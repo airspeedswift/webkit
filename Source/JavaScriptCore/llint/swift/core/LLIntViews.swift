@@ -56,13 +56,14 @@
 //   a field: the safe setProperty / setLexicalVar / setInternalField store any JSValue there, so a read that makes a
 //   cell of one is @unsafe (stringObjectValue) like JSCellView(cell:). Every JSCellView(address:) of a word read from
 //   memory states which kind of field the word is in (@safe naming a C++-only field, or @unsafe).
-// Not trusted: a word in a frame slot. FrameSpan.write stores any value at any index its bound admits, and the bound
-// [cfr - locals, cfr + 5 + parameters) covers the callee-save slots and the header (caller FP, return PC, CodeBlock,
-// callee, argument count) as well as the virtual registers. So every read that makes a view, a frame, a code pointer
-// or a TailPtr of a frame word is @unsafe (CallFrame.codeBlockView, calleeCell, callerFPTail, returnPCTail,
-// loadSavedRegisters, FrameSpan.bytecodeCellOperand, VMView.fromFrame), and so are the writes of the header that the
-// asm and C++ trust (writeFrameRecord, CalleeFrameView.setCodeBlock / setCallee / setArgCountIncludingThis,
-// headerSlots, calleeSaveSlots).
+// Not trusted: a word in a writable frame slot. FrameSpan.write stores any value at any index in
+// [cfr - locals, cfr - 4) union [cfr + 5, cfr + 5 + parameters), excluding the callee-save slots [-4, 0) and frame
+// header [0, 5) (caller FP, return PC, CodeBlock, callee, argument count). So any read that makes a view of a writable
+// frame slot is @unsafe (FrameSpan.bytecodeCellOperand), and so are the writes of the header that the asm and C++
+// trust (writeFrameRecord, CalleeFrameView.setCodeBlock / setCallee / setArgCountIncludingThis, headerSlots,
+// calleeSaveSlots). Reads strictly of the excluded [-4, 5) header and callee-save slots (CallFrame.codeBlockView,
+// calleeCell, callerFPTail, returnPCTail, loadSavedRegisters, argumentValue, VMView.fromFrame) are @safe because
+// FrameSpan.write traps on [-4, 5) and only @unsafe setters, prologues, or typed storeCalleeSaves write them.
 // Not trusted: a plain integer, whatever register it came from. The handler's NotCellMask argument (x28) is a typed
 // register parameter (NotCellMask, fileprivate init and fileprivate(set) raw), so helpers that only forward it are no
 // longer rule-4 @unsafe. A JSValue itself is a plain integer: JSCellView(cell:) and JSCellView(_:_:) check the tag
@@ -74,8 +75,7 @@
 // its parameter is an index or offset into a structure it owns that validated bytecode or metadata supplies; the
 // comment above each says which. The index contracts, uncounted (a wild index reaches any address without `unsafe`):
 // MetadataTable.entry (opcodeID and id; its align traps unless a power of two <= 8), the BytecodeStream reads and window (a pc plus an operand offset), FrameSpan.read / write
-// (a register operand; write's bound also admits the callee-save and header slots, which no
-// validated bytecode names as a destination; calleeFrame(argv:) checks 6 <= argv <= locals), structureChainMatches (a StructureID from metadata),
+// (a register operand; write's bound excludes the callee-save and header slots [-4, 5); calleeFrame(argv:) checks 6 <= argv <= locals), structureChainMatches (a StructureID from metadata),
 // setProperty / setLexicalVar / setInternalField / setDirectArgument (setInternalField checks the cell's allocation size and
 // setDirectArgument checks max(m_length, m_minCapacity); the contract still includes the receiver: called on another kind of cell,
 // a small index writes its C++ fields, a JSFunction's executable for one), storeCallSiteIndex and logShadowChicken's pc.
@@ -864,7 +864,7 @@ struct CalleeFrameView {
   @unsafe @inline(always) func setArgCountIncludingThis(_ count: UInt32) {
     unsafe UnsafeMutableRawPointer(raw).storeBytes(of: count, toByteOffset: LLINT_CALL_FRAME_ARG_COUNT_SLOT, as: UInt32.self)
   }
-  @inline(always) var argsStart: CallFrame { unsafe CallFrame(raw + 2) }
+  @unsafe @inline(always) var argsStart: CallFrame { unsafe CallFrame(raw + 2) }
 }
 
 @safe
@@ -899,16 +899,20 @@ struct FrameSpan {
     return unsafe _overrideLifetime(MutableSpan(_unsafeStart: cfr.raw - l, count: c), copying: ())
   }
 
-  // @safe: the value is a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:),
-  // and every read that makes a frame, code or cell reference of a frame slot is @unsafe (CallFrame.codeBlockView,
-  // calleeCell, callerFPTail, returnPCTail, FrameSpan.bytecodeCellOperand). The index is the validated-bytecode
-  // contract: the check admits [cfr - locals, cfr + 5 + parameters), so it also admits the callee-save slots and the
-  // header (caller FP, return PC, CodeBlock, callee, argument count), which no validated bytecode names as a
-  // destination; a wild index writes them, and the asm's returns and C++ trust them.
+  // @safe: the value is a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:).
+  // The writable set is [cfr - locals, cfr - calleeSaves) union [cfr + 5, cfr + 5 + parameters): the span check bounds
+  // [cfr - locals, cfr + 5 + parameters) and the unsigned range check excludes the callee-save slots [cfr - 4, cfr)
+  // and frame header [cfr, cfr + 5) (caller FP, return PC, CodeBlock, callee, argument count).
   @safe @inline(always) func write(_ idx: Int, _ val: UInt64) {
 #if LLINT_NO_FRAME_WRITE_CHECK
     unsafe cfr.raw[idx] = val
 #else
+    if _slowPath(
+      UInt(bitPattern: idx &+ LLINT_CALLEE_SAVE_SLOTS)
+        < UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &+ LLINT_CALL_FRAME_HEADER_SLOTS)
+    ) {
+      Builtin.int_trap()
+    }
     let l = Int(UInt32(truncatingIfNeeded: locals))
     var spn = checkedSpan()
     spn[idx &+ l] = val
@@ -993,24 +997,24 @@ struct CallFrame {
   }
 
   // Header slot accessors (fixed offsets [0..4] in every CallFrame).
-  // The words read as plain integers are safe. The reads that make a frame, code or cell reference of a slot are
-  // @unsafe: FrameSpan.write reaches every header slot (its bound covers [cfr - locals, cfr + 5 + parameters)), so a
-  // slot holds whatever the interpreter last wrote there. So is writeFrameRecord, which the asm's and C++'s frame
-  // walks and returns trust.
+  // FrameSpan.write excludes [-4, 5), so header slots [0..4] are written only by @unsafe setters (writeFrameRecord,
+  // CalleeFrameView.setCodeBlock / setCallee / setArgCountIncludingThis), prologues, or C++. Reads strictly of those
+  // slots (callerFPTail, returnPCTail, codeBlockView, calleeCell, argumentValue) are @safe. writeFrameRecord stays
+  // @unsafe because the asm's and C++'s frame walks and returns trust the frame record.
   @inline(always) var callerFP: UInt { UInt(unsafe headerSlots()[0]) }
   @inline(always) var returnPC: UInt { UInt(unsafe headerSlots()[1]) }
-  @unsafe @inline(always) var callerFPTail: TailPtr { unsafe TailPtr(bits: callerFP) }
-  @unsafe @inline(always) var returnPCTail: TailPtr { unsafe TailPtr(bits: returnPC) }
+  @safe @inline(always) var callerFPTail: TailPtr { unsafe TailPtr(bits: callerFP) }
+  @safe @inline(always) var returnPCTail: TailPtr { unsafe TailPtr(bits: returnPC) }
   @unsafe @inline(always) func writeFrameRecord(fp: UInt, lr: UInt) {
     var h = unsafe headerSlots()
     h[0] = UInt64(fp)
     h[1] = UInt64(lr)
   }
   @inline(always) var codeBlockAddress: UInt { UInt(unsafe headerSlots()[2]) }
-  @unsafe @inline(always) var codeBlockView: CodeBlockView { CodeBlockView(codeBlockAddress) }
-  @inline(always) func clearCodeBlock() { var h = unsafe headerSlots(); h[2] = 0 }
+  @safe @inline(always) var codeBlockView: CodeBlockView { CodeBlockView(codeBlockAddress) }
+  @inline(always) fileprivate func clearCodeBlock() { var h = unsafe headerSlots(); h[2] = 0 }
   @inline(always) var calleeValue: UInt64 { unsafe headerSlots()[3] }
-  @unsafe @inline(always) var calleeCell: JSCellView { JSCellView(calleeValue) }
+  @safe @inline(always) var calleeCell: JSCellView { JSCellView(calleeValue) }
   @inline(always) var argumentCountIncludingThis: Int32 {
     Int32(bitPattern: argumentCountWord())
   }
@@ -1031,8 +1035,9 @@ struct CallFrame {
   }
 
   // Bounds-checked argument read for op_get_argument (handles argc > numParameters via Span over [cfr+5 ..< cfr+5+argc]).
-  // @unsafe: the span's count is the frame's argument-count word (see FrameSpan.write).
-  @unsafe @inline(always) func argumentValue(_ index: Int) -> UInt64? {
+  // @safe: the span's count is the frame's argument-count word in header slot 4, which FrameSpan.write excludes and
+  // only @unsafe setArgCountIncludingThis / prologues / C++ write; returns a plain JSValue word.
+  @safe @inline(always) func argumentValue(_ index: Int) -> UInt64? {
     let argc = argumentCountIncludingThis
     if argc <= Int32(truncatingIfNeeded: index) { return nil }
     let count = Int(UInt32(bitPattern: argc))
@@ -1088,9 +1093,9 @@ struct CallFrame {
   }
 
   // Leaving a frame: reload x25..x28 from cfr - 32 ..< cfr (restoreCalleeSavesUsedByLLInt).
-  // @unsafe: it makes the MetadataTable and BytecodePtr views of the callee-save slots' words, which
-  // FrameSpan.write's bound admits (see there).
-  @unsafe @inline(always) func loadSavedRegisters() -> SavedRegs {
+  // @safe: FrameSpan.write excludes [-4, 0); only typed storeCalleeSaves / prologues / C++ write these slots,
+  // and a27/a28 are returned as plain UInt64 (not NotCellMask).
+  @safe @inline(always) func loadSavedRegisters() -> SavedRegs {
     let base = unsafe calleeSaveSlots()
     return unsafe (
       MetadataTable.fromBits(UInt(base[0])),
@@ -1098,6 +1103,17 @@ struct CallFrame {
       base[2],
       base[3]
     )
+  }
+
+  // Derive VMView from this frame's excluded header slots 2 (CodeBlock) and 3 (callee).
+  // @safe: FrameSpan.write excludes [-4, 5); only @unsafe setters / prologues / C++ write these slots.
+  @safe @inline(always) fileprivate var frameVM: VMView {
+    let callee = UInt(calleeValue)
+    if UInt64(callee) & LLINT_JSVALUE_NATIVE_CALLEE_MASK == LLINT_JSVALUE_NATIVE_CALLEE_TAG {
+      let vmAddr = unsafe llintRawPtr(codeBlockAddress).load(fromByteOffset: IPINT_INSTANCE_VM_OFFSET, as: UInt.self)
+      return VMView(vmAddr)
+    }
+    return unsafe VMView.fromCellAddress(callee)
   }
 }
 
@@ -2251,14 +2267,9 @@ struct VMView {
   }
 
   // Derive VMView from a throwing/callee frame's callee slot (16g / 16l).
-  // @unsafe: it reads the VM through the frame's callee and CodeBlock slots (see FrameSpan.write).
-  @unsafe @inline(always) static func fromFrame(_ cfr: CallFrame) -> VMView {
-    let callee = UInt(cfr.calleeValue)
-    if UInt64(callee) & LLINT_JSVALUE_NATIVE_CALLEE_MASK == LLINT_JSVALUE_NATIVE_CALLEE_TAG {
-      let vmAddr = unsafe llintRawPtr(cfr.codeBlockAddress).load(fromByteOffset: IPINT_INSTANCE_VM_OFFSET, as: UInt.self)
-      return VMView(vmAddr)
-    }
-    return unsafe fromCellAddress(callee)
+  // @safe: reads only the excluded header slots 2 (CodeBlock) and 3 (callee) via CallFrame.frameVM.
+  @safe @inline(always) static func fromFrame(_ cfr: CallFrame) -> VMView {
+    cfr.frameVM
   }
 
   @unsafe @inline(always) static func fromCellAddress(_ cell: UInt) -> VMView {

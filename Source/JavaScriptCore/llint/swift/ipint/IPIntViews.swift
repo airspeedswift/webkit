@@ -594,8 +594,8 @@ enum IPIntMemory {
     return IPIntAtomicRef(address: UInt(fa.start) &+ bounds.base, size: size)
   }
 
-  // An atomic slow handler's access to any memory: anyAddress's proof (no wrap, end below that memory's
-  // bounds-checking size). nil: out of bounds. @safe: as anySlice (the memory index is an index contract).
+  // An atomic slow handler's access to any memory: anyAddress's proof (memory < memoryCount, no wrap, end below that
+  // memory's bounds-checking size). nil: out of bounds. @safe: as anySlice.
   @safe @inline(always)
   static func anyAtomic(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ bounds: IPIntMemoryBounds)
       -> IPIntAtomicRef? {

@@ -332,7 +332,7 @@ func jbelowW<W: OperandWidth>(_: W.Type, orEqual: Bool, _ pc: UInt, _ f: FrameSp
 
 @inline(always)
 func getScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ f: FrameSpan, _ bs: BytecodeStream) -> OpcodeOutcome {
-  unsafe f.storeW(W.self, bs, pc, 1, cfr.calleeCell.calleeScope)
+  f.storeW(W.self, bs, pc, 1, cfr.calleeCell.calleeScope)
   return .done
 }
 

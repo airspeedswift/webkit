@@ -298,7 +298,7 @@ func varargsSlowCall(_ f: VarargsSlowPath, _ pc: UInt, _ cfr: CallFrame, _ pb: B
   if _slowPath(r1 == ~0 || (signalOnZero && r1 == 0)) { return (true, pc, 0) }
   let next = pb.offset(of: r.first)
   if !signalOnZero {
-    if unsafe _slowPath(cfr.codeBlockView.vm.hasException) { return (true, next, 0) }
+    if _slowPath(cfr.codeBlockView.vm.hasException) { return (true, next, 0) }
   }
   return (false, next, r1)
 }
@@ -320,7 +320,7 @@ func varargsCalleeSP(_ sp: UInt) -> UInt {
 
 @inline(always)
 func tailCallSavedRegisters(_ cfr: CallFrame) -> SavedRegs {
-  unsafe cfr.loadSavedRegisters()
+  cfr.loadSavedRegisters()
 }
 
 @unsafe @inline(always)

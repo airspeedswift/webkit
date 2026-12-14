@@ -423,7 +423,7 @@ func putByIdRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x2
 @inline(always)
 func resolveScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
                                     _ md: MetadataTable, _ pb: BytecodePtr) -> Bool {
-  let cb = unsafe cfr.codeBlockView
+  let cb = cfr.codeBlockView
   let bs = pb.stream(cb.unlinked)
   let f = cfr.open(cb)
   let meta = md.entry(30, W.uns(bs, pc, 6), size: LLINT_RESOLVE_SCOPE_METADATA_SIZE, align: 8)
@@ -437,7 +437,7 @@ func resolveScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
 @inline(always)
 @unsafe func getFromScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
                                     _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64) -> Bool {
-  let cb = unsafe cfr.codeBlockView
+  let cb = cfr.codeBlockView
   let bs = pb.stream(cb.unlinked)
   let f = cfr.open(cb)
   let meta = md.entry(31, W.uns(bs, pc, 8), size: LLINT_SCOPE_ACCESS_METADATA_SIZE, align: 8)

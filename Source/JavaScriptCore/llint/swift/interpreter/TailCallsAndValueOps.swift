@@ -59,11 +59,11 @@ func tailSizes(_ cfr: CallFrame, _ x23: CodeBlockView, _ argc: UInt32) -> (old: 
 @inline(always)
 @unsafe func tailSlide(_ cfr: CallFrame, _ frame: CalleeFrameView, old: UInt32, n: UInt32,
                destination: UInt, x2: UInt, callee: UInt64, linked: UInt64) -> TailCall {
-  let callerFrame = unsafe cfr.callerFPTail
-  let returnPC = unsafe cfr.returnPCTail
+  let callerFrame = cfr.callerFPTail
+  let returnPC = cfr.returnPCTail
   let dstAddr = cfr.address &+ UInt(old) &- UInt(n)
   let dst = unsafe CallFrame(atAddress: dstAddr)
-  let src = frame.argsStart
+  let src = unsafe frame.argsStart
   let words = Int(n &>> 3)
   let end = unsafe src.advanced(byWords: words)
   guard _fastPath(n <= old) else {
@@ -145,7 +145,7 @@ func getArgumentW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x2
   let bs = pb.stream(x23.unlinked)
   let index = W.reg(bs, pc, 2)
   let v: UInt64
-  if let arg = unsafe cfr.argumentValue(index) {
+  if let arg = cfr.argumentValue(index) {
     v = canaryValue(arg, numberTag)
   } else {
     v = LLINT_JSVALUE_UNDEFINED

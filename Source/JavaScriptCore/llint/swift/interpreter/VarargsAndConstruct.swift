@@ -50,7 +50,7 @@ func cacheCallee(_ meta: MetadataEntry, _ v: UInt64) {
 @inline(always)
 func superConstructPrologueW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
     _ md: MetadataTable, _ pb: BytecodePtr) {
-  let cb = unsafe cfr.codeBlockView
+  let cb = cfr.codeBlockView
   let bs = pb.stream(cb.unlinked)
   let meta = md.entry(13, W.uns(bs, pc, 6), size: LLINT_SUPER_CONSTRUCT_METADATA_SIZE, align: 8)
   cacheCallee(meta, cfr.open(cb).calleeFrame(argv: Int(W.uns(bs, pc, 4))).thisValue)

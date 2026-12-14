@@ -378,7 +378,7 @@ func callDirectEval(_ f: SlowPath, _ pc: UInt, _ cfr: CallFrame, _ pb: BytecodeP
 @inline(always)
 func asyncIteratorNextIsDriverW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
                                                  _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> Bool {
-  let cb = unsafe cfr.codeBlockView
+  let cb = cfr.codeBlockView
   let bs = pb.stream(cb.unlinked)
   let next = cfr.open(cb).read(W.reg(bs, pc, 2))
   return unsafe next & notCellMask == 0 && JSCellView(next, notCellMask).jsType == LLINT_JSTYPE_SENTINEL

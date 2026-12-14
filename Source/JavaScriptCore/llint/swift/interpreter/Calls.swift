@@ -247,7 +247,7 @@ func opEnter(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notC
         _fastPath(UInt32(x23.cellState) > vm.heapBarrierThreshold) else {
     become llintEnterSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
-  unsafe cfr.open(x23, bounds).write(x23.scopeRegister, cfr.calleeCell.calleeScope)
+  cfr.open(x23, bounds).write(x23.scopeRegister, cfr.calleeCell.calleeScope)
   guard _fastPath(vm.trapBits & 31 == 0) else {
     become llintHandleTraps(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
