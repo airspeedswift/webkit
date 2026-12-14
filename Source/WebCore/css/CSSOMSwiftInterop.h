@@ -38,6 +38,7 @@
 #include <WebCore/CSSRegisteredCounterStyle.h>
 #include <WebCore/CSSSerializationContext.h>
 #include <WebCore/CSSStyleProperties.h>
+#include <WebCore/CSSStyleSheet.h>
 #include <WebCore/CSSValuePair.h>
 #include <WebCore/MutableStyleProperties.h>
 #include <WebCore/PropertySetCSSDescriptors.h>
