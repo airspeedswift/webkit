@@ -1577,8 +1577,10 @@ private func collectorRunNoJITCandidate(
     return m ? (true, cold.specificity) : (false, 0)
 }
 
-/// Cold `@inline(never)` post-Bloom matcher (JIT, NoJIT, and shadow) so `collectorVisitCandidateSpan` keeps `filterBytes` in a register with `RefC = 0` and `COW = 0`.
-@inline(never)
+/// Hot `@inline(always)` post-Bloom matcher so pure fast-hash rules and `ALWAYS_INLINE` `checkRuleFast`
+/// (`SimpleSelectorChecker` JIT `blr`) execute directly inside `collectorVisitCandidateSpan` without
+/// a 14-argument call boundary; `@container`/`@scope` and NoJIT fallbacks remain `@inline(never)`.
+@inline(always)
 private func collectorMatchPostBloomJITCandidate(
     candIdx: Int,
     hot: HotRuleEntry,

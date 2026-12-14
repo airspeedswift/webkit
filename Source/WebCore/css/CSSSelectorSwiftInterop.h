@@ -28,10 +28,17 @@
 #include <WebCore/CSSPropertyConsumerSwiftTypes.h>
 #include <WebCore/CSSSelectorDOMAccessors.h>
 #include <WebCore/CSSSelectorList.h>
+#include <WebCore/CompiledSelector.h>
 #include <WebCore/ContainerQuery.h>
 #include <WebCore/Element.h>
 #include <WebCore/GenericMediaQueryTypes.h>
 #include <WebCore/MediaQuery.h>
+#include <WebCore/StyleRule.h>
+#if ENABLE(CSS_SELECTOR_JIT) && CPU(ARM64E) && !ENABLE(C_LOOP)
+#include <JavaScriptCore/LLIntThunks.h>
+#include <JavaScriptCore/Options.h>
+#endif
+#include <bit>
 #include <span>
 #include <type_traits>
 #include <wtf/Assertions.h>
@@ -100,17 +107,84 @@ struct SWIFT_NONSENDABLE CSSStringBuilderState final : CSSStringBuilderFacade {
 
 namespace Style {
 
+class ElementRuleCollector;
+class RuleSet;
+
 struct SWIFT_NONSENDABLE ElementRuleCollectorFacade : CSSSelectorSwiftFacade {
     const Element* targetElement(bool implicitScopeRoot = false);
     bool acquireRuleSetForVisit(ElementCursor scopeCursor, uint8_t kind, uint8_t sub, uint8_t bucketMode, uint64_t& outSlotAndMeta);
     uint64_t evalOrCheck(uint8_t op, const Element* scopeRoot, uint32_t arg0, uint32_t arg1, uint64_t arg2);
-    uint64_t disabledWord(uint32_t wordIndex) const;
-    uint64_t checkRuleFast(uint32_t styleRuleToken, uint32_t baseSelIdx, int8_t scopeOrdinal);
-    void commitStep(uint8_t op, uint32_t ruleSetSlot, uint32_t arg0, uint32_t arg1, int32_t arg2);
+    ALWAYS_INLINE uint64_t disabledWord(uint32_t wordIndex) const;
+    ALWAYS_INLINE uint64_t checkRuleFast(uint32_t styleRuleToken, uint32_t baseSelIdx, int8_t scopeOrdinal);
+    [[clang::noinline]] uint64_t checkRuleFastSlow(const StyleRule&, uint32_t baseSelIdx, int8_t scopeOrdinal) SWIFT_UNAVAILABLE_IN_SWIFT;
+    ALWAYS_INLINE void commitStep(uint8_t op, uint32_t ruleSetSlot, uint32_t arg0, uint32_t arg1, int32_t arg2);
+    void commitStepSlow(uint8_t op, const RuleSet*, uint32_t arg0, uint32_t arg1, int32_t arg2) SWIFT_UNAVAILABLE_IN_SWIFT;
     uint64_t collectorMatchOp(ElementCursor, ElementCursor, const CSSSelectorListStorage*, uint32_t arg, uint8_t op, const AtomString&);
     int8_t runHasArgumentFast(ElementCursor element, ElementCursor scopeRoot, const CSSSelectorListStorage& sublist, uint32_t subStart, uint32_t subEnd, uint64_t packedFlags);
 protected: ElementRuleCollectorFacade() = default;
 };
+
+// Non-Swift-visible hot state base so ElementRuleCollectorFacade stays empty (0 unsafe in Swift)
+// while ClangImporter can inline checkRuleFast / disabledWord / commitStep into Swift callers.
+struct SWIFT_UNAVAILABLE_IN_SWIFT ElementRuleCollectorHotState : ElementRuleCollectorFacade {
+    ElementRuleCollector& collector;
+    const Element& elementRef;
+    const RuleSet* activeRuleSet { nullptr };
+    std::span<const Ref<const StyleRule>> activeStyleRules { };
+    std::span<const uint64_t> activeDisabledWords { };
+    Vector<const RuleSet*, 8> visitedRuleSets;
+    bool jitEnabled { false }, isQuirksMode { false }, hasPseudoElementRequest { false };
+protected:
+    ElementRuleCollectorHotState(ElementRuleCollector& collector, const Element& elementRef, bool hasPseudoElementRequest)
+        : collector(collector), elementRef(elementRef), hasPseudoElementRequest(hasPseudoElementRequest) { }
+};
+
+ALWAYS_INLINE uint64_t ElementRuleCollectorFacade::disabledWord(uint32_t wordIndex) const
+{
+    const auto& state = static_cast<const ElementRuleCollectorHotState&>(*this);
+    return wordIndex < state.activeDisabledWords.size() ? state.activeDisabledWords[wordIndex] : 0ull;
+}
+
+ALWAYS_INLINE uint64_t ElementRuleCollectorFacade::checkRuleFast(uint32_t styleRuleToken, uint32_t baseSelIdx, int8_t scopeOrdinal)
+{
+    auto& state = static_cast<ElementRuleCollectorHotState&>(*this);
+    if (!styleRuleToken || styleRuleToken > state.activeStyleRules.size()) [[unlikely]]
+        return 0;
+    const StyleRule& styleRule = state.activeStyleRules[styleRuleToken - 1].get();
+#if ENABLE(CSS_SELECTOR_JIT)
+    if (state.jitEnabled && scopeOrdinal != 127) [[likely]] {
+        if (auto* compiled = styleRule.compiledSelectorIfExists((baseSelIdx >> 16) & 0x3FFFu)) [[likely]] {
+            if (compiled->status == SelectorCompilationStatus::SimpleSelectorChecker) [[likely]] {
+                compiled->wasUsed();
+                unsigned spec = 0;
+                unsigned matched;
+#if CPU(ARM64E) && !ENABLE(C_LOOP)
+                if (JSC::Options::useJITCage())
+                    matched = JSC::vmEntryToCSSJIT(std::bit_cast<uintptr_t>(&state.elementRef), std::bit_cast<uintptr_t>(&spec), 0, compiled->codeRef.code().taggedPtr());
+                else
+#endif
+                {
+                    using Fn = unsigned SYSV_ABI (*)(const Element*, unsigned*);
+                    matched = untagCFunctionPtr<Fn, JSC::CSSSelectorPtrTag>(compiled->codeRef.code().taggedPtr())(&state.elementRef, &spec);
+                }
+                return matched ? ((1ull << 62) | (1ull << 61) | (spec & 0x3FFF'FFFFull)) : 0ull;
+            }
+        }
+        return checkRuleFastSlow(styleRule, baseSelIdx, scopeOrdinal);
+    }
+#endif
+    if (!state.isQuirksMode && !state.hasPseudoElementRequest && !(baseSelIdx & 0x8000'0000u) && styleRule.selectorList().storage())
+        if (int8_t fast = elementMatchesRightmostCompoundFast(state.elementRef, *styleRule.selectorList().storage(), false, baseSelIdx & 0xFFFFu, nullptr, scopeOrdinal); fast >= 0)
+            return fast ? (1ull << 62) : 0ull;
+    return UINT64_MAX;
+}
+
+ALWAYS_INLINE void ElementRuleCollectorFacade::commitStep(uint8_t op, uint32_t ruleSetSlot, uint32_t arg0, uint32_t arg1, int32_t arg2)
+{
+    auto& state = static_cast<ElementRuleCollectorHotState&>(*this);
+    const RuleSet* rs = (op == 3 && ruleSetSlot < state.visitedRuleSets.size()) ? state.visitedRuleSets[ruleSetSlot] : nullptr;
+    commitStepSlow(op, rs, arg0, arg1, arg2);
+}
 
 void styleInvalidationElementMutate(Element&, uint8_t op, uint32_t count);
 Element* styleInvalidationSlotElementAt(const Element&, uint32_t index);

@@ -255,14 +255,10 @@ struct ContainerBindCacheEntry {
     uint8_t reqFlags { 0 }, keyModeOrd { 0 }, valid { 0 };
 };
 
-struct SWIFT_NONSENDABLE ElementRuleCollectorState final : ElementRuleCollectorFacade {
-    ElementRuleCollectorState(ElementRuleCollector& collector, const Element& elementRef, SelectorChecker::Mode mode, SwiftScopeRuleSetsHolder* h) : collector(collector), elementRef(elementRef), usePool(h && !h->collectorInUse), inUse(usePool ? h->collectorInUse : scratch, true), fallbackSession(usePool ? std::nullopt : std::optional { WebCore::SwiftCollectorSession::init() }), session(usePool ? h->collectorSession : *fallbackSession), jitContext(mode) { }
-    ElementRuleCollector& collector;
-    const Element& elementRef;
-    const RuleSet* activeRuleSet { nullptr };
+struct SWIFT_NONSENDABLE ElementRuleCollectorState final : ElementRuleCollectorHotState {
+    ElementRuleCollectorState(ElementRuleCollector& collector, const Element& elementRef, bool hasPseudoElementRequest, SelectorChecker::Mode mode, SwiftScopeRuleSetsHolder* h) : ElementRuleCollectorHotState(collector, elementRef, hasPseudoElementRequest), usePool(h && !h->collectorInUse), inUse(usePool ? h->collectorInUse : scratch, true), fallbackSession(usePool ? std::nullopt : std::optional { WebCore::SwiftCollectorSession::init() }), session(usePool ? h->collectorSession : *fallbackSession), jitContext(mode) { }
     Element* lastImplicitScopeRoot { nullptr };
-    Vector<const RuleSet*, 8> visitedRuleSets;
-    bool scratch { false }, usePool { false }, jitEnabled { false }, isQuirksMode { false };
+    bool scratch { false }, usePool { false };
     SetForScope<bool> inUse;
     std::optional<WebCore::SwiftCollectorSession> fallbackSession;
     WebCore::SwiftCollectorSession& session;
@@ -1473,7 +1469,12 @@ bool ElementRuleCollectorFacade::acquireRuleSetForVisit(ElementCursor scopeCurso
     const auto& holder = rs->swiftHolder();
     if (bucketMode >= 1 && bucketMode <= 4 && !((holder.shadowBucketMask == 0xFF ? (holder.shadowBucketMask = static_cast<uint8_t>(holder.impl.op(8, 0, 0))) : holder.shadowBucketMask) & (1u << (bucketMode - 1)))) return false;
     uint32_t slot = (rs == state.activeRuleSet && !state.visitedRuleSets.isEmpty()) ? static_cast<uint32_t>(state.visitedRuleSets.size() - 1) : static_cast<uint32_t>(state.visitedRuleSets.size());
-    if (slot == state.visitedRuleSets.size()) (state.activeRuleSet = rs), state.visitedRuleSets.append(rs);
+    if (slot == state.visitedRuleSets.size()) {
+        state.activeRuleSet = rs;
+        state.activeStyleRules = rs->m_styleRules.span();
+        state.activeDisabledWords = holder.disabledWords.span();
+        state.visitedRuleSets.append(rs);
+    }
     return (outSlotAndMeta = static_cast<uint64_t>(slot) | (holder.disabledNonZero ? (1ull << 31) : 0ull) | (!rs->m_isBuilding ? (static_cast<uint64_t>(holder.frozenId) << 32) : 0ull)), true;
 }
 
@@ -1490,32 +1491,23 @@ uint64_t ElementRuleCollectorFacade::evalOrCheck(uint8_t op, const Element* scop
     return state.collector.facadeEvalOrCheckSlow(op, state.activeRuleSet, scopeRoot, arg0, arg1, arg2, state.lastImplicitScopeRoot, state.jitContext);
 }
 
-uint64_t ElementRuleCollectorFacade::disabledWord(uint32_t wordIndex) const {
-    auto& state = static_cast<const ElementRuleCollectorState&>(*this);
-    return (state.activeRuleSet && wordIndex < state.activeRuleSet->swiftHolder().disabledWords.size()) ? state.activeRuleSet->swiftHolder().disabledWords[wordIndex] : 0ull;
-}
-
-uint64_t ElementRuleCollectorFacade::checkRuleFast(uint32_t styleRuleToken, uint32_t baseSelIdx, int8_t scopeOrdinal) {
+[[clang::noinline]] uint64_t ElementRuleCollectorFacade::checkRuleFastSlow(const StyleRule& styleRule, uint32_t baseSelIdx, int8_t scopeOrdinal) {
     auto& state = static_cast<ElementRuleCollectorState&>(*this);
-    if (!state.activeRuleSet || !styleRuleToken || styleRuleToken > state.activeRuleSet->m_styleRules.size()) return 0;
-    const auto& styleRule = state.activeRuleSet->m_styleRules[styleRuleToken - 1].get();
 #if ENABLE(CSS_SELECTOR_JIT)
-    if (state.jitEnabled && static_cast<ScopeOrdinal>(scopeOrdinal) != ScopeOrdinal::Shadow) {
-        auto* compiled = styleRule.compiledSelectorIfExists((baseSelIdx >> 16) & 0x3FFFu);
-        if (!compiled || compiled->status == SelectorCompilationStatus::NotCompiled) [[unlikely]] compiled = &compileRuleSelectorSlow(styleRule, baseSelIdx);
-        unsigned spec = 0;
-        if (compiled->status == SelectorCompilationStatus::SimpleSelectorChecker) [[likely]] return compiled->wasUsed(), (SelectorCompiler::ruleCollectorSimpleSelectorChecker(*compiled, &state.elementRef, &spec) ? ((1ull << 62) | (1ull << 61) | (spec & 0x3FFF'FFFFull)) : 0ull);
-        if (compiled->status != SelectorCompilationStatus::CannotCompile) return runCollectorJITOrSlow(state.elementRef, state.collector.m_matchedPseudoElements, state.collector.m_pseudoElementBoxGeneration, state.collector.m_styleRelations, styleRule, nullptr, baseSelIdx, static_cast<uint8_t>(scopeOrdinal), state.jitContext, false, true);
-    }
+    auto* compiled = styleRule.compiledSelectorIfExists((baseSelIdx >> 16) & 0x3FFFu);
+    if (!compiled || compiled->status == SelectorCompilationStatus::NotCompiled) [[unlikely]] compiled = &compileRuleSelectorSlow(styleRule, baseSelIdx);
+    unsigned spec = 0;
+    if (compiled->status == SelectorCompilationStatus::SimpleSelectorChecker) [[likely]] return compiled->wasUsed(), (SelectorCompiler::ruleCollectorSimpleSelectorChecker(*compiled, &state.elementRef, &spec) ? ((1ull << 62) | (1ull << 61) | (spec & 0x3FFF'FFFFull)) : 0ull);
+    if (compiled->status != SelectorCompilationStatus::CannotCompile) return runCollectorJITOrSlow(state.elementRef, state.collector.m_matchedPseudoElements, state.collector.m_pseudoElementBoxGeneration, state.collector.m_styleRelations, styleRule, nullptr, baseSelIdx, static_cast<uint8_t>(scopeOrdinal), state.jitContext, false, true);
 #endif
-    if (!state.isQuirksMode && !state.collector.m_pseudoElementRequest && !(baseSelIdx & 0x8000'0000u) && styleRule.selectorList().storage())
+    if (!state.isQuirksMode && !state.hasPseudoElementRequest && !(baseSelIdx & 0x8000'0000u) && styleRule.selectorList().storage())
         if (int8_t fast = elementMatchesRightmostCompoundFast(state.elementRef, *styleRule.selectorList().storage(), false, baseSelIdx & 0xFFFFu, nullptr, scopeOrdinal); fast >= 0)
             return fast ? (1ull << 62) : 0ull;
     return UINT64_MAX;
 }
 
-void ElementRuleCollectorFacade::commitStep(uint8_t op, uint32_t ruleSetSlot, uint32_t arg0, uint32_t arg1, int32_t arg2) {
-    static_cast<ElementRuleCollectorState&>(*this).collector.facadeCommitStep(op, (op == 3 && ruleSetSlot < static_cast<ElementRuleCollectorState&>(*this).visitedRuleSets.size()) ? static_cast<ElementRuleCollectorState&>(*this).visitedRuleSets[ruleSetSlot] : nullptr, arg0, arg1, arg2);
+void ElementRuleCollectorFacade::commitStepSlow(uint8_t op, const RuleSet* ruleSet, uint32_t arg0, uint32_t arg1, int32_t arg2) {
+    static_cast<ElementRuleCollectorState&>(*this).collector.facadeCommitStep(op, ruleSet, arg0, arg1, arg2);
 }
 
 uint64_t ElementRuleCollectorFacade::collectorMatchOp(ElementCursor a, ElementCursor, const CSSSelectorListStorage* sublist, uint32_t arg, uint8_t op, const AtomString& name) {
@@ -1653,7 +1645,7 @@ void ElementRuleCollector::addAuthorKeyframeRules(const StyleRuleKeyframe& keyfr
 
 uint32_t ElementRuleCollector::runCollector(uint8_t entryOp, bool matchAuthorAndUserStyles, bool includeSMILProperties) {
     ElementCursorScope cursorScope;
-    ElementRuleCollectorState state { *this, element(), m_mode, m_scopeRuleSets ? &m_scopeRuleSets->rawSwiftHolder() : nullptr };
+    ElementRuleCollectorState state { *this, element(), static_cast<bool>(m_pseudoElementRequest), m_mode, m_scopeRuleSets ? &m_scopeRuleSets->rawSwiftHolder() : nullptr };
     auto& docRef = element().document();
     state.jitContext.selectorMatchingState = m_selectorMatchingState, state.isQuirksMode = docRef.inQuirksMode();
     if (m_pseudoElementRequest) state.jitContext.setRequestedPseudoElement(m_pseudoElementRequest->identifier()), (state.jitContext.scrollbarState = m_pseudoElementRequest->scrollbarState()), (state.jitContext.classList = isNamedViewTransitionPseudoElement(m_pseudoElementRequest->identifier()) ? classListForNamedViewTransitionPseudoElement(protect(docRef), m_pseudoElementRequest->nameOrPart()) : Vector<AtomString> { });
