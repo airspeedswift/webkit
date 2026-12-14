@@ -179,7 +179,7 @@ public:
     ALWAYS_INLINE JSParseIdentifier cachedShortIdentifier(uint32_t character) { return state().addCachedShortIdentifier(character); }
     ALWAYS_INLINE JSParseIdentifier makeIdentifier16(std::span<const char16_t> characters NOESCAPE) { auto& s = state(); return s.addIdentifier(s.identifierArena().makeIdentifier(s.vm(), characters)); }
     ALWAYS_INLINE JSParseIdentifier makeLatin1Identifier(std::span<const char16_t> characters NOESCAPE) { auto& s = state(); return s.addIdentifier(s.identifierArena().makeLatin1Identifier(s.vm(), characters)); }
-    ALWAYS_INLINE JSParseIdentifier makeEmptyIdentifier() { auto& s = state(); return s.addIdentifier(s.vm().propertyNames->emptyIdentifier.impl()); }
+    ALWAYS_INLINE JSParseIdentifier makeEmptyIdentifier() { return state().emptyIdentifierHandle(); }
     ALWAYS_INLINE JSParseIdentifier makeNumericIdentifier(double number) { auto& s = state(); return s.addIdentifier(s.identifierArena().makeNumericIdentifier(s.vm(), number)); }
     // JSBigInt::parseInt checks its radix only with a debug ASSERT; the lexer produces only these four.
     ALWAYS_INLINE JSParseIdentifier makeBigIntDecimalIdentifier(JSParseIdentifier digits, uint8_t radix) { RELEASE_ASSERT(radix == 2 || radix == 8 || radix == 10 || radix == 16); auto& s = state(); return s.addIdentifierOrNull(s.identifierArena().makeBigIntDecimalIdentifier(s.vm(), s.identifier(digits), radix)); }
@@ -474,18 +474,29 @@ public:
     bool hasFunctionCache() { return !!m_functionCache; }
 
     // The identifier table.
-    JSParseIdentifier addIdentifier(UniquedStringImpl* identifier)
+    ALWAYS_INLINE JSParseIdentifier addIdentifier(UniquedStringImpl* identifier)
     {
         m_identifiers.append(identifier);
         return { static_cast<uint32_t>(m_identifiers.size() - 1) };
     }
-    JSParseIdentifier addCachedShortIdentifier(uint32_t character)
+    ALWAYS_INLINE JSParseIdentifier addCachedShortIdentifier(uint32_t character)
     {
-        auto* identifier = identifierArena().cachedShortIdentifier(character);
-        if (!identifier || m_identifiers.size() == m_identifiers.capacity())
-            return { };
-        m_identifiers.append(identifier);
-        return { static_cast<uint32_t>(m_identifiers.size() - 1) };
+        if (character < m_shortIdentifierHandles.size()) [[likely]] {
+            if (uint32_t handle = m_shortIdentifierHandles[character]) [[likely]]
+                return { handle };
+            if (auto* identifier = identifierArena().cachedShortIdentifier(character)) {
+                auto result = addIdentifier(identifier);
+                m_shortIdentifierHandles[character] = result.index;
+                return result;
+            }
+        }
+        return { };
+    }
+    ALWAYS_INLINE JSParseIdentifier emptyIdentifierHandle()
+    {
+        if (!m_emptyIdentifierHandle) [[unlikely]]
+            m_emptyIdentifierHandle = addIdentifier(m_vm.propertyNames->emptyIdentifier.impl()).index;
+        return { m_emptyIdentifierHandle };
     }
     JSParseIdentifier addIdentifierOrNull(UniquedStringImpl* identifier) { return identifier ? addIdentifier(identifier) : JSParseIdentifier { }; }
     // The name of a handle that is not the null handle; the well-known nullIdentifier's handle holds a null pointer, as the
@@ -628,7 +639,7 @@ public:
     bool nameSetAdd(JSParseScopeStorage&, JSParseNameSetKind, UniquedStringImpl*);
     bool nameSetContains(JSParseScopeStorage&, JSParseNameSetKind, UniquedStringImpl*);
     unsigned nameSetSize(JSParseScopeStorage&, JSParseNameSetKind);
-    void useVariable(JSParseScopeStorage& storage, UniquedStringImpl* impl)
+    ALWAYS_INLINE void useVariable(JSParseScopeStorage& storage, UniquedStringImpl* impl)
     {
         if (impl == storage.lastAddedUsedVariable)
             return;
@@ -666,6 +677,8 @@ private:
     ParserArena& m_arena;
     IdentifierArena& m_identifierArena;
     Vector<UniquedStringImpl*> m_identifiers;
+    std::array<uint32_t, 128> m_shortIdentifierHandles { }; // Cached handles for ASCII 1-char identifiers.
+    uint32_t m_emptyIdentifierHandle { 0 };
     std::array<uintptr_t, static_cast<size_t>(JSParseWellKnownName::Count)> m_wellKnownKeys { }; // Each one's impl pointer.
     // The private names BuiltinNames returns by value, held here so that their well-known handles point at storage.
     Identifier m_callPrivateName;

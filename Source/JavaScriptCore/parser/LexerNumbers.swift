@@ -98,7 +98,40 @@ extension Lexer {
     }
 
     /// The number token that starts at the cursor, whose first character is a digit.
+    /// Fast paths for single '0' and simple decimal integers (<= 15 digits) are inlined into lexWithoutClearingLineTerminator.
+    @inline(always)
     mutating func lexNumber(_ data: inout TokenData, strictMode: Bool, _ facade: inout JSC.JSParseFacade) -> JSC.JSTokenType {
+        if current == .ascii("0") {
+            let next = peek(1)
+            if !next.isASCIIDigit && next != .ascii(".") && next.cannotBeIdentStart {
+                shift()
+                data.doubleValue = 0
+                return .integer
+            }
+            return lexNumberSlowCase(&data, strictMode: strictMode, &facade)
+        }
+
+        let start = code
+        var pointer = code &+ 1
+        var result = UInt64(current &- .ascii("0"))
+        while pointer < codeEnd && source[pointer].isASCIIDigit {
+            result = result &* 10 &+ UInt64(source[pointer] &- .ascii("0"))
+            pointer &+= 1
+        }
+        if pointer < codeEnd && source[pointer] != .ascii(".") && source[pointer].cannotBeIdentStart
+            && pointer &- start <= Self.numberOfDigitsForSafeInt52
+        {
+            data.doubleValue = Double(result)
+            code = pointer
+            current = source[pointer]
+            return .integer
+        }
+
+        return lexNumberSlowCase(&data, strictMode: strictMode, &facade)
+    }
+
+    @inline(never)
+    private mutating func lexNumberSlowCase(_ data: inout TokenData, strictMode: Bool, _ facade: inout JSC.JSParseFacade) -> JSC.JSTokenType {
         var token = JSC.JSTokenType.error
 
         if current == .ascii("0") {

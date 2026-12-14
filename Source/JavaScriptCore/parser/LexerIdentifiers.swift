@@ -36,11 +36,16 @@ extension Lexer {
         _ facade: inout JSC.JSParseFacade
     ) -> JSC.JSTokenType {
         data.escaped = false
-        let remaining = codeEnd - code
+        let remaining = codeEnd &- code
         let ignoreReservedWords = lexerFlags.contains(.ignoreReservedWords)
-        if remaining >= Self.maxTokenLength && !ignoreReservedWords {
+        // Bitmask of ASCII lowercase letters 'a'..'y' that start at least one keyword in Keywords.table:
+        // a(0),b(1),c(2),d(3),e(4),f(5),i(8),l(11),n(13),p(15),r(17),s(18),t(19),v(21),w(22),y(24).
+        let letterIndex = UInt32(current) &- 0x61
+        if letterIndex <= 24 && ((0x016EA93F as UInt32) & (1 &<< letterIndex)) != 0
+            && remaining >= Self.maxTokenLength && !ignoreReservedWords
+        {
             if let keyword = keywordAtCursor() {
-                code += keyword.length
+                code &+= keyword.length
                 reloadCurrent()
                 if buildIdentifiers {
                     data.ident = facade.wellKnownIdentifier(keyword.name)
