@@ -159,7 +159,7 @@ func ipint{C}({SIG}) {{
 @convention(preserve: "x19")
 @inline(never)
 func ipint{C}Call({SIG}, _ instance: UInt, _ sp: UInt) {{
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
 {call_md}#if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -167,7 +167,7 @@ func ipint{C}Call({SIG}, _ instance: UInt, _ sp: UInt) {{
 #else
   let r = ipint_extern_{name}({callargs})
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
 {unused_r}{throwpart}  become ipint{C}Result({ARGS}, {resultarg})
 }}
 '''

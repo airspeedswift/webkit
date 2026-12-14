@@ -51,9 +51,9 @@ func ipintAtomicMemoryAtomicNotify(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
 @inline(never)
 func ipintAtomicNotifyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_memory_atomic_notify(ipintCPointer(instance), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintAtomicNotifyResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -115,9 +115,9 @@ func ipintAtomicMemoryAtomicWait32(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
 @inline(never)
 func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_memory_atomic_wait32(ipintCPointer(instance), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintAtomicWaitResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -139,9 +139,9 @@ func ipintAtomicMemoryAtomicWait64(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, 
 @inline(never)
 func ipintAtomicWait64Call(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_memory_atomic_wait64(ipintCPointer(instance), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintAtomicWaitResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 

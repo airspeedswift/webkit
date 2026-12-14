@@ -176,7 +176,7 @@ RAW_OPS = re.compile(r'\b(Unsafe\w*Pointer|unsafeBitCast|inttoptr\w*|assumingMem
 SPAN_CONV = r'(?<![\w.])(?:Mutable)?(?:Raw)?Span\s*(?:<[^>]*>)?\s*\(\s*_unsafeStart\s*:'
 FRAME_WORDS = re.compile(r'(?<![\w])(?:read|value|operand|operandW|valueW|headerSlots|calleeSaveSlots|calleeValue|'
                          r'codeBlockAddress|codeBlockBits|callerFP|returnPC|thisValue|argumentValue|'
-                         r'argumentCountIncludingThis|argumentCountU32|argumentCountWord|argCountIncludingThis)\s*\(?|'
+                         r'argumentCountIncludingThis|argumentCountU32|argumentCountWord|argCountIncludingThis)\b\s*\(?|'
                          r'\b(?:st|IPIntStack\(\))\.(?:u64|u32|v128)\s*\(')
 REG_WRITE = re.compile(r'\bBuiltin\.write\w+')
 # The Builtins a file outside the views may use: operations on values (no address, no type pun) and register reads.
@@ -238,7 +238,7 @@ def raw_op(code):
         return 'RawBackedView / _rawValue'
     return None
 DECL = re.compile(r'^(\s*)((?:@\w+(?:\([^)]*\))?\s+)*)((?:(?:public|private|fileprivate|internal|static|mutating|'
-                  r'nonmutating|override|final)\s+)*)(func\s+([A-Za-z_]\w*|[-+*/%<>=!&|^~.]+)|(init)[?!]?|(subscript))\s*'
+                  r'nonmutating|consuming|borrowing|override|final)\s+)*)(func\s+([A-Za-z_]\w*|[-+*/%<>=!&|^~.]+)|(init)[?!]?|(subscript))\s*'
                   r'(?:<[^>]*>)?\s*\(')
 # A computed property (`var codeBlockView: CodeBlockView { ... }`): a function without parameters for rule 6.
 PROP = re.compile(r'^(\s*)((?:@\w+(?:\([^)]*\))?\s+)*)((?:(?:public|private|fileprivate|internal|static|final)\s+)*)'

@@ -42,7 +42,8 @@
 // call; an entry point's parameters as a register type (IPIntPC, IPIntMemoryBase, IPIntBoundsCheckingSize); and the
 // machine registers read here (sp for IPIntStack(), fp for IPIntFrame, x19 for IPIntInstance(), x9 for the callee),
 // because only @unsafe functions write them (IPIntRegs.setSP / setFP / setLR / setInstance / writeCallee; a raw
-// Builtin register write outside this file is refused). Not trusted: a plain integer, whichever register it arrived
+// Builtin register write outside this file is refused) or SavedCallee.restore() restores a ~Copyable token from
+// IPIntRegs.saveCallee(). Not trusted: a plain integer, whichever register it arrived
 // in. Memory 0's base (x22) and bounds-checking size (x23) arrive as typed register parameters (IPIntMemoryBase,
 // IPIntBoundsCheckingSize), made only by the entry/reload reads of JSWebAssemblyInstance's C++-written memory-0
 // cache, so IPIntMemoryBounds(mb, bc) is @safe and span0 / atomic0 / anySlice / anyAtomic check each access against
@@ -288,6 +289,18 @@ private func makeIPIntTableSpan(_ base: UnsafeRawPointer, _ count: Int) -> Span<
 
 // MARK: - Machine registers & trap
 
+// A ~Copyable token holding the x9 (IPIntCallee) register value saved across a C call. Only IPIntRegs.saveCallee()
+// constructs one (fileprivate init, private stored property), and consuming restore() writes that value back to x9:
+// @safe by construction.
+@safe
+struct SavedCallee: ~Copyable {
+  private var value: UInt
+  @inline(always) fileprivate init(_ value: UInt) { self.value = value }
+  @safe @inline(always) consuming func restore() {
+    Builtin.writeX9(value._builtinWordValue)
+  }
+}
+
 enum IPIntRegs {
   @inline(always) static func sp() -> UInt { UInt(Builtin.readStackPointer()) }
   // Register writes are @unsafe: IPIntStack(), IPIntFrame and IPIntInstance() read through sp, fp and x19 on trust,
@@ -299,6 +312,7 @@ enum IPIntRegs {
   @inline(always) static func fp() -> UInt { UInt(Builtin.readFramePointer()) }
   @inline(always) static func instance() -> UInt { UInt(Builtin.readX19()) }
   @inline(always) static func readCallee() -> UInt { UInt(Builtin.readX9()) }
+  @inline(always) static func saveCallee() -> SavedCallee { SavedCallee(UInt(Builtin.readX9())) }
   @unsafe @inline(always) static func writeCallee(_ v: UInt) { Builtin.writeX9(v._builtinWordValue) }
   @inline(always) static func trap() -> Never { Builtin.int_trap() }
 }

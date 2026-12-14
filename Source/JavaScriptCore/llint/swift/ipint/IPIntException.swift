@@ -117,10 +117,10 @@ func ipintThrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCh
 @inline(never)
 func ipintThrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                     _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = unsafe ipint_extern_throw_exception(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(sp),
                                        IPIntMetadata(mc).u32(IPINT_THROW_METADATA_EXCEPTION_INDEX))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   let target = unsafe ipintTargetHandler(r.first)
   become target(a, b, mb, bc, c, mc, pc, d, e)
 }
@@ -146,10 +146,10 @@ func ipintRethrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
 @inline(never)
 func ipintRethrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                       _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = unsafe ipint_extern_rethrow_exception(ipintCPointer(instance), ipintCPointer(cfr),
                                          IPIntMetadata(mc).u32(IPINT_RETHROW_METADATA_TRY_DEPTH))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   let target = unsafe ipintTargetHandler(r.first)
   become target(a, b, mb, bc, c, mc, pc, d, e)
 }
@@ -182,9 +182,9 @@ func ipintThrowRef(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintThrowRefCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ exn: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_throw_ref(ipintCPointer(instance), ipintCPointer(cfr), UInt64(exn))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   let target = unsafe ipintTargetHandler(r.first)
   become target(a, b, mb, bc, c, mc, pc, d, e)
 }

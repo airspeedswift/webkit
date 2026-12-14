@@ -61,10 +61,10 @@ func ipintStructNew(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintGcStructNewCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_struct_new(ipintCPointer(instance), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -101,10 +101,10 @@ func ipintStructNewDefault(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
 @inline(never)
 func ipintGcStructNewDefaultCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_struct_new_default(ipintCPointer(instance), md.u32(0))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -142,10 +142,10 @@ func ipintStructGet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintGcStructGetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ obj: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_struct_get(ipintCPointer(instance), UInt64(obj), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -173,10 +173,10 @@ func ipintStructGetS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBou
 @inline(never)
 func ipintGcStructGetSCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ obj: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_struct_get_s(ipintCPointer(instance), UInt64(obj), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -204,10 +204,10 @@ func ipintStructGetU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBou
 @inline(never)
 func ipintGcStructGetUCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ obj: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_struct_get(ipintCPointer(instance), UInt64(obj), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -235,10 +235,10 @@ func ipintStructSet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintGcStructSetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ obj: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_struct_set(ipintCPointer(instance), UInt64(obj), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -278,10 +278,10 @@ func ipintArrayNew(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintGcArrayNewCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ size: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_new(ipintCPointer(instance), md.u32(0), UInt32(truncatingIfNeeded: size), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -320,10 +320,10 @@ func ipintArrayNewDefault(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 @inline(never)
 func ipintGcArrayNewDefaultCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ size: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_new_default(ipintCPointer(instance), md.u32(0), UInt32(truncatingIfNeeded: size))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -360,10 +360,10 @@ func ipintArrayNewFixed(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 @inline(never)
 func ipintGcArrayNewFixedCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_new_fixed(ipintCPointer(instance), md.u32(0), md.u32(4), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -404,9 +404,9 @@ func ipintArrayNewData(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
 @inline(never)
 func ipintGcArrayNewDataCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ offset: UInt, _ size: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_array_new_data(ipintCPointer(instance), ipintCPointer(mc), UInt32(truncatingIfNeeded: offset), UInt32(truncatingIfNeeded: size))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -446,9 +446,9 @@ func ipintArrayNewElem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
 @inline(never)
 func ipintGcArrayNewElemCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ offset: UInt, _ size: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_array_new_elem(ipintCPointer(instance), ipintCPointer(mc), UInt32(truncatingIfNeeded: offset), UInt32(truncatingIfNeeded: size))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -485,10 +485,10 @@ func ipintArrayGet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintGcArrayGetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_get(ipintCPointer(instance), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -525,10 +525,10 @@ func ipintArrayGetS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintGcArrayGetSCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_get_s(ipintCPointer(instance), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -565,10 +565,10 @@ func ipintArrayGetU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintGcArrayGetUCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_get(ipintCPointer(instance), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -605,10 +605,10 @@ func ipintArraySet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintGcArraySetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_set(ipintCPointer(instance), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -667,9 +667,9 @@ func ipintArrayFill(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintGcArrayFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_array_fill(ipintCPointer(instance), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -706,9 +706,9 @@ func ipintArrayCopy(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintGcArrayCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_array_copy(ipintCPointer(instance), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -745,10 +745,10 @@ func ipintArrayInitData(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 @inline(never)
 func ipintGcArrayInitDataCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_init_data(ipintCPointer(instance), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -785,10 +785,10 @@ func ipintArrayInitElem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 @inline(never)
 func ipintGcArrayInitElemCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_array_init_elem(ipintCPointer(instance), md.u32(0), ipintCPointer(sp))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -824,10 +824,10 @@ func ipintRefTest(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
 @inline(never)
 func ipintGcRefTestCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_ref_test(ipintCPointer(instance), md.i32(0), false, UInt64(v))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintGcRefTestResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -860,10 +860,10 @@ func ipintRefTestNullable(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 @inline(never)
 func ipintGcRefTestNullableCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_ref_test(ipintCPointer(instance), md.i32(0), true, UInt64(v))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintGcRefTestNullableResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -899,10 +899,10 @@ func ipintRefCast(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
 @inline(never)
 func ipintGcRefCastCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_ref_cast(ipintCPointer(instance), md.i32(0), false, UInt64(v))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -941,10 +941,10 @@ func ipintRefCastNullable(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPI
 @inline(never)
 func ipintGcRefCastNullableCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_ref_cast(ipintCPointer(instance), md.i32(0), true, UInt64(v))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -980,10 +980,10 @@ func ipintBrOnCast(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintGcBrOnCastCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_ref_test(ipintCPointer(instance), md.i32(0), md.u8(5) != 0, UInt64(v))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if UInt32(truncatingIfNeeded: r.first) != 0 {
     become ipintBr(a, b, mb, bc, c, mc &+ UInt(bitPattern: IPINT_REF_TEST_CAST_METADATA_SIZE), pc, d, e)
   }
@@ -1009,10 +1009,10 @@ func ipintBrOnCastFail(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
 @inline(never)
 func ipintGcBrOnCastFailCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
   let r = ipint_extern_ref_test(ipintCPointer(instance), md.i32(0), md.u8(5) != 0, UInt64(v))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if UInt32(truncatingIfNeeded: r.first) == 0 {
     become ipintBr(a, b, mb, bc, c, mc &+ UInt(bitPattern: IPINT_REF_TEST_CAST_METADATA_SIZE), pc, d, e)
   }
@@ -1038,9 +1038,9 @@ func ipintAnyConvertExtern(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IP
 @inline(never)
 func ipintGcAnyConvertExternCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = ipint_extern_any_convert_extern(ipintCPointer(instance), UInt64(v))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintGcAnyConvertExternResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 

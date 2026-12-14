@@ -273,7 +273,7 @@ func ipintMemoryInit(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBou
 @inline(never)
 func ipintMemoryInitCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
@@ -282,7 +282,7 @@ func ipintMemoryInitCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
 #else
   let r = ipint_extern_memory_init(ipintCPointer(instance), md.u32(1), ipintCPointer(sp), md.u8(0))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -313,7 +313,7 @@ func ipintDataDrop(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintDataDropCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
@@ -322,7 +322,7 @@ func ipintDataDropCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
 #else
   let r = ipint_extern_data_drop(ipintCPointer(instance), md.u32(0))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   _ = r
   become ipintDataDropResult(a, b, mb, bc, c, mc, pc, d, e, 0)
 }
@@ -354,7 +354,7 @@ func ipintMemoryCopy(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBou
 @inline(never)
 func ipintMemoryCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -362,7 +362,7 @@ func ipintMemoryCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
 #else
   let r = ipint_extern_memory_copy(ipintCPointer(instance), ipintCPointer(sp))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -396,7 +396,7 @@ func ipintMemoryFill(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBou
 @inline(never)
 func ipintMemoryFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -404,7 +404,7 @@ func ipintMemoryFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
 #else
   let r = ipint_extern_memory_fill(ipintCPointer(instance), ipintCPointer(sp))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -436,7 +436,7 @@ func ipintTableInit(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintTableInitCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -444,7 +444,7 @@ func ipintTableInitCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 #else
   let r = ipint_extern_table_init(ipintCPointer(instance), ipintCPointer(sp), ipintCPointer(mc))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -475,7 +475,7 @@ func ipintElemDrop(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintElemDropCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
@@ -484,7 +484,7 @@ func ipintElemDropCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
 #else
   let r = ipint_extern_elem_drop(ipintCPointer(instance), md.u32(0))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   _ = r
   become ipintElemDropResult(a, b, mb, bc, c, mc, pc, d, e, 0)
 }
@@ -513,7 +513,7 @@ func ipintTableCopy(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintTableCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -521,7 +521,7 @@ func ipintTableCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 #else
   let r = ipint_extern_table_copy(ipintCPointer(instance), ipintCPointer(sp), ipintCPointer(mc))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -552,7 +552,7 @@ func ipintTableGrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintTableGrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -560,7 +560,7 @@ func ipintTableGrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 #else
   let r = ipint_extern_table_grow(ipintCPointer(instance), ipintCPointer(sp), ipintCPointer(mc))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintTableGrowResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -593,7 +593,7 @@ func ipintTableSize(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintTableSizeCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let md = unsafe IPIntMetadata(mc)
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
@@ -602,7 +602,7 @@ func ipintTableSizeCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 #else
   let r = ipint_extern_table_size(ipintCPointer(instance), md.u32(0))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintTableSizeResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -635,7 +635,7 @@ func ipintTableFill(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoun
 @inline(never)
 func ipintTableFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -643,7 +643,7 @@ func ipintTableFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPInt
 #else
   let r = ipint_extern_table_fill(ipintCPointer(instance), ipintCPointer(sp), ipintCPointer(mc))
 #endif
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }

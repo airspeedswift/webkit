@@ -40,9 +40,9 @@ func ipintRefFunc(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBounds
 @inline(never)
 func ipintRefFuncCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                       _ d: UInt, _ e: UInt, _ instance: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = unsafe ipint_extern_ref_func(ipintCPointer(instance), IPIntMetadata(mc).u32(0))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
 #if IPINT_CALL_NEG
   become ipintPushResultAdvance(a, b, mb, bc, c, mc, pc, d, e, UInt(LLINT_JSVALUE_NULL))
 #else
@@ -100,9 +100,9 @@ func ipintTableGet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintTableGetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt, _ instance: UInt, _ element: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = unsafe ipint_extern_table_get(ipintCPointer(instance), IPIntMetadata(mc).u32(0), UInt64(element))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -130,7 +130,7 @@ func ipintTableSet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBound
 @inline(never)
 func ipintTableSetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt, _ instance: UInt, _ element: UInt, _ value: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let table = unsafe IPIntMetadata(mc).u32(0)
 #if IPINT_CALL_NEG
   let v = LLINT_JSVALUE_NULL
@@ -138,7 +138,7 @@ func ipintTableSetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let v = UInt64(value)
 #endif
   let r = ipint_extern_table_set(ipintCPointer(instance), table, UInt64(element), v)
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -183,9 +183,9 @@ func ipintMemoryGrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBou
 @inline(never)
 func ipintMemoryGrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                          _ d: UInt, _ e: UInt, _ instance: UInt, _ delta: UInt) {
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
   let r = unsafe ipint_extern_memory_grow(ipintCPointer(instance), Int64(bitPattern: UInt64(delta)), IPIntMetadata(mc).u8(0))
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
   become ipintMemoryGrowResult(a, b, mb, bc, c, mc, pc, d, e, r.first, instance)
 }
 

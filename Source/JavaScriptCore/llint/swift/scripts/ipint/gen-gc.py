@@ -383,9 +383,9 @@ func ipintGc{C}Result({SIG}{res_sig}) {{
 @convention(preserve: "x19")
 @inline(never)
 func ipintGc{C}Call({SIG}, _ instance: UInt{sig_extra}) {{
-  let saved = IPIntRegs.readCallee()
+  let saved = IPIntRegs.saveCallee()
 {md_line}  let r = ipint_extern_{ext}({full_cargs})
-  unsafe IPIntRegs.writeCallee(saved)
+  saved.restore()
 {unused}{throw_check}{tail}
 }}
 '''
