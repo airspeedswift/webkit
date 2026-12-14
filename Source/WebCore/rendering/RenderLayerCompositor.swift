@@ -7307,8 +7307,15 @@ extension WebCore.RenderLayerCompositor {
         }
 
         // We need to handle our own scrolling if we're:
+        #if os(Windows)
+        // PlatformWidget is an HWND on Windows, which Swift imports as a pointer.
+        // Safety: only compares the handle with null; nothing is read through it.
+        return unsafe frameView.platformWidget() == nil
+            || attachment == WebCore.RenderLayerCompositor.RootLayerAttachedViaEnclosingFrame
+        #else
         return frameView.platformWidget() == nil
             || attachment == WebCore.RenderLayerCompositor.RootLayerAttachedViaEnclosingFrame
+        #endif
     }
 
     /// Paints root, header, footer, scrollbar, or overhang contents into the given graphics layer.
