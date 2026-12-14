@@ -2626,6 +2626,8 @@ public:
 
     Logger& logger();
     NODELETE uint64_t logIdentifier() const;
+    // FIXME: Remove once WEBPAGEPROXY_RELEASE_LOG has no C++ caller left.
+    String releaseLogPointer() const;
 
     // IPC::MessageReceiver
     // Implemented in generated WebPageProxyMessageReceiver.cpp
