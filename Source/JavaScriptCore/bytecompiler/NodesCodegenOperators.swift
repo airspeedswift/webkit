@@ -694,7 +694,7 @@ extension BytecodeGenerator {
         let r0 = unwrap(retain(emitNode(delete.base, in: &context)))
         defer { scratch.value.registers.releaseUse(r0) }
 
-        if ASTArena.header(of: delete.base, in: arena).isOptionalChainBase {
+        if ASTArena.isOptionalChainBase(of: delete.base, in: arena) {
             emitOptionalCheck(r0, in: &context)
         }
 
@@ -723,7 +723,7 @@ extension BytecodeGenerator {
         let r0 = unwrap(retain(emitNode(delete.base, in: &context)))
         defer { scratch.value.registers.releaseUse(r0) }
 
-        if ASTArena.header(of: delete.base, in: arena).isOptionalChainBase {
+        if ASTArena.isOptionalChainBase(of: delete.base, in: arena) {
             emitOptionalCheck(r0, in: &context)
         }
 
