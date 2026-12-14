@@ -345,9 +345,12 @@ func jsBigIntCachedMod(
     let a = unsafe digitSpan(a)
     // Safety: see above.
     let b = unsafe digitSpan(b)
+    if foldFactor != 0 {
+        return cachedModFoldDispatch(&remainder, a, b, foldFactor)
+    }
     // Safety: see above.
     let inverse = unsafe digitSpan(inverse)
-    return cachedMod(&remainder, a, b, foldFactor, inverse)
+    return cachedModBarrett(remainder, a, b, inverse)
 }
 
 /// Returns the fold factor for the divisor `b`, or 0 if `b` has none.

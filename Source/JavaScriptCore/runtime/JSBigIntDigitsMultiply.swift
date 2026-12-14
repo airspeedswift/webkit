@@ -1158,17 +1158,65 @@ func multiplySchoolbook(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout Mu
     return fullSize
 }
 
-// For the needs of cachedMod, computes only the low digits of x * y, into result[range].
-func multiplySpecialLow(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout MutableSpan<UInt64>, _ range: Range<Int>) {
+// OutputSpan overload of accumulateSlidingColumns: appends each column's digit sequentially into `output`,
+// returning the number of remaining columns not written (past the end of xWindow).
+@inline(always)
+func accumulateSlidingColumns(
+    _ xWindow: Span<UInt64>,
+    _ y: Span<UInt64>,
+    _ output: inout OutputSpan<UInt64>,
+    _ remainingColumns: Int,
+    _ accumulator: inout DigitColumnAccumulator
+) -> Int {
+    precondition(remainingColumns >= 0 && output.freeCapacity >= remainingColumns)
+    var xWindow = xWindow
+    var rem = remainingColumns
+    let top = y.count - 1
+
+    // Steady state
+    while rem > 0 && xWindow.count >= y.count {
+        let xPart = xWindow.extracting(0..<y.count)
+        // Two products per step: the column's sum does not depend on their order.
+        var k = 0
+        while k < top {
+            accumulator.mac(xPart[k], y[top - k])
+            accumulator.mac(xPart[k + 1], y[top - k - 1])
+            // k is below top, a digit index, so this cannot overflow.
+            k &+= 2
+        }
+        if k == top {
+            accumulator.mac(xPart[k], y[0])
+        }
+        output.append(accumulator.storeAndShift())
+        rem &-= 1
+        xWindow = xWindow.extracting(droppingFirst: 1)
+    }
+
+    // Shrinking: each column pairs xWindow with as many of the top digits of y.
+    while rem > 0 && !xWindow.isEmpty {
+        let width = xWindow.count
+        let yPart = y.extracting((y.count - width)..<y.count)
+        for k in 0..<width {
+            accumulator.mac(xWindow[k], yPart[width - 1 - k])
+        }
+        output.append(accumulator.storeAndShift())
+        rem &-= 1
+        xWindow = xWindow.extracting(droppingFirst: 1)
+    }
+
+    return rem
+}
+
+// For the needs of cachedMod, computes only the low `count` digits of x * y, appending them sequentially into `output`.
+func multiplySpecialLow(_ x: Span<UInt64>, _ y: Span<UInt64>, _ output: inout OutputSpan<UInt64>, _ count: Int) {
     precondition(y.count >= 1)
     precondition(x.count >= 2)
     precondition(x.count >= y.count - 1)
-    precondition(!range.isEmpty && range.upperBound <= result.count)
+    precondition(count >= 1 && output.freeCapacity >= count)
 
-    let base = range.lowerBound
     var accumulator = DigitColumnAccumulator()
-    // range is a range of indices into result and the counts are digit counts, so this arithmetic cannot overflow.
-    let lastColumn = range.upperBound &- range.lowerBound &- 1
+    // count >= 1 is a digit count, so this cannot overflow.
+    let lastColumn = count &- 1
     var column = 0
 
     // Expanding phase: both operands still cover the whole column, so the term range is exactly [0, column] and
@@ -1182,20 +1230,21 @@ func multiplySpecialLow(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout Mu
         for k in 0..<xPart.count {
             accumulator.mac(xPart[k], yPart[column - k])
         }
-        result[base &+ column] = accumulator.storeAndShift()
+        output.append(accumulator.storeAndShift())
         column += 1
     }
 
     // The expanding phase stops short of y only when x or the result runs out first, so at most one column is still
     // clipped at the y end. Peel it, and the rest is the sliding window over x.
+    // Match xPart and yPart to the same width `w` so `yPart[w - 1 - k]` has no inner-loop bounds check.
     if column < y.count && column <= lastColumn {
-        let yPart = y.extracting(0..<(column + 1))
-        let xPart = x.extracting(0..<min(x.count, yPart.count))
-        let top = yPart.count - 1
-        for k in 0..<xPart.count {
-            accumulator.mac(xPart[k], yPart[top &- k])
+        let w = min(x.count, column + 1)
+        let xPart = x.extracting(0..<w)
+        let yPart = y.extracting((column + 1 - w)..<(column + 1))
+        for k in 0..<w {
+            accumulator.mac(xPart[k], yPart[w - 1 - k])
         }
-        result[base &+ column] = accumulator.storeAndShift()
+        output.append(accumulator.storeAndShift())
         column += 1
     }
 
@@ -1205,30 +1254,30 @@ func multiplySpecialLow(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout Mu
 
     assert(column >= y.count)
     let xWindow = x.extracting(droppingFirst: min(column &+ 1 &- y.count, x.count))
-    var r = accumulateSlidingColumns(xWindow, y, &result, base &+ column, range.upperBound, &accumulator)
+    var rem = accumulateSlidingColumns(xWindow, y, &output, count &- column, &accumulator)
     // Columns past the end of x have no terms of their own and only flush the accumulator.
-    while r < range.upperBound {
-        result[r] = accumulator.storeAndShift()
-        r += 1
+    while rem > 0 {
+        output.append(accumulator.storeAndShift())
+        rem &-= 1
     }
 }
 
-// For the needs of cachedMod, computes only the product digits from startPosition onward, into result[offset...],
-// where result[offset + startPosition] is product digit startPosition. The accumulator state from positions below
-// startPosition is lost, so the computed digits are an *approximate* value.
+// For the needs of cachedMod, computes only the product digits from startPosition onward, appending them sequentially
+// into `output` (so output[0] is product digit startPosition). The accumulator state from positions below startPosition
+// is lost, so the computed digits are an *approximate* value.
 func multiplySpecialHigh(
     _ x: Span<UInt64>,
     _ y: Span<UInt64>,
-    _ result: inout MutableSpan<UInt64>,
-    _ offset: Int,
+    _ output: inout OutputSpan<UInt64>,
     _ startPosition: Int
 ) {
     precondition(y.count >= 1)
     precondition(x.count >= y.count)
-    // The counts are digit counts and offset an index into result, so this index arithmetic cannot overflow.
+    // The counts are digit counts, so this index arithmetic cannot overflow.
     let fullSize = x.count &+ y.count
     precondition(startPosition >= 0 && startPosition < fullSize)
-    precondition(result.count &- offset >= fullSize)
+    let needed = fullSize &- startPosition
+    precondition(output.freeCapacity >= needed)
 
     var accumulator = DigitColumnAccumulator()
     var column = startPosition
@@ -1237,27 +1286,25 @@ func multiplySpecialHigh(
     while column < y.count {
         let xPart = x.extracting(0..<(column + 1))
         let yPart = y.extracting(0..<(column + 1))
-        for (k, j) in zip(xPart.indices, yPart.indices.reversed()) {
-            accumulator.mac(xPart[k], yPart[j])
+        for k in 0..<xPart.count {
+            accumulator.mac(xPart[k], yPart[column - k])
         }
-        result[offset &+ column] = accumulator.storeAndShift()
+        output.append(accumulator.storeAndShift())
         column += 1
     }
 
     // x runs out one column before the result does, so the walk leaves exactly the last column.
-    let end = offset &+ fullSize
-    let trailing = accumulateSlidingColumns(
+    let rem = accumulateSlidingColumns(
         x.extracting(droppingFirst: column &+ 1 &- y.count),
         y,
-        &result,
-        offset &+ column,
-        end,
+        &output,
+        fullSize &- column,
         &accumulator
     )
-    assert(trailing == end - 1)
+    assert(rem == 1)
 
     assert(accumulator.fitsInLow())
-    result[end &- 1] = accumulator.low()
+    output.append(accumulator.low())
 }
 
 // multiplySchoolbook unrolls its first two columns, so it is faster for short operands. Product scanning, one
