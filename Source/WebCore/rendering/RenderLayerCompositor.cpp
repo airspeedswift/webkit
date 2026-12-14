@@ -322,6 +322,16 @@ void RenderLayerCompositor::updateLayerPositionsForTreeDebugging(RenderLayer& la
 #endif
 }
 
+#if ENABLE(TREE_DEBUGGING)
+void showGraphicsLayerTreeAfterFlushIfLayersLogEnabled(GraphicsLayer& rootLayer)
+{
+    if (LogLayers.state == WTFLogChannelState::On) {
+        LOG(Layers, "RenderLayerCompositor::flushPendingLayerChanges");
+        showGraphicsLayerTree(&rootLayer);
+    }
+}
+#endif
+
 bool RenderLayerCompositor::clippingChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
     return oldStyle.overflowX() != newStyle.overflowX()

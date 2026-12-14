@@ -469,6 +469,10 @@ inline RenderHTMLCanvas* asRenderHTMLCanvas(RenderLayerModelObject& renderer, In
     return canvas;
 }
 
+#if ENABLE(TREE_DEBUGGING)
+void showGraphicsLayerTreeAfterFlushIfLayersLogEnabled(GraphicsLayer&);
+#endif
+
 inline void lockScrollingTreeHitTestingAndFlushRootLayer([[maybe_unused]] ScrollingCoordinator* scrollingCoordinator, GraphicsLayer& rootLayer, FloatRect visibleRect)
 {
 #if ENABLE(ASYNC_SCROLLING) && ENABLE(SCROLLING_THREAD)
@@ -476,10 +480,7 @@ inline void lockScrollingTreeHitTestingAndFlushRootLayer([[maybe_unused]] Scroll
 #endif
     rootLayer.flushCompositingState(visibleRect);
 #if ENABLE(TREE_DEBUGGING)
-    if (LogLayers.state == WTFLogChannelState::On) {
-        LOG(Layers, "RenderLayerCompositor::flushPendingLayerChanges");
-        showGraphicsLayerTree(&rootLayer);
-    }
+    showGraphicsLayerTreeAfterFlushIfLayersLogEnabled(rootLayer);
 #endif
 }
 
