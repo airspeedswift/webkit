@@ -35,7 +35,7 @@
 #include "SymbolTable.h"
 #include "TemplateObjectDescriptor.h"
 #include "UnlinkedCodeBlockGenerator.h"
-#include "UnlinkedMetadataTable.h"
+#include "UnlinkedMetadataTableInlines.h"
 #include "VariableEnvironment.h"
 #include <wtf/FastBitVector.h>
 #include <wtf/StdLibExtras.h>
