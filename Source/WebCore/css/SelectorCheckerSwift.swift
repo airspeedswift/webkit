@@ -2596,85 +2596,6 @@ private func checkOne<Backend: SelectorCheckingBackend & ~Copyable>(
     return true
 }
 
-private func isFirstOfType(
-    _ element: borrowing WebCore.Element
-) -> Bool {
-    var siblingOpt = WebCore.elementPreviousSiblingDirect(element)
-    while let sibling = siblingOpt {
-        if WebCore.elementHasSameTagQName(sibling, element) {
-            return false
-        }
-        siblingOpt = WebCore.elementPreviousSiblingDirect(sibling)
-    }
-    return true
-}
-
-private func isLastOfType(
-    _ element: borrowing WebCore.Element
-) -> Bool {
-    var siblingOpt = WebCore.elementNextSiblingDirect(element)
-    while let sibling = siblingOpt {
-        if WebCore.elementHasSameTagQName(sibling, element) {
-            return false
-        }
-        siblingOpt = WebCore.elementNextSiblingDirect(sibling)
-    }
-    return true
-}
-
-private func countElementsBefore(_ element: borrowing WebCore.Element) -> Int64 {
-    var count: Int64 = 0
-    var siblingOpt = WebCore.elementPreviousSiblingDirect(element)
-    while let sibling = siblingOpt {
-        let index = WebCore.elementChildIndex(sibling)
-        if index != 0 {
-            count &+= Int64(index)
-            break
-        }
-        count &+= 1
-        siblingOpt = WebCore.elementPreviousSiblingDirect(sibling)
-    }
-    return count
-}
-
-private func countElementsAfter(_ element: borrowing WebCore.Element) -> Int64 {
-    var count: Int64 = 0
-    var siblingOpt = WebCore.elementNextSiblingDirect(element)
-    while let sibling = siblingOpt {
-        count &+= 1
-        siblingOpt = WebCore.elementNextSiblingDirect(sibling)
-    }
-    return count
-}
-
-private func countElementsOfTypeBefore(
-    _ element: borrowing WebCore.Element
-) -> Int64 {
-    var count: Int64 = 0
-    var siblingOpt = WebCore.elementPreviousSiblingDirect(element)
-    while let sibling = siblingOpt {
-        if WebCore.elementHasSameTagQName(sibling, element) {
-            count &+= 1
-        }
-        siblingOpt = WebCore.elementPreviousSiblingDirect(sibling)
-    }
-    return count
-}
-
-private func countElementsOfTypeAfter(
-    _ element: borrowing WebCore.Element
-) -> Int64 {
-    var count: Int64 = 0
-    var siblingOpt = WebCore.elementNextSiblingDirect(element)
-    while let sibling = siblingOpt {
-        if WebCore.elementHasSameTagQName(sibling, element) {
-            count &+= 1
-        }
-        siblingOpt = WebCore.elementNextSiblingDirect(sibling)
-    }
-    return count
-}
-
 private func matchNthEquation(nthA: Int32, nthB: Int32, count: Int64) -> Bool {
     let a = Int64(nthA)
     let b = Int64(nthB)
@@ -3414,6 +3335,70 @@ private func checkElementPseudoClass<Backend: SelectorCheckingBackend & ~Copyabl
         let count: Int64 = 1 &+ countElementsAfterCursor(element)
         return matchNthEquation(nthA: payload.nthA, nthB: payload.nthB, count: count)
 
+    case pc.FirstOfType.rawValue:
+        let parent = element.parentElement()
+        if !parent.isNull() {
+            let rel: StyleRelationKind =
+                frame.context.isSubjectOrAdjacentElement
+                ? .childrenAffectedByForwardPositionalRules : .descendantsAffectedByForwardPositionalRules
+            recordStyleRelation(frame.session, &backend, parent, rel)
+        }
+        return WebCore.cursorCountSiblingsOfType(element, true, true) == 0
+
+    case pc.LastOfType.rawValue:
+        let parent = element.parentElement()
+        if !parent.isNull() {
+            let rel: StyleRelationKind =
+                frame.context.isSubjectOrAdjacentElement
+                ? .childrenAffectedByBackwardPositionalRules : .descendantsAffectedByBackwardPositionalRules
+            recordStyleRelation(frame.session, &backend, parent, rel)
+            if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
+        }
+        return WebCore.cursorCountSiblingsOfType(element, false, true) == 0
+
+    case pc.OnlyOfType.rawValue:
+        let parent = element.parentElement()
+        if !parent.isNull() {
+            let forwardRel: StyleRelationKind =
+                frame.context.isSubjectOrAdjacentElement
+                ? .childrenAffectedByForwardPositionalRules : .descendantsAffectedByForwardPositionalRules
+            recordStyleRelation(frame.session, &backend, parent, forwardRel)
+            let backwardRel: StyleRelationKind =
+                frame.context.isSubjectOrAdjacentElement
+                ? .childrenAffectedByBackwardPositionalRules : .descendantsAffectedByBackwardPositionalRules
+            recordStyleRelation(frame.session, &backend, parent, backwardRel)
+            if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
+        }
+        return WebCore.cursorCountSiblingsOfType(element, true, true) == 0
+            && WebCore.cursorCountSiblingsOfType(element, false, true) == 0
+
+    case pc.NthOfType.rawValue:
+        guard record.auxIndex != WebCore.CSSSelectorRecord.noIndex else { return false }
+        let payload = storage.rarePayloadAt(record.auxIndex)
+        let parent = element.parentElement()
+        if !parent.isNull() {
+            let rel: StyleRelationKind =
+                frame.context.isSubjectOrAdjacentElement
+                ? .childrenAffectedByForwardPositionalRules : .descendantsAffectedByForwardPositionalRules
+            recordStyleRelation(frame.session, &backend, parent, rel)
+        }
+        let count: Int64 = 1 &+ Int64(WebCore.cursorCountSiblingsOfType(element, true, false))
+        return matchNthEquation(nthA: payload.nthA, nthB: payload.nthB, count: count)
+
+    case pc.NthLastOfType.rawValue:
+        guard record.auxIndex != WebCore.CSSSelectorRecord.noIndex else { return false }
+        let payload = storage.rarePayloadAt(record.auxIndex)
+        let parent = element.parentElement()
+        if !parent.isNull() {
+            let rel: StyleRelationKind =
+                frame.context.isSubjectOrAdjacentElement
+                ? .childrenAffectedByBackwardPositionalRules : .descendantsAffectedByBackwardPositionalRules
+            recordStyleRelation(frame.session, &backend, parent, rel)
+            if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
+        }
+        let count: Int64 = 1 &+ Int64(WebCore.cursorCountSiblingsOfType(element, false, false))
+        return matchNthEquation(nthA: payload.nthA, nthB: payload.nthB, count: count)
+
     default:
         return checkElementPseudoClassOnElement(
             &frame,
@@ -3446,75 +3431,11 @@ private func checkElementPseudoClassOnElement<Backend: SelectorCheckingBackend &
         recordStyleRelation(frame.session, &backend, element, .affectedByEmpty, value: isEmpty ? 1 : 0)
         return isEmpty
 
-    case pc.FirstOfType.rawValue:
-        let parent = element.parentElement()
-        if !parent.isNull() {
-            let rel: StyleRelationKind =
-                frame.context.isSubjectOrAdjacentElement
-                ? .childrenAffectedByForwardPositionalRules : .descendantsAffectedByForwardPositionalRules
-            recordStyleRelation(frame.session, &backend, parent, rel)
-        }
-        return isFirstOfType(elem)
-
-    case pc.LastOfType.rawValue:
-        let parent = element.parentElement()
-        if !parent.isNull() {
-            let rel: StyleRelationKind =
-                frame.context.isSubjectOrAdjacentElement
-                ? .childrenAffectedByBackwardPositionalRules : .descendantsAffectedByBackwardPositionalRules
-            recordStyleRelation(frame.session, &backend, parent, rel)
-            if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
-        }
-        return isLastOfType(elem)
-
-    case pc.OnlyOfType.rawValue:
-        let parent = element.parentElement()
-        if !parent.isNull() {
-            let forwardRel: StyleRelationKind =
-                frame.context.isSubjectOrAdjacentElement
-                ? .childrenAffectedByForwardPositionalRules : .descendantsAffectedByForwardPositionalRules
-            recordStyleRelation(frame.session, &backend, parent, forwardRel)
-            let backwardRel: StyleRelationKind =
-                frame.context.isSubjectOrAdjacentElement
-                ? .childrenAffectedByBackwardPositionalRules : .descendantsAffectedByBackwardPositionalRules
-            recordStyleRelation(frame.session, &backend, parent, backwardRel)
-            if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
-        }
-        if !isFirstOfType(elem) { return false }
-        return isLastOfType(elem)
-
     case pc.PlaceholderShown.rawValue:
         return WebCore.elementIsPlaceholderVisible(elem)
 
     case pc.Heading.rawValue:
         return matchesHeadingPseudoClass(elem, record: record, storage: storage)
-
-    case pc.NthOfType.rawValue:
-        guard record.auxIndex != WebCore.CSSSelectorRecord.noIndex else { return false }
-        let payload = storage.rarePayloadAt(record.auxIndex)
-        let parent = element.parentElement()
-        if !parent.isNull() {
-            let rel: StyleRelationKind =
-                frame.context.isSubjectOrAdjacentElement
-                ? .childrenAffectedByForwardPositionalRules : .descendantsAffectedByForwardPositionalRules
-            recordStyleRelation(frame.session, &backend, parent, rel)
-        }
-        let count: Int64 = 1 &+ countElementsOfTypeBefore(elem)
-        return matchNthEquation(nthA: payload.nthA, nthB: payload.nthB, count: count)
-
-    case pc.NthLastOfType.rawValue:
-        guard record.auxIndex != WebCore.CSSSelectorRecord.noIndex else { return false }
-        let payload = storage.rarePayloadAt(record.auxIndex)
-        let parent = element.parentElement()
-        if !parent.isNull() {
-            let rel: StyleRelationKind =
-                frame.context.isSubjectOrAdjacentElement
-                ? .childrenAffectedByBackwardPositionalRules : .descendantsAffectedByBackwardPositionalRules
-            recordStyleRelation(frame.session, &backend, parent, rel)
-            if frame.session.resolvingMode != .queryingRules && (parent.fastFlags() & (1 << 8)) == 0 { return false }
-        }
-        let count: Int64 = 1 &+ countElementsOfTypeAfter(elem)
-        return matchNthEquation(nthA: payload.nthA, nthB: payload.nthB, count: count)
 
     case pc.Target.rawValue:
         return WebCore.elementIsTargetOrForced(elem)
