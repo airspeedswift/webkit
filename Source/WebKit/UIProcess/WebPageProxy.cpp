@@ -3822,26 +3822,6 @@ void WebPageProxy::setSuppressVisibilityUpdates(bool flag)
     }
 }
 
-bool WebPageProxy::isInWindow() const
-{
-    return internals().activityState.contains(ActivityState::IsInWindow);
-}
-
-bool WebPageProxy::isViewVisible() const
-{
-    return internals().activityState.contains(ActivityState::IsVisible);
-}
-
-bool WebPageProxy::isViewFocused() const
-{
-    return internals().activityState.contains(ActivityState::IsFocused);
-}
-
-bool WebPageProxy::isViewWindowActive() const
-{
-    return internals().activityState.contains(ActivityState::WindowIsActive);
-}
-
 void WebPageProxy::updateActivityState(OptionSet<ActivityState> flagsToUpdate)
 {
     bool wasVisible = isViewVisible();
@@ -4409,11 +4389,6 @@ void WebPageProxy::setEditable(bool editable)
 MediaProducerMutedStateFlags WebPageProxy::mutedStateFlags() const
 {
     return internals().mutedState;
-}
-
-bool WebPageProxy::isAudioMuted() const
-{
-    return internals().mutedState.contains(MediaProducerMutedState::AudioIsMuted);
 }
 
 bool WebPageProxy::isMediaStreamCaptureMuted() const
@@ -19439,21 +19414,6 @@ void WebPageProxy::isPlayingMediaDidChange(MediaProducerMediaStateFlags newState
         updatePlayingMediaDidChange(CanDelayNotification::Yes);
 }
 
-bool WebPageProxy::isPlayingAudio() const
-{
-    return internals().mediaState.contains(MediaProducerMediaState::IsPlayingAudio);
-}
-
-bool WebPageProxy::hasMediaStreaming() const
-{
-    return internals().mediaState.contains(MediaProducerMediaState::HasStreamingActivity);
-}
-
-bool WebPageProxy::hasProtectedMedia() const
-{
-    return internals().mediaState.contains(MediaProducerMediaState::HasProtectedMedia);
-}
-
 bool WebPageProxy::isCapturingAudio() const
 {
     return internals().mediaState.containsAny(MediaProducer::IsCapturingAudioMask);
@@ -19462,16 +19422,6 @@ bool WebPageProxy::isCapturingAudio() const
 bool WebPageProxy::isCapturingVideo() const
 {
     return internals().mediaState.containsAny(MediaProducer::IsCapturingVideoMask);
-}
-
-bool WebPageProxy::hasActiveAudioStream() const
-{
-    return internals().mediaState.contains(MediaProducerMediaState::HasActiveAudioCaptureDevice);
-}
-
-bool WebPageProxy::hasActiveVideoStream() const
-{
-    return internals().mediaState.contains(MediaProducerMediaState::HasActiveVideoCaptureDevice);
 }
 
 MediaProducerMediaStateFlags WebPageProxy::reportedMediaState() const

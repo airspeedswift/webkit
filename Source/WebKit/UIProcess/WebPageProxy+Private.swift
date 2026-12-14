@@ -378,6 +378,66 @@ extension WebKit.WebPageProxy {
 
     @cxx
     @implementation
+    func isInWindow() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).activityState.contains(.IsInWindow)
+    }
+
+    @cxx
+    @implementation
+    func isViewVisible() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).activityState.contains(.IsVisible)
+    }
+
+    @cxx
+    @implementation
+    func isViewFocused() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).activityState.contains(.IsFocused)
+    }
+
+    @cxx
+    @implementation
+    func isViewWindowActive() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).activityState.contains(.WindowIsActive)
+    }
+
+    @cxx
+    @implementation
+    func isAudioMuted() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).mutedState.contains(.AudioIsMuted)
+    }
+
+    @cxx
+    @implementation
+    func isPlayingAudio() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.IsPlayingAudio)
+    }
+
+    @cxx
+    @implementation
+    func hasMediaStreaming() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.HasStreamingActivity)
+    }
+
+    @cxx
+    @implementation
+    func hasProtectedMedia() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.HasProtectedMedia)
+    }
+
+    @cxx
+    @implementation
+    func hasActiveAudioStream() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.HasActiveAudioCaptureDevice)
+    }
+
+    @cxx
+    @implementation
+    func hasActiveVideoStream() -> Bool {
+        WebKit.WebPageProxy.Internals.fromPage(self).mediaState.contains(.HasActiveVideoCaptureDevice)
+    }
+
+    @cxx
+    @implementation
     func minimumSizeForAutoLayout() -> WebCore.IntSize {
         WebKit.WebPageProxy.Internals.fromPage(self).minimumSizeForAutoLayout
     }
