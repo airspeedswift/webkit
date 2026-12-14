@@ -258,6 +258,31 @@ enum LLIntRegs {
   @inline(always) static func trap() -> Never { Builtin.int_trap() }
   @inline(always) static func fjcvtzs(_ d: Double) -> Int32 { Int32(Builtin.int_aarch64_fjcvtzs(d._value)) }
 
+  // @safe: resets sp to cfr - numCalleeLocals * 8 from trusted CallFrame and CodeBlockView / LLIntBounds views.
+  @safe @inline(always) static func resetStackPointer(_ cfr: CallFrame, _ cb: CodeBlockView) {
+    unsafe setSP(cfr.address &- cb.numCalleeLocals &* 8)
+  }
+  @safe @inline(always) static func resetStackPointer(_ cfr: CallFrame, _ bounds: LLIntBounds) {
+    unsafe setSP(cfr.address &- bounds.locals &* 8)
+  }
+
+  // @safe: destination is a typed CodeAddress (entry register x5, CallLinkInfo target, or default call thunk),
+  // resume is a typed RetentryFn.
+  @safe @inline(always)
+  static func callReturningTo(
+    _ destination: CodeAddress, _ resume: RetentryFn,
+    _ a25: MetadataTable, _ a26: BytecodePtr, _ a27: UInt64, _ a28: NotCellMask,
+    _ x0: UInt, _ x1: UInt, _ x2: UInt
+  ) -> Never {
+    unsafe Builtin.callReturningToKeepX19X24(
+      llintRawPtr(destination.raw)._rawValue,
+      unsafeBitCast(resume, to: UnsafeRawPointer.self)._rawValue,
+      a25.address._builtinWordValue, a26.address._builtinWordValue,
+      UInt(a27)._builtinWordValue, UInt(a28.raw)._builtinWordValue,
+      x0._builtinWordValue, x1._builtinWordValue, x2._builtinWordValue
+    )
+  }
+
   @unsafe @inline(always)
   static func callReturningTo(
     _ destination: UInt, _ resume: RetentryFn,
@@ -386,16 +411,42 @@ struct DispatchTable {
 
 // MARK: - CodeBlockView (x23) & UnlinkedCodeBlockView (x24)
 
+// A validated code entry address (x5 at swift_llint_callsite_* entries, CallLinkInfo monomorphic destination,
+// or the default call thunk). Single-field UInt wrapper: lowers to the same i64 register.
+@safe
+struct CodeAddress {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @safe @inline(always) static var defaultCallThunk: CodeAddress { CodeAddress(swift_llint_default_call_thunk()) }
+}
+
+// A stack-pointer / varargs-frame word produced only by checked frame allocation or C++ slow paths
+// (CallFrame.varargsCalleeFrame, LLIntFrameOps.callVarargsSlowPath, LLIntFrameOps.callLoopOSR).
+// Single-field UInt wrapper: lowers to the same i64 register (x24).
+@safe
+struct StackPointerWord {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+
+  @safe @inline(always) func setSP() {
+    unsafe LLIntRegs.setSP(raw)
+  }
+
+  @safe @inline(always) var calleeFrame: CalleeFrameView {
+    unsafe CalleeFrameView(atAddress: raw)
+  }
+
+  @safe @inline(always) var calleeFrameBeforeFrameRecord: CalleeFrameView {
+    unsafe CalleeFrameView(atAddress: raw &- 16)
+  }
+}
+
 @safe
 struct CodeBlockView {
   fileprivate(set) var raw: UInt
 
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
-  // The register pun of the call tails: a tail that is not yet in the callee's frame carries the callee frame
-  // in the x23 parameter, which every handler types as CodeBlockView (one signature for `become`). The receiving tail
-  // reads it back as `raw` and never uses it as a code block. Named so the pun is visible at each site.
-  @unsafe @inline(always) static func carrying(calleeFrame frame: UInt) -> CodeBlockView { CodeBlockView(frame) }
   // The CodeBlock as a cell (CodeBlock is a JSCell), for write barriers after metadata writes.
   @inline(always) var cell: JSCellView { JSCellView(address: raw) }
 
@@ -576,12 +627,6 @@ struct UnlinkedCodeBlockView {
   fileprivate(set) var raw: UInt
 
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
-
-  // The same pun in the x24 parameter: a call tail's CallLinkInfo, a varargs callee frame / stack pointer, or a JIT
-  // entry's stack pointer, read back as `raw` by the tail it is passed to.
-  @unsafe @inline(always) static func carrying(callLinkInfo word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
-  @unsafe @inline(always) static func carrying(stackPointer word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
-  @unsafe @inline(always) static func carrying(callee word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
 
   // identifier(index)'s UniquedStringImpl* (UnlinkedCodeBlock::m_identifiers, a FixedVector<Identifier>; an
   // Identifier is its StringImpl pointer), bounds-checked against the vector's size.
@@ -854,6 +899,12 @@ struct CalleeFrameView {
 
   @inline(always) var thisValue: UInt64 { headerSpan()[5] }
   @inline(always) var codeBlockBits: UInt64 { headerSpan()[2] }
+  @inline(always) var codeBlockAddress: UInt { UInt(headerSpan()[2]) }
+  @inline(always) var calleeValue: UInt64 { headerSpan()[3] }
+  // @safe: sets sp = calleeFrame + 16 (above the frame record) for entering a call on this CalleeFrameView.
+  @safe @inline(always) func setSPForCall() {
+    unsafe LLIntRegs.setSP(address &+ 16)
+  }
   // The new frame's CodeBlock, callee and argument count: the callee's prologue and C++ trust all three (codeBlockView,
   // calleeCell, argumentValue's bound), so writing any value is @unsafe.
   @unsafe @inline(always) func setCodeBlock(_ v: UInt64) { var spn = headerSpan(); spn[2] = v }
@@ -1114,6 +1165,22 @@ struct CallFrame {
       return VMView(vmAddr)
     }
     return unsafe VMView.fromCellAddress(callee)
+  }
+
+  // calleeFrameForVarargs: align the argument count (+ header) and the frame offset to stackAlignmentRegisters (2);
+  // nil when the counts are negative/overflowing or the frame would lie outside [softStackLimit, address].
+  // @safe: validates length >= 0, numUsedStackSlots >= 0, no byte-offset overflow, and softStackLimit <= frame <= address.
+  @safe @inline(always) func varargsCalleeFrame(_ x23: CodeBlockView, length: Int, numUsedStackSlots: Int) -> StackPointerWord? {
+    let maxCount = UInt.max >> 5
+    guard UInt(bitPattern: length) <= maxCount, UInt(bitPattern: numUsedStackSlots) <= maxCount else { return nil }
+    let header = LLINT_CALL_FRAME_HEADER_SLOTS
+    let argc = ((length &+ 1 &+ header &+ 1) & ~1) &- header
+    let padded = (numUsedStackSlots &+ argc &+ header &+ 1) & ~1
+    let bytes = UInt(padded) &* 8
+    guard bytes <= address else { return nil }
+    let frame = address &- bytes
+    guard frame >= x23.vm.softStackLimit else { return nil }
+    return StackPointerWord(frame)
   }
 }
 
@@ -1815,9 +1882,11 @@ struct ProtoCallFrameView {
   fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
+@safe
 struct CallLinkInfoView {
   fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @inline(always) var callee: UInt { load(CallLinkInfoFields.callee) }
 }
 struct CallSlotView {
   fileprivate(set) var raw: UInt
@@ -2442,6 +2511,23 @@ enum LLIntFrameOps {
     unsafe llintRawPtr(LLIntRegs.sp() &+ 8).load(as: UInt.self)
   }
 
+  @safe @inline(always) static func callVarargsSlowPath(
+    _ f: VarargsSlowPath, _ cfr: CallFrame, _ pb: BytecodePtr, at pc: UInt, signalOnZero: Bool
+  ) -> (first: UInt, sp: StackPointerWord)? {
+    let r = f(cfr.cPtr, pb.cPtr(at: pc))
+    let r1 = r.second
+    if _slowPath(r1 == ~0 || (signalOnZero && r1 == 0)) { return nil }
+    return (r.first, StackPointerWord(r1))
+  }
+
+  @safe @inline(always) static func callLoopOSR(
+    _ cfr: CallFrame, _ pb: BytecodePtr, at pc: UInt
+  ) -> (target: UInt, sp: StackPointerWord)? {
+    let r = llint_loop_osr(cfr.cPtr, pb.cPtr(at: pc))
+    guard r.first != 0 else { return nil }
+    return (r.first, StackPointerWord(r.second))
+  }
+
   @unsafe @inline(always) static func callLinkInfoCallee(_ cli: UInt) -> UInt {
     CallLinkInfoView(cli).load(CallLinkInfoFields.callee)
   }
@@ -3003,6 +3089,8 @@ extension MetadataEntry {
   @inline(always) var scopeAccessOperand: UInt64 { u64(LLINT_SCOPE_ACCESS_OPERAND) }  // get_from_scope / put_to_scope: the cached operand (variable pointer, offset or scope offset)
   @inline(always) var resolveScopeConstantScope: UInt64 { u64(LLINT_RESOLVE_SCOPE_CONSTANT_SCOPE) }  // resolve_scope: the constant scope (GlobalProperty / GlobalVar / GlobalLexicalVar)
   @inline(always) var callLinkMonomorphicDestination: UInt64 { u64(LLINT_CALL_LINK_INFO_MONOMORPHIC_DEST) }  // call ops: the linked callee entry
+  @safe @inline(always) var callLinkDestination: CodeAddress { CodeAddress(UInt(callLinkMonomorphicDestination)) }
+  @safe @inline(always) var callLinkInfoView: CallLinkInfoView { CallLinkInfoView(raw) }
   @inline(always) var callLinkCodeBlock: UInt64 { u64(LLINT_CALL_LINK_INFO_CODE_BLOCK) }  // call ops: the linked callee CodeBlock
   @inline(always) var callLinkCallee: UInt64 { u64(LLINT_CALL_LINK_INFO_CALLEE) }  // call ops: the linked callee
   @inline(always) var privateBrand: UInt64 { u64(LLINT_PRIVATE_BRAND_BRAND_OFFSET) }  // check_private_brand / set_private_brand: the cached brand

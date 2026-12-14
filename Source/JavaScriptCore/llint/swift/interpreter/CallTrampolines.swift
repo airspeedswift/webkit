@@ -263,23 +263,21 @@ func llintInternalFunctionConstructTrampolineSlot(_ a25: MetadataTable?, _ a26: 
 // ---------------------------------------------------------------------------
 // the call tails.
 
-@unsafe @inline(always)
-func callTailMonomorphicTarget(_ calleeFrame: UInt) -> (callee: UInt, codeBlock: UInt) {
-  let cf = unsafe CallFrame(atAddress: calleeFrame)
-  let callee = UInt(cf.calleeValue)
+@inline(always)
+func callTailMonomorphicTarget(_ calleeFrame: CalleeFrameView) -> (callee: UInt, codeBlock: UInt) {
+  let callee = UInt(calleeFrame.calleeValue)
 #if LLINT_PROBE_CALL_TAIL
   if callee != 1 { LLIntRegs.trap() }
 #endif
-  let r = (callee, cf.codeBlockAddress)
-  unsafe LLIntRegs.setSP(calleeFrame &+ 16)
+  let r = (callee, calleeFrame.codeBlockAddress)
+  calleeFrame.setSPForCall()
   return r
 }
 
-@unsafe @inline(always)
-func callTailLinkInfoTarget(_ calleeFrame: UInt, _ callLinkInfo: UInt) -> (callee: UInt, linked: UInt) {
-  let cf = unsafe CallFrame(atAddress: calleeFrame)
-  let r = unsafe (UInt(cf.calleeValue), LLIntFrameOps.callLinkInfoCallee(callLinkInfo))
-  unsafe LLIntRegs.setSP(calleeFrame &+ 16)
+@inline(always)
+func callTailLinkInfoTarget(_ calleeFrame: CalleeFrameView, _ callLinkInfo: CallLinkInfoView) -> (callee: UInt, linked: UInt) {
+  let r = (UInt(calleeFrame.calleeValue), callLinkInfo.callee)
+  calleeFrame.setSPForCall()
   return r
 }
 
@@ -288,31 +286,31 @@ func callTailLinkInfoTarget(_ calleeFrame: UInt, _ callLinkInfo: UInt) -> (calle
 
 @inline(always)
 func varargsSlowCall(_ f: VarargsSlowPath, _ pc: UInt, _ cfr: CallFrame, _ pb: BytecodePtr,
-              signalOnZero: Bool) -> (threw: Bool, pc: UInt, sp: UInt) {
+              signalOnZero: Bool) -> (pc: UInt, sp: StackPointerWord?) {
 #if LLINT_PROBE_VARARGS_CALL
   if pc == 0x7fff_ffff { LLIntRegs.trap() }
   if !signalOnZero && UInt64(cfr.argumentCountU32) != 0x7fff_ffff_ffff { LLIntRegs.trap() }
 #endif
-  let r = f(cfr.cPtr, pb.cPtr(at: pc))
-  let r1 = r.second
-  if _slowPath(r1 == ~0 || (signalOnZero && r1 == 0)) { return (true, pc, 0) }
+  guard let r = LLIntFrameOps.callVarargsSlowPath(f, cfr, pb, at: pc, signalOnZero: signalOnZero) else {
+    return (pc, nil)
+  }
   let next = pb.offset(of: r.first)
   if !signalOnZero {
-    if _slowPath(cfr.codeBlockView.vm.hasException) { return (true, next, 0) }
+    if _slowPath(cfr.codeBlockView.vm.hasException) { return (next, nil) }
   }
-  return (false, next, r1)
+  return (next, r.sp)
 }
 
-@unsafe @inline(always)
-func varargsSetFrame(_ pc: UInt, _ cfr: CallFrame, _ newSP: UInt) {
-  unsafe LLIntRegs.setSP(newSP)
+@inline(always)
+func varargsSetFrame(_ pc: UInt, _ cfr: CallFrame, _ newSP: StackPointerWord) {
+  newSP.setSP()
   cfr.storeCallSiteIndex(pc)
 }
 
-@unsafe @inline(always)
-func varargsCalleeSP(_ sp: UInt) -> UInt {
-  unsafe LLIntRegs.setSP(sp)
-  return sp &- 16
+@inline(always)
+func varargsCalleeSP(_ sp: StackPointerWord) -> CalleeFrameView {
+  sp.setSP()
+  return sp.calleeFrameBeforeFrameRecord
 }
 
 // ---------------------------------------------------------------------------

@@ -133,7 +133,7 @@ func opLoopHintWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 func llintRare13_LoopHintWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if let t = loopOSRW(pc, cfr, x24, pb) {
-    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: t.sp))
+    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, t.sp)
   }
   let next = pc &+ Wide16.length(0)
   let rb = LLIntBounds(x23, x24)
@@ -161,7 +161,7 @@ func opLoopHintWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 func llintRare13_LoopHintWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if let t = loopOSRW(pc, cfr, x24, pb) {
-    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: t.sp))
+    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, t.sp)
   }
   let next = pc &+ Wide32.length(0)
   let rb = LLIntBounds(x23, x24)

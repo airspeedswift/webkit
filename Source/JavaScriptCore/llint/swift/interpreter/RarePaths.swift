@@ -131,10 +131,9 @@ func llintLoopHintOSR(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   x24.bumpExecuteCounterUnchecked(1)
   storeCallSiteIndex(cfr, pc)
-  let r = llint_loop_osr(cfr.cPtr, pb.cPtr(at: pc))
-  if r.first != 0 {
+  if let r = LLIntFrameOps.callLoopOSR(cfr, pb, at: pc) {
     countRarePath(RarePathCounter.loopEntry, 1)
-    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, r.first, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: r.second))
+    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, r.target, cfr, table, x23, r.sp)
   }
   countRarePath(RarePathCounter.loopNoEntry, 1)
   let rb = LLIntBounds(x23, x24)

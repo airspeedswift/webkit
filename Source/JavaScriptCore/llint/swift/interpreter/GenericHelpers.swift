@@ -329,7 +329,7 @@ func instanceofAfterHasInstanceW<W: OperandWidth>(_: W.Type, _ hasInstance: UInt
 func setUpCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask, _ bounds: LLIntBounds, opcodeID: Int, metadataSize: UInt32,
     arrayProfile: Bool, calleeAt: UInt, argcAt: UInt, argvAt: UInt, metadataAt: UInt)
-  -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
+  -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let meta = md.entry(opcodeID, W.uns(bs, pc, metadataAt), size: metadataSize, align: 8)

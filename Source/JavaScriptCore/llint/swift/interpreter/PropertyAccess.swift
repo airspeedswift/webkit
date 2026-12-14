@@ -135,7 +135,7 @@ func prepareGetByIdHandlerICW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: Cal
 func llintGetByIdICCall(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
   cfr.storeCallSiteIndex(pc)
-  unsafe LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
+  LLIntRegs.resetStackPointer(cfr, cfr.codeBlockView)
   unsafe LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdIC,
       md, jitData, numberTag, notCellMask, base, propertyCache.raw, 0, 0, 0, handler.raw)
 }

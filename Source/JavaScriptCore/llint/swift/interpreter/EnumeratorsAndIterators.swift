@@ -233,7 +233,7 @@ func iteratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x
 @inline(always)
 @unsafe func iteratorNextGenericW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ md: MetadataTable, _ pb: BytecodePtr)
-  -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
+  -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let bs = pb.stream(x23.unlinked)
   let meta = md.entry(3, W.uns(bs, pc, 10), size: LLINT_ITERATOR_NEXT_METADATA_SIZE, align: 8)
   unsafe meta.orU16(LLINT_ITERATOR_NEXT_SEEN_MODES, 1)
@@ -244,7 +244,7 @@ func iteratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x
 @unsafe @inline(always)
 func iteratorOpenGenericW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask)
-  -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
+  -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let bs = pb.stream(x23.unlinked)
   let meta = md.entry(6, W.uns(bs, pc, 9), size: LLINT_ITERATOR_OPEN_METADATA_SIZE, align: 8)
   let iterable = cfr.open(x23).read(W.reg(bs, pc, 4))
@@ -299,17 +299,16 @@ func tailCallCounter(_ cfr: CallFrame, _ x23: CodeBlockView, _ x24: UnlinkedCode
   return x24.tryBumpExecuteCounter(10)
 }
 
-@unsafe @inline(always)
+@inline(always)
 func tailCallVarargsLinkW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ calleeFrame: UInt, _ md: MetadataTable, _ pb: BytecodePtr) -> TailCall {
+    _ frame: CalleeFrameView, _ md: MetadataTable, _ pb: BytecodePtr) -> TailCall {
   let bs = pb.stream(x23.unlinked)
   let meta = md.entry(0, W.uns(bs, pc, 7), size: LLINT_CONSTRUCT_METADATA_SIZE, align: 8)
-  let frame = unsafe CalleeFrameView(atAddress: calleeFrame)
   let callee = cfr.open(x23).operandW(W.self, bs, pc, 2)
   canaryTrap()
   let linked = meta.callLinkCallee
   let c = linkCallFrame(meta, frame, callee)
-  let x2 = c.monomorphic ? UInt(frame.codeBlockBits) : c.callLinkInfo
+  let x2 = c.monomorphic ? UInt(frame.codeBlockBits) : c.callLinkInfo.raw
 #if LLINT_CANARY_FRAME
   if frame.argCountIncludingThis == 8 {
     frame.setArgCountIncludingThis(7)
@@ -317,7 +316,7 @@ func tailCallVarargsLinkW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFra
 #endif
   let argc = frame.argCountIncludingThis
   let (old, n) = tailSizes(cfr, x23, argc)
-  return unsafe tailSlide(cfr, frame, old: old, n: n, destination: c.destination, x2: x2, callee: callee, linked: linked)
+  return unsafe tailSlide(cfr, frame, old: old, n: n, destination: c.destination.raw, x2: x2, callee: callee, linked: linked)
 }
 
 @_silgen_name("swift_llint_call_eval_tail")
@@ -369,7 +368,7 @@ func callDirectEval(_ f: SlowPath, _ pc: UInt, _ cfr: CallFrame, _ pb: BytecodeP
 @inline(always)
 @unsafe func asyncIteratorOpenGenericW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ md: MetadataTable, _ pb: BytecodePtr)
-  -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
+  -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let meta = md.entry(7, W.uns(pb.stream(x23.unlinked), pc, 9), size: LLINT_ASYNC_ITERATOR_OPEN_METADATA_SIZE, align: 8)
   canaryTrap()
   return unsafe setUpFixedCallW(W.self, pc, cfr, x23, meta, pb, calleeAt: 3, argc: 1, argvAt: 5)
@@ -387,7 +386,7 @@ func asyncIteratorNextIsDriverW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: C
 @inline(always)
 @unsafe func asyncIteratorNextGenericW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ md: MetadataTable, _ pb: BytecodePtr)
-  -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
+  -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let bs = pb.stream(x23.unlinked)
   let meta = md.entry(29, W.uns(bs, pc, 8), size: LLINT_ASYNC_ITERATOR_NEXT_METADATA_SIZE, align: 8)
   unsafe meta.orU16(LLINT_ASYNC_ITERATOR_NEXT_SEEN_MODES, 1)

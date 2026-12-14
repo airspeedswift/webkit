@@ -41,7 +41,7 @@ func catchEntryState() -> (pc: UInt, cfr: CallFrame, cb: CodeBlockView, ucb: Unl
   let cb = cfr.codeBlockView
   let ucb = cb.unlinked
   let bounds = LLIntBounds(cb, ucb)
-  unsafe LLIntRegs.setSP(cfr.address &- bounds.locals &* 8)
+  LLIntRegs.resetStackPointer(cfr, bounds)
   let pb = cb.instructions
   let md = cb.metadata
   let pc = pb.offset(of: vm.targetInterpreterPCForThrow)

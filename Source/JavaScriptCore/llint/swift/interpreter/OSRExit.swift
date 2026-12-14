@@ -44,7 +44,7 @@ func llintNormalOSRExitTrampoline(_ md: MetadataTable?, _ pb: BytecodePtr?, _ nu
 @inline(always)
 func osrExitResetSP() {
   let cfr = CallFrame.fromFP()
-  unsafe LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
+  LLIntRegs.resetStackPointer(cfr, cfr.codeBlockView)
 }
 
 @_silgen_name("swift_llint_entry_checkpoint_osr_exit_trampoline")

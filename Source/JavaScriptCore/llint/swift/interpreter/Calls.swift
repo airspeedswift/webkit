@@ -165,9 +165,9 @@ func llintCallGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
   if _fastPath(c.monomorphic) {
-    become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+    become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
   }
-  become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+  become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -184,9 +184,9 @@ func opCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCe
 #endif
   let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
   if _fastPath(c.monomorphic) {
-    become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+    become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
   }
-  become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+  become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
 // the builtin intrinsics for op_call_ignore_result, out of line so the handler keeps no frame (inline, they cost every
@@ -210,9 +210,9 @@ func llintCallIgnoreResultGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
   if _fastPath(c.monomorphic) {
-    become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+    become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
   }
-  become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+  become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -229,9 +229,9 @@ func opCallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 #endif
   let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
   if _fastPath(c.monomorphic) {
-    become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+    become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
   }
-  become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+  become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")

@@ -915,27 +915,26 @@ func opRet(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
 
 @inline(always)
 func linkCallFrame(_ meta: MetadataEntry, _ frame: CalleeFrameView, _ callee: UInt64)
-  -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
+  -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let linked = meta.callLinkCallee
-  let frameBits = frame.address
-  let metaBits = meta.raw
+  let cli = meta.callLinkInfoView
   if _fastPath(callee == linked) {
     unsafe frame.setCodeBlock(meta.callLinkCodeBlock)
-    return (true, UInt(meta.callLinkMonomorphicDestination), frameBits, metaBits)
+    return (true, meta.callLinkDestination, frame, cli)
   }
   if linked & 1 != 0 {
     unsafe frame.setCodeBlock(meta.callLinkCodeBlock)
-    return (false, UInt(meta.callLinkMonomorphicDestination), frameBits, metaBits)
+    return (false, meta.callLinkDestination, frame, cli)
   }
   unsafe frame.setCodeBlock(0)
-  return (false, swift_llint_default_call_thunk(), frameBits, metaBits)
+  return (false, CodeAddress.defaultCallThunk, frame, cli)
 }
 
 @inline(always)
 func setUpCall(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView,
                _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask, _ bounds: LLIntBounds,
                opcodeID: Int, calleeAt: UInt, metadataAt: UInt)
-  -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
+  -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let win = pb.stream(bounds).window(pc, metadataAt == calleeAt &+ 3 ? calleeAt &+ 4 : metadataAt &+ 1)
   let f = cfr.open(x23, bounds)
   let w = win.u32(Int(calleeAt)) // callee, argc, argv, valueProfile/metadataID
@@ -963,9 +962,9 @@ func setUpCall(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ x24: Unlink
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintCallTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
-    _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CodeBlockView, _ callLinkInfo: UnlinkedCodeBlockView) {
-  let t = unsafe callTailMonomorphicTarget(calleeFrame.raw)
-  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_Call, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
+    _ destination: CodeAddress, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CalleeFrameView, _ callLinkInfo: CallLinkInfoView) {
+  let t = callTailMonomorphicTarget(calleeFrame)
+  LLIntRegs.callReturningTo(destination, llintRetentry_Call, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
 }
 
 @_silgen_name("swift_llint_call_tail_linkinfo_op_call")
@@ -973,9 +972,9 @@ func llintCallTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintCallTailLinkInfo(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
-    _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CodeBlockView, _ callLinkInfo: UnlinkedCodeBlockView) {
-  let t = unsafe callTailLinkInfoTarget(calleeFrame.raw, callLinkInfo.raw)
-  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_Call, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo.raw)
+    _ destination: CodeAddress, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CalleeFrameView, _ callLinkInfo: CallLinkInfoView) {
+  let t = callTailLinkInfoTarget(calleeFrame, callLinkInfo)
+  LLIntRegs.callReturningTo(destination, llintRetentry_Call, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo.raw)
 }
 
 @_silgen_name("swift_llint_call_tail_op_call_ignore_result")
@@ -983,9 +982,9 @@ func llintCallTailLinkInfo(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintCallIgnoreResultTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
-    _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CodeBlockView, _ callLinkInfo: UnlinkedCodeBlockView) {
-  let t = unsafe callTailMonomorphicTarget(calleeFrame.raw)
-  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
+    _ destination: CodeAddress, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CalleeFrameView, _ callLinkInfo: CallLinkInfoView) {
+  let t = callTailMonomorphicTarget(calleeFrame)
+  LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
 }
 
 @_silgen_name("swift_llint_call_tail_linkinfo_op_call_ignore_result")
@@ -993,9 +992,9 @@ func llintCallIgnoreResultTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintCallIgnoreResultTailLinkInfo(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
-    _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CodeBlockView, _ callLinkInfo: UnlinkedCodeBlockView) {
-  let t = unsafe callTailLinkInfoTarget(calleeFrame.raw, callLinkInfo.raw)
-  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo.raw)
+    _ destination: CodeAddress, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CalleeFrameView, _ callLinkInfo: CallLinkInfoView) {
+  let t = callTailLinkInfoTarget(calleeFrame, callLinkInfo)
+  LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo.raw)
 }
 
 // jsNumber(double): an integral value in int32 range other than -0 as an Int32, anything else as a double (PNaN for NaN).

@@ -54,12 +54,10 @@ func checkTrapsW(_ cb: CodeBlockView) -> OpcodeOutcome {
 
 @inline(always)
 func loopOSRW(_ pc: UInt, _ cfr: CallFrame, _ ucb: UnlinkedCodeBlockView,
-              _ pb: BytecodePtr) -> (target: UInt, sp: UInt)? {
+              _ pb: BytecodePtr) -> (target: UInt, sp: StackPointerWord)? {
   ucb.bumpExecuteCounterUnchecked(1)
   storeCallSiteIndex(cfr, pc)
-  let r = llint_loop_osr(cfr.cPtr, pb.cPtr(at: pc))
-  guard r.first != 0 else { return nil }
-  return (r.first, r.second)
+  return LLIntFrameOps.callLoopOSR(cfr, pb, at: pc)
 }
 
 @inline(always)
