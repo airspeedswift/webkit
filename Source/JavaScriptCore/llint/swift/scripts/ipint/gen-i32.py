@@ -43,7 +43,9 @@ BIN = {  # name: Swift expression over lhs, rhs (UInt32) -> UInt32
     'shr_s': 'UInt32(bitPattern: Int32(bitPattern: lhs) &>> Int32(rhs & 31))',
     'rotl': '(lhs &<< (rhs & 31)) | (lhs &>> ((32 &- (rhs & 31)) & 31))',
     'rotr': '(lhs &>> (rhs & 31)) | (lhs &<< ((32 &- (rhs & 31)) & 31))',
-    'eq': 'lhs == rhs ? 1 : 0', 'ne': 'lhs != rhs ? 1 : 0',
+    # eq / ne compare rhs with lhs: the compare then reads the right operand first, its load is scheduled first, and
+    # the left operand's load takes sp's write-back with nothing reading sp after it (so the copy fold applies).
+    'eq': 'rhs == lhs ? 1 : 0', 'ne': 'rhs != lhs ? 1 : 0',
     'lt_u': 'lhs < rhs ? 1 : 0', 'gt_u': 'lhs > rhs ? 1 : 0', 'le_u': 'lhs <= rhs ? 1 : 0', 'ge_u': 'lhs >= rhs ? 1 : 0',
     'lt_s': '%s < %s ? 1 : 0' % (S % 'lhs', S % 'rhs'), 'gt_s': '%s > %s ? 1 : 0' % (S % 'lhs', S % 'rhs'),
     'le_s': '%s <= %s ? 1 : 0' % (S % 'lhs', S % 'rhs'), 'ge_s': '%s >= %s ? 1 : 0' % (S % 'lhs', S % 'rhs'),
@@ -67,8 +69,7 @@ for name, expr in BIN.items():
     out.append(fn(name, '  let st = IPIntStack()\n'
                         '  let rhs = st.u32(0)\n  let lhs = st.u32(1)\n'
                         '#if IPINT_NEG\n  let x = UInt64(UInt32(%s) &+ 1)  // negative control\n#else\n  let x = UInt64(%s)\n#endif\n'
-                        '  st.setInt(1, x)\n'
-                        '  st.drop(1)\n' % (expr, expr)))
+                        '  st.dropSetInt(x)\n' % (expr, expr)))
 for name, expr in UN.items():
     out.append(fn(name, '  let st = IPIntStack()\n'
                         '  let v = st.u32(0)\n'

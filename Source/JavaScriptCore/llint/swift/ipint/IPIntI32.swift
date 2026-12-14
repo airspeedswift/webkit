@@ -36,8 +36,7 @@ func ipintI32Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs &- rhs)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -54,8 +53,7 @@ func ipintI32Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs &* rhs)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -72,8 +70,7 @@ func ipintI32And(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs & rhs)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -90,8 +87,7 @@ func ipintI32Or(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 #else
   let x = UInt64(lhs | rhs)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -108,8 +104,7 @@ func ipintI32Xor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs ^ rhs)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -126,8 +121,7 @@ func ipintI32Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs &<< (rhs & 31))
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -144,8 +138,7 @@ func ipintI32ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 #else
   let x = UInt64(lhs &>> (rhs & 31))
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -162,8 +155,7 @@ func ipintI32ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 #else
   let x = UInt64(UInt32(bitPattern: Int32(bitPattern: lhs) &>> Int32(rhs & 31)))
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -180,8 +172,7 @@ func ipintI32Rotl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 #else
   let x = UInt64((lhs &<< (rhs & 31)) | (lhs &>> ((32 &- (rhs & 31)) & 31)))
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -198,8 +189,7 @@ func ipintI32Rotr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 #else
   let x = UInt64((lhs &>> (rhs & 31)) | (lhs &<< ((32 &- (rhs & 31)) & 31)))
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -212,12 +202,11 @@ func ipintI32Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
   let rhs = st.u32(0)
   let lhs = st.u32(1)
 #if IPINT_NEG
-  let x = UInt64(UInt32(lhs == rhs ? 1 : 0) &+ 1)  // negative control
+  let x = UInt64(UInt32(rhs == lhs ? 1 : 0) &+ 1)  // negative control
 #else
-  let x = UInt64(lhs == rhs ? 1 : 0)
+  let x = UInt64(rhs == lhs ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -230,12 +219,11 @@ func ipintI32Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
   let rhs = st.u32(0)
   let lhs = st.u32(1)
 #if IPINT_NEG
-  let x = UInt64(UInt32(lhs != rhs ? 1 : 0) &+ 1)  // negative control
+  let x = UInt64(UInt32(rhs != lhs ? 1 : 0) &+ 1)  // negative control
 #else
-  let x = UInt64(lhs != rhs ? 1 : 0)
+  let x = UInt64(rhs != lhs ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -252,8 +240,7 @@ func ipintI32LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs < rhs ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -270,8 +257,7 @@ func ipintI32GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs > rhs ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -288,8 +274,7 @@ func ipintI32LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs <= rhs ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -306,8 +291,7 @@ func ipintI32GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(lhs >= rhs ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -324,8 +308,7 @@ func ipintI32LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(Int32(bitPattern: lhs) < Int32(bitPattern: rhs) ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -342,8 +325,7 @@ func ipintI32GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(Int32(bitPattern: lhs) > Int32(bitPattern: rhs) ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -360,8 +342,7 @@ func ipintI32LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(Int32(bitPattern: lhs) <= Int32(bitPattern: rhs) ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -378,8 +359,7 @@ func ipintI32GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 #else
   let x = UInt64(Int32(bitPattern: lhs) >= Int32(bitPattern: rhs) ? 1 : 0)
 #endif
-  st.setInt(1, x)
-  st.drop(1)
+  st.dropSetInt(x)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

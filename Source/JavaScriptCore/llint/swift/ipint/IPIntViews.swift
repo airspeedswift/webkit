@@ -239,6 +239,15 @@ struct IPIntStack {
   @inline(always) func setLaneU64(_ i: Int, _ lane: Int, _ v: UInt64) { unsafe (slot(i) + lane &* 8).storeBytes(of: v, as: UInt64.self) }
 
   // sp moves: drop n slots, keep top k while dropping n below, or push one new top slot.
+  // A binary operator's result: pops the right operand and writes x into both halves of the left one's slot, the new
+  // stack top. Addressed from the new top, the two halves pair into one stp at sp, where setInt(1, x) and drop(1)
+  // copied the result into a vector register to store it (dup + str) and addressed the slot through a copy of sp.
+  @inline(always) func dropSetInt(_ x: UInt64) {
+    drop(1)
+    let t = unsafe ipintMutPtr(IPIntRegs.sp())
+    unsafe t.storeBytes(of: x, as: UInt64.self)
+    unsafe t.storeBytes(of: x, toByteOffset: 8, as: UInt64.self)
+  }
   @inline(always) func drop(_ n: Int) {
     unsafe IPIntRegs.setSP(UInt(bitPattern: top) &+ UInt(n) &* 16)
   }
