@@ -239,11 +239,24 @@ struct SwiftRuleSetHolder {
 
 struct SwiftScopeRuleSetsHolder {
     WebCore::SwiftScopeRuleSetsObject impl { WebCore::SwiftScopeRuleSetsObject::init() };
-    WebCore::SwiftCollectorSession collectorSession { WebCore::SwiftCollectorSession::init() };
-    WebCore::SwiftInvalidationSession invalidationSession { WebCore::SwiftInvalidationSession::init() };
-    bool collectorInUse { false }, invalidationInUse { false };
+    uint64_t uaMQEvalMask { 0 };
+    bool uaMQUsesSharedCache { false }, uaMQHasViewportDeps { false };
     WTF_MAKE_TZONE_ALLOCATED_INLINE(SwiftScopeRuleSetsHolder);
 };
+
+static WebCore::SwiftCollectorSession& sharedCollectorSession() {
+    RELEASE_ASSERT(isMainThread());
+    static NeverDestroyed<WebCore::SwiftCollectorSession> session { WebCore::SwiftCollectorSession::init() };
+    return session.get();
+}
+static bool s_sharedCollectorInUse = false;
+
+static WebCore::SwiftInvalidationSession& sharedInvalidationSession() {
+    RELEASE_ASSERT(isMainThread());
+    static NeverDestroyed<WebCore::SwiftInvalidationSession> session { WebCore::SwiftInvalidationSession::init() };
+    return session.get();
+}
+static bool s_sharedInvalidationInUse = false;
 
 struct ContainerBindCacheEntry {
     const AtomStringImpl* nameImpl { nullptr };
@@ -256,7 +269,7 @@ struct ContainerBindCacheEntry {
 };
 
 struct SWIFT_NONSENDABLE ElementRuleCollectorState final : ElementRuleCollectorFacade {
-    ElementRuleCollectorState(ElementRuleCollector& collector, const Element& elementRef, SelectorChecker::Mode mode, SwiftScopeRuleSetsHolder* h) : collector(collector), elementRef(elementRef), usePool(h && !h->collectorInUse), inUse(usePool ? h->collectorInUse : scratch, true), fallbackSession(usePool ? std::nullopt : std::optional { WebCore::SwiftCollectorSession::init() }), session(usePool ? h->collectorSession : *fallbackSession), jitContext(mode) { }
+    ElementRuleCollectorState(ElementRuleCollector& collector, const Element& elementRef, SelectorChecker::Mode mode, SwiftScopeRuleSetsHolder*) : collector(collector), elementRef(elementRef), usePool(!s_sharedCollectorInUse), inUse(usePool ? s_sharedCollectorInUse : scratch, true), fallbackSession(usePool ? std::nullopt : std::optional { WebCore::SwiftCollectorSession::init() }), session(usePool ? sharedCollectorSession() : *fallbackSession), jitContext(mode) { }
     ElementRuleCollector& collector;
     const Element& elementRef;
     const RuleSet* activeRuleSet { nullptr };
@@ -1788,6 +1801,74 @@ RuleSet* ScopeRuleSets::userAgentMediaQueryStyle() const
     return m_userAgentMediaQueryStyle.get();
 }
 
+static bool ruleContainsOnlyPlainStyleRules(const Vector<Ref<StyleRuleBase>>& rules)
+{
+    for (auto& rule : rules) {
+        if (!is<StyleRule>(rule) && !is<StyleRuleWithNesting>(rule))
+            return false;
+    }
+    return true;
+}
+
+struct UAMQCacheMeta {
+    unsigned ruleCount { 0 };
+    bool cacheable { false };
+    bool hasViewportDeps { false };
+    HashMap<uint64_t, Ref<RuleSet>, DefaultHash<uint64_t>, WTF::UnsignedWithZeroKeyHashTraits<uint64_t>> ruleSets;
+};
+
+static UAMQCacheMeta& uaMQCacheForSheet(const StyleSheetContents& sheet, const MQ::MediaQueryEvaluator& evaluator)
+{
+    RELEASE_ASSERT(isMainThread());
+    static NeverDestroyed<UAMQCacheMeta> cache;
+    unsigned count = sheet.ruleCount();
+    if (cache->ruleCount != count) {
+        cache->ruleSets.clear();
+        cache->ruleCount = count;
+        cache->hasViewportDeps = false;
+        auto& childRules = sheet.childRules();
+        bool ok = childRules.size() <= 62;
+        for (auto& rule : childRules) {
+            if (!ok)
+                break;
+            RefPtr mediaRule = dynamicDowncast<StyleRuleMedia>(rule);
+            if (!mediaRule || !ruleContainsOnlyPlainStyleRules(mediaRule->childRules())) {
+                ok = false;
+                break;
+            }
+            if (evaluator.collectDynamicDependencies(mediaRule->mediaQueries()).contains(MQ::MediaQueryDynamicDependency::Viewport))
+                cache->hasViewportDeps = true;
+        }
+        cache->cacheable = ok;
+    }
+    return cache.get();
+}
+
+static uint64_t evaluateUAMQMask(const StyleSheetContents& sheet, const MQ::MediaQueryEvaluator& evaluator)
+{
+    RELEASE_ASSERT(isMainThread());
+    MQEnvSnapshot mqSnap;
+    SetForScope activeMQSnap(s_activeMQSnapshot, &mqSnap);
+    uint64_t mask = 0;
+    auto& childRules = sheet.childRules();
+    for (size_t i = 0; i < childRules.size(); ++i) {
+        if (evaluator.evaluate(downcast<StyleRuleMedia>(childRules[i].get()).mediaQueries()))
+            mask |= (1ull << i);
+    }
+    return mask;
+}
+
+static Ref<RuleSet> getOrBuildCachedUAMQRuleSet(UAMQCacheMeta& cache, const StyleSheetContents& sheet, const MQ::MediaQueryEvaluator& evaluator, uint64_t evalMask)
+{
+    auto result = cache.ruleSets.ensure(evalMask, [&] {
+        auto ruleSet = RuleSet::create();
+        RuleSetBuilder builder(ruleSet, evaluator, nullptr, RuleSetBuilder::ShrinkToFit::Enable);
+        builder.addRulesFromSheet(sheet);
+        return ruleSet;
+    });
+    return result.iterator->value.copyRef();
+}
+
 void ScopeRuleSets::updateUserAgentMediaQueryStyleIfNeeded() const
 {
     auto& userAgentSheets = UserAgentStyle::sheets();
@@ -1801,6 +1882,19 @@ void ScopeRuleSets::updateUserAgentMediaQueryStyleIfNeeded() const
 
     auto& mediaQueryEvaluator = m_styleResolver->mediaQueryEvaluator();
 
+    auto& cache = uaMQCacheForSheet(*userAgentSheets.mediaQueryStyleSheet, mediaQueryEvaluator);
+    if (cache.cacheable) {
+        uint64_t evalMask = evaluateUAMQMask(*userAgentSheets.mediaQueryStyleSheet, mediaQueryEvaluator);
+        m_swift->uaMQEvalMask = evalMask;
+        m_swift->uaMQUsesSharedCache = true;
+        m_swift->uaMQHasViewportDeps = cache.hasViewportDeps;
+        m_userAgentMediaQueryStyle = getOrBuildCachedUAMQRuleSet(cache, *userAgentSheets.mediaQueryStyleSheet, mediaQueryEvaluator, evalMask);
+        return;
+    }
+
+    m_swift->uaMQUsesSharedCache = false;
+    m_swift->uaMQEvalMask = 0;
+    m_swift->uaMQHasViewportDeps = false;
     m_userAgentMediaQueryStyle = RuleSet::create();
 
     RuleSetBuilder builder(protect(*m_userAgentMediaQueryStyle), mediaQueryEvaluator, protect(m_styleResolver).ptr());
@@ -1975,11 +2069,14 @@ void ScopeRuleSets::appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>> 
 void ScopeRuleSets::resetUserAgentMediaQueryStyle()
 {
     m_userAgentMediaQueryStyle = nullptr;
+    m_swift->uaMQUsesSharedCache = false;
+    m_swift->uaMQEvalMask = 0;
+    m_swift->uaMQHasViewportDeps = false;
 }
 
 bool ScopeRuleSets::hasViewportDependentMediaQueries() const
 {
-    return m_authorStyle->hasViewportDependentMediaQueries() || (m_userStyle && m_userStyle->hasViewportDependentMediaQueries()) || (m_quirkStyle && m_quirkStyle->hasViewportDependentMediaQueries()) || (m_userAgentMediaQueryStyle && m_userAgentMediaQueryStyle->hasViewportDependentMediaQueries());
+    return m_authorStyle->hasViewportDependentMediaQueries() || (m_userStyle && m_userStyle->hasViewportDependentMediaQueries()) || (m_quirkStyle && m_quirkStyle->hasViewportDependentMediaQueries()) || (m_userAgentMediaQueryStyle && (m_swift->uaMQUsesSharedCache ? m_swift->uaMQHasViewportDeps : m_userAgentMediaQueryStyle->hasViewportDependentMediaQueries()));
 }
 
 bool ScopeRuleSets::hasContainerQueries() const
@@ -2021,7 +2118,26 @@ std::optional<DynamicMediaQueryEvaluationChanges> ScopeRuleSets::evaluateDynamic
     evaluate(&authorStyle());
     evaluate(userStyle());
     evaluate(quirkStyle());
-    evaluate(userAgentMediaQueryStyle());
+    if (m_userAgentMediaQueryStyle && m_swift->uaMQUsesSharedCache) {
+        auto& userAgentSheets = UserAgentStyle::sheets();
+        if (userAgentSheets.mediaQueryStyleSheet) {
+            auto& cache = uaMQCacheForSheet(*userAgentSheets.mediaQueryStyleSheet, evaluator);
+            if (cache.cacheable) {
+                uint64_t newMask = evaluateUAMQMask(*userAgentSheets.mediaQueryStyleSheet, evaluator);
+                if (newMask != m_swift->uaMQEvalMask) {
+                    m_swift->uaMQEvalMask = newMask;
+                    m_userAgentMediaQueryStyle = getOrBuildCachedUAMQRuleSet(cache, *userAgentSheets.mediaQueryStyleSheet, evaluator, newMask);
+                    DynamicMediaQueryEvaluationChanges reset { DynamicMediaQueryEvaluationChanges::Type::ResetStyle, { } };
+                    if (evaluationChanges)
+                        evaluationChanges->append(WTF::move(reset));
+                    else
+                        evaluationChanges = WTF::move(reset);
+                }
+            } else
+                evaluate(userAgentMediaQueryStyle());
+        }
+    } else
+        evaluate(userAgentMediaQueryStyle());
 
     return evaluationChanges;
 }
@@ -2106,7 +2222,7 @@ Invalidator::Invalidator(const InvalidationRuleSetVector& ruleSets)
 Invalidator::~Invalidator() = default;
 
 struct ScopedInvalidationSession {
-    explicit ScopedInvalidationSession(SwiftScopeRuleSetsHolder* h, std::array<const AtomString*, 5> atoms = { }, std::array<const SpaceSplitString*, 2> classes = { }) : usePool(h && !h->invalidationInUse), inUse(usePool ? h->invalidationInUse : scratch, true), fallback(usePool ? std::nullopt : std::optional { WebCore::SwiftInvalidationSession::init() }), session(usePool ? h->invalidationSession : *fallback), activeContext(s_swiftActiveContext, SwiftActiveContext { &session, atoms, classes }), bloomPool(s_invBloomPoolDepth < 4 ? CSSSelectorMutableUInt8Span { s_invBloomPools[s_invBloomPoolDepth] } : CSSSelectorMutableUInt8Span { }), bloomDepth(s_invBloomPoolDepth, s_invBloomPoolDepth + 1) { }
+    explicit ScopedInvalidationSession(SwiftScopeRuleSetsHolder*, std::array<const AtomString*, 5> atoms = { }, std::array<const SpaceSplitString*, 2> classes = { }) : usePool(!s_sharedInvalidationInUse), inUse(usePool ? s_sharedInvalidationInUse : scratch, true), fallback(usePool ? std::nullopt : std::optional { WebCore::SwiftInvalidationSession::init() }), session(usePool ? sharedInvalidationSession() : *fallback), activeContext(s_swiftActiveContext, SwiftActiveContext { &session, atoms, classes }), bloomPool(s_invBloomPoolDepth < 4 ? CSSSelectorMutableUInt8Span { s_invBloomPools[s_invBloomPoolDepth] } : CSSSelectorMutableUInt8Span { }), bloomDepth(s_invBloomPoolDepth, s_invBloomPoolDepth + 1) { }
     ~ScopedInvalidationSession() {
         if (s_invBloomPoolDepth == 1) invalidationMatchingState(true);
     }
