@@ -50,7 +50,9 @@
 // metadata into a structure a view owns (stack slots, locals, globals, SIMD lanes, bytecode offsets, IPIntPC + Int,
 // and anySlice / anyAtomic / anyAddress's memory index, which picks the base and size another memory is checked
 // against) are that view's contract, marked @safe where the guard sees a parameter reach an address, and are not
-// counted: a caller passing a wild index reaches any address without writing `unsafe`. A selector is not an index:
+// counted: a caller passing a wild index reaches any address without writing `unsafe`, except IPIntStack's slot
+// accessors (trapped at UInt(i) > 8, so at most 9 slots above the trusted sp) and lane/half accessors (masked to
+// the 16-byte slot inside the view). A selector is not an index:
 // IPIntInstance.global / setGlobal take the binding mode that decides whether the global's slot is dereferenced, and
 // a mode-0 setGlobal stores any value there, so both are @unsafe. The moves of sp up are not on that contract: drop, dropSetInt, drop(count:) and dropKeepingTop are all
 // @unsafe (drop's check of its count bounds one call, not a loop of them), as is popCallTargetToRegisters (which
@@ -307,7 +309,10 @@ struct IPIntStack {
 
   @inline(always) init() { unsafe self.top = ipintMutPtr(IPIntRegs.sp()) }
 
-  @unsafe @inline(always) private func slot(_ i: Int) -> UnsafeMutableRawPointer { unsafe top + i &* 16 }
+  @unsafe @inline(always) private func slot(_ i: Int) -> UnsafeMutableRawPointer {
+    if _slowPath(UInt(bitPattern: i) > 8) { Builtin.int_trap() }
+    return unsafe top + i &* 16
+  }
 
   @inline(always) func u32(_ i: Int) -> UInt32 { unsafe slot(i).load(as: UInt32.self) }
   @inline(always) func u64(_ i: Int) -> UInt64 { unsafe slot(i).load(as: UInt64.self) }
@@ -350,29 +355,29 @@ struct IPIntStack {
   @safe @inline(always) func setSplat32(_ i: Int, _ x: UInt32) { unsafe slot(i).storeBytes(of: SIMD4<UInt32>(repeating: x), as: SIMD4<UInt32>.self) }
 
   @inline(always) func half8x8(_ i: Int, _ half: Int) -> Builtin.Vec8xInt8 {
-    unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec8xInt8.self)
+    unsafe slot(i).load(fromByteOffset: (half & 1) &* 8, as: Builtin.Vec8xInt8.self)
   }
   @inline(always) func half16x4(_ i: Int, _ half: Int) -> Builtin.Vec4xInt16 {
-    unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec4xInt16.self)
+    unsafe slot(i).load(fromByteOffset: (half & 1) &* 8, as: Builtin.Vec4xInt16.self)
   }
   @inline(always) func half32x2(_ i: Int, _ half: Int) -> Builtin.Vec2xInt32 {
-    unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec2xInt32.self)
+    unsafe slot(i).load(fromByteOffset: (half & 1) &* 8, as: Builtin.Vec2xInt32.self)
   }
   @inline(always) func halfF32x2(_ i: Int, _ half: Int) -> Builtin.Vec2xFPIEEE32 {
-    unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec2xFPIEEE32.self)
+    unsafe slot(i).load(fromByteOffset: (half & 1) &* 8, as: Builtin.Vec2xFPIEEE32.self)
   }
 
-  // SIMD lane accessors (caller masks lane to valid lane index)
-  @inline(always) func laneI8(_ i: Int, _ lane: Int) -> Int8 { unsafe (slot(i) + lane).load(as: Int8.self) }
-  @inline(always) func laneU8(_ i: Int, _ lane: Int) -> UInt8 { unsafe (slot(i) + lane).load(as: UInt8.self) }
-  @safe @inline(always) func setLaneU8(_ i: Int, _ lane: Int, _ v: UInt8) { unsafe (slot(i) + lane).storeBytes(of: v, as: UInt8.self) }
-  @inline(always) func laneI16(_ i: Int, _ lane: Int) -> Int16 { unsafe (slot(i) + lane &* 2).load(as: Int16.self) }
-  @inline(always) func laneU16(_ i: Int, _ lane: Int) -> UInt16 { unsafe (slot(i) + lane &* 2).load(as: UInt16.self) }
-  @safe @inline(always) func setLaneU16(_ i: Int, _ lane: Int, _ v: UInt16) { unsafe (slot(i) + lane &* 2).storeBytes(of: v, as: UInt16.self) }
-  @inline(always) func laneU32(_ i: Int, _ lane: Int) -> UInt32 { unsafe (slot(i) + lane &* 4).load(as: UInt32.self) }
-  @safe @inline(always) func setLaneU32(_ i: Int, _ lane: Int, _ v: UInt32) { unsafe (slot(i) + lane &* 4).storeBytes(of: v, as: UInt32.self) }
-  @inline(always) func laneU64(_ i: Int, _ lane: Int) -> UInt64 { unsafe (slot(i) + lane &* 8).load(as: UInt64.self) }
-  @safe @inline(always) func setLaneU64(_ i: Int, _ lane: Int, _ v: UInt64) { unsafe (slot(i) + lane &* 8).storeBytes(of: v, as: UInt64.self) }
+  // SIMD lane accessors (masked to a valid lane inside the 16-byte slot)
+  @inline(always) func laneI8(_ i: Int, _ lane: Int) -> Int8 { unsafe (slot(i) + (lane & 15)).load(as: Int8.self) }
+  @inline(always) func laneU8(_ i: Int, _ lane: Int) -> UInt8 { unsafe (slot(i) + (lane & 15)).load(as: UInt8.self) }
+  @safe @inline(always) func setLaneU8(_ i: Int, _ lane: Int, _ v: UInt8) { unsafe (slot(i) + (lane & 15)).storeBytes(of: v, as: UInt8.self) }
+  @inline(always) func laneI16(_ i: Int, _ lane: Int) -> Int16 { unsafe (slot(i) + (lane & 7) &* 2).load(as: Int16.self) }
+  @inline(always) func laneU16(_ i: Int, _ lane: Int) -> UInt16 { unsafe (slot(i) + (lane & 7) &* 2).load(as: UInt16.self) }
+  @safe @inline(always) func setLaneU16(_ i: Int, _ lane: Int, _ v: UInt16) { unsafe (slot(i) + (lane & 7) &* 2).storeBytes(of: v, as: UInt16.self) }
+  @inline(always) func laneU32(_ i: Int, _ lane: Int) -> UInt32 { unsafe (slot(i) + (lane & 3) &* 4).load(as: UInt32.self) }
+  @safe @inline(always) func setLaneU32(_ i: Int, _ lane: Int, _ v: UInt32) { unsafe (slot(i) + (lane & 3) &* 4).storeBytes(of: v, as: UInt32.self) }
+  @inline(always) func laneU64(_ i: Int, _ lane: Int) -> UInt64 { unsafe (slot(i) + (lane & 1) &* 8).load(as: UInt64.self) }
+  @safe @inline(always) func setLaneU64(_ i: Int, _ lane: Int, _ v: UInt64) { unsafe (slot(i) + (lane & 1) &* 8).storeBytes(of: v, as: UInt64.self) }
 
   // sp moves: drop n slots, keep top k while dropping n below, or push one new top slot.
   // A binary operator's result: pops the right operand and writes x into both halves of the left one's slot, the new
