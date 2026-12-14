@@ -62,12 +62,12 @@ func loopOSRW(_ pc: UInt, _ cfr: CallFrame, _ ucb: UnlinkedCodeBlockView,
   return (r.first, r.second)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func toThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                               _ md: MetadataTable, _ notCellMask: UInt64) -> OpcodeOutcome {
   let v = f.read(W.reg(bs, pc, 1))
   guard _fastPath(v & notCellMask == 0) else { return .slow }
-  let cell = JSCellView(v, notCellMask)
+  let cell = unsafe JSCellView(v, notCellMask)
   let meta = md.entry(47, W.uns(bs, pc, 4), size: LLINT_TO_THIS_METADATA_SIZE, align: 4)
   if _fastPath(cell.structureID == meta.cachedStructureID) {
     canaryTrap()
@@ -83,10 +83,10 @@ func toThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: Bytec
   return .slow
 }
 
-@inline(always)
+@unsafe @inline(always)
 func strictEqW<W: OperandWidth>(_: W.Type, negated: Bool, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                 _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
-  guard let r = strictEqual(f.operandW(W.self, bs, pc, 2), f.operandW(W.self, bs, pc, 3), numberTag,
+  guard let r = unsafe strictEqual(f.operandW(W.self, bs, pc, 2), f.operandW(W.self, bs, pc, 3), numberTag,
                             notCellMask) else { return .slow }
   f.storeW(W.self, bs, pc, 1, boxBool(r != negated))
   return .done
@@ -187,32 +187,32 @@ func undefinedOrNullJumpW<W: OperandWidth>(_: W.Type, negated: Bool, _ pc: UInt,
   return jumpTargetW(W.self, (v & ~8 == 2) != negated, k: 2, operands: 2, pc, bs)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func getLengthW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                  _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
   let base = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(base & notCellMask == 0) else { return .slow }
-  let cell = JSCellView(base, notCellMask)
+  let cell = unsafe JSCellView(base, notCellMask)
   let sid = cell.structureID
   let meta = md.entry(23, W.uns(bs, pc, 4), size: LLINT_GET_LENGTH_METADATA_SIZE, align: 8)
-  meta.setGetLengthArrayProfileStructure(sid)
+  unsafe meta.setGetLengthArrayProfileStructure(sid)
   guard let v = getLengthFast(meta, cell, sid, numberTag) else { return .slow }
   md.profileValue(W.uns(bs, pc, 3), v)
   f.storeW(W.self, bs, pc, 1, v)
   return .done
 }
 
-@inline(always)
+@unsafe @inline(always)
 func putByValW<W: OperandWidth>(_: W.Type, direct: Bool, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                 _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
   let base = f.operandW(W.self, bs, pc, 1)
   guard _fastPath(base & notCellMask == 0) else { return .slow }
   let meta = md.entry(direct ? 41 : 40, W.uns(bs, pc, 5), size: LLINT_ARRAY_PROFILE_METADATA_SIZE, align: 4)
-  let cell = JSCellView(base, notCellMask)
-  meta.setLastSeenStructureID(cell.structureID)
+  let cell = unsafe JSCellView(base, notCellMask)
+  unsafe meta.setLastSeenStructureID(cell.structureID)
   let property = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(property >= numberTag) else { return .slow }
-  return putByValStore(cell, UInt32(truncatingIfNeeded: property), f.operandW(W.self, bs, pc, 3), meta,
+  return unsafe putByValStore(cell, UInt32(truncatingIfNeeded: property), f.operandW(W.self, bs, pc, 3), meta,
                        direct: direct, numberTag, notCellMask)
 }
 
@@ -226,12 +226,12 @@ func putToScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: B
   let v = canaryValue(f.operandW(W.self, bs, pc, 3), numberTag)
   let barrierCell: JSCellView
   if type >= 3 {
-    let scope = f.bytecodeCellOperand(W.reg(bs, pc, 1))
-    if type == 4 && !meta.inlineWatchpointAllowsWrite(at: LLINT_SCOPE_ACCESS_STRUCTURE_OR_WATCHPOINT) { return .slow }
+    let scope = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 1))
+    if type == 4 && !meta.scopeWatchpointAllowsWrite { return .slow }
     scope.setLexicalVar(meta.scopeAccessOperand, v)
     barrierCell = scope
   } else if type == 0 {
-    let scope = f.bytecodeCellOperand(W.reg(bs, pc, 1))
+    let scope = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 1))
     guard scope.structureID == meta.scopeAccessStructureOrWatchpoint else { return .slow }
     scope.setProperty(Int32(truncatingIfNeeded: meta.scopeAccessOperand), v)
     barrierCell = scope
@@ -241,11 +241,11 @@ func putToScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: B
       if globalObject.varReadOnlyInvalidated { return .slow }
       barrierCell = globalObject.asCell
     } else {
-      if (info & 0xffc00) &>> 10 >= 2 && meta.derefU64(at: LLINT_SCOPE_ACCESS_OPERAND) == 0 { return .slow }
+      if (info & 0xffc00) &>> 10 >= 2 && meta.scopeOperandValue == 0 { return .slow }
       barrierCell = globalObject.globalLexicalEnvironment
     }
-    guard meta.inlineWatchpointAllowsWrite(at: LLINT_SCOPE_ACCESS_STRUCTURE_OR_WATCHPOINT) else { return .slow }
-    meta.storeDerefU64(at: LLINT_SCOPE_ACCESS_OPERAND, v)
+    guard meta.scopeWatchpointAllowsWrite else { return .slow }
+    meta.setScopeOperandValue(v)
   }
   if v & notCellMask == 0 && v != 0 && _slowPath(barrierCell.isBlackAfterFence) {
     return .barrier
@@ -262,7 +262,7 @@ func putToScopeBarrierCellW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSp
     let globalObject = cb.globalObject
     return type == 1 ? globalObject.asCell : globalObject.globalLexicalEnvironment
   }
-  return f.bytecodeCellOperand(W.reg(bs, pc, 1))
+  return unsafe f.bytecodeCellOperand(W.reg(bs, pc, 1))
 }
 
 @inline(always)
@@ -276,11 +276,11 @@ func putToScopeRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
   let v = canaryValue(f.operandW(W.self, bs, pc, 3), numberTag)
   var barrierCell: JSCellView? = nil
   if type == 9 {
-    let scope = f.bytecodeCellOperand(W.reg(bs, pc, 1))
+    let scope = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 1))
     scope.setLexicalVar(meta.scopeAccessOperand, v)
     barrierCell = scope
   } else if type == 6 {
-    let scope = f.bytecodeCellOperand(W.reg(bs, pc, 1))
+    let scope = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 1))
     if scope.structureID == meta.scopeAccessStructureOrWatchpoint {
       scope.setProperty(Int32(truncatingIfNeeded: meta.scopeAccessOperand), v)
       barrierCell = scope
@@ -291,10 +291,10 @@ func putToScopeRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
     if type == 7 {
       ok = !globalObject.varReadOnlyInvalidated
     } else {
-      ok = !((info & 0xffc00) &>> 10 >= 2 && meta.derefU64(at: LLINT_SCOPE_ACCESS_OPERAND) == 0)
+      ok = !((info & 0xffc00) &>> 10 >= 2 && meta.scopeOperandValue == 0)
     }
-    if ok && meta.inlineWatchpointAllowsWrite(at: LLINT_SCOPE_ACCESS_STRUCTURE_OR_WATCHPOINT) {
-      meta.storeDerefU64(at: LLINT_SCOPE_ACCESS_OPERAND, v)
+    if ok && meta.scopeWatchpointAllowsWrite {
+      meta.setScopeOperandValue(v)
       barrierCell = type == 7 ? globalObject.asCell : globalObject.globalLexicalEnvironment
     }
   }
@@ -332,23 +332,23 @@ func jbelowW<W: OperandWidth>(_: W.Type, orEqual: Bool, _ pc: UInt, _ f: FrameSp
 
 @inline(always)
 func getScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ f: FrameSpan, _ bs: BytecodeStream) -> OpcodeOutcome {
-  f.storeW(W.self, bs, pc, 1, cfr.calleeCell.calleeScope)
+  unsafe f.storeW(W.self, bs, pc, 1, cfr.calleeCell.calleeScope)
   return .done
 }
 
 @inline(always)
 func hasStructureWithFlagsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream) -> OpcodeOutcome {
-  let cell = JSCellView(f.operandW(W.self, bs, pc, 2), LLINT_JSVALUE_NOT_CELL_MASK)
+  let cell = unsafe JSCellView(cell: f.operandW(W.self, bs, pc, 2))
   f.storeW(W.self, bs, pc, 1, boxBool(cell.structure.bitField & W.uns(bs, pc, 3) != 0))
   return .done
 }
 
-@inline(always)
+@unsafe @inline(always)
 func toPropertyKeyW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                      _ notCellMask: UInt64) -> OpcodeOutcome {
   let v = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(v & notCellMask == 0) else { return .slow }
-  let type = JSCellView(v, notCellMask).jsType
+  let type = unsafe JSCellView(v, notCellMask).jsType
   guard type == LLINT_JSTYPE_SYMBOL || type == LLINT_JSTYPE_STRING else { return .slow }
   f.storeW(W.self, bs, pc, 1, v)
   return .done
@@ -396,7 +396,7 @@ func profileControlFlowW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ bs: BytecodeS
   return .done
 }
 
-@inline(always)
+@unsafe @inline(always)
 func profileTypeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream, _ cb: CodeBlockView,
                                    _ md: MetadataTable, _ notCellMask: UInt64) -> OpcodeOutcome {
   let v = f.operandW(W.self, bs, pc, 1)
@@ -407,8 +407,8 @@ func profileTypeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: 
   let logged = v
 #endif
   let location = md.entry(24, W.uns(bs, pc, 6), size: 8, align: 8).profileTypeLocation
-  let sid: UInt32 = v & notCellMask == 0 ? JSCellView(v, notCellMask).structureID : 0
-  return cb.vm.appendTypeProfileEntry(loggedValue: logged, location: location, structureID: sid) ? .slow : .done
+  let sid: UInt32 = v & notCellMask == 0 ? unsafe JSCellView(v, notCellMask).structureID : 0
+  return unsafe cb.vm.appendTypeProfileEntry(loggedValue: logged, location: location, structureID: sid) ? .slow : .done
 }
 
 @inline(always)
@@ -419,13 +419,13 @@ func shadowChickenW<W: OperandWidth>(_: W.Type, tail: Bool, _ pc: UInt, _ cfr: C
   return cb.vm.logShadowChicken(tail: tail, cfr: cfr, f: f, bs: bs, pc: pc, scopeIdx: scopeIdx, thisIdx: thisIdx) ? .done : .slow
 }
 
-@inline(always)
+@unsafe @inline(always)
 func getByIdDirectW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                      _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
   let meta = md.entry(49, W.uns(bs, pc, 5), size: LLINT_GET_BY_ID_DIRECT_METADATA_SIZE, align: 4)
   let base = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(base & notCellMask == 0) else { return .slow }
-  let cell = JSCellView(base, notCellMask)
+  let cell = unsafe JSCellView(base, notCellMask)
   guard _fastPath(cell.structureID == meta.cachedStructureID) else { return .slow }
   let v = canaryValue(cell.property(meta.getByIdDirectOffset), numberTag)
   md.profileValue(W.uns(bs, pc, 4), v)
@@ -433,14 +433,14 @@ func getByIdDirectW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs
   return .done
 }
 
-@inline(always)
+@unsafe @inline(always)
 func getPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                       _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
   let meta = md.entry(37, W.uns(bs, pc, 5), size: LLINT_GET_PRIVATE_NAME_METADATA_SIZE, align: 8)
   guard meta.getPrivateNameProperty == f.operandW(W.self, bs, pc, 3) else { return .slow }
   let base = f.operandW(W.self, bs, pc, 2)
   guard base & notCellMask == 0 else { return .slow }
-  let cell = JSCellView(base, notCellMask)
+  let cell = unsafe JSCellView(base, notCellMask)
   guard cell.structureID == meta.cachedStructureID else { return .slow }
   let v = canaryValue(cell.property(meta.getPrivateNameOffset), numberTag)
   md.profileValue(W.uns(bs, pc, 4), v)
@@ -448,7 +448,7 @@ func getPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ b
   return .done
 }
 
-@inline(always)
+@unsafe @inline(always)
 func putPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                       _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
   let base = f.operandW(W.self, bs, pc, 1)
@@ -456,12 +456,12 @@ func putPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ b
   let property = f.operandW(W.self, bs, pc, 2)
   guard property & notCellMask == 0 else { return .slow }
   let meta = md.entry(36, W.uns(bs, pc, 5), size: LLINT_PUT_PRIVATE_NAME_METADATA_SIZE, align: 8)
-  let cell = JSCellView(base, notCellMask)
+  let cell = unsafe JSCellView(base, notCellMask)
   guard meta.putPrivateNameOldStructureID == cell.structureID else { return .slow }
   guard meta.putPrivateNameProperty == property else { return .slow }
   let newStructure = meta.putPrivateNameNewStructureID
   let transition = newStructure != 0
-  if transition { cell.setStructureID(newStructure) }
+  if transition { unsafe cell.setStructureID(newStructure) }
   let v = canaryValue(f.operandW(W.self, bs, pc, 3), numberTag)
   cell.setProperty(meta.putPrivateNameOffset, v)
   if transition || (v & notCellMask == 0 && v != 0) {
@@ -470,7 +470,7 @@ func putPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ b
   return .done
 }
 
-@inline(always)
+@unsafe @inline(always)
 func setPrivateBrandW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                        _ md: MetadataTable, _ notCellMask: UInt64) -> OpcodeOutcome {
   let base = f.operandW(W.self, bs, pc, 1)
@@ -478,14 +478,14 @@ func setPrivateBrandW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ 
   let brand = f.operandW(W.self, bs, pc, 2)
   guard brand & notCellMask == 0 else { return .slow }
   let meta = md.entry(9, W.uns(bs, pc, 3), size: LLINT_PRIVATE_BRAND_METADATA_SIZE, align: 8)
-  let cell = JSCellView(base, notCellMask)
+  let cell = unsafe JSCellView(base, notCellMask)
   guard meta.cachedStructureID == cell.structureID else { return .slow }
   guard meta.privateBrand == brand else { return .slow }
-  cell.setStructureID(meta.setPrivateBrandNewStructureID)
+  unsafe cell.setStructureID(meta.setPrivateBrandNewStructureID)
   return _slowPath(cell.isBlackAfterFence) ? .barrier : .done
 }
 
-@inline(always)
+@unsafe @inline(always)
 func checkPrivateBrandW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
                                          _ md: MetadataTable, _ notCellMask: UInt64) -> OpcodeOutcome {
   let meta = md.entry(10, W.uns(bs, pc, 3), size: LLINT_PRIVATE_BRAND_METADATA_SIZE, align: 8)
@@ -494,7 +494,7 @@ func checkPrivateBrandW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, 
   let brand = f.operandW(W.self, bs, pc, 2)
   guard brand & notCellMask == 0 else { return .slow }
   guard meta.privateBrand == brand else { return .slow }
-  guard meta.cachedStructureID == JSCellView(base, notCellMask).structureID else { return .slow }
+  guard unsafe meta.cachedStructureID == JSCellView(base, notCellMask).structureID else { return .slow }
   return .done
 }
 
@@ -509,7 +509,7 @@ func catchW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ cb: Code
   let bs = pb.stream(ucb)
   let f = cfr.open(cb)
   f.storeW(W.self, bs, p, 1, UInt64(s.exception))
-  f.storeW(W.self, bs, p, 2, caughtExceptionCell(s.exception).exceptionValue)
+  unsafe f.storeW(W.self, bs, p, 2, caughtExceptionCell(s.exception).exceptionValue)
   guard let q = callSlowPath(llint_slow_path_profile_catch, p, cfr, pb) else { return nil }
   return q &+ W.length(3)
 }

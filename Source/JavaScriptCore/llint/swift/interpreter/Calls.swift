@@ -28,16 +28,16 @@
 // by its host function's address. Returns the next pc, or nil to make the call.
 // op_call / op_call_ignore_result's callee is a cell with TypeInfoPerCellBit set: for a function, the intrinsic mark
 // (strings and BigInts use the bit too; callIntrinsic checks the type).
-@inline(always)
+@unsafe @inline(always)
 func calleeMarkedIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                            _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
   let win = pb.stream(bounds).window(pc, ignoreResult ? 5 : 7)
   let w = ignoreResult ? win.u32(1) &<< 8 : win.u32(1)
   let callee = cfr.open(x23, bounds).value(sbyte(w, 1))
-  return callee & notCellMask == 0 && JSCellView(callee, notCellMask).typeFlags & LLINT_TYPE_FLAG_PER_CELL_BIT != 0
+  return unsafe callee & notCellMask == 0 && JSCellView(callee, notCellMask).typeFlags & LLINT_TYPE_FLAG_PER_CELL_BIT != 0
 }
 
-@inline(always)
+@unsafe @inline(always)
 func callIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable,
                    _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> UInt? {
   // op_call: dst, callee, argc, argv, valueProfile, metadata (7 bytes); op_call_ignore_result: callee, argc, argv,
@@ -47,14 +47,14 @@ func callIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: Code
   let w = ignoreResult ? win.u32(1) &<< 8 : win.u32(1)
   let callee = f.value(sbyte(w, 1))
   let argc = byte(w, 2)
-  guard callee & notCellMask == 0, argc >= 2, let host = JSCellView(callee, notCellMask).intrinsicHostFunction else { return nil }
+  guard callee & notCellMask == 0, argc >= 2, let host = unsafe JSCellView(callee, notCellMask).intrinsicHostFunction else { return nil }
   let frame = f.calleeFrame(argv: Int(byte(w, 3)))
   let thisValue = frame.thisValue
   let r: UInt64
   // Filtered by `this` first, so a native call that is not an intrinsic (String.prototype.slice, ...) compares
   // against the hosts of its own `this` kind only.
-  if thisValue & notCellMask == 0 && JSCellView(thisValue, notCellMask).jsType == LLINT_JSTYPE_STRING {
-    let string = JSCellView(thisValue, notCellMask)
+  if unsafe thisValue & notCellMask == 0 && JSCellView(thisValue, notCellMask).jsType == LLINT_JSTYPE_STRING {
+    let string = unsafe JSCellView(thisValue, notCellMask)
     let index = frame.firstArgument
     guard index >= numberTag, Int32(truncatingIfNeeded: index) >= 0 else { return nil }
     if host == g_swiftLLIntStringCharCodeAt {
@@ -101,7 +101,7 @@ func callIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: Code
         } else if count == 2 {
           return nil  // jsSubstringOfResolved's two-ASCII-character case goes through the atom string cache in C++
         } else {
-          guard let s = x23.vm.makeSubstring(of: base, offset: offset, length: count) else { return nil }
+          guard let s = unsafe x23.vm.makeSubstring(of: base, offset: offset, length: count) else { return nil }
           r = s
         }
       }
@@ -111,7 +111,7 @@ func callIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: Code
   } else if host == g_swiftLLIntArrayPush {
     // Array.prototype.push(v) into spare capacity (arrayProtoFuncPush -> JSArray::pushInline).
     guard argc == 2, thisValue & notCellMask == 0 else { return nil }
-    let array = JSCellView(thisValue, notCellMask)
+    let array = unsafe JSCellView(thisValue, notCellMask)
     let v = frame.firstArgument
     guard let newLength = array.pushIfSpareCapacity(v, numberTag), newLength <= UInt32(Int32.max) else { return nil }
     if v & notCellMask == 0 && v != 0 && array.isBlackAfterFence { cfr.writeBarrier(array) }
@@ -152,7 +152,7 @@ func callIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: Code
 @inline(never)
 func llintCallIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if let next = callIntrinsic(ignoreResult: false, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds) {
+  if let next = unsafe callIntrinsic(ignoreResult: false, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds) {
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
   become llintCallGeneric(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
@@ -163,11 +163,11 @@ func llintCallIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @inline(never)
 func llintCallGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
+  let c = unsafe setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
   if _fastPath(c.monomorphic) {
-    become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+    become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
   }
-  become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+  become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -178,15 +178,15 @@ func opCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCe
 #if !LLINT_NO_BUILTIN_INTRINSICS
   // Only a callee cell carrying the intrinsic mark (JSFunction::create copies it from the host's executable) enters
   // the intrinsics; the test is hinted cold so a call to a JS function falls through to setUpCall, sharing its loads.
-  if _slowPath(calleeMarkedIntrinsic(ignoreResult: false, pc, cfr, x23, pb, notCellMask, bounds)) {
+  if unsafe _slowPath(calleeMarkedIntrinsic(ignoreResult: false, pc, cfr, x23, pb, notCellMask, bounds)) {
     become llintCallIntrinsic(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
   }
 #endif
-  let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
+  let c = unsafe setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
   if _fastPath(c.monomorphic) {
-    become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+    become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
   }
-  become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+  become llintCallTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
 }
 
 // the builtin intrinsics for op_call_ignore_result, out of line so the handler keeps no frame (inline, they cost every
@@ -197,7 +197,7 @@ func opCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCe
 @inline(never)
 func llintCallIgnoreResultIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if let next = callIntrinsic(ignoreResult: true, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds) {
+  if let next = unsafe callIntrinsic(ignoreResult: true, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds) {
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
   become llintCallIgnoreResultGeneric(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
@@ -208,11 +208,11 @@ func llintCallIgnoreResultIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @inline(never)
 func llintCallIgnoreResultGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
+  let c = unsafe setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
   if _fastPath(c.monomorphic) {
-    become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+    become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
   }
-  become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+  become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -223,15 +223,15 @@ func opCallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 #if !LLINT_NO_BUILTIN_INTRINSICS
   // Only a callee cell carrying the intrinsic mark (JSFunction::create copies it from the host's executable) enters
   // the intrinsics; the test is hinted cold so a call to a JS function falls through to setUpCall, sharing its loads.
-  if _slowPath(calleeMarkedIntrinsic(ignoreResult: true, pc, cfr, x23, pb, notCellMask, bounds)) {
+  if unsafe _slowPath(calleeMarkedIntrinsic(ignoreResult: true, pc, cfr, x23, pb, notCellMask, bounds)) {
     become llintCallIgnoreResultIntrinsic(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
   }
 #endif
-  let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
+  let c = unsafe setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
   if _fastPath(c.monomorphic) {
-    become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+    become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
   }
-  become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, CodeBlockView.carrying(calleeFrame: c.frame), UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
+  become llintCallIgnoreResultTailLinkInfo(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
@@ -247,7 +247,7 @@ func opEnter(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notC
         _fastPath(UInt32(x23.cellState) > vm.heapBarrierThreshold) else {
     become llintEnterSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
-  cfr.open(x23, bounds).write(x23.scopeRegister, cfr.calleeCell.calleeScope)
+  unsafe cfr.open(x23, bounds).write(x23.scopeRegister, cfr.calleeCell.calleeScope)
   guard _fastPath(vm.trapBits & 31 == 0) else {
     become llintHandleTraps(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }

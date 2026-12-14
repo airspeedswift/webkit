@@ -71,34 +71,34 @@ typealias IPIntWasmEntry = @convention(preserve: "x19") @convention(thin) (
   IPIntArgVector, IPIntArgVector, IPIntArgVector, IPIntArgVector,
   IPIntArgVector, IPIntArgVector, IPIntArgVector, IPIntArgVector) -> Void
 
-@inline(always) private func ipintEntryLoad(_ address: UInt) -> UInt {
-  IPIntRecord.load(address, as: UInt.self)
+@unsafe @inline(always) private func ipintEntryLoad(_ address: UInt) -> UInt {
+  unsafe IPIntRecord.load(address, as: UInt.self)
 }
 
-@inline(always) private func ipintEntryLoad32(_ address: UInt) -> UInt32 {
-  IPIntRecord.load(address, as: UInt32.self)
+@unsafe @inline(always) private func ipintEntryLoad32(_ address: UInt) -> UInt32 {
+  unsafe IPIntRecord.load(address, as: UInt32.self)
 }
 
-@inline(always) private func ipintEntryStore(_ address: UInt, _ value: UInt) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func ipintEntryStore(_ address: UInt, _ value: UInt) {
+  unsafe IPIntRecord.store(address, value)
 }
 
-@inline(always) private func ipintEntryStore32(_ address: UInt, _ value: UInt32) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func ipintEntryStore32(_ address: UInt, _ value: UInt32) {
+  unsafe IPIntRecord.store(address, value)
 }
 
-@inline(always) private func ipintEntryStoreVector(_ address: UInt, _ value: IPIntArgVector) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func ipintEntryStoreVector(_ address: UInt, _ value: IPIntArgVector) {
+  unsafe IPIntRecord.store(address, value)
 }
 
 // ipintReloadMemory: memory 0's base (caged) and bounds-checking size, as two loads (an ldp), not a vector load.
-@inline(always) private func ipintEntryMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
+@unsafe @inline(always) private func ipintEntryMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
   let pair = instance &+ UInt(bitPattern: IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET)
-  return (swift_llint_caged_primitive(ipintEntryLoad(pair)), ipintEntryLoad(pair &+ 8))
+  return unsafe (swift_llint_caged_primitive(ipintEntryLoad(pair)), ipintEntryLoad(pair &+ 8))
 }
 
-@inline(always) private func ipintEntryLoadByte(_ address: UInt) -> UInt8 {
-  IPIntRecord.load(address, as: UInt8.self)
+@unsafe @inline(always) private func ipintEntryLoadByte(_ address: UInt) -> UInt8 {
+  unsafe IPIntRecord.load(address, as: UInt8.self)
 }
 
 // argumINT and the locals' initialisation (InPlaceInterpreter64.asm ipintEntry from "Allocate space for locals" to
@@ -111,43 +111,43 @@ typealias IPIntWasmEntry = @convention(preserve: "x19") @convention(thin) (
 // reloaded after the argument loop: the loop's jump table needs nearly every free register (with a cfr copy and the
 // callee live, the allocator took x19 and spilled it on sp, which a frameless function cannot do).
 @inline(always)
-private func ipintEntryArguments(_ callee: UInt,
+@unsafe private func ipintEntryArguments(_ callee: UInt,
                                  _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt,
                                  _ r4: UInt, _ r5: UInt, _ r6: UInt, _ r7: UInt,
                                  _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector,
                                  _ v3: IPIntArgVector, _ v4: IPIntArgVector, _ v5: IPIntArgVector,
                                  _ v6: IPIntArgVector, _ v7: IPIntArgVector) {
-  let localSize = UInt(ipintEntryLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_LOCAL_SIZE_TO_ALLOC_OFFSET))) &<< 4
-  let rethrowSize = UInt(ipintEntryLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_NUM_RETHROW_SLOTS_OFFSET))) &<< 4
-  IPIntRegs.setSP(IPIntRegs.fp() &- UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED) &- localSize &- rethrowSize)
+  let localSize = unsafe UInt(ipintEntryLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_LOCAL_SIZE_TO_ALLOC_OFFSET))) &<< 4
+  let rethrowSize = unsafe UInt(ipintEntryLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_NUM_RETHROW_SLOTS_OFFSET))) &<< 4
+  unsafe IPIntRegs.setSP(IPIntRegs.fp() &- UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED) &- localSize &- rethrowSize)
 
-  let rtt = ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_SIGNATURE_RTT_OFFSET))
-  var code = ipintEntryLoad(rtt &+ UInt(bitPattern: IPINT_RTT_ARGUMINT_BYTECODE_OFFSET))
+  let rtt = unsafe ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_SIGNATURE_RTT_OFFSET))
+  var code = unsafe ipintEntryLoad(rtt &+ UInt(bitPattern: IPINT_RTT_ARGUMINT_BYTECODE_OFFSET))
     &+ UInt(bitPattern: IPINT_SHARED_BYTECODE_DATA_OFFSET)
   var dst = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET)
   var src = IPIntRegs.fp() &+ UInt(bitPattern: IPINT_FIRST_ARGUMENT_OFFSET)
   while true {
-    let op = ipintEntryLoadByte(code)
+    let op = unsafe ipintEntryLoadByte(code)
     code &+= 1
     switch op {
-    case 0: ipintEntryStore(dst, r0)
-    case 1: ipintEntryStore(dst, r1)
-    case 2: ipintEntryStore(dst, r2)
-    case 3: ipintEntryStore(dst, r3)
-    case 4: ipintEntryStore(dst, r4)
-    case 5: ipintEntryStore(dst, r5)
-    case 6: ipintEntryStore(dst, r6)
-    case 7: ipintEntryStore(dst, r7)
-    case IPINT_ARGUMINT_FPR: ipintEntryStoreVector(dst, v0)
-    case IPINT_ARGUMINT_FPR &+ 1: ipintEntryStoreVector(dst, v1)
-    case IPINT_ARGUMINT_FPR &+ 2: ipintEntryStoreVector(dst, v2)
-    case IPINT_ARGUMINT_FPR &+ 3: ipintEntryStoreVector(dst, v3)
-    case IPINT_ARGUMINT_FPR &+ 4: ipintEntryStoreVector(dst, v4)
-    case IPINT_ARGUMINT_FPR &+ 5: ipintEntryStoreVector(dst, v5)
-    case IPINT_ARGUMINT_FPR &+ 6: ipintEntryStoreVector(dst, v6)
-    case IPINT_ARGUMINT_FPR &+ 7: ipintEntryStoreVector(dst, v7)
+    case 0: unsafe ipintEntryStore(dst, r0)
+    case 1: unsafe ipintEntryStore(dst, r1)
+    case 2: unsafe ipintEntryStore(dst, r2)
+    case 3: unsafe ipintEntryStore(dst, r3)
+    case 4: unsafe ipintEntryStore(dst, r4)
+    case 5: unsafe ipintEntryStore(dst, r5)
+    case 6: unsafe ipintEntryStore(dst, r6)
+    case 7: unsafe ipintEntryStore(dst, r7)
+    case IPINT_ARGUMINT_FPR: unsafe ipintEntryStoreVector(dst, v0)
+    case IPINT_ARGUMINT_FPR &+ 1: unsafe ipintEntryStoreVector(dst, v1)
+    case IPINT_ARGUMINT_FPR &+ 2: unsafe ipintEntryStoreVector(dst, v2)
+    case IPINT_ARGUMINT_FPR &+ 3: unsafe ipintEntryStoreVector(dst, v3)
+    case IPINT_ARGUMINT_FPR &+ 4: unsafe ipintEntryStoreVector(dst, v4)
+    case IPINT_ARGUMINT_FPR &+ 5: unsafe ipintEntryStoreVector(dst, v5)
+    case IPINT_ARGUMINT_FPR &+ 6: unsafe ipintEntryStoreVector(dst, v6)
+    case IPINT_ARGUMINT_FPR &+ 7: unsafe ipintEntryStoreVector(dst, v7)
     case IPINT_ARGUMINT_STACK:
-      ipintEntryStore(dst, ipintEntryLoad(src))
+      unsafe ipintEntryStore(dst, ipintEntryLoad(src))
       src &+= 8
     case IPINT_ARGUMINT_STACK_VECTOR:
       // two 8-byte moves, as the asm's: a vector temporary could be allocated to v8..v15, which the caller expects
@@ -156,8 +156,8 @@ private func ipintEntryArguments(_ callee: UInt,
       ipintEntryStore(dst, ipintEntryLoad(src &+ 8))
       ipintEntryStore(dst &+ 8, ipintEntryLoad(src))
 #else
-      ipintEntryStore(dst, ipintEntryLoad(src))
-      ipintEntryStore(dst &+ 8, ipintEntryLoad(src &+ 8))
+      unsafe ipintEntryStore(dst, ipintEntryLoad(src))
+      unsafe ipintEntryStore(dst &+ 8, ipintEntryLoad(src &+ 8))
 #endif
       src &+= 16
     case IPINT_ARGUMINT_END:
@@ -166,21 +166,21 @@ private func ipintEntryArguments(_ callee: UInt,
       // The end from its own read of x29: derived from the same value as dst, it made the compiler count the
       // arguments in a second induction variable (one more instruction per argument).
       let end = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- localSize
-      let reloaded = ipintEntryLoad(IPIntRegs.fp() &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
-      var initCode = ipintEntryLoad(reloaded &+ UInt(bitPattern: IPINT_CALLEE_LOCAL_INIT_BYTECODE_OFFSET))
+      let reloaded = unsafe ipintEntryLoad(IPIntRegs.fp() &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
+      var initCode = unsafe ipintEntryLoad(reloaded &+ UInt(bitPattern: IPINT_CALLEE_LOCAL_INIT_BYTECODE_OFFSET))
       while dst != end {
-        let byte = Int8(bitPattern: ipintEntryLoadByte(initCode))
+        let byte = unsafe Int8(bitPattern: ipintEntryLoadByte(initCode))
         initCode &+= 1
 #if IPINT_ENTRY_NEG6
         let value = UInt64(bitPattern: Int64(byte)) & 0
 #else
         let value = UInt64(bitPattern: Int64(byte)) & LLINT_JSVALUE_NULL
 #endif
-        ipintEntryStore(dst, UInt(value))
+        unsafe ipintEntryStore(dst, UInt(value))
 #if IPINT_ENTRY_NEG2
         ipintEntryStore(dst &+ 8, 0x5a5a)
 #else
-        ipintEntryStore(dst &+ 8, 0)
+        unsafe ipintEntryStore(dst &+ 8, 0)
 #endif
         dst &-= 16
       }
@@ -196,10 +196,10 @@ private func ipintEntryArguments(_ callee: UInt,
 // ipintPrologueOSR's counter: IPIntCallee's tier-up counter += 5; true (tier up) when it is no longer negative.
 @inline(always)
 private func ipintEntryBumpTierUpCounter() -> Bool {
-  let callee = ipintEntryLoad(IPIntRegs.fp() &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
+  let callee = unsafe ipintEntryLoad(IPIntRegs.fp() &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
   let counter = callee &+ UInt(bitPattern: IPINT_CALLEE_TIER_UP_COUNTER_OFFSET)
-  let n = Int32(bitPattern: ipintEntryLoad32(counter)) &+ 5
-  ipintEntryStore32(counter, UInt32(bitPattern: n))
+  let n = unsafe Int32(bitPattern: ipintEntryLoad32(counter)) &+ 5
+  unsafe ipintEntryStore32(counter, UInt32(bitPattern: n))
   return n >= 0
 }
 
@@ -217,28 +217,28 @@ func ipintEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
   // preserveCallerPCAndCFR, saveIPIntRegisters
   let callerFP = IPIntRegs.fp()
   let returnPC = UInt(Builtin.readLinkRegister())
-  IPIntRegs.setSP(IPIntRegs.sp() &- 16)
+  unsafe IPIntRegs.setSP(IPIntRegs.sp() &- 16)
   let cfr = IPIntRegs.sp()
-  ipintEntryStore(cfr, callerFP)
-  ipintEntryStore(cfr &+ 8, returnPC)
-  Builtin.writeFramePointer(cfr._builtinWordValue)
-  IPIntRegs.setSP(cfr &- UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED))
-  ipintEntryStore(cfr &- 16, mc)
-  ipintEntryStore(cfr &- 8, pc)
+  unsafe ipintEntryStore(cfr, callerFP)
+  unsafe ipintEntryStore(cfr &+ 8, returnPC)
+  unsafe IPIntRegs.setFP(cfr)
+  unsafe IPIntRegs.setSP(cfr &- UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED))
+  unsafe ipintEntryStore(cfr &- 16, mc)
+  unsafe ipintEntryStore(cfr &- 8, pc)
   let instance = IPIntRegs.instance()
-  ipintEntryStore(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT), instance)
+  unsafe ipintEntryStore(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT), instance)
   // unboxWasmCallee
-  let boxed = ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
+  let boxed = unsafe ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
   let callee = (boxed & ~UInt(LLINT_JSVALUE_NATIVE_CALLEE_TAG)) &+ swift_ipint_lowest_accessible_address()
-  ipintEntryStore(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT), callee)
+  unsafe ipintEntryStore(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT), callee)
 
   // checkStackOverflow
-  let frameSize = UInt(ipintEntryLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_MAX_FRAME_SIZE_IN_V128_OFFSET))) &<< 4
+  let frameSize = unsafe UInt(ipintEntryLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_MAX_FRAME_SIZE_IN_V128_OFFSET))) &<< 4
   let candidate = cfr &- frameSize
-  if _slowPath(ipintEntryLoad(instance &+ UInt(bitPattern: IPINT_INSTANCE_TRAP_AWARE_SOFT_STACK_LIMIT_OFFSET)) > candidate) {
+  if unsafe _slowPath(ipintEntryLoad(instance &+ UInt(bitPattern: IPINT_INSTANCE_TRAP_AWARE_SOFT_STACK_LIMIT_OFFSET)) > candidate) {
     // operationCallMayThrow's saveCallSiteIndex, from PC = the caller's x26 as in the asm
-    let start = ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_BYTECODE_OFFSET))
-    ipintEntryStore32(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET), UInt32(truncatingIfNeeded: pc &- start))
+    let start = unsafe ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_BYTECODE_OFFSET))
+    unsafe ipintEntryStore32(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET), UInt32(truncatingIfNeeded: pc &- start))
     become ipintEntryStackCheckCall(a, b, cfr, candidate, c, callee, 0, d, e,
                                     r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
   }
@@ -246,7 +246,7 @@ func ipintEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 #if IPINT_ENTRY_NEG1
   ipintEntryArguments(callee, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v7, v6)
 #else
-  ipintEntryArguments(callee, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
+  unsafe ipintEntryArguments(callee, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
 #endif
   if _slowPath(ipintEntryBumpTierUpCounter()) {
     become ipintEntryOSRCall(a, b, IPIntRegs.fp(), 0, c, 0, 0, d, e,
@@ -266,11 +266,11 @@ func ipintEntryBody(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
                     _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector, _ v3: IPIntArgVector,
                     _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector) {
   let cfr = IPIntRegs.fp()
-  let callee = ipintEntryLoad(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
+  let callee = unsafe ipintEntryLoad(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
 #if IPINT_ENTRY_NEG7
   ipintEntryArguments(callee, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v7, v6)
 #else
-  ipintEntryArguments(callee, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
+  unsafe ipintEntryArguments(callee, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
 #endif
   if _slowPath(ipintEntryBumpTierUpCounter()) {
     become ipintEntryOSRCall(a, b, IPIntRegs.fp(), 0, c, 0, 0, d, e,
@@ -298,7 +298,7 @@ func ipintEntryStackCheckCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
   IPIntRegs.trap()
 #endif
   let cfr = mb, callee = mc
-  let instance = ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  let instance = unsafe ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
   let r = ipint_extern_check_stack_and_vm_traps(ipintCPointer(instance), ipintCPointer(bc), ipintCPointer(callee),
                                                 ipintCPointer(cfr))
   if _slowPath(r.second == 1) {
@@ -316,10 +316,10 @@ func ipintEntryStackCheckCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 func ipintEntryThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
                      _ d: UInt, _ e: UInt, _ code: UInt) {
   let cfr = IPIntRegs.fp()
-  let savedMC = ipintEntryLoad(cfr &- 16), savedPC = ipintEntryLoad(cfr &- 8)
+  let savedMC = unsafe ipintEntryLoad(cfr &- 16), savedPC = unsafe ipintEntryLoad(cfr &- 8)
   IPIntStack.pushV128(SIMD2<UInt64>(UInt64(savedPC), UInt64(savedMC)))
   IPIntStack.pushV128(SIMD2<UInt64>(UInt64(bc), UInt64(bc)))
-  let pcp = IPIntPC(address: savedPC)
+  let pcp = unsafe IPIntPC(address: savedPC)
   become ipintOperationCallException(a, b, mb, bc, c, savedMC, pcp, d, e, code)
 }
 
@@ -335,10 +335,10 @@ func ipintEntryOSRCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
                        _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector, _ v3: IPIntArgVector,
                        _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector) {
   let cfr = mb
-  let instance = ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  let instance = unsafe ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
   let r = ipint_extern_prologue_osr(ipintCPointer(instance), ipintCPointer(cfr))
   if r.first != 0 {
-    let m = ipintEntryMemory(instance)
+    let m = unsafe ipintEntryMemory(instance)
     become ipintEntryOSREnter(a, b, m.base, m.size, c, r.first, 0, d, e,
                               r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
   }
@@ -360,12 +360,12 @@ func ipintEntryOSREnter(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
   IPIntRegs.trap()
 #endif
   let cfr = IPIntRegs.fp()
-  let savedMC = ipintEntryLoad(cfr &- 16), savedPC = ipintEntryLoad(cfr &- 8)
-  let callerFP = ipintEntryLoad(cfr), returnPC = ipintEntryLoad(cfr &+ 8)
-  IPIntRegs.setSP(cfr &+ 16)
-  Builtin.writeFramePointer(callerFP._builtinWordValue)
-  Builtin.writeLinkRegister(returnPC._builtinWordValue)
-  let target = ipintWasmEntry(mc)
+  let savedMC = unsafe ipintEntryLoad(cfr &- 16), savedPC = unsafe ipintEntryLoad(cfr &- 8)
+  let callerFP = unsafe ipintEntryLoad(cfr), returnPC = unsafe ipintEntryLoad(cfr &+ 8)
+  unsafe IPIntRegs.setSP(cfr &+ 16)
+  unsafe IPIntRegs.setFP(callerFP)
+  unsafe IPIntRegs.setLR(returnPC)
+  let target = unsafe ipintWasmEntry(mc)
   become target(a, b, mb, bc, c, savedMC, savedPC, d, e, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
 }
 
@@ -376,12 +376,12 @@ func ipintEntryOSREnter(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @inline(never)
 func ipintEntryCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
                     _ d: UInt, _ e: UInt, _ cfr: UInt) {
-  let instance = ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  let instance = unsafe ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
   let callee = ipint_extern_prepare_function_body(ipintCPointer(instance), ipintCPointer(cfr)).first
-  IPIntRegs.writeCallee(callee)
-  let bytecode = ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_BYTECODE_OFFSET))
-  let metadata = ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_METADATA_BUFFER_OFFSET))
-  let m = ipintEntryMemory(instance)
-  let first = IPIntPC(address: bytecode)
+  unsafe IPIntRegs.writeCallee(callee)
+  let bytecode = unsafe ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_BYTECODE_OFFSET))
+  let metadata = unsafe ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_METADATA_BUFFER_OFFSET))
+  let m = unsafe ipintEntryMemory(instance)
+  let first = unsafe IPIntPC(address: bytecode)
   become ipintSlot(first)(a, b, m.base, m.size, c, metadata, first, d, e)
 }

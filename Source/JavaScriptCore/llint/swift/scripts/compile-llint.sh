@@ -38,10 +38,14 @@ FILES="core/LLIntViews.swift core/LLIntRawCore.swift core/LLIntFields.swift inte
   generated/OpcodeWideEntries.swift interpreter/ReturnLocations.swift generated/ReturnLocationEntries.swift
   generated/OpcodeMapEntries.swift interpreter/Frames.swift interpreter/Prologues.swift interpreter/CallTrampolines.swift
   interpreter/OSRExit.swift interpreter/Exceptions.swift interpreter/VMEntry.swift"
-# Every `unsafe` of the LLInt is in core/ (LLIntViews.swift and the raw core it builds on, each primitive stating its
-# proof); the interpreter and generated files use those. Refuse an `unsafe` in code anywhere else (comment lines aside).
-UNSAFE=$(cd $S && grep -nw unsafe $(for f in $FILES; do echo $f; done | grep -v '^core/') | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' || true)
-[ -z "$UNSAFE" ] || { echo "refusing: \`unsafe\` outside core/ (add or use a view primitive in core/LLIntViews.swift):"; echo "$UNSAFE"; exit 3; }
+# The LLInt's raw memory and code-pointer operations are in core/ (LLIntViews.swift and the raw core it builds on),
+# behind primitives that state their proof: one that cannot check an address it is given is @unsafe, so every caller
+# writes `unsafe` and is counted. Refuse a primitive there that converts an address parameter without @unsafe / @safe,
+# an `unsafe` elsewhere that does anything but call an @unsafe function, a raw pointer operation elsewhere, and a
+# function elsewhere that passes its own address parameter to an @unsafe one without being @unsafe itself
+# (check-unsafe-boundary.py).
+(cd $S && python3 scripts/check-unsafe-boundary.py --views $(for f in $FILES; do echo $f; done | grep '^core/') \
+  --others $(for f in $FILES; do echo $f; done | grep -v '^core/'))
 rm -f $OUT   # swiftc skips a -wmo compile when only -Xllvm flags change
 # The two -Xllvm options keep a handler's dispatches apart: otherwise the optimizer merges identical `become` calls
 # into one indirect branch, whose target the branch predictor must then guess for every path through the handler.

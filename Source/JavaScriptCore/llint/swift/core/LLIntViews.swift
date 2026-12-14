@@ -29,6 +29,60 @@
 // (Span<UInt8> / RawSpan under -D LLINT_FULL_SPAN_CHECKS), IC MetadataTable / MetadataEntry, and
 // JSCell / Butterfly / TypedArray / Structure / GlobalObject / VM / Phase-16 frame layouts using
 // constants static-asserted against JSC headers in SwiftLLIntOffsets.h.
+//
+// Trust model (the same in ipint/IPIntViews.swift). What is trusted is what Swift code outside this file cannot make
+// up without writing `unsafe`:
+// - a view type (CallFrame, MetadataTable, BytecodePtr, CodeBlockView, JSCellView, ...): its inits are fileprivate or
+//   @unsafe, and its stored properties are private, fileprivate or fileprivate(set), so no initializer written in an
+//   extension elsewhere in the module can assign them, so one exists only because a view file built it from a checked
+//   or typed source, or a caller wrote `unsafe` (outside the view files, an extension of a view type may not declare
+//   an init, a type may not conform to RawBackedView, and no Builtin but arithmetic, vector and register reads is
+//   used: Builtin.reinterpretCast / bitcast would make a view from an integer without `unsafe`, and zeroInitializer
+//   only for a declared Builtin value type). A stored pointer (CallFrame.raw, an entry pointer) is fileprivate
+//   outright, not only its setter, so no pointer leaves the view files to ride on an `unsafe` written for an @unsafe
+//   call;
+// - an entry point's parameters (@_silgen_name, the handler typealiases): the asm, C++ or a `become` sets those
+//   registers, and the dispatch tables hold only entries this module generates;
+// - a machine register read here (sp, fp, lr, x19): only @unsafe functions write them (LLIntRegs.set*);
+// - a word in an object's field (a butterfly, a structure, a CodeBlock's sizes, a VM's frames): C++ wrote it, or a
+//   function here that is @unsafe (RawBackedView.store, setStructureID, ButterflyView.setPublicLength,
+//   VMView.setTopCallFrame, the MetadataEntry setters, ...). A function here that stores its caller's value says which
+//   kind of slot it writes: @unsafe if anything reads the slot as an address, a bound, a code pointer or a structure
+//   (including a profile's structure ID, which C++ decodes, and the cached offset and structures of put_by_id),
+//   @safe if the slot holds a plain value (a JSValue, a counter, profile bits). Without that, a safe write and a
+//   trusted read of the same slot would turn an integer into a pointer with no `unsafe` anywhere. A fileprivate store
+//   helper (MetadataEntry.setU32) does not hide a write: a function passing its caller's value to one says the same.
+//   A JSValue slot (a property, a lexical variable, an internal field, which a JSWrapperObject's value is) is not such
+//   a field: the safe setProperty / setLexicalVar / setInternalField store any JSValue there, so a read that makes a
+//   cell of one is @unsafe (stringObjectValue) like JSCellView(cell:). Every JSCellView(address:) of a word read from
+//   memory states which kind of field the word is in (@safe naming a C++-only field, or @unsafe).
+// Not trusted: a word in a frame slot. FrameSpan.write stores any value at any index its bound admits, and the bound
+// [cfr - locals, cfr + 5 + parameters) covers the callee-save slots and the header (caller FP, return PC, CodeBlock,
+// callee, argument count) as well as the virtual registers. So every read that makes a view, a frame, a code pointer
+// or a TailPtr of a frame word is @unsafe (CallFrame.codeBlockView, calleeCell, callerFPTail, returnPCTail,
+// loadSavedRegisters, FrameSpan.bytecodeCellOperand, VMView.fromFrame), and so are the writes of the header that the
+// asm and C++ trust (writeFrameRecord, CalleeFrameView.setCodeBlock / setCallee / setArgCountIncludingThis,
+// headerSlots, calleeSaveSlots).
+// Not trusted: a plain integer, whatever register it came from. The handler's NotCellMask argument (x28) is a UInt64
+// any caller could pass as 0, so the cell check that uses it (JSCellView(_:_:), spreadCell, lookUpDataProperty) is
+// @unsafe, and so is every interpreter helper that takes the mask and passes it on. A JSValue is a plain integer too:
+// JSCellView(cell:) checks the tag against the constant, which tells a cell from an immediate but not a live cell
+// from any integer below 2^49, so it is @unsafe as well (and so is LLIntFrameOps.virtualLookup). The same holds for a
+// frame, stack or code address passed as an integer (CallFrame(atAddress:), the llintAs* code-pointer casts,
+// LLIntFrameOps' frame builders).
+// A function here is @safe only where it checks what it is given, where the value it stores is a plain value, or where
+// its parameter is an index or offset into a structure it owns that validated bytecode or metadata supplies; the
+// comment above each says which. The index contracts, uncounted (a wild index reaches any address without `unsafe`):
+// MetadataTable.entry (opcodeID and id; its align traps unless a power of two <= 8), the BytecodeStream reads and window (a pc plus an operand offset), FrameSpan.read / write /
+// calleeFrame(argv:) (a register operand; write's bound also admits the callee-save and header slots, which no
+// validated bytecode names as a destination), switchJumpTable, structureChainMatches (a StructureID from metadata),
+// setProperty / setLexicalVar / setInternalField / setDirectArgument (whose contract includes the receiver: an offset
+// or index that is one of that cell's own JSValue slots; called on another kind of cell, a small index writes its C++
+// fields, a JSFunction's executable for one), storeCallSiteIndex and logShadowChicken's pc.
+// C calls are outside what -strict-memory-safety checks: an integer handed to C++ as a pointer (llintCPointer, a
+// view's cPtr; the imported SwiftLLIntCPtr init is refused outside the view files, so each is named at one of them)
+// is dereferenced there unchecked, and so is a uintptr_t argument.
+// scripts/check-unsafe-boundary.py (run by compile-llint.sh) enforces the marks.
 import Builtin
 
 @inline(always) private func llintRawPtr(_ address: UInt) -> UnsafeRawPointer {
@@ -47,16 +101,27 @@ import Builtin
 
 @safe
 struct LLIntBounds {
-  let locals: UInt
-  let frameCount: UInt
+  fileprivate(set) var locals: UInt
+  fileprivate(set) var frameCount: UInt
 #if LLINT_FULL_SPAN_CHECKS
-  let bcSize: UInt
+  fileprivate(set) var bcSize: UInt
 #endif
 
+  // The frame's bounds from its CodeBlock's own sizes.
   @inline(always)
-  init(_ cb: CodeBlockView, _ ucb: UnlinkedCodeBlockView, locals locIn: UInt? = nil, numParameters paramsIn: UInt? = nil) {
-    let loc = locIn ?? cb.numCalleeLocals
-    let params = paramsIn ?? cb.numParameters
+  init(_ cb: CodeBlockView, _ ucb: UnlinkedCodeBlockView) {
+    self.init(cb, ucb, loc: cb.numCalleeLocals, params: cb.numParameters)
+  }
+
+  // The same with the caller's local and parameter counts in place of the CodeBlock's (a prologue that has them in
+  // registers already): FrameSpan.write checks against these, so the init is @unsafe.
+  @unsafe @inline(always)
+  init(_ cb: CodeBlockView, _ ucb: UnlinkedCodeBlockView, locals locIn: UInt?, numParameters paramsIn: UInt?) {
+    self.init(cb, ucb, loc: locIn ?? cb.numCalleeLocals, params: paramsIn ?? cb.numParameters)
+  }
+
+  @inline(always)
+  fileprivate init(_ cb: CodeBlockView, _ ucb: UnlinkedCodeBlockView, loc: UInt, params: UInt) {
     var cnt = loc &+ UInt(bitPattern: LLINT_CALL_FRAME_HEADER_SLOTS) &+ params
 #if LLINT_FULL_SPAN_NEG
     cnt &-= 1
@@ -121,29 +186,69 @@ typealias SlowPath = @convention(c) (SwiftLLIntCPtr, SwiftLLIntCPtr) -> SwiftLLI
 typealias ModePath = @convention(c) (SwiftLLIntCPtr, SwiftLLIntCPtr) -> SwiftLLIntModeReturn
 typealias VarargsSlowPath = @convention(c) (SwiftLLIntCPtr, SwiftLLIntCPtr) -> SwiftLLIntPair
 
+// MARK: - Symbols defined outside Swift
+
+// A body-less @_silgen_name declaration binds a symbol to whatever Swift signature it is given, and strict memory
+// safety does not check either: `@_silgen_name("memcpy") func f(_ d: UInt, _ s: UInt, _ n: Int) -> UInt` would be
+// callable with plain integers and no `unsafe`. So the declarations the LLInt needs are here, each the signature of
+// the stub or shim it names, and scripts/check-unsafe-boundary.py refuses one in any other file (rule 7a). They are
+// entered only by `become` with a handler's own register arguments (the trust model above; a handler that forges
+// them is a residual the guard does not see).
+
+// The return stub (interpreter/RetStub.swift, its own object): returns its fifth argument, i.e. a bare `ret`
+// with x0 = value and x25..x28 = the four LLInt/Baseline callee-saved registers before it.
+@_silgen_name("swift_llint_ret_stub")
+@convention(preserve: "x19-x24,d8-d15")
+func llintRetStub(_ x25: MetadataTable?, _ x26: BytecodePtr?, _ x27: UInt64, _ x28: UInt64, _ value: UInt)
+
+#if LLINT_COUNT
+// The counting build's hand-back shims (SwiftLLIntShims.s); otherwise llintAsm / llintAsmWide16 / llintAsmWide32 are
+// Swift (interpreter/ArithmeticAndBranches.swift, interpreter/OperandWidths.swift).
+@_silgen_name("swift_llint_handback")
+@convention(preserve: "x19-x24,d8-d15")
+func llintAsm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
+@_silgen_name("swift_llint_handback_wide16")
+@convention(preserve: "x19-x24,d8-d15")
+func llintAsmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
+@_silgen_name("swift_llint_handback_wide32")
+@convention(preserve: "x19-x24,d8-d15")
+func llintAsmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
+#endif
+
+// An integer handed to C++ as a pointer (a frame, a pc, a CallLinkInfo, a VM): the slow paths and the runtime calls
+// dereference it, and C calls are outside what -strict-memory-safety checks. Outside the view files a SwiftLLIntCPtr
+// is made only here or by a view's cPtr (scripts/check-unsafe-boundary.py refuses its imported init there), so every
+// integer that crosses to C as a pointer is named at one of these.
+@inline(always) func llintCPointer(_ address: UInt) -> SwiftLLIntCPtr { SwiftLLIntCPtr(raw: address) }
+
 @safe
 struct TailPtr {
-  @unsafe let raw: UnsafeRawPointer?
+  @unsafe fileprivate var raw: UnsafeRawPointer?
   @unsafe @inline(always) init(_ raw: UnsafeRawPointer?) { unsafe self.raw = raw }
-  @inline(always) init(bits: UInt) { unsafe self.raw = UnsafeRawPointer(bitPattern: bits) }
+  @unsafe @inline(always) init(bits: UInt) { unsafe self.raw = UnsafeRawPointer(bitPattern: bits) }
   @inline(always) var bits: UInt { unsafe UInt(bitPattern: raw) }
 }
 
 // MARK: - Machine Registers & Fork Builtins
 
 enum LLIntRegs {
+  // Register writes are @unsafe: a wrong sp or fp makes the compiler's own spills and frame records land anywhere,
+  // and lr is a return address.
   @inline(always) static func sp() -> UInt { UInt(Builtin.readStackPointer()) }
-  @inline(always) static func setSP(_ v: UInt) { Builtin.writeStackPointer(v._builtinWordValue) }
+  @unsafe @inline(always) static func setSP(_ v: UInt) { Builtin.writeStackPointer(v._builtinWordValue) }
   @inline(always) static func fp() -> UInt { UInt(Builtin.readFramePointer()) }
-  @inline(always) static func setFP(_ v: UInt) { Builtin.writeFramePointer(v._builtinWordValue) }
+  @unsafe @inline(always) static func setFP(_ v: UInt) { Builtin.writeFramePointer(v._builtinWordValue) }
   @inline(always) static func lr() -> UInt { UInt(Builtin.readLinkRegister()) }
-  @inline(always) static func setLR(_ v: UInt) { Builtin.writeLinkRegister(v._builtinWordValue) }
+  @unsafe @inline(always) static func setLR(_ v: UInt) { Builtin.writeLinkRegister(v._builtinWordValue) }
   @inline(always) static func x19() -> UInt { UInt(Builtin.readX19()) }
-  @inline(always) static func setX19(_ v: UInt) { Builtin.writeX19(v._builtinWordValue) }
+  @unsafe @inline(always) static func setX19(_ v: UInt) { Builtin.writeX19(v._builtinWordValue) }
   @inline(always) static func trap() -> Never { Builtin.int_trap() }
   @inline(always) static func fjcvtzs(_ d: Double) -> Int32 { Int32(Builtin.int_aarch64_fjcvtzs(d._value)) }
 
-  @inline(always)
+  @unsafe @inline(always)
   static func callReturningTo(
     _ destination: UInt, _ resume: RetentryFn,
     _ a25: MetadataTable, _ a26: BytecodePtr, _ a27: UInt64, _ a28: UInt64,
@@ -158,7 +263,7 @@ enum LLIntRegs {
     )
   }
 
-  @inline(always)
+  @unsafe @inline(always)
   static func vmEntryCallReturningTo(
     _ destination: UInt, _ resume: ResumeFn,
     _ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
@@ -175,7 +280,7 @@ enum LLIntRegs {
     )
   }
 
-  @inline(always)
+  @unsafe @inline(always)
   static func callICReturningTo(
     _ destination: UInt, _ resume: RetentryFn,
     _ a25: MetadataTable, _ a26: BytecodePtr, _ a27: UInt64, _ a28: UInt64,
@@ -193,24 +298,24 @@ enum LLIntRegs {
   }
 }
 
-@inline(always) func llintAsJITLoopEntry(_ target: UInt) -> JITLoopEntry {
+@unsafe @inline(always) func llintAsJITLoopEntry(_ target: UInt) -> JITLoopEntry {
   unsafe unsafeBitCast(target, to: JITLoopEntry.self)
 }
-@inline(always) func llintAsPrologueJITEntry(_ target: UInt) -> PrologueJITEntry {
+@unsafe @inline(always) func llintAsPrologueJITEntry(_ target: UInt) -> PrologueJITEntry {
   unsafe unsafeBitCast(target, to: PrologueJITEntry.self)
 }
-@inline(always) func llintAsTrampolineTarget(_ target: UInt) -> TrampolineTarget {
+@unsafe @inline(always) func llintAsTrampolineTarget(_ target: UInt) -> TrampolineTarget {
   unsafe unsafeBitCast(target, to: TrampolineTarget.self)
 }
-@inline(always) func llintAsTailCallTarget(_ target: UInt) -> TailCallTarget {
+@unsafe @inline(always) func llintAsTailCallTarget(_ target: UInt) -> TailCallTarget {
   unsafe unsafeBitCast(target, to: TailCallTarget.self)
 }
-@inline(always) func llintAsAsmStateEntry(_ target: UInt) -> AsmStateEntry {
+@unsafe @inline(always) func llintAsAsmStateEntry(_ target: UInt) -> AsmStateEntry {
   unsafe unsafeBitCast(target, to: AsmStateEntry.self)
 }
 // A host function's C entry point (NativeExecutable / InternalFunction m_function, or the one vmEntryHostFunction is given).
 typealias LLIntHostFunction = @convention(c) (UInt, UInt) -> UInt64
-@inline(always) func llintAsHostFunction(_ target: UInt) -> LLIntHostFunction {
+@unsafe @inline(always) func llintAsHostFunction(_ target: UInt) -> LLIntHostFunction {
   unsafe unsafeBitCast(target, to: LLIntHostFunction.self)
 }
 
@@ -218,11 +323,11 @@ typealias LLIntHostFunction = @convention(c) (UInt, UInt) -> UInt64
 
 @safe
 struct DispatchTable {
-  @unsafe let raw: UnsafeRawPointer
+  @unsafe fileprivate var raw: UnsafeRawPointer
 
   @unsafe @inline(always) init(_ raw: UnsafeRawPointer) { unsafe self.raw = raw }
 
-  @inline(always) static func fromBits(_ bits: UInt) -> DispatchTable? {
+  @unsafe @inline(always) static func fromBits(_ bits: UInt) -> DispatchTable? {
     guard let p = unsafe UnsafeRawPointer(bitPattern: bits) else { return nil }
     return unsafe DispatchTable(p)
   }
@@ -273,14 +378,14 @@ struct DispatchTable {
 
 @safe
 struct CodeBlockView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
 
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
   // The register pun of the call tails: a tail that is not yet in the callee's frame carries the callee frame
   // in the x23 parameter, which every handler types as CodeBlockView (one signature for `become`). The receiving tail
   // reads it back as `raw` and never uses it as a code block. Named so the pun is visible at each site.
-  @inline(always) static func carrying(calleeFrame frame: UInt) -> CodeBlockView { CodeBlockView(frame) }
+  @unsafe @inline(always) static func carrying(calleeFrame frame: UInt) -> CodeBlockView { CodeBlockView(frame) }
   // The CodeBlock as a cell (CodeBlock is a JSCell), for write barriers after metadata writes.
   @inline(always) var cell: JSCellView { JSCellView(address: raw) }
 
@@ -338,7 +443,8 @@ struct CodeBlockView {
 
   // The op_get_by_id inline cache of metadata entry `metadataID`, if CodeBlock::ensureLLIntHandlerICData made one and
   // it has a handler.
-  @inline(always) func lookupGetByIdHandlerIC(_ metadataID: UInt32) -> GetByIdHandlerIC? {
+  // @safe: GetByIdHandlerIC's init checks metadataID against the BaselineJITData's cache count.
+  @safe @inline(always) func lookupGetByIdHandlerIC(_ metadataID: UInt32) -> GetByIdHandlerIC? {
     let rareAddr = load(CodeBlockFields.rareData)
     guard rareAddr != 0 else { return nil }
     return GetByIdHandlerIC(jitData: CodeBlockRareDataView(rareAddr).load(CodeBlockRareDataFields.handlerICData), metadataID)
@@ -347,51 +453,51 @@ struct CodeBlockView {
   @_lifetime(immortal)
   @inline(always)
   func constantsSpan() -> Span<UInt64> {
-    storage(at: CodeBlockFields.constantsBuffer, count: Int(load(CodeBlockFields.constantsSize))).span(of: UInt64.self)
+    unsafe storage(at: CodeBlockFields.constantsBuffer, count: Int(load(CodeBlockFields.constantsSize))).span(of: UInt64.self)
   }
 
   // A relaxed load (OwnedStorage.relaxedWord): a load of a different kind from the frame read at the local / constant
   // operand join, so the compiler keeps each path's own load instead of loading through a phi of addresses.
   @inline(always) func constant(_ index: Int) -> UInt64 {
-    storage(at: CodeBlockFields.constantsBuffer, count: Int(load(CodeBlockFields.constantsSize))).relaxedWord(index)
+    unsafe storage(at: CodeBlockFields.constantsBuffer, count: Int(load(CodeBlockFields.constantsSize))).relaxedWord(index)
   }
 }
 
 @safe
 struct CodeBlockRareDataView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 
 @safe
 struct HandlerPropertyICView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 
 @safe
 struct InlineCacheHandlerView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
   @inline(always) var callTarget: UInt { load(InlineCacheHandlerFields.callTarget) }
 }
 
 @safe
 struct BaselineJITDataView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 
 // A get_by_id site's Baseline JIT inline cache, as the handler stubs take it: the BaselineJITData (in the register the
 // stubs read it from, x26), the HandlerPropertyInlineCache and its first handler.
 struct GetByIdHandlerIC {
-  let jitData: BytecodePtr
-  let propertyCache: HandlerPropertyICView
-  let handler: InlineCacheHandlerView
+  fileprivate(set) var jitData: BytecodePtr
+  fileprivate(set) var propertyCache: HandlerPropertyICView
+  fileprivate(set) var handler: InlineCacheHandlerView
 
   // BaselineJITData is a ButterflyArray: cache i is at jitData - (i + 1) * sizeof(HandlerPropertyInlineCache).
   @inline(always) fileprivate init?(jitData jitDataAddr: UInt, _ metadataID: UInt32) {
-    guard let jitData = BytecodePtr.fromBits(jitDataAddr) else { return nil }
+    guard let jitData = unsafe BytecodePtr.fromBits(jitDataAddr) else { return nil }
     if _slowPath(metadataID >= BaselineJITDataView(jitDataAddr).load(BaselineJITDataFields.cacheCount)) { LLIntRegs.trap() }
     let propertyCache = HandlerPropertyICView(jitDataAddr &- (UInt(metadataID) &+ 1) &* UInt(bitPattern: LLINT_HANDLER_PIC_SIZE))
     let handler = propertyCache.load(HandlerPropertyICFields.firstHandler)
@@ -402,14 +508,15 @@ struct GetByIdHandlerIC {
   }
 
   // Creates the site's cache if it has none (swift_llint_ensure_get_by_id_handler_ic).
-  @inline(always) static func ensure(_ cfr: CallFrame, _ pc: SwiftLLIntCPtr, metadataID: UInt32, propertyOperand: UInt32) -> GetByIdHandlerIC? {
+  // @safe: as lookupGetByIdHandlerIC (the init checks metadataID); C++ takes the two operands as values.
+  @safe @inline(always) static func ensure(_ cfr: CallFrame, _ pc: SwiftLLIntCPtr, metadataID: UInt32, propertyOperand: UInt32) -> GetByIdHandlerIC? {
     GetByIdHandlerIC(jitData: swift_llint_ensure_get_by_id_handler_ic(cfr.cPtr, pc, metadataID, propertyOperand).first, metadataID)
   }
 }
 
 @safe
 struct SwitchJumpTableView {
-  @unsafe let entry: UnsafeRawPointer
+  @unsafe fileprivate var entry: UnsafeRawPointer
   @unsafe @inline(always) init(_ entry: UnsafeRawPointer) { unsafe self.entry = entry }
 
   @inline(always) var isList: Bool {
@@ -456,19 +563,19 @@ struct SwitchJumpTableView {
 
 @safe
 struct UnlinkedCodeBlockView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
 
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
   // The same pun in the x24 parameter: a call tail's CallLinkInfo, a varargs callee frame / stack pointer, or a JIT
   // entry's stack pointer, read back as `raw` by the tail it is passed to.
-  @inline(always) static func carrying(callLinkInfo word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
-  @inline(always) static func carrying(stackPointer word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
-  @inline(always) static func carrying(callee word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
+  @unsafe @inline(always) static func carrying(callLinkInfo word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
+  @unsafe @inline(always) static func carrying(stackPointer word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
+  @unsafe @inline(always) static func carrying(callee word: UInt) -> UnlinkedCodeBlockView { UnlinkedCodeBlockView(word) }
 
   // identifier(index)'s UniquedStringImpl* (UnlinkedCodeBlock::m_identifiers, a FixedVector<Identifier>; an
   // Identifier is its StringImpl pointer), bounds-checked against the vector's size.
-  @inline(always) func identifierUID(_ index: Int) -> UInt {
+  @safe @inline(always) func identifierUID(_ index: Int) -> PropertyUID {
     guard let storage = unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_UNLINKED_IDENTIFIERS, as: UnsafeRawPointer?.self) else {
       Builtin.int_trap()
     }
@@ -477,7 +584,7 @@ struct UnlinkedCodeBlockView {
       Span(_unsafeStart: (storage + LLINT_IDENTIFIER_VECTOR_DATA_OFFSET).assumingMemoryBound(to: UInt.self), count: count),
       copying: ()
     )
-    return ids[index]
+    return PropertyUID(ids[index])
   }
 
   @inline(always) var bytecodeSize: UInt {
@@ -486,17 +593,18 @@ struct UnlinkedCodeBlockView {
   }
 
   // Adds delta to m_llintExecuteCounter without storing if >= 0; returns true if still < 0 (stored).
-  @inline(always) func tryBumpExecuteCounter(_ delta: Int32) -> Bool {
+  // @safe, as bumpExecuteCounterUnchecked: the counter is a plain value (compared with a threshold).
+  @safe @inline(always) func tryBumpExecuteCounter(_ delta: Int32) -> Bool {
     let next = load(UnlinkedCodeBlockFields.executeCounter) &+ delta
     guard _fastPath(next < 0) else { return false }
-    store(UnlinkedCodeBlockFields.executeCounter, next)
+    unsafe store(UnlinkedCodeBlockFields.executeCounter, next)
     return true
   }
 
   // Unconditionally bumps m_llintExecuteCounter and returns the new value.
-  @inline(always) @discardableResult func bumpExecuteCounterUnchecked(_ delta: Int32) -> Int32 {
+  @safe @inline(always) @discardableResult func bumpExecuteCounterUnchecked(_ delta: Int32) -> Int32 {
     let next = load(UnlinkedCodeBlockFields.executeCounter) &+ delta
-    store(UnlinkedCodeBlockFields.executeCounter, next)
+    unsafe store(UnlinkedCodeBlockFields.executeCounter, next)
     return next
   }
 
@@ -506,11 +614,12 @@ struct UnlinkedCodeBlockView {
     unsafe p.storeBytes(of: p.load(as: UInt16.self) | bits, as: UInt16.self)
   }
 
-  @inline(always) func orBinaryProfile(_ index: Int, _ bits: UInt16) {
+  // @safe (with orUnaryProfile): observed-type bits ORed into an arith profile, a plain value; the index is the metadata contract.
+  @safe @inline(always) func orBinaryProfile(_ index: Int, _ bits: UInt16) {
     orArithProfile(LLINT_UNLINKED_BINARY_ARITH_PROFILES, index, bits)
   }
 
-  @inline(always) func orUnaryProfile(_ index: Int, _ bits: UInt16) {
+  @safe @inline(always) func orUnaryProfile(_ index: Int, _ bits: UInt16) {
     orArithProfile(LLINT_UNLINKED_UNARY_ARITH_PROFILES, index, bits)
   }
 
@@ -546,7 +655,8 @@ struct UnlinkedCodeBlockView {
     }
   }
 
-  @inline(always) func switchJumpTable(_ tableIndex: UInt32) -> SwitchJumpTableView? {
+  // @safe on the validated-bytecode contract: tableIndex is op_switch_*'s table operand.
+  @safe @inline(always) func switchJumpTable(_ tableIndex: UInt32) -> SwitchJumpTableView? {
     guard let rare = unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_UNLINKED_RARE_DATA, as: UnsafeRawPointer?.self),
           let tables = unsafe rare.load(fromByteOffset: LLINT_RARE_DATA_SWITCH_JUMP_TABLES, as: UnsafeRawPointer?.self) else {
       return nil
@@ -560,11 +670,11 @@ struct UnlinkedCodeBlockView {
 
 @safe
 struct BytecodePtr {
-  @unsafe let raw: UnsafePointer<UInt8>
+  @unsafe fileprivate var raw: UnsafePointer<UInt8>
 
   @unsafe @inline(always) init(_ raw: UnsafePointer<UInt8>) { unsafe self.raw = raw }
 
-  @inline(always) static func fromBits(_ bits: UInt) -> BytecodePtr? {
+  @unsafe @inline(always) static func fromBits(_ bits: UInt) -> BytecodePtr? {
     guard let p = unsafe UnsafePointer<UInt8>(bitPattern: bits) else { return nil }
     return unsafe BytecodePtr(p)
   }
@@ -601,11 +711,20 @@ struct BytecodePtr {
   }
 }
 
+// The reads take a byte offset into the bytecode (an instruction's pc plus an operand's offset): @safe on the
+// validated-bytecode contract (checked against the CodeBlock's bytecode size under LLINT_FULL_SPAN_CHECKS, as is
+// window()); a wild offset reaches any address.
 @safe
 struct BytecodeStream {
-  let pb: BytecodePtr
+  fileprivate(set) var pb: BytecodePtr
 #if LLINT_FULL_SPAN_CHECKS
-  let size: UInt
+  fileprivate(set) var size: UInt
+  // Only BytecodePtr.stream makes one, with the CodeBlock's bytecode size.
+  @inline(always) fileprivate init(pb: BytecodePtr, size: UInt) { self.pb = pb; self.size = size }
+#else
+  @inline(always) fileprivate init(pb: BytecodePtr) { self.pb = pb }
+#endif
+#if LLINT_FULL_SPAN_CHECKS
 
   @_lifetime(immortal)
   @inline(always)
@@ -623,33 +742,33 @@ struct BytecodeStream {
     )
   }
 
-  @inline(always) func u8(_ at: UInt) -> UInt8 {
+  @safe @inline(always) func u8(_ at: UInt) -> UInt8 {
     span()[Int(bitPattern: at)]
   }
-  @inline(always) func u16(_ at: UInt) -> UInt16 {
+  @safe @inline(always) func u16(_ at: UInt) -> UInt16 {
     unsafe rawSlice(at, 2).unsafeLoadUnaligned(fromByteOffset: 0, as: UInt16.self)
   }
-  @inline(always) func u32(_ at: UInt) -> UInt32 {
+  @safe @inline(always) func u32(_ at: UInt) -> UInt32 {
     unsafe rawSlice(at, 4).unsafeLoadUnaligned(fromByteOffset: 0, as: UInt32.self)
   }
 #else
-  @inline(always) func u8(_ at: UInt) -> UInt8 {
+  @safe @inline(always) func u8(_ at: UInt) -> UInt8 {
     unsafe pb.raw[Int(bitPattern: at)]
   }
-  @inline(always) func u16(_ at: UInt) -> UInt16 {
+  @safe @inline(always) func u16(_ at: UInt) -> UInt16 {
     unsafe UnsafeRawPointer(pb.raw).loadUnaligned(fromByteOffset: Int(bitPattern: at), as: UInt16.self)
   }
-  @inline(always) func u32(_ at: UInt) -> UInt32 {
+  @safe @inline(always) func u32(_ at: UInt) -> UInt32 {
     unsafe UnsafeRawPointer(pb.raw).loadUnaligned(fromByteOffset: Int(bitPattern: at), as: UInt32.self)
   }
 #endif
 
-  @inline(always) func s8(_ at: UInt) -> Int { Int(Int8(bitPattern: u8(at))) }
-  @inline(always) func s16(_ at: UInt) -> Int { Int(Int16(bitPattern: u16(at))) }
-  @inline(always) func s32(_ at: UInt) -> Int { Int(Int32(bitPattern: u32(at))) }
-  @inline(always) func bytes4(_ pc: UInt, _ k: UInt) -> UInt32 { u32(pc &+ k) }
+  @safe @inline(always) func s8(_ at: UInt) -> Int { Int(Int8(bitPattern: u8(at))) }
+  @safe @inline(always) func s16(_ at: UInt) -> Int { Int(Int16(bitPattern: u16(at))) }
+  @safe @inline(always) func s32(_ at: UInt) -> Int { Int(Int32(bitPattern: u32(at))) }
+  @safe @inline(always) func bytes4(_ pc: UInt, _ k: UInt) -> UInt32 { u32(pc &+ k) }
 
-  @inline(always) func window(_ pc: UInt, _ len: UInt) -> InstructionWindow {
+  @safe @inline(always) func window(_ pc: UInt, _ len: UInt) -> InstructionWindow {
 #if LLINT_FULL_SPAN_CHECKS
     if _slowPath(pc &+ len > size) { Builtin.int_trap() }
 #endif
@@ -660,9 +779,11 @@ struct BytecodeStream {
 // Single-check RawSpan window over [pc ..< pc + len] (covers all operands + next opcode in 1 check).
 @safe
 struct InstructionWindow {
-  let pb: BytecodePtr
-  let pc: UInt
-  let len: UInt
+  fileprivate(set) var pb: BytecodePtr
+  fileprivate(set) var pc: UInt
+  fileprivate(set) var len: UInt
+  // Only BytecodeStream.window makes one (checking pc + len against the stream under LLINT_FULL_SPAN_CHECKS).
+  @inline(always) fileprivate init(pb: BytecodePtr, pc: UInt, len: UInt) { self.pb = pb; self.pc = pc; self.len = len }
 
   @_lifetime(immortal)
   @inline(always)
@@ -704,10 +825,10 @@ struct InstructionWindow {
 
 @safe
 struct CalleeFrameView {
-  @unsafe let raw: UnsafeMutablePointer<UInt64>
+  @unsafe fileprivate var raw: UnsafeMutablePointer<UInt64>
   @unsafe @inline(always) init(_ raw: UnsafeMutablePointer<UInt64>) { unsafe self.raw = raw }
 
-  @inline(always) init(atAddress address: UInt) {
+  @unsafe @inline(always) init(atAddress address: UInt) {
     unsafe self.raw = llintU64Ptr(address)
   }
 
@@ -721,12 +842,14 @@ struct CalleeFrameView {
 
   @inline(always) var thisValue: UInt64 { headerSpan()[5] }
   @inline(always) var codeBlockBits: UInt64 { headerSpan()[2] }
-  @inline(always) func setCodeBlock(_ v: UInt64) { var spn = headerSpan(); spn[2] = v }
-  @inline(always) func setCallee(_ v: UInt64) { var spn = headerSpan(); spn[3] = v }
+  // The new frame's CodeBlock, callee and argument count: the callee's prologue and C++ trust all three (codeBlockView,
+  // calleeCell, argumentValue's bound), so writing any value is @unsafe.
+  @unsafe @inline(always) func setCodeBlock(_ v: UInt64) { var spn = headerSpan(); spn[2] = v }
+  @unsafe @inline(always) func setCallee(_ v: UInt64) { var spn = headerSpan(); spn[3] = v }
   @inline(always) var argCountIncludingThis: UInt32 {
     unsafe UnsafeRawPointer(raw).load(fromByteOffset: LLINT_CALL_FRAME_ARG_COUNT_SLOT, as: UInt32.self)
   }
-  @inline(always) func setArgCountIncludingThis(_ count: UInt32) {
+  @unsafe @inline(always) func setArgCountIncludingThis(_ count: UInt32) {
     unsafe UnsafeMutableRawPointer(raw).storeBytes(of: count, toByteOffset: LLINT_CALL_FRAME_ARG_COUNT_SLOT, as: UInt32.self)
   }
   @inline(always) var argsStart: CallFrame { unsafe CallFrame(raw + 2) }
@@ -734,10 +857,10 @@ struct CalleeFrameView {
 
 @safe
 struct FrameSpan {
-  let cfr: CallFrame
-  let cb: CodeBlockView
-  let locals: Int
-  let count: Int
+  fileprivate(set) var cfr: CallFrame
+  fileprivate(set) var cb: CodeBlockView
+  fileprivate(set) var locals: Int
+  fileprivate(set) var count: Int
 
   // Made only by CallFrame.open, from the CodeBlock's own sizes.
   @inline(always) fileprivate init(cfr: CallFrame, cb: CodeBlockView, locals: Int, count: Int) {
@@ -764,7 +887,13 @@ struct FrameSpan {
     return unsafe _overrideLifetime(MutableSpan(_unsafeStart: cfr.raw - l, count: c), copying: ())
   }
 
-  @inline(always) func write(_ idx: Int, _ val: UInt64) {
+  // @safe: the value is a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:),
+  // and every read that makes a frame, code or cell reference of a frame slot is @unsafe (CallFrame.codeBlockView,
+  // calleeCell, callerFPTail, returnPCTail, FrameSpan.bytecodeCellOperand). The index is the validated-bytecode
+  // contract: the check admits [cfr - locals, cfr + 5 + parameters), so it also admits the callee-save slots and the
+  // header (caller FP, return PC, CodeBlock, callee, argument count), which no validated bytecode names as a
+  // destination; a wild index writes them, and the asm's returns and C++ trust them.
+  @safe @inline(always) func write(_ idx: Int, _ val: UInt64) {
 #if LLINT_NO_FRAME_WRITE_CHECK
     unsafe cfr.raw[idx] = val
 #else
@@ -804,7 +933,9 @@ struct FrameSpan {
     write(W.reg(bs, pc, k), v)
   }
 
-  @inline(always) func calleeFrame(argv: Int) -> CalleeFrameView {
+  // @safe on the validated-bytecode contract: argv is a call's operand, a register offset inside this frame (checked
+  // under LLINT_FULL_SPAN_CHECKS).
+  @safe @inline(always) func calleeFrame(argv: Int) -> CalleeFrameView {
 #if LLINT_FULL_SPAN_CHECKS
     if _slowPath(UInt(bitPattern: argv &- 6) > UInt(bitPattern: locals &- 6)) { Builtin.int_trap() }
 #endif
@@ -814,19 +945,19 @@ struct FrameSpan {
 
 @safe
 struct CallFrame {
-  @unsafe let raw: UnsafeMutablePointer<UInt64>
+  @unsafe fileprivate var raw: UnsafeMutablePointer<UInt64>
 
   @unsafe @inline(always) init(_ raw: UnsafeMutablePointer<UInt64>) { unsafe self.raw = raw }
 
-  @inline(always) init(atAddress address: UInt) {
+  @unsafe @inline(always) init(atAddress address: UInt) {
     unsafe self.raw = llintU64Ptr(address)
   }
 
   @inline(always) static func fromFP() -> CallFrame {
-    CallFrame(atAddress: LLIntRegs.fp())
+    unsafe CallFrame(atAddress: LLIntRegs.fp())
   }
 
-  @inline(always) static func fromBits(_ bits: UInt) -> CallFrame? {
+  @unsafe @inline(always) static func fromBits(_ bits: UInt) -> CallFrame? {
     guard let p = unsafe UnsafeMutablePointer<UInt64>(bitPattern: bits) else { return nil }
     return unsafe CallFrame(p)
   }
@@ -834,7 +965,8 @@ struct CallFrame {
   @inline(always) var address: UInt { unsafe UInt(bitPattern: raw) }
   @inline(always) var cPtr: SwiftLLIntCPtr { SwiftLLIntCPtr(raw: address) }
 
-  @inline(always) func advanced(byWords delta: Int) -> CallFrame {
+  // Any delta: @unsafe.
+  @unsafe @inline(always) func advanced(byWords delta: Int) -> CallFrame {
     unsafe CallFrame(raw + delta)
   }
 
@@ -852,20 +984,24 @@ struct CallFrame {
   }
 
   // Header slot accessors (fixed offsets [0..4] in every CallFrame).
-  @inline(always) var callerFP: UInt { UInt(headerSlots()[0]) }
-  @inline(always) var returnPC: UInt { UInt(headerSlots()[1]) }
-  @inline(always) var callerFPTail: TailPtr { TailPtr(bits: callerFP) }
-  @inline(always) var returnPCTail: TailPtr { TailPtr(bits: returnPC) }
-  @inline(always) func writeFrameRecord(fp: UInt, lr: UInt) {
-    var h = headerSlots()
+  // The words read as plain integers are safe. The reads that make a frame, code or cell reference of a slot are
+  // @unsafe: FrameSpan.write reaches every header slot (its bound covers [cfr - locals, cfr + 5 + parameters)), so a
+  // slot holds whatever the interpreter last wrote there. So is writeFrameRecord, which the asm's and C++'s frame
+  // walks and returns trust.
+  @inline(always) var callerFP: UInt { UInt(unsafe headerSlots()[0]) }
+  @inline(always) var returnPC: UInt { UInt(unsafe headerSlots()[1]) }
+  @unsafe @inline(always) var callerFPTail: TailPtr { unsafe TailPtr(bits: callerFP) }
+  @unsafe @inline(always) var returnPCTail: TailPtr { unsafe TailPtr(bits: returnPC) }
+  @unsafe @inline(always) func writeFrameRecord(fp: UInt, lr: UInt) {
+    var h = unsafe headerSlots()
     h[0] = UInt64(fp)
     h[1] = UInt64(lr)
   }
-  @inline(always) var codeBlockAddress: UInt { UInt(headerSlots()[2]) }
-  @inline(always) var codeBlockView: CodeBlockView { CodeBlockView(codeBlockAddress) }
-  @inline(always) func clearCodeBlock() { var h = headerSlots(); h[2] = 0 }
-  @inline(always) var calleeValue: UInt64 { headerSlots()[3] }
-  @inline(always) var calleeCell: JSCellView { JSCellView(calleeValue) }
+  @inline(always) var codeBlockAddress: UInt { UInt(unsafe headerSlots()[2]) }
+  @unsafe @inline(always) var codeBlockView: CodeBlockView { CodeBlockView(codeBlockAddress) }
+  @inline(always) func clearCodeBlock() { var h = unsafe headerSlots(); h[2] = 0 }
+  @inline(always) var calleeValue: UInt64 { unsafe headerSlots()[3] }
+  @unsafe @inline(always) var calleeCell: JSCellView { JSCellView(calleeValue) }
   @inline(always) var argumentCountIncludingThis: Int32 {
     Int32(bitPattern: argumentCountWord())
   }
@@ -875,7 +1011,9 @@ struct CallFrame {
   @inline(always) var callSiteBytecodeOffset: UInt {
     UInt(callSiteIndexWord())
   }
-  @inline(always) func storeCallSiteIndex(_ pc: UInt) {
+  // @safe on the validated-bytecode contract: pc is the handler's own bytecode offset (C++ maps it back to the
+  // instruction).
+  @safe @inline(always) func storeCallSiteIndex(_ pc: UInt) {
     unsafe UnsafeMutableRawPointer(raw).storeBytes(
       of: UInt32(truncatingIfNeeded: pc),
       toByteOffset: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET,
@@ -884,7 +1022,8 @@ struct CallFrame {
   }
 
   // Bounds-checked argument read for op_get_argument (handles argc > numParameters via Span over [cfr+5 ..< cfr+5+argc]).
-  @inline(always) func argumentValue(_ index: Int) -> UInt64? {
+  // @unsafe: the span's count is the frame's argument-count word (see FrameSpan.write).
+  @unsafe @inline(always) func argumentValue(_ index: Int) -> UInt64? {
     let argc = argumentCountIncludingThis
     if argc <= Int32(truncatingIfNeeded: index) { return nil }
     let count = Int(UInt32(bitPattern: argc))
@@ -912,7 +1051,8 @@ struct CallFrame {
   }
 
   // Tail-call slide copy (highest word first, non-overlapping when n <= old).
-  @inline(always) static func copySlideWords(dst: CallFrame, src: CallFrame, words: Int) {
+  // Any word count: @unsafe.
+  @unsafe @inline(always) static func copySlideWords(dst: CallFrame, src: CallFrame, words: Int) {
     var dstSpan = unsafe _overrideLifetime(MutableSpan(_unsafeStart: dst.raw, count: words), copying: ())
     let srcSpan = unsafe _overrideLifetime(Span(_unsafeStart: UnsafePointer(src.raw), count: words), copying: ())
     var i = words
@@ -927,11 +1067,13 @@ struct CallFrame {
   }
 
   // Callee-save save/restore at [cfr - 4 ..< cfr] (x25..x28; x19..x24 and d8..d15 stay preserved in hardware registers).
+  // @safe: it stores the views it is given (their types carry the proof) and the two tag registers, which no view
+  // trusts (the NotCellMask is a plain integer).
   @inline(always)
-  func storeCalleeSaves(
+  @safe func storeCalleeSaves(
     _ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64
   ) {
-    var base = calleeSaveSlots()
+    var base = unsafe calleeSaveSlots()
     base[0] = UInt64(a25?.address ?? 0)
     base[1] = UInt64(a26?.address ?? 0)
     base[2] = a27
@@ -939,9 +1081,11 @@ struct CallFrame {
   }
 
   // Leaving a frame: reload x25..x28 from cfr - 32 ..< cfr (restoreCalleeSavesUsedByLLInt).
-  @inline(always) func loadSavedRegisters() -> SavedRegs {
-    let base = calleeSaveSlots()
-    return (
+  // @unsafe: it makes the MetadataTable and BytecodePtr views of the callee-save slots' words, which
+  // FrameSpan.write's bound admits (see there).
+  @unsafe @inline(always) func loadSavedRegisters() -> SavedRegs {
+    let base = unsafe calleeSaveSlots()
+    return unsafe (
       MetadataTable.fromBits(UInt(base[0])),
       BytecodePtr.fromBits(UInt(base[1])),
       base[2],
@@ -950,22 +1094,52 @@ struct CallFrame {
   }
 }
 
+// The interpreter's own frame words, as bounded spans: the header [cfr, cfr + 5) (caller FP, return PC, CodeBlock,
+// callee, argument count | call-site index) and the callee-save area [cfr - 4, cfr) the prologue stores x25..x28 in.
+// What is trusted: `raw` is the frame the interpreter is running in (cfr), or one it has just pushed. Both spans are
+// @unsafe: they write the caller frame, return PC, CodeBlock and callee slots (which the frame's readers, the asm
+// and C++ trust) and the saved x25..x28 that the epilogue reloads.
+extension CallFrame {
+  @_lifetime(immortal)
+  @unsafe @inline(always) func headerSlots() -> MutableSpan<UInt64> {
+    unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw, count: LLINT_CALL_FRAME_HEADER_SLOTS), copying: ())
+  }
+  // The call-site index: the high half of the argument-count slot, read as the 32-bit word it is (a shifted 64-bit
+  // slot read costs an extra instruction on every call return).
+  @inline(always) func argumentCountWord() -> UInt32 {
+    unsafe UnsafeRawPointer(raw).load(fromByteOffset: LLINT_CALL_FRAME_ARG_COUNT_SLOT, as: UInt32.self)
+  }
+  @inline(always) func callSiteIndexWord() -> UInt32 {
+    unsafe UnsafeRawPointer(raw).load(fromByteOffset: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET, as: UInt32.self)
+  }
+  @_lifetime(immortal)
+  @unsafe @inline(always) func calleeSaveSlots() -> MutableSpan<UInt64> {
+    unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw - LLINT_CALLEE_SAVE_SLOTS, count: LLINT_CALLEE_SAVE_SLOTS), copying: ())
+  }
+}
+
 // MARK: - MetadataTable (x25) & MetadataEntry
 
 @safe
 struct MetadataTable {
-  @unsafe let raw: UnsafeMutableRawPointer
+  @unsafe fileprivate var raw: UnsafeMutableRawPointer
 
   @unsafe @inline(always) init(_ raw: UnsafeMutableRawPointer) { unsafe self.raw = raw }
 
-  @inline(always) static func fromBits(_ bits: UInt) -> MetadataTable? {
+  @unsafe @inline(always) static func fromBits(_ bits: UInt) -> MetadataTable? {
     guard let p = unsafe UnsafeMutableRawPointer(bitPattern: bits) else { return nil }
     return unsafe MetadataTable(p)
   }
 
   @inline(always) var address: UInt { unsafe UInt(bitPattern: raw) }
 
-  @inline(always) func entry(_ opcodeID: Int, _ id: UInt32, size: UInt32, align: UInt) -> MetadataEntry {
+  // @safe on the metadata contract: opcodeID and the entry index `id` come from validated bytecode, the offset table
+  // and entry sizes from the CodeBlock's own metadata layout (as the asm's metadata macro uses them). `align` is a
+  // mask, not an index: it traps unless it is a power of two no larger than 8 (a metadata entry's alignment), so the
+  // rounding cannot carry the entry past the next 8-byte boundary (every caller passes the constant 1, 4 or 8, and
+  // the check folds away).
+  @safe @inline(always) func entry(_ opcodeID: Int, _ id: UInt32, size: UInt32, align: UInt) -> MetadataEntry {
+    if _slowPath(align &- 1 > 7 || align & (align &- 1) != 0) { Builtin.int_trap() }
     var offset = unsafe UInt32(raw.load(fromByteOffset: opcodeID &* 2, as: UInt16.self))
     if _slowPath(offset == 0) {
       offset = unsafe raw.load(fromByteOffset: LLINT_METADATA_OFFSET_TABLE_32_OFFSET &+ opcodeID &* 4, as: UInt32.self)
@@ -975,14 +1149,15 @@ struct MetadataTable {
     return MetadataEntry(addr)
   }
 
-  @inline(always) func profileValue(_ index: UInt32, _ v: UInt64) {
+  // @safe: the value is a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:); the index is the validated-bytecode contract.
+  @safe @inline(always) func profileValue(_ index: UInt32, _ v: UInt64) {
     unsafe raw.storeBytes(of: v, toByteOffset: -LLINT_VALUE_PROFILE_SIZE &* (Int(index) &+ 1), as: UInt64.self)
   }
 }
 
 @safe
 struct MetadataEntry {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
 
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
@@ -993,20 +1168,22 @@ struct MetadataEntry {
   @inline(always) fileprivate func u8(_ offset: Int = 0) -> UInt8 {
     unsafe llintRawPtr(raw).load(fromByteOffset: offset, as: UInt8.self)
   }
-  @inline(always) func setU8(_ offset: Int = 0, _ v: UInt8) {
+  // The stores below put any value at the caller's offset in this entry, whose fields the views and C++ read as
+  // StructureIDs, property offsets and pointers (ptrAddress, the inline caches): @unsafe.
+  @unsafe @inline(always) func setU8(_ offset: Int = 0, _ v: UInt8) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: offset, as: UInt8.self)
   }
-  @inline(always) func orU8(_ offset: Int = 0, _ bits: UInt8) {
+  @unsafe @inline(always) func orU8(_ offset: Int = 0, _ bits: UInt8) {
     let p = unsafe llintMutPtr(raw) + offset
     unsafe p.storeBytes(of: p.load(as: UInt8.self) | bits, as: UInt8.self)
   }
   @inline(always) fileprivate func u16(_ offset: Int = 0) -> UInt16 {
     unsafe llintRawPtr(raw).load(fromByteOffset: offset, as: UInt16.self)
   }
-  @inline(always) func setU16(_ offset: Int = 0, _ v: UInt16) {
+  @unsafe @inline(always) func setU16(_ offset: Int = 0, _ v: UInt16) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: offset, as: UInt16.self)
   }
-  @inline(always) func orU16(_ offset: Int, _ bits: UInt16) {
+  @unsafe @inline(always) func orU16(_ offset: Int, _ bits: UInt16) {
     let p = unsafe llintMutPtr(raw) + offset
     unsafe p.storeBytes(of: p.load(as: UInt16.self) | bits, as: UInt16.self)
   }
@@ -1026,28 +1203,35 @@ struct MetadataEntry {
   @inline(always) fileprivate func u64(_ offset: Int = 0) -> UInt64 {
     unsafe llintRawPtr(raw).load(fromByteOffset: offset, as: UInt64.self)
   }
-  @inline(always) func setU64(_ offset: Int = 0, _ v: UInt64) {
+  @unsafe @inline(always) func setU64(_ offset: Int = 0, _ v: UInt64) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: offset, as: UInt64.self)
   }
   @inline(always) fileprivate func ptrAddress(_ offset: Int = 0) -> UInt {
     unsafe llintRawPtr(raw).load(fromByteOffset: offset, as: UInt.self)
   }
-  @inline(always) func derefU64(at offset: Int) -> UInt64 {
-    unsafe llintRawPtr(ptrAddress(offset)).load(as: UInt64.self)
+  // A scope access's operand: the variable slot its metadata entry points at (the global object's or a symbol
+  // table's), read and written through the pointer the entry holds at LLINT_SCOPE_ACCESS_OPERAND. The offset is fixed
+  // here, so a caller cannot dereference any other word of the entry.
+  @inline(always) var scopeOperandValue: UInt64 {
+    unsafe llintRawPtr(ptrAddress(LLINT_SCOPE_ACCESS_OPERAND)).load(as: UInt64.self)
   }
-  @inline(always) func storeDerefU64(at offset: Int, _ v: UInt64) {
-    unsafe llintMutPtr(ptrAddress(offset)).storeBytes(of: v, as: UInt64.self)
+  // @safe: a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:).
+  @safe @inline(always) func setScopeOperandValue(_ v: UInt64) {
+    unsafe llintMutPtr(ptrAddress(LLINT_SCOPE_ACCESS_OPERAND)).storeBytes(of: v, as: UInt64.self)
   }
   @inline(always) func bumpBasicBlockCount() {
     let loc = unsafe llintMutPtr(ptrAddress(0))
     let next = unsafe loc.load(fromByteOffset: LLINT_BASIC_BLOCK_EXECUTION_COUNT, as: UInt64.self) &+ 1
     unsafe loc.storeBytes(of: next, toByteOffset: LLINT_BASIC_BLOCK_EXECUTION_COUNT, as: UInt64.self)
   }
-  @inline(always) func inlineWatchpointAllowsWrite(at offset: Int) -> Bool {
-    let setAddr = ptrAddress(offset)
+  // The scope access's WatchpointSet (LLINT_SCOPE_ACCESS_STRUCTURE_OR_WATCHPOINT) allows a write.
+  @inline(always) var scopeWatchpointAllowsWrite: Bool {
+    let setAddr = ptrAddress(LLINT_SCOPE_ACCESS_STRUCTURE_OR_WATCHPOINT)
     return llintWatchpointAllowsWrite(setAddr)
   }
-  @inline(always) func structureChainMatches(oldID: UInt32) -> Bool {
+  // @safe on the metadata contract: oldID is the StructureID this entry's metadata holds (put_by_id's old structure),
+  // which C++ wrote, and it is decoded as StructureID::decode does (the structure heap's base plus the ID).
+  @safe @inline(always) func structureChainMatches(oldID: UInt32) -> Bool {
     let chainAddr = ptrAddress(LLINT_PUT_BY_ID_STRUCTURE_CHAIN)
     if chainAddr == 0 { return true }
     let structures = swift_llint_structure_base()
@@ -1064,7 +1248,7 @@ struct MetadataEntry {
 }
 
 @inline(always)
-func llintWatchpointAllowsWrite(_ setAddr: UInt) -> Bool {
+fileprivate func llintWatchpointAllowsWrite(_ setAddr: UInt) -> Bool {
   if setAddr == 0 { return true }
   let word = unsafe llintRawPtr(setAddr).load(as: UInt64.self)
   if word == LLINT_INLINE_WATCHPOINT_THIN_INVALIDATED { return true }
@@ -1076,13 +1260,21 @@ func llintWatchpointAllowsWrite(_ setAddr: UInt) -> Bool {
 
 @safe
 struct JSCellView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
 
-  // A cell from a JSValue, checked against the interpreter's pinned NotCellMask register: a value without the cell tag
-  // traps here, so no caller can turn a number or an immediate into a cell view. Where the caller has just tested the
-  // same condition, the compiler drops this one. What remains trusted is the JSValue invariant itself (a cell-tagged
-  // value points to a live cell).
-  @inline(always) init(_ value: UInt64, _ notCellMask: UInt64) {
+  // A cell from a JSValue, checked against the NotCellMask constant: a value without the cell tag traps here, so no
+  // caller can turn a number or an immediate into a cell view. Where the caller has just tested the same condition,
+  // the compiler drops this one. The check tells a cell from an immediate; it does not prove that the value points to
+  // a live cell (any integer below 2^49 with bit 1 clear passes), and a JSValue is a plain integer, so this is
+  // @unsafe: the caller writes `unsafe` for a value it read from the interpreter's own frame.
+  @unsafe @inline(always) init(cell value: UInt64) {
+    if _slowPath(value & LLINT_JSVALUE_NOT_CELL_MASK != 0) { Builtin.int_trap() }
+    self.raw = UInt(value)
+  }
+  // The same check against the handler's NotCellMask argument (the pinned x28, which keeps the mask in a register
+  // where the constant would be rematerialized). The check is only as good as the mask: any caller could pass 0, so
+  // this one is @unsafe and the caller writes `unsafe` for passing the interpreter's own register.
+  @unsafe @inline(always) init(_ value: UInt64, _ notCellMask: UInt64) {
     if _slowPath(value & notCellMask != 0) { Builtin.int_trap() }
     self.raw = UInt(value)
   }
@@ -1097,8 +1289,10 @@ struct JSCellView {
   @inline(always) var structureID: UInt32 {
     load(CellFields.structureIdOffset)
   }
-  @inline(always) func setStructureID(_ id: UInt32) {
-    store(CellFields.structureIdOffset, id)
+  // @unsafe: the StructureID decides the layout every later access to this cell trusts (inline capacity, property
+  // offsets, the butterfly's shape).
+  @unsafe @inline(always) func setStructureID(_ id: UInt32) {
+    unsafe store(CellFields.structureIdOffset, id)
   }
   @inline(always) var indexingTypeAndMisc: UInt8 {
     load(CellFields.indexingTypeAndMiscOffset)
@@ -1134,7 +1328,8 @@ struct JSCellView {
   @inline(always) func property(_ offset: Int32) -> UInt64 {
     unsafe propertyPtr(offset).load(as: UInt64.self)
   }
-  @inline(always) func setProperty(_ offset: Int32, _ v: UInt64) {
+  // @safe: a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:); the offset is the metadata contract (an offset the cache recorded).
+  @safe @inline(always) func setProperty(_ offset: Int32, _ v: UInt64) {
     unsafe propertyPtr(offset).storeBytes(of: v, as: UInt64.self)
   }
   @inline(always) var firstInlineSlot: UInt64 {
@@ -1154,13 +1349,15 @@ struct JSCellView {
   @inline(always) func lexicalVar(_ index: UInt64) -> UInt64 {
     unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_LEXICAL_ENV_VARIABLES_OFFSET &+ Int(index) &* 8, as: UInt64.self)
   }
-  @inline(always) func setLexicalVar(_ index: UInt64, _ v: UInt64) {
+  // @safe: as setProperty (the index is the bytecode's).
+  @safe @inline(always) func setLexicalVar(_ index: UInt64, _ v: UInt64) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: LLINT_LEXICAL_ENV_VARIABLES_OFFSET &+ Int(index) &* 8, as: UInt64.self)
   }
   @inline(always) func internalField(_ index: UInt32) -> UInt64 {
     unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_INTERNAL_FIELD_OBJECT_FIELDS_OFFSET &+ 8 &* Int(index), as: UInt64.self)
   }
-  @inline(always) func setInternalField(_ index: UInt32, _ v: UInt64) {
+  // @safe: as setProperty (the index is the bytecode's).
+  @safe @inline(always) func setInternalField(_ index: UInt32, _ v: UInt64) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: LLINT_INTERNAL_FIELD_OBJECT_FIELDS_OFFSET &+ 8 &* Int(index), as: UInt64.self)
   }
   // DirectArguments::canAccessIndexQuickly + getIndexQuickly: index < m_length with no overridden
@@ -1174,7 +1371,8 @@ struct JSCellView {
   @inline(always) func directArgument(_ index: UInt32) -> UInt64 {
     unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET &+ 8 &* Int(index), as: UInt64.self)
   }
-  @inline(always) func setDirectArgument(_ index: UInt32, _ v: UInt64) {
+  // @safe: as setProperty (the index is checked or the bytecode's).
+  @safe @inline(always) func setDirectArgument(_ index: UInt32, _ v: UInt64) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET &+ 8 &* Int(index), as: UInt64.self)
   }
   @inline(always) var exceptionValue: UInt64 {
@@ -1188,13 +1386,14 @@ struct JSCellView {
   @inline(always) var typedArrayLength: UInt64 {
     load(CellFields.typedArrayLengthOffset)
   }
-  @inline(always) func typedArrayLoad(kind: UInt8, index: UInt32, numberTag: UInt64) -> UInt64 {
+  // @unsafe: the span is read in elements of the caller's `kind`, which must be this array's own type.
+  @unsafe @inline(always) func typedArrayLoad(kind: UInt8, index: UInt32, numberTag: UInt64) -> UInt64 {
     guard kind <= LLINT_TA_KIND_FLOAT64, kind != LLINT_TA_KIND_FLOAT16,
           typedArrayMode & LLINT_TYPED_ARRAY_RESIZABLE_MASK == 0 else { return 0 }
     let i = Int(Int32(bitPattern: index))
     let n = Int(bitPattern: UInt(typedArrayLength))
     guard i >= 0, i < n else { return 0 }
-    let vec = cagedStorage(at: CellFields.typedArrayVector, count: n)
+    let vec = unsafe cagedStorage(at: CellFields.typedArrayVector, count: n)
     switch kind {
     case 0:
       let spn = vec.span(of: Int8.self)
@@ -1231,14 +1430,17 @@ struct JSCellView {
       return 0
     }
   }
-  @inline(always) func typedArrayStoreNumber(kind: UInt8, index: UInt32, rawVal: UInt64, numberTag: UInt64) -> Bool {
+  // @unsafe, as typedArrayLoad: it checks the index against the typed array's length, but in elements of the
+  // caller's `kind`, which must be this array's own type (an Int8 array's length read as Float64 elements reaches
+  // eight times past its end).
+  @unsafe @inline(always) func typedArrayStoreNumber(kind: UInt8, index: UInt32, rawVal: UInt64, numberTag: UInt64) -> Bool {
     guard kind <= LLINT_TA_KIND_FLOAT64, kind != LLINT_TA_KIND_FLOAT16,
           rawVal & numberTag != 0,
           typedArrayMode & LLINT_TYPED_ARRAY_RESIZABLE_MASK == 0 else { return false }
     let i = Int(Int32(bitPattern: index))
     let n = Int(bitPattern: UInt(typedArrayLength))
     guard i >= 0, i < n else { return false }
-    let vec = cagedStorage(at: CellFields.typedArrayVector, count: n)
+    let vec = unsafe cagedStorage(at: CellFields.typedArrayVector, count: n)
     if kind >= LLINT_TA_KIND_FLOAT32 {
       let d = rawVal >= numberTag ? Double(Int32(truncatingIfNeeded: rawVal)) : Double(bitPattern: rawVal &+ numberTag)
       if kind == LLINT_TA_KIND_FLOAT32 {
@@ -1307,7 +1509,8 @@ struct JSCellView {
   @inline(always) var enumeratorInlineCapacity: UInt32 {
     load(CellFields.enumeratorInlineCapacityOffset)
   }
-  @inline(always) func enumeratorName(at index: UInt32, end: UInt32) -> UInt64 {
+  // `end` bounds the span: @unsafe (the caller reads it from this enumerator).
+  @unsafe @inline(always) func enumeratorName(at index: UInt32, end: UInt32) -> UInt64 {
     let names = unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_ENUMERATOR_PROPERTY_NAMES_OFFSET, as: UnsafePointer<UInt64>.self)
     let spn = unsafe _overrideLifetime(Span(_unsafeStart: names, count: Int(end)), copying: ())
     return spn[Int(index)]
@@ -1324,7 +1527,8 @@ struct JSCellView {
   @inline(always) func enumeratorGet(enumerator: JSCellView, index: UInt64) -> UInt64 {
     unsafe enumeratorSlotPtr(enumerator: enumerator, index: index).load(as: UInt64.self)
   }
-  @inline(always) func enumeratorPut(enumerator: JSCellView, index: UInt64, _ v: UInt64) {
+  // @safe: as setProperty.
+  @safe @inline(always) func enumeratorPut(enumerator: JSCellView, index: UInt64, _ v: UInt64) {
     unsafe enumeratorSlotPtr(enumerator: enumerator, index: index).storeBytes(of: v, as: UInt64.self)
   }
 
@@ -1350,7 +1554,7 @@ struct JSCellView {
     let lenA = implA.length, lenB = implB.length
     let is8A = implA.is8Bit, is8B = implB.is8Bit
     let n = Swift.min(lenA, lenB)
-    let cA = implA.characters(count: lenA), cB = implB.characters(count: lenB)
+    let cA = unsafe implA.characters(count: lenA), cB = unsafe implB.characters(count: lenB)
     if _fastPath(is8A && is8B) {
       let sA = cA.span(of: UInt8.self), sB = cB.span(of: UInt8.self)
       for i in 0..<n where sA[i] != sB[i] { return sA[i] < sB[i] ? -1 : 1 }
@@ -1385,7 +1589,7 @@ struct JSCellView {
     let n = Int(lenA)
     let implA = StringImplView(fiberA), implB = StringImplView(fiberB)
     let is8A = implA.is8Bit, is8B = implB.is8Bit
-    let cA = implA.characters(count: n), cB = implB.characters(count: n)
+    let cA = unsafe implA.characters(count: n), cB = unsafe implB.characters(count: n)
     if _fastPath(is8A && is8B) {
       if n < 4 {
         let sA = cA.span(of: UInt8.self), sB = cB.span(of: UInt8.self)
@@ -1436,7 +1640,7 @@ struct JSCellView {
     let i = Int(index)
     let len = Int(StringImplView(fiber).load(StringImplFields.lengthOffset))
     guard i < len else { return nil }
-    let chars = StringImplView(fiber).characters(count: len)
+    let chars = unsafe StringImplView(fiber).characters(count: len)
     if StringImplView(fiber).is8Bit {
       return UInt32(chars.span(of: UInt8.self)[i])
     }
@@ -1454,7 +1658,7 @@ struct JSCellView {
     guard (StringImplView(fiber).load(StringImplFields.lengthOffset)) == 1 else {
       return (false, nil)
     }
-    let chars = StringImplView(fiber).characters(count: 1)
+    let chars = unsafe StringImplView(fiber).characters(count: 1)
     let ch = StringImplView(fiber).is8Bit ? UInt32(chars.span(of: UInt8.self)[0]) : UInt32(chars.span(of: UInt16.self)[0])
     return (false, ch)
   }
@@ -1462,7 +1666,7 @@ struct JSCellView {
 
 @safe
 struct ButterflyView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
   @inline(always) var publicLength: UInt32 {
@@ -1471,14 +1675,15 @@ struct ButterflyView {
   @inline(always) var publicLengthInt32: Int32 {
     load(ButterflyFields.publicLengthOffsetInt32)
   }
-  @inline(always) func setPublicLength(_ len: UInt32) {
-    store(ButterflyFields.publicLengthOffset, len)
+  // The length bounds every element read (wordIfInLength, checkedContiguousLoad, ...): @unsafe.
+  @unsafe @inline(always) func setPublicLength(_ len: UInt32) {
+    unsafe store(ButterflyFields.publicLengthOffset, len)
   }
   @inline(always) var vectorLength: UInt32 {
     load(ButterflyFields.vectorLengthOffset)
   }
   @inline(always) func bumpArrayStorageNumValues() {
-    store(ButterflyFields.arrayStorageNumValues, load(ButterflyFields.arrayStorageNumValues) &+ 1)
+    unsafe store(ButterflyFields.arrayStorageNumValues, load(ButterflyFields.arrayStorageNumValues) &+ 1)
   }
 
   // Single-check Span / MutableSpan element accessors (proves i < len once in Int so LLVM drops the trap check).
@@ -1487,53 +1692,66 @@ struct ButterflyView {
     let i = Int(index)
     let len = Int(publicLength)
     guard i < len else { return nil }
-    let spn = inlineStorage(at: ButterflyFields.indexed, count: len).span(of: UInt64.self)
+    let spn = unsafe inlineStorage(at: ButterflyFields.indexed, count: len).span(of: UInt64.self)
     return spn[i]
   }
   @inline(always) func checkedContiguousLoad(_ index: UInt32) -> UInt64? {
     let i = Int(index)
     let len = Int(publicLength)
     guard i < len else { return nil }
-    let spn = inlineStorage(at: ButterflyFields.indexed, count: len).span(of: UInt64.self)
+    let spn = unsafe inlineStorage(at: ButterflyFields.indexed, count: len).span(of: UInt64.self)
     return spn[i]
   }
-  @inline(always) func setContiguousElement(at i: Int, limit len: Int, _ v: UInt64) {
-    var spn = inlineStorage(at: ButterflyFields.indexed, count: len).mutableSpan(of: UInt64.self)
+  // The four element accessors below take the bound from the caller (a length it has just read and compared): @unsafe.
+  @unsafe @inline(always) func setContiguousElement(at i: Int, limit len: Int, _ v: UInt64) {
+    var spn = unsafe inlineStorage(at: ButterflyFields.indexed, count: len).mutableSpan(of: UInt64.self)
     spn[i] = v
   }
   @inline(always) func checkedDoubleLoad(_ index: UInt32) -> Double? {
     let i = Int(index)
     let len = Int(publicLength)
     guard i < len else { return nil }
-    let spn = inlineStorage(at: ButterflyFields.indexed, count: len).span(of: Double.self)
+    let spn = unsafe inlineStorage(at: ButterflyFields.indexed, count: len).span(of: Double.self)
     return spn[i]
   }
-  @inline(always) func setDoubleElement(at i: Int, limit len: Int, _ d: Double) {
-    var spn = inlineStorage(at: ButterflyFields.indexed, count: len).mutableSpan(of: Double.self)
+  @unsafe @inline(always) func setDoubleElement(at i: Int, limit len: Int, _ d: Double) {
+    var spn = unsafe inlineStorage(at: ButterflyFields.indexed, count: len).mutableSpan(of: Double.self)
     spn[i] = d
   }
   @inline(always) func checkedArrayStorageLoad(_ index: UInt32) -> UInt64? {
     let i = Int(index)
     let len = Int(vectorLength)
     guard i < len else { return nil }
-    let spn = inlineStorage(at: ButterflyFields.arrayStorageVector, count: len).span(of: UInt64.self)
+    let spn = unsafe inlineStorage(at: ButterflyFields.arrayStorageVector, count: len).span(of: UInt64.self)
     return spn[i]
   }
-  @inline(always) func arrayStorageElement(at i: Int, vectorLen len: Int) -> UInt64 {
-    let spn = inlineStorage(at: ButterflyFields.arrayStorageVector, count: len).span(of: UInt64.self)
+  @unsafe @inline(always) func arrayStorageElement(at i: Int, vectorLen len: Int) -> UInt64 {
+    let spn = unsafe inlineStorage(at: ButterflyFields.arrayStorageVector, count: len).span(of: UInt64.self)
     return spn[i]
   }
-  @inline(always) func setArrayStorageElement(at i: Int, vectorLen len: Int, _ v: UInt64) {
-    var spn = inlineStorage(at: ButterflyFields.arrayStorageVector, count: len).mutableSpan(of: UInt64.self)
+  @unsafe @inline(always) func setArrayStorageElement(at i: Int, vectorLen len: Int, _ v: UInt64) {
+    var spn = unsafe inlineStorage(at: ButterflyFields.arrayStorageVector, count: len).mutableSpan(of: UInt64.self)
     spn[i] = v
   }
+}
+
+// A property key's uid as the megamorphic caches and property tables hold it: a UniquedStringImpl* (an atom's StringImpl
+// or a Symbol's SymbolImpl). Only this file makes one, each from a source that is one: UnlinkedCodeBlock's identifier
+// vector (bounds-checked), a resolved atom JSString's fiber, a Symbol's SymbolImpl, VM::propertyNames. So the caches can
+// read its StringImpl header (StringImplView(uid.raw)) without the caller vouching for an integer.
+@safe
+struct PropertyUID {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+  @inline(always) static func == (a: PropertyUID, b: PropertyUID) -> Bool { a.raw == b.raw }
+  @inline(always) static func != (a: PropertyUID, b: PropertyUID) -> Bool { a.raw != b.raw }
 }
 
 @safe
 // A WTF::StringImpl (a resolved JSString's fiber, an atom / symbol uid): its header fields only, through
 // StringImplFields. The address comes from a JSString fiber that is not a rope, or from a uid the caller holds.
 struct StringImplView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
   @inline(always) var length: Int { Int(load(StringImplFields.lengthOffset)) }
@@ -1541,7 +1759,8 @@ struct StringImplView {
   // The characters. `count` is this StringImpl's length as the caller already read it (`length`, or a length it has
   // compared equal to this one); passing it in rather than reloading it lets the compiler drop the bounds checks the
   // caller's own comparisons imply. Read `.span(of: UInt8.self)` when `is8Bit`, else `.span(of: UInt16.self)`.
-  @inline(always) func characters(count: Int) -> OwnedStorage<StringImplView> { storage(at: StringImplFields.data, count: count) }
+  // @unsafe: the span is as long as the caller's count.
+  @unsafe @inline(always) func characters(count: Int) -> OwnedStorage<StringImplView> { unsafe storage(at: StringImplFields.data, count: count) }
 }
 
 // A StructureRareData (a Structure's previousOrRareData when it is rare data) and a StructureChain (a structure's
@@ -1549,45 +1768,57 @@ struct StringImplView {
 // C++ records the interpreter's entry and call paths read: a VMEntryRecord (below the entry frame), a ProtoCallFrame
 // (vmEntryToJavaScript's argument), a CallLinkInfo, and one slot of a polymorphic call stub's trailing data.
 struct VMEntryRecordView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 struct ProtoCallFrameView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 struct CallLinkInfoView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 struct CallSlotView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 
 // VM::propertyNames (CommonIdentifiers): the identifiers the interpreter compares uids against.
 struct CommonIdentifiersView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 
 // Tooling logs the interpreter appends to: the type profiler's log and its entries, ShadowChicken's log and its packets.
-struct TypeProfilerLogView { let raw: UInt; @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw } }
-struct TypeProfilerEntryView { let raw: UInt; @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw } }
-struct ShadowChickenView { let raw: UInt; @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw } }
-struct ShadowChickenPacketView { let raw: UInt; @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw } }
+struct TypeProfilerLogView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+struct TypeProfilerEntryView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+struct ShadowChickenView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+struct ShadowChickenPacketView {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
 
 struct StructureRareDataView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 struct StructureChainView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 
 struct StructureView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
   @inline(always) var realmAddress: UInt {
@@ -1599,7 +1830,8 @@ struct StructureView {
   @inline(always) var bitField: UInt32 {
     load(StructureFields.bitFieldOffset)
   }
-  @inline(always) var cachedPropertyNameEnumerator: UInt64? {
+  // @safe: the cell is Structure::m_previousOrRareData, which only C++ writes (a Structure has no JSValue slot a view setter writes).
+  @safe @inline(always) var cachedPropertyNameEnumerator: UInt64? {
     let prevOrRare = load(StructureFields.previousOrRareDataOffset)
     guard prevOrRare != 0 else { return nil }
     let cell = JSCellView(address: prevOrRare)
@@ -1614,7 +1846,7 @@ struct StructureView {
 
 @safe
 struct GlobalObjectView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
   @inline(always) var asCell: JSCellView { JSCellView(address: raw) }
@@ -1624,7 +1856,8 @@ struct GlobalObjectView {
   @inline(always) var globalThis: UInt {
     load(GlobalObjectFields.globalThis)
   }
-  @inline(always) var globalLexicalEnvironment: JSCellView {
+  // @safe: JSGlobalObject::m_globalLexicalEnvironment, which only C++ writes (no property, internal field or lexical variable).
+  @safe @inline(always) var globalLexicalEnvironment: JSCellView {
     JSCellView(address: load(GlobalObjectFields.lexicalEnv))
   }
   @inline(always) var hasInstanceSymbolFunction: UInt64 {
@@ -1686,7 +1919,8 @@ struct GlobalObjectView {
   // The prototype JSValue::synthesizePrototype gives a number or boolean base: the stored prototype of the
   // NumberObject / BooleanObject structure (a LazyClassStructure: its structure LazyProperty first, tag bit 1 while
   // uninitialized). nil before initialization.
-  @inline(always) func wrapperPrototype(boolean: Bool) -> JSCellView? {
+  // @safe: the prototype of a structure the global object holds (Structure::m_prototype), which only C++ writes; its tag is checked.
+  @safe @inline(always) func wrapperPrototype(boolean: Bool) -> JSCellView? {
     let lazy = unsafe llintRawPtr(raw).load(fromByteOffset: boolean ? LLINT_GLOBAL_OBJECT_BOOLEAN_OBJECT_STRUCTURE : LLINT_GLOBAL_OBJECT_NUMBER_OBJECT_STRUCTURE, as: UInt.self)
     guard lazy & 3 == 0, lazy != 0 else { return nil }
     let proto = StructureView(lazy).prototype
@@ -1716,12 +1950,12 @@ struct GlobalObjectView {
 // VM::m_megamorphicCache once created (the LazyUniqueRef's tag bits clear): its epoch and its inline entry arrays,
 // which are read only through bounded spans of their own declared sizes.
 struct MegamorphicCacheView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 }
 
 struct VMView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
 
   // one of VM::smallStrings' JSString* (the offset is one of the LLINT_VM_SMALL_STRING_* facts).
@@ -1738,7 +1972,8 @@ struct VMView {
   // structure, uid). Returns the structure to store and the property offset for a current entry that does not
   // reallocate (new == old: a replace) or does (`reallocating`), nil otherwise. Each StoreEntry is 3 words: uid; old | new << 32;
   // epoch | offset << 16 | reallocating << 32.
-  @inline(always) func megamorphicStoreTarget(_ base: JSCellView, _ uid: UInt) -> (newStructureID: UInt32, offset: Int32, reallocating: Bool)? {
+  @inline(always) func megamorphicStoreTarget(_ base: JSCellView, _ uid: PropertyUID) -> (newStructureID: UInt32, offset: Int32, reallocating: Bool)? {
+    let uid = uid.raw
     let tagged = load(VMFields.megamorphicCache)
     guard tagged & 3 == 0, tagged != 0 else { return nil }
     let cache = MegamorphicCacheView(tagged)
@@ -1746,7 +1981,7 @@ struct VMView {
     let sid = base.structureID
     let hash = StringImplView(uid).load(StringImplFields.hashAndFlags) &>> LLINT_STRING_IMPL_FLAG_COUNT
     let words = Int(LLINT_MEGAMORPHIC_STORE_ENTRY_SIZE / 8)
-    let primary = cache.inlineStorage(at: MegamorphicCacheFields.storePrimary, count: Int(LLINT_MEGAMORPHIC_STORE_PRIMARY_SIZE) &* words).span(of: UInt64.self)
+    let primary = unsafe cache.inlineStorage(at: MegamorphicCacheFields.storePrimary, count: Int(LLINT_MEGAMORPHIC_STORE_PRIMARY_SIZE) &* words).span(of: UInt64.self)
     let p = Int((((sid &>> LLINT_MEGAMORPHIC_HASH_SHIFT1) ^ (sid &>> LLINT_MEGAMORPHIC_HASH_SHIFT4)) &+ hash)
                 & (LLINT_MEGAMORPHIC_STORE_PRIMARY_SIZE &- 1)) &* words
     var ids = primary[p &+ 1]
@@ -1754,7 +1989,7 @@ struct VMView {
     if _fastPath(UInt32(truncatingIfNeeded: ids) == sid && primary[p] == UInt64(uid)) {
       info = primary[p &+ 2]
     } else {
-      let secondary = cache.inlineStorage(at: MegamorphicCacheFields.storeSecondary, count: Int(LLINT_MEGAMORPHIC_STORE_SECONDARY_SIZE) &* words).span(of: UInt64.self)
+      let secondary = unsafe cache.inlineStorage(at: MegamorphicCacheFields.storeSecondary, count: Int(LLINT_MEGAMORPHIC_STORE_SECONDARY_SIZE) &* words).span(of: UInt64.self)
       let k = sid &+ UInt32(truncatingIfNeeded: uid)
       let q = Int((k &+ (k &>> LLINT_MEGAMORPHIC_HASH_SHIFT5)) & (LLINT_MEGAMORPHIC_STORE_SECONDARY_SIZE &- 1)) &* words
       ids = secondary[q &+ 1]
@@ -1769,27 +2004,29 @@ struct VMView {
   }
 
   // vm.propertyNames->length's StringImpl (the atom a get_by_val "length" key resolves to).
-  @inline(always) var lengthUID: UInt {
+  @inline(always) var lengthUID: PropertyUID {
     let names = load(VMFields.propertyNames)
-    return CommonIdentifiersView(names).load(CommonIdentifiersFields.length)
+    return PropertyUID(CommonIdentifiersView(names).load(CommonIdentifiersFields.length))
   }
 
   // vm.propertyNames->hasInstanceSymbol's SymbolImpl.
-  @inline(always) var hasInstanceUID: UInt {
+  @inline(always) var hasInstanceUID: PropertyUID {
     let names = load(VMFields.propertyNames)
-    return CommonIdentifiersView(names).load(CommonIdentifiersFields.hasInstance)
+    return PropertyUID(CommonIdentifiersView(names).load(CommonIdentifiersFields.hasInstance))
   }
 
   // vm.propertyNames->lastIndex's StringImpl.
-  @inline(always) var lastIndexUID: UInt {
+  @inline(always) var lastIndexUID: PropertyUID {
     let names = load(VMFields.propertyNames)
-    return CommonIdentifiersView(names).load(CommonIdentifiersFields.lastIndex)
+    return PropertyUID(CommonIdentifiersView(names).load(CommonIdentifiersFields.lastIndex))
   }
 
   // The getter cache (MegamorphicCache::GetterEntry = LoadEntry, filled with initAsGetterHit for a cacheable JS getter):
   // the holder of (base's structure, uid)'s GetterSetter and its offset, or nil for no current entry. Same hashes and
   // layout as the load cache.
-  @inline(always) func megamorphicGetter(_ base: JSCellView, _ uid: UInt) -> (holder: JSCellView, offset: Int32)? {
+  // @safe: the holder is a MegamorphicCache entry (malloced, not a cell), which only C++ and the JIT write.
+  @safe @inline(always) func megamorphicGetter(_ base: JSCellView, _ uid: PropertyUID) -> (holder: JSCellView, offset: Int32)? {
+    let uid = uid.raw
     let tagged = load(VMFields.megamorphicCache)
     guard tagged & 3 == 0, tagged != 0 else { return nil }
     let cache = MegamorphicCacheView(tagged)
@@ -1797,7 +2034,7 @@ struct VMView {
     let sid = base.structureID
     let hash = StringImplView(uid).load(StringImplFields.hashAndFlags) &>> LLINT_STRING_IMPL_FLAG_COUNT
     let words = Int(LLINT_MEGAMORPHIC_LOAD_ENTRY_SIZE / 8)
-    let primary = cache.inlineStorage(at: MegamorphicCacheFields.getterPrimary, count: Int(LLINT_MEGAMORPHIC_GETTER_PRIMARY_SIZE) &* words).span(of: UInt64.self)
+    let primary = unsafe cache.inlineStorage(at: MegamorphicCacheFields.getterPrimary, count: Int(LLINT_MEGAMORPHIC_GETTER_PRIMARY_SIZE) &* words).span(of: UInt64.self)
     let p = Int((((sid &>> LLINT_MEGAMORPHIC_HASH_SHIFT1) ^ (sid &>> LLINT_MEGAMORPHIC_HASH_SHIFT2)) &+ hash)
                 & (LLINT_MEGAMORPHIC_GETTER_PRIMARY_SIZE &- 1)) &* words
     var key = primary[p &+ 1]
@@ -1805,7 +2042,7 @@ struct VMView {
     if UInt32(truncatingIfNeeded: key) == sid && primary[p] == UInt64(uid) {
       holder = primary[p &+ 2]
     } else {
-      let secondary = cache.inlineStorage(at: MegamorphicCacheFields.getterSecondary, count: Int(LLINT_MEGAMORPHIC_GETTER_SECONDARY_SIZE) &* words).span(of: UInt64.self)
+      let secondary = unsafe cache.inlineStorage(at: MegamorphicCacheFields.getterSecondary, count: Int(LLINT_MEGAMORPHIC_GETTER_SECONDARY_SIZE) &* words).span(of: UInt64.self)
       let k = sid &+ UInt32(truncatingIfNeeded: uid)
       let q = Int((k &+ (k &>> LLINT_MEGAMORPHIC_HASH_SHIFT3)) & (LLINT_MEGAMORPHIC_GETTER_SECONDARY_SIZE &- 1)) &* words
       key = secondary[q &+ 1]
@@ -1820,7 +2057,8 @@ struct VMView {
   // In-by-val: probe VM::m_megamorphicCache's has cache (MegamorphicCache::HasEntry; filled by llint_slow_path_in_by_val
   // and the JIT's megamorphic in ICs) for (base's structure, uid): the cached answer, or nil for no current entry.
   // Each HasEntry is 2 words: uid; structureID | epoch << 32 | result << 48.
-  @inline(always) func megamorphicHas(_ base: JSCellView, _ uid: UInt) -> Bool? {
+  @inline(always) func megamorphicHas(_ base: JSCellView, _ uid: PropertyUID) -> Bool? {
+    let uid = uid.raw
     let tagged = load(VMFields.megamorphicCache)
     guard tagged & 3 == 0, tagged != 0 else { return nil }
     let cache = MegamorphicCacheView(tagged)
@@ -1828,12 +2066,12 @@ struct VMView {
     let sid = base.structureID
     let hash = StringImplView(uid).load(StringImplFields.hashAndFlags) &>> LLINT_STRING_IMPL_FLAG_COUNT
     let words = Int(LLINT_MEGAMORPHIC_HAS_ENTRY_SIZE / 8)
-    let primary = cache.inlineStorage(at: MegamorphicCacheFields.hasPrimary, count: Int(LLINT_MEGAMORPHIC_HAS_PRIMARY_SIZE) &* words).span(of: UInt64.self)
+    let primary = unsafe cache.inlineStorage(at: MegamorphicCacheFields.hasPrimary, count: Int(LLINT_MEGAMORPHIC_HAS_PRIMARY_SIZE) &* words).span(of: UInt64.self)
     let p = Int((((sid &>> LLINT_MEGAMORPHIC_HASH_SHIFT1) ^ (sid &>> LLINT_MEGAMORPHIC_HASH_SHIFT6)) &+ hash)
                 & (LLINT_MEGAMORPHIC_HAS_PRIMARY_SIZE &- 1)) &* words
     var info = primary[p &+ 1]
     if !(_fastPath(UInt32(truncatingIfNeeded: info) == sid && primary[p] == UInt64(uid))) {
-      let secondary = cache.inlineStorage(at: MegamorphicCacheFields.hasSecondary, count: Int(LLINT_MEGAMORPHIC_HAS_SECONDARY_SIZE) &* words).span(of: UInt64.self)
+      let secondary = unsafe cache.inlineStorage(at: MegamorphicCacheFields.hasSecondary, count: Int(LLINT_MEGAMORPHIC_HAS_SECONDARY_SIZE) &* words).span(of: UInt64.self)
       let k = sid &+ UInt32(truncatingIfNeeded: uid)
       let q = Int((k &+ (k &>> LLINT_MEGAMORPHIC_HASH_SHIFT7)) & (LLINT_MEGAMORPHIC_HAS_SECONDARY_SIZE &- 1)) &* words
       info = secondary[q &+ 1]
@@ -1851,11 +2089,13 @@ struct VMView {
   // findMegamorphicCacheEntry + loadMegamorphicProperty) for (base's structure, uid). Returns the property's value,
   // undefined for a cached miss, or nil when there is no current entry (no cache yet, no match, or a stale epoch).
   // Each LoadEntry is 3 words: uid; structureID | epoch << 32 | offset << 48; holder (0: miss, 1: the base itself).
-  @inline(always) func megamorphicLoad(_ base: JSCellView, _ uid: UInt) -> UInt64? {
+  @inline(always) func megamorphicLoad(_ base: JSCellView, _ uid: PropertyUID) -> UInt64? {
     megamorphicLoadEntry(base, uid)?.value
   }
   // megamorphicLoad with what the entry said: the property offset and whether its holder is the base itself.
-  @inline(always) func megamorphicLoadEntry(_ base: JSCellView, _ uid: UInt) -> (value: UInt64, offset: Int32, own: Bool)? {
+  // @safe: as megamorphicGetter (a MegamorphicCache entry's holder).
+  @safe @inline(always) func megamorphicLoadEntry(_ base: JSCellView, _ uid: PropertyUID) -> (value: UInt64, offset: Int32, own: Bool)? {
+    let uid = uid.raw
     let tagged = load(VMFields.megamorphicCache)
     guard tagged & 3 == 0, tagged != 0 else { return nil }  // LazyUniqueRef: low bits tag an uncreated cache
     let cache = MegamorphicCacheView(tagged)
@@ -1863,7 +2103,7 @@ struct VMView {
     let sid = base.structureID
     let hash = StringImplView(uid).load(StringImplFields.hashAndFlags) &>> LLINT_STRING_IMPL_FLAG_COUNT
     let words = Int(LLINT_MEGAMORPHIC_LOAD_ENTRY_SIZE / 8)
-    let primary = cache.inlineStorage(at: MegamorphicCacheFields.loadPrimary, count: Int(LLINT_MEGAMORPHIC_LOAD_PRIMARY_SIZE) &* words).span(of: UInt64.self)
+    let primary = unsafe cache.inlineStorage(at: MegamorphicCacheFields.loadPrimary, count: Int(LLINT_MEGAMORPHIC_LOAD_PRIMARY_SIZE) &* words).span(of: UInt64.self)
     let p = Int((((sid &>> LLINT_MEGAMORPHIC_HASH_SHIFT1) ^ (sid &>> LLINT_MEGAMORPHIC_HASH_SHIFT2)) &+ hash)
                 & (LLINT_MEGAMORPHIC_LOAD_PRIMARY_SIZE &- 1)) &* words
     var key = primary[p &+ 1]
@@ -1871,7 +2111,7 @@ struct VMView {
     if _fastPath(UInt32(truncatingIfNeeded: key) == sid && primary[p] == UInt64(uid)) {
       holder = primary[p &+ 2]
     } else {
-      let secondary = cache.inlineStorage(at: MegamorphicCacheFields.loadSecondary, count: Int(LLINT_MEGAMORPHIC_LOAD_SECONDARY_SIZE) &* words).span(of: UInt64.self)
+      let secondary = unsafe cache.inlineStorage(at: MegamorphicCacheFields.loadSecondary, count: Int(LLINT_MEGAMORPHIC_LOAD_SECONDARY_SIZE) &* words).span(of: UInt64.self)
       let k = sid &+ UInt32(truncatingIfNeeded: uid)
       let q = Int((k &+ (k &>> LLINT_MEGAMORPHIC_HASH_SHIFT3)) & (LLINT_MEGAMORPHIC_LOAD_SECONDARY_SIZE &- 1)) &* words
       key = secondary[q &+ 1]
@@ -1913,30 +2153,31 @@ struct VMView {
     load(VMFields.fastStringSentinel)
   }
   @inline(always) func singleCharString(_ ch: UInt32) -> UInt64 {
-    inlineStorage(at: VMFields.singleCharStrings, count: 256).span(of: UInt64.self)[Int(ch)]
+    unsafe inlineStorage(at: VMFields.singleCharStrings, count: 256).span(of: UInt64.self)[Int(ch)]
   }
   @inline(always) var topCallFrame: UInt {
     load(VMFields.topCallFrame)
   }
-  @inline(always) func setTopCallFrame(_ addr: UInt) {
-    store(VMFields.topCallFrame, addr)
+  // @unsafe, as setTopEntryFrame: C++ walks the stack from these.
+  @unsafe @inline(always) func setTopCallFrame(_ addr: UInt) {
+    unsafe store(VMFields.topCallFrame, addr)
   }
   @inline(always) var topEntryFrame: UInt {
     load(VMFields.topEntryFrame)
   }
-  @inline(always) func setTopEntryFrame(_ addr: UInt) {
-    store(VMFields.topEntryFrame, addr)
+  @unsafe @inline(always) func setTopEntryFrame(_ addr: UInt) {
+    unsafe store(VMFields.topEntryFrame, addr)
   }
   @inline(always) var encodedHostCallReturnValue: UInt {
     load(VMFields.encodedHostCallReturnValue)
   }
   @inline(always) func takeCallFrameForCatch() -> CallFrame {
     let addr = load(VMFields.callFrameForCatch)
-    store(VMFields.callFrameForCatch, 0 as UInt)
-    return CallFrame(atAddress: addr)
+    unsafe store(VMFields.callFrameForCatch, 0 as UInt)
+    return unsafe CallFrame(atAddress: addr)
   }
   @inline(always) func clearCallFrameForCatch() {
-    store(VMFields.callFrameForCatch, 0 as UInt)
+    unsafe store(VMFields.callFrameForCatch, 0 as UInt)
   }
   @inline(always) var targetMachinePCForThrow: AsmStateEntry {
     load(VMFields.targetMachinePcForThrow)
@@ -1946,53 +2187,57 @@ struct VMView {
   }
 
   // Append a TypeProfilerLog entry; returns true if the log is now full (needs slow path).
-  @inline(always) func appendTypeProfileEntry(loggedValue: UInt64, location: UInt, structureID: UInt32) -> Bool {
+  // @unsafe: C++ reads the entry's location as a TypeLocation and its StructureID as a structure.
+  @unsafe @inline(always) func appendTypeProfileEntry(loggedValue: UInt64, location: UInt, structureID: UInt32) -> Bool {
     let log = TypeProfilerLogView(load(VMFields.typeProfilerLogAddress))
     let entry = TypeProfilerEntryView(log.load(TypeProfilerLogFields.currentEntry))
-    entry.store(TypeProfilerEntryFields.value, loggedValue)
-    entry.store(TypeProfilerEntryFields.location, location)
-    entry.store(TypeProfilerEntryFields.structureID, structureID)
+    unsafe entry.store(TypeProfilerEntryFields.value, loggedValue)
+    unsafe entry.store(TypeProfilerEntryFields.location, location)
+    unsafe entry.store(TypeProfilerEntryFields.structureID, structureID)
     let next = entry.raw &+ UInt(bitPattern: LLINT_TYPE_PROFILER_ENTRY_SIZE)
-    log.store(TypeProfilerLogFields.currentEntry, next)
+    unsafe log.store(TypeProfilerLogFields.currentEntry, next)
     return next == log.load(TypeProfilerLogFields.logEnd)
   }
 
   // ShadowChicken log packet append; returns false if full (needs slow path).
-  @inline(always) func logShadowChicken(tail: Bool, cfr: CallFrame, f: FrameSpan, bs: BytecodeStream, pc: UInt,
+  // @safe: the caller's values are pc (the validated-bytecode contract, as storeCallSiteIndex) and a tail flag; the
+  // frame words it copies are this frame's own (see FrameSpan.write for what may be in them).
+  @safe @inline(always) func logShadowChicken(tail: Bool, cfr: CallFrame, f: FrameSpan, bs: BytecodeStream, pc: UInt,
                                         scopeIdx: Int, thisIdx: Int) -> Bool {
     let chicken = ShadowChickenView(load(VMFields.shadowChickenAddress))
     let cursor = chicken.load(ShadowChickenFields.logCursor)
     let end = chicken.load(ShadowChickenFields.logEnd)
     guard cursor < end else { return false }
-    chicken.store(ShadowChickenFields.logCursor, cursor &+ UInt(bitPattern: LLINT_SHADOW_CHICKEN_PACKET_SIZE))
+    unsafe chicken.store(ShadowChickenFields.logCursor, cursor &+ UInt(bitPattern: LLINT_SHADOW_CHICKEN_PACKET_SIZE))
     let packet = ShadowChickenPacketView(cursor)
-    packet.store(ShadowChickenPacketFields.frame, cfr.address)
+    unsafe packet.store(ShadowChickenPacketFields.frame, cfr.address)
     if tail {
-      packet.store(ShadowChickenPacketFields.callee, LLINT_SHADOW_CHICKEN_TAIL_MARKER)
-      packet.store(ShadowChickenPacketFields.thisValue, f.read(thisIdx))
-      packet.store(ShadowChickenPacketFields.scope, f.read(scopeIdx))
-      packet.store(ShadowChickenPacketFields.codeBlock, UInt64(cfr.codeBlockAddress))
-      packet.store(ShadowChickenPacketFields.callSite, UInt32(truncatingIfNeeded: pc))
+      unsafe packet.store(ShadowChickenPacketFields.callee, LLINT_SHADOW_CHICKEN_TAIL_MARKER)
+      unsafe packet.store(ShadowChickenPacketFields.thisValue, f.read(thisIdx))
+      unsafe packet.store(ShadowChickenPacketFields.scope, f.read(scopeIdx))
+      unsafe packet.store(ShadowChickenPacketFields.codeBlock, UInt64(cfr.codeBlockAddress))
+      unsafe packet.store(ShadowChickenPacketFields.callSite, UInt32(truncatingIfNeeded: pc))
     } else {
       let _ = bs
-      packet.store(ShadowChickenPacketFields.callerFrame, UInt64(cfr.callerFP))
-      packet.store(ShadowChickenPacketFields.callee, cfr.calleeValue)
-      packet.store(ShadowChickenPacketFields.scope, f.read(scopeIdx))
+      unsafe packet.store(ShadowChickenPacketFields.callerFrame, UInt64(cfr.callerFP))
+      unsafe packet.store(ShadowChickenPacketFields.callee, cfr.calleeValue)
+      unsafe packet.store(ShadowChickenPacketFields.scope, f.read(scopeIdx))
     }
     return true
   }
 
   // Derive VMView from a throwing/callee frame's callee slot (16g / 16l).
-  @inline(always) static func fromFrame(_ cfr: CallFrame) -> VMView {
+  // @unsafe: it reads the VM through the frame's callee and CodeBlock slots (see FrameSpan.write).
+  @unsafe @inline(always) static func fromFrame(_ cfr: CallFrame) -> VMView {
     let callee = UInt(cfr.calleeValue)
     if UInt64(callee) & LLINT_JSVALUE_NATIVE_CALLEE_MASK == LLINT_JSVALUE_NATIVE_CALLEE_TAG {
       let vmAddr = unsafe llintRawPtr(cfr.codeBlockAddress).load(fromByteOffset: IPINT_INSTANCE_VM_OFFSET, as: UInt.self)
       return VMView(vmAddr)
     }
-    return fromCellAddress(callee)
+    return unsafe fromCellAddress(callee)
   }
 
-  @inline(always) static func fromCellAddress(_ cell: UInt) -> VMView {
+  @unsafe @inline(always) static func fromCellAddress(_ cell: UInt) -> VMView {
     let vmAddr: UInt
     if cell & UInt(bitPattern: LLINT_PRECISE_ALLOCATION_BIT) != 0 {
       vmAddr = unsafe llintRawPtr(cell &- UInt(bitPattern: LLINT_PRECISE_ALLOCATION_VM_NEG_OFFSET)).load(as: UInt.self)
@@ -2007,8 +2252,9 @@ struct VMView {
     topEntryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE &- LLINT_VM_ENTRY_RECORD_CALLEE_SAVE_BUFFER)
   }
 
+  // @safe: as storeCalleeSaves.
   @inline(always)
-  func saveCalleeSavesToEntryFrame(
+  @safe func saveCalleeSavesToEntryFrame(
     _ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64
   ) {
     let buf = unsafe llintU64Ptr(calleeSaveBufferAddress)
@@ -2038,9 +2284,10 @@ struct VMView {
 // MARK: - Frame / Trampoline / VMEntry Boundary Helpers
 
 enum LLIntFrameOps {
-  @inline(always) static func zeroStackDown(to newSP: UInt) {
+  // newSP: below the current sp by the callee's frame size; @unsafe, sp is set to it.
+  @unsafe @inline(always) static func zeroStackDown(to newSP: UInt) {
     let oldSP = LLIntRegs.sp()
-    LLIntRegs.setSP(newSP)
+    unsafe LLIntRegs.setSP(newSP)
     var cur = oldSP
     while cur > newSP {
       cur &-= 16
@@ -2048,7 +2295,8 @@ enum LLIntFrameOps {
     }
   }
 
-  @inline(always) @discardableResult static func profileArguments(_ frame: CallFrame, _ cb: CodeBlockView, skip: UInt) -> UInt {
+  // skip: 0 or 1 (whether `this` is profiled); a larger one reads past the argument profiles. @unsafe.
+  @unsafe @inline(always) @discardableResult static func profileArguments(_ frame: CallFrame, _ cb: CodeBlockView, skip: UInt) -> UInt {
     let numParams = cb.numParameters
     let count = numParams &- skip
     let profilesAddr = cb.argumentValueProfilesAddress
@@ -2066,7 +2314,8 @@ enum LLIntFrameOps {
     return numParams
   }
 
-  @inline(always) static func arityMove(_ frame: CallFrame, _ slotsToAdd: UInt, fill: UInt64) -> CallFrame {
+  // slotsToAdd: the arity check's (C++) count of missing argument slots; the frame moves down by it. @unsafe.
+  @unsafe @inline(always) static func arityMove(_ frame: CallFrame, _ slotsToAdd: UInt, fill: UInt64) -> CallFrame {
     var slots = slotsToAdd
     if slots == 0 { return frame }
     var count = UInt(frame.argumentCountU32) &+ UInt(bitPattern: LLINT_CALL_FRAME_HEADER_SLOTS)
@@ -2077,7 +2326,7 @@ enum LLIntFrameOps {
       if slots == 0 { return frame }
     }
     let downBytes = slots &* 8
-    LLIntRegs.setSP(LLIntRegs.sp() &- downBytes)
+    unsafe LLIntRegs.setSP(LLIntRegs.sp() &- downBytes)
     var srcAddr = frame.address &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8)
     count &+= UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS)
     repeat {
@@ -2092,12 +2341,12 @@ enum LLIntFrameOps {
       srcAddr &+= 8
       k &-= 1
     } while k != 0
-    let moved = CallFrame(atAddress: frame.address &- downBytes)
-    LLIntRegs.setFP(moved.address)
+    let moved = unsafe CallFrame(atAddress: frame.address &- downBytes)
+    unsafe LLIntRegs.setFP(moved.address)
     return moved
   }
 
-  @inline(always) static func copyDownWords(src: CallFrame, end: CallFrame, dstSP: UInt) {
+  @unsafe @inline(always) static func copyDownWords(src: CallFrame, end: CallFrame, dstSP: UInt) {
     var n = end.address &- src.address
     let s = src.address
     repeat {
@@ -2108,20 +2357,22 @@ enum LLIntFrameOps {
   }
 
   // 16e: JSFunction executable & polymorphic CallSlot lookup, [sp] CodeBlock store, sp+8 callee load.
-  @inline(always) static func executableAddress(ofFunction callee: UInt64) -> UInt {
+  @unsafe @inline(always) static func executableAddress(ofFunction callee: UInt64) -> UInt {
     let e = unsafe llintRawPtr(UInt(callee)).load(fromByteOffset: LLINT_JSFUNCTION_EXECUTABLE_OR_RARE_DATA, as: UInt.self)
     if e & LLINT_JSFUNCTION_RARE_DATA_TAG == 0 { return e }
     return unsafe llintRawPtr(e &- LLINT_JSFUNCTION_RARE_DATA_TAG).load(fromByteOffset: LLINT_FUNCTION_RARE_DATA_EXECUTABLE, as: UInt.self)
   }
 
-  @inline(always) static func virtualLookup(_ callee: UInt64, codeOffset: Int, codeBlockOffset: Int) -> (code: UInt, codeBlock: UInt, isInternal: Bool)? {
+  // @unsafe: the tag check tells a cell from an immediate, not a live JSFunction from any integer (as in
+  // JSCellView(cell:)), and the code and CodeBlock are read at the caller's offsets.
+  @unsafe @inline(always) static func virtualLookup(_ callee: UInt64, codeOffset: Int, codeBlockOffset: Int) -> (code: UInt, codeBlock: UInt, isInternal: Bool)? {
     if callee & LLINT_JSVALUE_NOT_CELL_MASK != 0 { return nil }
     let type = JSCellView(callee).jsType
     if type != LLINT_JSTYPE_JS_FUNCTION {
       if type == LLINT_JSTYPE_INTERNAL_FUNCTION { return (0, 0, true) }
       return nil
     }
-    let execAddr = executableAddress(ofFunction: callee)
+    let execAddr = unsafe executableAddress(ofFunction: callee)
     let code = unsafe llintRawPtr(execAddr).load(fromByteOffset: codeOffset, as: UInt.self)
     if code == 0 { return nil }
     let codeBlock = JSCellView(address: execAddr).jsType == LLINT_JSTYPE_FUNCTION_EXECUTABLE
@@ -2130,7 +2381,7 @@ enum LLIntFrameOps {
     return (code, codeBlock, false)
   }
 
-  @inline(always) static func polymorphicLookup(cli: UInt, key: UInt) -> (code: UInt, codeBlock: UInt)? {
+  @unsafe @inline(always) static func polymorphicLookup(cli: UInt, key: UInt) -> (code: UInt, codeBlock: UInt)? {
     let stub = CallLinkInfoView(cli).load(CallLinkInfoFields.stub)
     var slotAddr = stub &+ UInt(bitPattern: LLINT_POLYMORPHIC_STUB_TRAILING_DATA)
     while true {
@@ -2144,7 +2395,8 @@ enum LLIntFrameOps {
     }
   }
 
-  @inline(always) static func storeCodeBlockAtSP(_ codeBlock: UInt) {
+  // @unsafe: the word becomes the CodeBlock slot of the frame being built.
+  @unsafe @inline(always) static func storeCodeBlockAtSP(_ codeBlock: UInt) {
     unsafe llintMutPtr(LLIntRegs.sp()).storeBytes(of: codeBlock, as: UInt.self)
   }
 
@@ -2152,12 +2404,13 @@ enum LLIntFrameOps {
     unsafe llintRawPtr(LLIntRegs.sp() &+ 8).load(as: UInt.self)
   }
 
-  @inline(always) static func callLinkInfoCallee(_ cli: UInt) -> UInt {
+  @unsafe @inline(always) static func callLinkInfoCallee(_ cli: UInt) -> UInt {
     CallLinkInfoView(cli).load(CallLinkInfoFields.callee)
   }
 
   // 16f: HostFunction call
-  @inline(always) static func invokeHostFunction(isInternal: Bool, functionOffset: Int) -> (result: UInt64, cfr: UInt, threw: Bool) {
+  // @unsafe: it calls the host function it finds through the frame's callee slot (see FrameSpan.write).
+  @unsafe @inline(always) static func invokeHostFunction(isInternal: Bool, functionOffset: Int) -> (result: UInt64, cfr: UInt, threw: Bool) {
     let cfr = CallFrame.fromFP()
     cfr.clearCodeBlock()
     let calleeBits = cfr.calleeValue
@@ -2172,11 +2425,11 @@ enum LLIntFrameOps {
     } else {
       fnAddr = unsafe llintRawPtr(executableAddress(ofFunction: calleeBits)).load(fromByteOffset: functionOffset, as: UInt.self)
     }
-    globalObj.vm.setTopCallFrame(cfr.address)
+    unsafe globalObj.vm.setTopCallFrame(cfr.address)
 #if LLINT_PROBE_HOST_CALL
     if UInt64(cfr.argumentCountU32) != 0x7fff_ffff_ffff { Builtin.int_trap() }
 #endif
-    let fn = llintAsHostFunction(fnAddr)
+    let fn = unsafe llintAsHostFunction(fnAddr)
     let result = fn(globalObj.raw, cfr.address)
     let frameAfter = CallFrame.fromFP()
     let calleeAfter = unsafe llintRawPtr(UInt(frameAfter.calleeValue))
@@ -2186,33 +2439,33 @@ enum LLIntFrameOps {
     ))
     let vm = globalAfter.vm
     if _slowPath(vm.hasException) {
-      vm.setTopCallFrame(frameAfter.address)
+      unsafe vm.setTopCallFrame(frameAfter.address)
       return (result, frameAfter.address, true)
     }
     return (result, frameAfter.address, false)
   }
 
   // 16o / 16l: VMEntryRecord & ProtoCallFrame setup / teardown.
-  @inline(always) static func protoContext(_ proto: UInt) -> UInt {
+  @unsafe @inline(always) static func protoContext(_ proto: UInt) -> UInt {
     ProtoCallFrameView(proto).load(ProtoCallFrameFields.context)
   }
-  @inline(always) static func protoGlobalObject(_ proto: UInt) -> UInt {
+  @unsafe @inline(always) static func protoGlobalObject(_ proto: UInt) -> UInt {
     ProtoCallFrameView(proto).load(ProtoCallFrameFields.globalObject)
   }
 
-  @inline(always) static func enterVMRecord(_ vmAddr: UInt, _ context: UInt) -> UInt {
+  @unsafe @inline(always) static func enterVMRecord(_ vmAddr: UInt, _ context: UInt) -> UInt {
     let fp = LLIntRegs.sp() &- 16
-    let frame = CallFrame(atAddress: fp)
-    frame.writeFrameRecord(fp: LLIntRegs.fp(), lr: LLIntRegs.lr())
-    LLIntRegs.setFP(fp)
+    let frame = unsafe CallFrame(atAddress: fp)
+    unsafe frame.writeFrameRecord(fp: LLIntRegs.fp(), lr: LLIntRegs.lr())
+    unsafe LLIntRegs.setFP(fp)
     let recAddr = fp &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE)
-    LLIntRegs.setSP(recAddr)
+    unsafe LLIntRegs.setSP(recAddr)
     let vm = VMView(vmAddr)
     let rec = VMEntryRecordView(recAddr)
-    rec.store(VMEntryRecordFields.vm, vmAddr)
-    rec.store(VMEntryRecordFields.context, context)
-    rec.store(VMEntryRecordFields.prevTopCallFrame, vm.topCallFrame)
-    rec.store(VMEntryRecordFields.prevTopEntryFrame, vm.topEntryFrame)
+    unsafe rec.store(VMEntryRecordFields.vm, vmAddr)
+    unsafe rec.store(VMEntryRecordFields.context, context)
+    unsafe rec.store(VMEntryRecordFields.prevTopCallFrame, vm.topCallFrame)
+    unsafe rec.store(VMEntryRecordFields.prevTopEntryFrame, vm.topEntryFrame)
     return fp
   }
 
@@ -2222,7 +2475,7 @@ enum LLIntFrameOps {
   // signal handler's frame never lands in it), and nothing is written below that start: the caller must be frameless
   // (a frame or a spill would sit inside the region; check-frameless.sh). Each store and dc zva is its own asm
   // statement (SwiftLLIntBridge.h), so LLVM's loop-idiom pass cannot make a loop a bzero call.
-  @inline(always) static func sanitizeStack(_ vmAddr: UInt) {
+  @unsafe @inline(always) static func sanitizeStack(_ vmAddr: UInt) {
     let vm = VMView(vmAddr)
     var address = vm.load(VMFields.lastStackTop)
     let end = LLIntRegs.sp()
@@ -2230,10 +2483,10 @@ enum LLIntFrameOps {
     // 3 rounds the dc zva blocks' end up instead of down, 4 traps on a region of 4 KB or more on the dc zva path (a
     // probe: the tests reach it).
 #if !LLINT_SANITIZE_NEG2
-    vm.store(VMFields.lastStackTop, end)
+    unsafe vm.store(VMFields.lastStackTop, end)
 #endif
     if end <= address { return }
-    LLIntRegs.setSP(address)
+    unsafe LLIntRegs.setSP(address)
     fill: do {
       // sp, the end, is 16-byte aligned (AAPCS64); m_lastStackTop may be 8-byte aligned only.
       if address & 15 != 0 {
@@ -2268,25 +2521,25 @@ enum LLIntFrameOps {
         address = swift_llint_zero_pair_post(address)
       } while address < stop
     }
-    LLIntRegs.setSP(end)
+    unsafe LLIntRegs.setSP(end)
   }
 
-  @inline(always) static func restoreVMRecord(entryFrame: UInt) -> (callerFP: UInt, returnPC: UInt) {
+  @unsafe @inline(always) static func restoreVMRecord(entryFrame: UInt) -> (callerFP: UInt, returnPC: UInt) {
     let rec = VMEntryRecordView(entryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE))
     let vm = VMView(rec.load(VMEntryRecordFields.vm))
-    vm.setTopCallFrame(rec.load(VMEntryRecordFields.prevTopCallFrame))
-    vm.setTopEntryFrame(rec.load(VMEntryRecordFields.prevTopEntryFrame))
-    let frame = CallFrame(atAddress: entryFrame)
+    unsafe vm.setTopCallFrame(rec.load(VMEntryRecordFields.prevTopCallFrame))
+    unsafe vm.setTopEntryFrame(rec.load(VMEntryRecordFields.prevTopEntryFrame))
+    let frame = unsafe CallFrame(atAddress: entryFrame)
     return (frame.callerFP, frame.returnPC)
   }
 
-  @inline(always) static func buildVMFrame(_ fp: UInt, _ vmAddr: UInt, _ proto: UInt) -> UInt? {
+  @unsafe @inline(always) static func buildVMFrame(_ fp: UInt, _ vmAddr: UInt, _ proto: UInt) -> UInt? {
     let p = unsafe llintRawPtr(proto)
     let padded = UInt(ProtoCallFrameView(proto).load(ProtoCallFrameFields.paddedArgCount))
     let frameAddr = (fp &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE)) &- ((padded &+ UInt(bitPattern: LLINT_CALL_FRAME_HEADER_SLOTS)) &<< 3)
     let vm = VMView(vmAddr)
     if frameAddr <= vm.softStackLimit { return nil }
-    LLIntRegs.setSP(frameAddr)
+    unsafe LLIntRegs.setSP(frameAddr)
     let f = unsafe llintU64Ptr(frameAddr)
     let pw = unsafe p.assumingMemoryBound(to: UInt64.self)
     unsafe f[2] = pw[0]; unsafe f[3] = pw[1]; unsafe f[4] = pw[2]; unsafe f[5] = pw[3]
@@ -2303,16 +2556,16 @@ enum LLIntFrameOps {
       i &-= 1
       unsafe f[6 &+ Int(i)] = args[Int(i)]
     }
-    vm.setTopCallFrame(frameAddr)
-    vm.setTopEntryFrame(fp)
+    unsafe vm.setTopCallFrame(frameAddr)
+    unsafe vm.setTopEntryFrame(fp)
     return frameAddr
   }
 
-  @inline(always) static func buildVMFixedFrame(_ n: Int, _ fp: UInt, _ vmAddr: UInt, _ codeBlock: UInt,
+  @unsafe @inline(always) static func buildVMFixedFrame(_ n: Int, _ fp: UInt, _ vmAddr: UInt, _ codeBlock: UInt,
                                                 _ callee: UInt, _ thisVal: UInt, _ arg0: UInt, _ arg1: UInt) -> UInt {
     let size = (40 &+ (n &+ 1) &* 8 &+ 15) & ~15
     let frameAddr = (fp &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE)) &- UInt(size)
-    LLIntRegs.setSP(frameAddr)
+    unsafe LLIntRegs.setSP(frameAddr)
     let f = unsafe llintU64Ptr(frameAddr)
     unsafe f[2] = UInt64(codeBlock); unsafe f[3] = UInt64(callee); unsafe f[4] = UInt64(n &+ 1); unsafe f[5] = UInt64(thisVal)
     let stack = unsafe UnsafePointer(llintU64Ptr(fp &+ 16))
@@ -2322,13 +2575,13 @@ enum LLIntFrameOps {
       unsafe f[6 &+ k] = UInt64(w)
     }
     let vm = VMView(vmAddr)
-    vm.setTopCallFrame(frameAddr)
-    vm.setTopEntryFrame(fp)
+    unsafe vm.setTopCallFrame(frameAddr)
+    unsafe vm.setTopEntryFrame(fp)
     return frameAddr
   }
 
-  @inline(always) static func setHostCalleeFrameRecord(_ frameAddr: UInt, callerFP: UInt) {
-    CallFrame(atAddress: frameAddr).writeFrameRecord(fp: callerFP, lr: 0)
+  @unsafe @inline(always) static func setHostCalleeFrameRecord(_ frameAddr: UInt, callerFP: UInt) {
+    unsafe CallFrame(atAddress: frameAddr).writeFrameRecord(fp: callerFP, lr: 0)
   }
 }
 
@@ -2362,7 +2615,7 @@ struct LocalAllocatorView {
 // written before it is published. Its words are reachable only as a MutableSpan of the cell's own size.
 @safe
 struct FreshCell {
-  let address: UInt
+  fileprivate(set) var address: UInt
   fileprivate let size: UInt
   @inline(always) fileprivate init(address: UInt, size: UInt) { self.address = address; self.size = size }
 
@@ -2414,7 +2667,7 @@ struct FreshCell {
 // allocation profile op_create_this allocates from.
 @safe
 struct FunctionRareDataView {
-  let raw: UInt
+  fileprivate(set) var raw: UInt
   // nil when the function has no rare data yet (the field holds its executable).
   @inline(always) init?(function: JSCellView) {
     let e = unsafe llintRawPtr(function.raw).load(fromByteOffset: LLINT_JSFUNCTION_EXECUTABLE_OR_RARE_DATA, as: UInt.self)
@@ -2431,21 +2684,21 @@ struct FunctionRareDataView {
 extension JSCellView {
   // a resolved JSString's StringImpl when it is an atom (StringImpl::isAtom), else nil (not a string, a
   // rope, or a non-atom string).
-  @inline(always) var atomStringUID: UInt? {
+  @inline(always) var atomStringUID: PropertyUID? {
     guard jsType == LLINT_JSTYPE_STRING else { return nil }
     let fiber = load(CellFields.jsstringFiberOffset)
     guard fiber & UInt(LLINT_JSSTRING_IS_ROPE_MASK) == 0 else { return nil }
     let flags = StringImplView(fiber).load(StringImplFields.flagsOffset)
-    return flags & LLINT_STRING_IMPL_FLAG_IS_ATOM != 0 ? fiber : nil
+    return flags & LLINT_STRING_IMPL_FLAG_IS_ATOM != 0 ? PropertyUID(fiber) : nil
   }
 
   // A Symbol's uid (its PrivateName's SymbolImpl), else nil.
-  @inline(always) var symbolUID: UInt? {
+  @inline(always) var symbolUID: PropertyUID? {
     guard jsType == LLINT_JSTYPE_SYMBOL else { return nil }
-    return load(CellFields.symbolImplOffset)
+    return PropertyUID(load(CellFields.symbolImplOffset))
   }
   // A property key's uid as the megamorphic caches hold it: a resolved atom string's StringImpl or a Symbol's.
-  @inline(always) var propertyKeyUID: UInt? { atomStringUID ?? symbolUID }
+  @inline(always) var propertyKeyUID: PropertyUID? { atomStringUID ?? symbolUID }
 
   // A JSString's length and whether it is all 8-bit: a rope's from its flags word and CompactFibers, a resolved
   // string's from its StringImpl.
@@ -2558,15 +2811,17 @@ extension FunctionRareDataView {
 extension MetadataEntry {
   // GetByIdMode::ProtoLoad's cached holder (GetByIdModeMetadataProtoLoad::cachedSlot), valid while the entry's
   // structure check passes (the prototype-chain watchpoints clear the mode otherwise).
-  @inline(always) var protoLoadHolder: JSCellView { JSCellView(address: ptrAddress(LLINT_GET_BY_ID_CACHED_SLOT_OFFSET)) }
+  // @safe (with protoGetterHolder): the holder the get_by_id slow path cached in this metadata entry; only C++ and @unsafe
+  // MetadataEntry setters write it.
+  @safe @inline(always) var protoLoadHolder: JSCellView { JSCellView(address: ptrAddress(LLINT_GET_BY_ID_CACHED_SLOT_OFFSET)) }
   // GetByIdMode::ProtoGetter (5): the holder in cachedSlot's low 48 bits (mode and hit count share its top bytes).
-  @inline(always) var protoGetterHolder: JSCellView {
+  @safe @inline(always) var protoGetterHolder: JSCellView {
     JSCellView(address: ptrAddress(LLINT_GET_BY_ID_CACHED_SLOT_OFFSET) & 0xffff_ffff_ffff)
   }
 }
 
 // The Exception cell llint_slow_path_retrieve_and_clear_exception_if_catchable returned (non-null, not ~0).
-@inline(always) func caughtExceptionCell(_ exception: UInt) -> JSCellView { JSCellView(address: exception) }
+@unsafe @inline(always) func caughtExceptionCell(_ exception: UInt) -> JSCellView { JSCellView(address: exception) }
 
 // Named fields instead of caller-chosen offsets for the inline-cache metadata handlers touch most (on MetadataEntry;
 // per-opcode metadata types would replace it).
@@ -2579,7 +2834,9 @@ extension MetadataEntry {
   // llint_slow_path_put_by_id's cache for a direct put the megamorphic store cache served on a site with no cache yet
   // (a direct put needs no structure chain): offset and new structure (0 for a replace) first, a fence, then the old
   // structure, which concurrent readers (the DFG's PutByStatus) take as the entry being valid.
-  @inline(always) func cacheDirectPutById(oldID: UInt32, offset: Int32, newID: UInt32) {
+  // @unsafe: the put_by_id fast path stores at the cached offset (setProperty(putByIdOffset)) for a cell of the cached
+  // structure, and C++ decodes the structure IDs: the caller vouches they are the cell's and the offset its slot's.
+  @unsafe @inline(always) func cacheDirectPutById(oldID: UInt32, offset: Int32, newID: UInt32) {
     setU32(LLINT_PUT_BY_ID_OFFSET, UInt32(bitPattern: offset))
     setU32(LLINT_PUT_BY_ID_NEW_STRUCTURE_ID, newID)
     swift_llint_storefence()
@@ -2587,7 +2844,8 @@ extension MetadataEntry {
   }
   @inline(always) var putByIdNewStructureID: UInt32 { u32(LLINT_PUT_BY_ID_NEW_STRUCTURE_ID) }
   // ArrayProfile::m_arrayProfileFlags of an entry that starts with an ArrayProfile
-  @inline(always) func addArrayProfileFlags(_ bits: UInt32) { orU32(LLINT_ARRAY_PROFILE_FLAGS_OFFSET, bits) }
+  // @safe: ArrayProfile flag bits, a plain value (speculation hints).
+  @safe @inline(always) func addArrayProfileFlags(_ bits: UInt32) { orU32(LLINT_ARRAY_PROFILE_FLAGS_OFFSET, bits) }
 }
 
 // Stage C, second step: the remaining metadata fields handlers read or write, by name.
@@ -2613,11 +2871,13 @@ extension MetadataEntry {
   // op_profile_type: OpProfileType::Metadata's TypeLocation*.
   @inline(always) var profileTypeLocation: UInt { ptrAddress(0) }
   // ArrayProfile::m_lastSeenStructureID of an entry that starts with an ArrayProfile.
-  @inline(always) func setLastSeenStructureID(_ structureID: UInt32) { setU32(0, structureID) }  // create_this: the cached callee (1: seen multiple)
-  @inline(always) func setCallArrayProfileStructure(_ structureID: UInt32) { setU32(LLINT_CALL_ARRAY_PROFILE_OR_CACHED_CALLEE, structureID) }  // call ops: the this-value structure (ArrayProfile)
-  @inline(always) func setIteratorOpenArrayProfileStructure(_ structureID: UInt32) { setU32(LLINT_ITERATOR_OPEN_ARRAY_PROFILE, structureID) }  // iterator_open: the iterable structure
-  @inline(always) func setIteratorNextIterableProfileStructure(_ structureID: UInt32) { setU32(LLINT_ITERATOR_NEXT_ITERABLE_PROFILE, structureID) }  // iterator_next: the iterable structure
-  @inline(always) func setGetLengthArrayProfileStructure(_ structureID: UInt32) { setU32(LLINT_GET_LENGTH_ARRAY_PROFILE_OFFSET, structureID) }  // get_length: the base structure (ArrayProfile)
+  // @unsafe (with the four profile setters below): C++ and the JIT decode a profile's structure ID as a Structure, so the
+  // caller vouches it is a live cell's (its structureID).
+  @unsafe @inline(always) func setLastSeenStructureID(_ structureID: UInt32) { setU32(0, structureID) }  // create_this: the cached callee (1: seen multiple)
+  @unsafe @inline(always) func setCallArrayProfileStructure(_ structureID: UInt32) { setU32(LLINT_CALL_ARRAY_PROFILE_OR_CACHED_CALLEE, structureID) }  // call ops: the this-value structure (ArrayProfile)
+  @unsafe @inline(always) func setIteratorOpenArrayProfileStructure(_ structureID: UInt32) { setU32(LLINT_ITERATOR_OPEN_ARRAY_PROFILE, structureID) }  // iterator_open: the iterable structure
+  @unsafe @inline(always) func setIteratorNextIterableProfileStructure(_ structureID: UInt32) { setU32(LLINT_ITERATOR_NEXT_ITERABLE_PROFILE, structureID) }  // iterator_next: the iterable structure
+  @unsafe @inline(always) func setGetLengthArrayProfileStructure(_ structureID: UInt32) { setU32(LLINT_GET_LENGTH_ARRAY_PROFILE_OFFSET, structureID) }  // get_length: the base structure (ArrayProfile)
   @inline(always) var iteratorOpenModeMetadata: MetadataEntry { plus(LLINT_ITERATOR_MODE_METADATA_OFFSET) }  // iterator_open: the GetByIdModeMetadata for next
   @inline(always) var iteratorNextValueModeMetadata: MetadataEntry { plus(LLINT_ITERATOR_NEXT_VALUE_MODE_OFFSET) }  // iterator_next: the GetByIdModeMetadata for value
   @inline(always) var instanceofPrototypeModeMetadata: MetadataEntry { plus(LLINT_INSTANCEOF_PROTO_MODE_OFFSET) }  // instanceof: the GetByIdModeMetadata for prototype
@@ -2628,7 +2888,9 @@ extension MetadataEntry {
 extension JSCellView {
   // The host function a JSFunction calls (NativeExecutable::m_function), or nil for anything else (a JS function, a
   // function with rare data, a non-function).
-  @inline(always) var hostFunction: UInt? {
+  // @safe: JSFunction::m_executableOrRareData of a cell checked to be a JSFunction, which only C++ writes (a JSFunction is
+  // not an internal-field object, so setInternalField reaches it only off its receiver contract).
+  @safe @inline(always) var hostFunction: UInt? {
     guard jsType == LLINT_JSTYPE_JS_FUNCTION else { return nil }
     let e = load(CellFields.jsfunctionExecutableOrRareData)
     guard e & UInt(LLINT_JSFUNCTION_RARE_DATA_TAG) == 0 else { return nil }
@@ -2639,11 +2901,12 @@ extension JSCellView {
 
   // The host function of a JSFunction whose NativeExecutable VM::getHostFunction marked (TypeInfoPerCellBit) as one the
   // Swift op_call answers inline; nil for every other function, decided before any host comparison.
-  @inline(always) var intrinsicHostFunction: UInt? {
+  // @safe: as hostFunction.
+  @safe @inline(always) var intrinsicHostFunction: UInt? {
     // The function cell carries the mark too (JSFunction::create copies it from the executable), so a call to any
     // other function stops at this flag test.
     guard typeFlags & LLINT_TYPE_FLAG_PER_CELL_BIT != 0, jsType == LLINT_JSTYPE_JS_FUNCTION else { return nil }
-    let e = LLIntFrameOps.executableAddress(ofFunction: UInt64(raw))
+    let e = unsafe LLIntFrameOps.executableAddress(ofFunction: UInt64(raw))
     let executable = JSCellView(address: e)
     guard executable.typeFlags & LLINT_TYPE_FLAG_PER_CELL_BIT != 0, executable.jsType == LLINT_JSTYPE_NATIVE_EXECUTABLE else { return nil }
     return unsafe llintRawPtr(e).load(fromByteOffset: LLINT_NATIVE_EXECUTABLE_FUNCTION, as: UInt.self)
@@ -2673,7 +2936,9 @@ extension JSCellView {
   // / Double array whose shape the value fits (an Int32 into Int32; a number other than NaN into Double). Returns the
   // new length, or nil for everything pushInline does more for (growth, conversion, ArrayStorage, copy-on-write).
   // A Contiguous store of a cell needs the caller's write barrier.
-  @inline(always) func pushIfSpareCapacity(_ v: UInt64, _ numberTag: UInt64) -> UInt32? {
+  // @safe: it checks; the index (publicLength) and the bound (vectorLength) both come from this array's butterfly, and
+  // `v` is a plain value.
+  @safe @inline(always) func pushIfSpareCapacity(_ v: UInt64, _ numberTag: UInt64) -> UInt32? {
     let indexing = indexingTypeAndMisc
     guard indexing & LLINT_INDEXING_IS_ARRAY != 0, indexing & LLINT_INDEXING_COPY_ON_WRITE == 0 else { return nil }
     let shape = indexing & LLINT_INDEXING_SHAPE_MASK
@@ -2682,15 +2947,15 @@ extension JSCellView {
     let capacity = b.vectorLength
     guard length < capacity else { return nil }
     if shape == LLINT_INDEXING_CONTIGUOUS_SHAPE || (shape == LLINT_INDEXING_INT32_SHAPE && v >= numberTag) {
-      b.setContiguousElement(at: Int(length), limit: Int(capacity), v)
+      unsafe b.setContiguousElement(at: Int(length), limit: Int(capacity), v)
     } else if shape == LLINT_INDEXING_DOUBLE_SHAPE && v & numberTag != 0 {
       let d = v >= numberTag ? Double(Int32(truncatingIfNeeded: v)) : Double(bitPattern: v &+ numberTag)
       guard d == d else { return nil }
-      b.setDoubleElement(at: Int(length), limit: Int(capacity), d)
+      unsafe b.setDoubleElement(at: Int(length), limit: Int(capacity), d)
     } else {
       return nil
     }
-    b.setPublicLength(length &+ 1)
+    unsafe b.setPublicLength(length &+ 1)
     return length &+ 1
   }
 }
@@ -2713,7 +2978,8 @@ extension MetadataEntry {
 extension JSCellView {
   // A string's characters as (base, offset, length): a resolved string is its own base; a substring rope names its
   // resolved base and offset (JSRopeString::substringBase / substringOffset); nil for any other rope.
-  @inline(always) var substringSource: (base: JSCellView, offset: UInt32, length: UInt32)? {
+  // @safe: a substring rope's base (JSRopeString's fibers), which only C++ writes.
+  @safe @inline(always) var substringSource: (base: JSCellView, offset: UInt32, length: UInt32)? {
     let fiber = load(CellFields.jsstringFiberOffset)
     if fiber & UInt(LLINT_JSSTRING_IS_ROPE_MASK) == 0 {
       return (self, 0, StringImplView(fiber).load(StringImplFields.lengthOffset))
@@ -2736,7 +3002,9 @@ extension VMView {
   // jsSubstringOfResolved(base, offset, length) for 3 <= length < base's length: a substring rope allocated from the
   // rope allocator ({rope | substring | 8-bit, fiber1 = base, fiber2 = offset}, as JSRopeString's substring
   // constructor). nil: an exhausted interval.
-  @inline(always) func makeSubstring(of base: JSCellView, offset: UInt32, length: UInt32) -> UInt64? {
+  // @unsafe: C++ reads the substring's characters at [offset, offset + length) of base's: the caller vouches that range
+  // lies in base (3 <= length, offset + length <= base's length).
+  @unsafe @inline(always) func makeSubstring(of base: JSCellView, offset: UInt32, length: UInt32) -> UInt64? {
     guard let cell = LocalAllocatorView(raw &+ UInt(LLINT_VM_ROPE_STRING_ALLOCATOR)).tryBump() else { return nil }
     let structure = load(VMFields.stringStructure)
     let flags = UInt64(LLINT_JSSTRING_IS_ROPE_MASK) | UInt64(LLINT_JSROPESTRING_IS_SUBSTRING_IN_POINTER)
@@ -2756,13 +3024,14 @@ extension FrameSpan {
   // A register the bytecode generator guarantees holds a cell: the scope operand of resolve_scope / get_from_scope /
   // put_to_scope / get_parent_scope, the base of get/put_internal_field (a builtin's internal object), a for-in
   // enumerator, a barrier base the fast path already saw as a cell. Built without a tag check because no program
-  // value reaches these registers.
-  @inline(always) func bytecodeCellOperand(_ reg: Int) -> JSCellView { JSCellView(read(reg)) }
+  // value reaches these registers. That is a property of the bytecode generator, not of the frame: FrameSpan.write
+  // stores any value in any of these registers, so the slot's word is a plain integer here and the view is @unsafe.
+  @unsafe @inline(always) func bytecodeCellOperand(_ reg: Int) -> JSCellView { JSCellView(read(reg)) }
 }
 
 // A scope from the scope chain (JSScope::m_next of a scope at a resolved depth > 0) or a resolve_scope cache's
 // constant scope: a JSScope by the scope-chain invariant, so built without a tag check.
-@inline(always) func scopeChainCell(_ scope: UInt64) -> JSCellView { JSCellView(scope) }
+@unsafe @inline(always) func scopeChainCell(_ scope: UInt64) -> JSCellView { JSCellView(scope) }
 
 // MARK: - getter calls from op_get_by_id
 
@@ -2780,7 +3049,7 @@ extension CallFrame {
   // A callee frame for a getter call from op_get_by_id, below the caller's frame (get_by_id reserves no outgoing
   // call area): header and `this`, 16-aligned, with the CodeBlock, callee, argumentCountIncludingThis = 1 and `this`
   // stored as the virtual-call trampoline leaves them. Returns the address the call's sp is set to (frame + 16).
-  @inline(always) static func pushGetterFrame(belowSP sp: UInt, callee: UInt64, codeBlock: UInt, thisValue: UInt64) -> UInt {
+  @unsafe @inline(always) static func pushGetterFrame(belowSP sp: UInt, callee: UInt64, codeBlock: UInt, thisValue: UInt64) -> UInt {
     let thisSlot = LLINT_CALL_FRAME_HEADER_SLOTS &* 8
     let frame = (sp &- UInt(thisSlot &+ 8)) & ~UInt(15)
     let p = unsafe llintMutPtr(frame)
@@ -2792,7 +3061,7 @@ extension CallFrame {
   }
 
   // A setter's callee frame: as pushGetterFrame, with argumentCountIncludingThis = 2 and the value after `this`.
-  @inline(always) static func pushSetterFrame(belowSP sp: UInt, callee: UInt64, codeBlock: UInt, thisValue: UInt64,
+  @unsafe @inline(always) static func pushSetterFrame(belowSP sp: UInt, callee: UInt64, codeBlock: UInt, thisValue: UInt64,
                                               argument: UInt64) -> UInt {
     let thisSlot = LLINT_CALL_FRAME_HEADER_SLOTS &* 8
     let frame = (sp &- UInt(thisSlot &+ 16)) & ~UInt(15)
@@ -2826,9 +3095,13 @@ extension JSCellView {
 // none, so it is not scanned).
 @safe
 struct VarargsElements {
-  let address: UInt
-  let count: UInt32
-  let mayHaveHoles: Bool
+  fileprivate(set) var address: UInt
+  fileprivate(set) var count: UInt32
+  fileprivate(set) var mayHaveHoles: Bool
+  // Only this file makes one, from a DirectArguments' or a butterfly's storage and its length (below).
+  @inline(always) fileprivate init(address: UInt, count: UInt32, mayHaveHoles: Bool) {
+    self.address = address; self.count = count; self.mayHaveHoles = mayHaveHoles
+  }
 
   @_lifetime(immortal)
   @inline(always) func span() -> Span<UInt64> {
@@ -2893,7 +3166,8 @@ extension CalleeFrameView {
   // setupVarargsFrameAndSetThis + varargsSetup's stores (llint_slow_path_call_varargs, construct_varargs,
   // super_construct_varargs) for a VarargsElements source: elements[firstVarArg ..< firstVarArg + length] after
   // `this`, argumentCountIncludingThis = length + 1, the callee and the caller frame. The frame lies below sp.
-  @inline(always) func fillVarargsFrame(from elements: VarargsElements, firstVarArg: UInt32, length: UInt32,
+  // @unsafe: the frame span is as long as the caller's length, and it writes the caller frame and callee slots.
+  @unsafe @inline(always) func fillVarargsFrame(from elements: VarargsElements, firstVarArg: UInt32, length: UInt32,
                                         thisValue: UInt64, callee: UInt64, callerFrame: UInt) {
     let thisSlot = LLINT_CALL_FRAME_HEADER_SLOTS
     var frame = unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw, count: thisSlot &+ 1 &+ Int(length)), copying: ())
@@ -2905,7 +3179,7 @@ extension CalleeFrameView {
     for i in 0..<Int(length) {
       frame[thisSlot &+ 1 &+ i] = source[first &+ i]
     }
-    setArgCountIncludingThis(length &+ 1)
+    unsafe setArgCountIncludingThis(length &+ 1)
   }
 }
 
@@ -2914,7 +3188,8 @@ extension CalleeFrameView {
   // argument list's slots argv, argv - 1, ..., argv - (argc - 1) in order, each JSCellButterfly (a spread) replaced by
   // its elements, after `this`; argumentCountIncludingThis = length + 1, the callee and the caller frame. `length` is
   // what varargsWithSpreadFrame summed; every Contiguous check it made still holds (nothing ran in between).
-  @inline(always) func fillVarargsFrameWithSpread(from f: FrameSpan, argv: Int, argc: Int, length: Int, notCellMask: UInt64,
+  // @unsafe: finds the spreads with the caller's NotCellMask (spreadCell).
+  @unsafe @inline(always) func fillVarargsFrameWithSpread(from f: FrameSpan, argv: Int, argc: Int, length: Int, notCellMask: UInt64,
                                                   thisValue: UInt64, callee: UInt64, callerFrame: UInt) {
     let thisSlot = LLINT_CALL_FRAME_HEADER_SLOTS
     var frame = unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw, count: thisSlot &+ 1 &+ length), copying: ())
@@ -2924,7 +3199,7 @@ extension CalleeFrameView {
     var k = thisSlot &+ 1
     for i in 0..<argc {
       let v = f.read(argv &- i)
-      if let spread = spreadCell(v, notCellMask) {
+      if let spread = unsafe spreadCell(v, notCellMask) {
         guard let elements = spread.cellButterflyContiguousElements else { LLIntRegs.trap() }
         let source = elements.span()
         for j in 0..<source.count {
@@ -2940,26 +3215,29 @@ extension CalleeFrameView {
         k &+= 1
       }
     }
-    setArgCountIncludingThis(UInt32(truncatingIfNeeded: length &+ 1))
+    unsafe setArgCountIncludingThis(UInt32(truncatingIfNeeded: length &+ 1))
   }
 }
 
 // A slot of a call_varargs_with_spread argument list is a spread iff it holds a JSCellButterfly: op_spread's result,
 // never a user value (sizeFrameForVarargsWithSpreadBuffer relies on the same fact, without the bit vector).
-@inline(always) func spreadCell(_ v: UInt64, _ notCellMask: UInt64) -> JSCellView? {
+// @unsafe: tests the tag with the caller's NotCellMask (as JSCellView(_:_:)).
+@unsafe @inline(always) func spreadCell(_ v: UInt64, _ notCellMask: UInt64) -> JSCellView? {
   guard v & notCellMask == 0 else { return nil }
-  let cell = JSCellView(v, notCellMask)
+  let cell = unsafe JSCellView(v, notCellMask)
   return cell.jsType == LLINT_JSTYPE_CELL_BUTTERFLY ? cell : nil
 }
 
 extension MetadataEntry {
   // CallLinkInfo::updateMaxArgumentCountIncludingThisForVarargs for a varargs call's metadata (uint8_t, capped); `at`
   // is the CallLinkInfo's offset in the metadata.
-  @inline(always) func updateVarargsMaxArgumentCount(_ argumentCountIncludingThis: UInt32, callLinkInfo: Int) {
+  // @safe: the byte stored is a count capped at 255 (a plain value); callLinkInfo is the metadata contract (the
+  // CallLinkInfo's offset in this entry).
+  @safe @inline(always) func updateVarargsMaxArgumentCount(_ argumentCountIncludingThis: UInt32, callLinkInfo: Int) {
     let at = callLinkInfo &+ LLINT_CALL_LINK_INFO_MAX_VARARGS_ARGC
     let current = u8(at)
     if UInt32(current) < argumentCountIncludingThis {
-      setU8(at, UInt8(truncatingIfNeeded: Swift.min(argumentCountIncludingThis, 255)))
+      unsafe setU8(at, UInt8(truncatingIfNeeded: Swift.min(argumentCountIncludingThis, 255)))
     }
   }
 }
@@ -3003,7 +3281,8 @@ extension FreshCell {
 extension VMView {
   // A DirectArguments for `frame` from heap.cellSpace's size-class allocator (allocationSize(capacity)), or nil for
   // the C++ slow path: past the size classes, an allocator not created yet, or an exhausted interval.
-  @inline(always) func makeDirectArguments(structureID: UInt32, callee: UInt64, length: UInt32, capacity: UInt32,
+  // @unsafe: structureID becomes the cell's structure and capacity the number of frame words copied.
+  @unsafe @inline(always) func makeDirectArguments(structureID: UInt32, callee: UInt64, length: UInt32, capacity: UInt32,
                                            frame: CallFrame) -> UInt64? {
     guard let cell = cellSpaceCell(size: UInt(LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET) &+ UInt(capacity) &* 8) else { return nil }
     cell.initializeDirectArguments(structure: swift_llint_structure_base() &+ UInt(structureID), callee: callee,
@@ -3030,7 +3309,9 @@ extension VMView {
   // A JSLexicalEnvironment for `symbolTable` under `scope`, its variables set to `initialValue` (undefined or the TDZ
   // empty value), or nil for C++: the table's singleton scope watchpoint not yet invalidated (notifyCreation records
   // or fires it; a fat InferredValue also goes to C++), or no cell (as cellSpaceCell).
-  @inline(always) func makeLexicalEnvironment(globalObject: GlobalObjectView, scope: UInt64, symbolTable: JSCellView,
+  // @unsafe: `scope` becomes JSScope::m_next, which the views (scope-chain walks) and C++ take as a cell: the caller vouches
+  // it is the current scope.
+  @unsafe @inline(always) func makeLexicalEnvironment(globalObject: GlobalObjectView, scope: UInt64, symbolTable: JSCellView,
                                               initialValue: UInt64) -> UInt64? {
     let t = unsafe llintRawPtr(symbolTable.raw)
     let singleton = unsafe t.load(fromByteOffset: LLINT_SYMBOL_TABLE_SINGLETON, as: UInt.self)
@@ -3107,7 +3388,9 @@ extension VMView {
   // structure for that shape is not one of that type (having a bad time), the values do not fit the shape
   // (initializeIndex would convert it: a non-int32 in Int32, a non-number or NaN in Double, anything but no
   // elements in Undecided), or no cell. Then updateLastAllocation.
-  @inline(always) func makeArray(globalObject: GlobalObjectView, profile: MetadataEntry, count: Int, publicLength: Int? = nil,
+  // @safe: the last array is ArrayAllocationProfile::m_lastArray in metadata, which only C++ and the fileprivate
+  // setArrayAllocationProfileBits write.
+  @safe @inline(always) func makeArray(globalObject: GlobalObjectView, profile: MetadataEntry, count: Int, publicLength: Int? = nil,
                                  _ numberTag: UInt64, element: (Int) -> UInt64) -> UInt64? {
     // publicLength (op_new_array_with_size, constructEmptyArray): that many holes after the `count` elements.
     let length = publicLength ?? count
@@ -3168,7 +3451,9 @@ extension VMView {
 extension VMView {
   // constructArray(globalObject, restParameterStructure(), arguments, count): a JSArray with the global object's
   // Contiguous structure during allocation (not ArrayWithContiguous while having a bad time: nil), count elements.
-  @inline(always) func makeRestArray(globalObject: GlobalObjectView, count: Int, element: (Int) -> UInt64) -> UInt64? {
+  // @safe: `count` sizes the butterfly it fills (requested >= count, and the fill traps past the allocation), and the
+  // butterfly stored is the allocator's.
+  @safe @inline(always) func makeRestArray(globalObject: GlobalObjectView, count: Int, element: (Int) -> UInt64) -> UInt64? {
     let structureID = unsafe llintRawPtr(globalObject.raw).load(
         fromByteOffset: LLINT_GLOBAL_OBJECT_ARRAY_STRUCTURES &+ 4 &* Int(LLINT_INDEXING_CONTIGUOUS_SHAPE &>> LLINT_INDEXING_SHAPE_SHIFT), as: UInt32.self)
     guard structureID != 0 else { return nil }
@@ -3234,7 +3519,9 @@ extension GlobalObjectView {
 extension VMView {
   // RegExpObject(vm, structure, regExp, areLegacyFeaturesEnabled = true) from regExpObjectSpace's LocalAllocator:
   // header, null butterfly, m_regExpAndFlags = the RegExp (no flags), m_lastIndex = 0. nil: an exhausted interval.
-  @inline(always) func makeRegExpObject(globalObject: GlobalObjectView, regExp: UInt64, numberTag: UInt64) -> UInt64? {
+  // @unsafe: `regExp` becomes m_regExpAndFlags, which C++ dereferences as a RegExp: the caller vouches it is the
+  // bytecode's RegExp constant.
+  @unsafe @inline(always) func makeRegExpObject(globalObject: GlobalObjectView, regExp: UInt64, numberTag: UInt64) -> UInt64? {
     guard let cell = LocalAllocatorView(raw &+ UInt(LLINT_VM_REGEXP_OBJECT_ALLOCATOR)).tryBump() else { return nil }
     cell.initializeRegExpObject(structure: swift_llint_structure_base() &+ UInt(globalObject.regExpStructureID),
                                 regExp: regExp, lastIndex: boxInt32(0, numberTag))
@@ -3263,7 +3550,11 @@ extension FreshCell {
 
 extension JSCellView {
   // A StringObject's wrapped JSString (JSWrapperObject's internal value; always a string for StringObjectType).
-  @inline(always) var stringObjectValue: JSCellView {
+  // @unsafe: that word is a JSValue slot, at the offset of a JSInternalFieldObjectImpl's internal field 0, and the
+  // safe setInternalField(0, _) / setProperty(0, _) store any JSValue there if called on this object, so the caller
+  // vouches that the cell is a StringObject whose internal value only C++ wrote (op_get_length's jsType check, on the
+  // bytecode contract that put_internal_field / put_by_id never target a StringObject's value slot).
+  @unsafe @inline(always) var stringObjectValue: JSCellView {
     JSCellView(address: load(CellFields.wrapperObjectInternalValue))
   }
 }
@@ -3283,7 +3574,8 @@ extension VMView {
   // here. Anything else (a last array written to) goes to C++. The global object's structure for that mode
   // (arrayIndexFromIndexingType's copy-on-write slots) and the butterfly's mode must both match (a bad time, or a
   // butterfly C++ would convert, go to C++).
-  @inline(always) func makeCopyOnWriteArray(globalObject: GlobalObjectView, profile: MetadataEntry, cellButterfly: JSCellView) -> UInt64? {
+  // @safe: as makeArray (ArrayAllocationProfile::m_lastArray).
+  @safe @inline(always) func makeCopyOnWriteArray(globalObject: GlobalObjectView, profile: MetadataEntry, cellButterfly: JSCellView) -> UInt64? {
     let bits = profile.arrayAllocationProfileBits
     let indexingType = UInt8(truncatingIfNeeded: bits &>> 56)
     var vectorLengthHint = UInt32(UInt8(truncatingIfNeeded: bits &>> 48))
@@ -3318,7 +3610,7 @@ extension VMView {
 extension VMView {
   // JSFunction(vm, executable, scope, structure) from functionSpace's LocalAllocator: header, null butterfly,
   // JSCallee::m_scope, m_executableOrRareData = the executable. nil: an exhausted interval.
-  @inline(always) func makeFunction(executable: UInt, structure: UInt, scope: UInt64) -> UInt64? {
+  @unsafe @inline(always) func makeFunction(executable: UInt, structure: UInt, scope: UInt64) -> UInt64? {
     guard let cell = LocalAllocatorView(raw &+ UInt(LLINT_VM_FUNCTION_ALLOCATOR)).tryBump() else { return nil }
     cell.initializeFunction(structure: structure, executable: executable, scope: scope)
     if _slowPath(mutatorShouldBeFenced) { swift_llint_storefence() }
@@ -3369,7 +3661,9 @@ extension JSCellView {
   // An Undecided / Int32 / Double / Contiguous object (not copy-on-write) keeps its indexing header and vector, as
   // Butterfly::createOrGrowPropertyStorage copies them: [slots | header | vectorLength elements]. false also for any
   // other indexed storage (ArrayStorage's pre-capacity and header, a shared copy-on-write butterfly).
-  @inline(always) func growOutOfLineStorage(_ vm: VMView, oldCapacity: Int, newCapacity: Int) -> Bool {
+  // @unsafe: it copies oldCapacity slots from the current butterfly: the caller vouches the capacities are the
+  // structure's (old) and the transition's (new).
+  @unsafe @inline(always) func growOutOfLineStorage(_ vm: VMView, oldCapacity: Int, newCapacity: Int) -> Bool {
     let indexing = indexingTypeAndMisc
     let shape = indexing & LLINT_INDEXING_SHAPE_MASK
     let old = load(CellFields.jsobjectButterflyOffset)
@@ -3387,12 +3681,12 @@ extension JSCellView {
                                                     vectorLength: vectorLength)
     }
     if _slowPath(vm.mutatorShouldBeFenced) {
-      setStructureID(structureID | LLINT_NUKED_STRUCTURE_ID_BIT)
+      unsafe setStructureID(structureID | LLINT_NUKED_STRUCTURE_ID_BIT)
       swift_llint_storefence()
-      store(CellFields.jsobjectButterflyOffset, butterfly)
+      unsafe store(CellFields.jsobjectButterflyOffset, butterfly)
       swift_llint_storefence()
     } else {
-      store(CellFields.jsobjectButterflyOffset, butterfly)
+      unsafe store(CellFields.jsobjectButterflyOffset, butterfly)
     }
     return true
   }
@@ -3455,7 +3749,7 @@ extension JSCellView {
     let newButterfly = storage.initializeGrownIndexedStorage(oldButterfly: old.raw, propertyCapacity: propertyCapacity,
                                                              oldVectorLength: oldVectorLength, isDouble: isDouble)
     swift_llint_storefence()
-    store(CellFields.jsobjectButterflyOffset, newButterfly)
+    unsafe store(CellFields.jsobjectButterflyOffset, newButterfly)
     return true
   }
 }
@@ -3508,9 +3802,12 @@ extension JSCellView {
   // didTransitionFromThisStructure has nothing to fire or note. Then setStructure's header stores: the StructureID and
   // the indexing bits (type and inline flags agree between original array structures). The caller barriers the cell.
   // false: not an original array structure, a watchpoint that could fire, or a target in another mode.
-  @inline(always) func transitionOriginalArray(_ globalObject: GlobalObjectView, toShape shape: UInt8) -> Bool {
+  // @safe: `shape` only selects; the StructureID stored is one the global object's original array structures or the
+  // structure's own transition table holds, and the indexing bits stored are that structure's own (checked equal by
+  // arrayShapeTransitionTarget), not the caller's integer.
+  @safe @inline(always) func transitionOriginalArray(_ globalObject: GlobalObjectView, toShape shape: UInt8) -> Bool {
     guard let (newID, newMode) = arrayShapeTransitionTarget(globalObject, toShape: shape) else { return false }
-    setStructureID(newID)
+    unsafe setStructureID(newID)
     swift_llint_set_indexing_bits(raw &+ UInt(LLINT_JSCELL_INDEXING_TYPE_AND_MISC), newMode, LLINT_ALL_ARRAY_TYPES_AND_HISTORY)
     return true
   }
@@ -3580,11 +3877,11 @@ extension JSCellView {
     let fresh = storage.initializeCopiedIndexedStorage(oldButterfly: old.raw, vectorLength: vectorLength)
     swift_llint_storefence()
     let oldID = structureID
-    setStructureID(oldID | LLINT_NUKED_STRUCTURE_ID_BIT)
+    unsafe setStructureID(oldID | LLINT_NUKED_STRUCTURE_ID_BIT)
     swift_llint_storefence()
-    store(CellFields.jsobjectButterflyOffset, fresh)
+    unsafe store(CellFields.jsobjectButterflyOffset, fresh)
     swift_llint_storefence()
-    setStructureID(oldID)
+    unsafe setStructureID(oldID)
     guard transitionOriginalArray(globalObject, toShape: shape) else {
       // Unreachable in practice (the caller checked the transition first); keep the object consistent.
       Builtin.int_trap()
@@ -3672,14 +3969,16 @@ extension JSCellView {
   // property's value, undefined when no object on the chain has it, nil for anything else (an object that overrides
   // getOwnPropertySlot or getPrototype, a static property table that might hold it, a structure without a table, a
   // poly-proto structure, an accessor or custom value, a chain longer than 16).
-  @inline(always) func lookUpDataProperty(_ uid: UInt, notCellMask: UInt64) -> UInt64? {
-    lookUpDataPropertyDetail(uid, notCellMask: notCellMask)?.value
+  // lookUpDataProperty(Detail): @unsafe, they test property values' cell tags with the caller's NotCellMask.
+  @unsafe @inline(always) func lookUpDataProperty(_ uid: PropertyUID, notCellMask: UInt64) -> UInt64? {
+    unsafe lookUpDataPropertyDetail(uid, notCellMask: notCellMask)?.value
   }
 
   // lookUpDataProperty with where the value came from: its offset and whether the holder is this object (`found`
   // false: no object on the chain has it, value undefined).
-  @inline(always) func lookUpDataPropertyDetail(_ uid: UInt, notCellMask: UInt64)
+  @unsafe @inline(always) func lookUpDataPropertyDetail(_ uid: PropertyUID, notCellMask: UInt64)
     -> (value: UInt64, found: Bool, own: Bool, offset: Int32)? {
+    let uid = uid.raw
     // An atom, not a SymbolImpl (whose table hash is hashForSymbol): the string kinds are exclusive.
     guard StringImplView(uid).load(StringImplFields.flagsOffset) & LLINT_STRING_IMPL_FLAG_IS_ATOM != 0 else { return nil }
     let hash = StringImplView(uid).load(StringImplFields.hashAndFlags) &>> LLINT_STRING_IMPL_FLAG_COUNT
@@ -3694,7 +3993,7 @@ extension JSCellView {
         let v = object.property(offset)
         guard v != 0 else { return nil }
         if v & notCellMask == 0 {
-          let t = JSCellView(v, notCellMask).jsType
+          let t = unsafe JSCellView(v, notCellMask).jsType
           if t == LLINT_JSTYPE_GETTER_SETTER || t == LLINT_JSTYPE_CUSTOM_GETTER_SETTER { return nil }
         }
 #if LLINT_LOOKUP_NEG
@@ -3709,7 +4008,7 @@ extension JSCellView {
         let proto = s.prototype
         if proto == LLINT_JSVALUE_NULL { return (LLINT_JSVALUE_UNDEFINED, false, false, 0) }
         guard proto != 0, proto & notCellMask == 0 else { return nil }
-        object = JSCellView(proto, notCellMask)
+        object = unsafe JSCellView(proto, notCellMask)
       }
     }
     return nil
@@ -3732,15 +4031,18 @@ extension JSCellView {
   @inline(always) var regExpLastIndex: UInt64 {
     load(CellFields.regexpObjectLastIndex)
   }
-  @inline(always) func setRegExpLastIndex(_ v: UInt64) {
-    store(CellFields.regexpObjectLastIndex, v)
+  // @safe: a JSValue: the views make a cell of one only through @unsafe JSCellView(cell:) / JSCellView(_:_:).
+  @safe @inline(always) func setRegExpLastIndex(_ v: UInt64) {
+    unsafe store(CellFields.regexpObjectLastIndex, v)
   }
 
   // JSArray::setLength for an Undecided / Int32 / Double / Contiguous array (not copy-on-write; length is writable
   // without ArrayStorage): unchanged; longer within the vector (the slots past publicLength are holes already) or past
   // it (ensureIndexedLength); shorter by clearing the cut slots (PNaN for Double, else empty) unless C++ would
   // reallocate instead (more than max(newLength, 64) cut). false: not taken, nothing changed.
-  @inline(always) func setArrayLength(_ vm: VMView, _ newLength: Int) -> Bool {
+  // @safe: it checks newLength against this butterfly's vectorLength (growing it first through
+  // ensureIndexedLength) before it stores it as publicLength.
+  @safe @inline(always) func setArrayLength(_ vm: VMView, _ newLength: Int) -> Bool {
     let indexing = indexingTypeAndMisc
     let shape = indexing & LLINT_INDEXING_SHAPE_MASK
     guard indexing & LLINT_INDEXING_COPY_ON_WRITE == 0,
@@ -3755,7 +4057,7 @@ extension JSCellView {
       if newLength > Int(b.vectorLength) {
         guard ensureIndexedLength(vm, length: newLength, isDouble: isDouble) else { return false }
       }
-      butterfly.setPublicLength(UInt32(newLength))
+      unsafe butterfly.setPublicLength(UInt32(newLength))
       return true
     }
     let cut = length &- newLength
@@ -3767,7 +4069,7 @@ extension JSCellView {
 #endif
     var v = unsafe _overrideLifetime(MutableSpan(_unsafeStart: llintU64Ptr(b.raw), count: length), copying: ())
     for i in newLength..<length { v[i] = hole }
-    b.setPublicLength(UInt32(newLength))
+    unsafe b.setPublicLength(UInt32(newLength))
     return true
   }
 }
@@ -3825,7 +4127,9 @@ extension VMView {
   // the structure's property storage (length, out-of-line slot 0, = jsNumber(count)), an indexing header (public and
   // vector length = count) and the arguments, m_callee = the callee. Only for a Contiguous structure that cannot have
   // indexed accessors (having a bad time switches it to SlowPutArrayStorage). nil: C++.
-  @inline(always) func makeClonedArguments(globalObject: GlobalObjectView, callee: UInt64, count: Int, numberTag: UInt64,
+  // @unsafe: `callee` becomes ClonedArguments::m_callee, which C++ takes as a cell: the caller vouches it is the frame's
+  // callee. (`count` sizes the butterfly it fills.)
+  @unsafe @inline(always) func makeClonedArguments(globalObject: GlobalObjectView, callee: UInt64, count: Int, numberTag: UInt64,
                                            element: (Int) -> UInt64) -> UInt64? {
     let sid = globalObject.clonedArgumentsStructureID
     guard sid != 0 else { return nil }
@@ -3873,8 +4177,8 @@ extension FreshCell {
 #if LLINT_SHADOW_CHECK
 // The shadow check's arith profile word (debug only): read and restore the 16 profile bits at `address`, an
 // UnlinkedCodeBlock's arith profile slot.
-@inline(always) func shadowCheckProfileBits(_ address: UInt) -> UInt16 { MetadataEntry(address).u16() }
-@inline(always) func setShadowCheckProfileBits(_ address: UInt, _ bits: UInt16) { MetadataEntry(address).setU16(0, bits) }
+@unsafe @inline(always) func shadowCheckProfileBits(_ address: UInt) -> UInt16 { MetadataEntry(address).u16() }
+@unsafe @inline(always) func setShadowCheckProfileBits(_ address: UInt, _ bits: UInt16) { MetadataEntry(address).setU16(0, bits) }
 #endif
 
 // MARK: - get_by_val with an index-like string key

@@ -34,7 +34,7 @@
 @inline(always) func ipintPopI32() -> UInt32 {
   let st = IPIntStack()
   let v = st.u32(0)
-  st.drop(1)
+  unsafe st.drop(1)
   return v
 }
 
@@ -42,7 +42,7 @@
 @convention(preserve: "x19")
 func ipintBlock(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                 _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.i32(0))
   let mc2 = UInt(bitPattern: Int(bitPattern: mc) &+ Int(md.i32(4)))
   become ipintSlot(next)(a, b, mb, bc, c, mc2, next, d, e)
@@ -52,7 +52,7 @@ func ipintBlock(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 @convention(preserve: "x19")
 func ipintIf(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
              _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   if ipintPopI32() != 0 {
     // taken: step over the if's own encoding (its block type's LEB) and its metadata
     let next = pc + Int(md.u8(8))
@@ -68,20 +68,20 @@ func ipintIf(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt
 @convention(preserve: "x19")
 func ipintElse(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u32(0))
   let mc2 = mc &+ UInt(md.u32(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc2, next, d, e)
 }
 
 // The branch: keep the top toKeep values, drop the toPop below them, then go to the target.
-@inline(always)
+@unsafe @inline(always)
 func ipintBranch(_ mc: UInt, _ pc: IPIntPC) -> (IPIntPC, UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let toPop = UInt(md.u16(8))
   let toKeep = UInt(md.u16(10))
   if toPop != 0 {
-    IPIntStack().dropKeepingTop(toPop: toPop, toKeep: toKeep)
+    unsafe IPIntStack().dropKeepingTop(toPop: toPop, toKeep: toKeep)
   }
   let next = pc + Int(md.i32(0))
   let mc2 = UInt(bitPattern: Int(bitPattern: mc) &+ Int(md.i32(4)))
@@ -92,7 +92,7 @@ func ipintBranch(_ mc: UInt, _ pc: IPIntPC) -> (IPIntPC, UInt) {
 @convention(preserve: "x19")
 func ipintBr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
              _ d: UInt, _ e: UInt) {
-  let (next, mc2) = ipintBranch(mc, pc)
+  let (next, mc2) = unsafe ipintBranch(mc, pc)
   become ipintSlot(next)(a, b, mb, bc, c, mc2, next, d, e)
 }
 
@@ -101,10 +101,10 @@ func ipintBr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt
 func ipintBrIf(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
   if ipintPopI32() != 0 {
-    let (next, mc2) = ipintBranch(mc, pc)
+    let (next, mc2) = unsafe ipintBranch(mc, pc)
     become ipintSlot(next)(a, b, mb, bc, c, mc2, next, d, e)
   }
-  let next = pc + Int(IPIntMetadata(mc).u8(IPINT_BRANCH_METADATA_LENGTH))
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(IPINT_BRANCH_METADATA_LENGTH))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(bitPattern: IPINT_BRANCH_METADATA_SIZE), next, d, e)
 }
 
@@ -116,7 +116,7 @@ func ipintBrIf(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UI
 func ipintLoop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
   if _slowPath(IPIntFrame.bumpLoopTierUpCounter()) { become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e) }
-  let next = pc + Int(IPIntMetadata(mc).u8(0))
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
 
@@ -147,7 +147,7 @@ func ipintNop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UIn
 @convention(preserve: "x19")
 func ipintDrop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
-  IPIntStack().drop(1)
+  unsafe IPIntStack().drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -160,7 +160,7 @@ func ipintSelect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
   if st.u32(0) == 0 {
     st.setV128(2, st.v128(1))
   }
-  st.drop(2)
+  unsafe st.drop(2)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -172,9 +172,9 @@ func ipintSelect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 func ipintBrTable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                   _ d: UInt, _ e: UInt) {
   let i = UInt(ipintPopI32())
-  let size = UInt(IPIntMetadata(mc).u32(0))
+  let size = unsafe UInt(IPIntMetadata(mc).u32(0))
   let k = i < size ? i : size &- 1
-  let (next, mc2) = ipintBranch(mc &+ 4 &+ k &* 12, pc)
+  let (next, mc2) = unsafe ipintBranch(mc &+ 4 &+ k &* 12, pc)
   become ipintSlot(next)(a, b, mb, bc, c, mc2, next, d, e)
 }
 
@@ -184,8 +184,8 @@ func ipintBrTable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 @convention(preserve: "x19")
 func ipintGlobalGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                     _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
-  IPIntStack.pushV128(IPIntInstance().global(index: Int(md.u32(0)), bindingMode: md.u8(5)))
+  let md = unsafe IPIntMetadata(mc)
+  IPIntStack.pushV128(unsafe IPIntInstance().global(index: Int(md.u32(0)), bindingMode: md.u8(5)))
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 7, next, d, e)
 }
@@ -196,11 +196,11 @@ func ipintGlobalGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @convention(preserve: "x19")
 func ipintGlobalSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                     _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   if _slowPath(md.u8(6) != 0) { become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e) }
   let st = IPIntStack()
-  IPIntInstance().setGlobal(index: Int(md.u32(0)), bindingMode: md.u8(5), st.v128(0))
-  st.drop(1)
+  unsafe IPIntInstance().setGlobal(index: Int(md.u32(0)), bindingMode: md.u8(5), st.v128(0))
+  unsafe st.drop(1)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 7, next, d, e)
 }
@@ -254,8 +254,8 @@ func ipintSelectT(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
   if st.u32(0) == 0 {
     st.setV128(2, st.v128(1))
   }
-  st.drop(2)
-  let next = pc + Int(IPIntMetadata(mc).u8(0))
+  unsafe st.drop(2)
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
 
@@ -280,7 +280,7 @@ func ipintRefIsNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 func ipintRefEq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   st.setInt(1, st.u64(0) == st.u64(1) ? 1 : 0)
-  st.drop(1)
+  unsafe st.drop(1)
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -302,11 +302,11 @@ func ipintRefAsNonNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 func ipintBrOnNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   if st.u64(0) == LLINT_JSVALUE_NULL {
-    st.drop(1)
-    let (next, mc2) = ipintBranch(mc, pc)
+    unsafe st.drop(1)
+    let (next, mc2) = unsafe ipintBranch(mc, pc)
     become ipintSlot(next)(a, b, mb, bc, c, mc2, next, d, e)
   }
-  let next = pc + Int(IPIntMetadata(mc).u8(IPINT_BRANCH_METADATA_LENGTH))
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(IPINT_BRANCH_METADATA_LENGTH))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(bitPattern: IPINT_BRANCH_METADATA_SIZE), next, d, e)
 }
 
@@ -317,11 +317,11 @@ func ipintBrOnNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 func ipintBrOnNonNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   if st.u64(0) != LLINT_JSVALUE_NULL {
-    let (next, mc2) = ipintBranch(mc, pc)
+    let (next, mc2) = unsafe ipintBranch(mc, pc)
     become ipintSlot(next)(a, b, mb, bc, c, mc2, next, d, e)
   }
-  st.drop(1)
-  let next = pc + Int(IPIntMetadata(mc).u8(IPINT_BRANCH_METADATA_LENGTH))
+  unsafe st.drop(1)
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(IPINT_BRANCH_METADATA_LENGTH))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(bitPattern: IPINT_BRANCH_METADATA_SIZE), next, d, e)
 }
 
@@ -330,7 +330,7 @@ func ipintBrOnNonNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @_silgen_name("swift_ipint_memory_size")
 @convention(preserve: "x19")
 func ipintMemorySize(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   if _slowPath(md.u8(0) != 0) { become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e) }
   IPIntStack.pushInt(UInt64(UInt32(truncatingIfNeeded: IPIntInstance().memory0Size &>> 16)))
   let next = pc + Int(md.u8(1))

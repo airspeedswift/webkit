@@ -57,7 +57,7 @@ func trampolineCalleeFrame() -> UInt { LLIntRegs.sp() &- 16 }
 @inline(never)
 func llintVirtualCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ callee: UInt64, _ x1: UInt, _ cli: UInt) {
-  guard let t = LLIntFrameOps.virtualLookup(callee,
+  guard let t = unsafe LLIntFrameOps.virtualLookup(callee,
       codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
       codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL) else {
     become llintLinkSlow(a25, a26, a27, a28, trampolineCalleeFrame(), 0, cli)
@@ -67,8 +67,9 @@ func llintVirtualCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a2
     become llintInternalFunctionCallTrampoline(a25, a26, a27, a28)
   }
   trampolineNegativeControl(1)
-  LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  become llintAsTrampolineTarget(t.code)(a25, a26, a27, a28, t.codeBlock, t.code)
+  unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
+  let jump = unsafe llintAsTrampolineTarget(t.code)
+  become jump(a25, a26, a27, a28, t.codeBlock, t.code)
 }
 
 @_silgen_name("swift_llint_entry_llint_virtual_construct_trampoline")
@@ -77,7 +78,7 @@ func llintVirtualCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a2
 @inline(never)
 func llintVirtualConstructTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ callee: UInt64, _ x1: UInt, _ cli: UInt) {
-  guard let t = LLIntFrameOps.virtualLookup(callee,
+  guard let t = unsafe LLIntFrameOps.virtualLookup(callee,
       codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CONSTRUCT_ARITY,
       codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CONSTRUCT) else {
     become llintLinkSlow(a25, a26, a27, a28, trampolineCalleeFrame(), 0, cli)
@@ -87,8 +88,9 @@ func llintVirtualConstructTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?,
     become llintInternalFunctionConstructTrampoline(a25, a26, a27, a28)
   }
   trampolineNegativeControl(2)
-  LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  become llintAsTrampolineTarget(t.code)(a25, a26, a27, a28, t.codeBlock, t.code)
+  unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
+  let jump = unsafe llintAsTrampolineTarget(t.code)
+  become jump(a25, a26, a27, a28, t.codeBlock, t.code)
 }
 
 @_silgen_name("swift_llint_entry_llint_virtual_tail_call_trampoline")
@@ -106,12 +108,13 @@ func llintVirtualTailCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 @inline(never)
 func llintPolymorphicNormalCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ callee: UInt64, _ x1: UInt, _ cli: UInt) {
-  guard let t = LLIntFrameOps.polymorphicLookup(cli: cli, key: UInt(callee)) else {
+  guard let t = unsafe LLIntFrameOps.polymorphicLookup(cli: cli, key: UInt(callee)) else {
     become llintLinkSlow(a25, a26, a27, a28, trampolineCalleeFrame(), 1, cli)
   }
   trampolineNegativeControl(4)
-  LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  become llintAsTrampolineTarget(t.code)(a25, a26, a27, a28, t.codeBlock, t.code)
+  unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
+  let jump = unsafe llintAsTrampolineTarget(t.code)
+  become jump(a25, a26, a27, a28, t.codeBlock, t.code)
 }
 
 @_silgen_name("swift_llint_entry_llint_polymorphic_closure_call_trampoline")
@@ -120,16 +123,17 @@ func llintPolymorphicNormalCallTrampoline(_ a25: MetadataTable?, _ a26: Bytecode
 @inline(never)
 func llintPolymorphicClosureCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ callee: UInt64, _ x1: UInt, _ cli: UInt) {
-  if callee & LLINT_JSVALUE_NOT_CELL_MASK != 0 || JSCellView(callee, LLINT_JSVALUE_NOT_CELL_MASK).jsType != LLINT_JSTYPE_JS_FUNCTION {
+  if unsafe callee & LLINT_JSVALUE_NOT_CELL_MASK != 0 || JSCellView(cell: callee).jsType != LLINT_JSTYPE_JS_FUNCTION {
     become llintLinkSlow(a25, a26, a27, a28, trampolineCalleeFrame(), 1, cli)
   }
-  let exec = LLIntFrameOps.executableAddress(ofFunction: callee)
-  guard let t = LLIntFrameOps.polymorphicLookup(cli: cli, key: exec) else {
+  let exec = unsafe LLIntFrameOps.executableAddress(ofFunction: callee)
+  guard let t = unsafe LLIntFrameOps.polymorphicLookup(cli: cli, key: exec) else {
     become llintLinkSlow(a25, a26, a27, a28, trampolineCalleeFrame(), 1, cli)
   }
   trampolineNegativeControl(5)
-  LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
-  become llintAsTrampolineTarget(t.code)(a25, a26, a27, a28, t.codeBlock, t.code)
+  unsafe LLIntFrameOps.storeCodeBlockAtSP(t.codeBlock)
+  let jump = unsafe llintAsTrampolineTarget(t.code)
+  become jump(a25, a26, a27, a28, t.codeBlock, t.code)
 }
 
 @_silgen_name("swift_llint_link_slow")
@@ -139,8 +143,8 @@ func llintLinkSlow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ 
     _ calleeFrame: UInt, _ which: UInt, _ cli: UInt) {
   if _slowPath(LLIntRegs.fp() != calleeFrame) { LLIntRegs.trap() }
   trampolineNegativeControl(6)
-  let framePtr = SwiftLLIntCPtr(raw: calleeFrame)
-  let infoPtr = SwiftLLIntCPtr(raw: cli)
+  let framePtr = llintCPointer(calleeFrame)
+  let infoPtr = llintCPointer(cli)
   let r = which == 0 ? llint_virtual_call(framePtr, infoPtr) : which == 1 ? llint_polymorphic_call(framePtr, infoPtr)
       : llint_default_call(framePtr, infoPtr)
   if r.second != 0 {
@@ -148,7 +152,8 @@ func llintLinkSlow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ 
     become llintLinkThrow(a25, a26, a27, a28, calleeFrame, 0, 0)
   }
   let code = r.first
-  become llintAsTrampolineTarget(code)(a25, a26, a27, a28, 0, code)
+  let jump = unsafe llintAsTrampolineTarget(code)
+  become jump(a25, a26, a27, a28, 0, code)
 }
 
 @_silgen_name("swift_llint_link_throw")
@@ -157,9 +162,9 @@ func llintLinkSlow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ 
 @inline(never)
 func llintLinkThrow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ calleeFrame: UInt, _ x1: UInt, _ x2: UInt) {
-  LLIntRegs.setSP(calleeFrame)
-  CallFrame(atAddress: calleeFrame).writeFrameRecord(fp: LLIntRegs.fp(), lr: LLIntRegs.lr())
-  LLIntRegs.setFP(calleeFrame)
+  unsafe LLIntRegs.setSP(calleeFrame)
+  unsafe CallFrame(atAddress: calleeFrame).writeFrameRecord(fp: LLIntRegs.fp(), lr: LLIntRegs.lr())
+  unsafe LLIntRegs.setFP(calleeFrame)
   become llintThrowFromSlowPathTrampoline(a25, a26, a27, a28, 0, 0, 0, 0, 0)
 }
 
@@ -196,7 +201,7 @@ func llintPolymorphicClosureCallTrampolineSlot(_ a25: MetadataTable?, _ a26: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintNativeCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64) {
-  let r = LLIntFrameOps.invokeHostFunction(isInternal: false, functionOffset: LLINT_NATIVE_EXECUTABLE_FUNCTION)
+  let r = unsafe LLIntFrameOps.invokeHostFunction(isInternal: false, functionOffset: LLINT_NATIVE_EXECUTABLE_FUNCTION)
   if _slowPath(r.threw) { become llintHostThrow(a25, a26, a27, a28, r.cfr) }
   become llintRetStub(a25, a26, a27, a28, UInt(r.result))
 }
@@ -205,7 +210,7 @@ func llintNativeCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintNativeConstructTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64) {
-  let r = LLIntFrameOps.invokeHostFunction(isInternal: false, functionOffset: LLINT_NATIVE_EXECUTABLE_CONSTRUCTOR)
+  let r = unsafe LLIntFrameOps.invokeHostFunction(isInternal: false, functionOffset: LLINT_NATIVE_EXECUTABLE_CONSTRUCTOR)
   if _slowPath(r.threw) { become llintHostThrow(a25, a26, a27, a28, r.cfr) }
   become llintRetStub(a25, a26, a27, a28, UInt(r.result))
 }
@@ -214,7 +219,7 @@ func llintNativeConstructTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintInternalFunctionCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64) {
-  let r = LLIntFrameOps.invokeHostFunction(isInternal: true, functionOffset: LLINT_INTERNAL_FUNCTION_FOR_CALL)
+  let r = unsafe LLIntFrameOps.invokeHostFunction(isInternal: true, functionOffset: LLINT_INTERNAL_FUNCTION_FOR_CALL)
   if _slowPath(r.threw) { become llintHostThrow(a25, a26, a27, a28, r.cfr) }
   become llintRetStub(a25, a26, a27, a28, UInt(r.result))
 }
@@ -223,7 +228,7 @@ func llintInternalFunctionCallTrampoline(_ a25: MetadataTable?, _ a26: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintInternalFunctionConstructTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64) {
-  let r = LLIntFrameOps.invokeHostFunction(isInternal: true, functionOffset: LLINT_INTERNAL_FUNCTION_FOR_CONSTRUCT)
+  let r = unsafe LLIntFrameOps.invokeHostFunction(isInternal: true, functionOffset: LLINT_INTERNAL_FUNCTION_FOR_CONSTRUCT)
   if _slowPath(r.threw) { become llintHostThrow(a25, a26, a27, a28, r.cfr) }
   become llintRetStub(a25, a26, a27, a28, UInt(r.result))
 }
@@ -233,8 +238,8 @@ func llintInternalFunctionConstructTrampoline(_ a25: MetadataTable?, _ a26: Byte
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintHostThrow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  LLIntRegs.setSP(cfrBits)
-  LLIntRegs.setFP(cfrBits)
+  unsafe LLIntRegs.setSP(cfrBits)
+  unsafe LLIntRegs.setFP(cfrBits)
   become llintThrowFromSlowPathTrampoline(a25, a26, a27, a28, 0, 0, 0, 0, 0)
 }
 
@@ -258,23 +263,23 @@ func llintInternalFunctionConstructTrampolineSlot(_ a25: MetadataTable?, _ a26: 
 // ---------------------------------------------------------------------------
 // the call tails.
 
-@inline(always)
+@unsafe @inline(always)
 func callTailMonomorphicTarget(_ calleeFrame: UInt) -> (callee: UInt, codeBlock: UInt) {
-  let cf = CallFrame(atAddress: calleeFrame)
+  let cf = unsafe CallFrame(atAddress: calleeFrame)
   let callee = UInt(cf.calleeValue)
 #if LLINT_PROBE_CALL_TAIL
   if callee != 1 { LLIntRegs.trap() }
 #endif
   let r = (callee, cf.codeBlockAddress)
-  LLIntRegs.setSP(calleeFrame &+ 16)
+  unsafe LLIntRegs.setSP(calleeFrame &+ 16)
   return r
 }
 
-@inline(always)
+@unsafe @inline(always)
 func callTailLinkInfoTarget(_ calleeFrame: UInt, _ callLinkInfo: UInt) -> (callee: UInt, linked: UInt) {
-  let cf = CallFrame(atAddress: calleeFrame)
-  let r = (UInt(cf.calleeValue), LLIntFrameOps.callLinkInfoCallee(callLinkInfo))
-  LLIntRegs.setSP(calleeFrame &+ 16)
+  let cf = unsafe CallFrame(atAddress: calleeFrame)
+  let r = unsafe (UInt(cf.calleeValue), LLIntFrameOps.callLinkInfoCallee(callLinkInfo))
+  unsafe LLIntRegs.setSP(calleeFrame &+ 16)
   return r
 }
 
@@ -293,20 +298,20 @@ func varargsSlowCall(_ f: VarargsSlowPath, _ pc: UInt, _ cfr: CallFrame, _ pb: B
   if _slowPath(r1 == ~0 || (signalOnZero && r1 == 0)) { return (true, pc, 0) }
   let next = pb.offset(of: r.first)
   if !signalOnZero {
-    if _slowPath(cfr.codeBlockView.vm.hasException) { return (true, next, 0) }
+    if unsafe _slowPath(cfr.codeBlockView.vm.hasException) { return (true, next, 0) }
   }
   return (false, next, r1)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func varargsSetFrame(_ pc: UInt, _ cfr: CallFrame, _ newSP: UInt) {
-  LLIntRegs.setSP(newSP)
+  unsafe LLIntRegs.setSP(newSP)
   cfr.storeCallSiteIndex(pc)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func varargsCalleeSP(_ sp: UInt) -> UInt {
-  LLIntRegs.setSP(sp)
+  unsafe LLIntRegs.setSP(sp)
   return sp &- 16
 }
 
@@ -315,19 +320,19 @@ func varargsCalleeSP(_ sp: UInt) -> UInt {
 
 @inline(always)
 func tailCallSavedRegisters(_ cfr: CallFrame) -> SavedRegs {
-  cfr.loadSavedRegisters()
+  unsafe cfr.loadSavedRegisters()
 }
 
-@inline(always)
+@unsafe @inline(always)
 func tailCallLeaveFrame(_ callerFrame: TailPtr, _ returnPC: TailPtr, _ sp: UInt) {
-  LLIntRegs.setLR(returnPC.bits)
-  LLIntRegs.setFP(callerFrame.bits)
-  LLIntRegs.setSP(sp)
+  unsafe LLIntRegs.setLR(returnPC.bits)
+  unsafe LLIntRegs.setFP(callerFrame.bits)
+  unsafe LLIntRegs.setSP(sp)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func tailCallCopyDown(_ src: CallFrame, _ end: CallFrame, _ sp: UInt) {
-  LLIntFrameOps.copyDownWords(src: src, end: end, dstSP: sp)
+  unsafe LLIntFrameOps.copyDownWords(src: src, end: end, dstSP: sp)
 }
 
 // ---------------------------------------------------------------------------
@@ -363,8 +368,8 @@ func llintDefaultCallTrampolineSlot(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 // ---------------------------------------------------------------------------
 // the call itself (LLIntRegs.callReturningTo).
 
-@inline(always)
+@unsafe @inline(always)
 func makeCall(_ destination: UInt, _ resume: RetentryFn, _ a25: MetadataTable, _ a26: BytecodePtr,
               _ a27: UInt64, _ a28: UInt64, _ x0: UInt, _ x1: UInt, _ x2: UInt) -> Never {
-  LLIntRegs.callReturningTo(destination, resume, a25, a26, a27, a28, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(destination, resume, a25, a26, a27, a28, x0, x1, x2)
 }

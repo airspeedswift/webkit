@@ -63,7 +63,7 @@ func opGetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
   if _fastPath(base & notCellMask == 0) {
     let w2 = win.u16(5)
     let meta = md.entry(22, UInt32(UInt8(truncatingIfNeeded: w2)), size: UInt32(LLINT_GET_BY_ID_MODE_METADATA_SIZE), align: 8)
-    let v = getByIdModes(meta, JSCellView(base, notCellMask), numberTag)
+    let v = getByIdModes(meta, unsafe JSCellView(base, notCellMask), numberTag)
     if _fastPath(v != 0) {
       md.profileValue(UInt32(byte(w, 3)), v)
       f.write(sbyte(w, 0), v)
@@ -92,14 +92,14 @@ func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
   let win = pb.stream(rb).window(pc, 7)
   let base = cfr.open(x23, rb).value(sbyte(win.u32(1), 1))
   let meta = md.entry(22, UInt32(UInt8(truncatingIfNeeded: win.u16(5))), size: UInt32(LLINT_GET_BY_ID_MODE_METADATA_SIZE), align: 8)
-  guard base & notCellMask == 0, JSCellView(base, notCellMask).structureID == meta.cachedStructureID else {
+  guard base & notCellMask == 0, unsafe JSCellView(base, notCellMask).structureID == meta.cachedStructureID else {
     become llintGetByIdSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   // ProtoGetter (5): the GetterSetter is in the cached holder; OwnGetter (6): in the base itself.
-  let holder = meta.getByIdMode == 6 ? JSCellView(base, notCellMask) : meta.protoGetterHolder
+  let holder = meta.getByIdMode == 6 ? unsafe JSCellView(base, notCellMask) : meta.protoGetterHolder
   let getterSetter = holder.property(meta.getByIdCachedOffset)
-  let getter = JSCellView(getterSetter, notCellMask).getterSetterGetter
-  guard let t = LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
+  let getter = unsafe JSCellView(getterSetter, notCellMask).getterSetterGetter
+  guard let t = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
                                             codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL), !t.isInternal else {
     become llintGetByIdSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
@@ -109,8 +109,8 @@ func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 #else
   let thisValue = base
 #endif
-  LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
+  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
+  unsafe LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
 }
 #endif
 
@@ -135,8 +135,8 @@ func prepareGetByIdHandlerICW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: Cal
 func llintGetByIdICCall(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
   cfr.storeCallSiteIndex(pc)
-  LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
-  LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdIC,
+  unsafe LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
+  unsafe LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdIC,
       md, jitData, numberTag, notCellMask, base, propertyCache.raw, 0, 0, 0, handler.raw)
 }
 
@@ -161,7 +161,7 @@ func llintGetByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     let w = win.u32(1) // dst, base, property, valueProfile
     let base = f.value(sbyte(w, 1))
     if base & notCellMask == 0,
-       let v = x23.vm.megamorphicLoad(JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 2)))) {
+       let v = x23.vm.megamorphicLoad(unsafe JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 2)))) {
       md.profileValue(UInt32(byte(w, 3)), v)
       f.write(sbyte(w, 0), v)
       become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
@@ -179,16 +179,16 @@ func llintGetByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
       become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
     }
     // RegExp lastIndex (an own data property RegExpObject answers outside its property table).
-    if base & notCellMask == 0, JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_REGEXP_OBJECT,
+    if base & notCellMask == 0, unsafe JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_REGEXP_OBJECT,
        x24.identifierUID(Int(byte(w, 2))) == x23.vm.lastIndexUID {
-      let v = JSCellView(base, notCellMask).regExpLastIndex
+      let v = unsafe JSCellView(base, notCellMask).regExpLastIndex
       md.profileValue(UInt32(byte(w, 3)), v)
       f.write(sbyte(w, 0), v)
       become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
     }
 #if !LLINT_NO_GETTER_CALLS
     // A JS getter through the megamorphic getter cache (getter sites that see several structures).
-    if base & notCellMask == 0, x23.vm.megamorphicGetter(JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 2)))) != nil {
+    if base & notCellMask == 0, x23.vm.megamorphicGetter(unsafe JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 2)))) != nil {
       become llintGetByIdMegamorphicGetterCall(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
     }
 #endif
@@ -221,15 +221,15 @@ func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
   let w = win.u32(1)
   let base = cfr.open(x23, rb).value(sbyte(w, 1))
   guard base & notCellMask == 0,
-        let e = x23.vm.megamorphicGetter(JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 2)))) else {
+        let e = x23.vm.megamorphicGetter(unsafe JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 2)))) else {
     become llintGetByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let getterSetter = e.holder.property(e.offset)
-  guard getterSetter & notCellMask == 0, JSCellView(getterSetter, notCellMask).jsType == LLINT_JSTYPE_GETTER_SETTER else {
+  guard getterSetter & notCellMask == 0, unsafe JSCellView(getterSetter, notCellMask).jsType == LLINT_JSTYPE_GETTER_SETTER else {
     become llintGetByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
-  let getter = JSCellView(getterSetter, notCellMask).getterSetterGetter
-  guard let t = LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
+  let getter = unsafe JSCellView(getterSetter, notCellMask).getterSetterGetter
+  guard let t = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
                                             codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL), !t.isInternal else {
     become llintGetByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
@@ -239,8 +239,8 @@ func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
 #else
   let thisValue = base
 #endif
-  LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
+  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
+  unsafe LLIntRegs.callReturningTo(t.code, llintRetentry_GetById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
 }
 #endif
 
@@ -256,7 +256,7 @@ func opPutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
   if _fastPath(base & notCellMask == 0) {
     let w2 = win.u16(5)
     let meta = md.entry(11, UInt32(UInt8(truncatingIfNeeded: w2)), size: LLINT_PUT_BY_ID_METADATA_SIZE, align: 8)
-    let cell = JSCellView(base, notCellMask)
+    let cell = unsafe JSCellView(base, notCellMask)
     let oldID = meta.cachedStructureID
     let structureMatches = cell.structureID == oldID
     if _slowPath(structureMatches && meta.putByIdNewStructureID != 0) {
@@ -271,7 +271,7 @@ func opPutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
         become llintPutByIdGrowTransition(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
       }
 #endif
-      cell.setStructureID(meta.putByIdNewStructureID)
+      unsafe cell.setStructureID(meta.putByIdNewStructureID)
       if _slowPath(cell.isBlackAfterFence) {
         become llintPutByIdTransitionBarrier(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
       }
@@ -305,13 +305,13 @@ func llintPutByIdGrowTransition(_ md: MetadataTable, _ pb: BytecodePtr, _ number
   let f = cfr.open(x23, rb)
   let w = win.u32(1) // base, property, value, flags
   let meta = md.entry(11, UInt32(UInt8(truncatingIfNeeded: win.u16(5))), size: LLINT_PUT_BY_ID_METADATA_SIZE, align: 8)
-  let cell = JSCellView(f.value(sbyte(w, 0)), notCellMask)
+  let cell = unsafe JSCellView(f.value(sbyte(w, 0)), notCellMask)
   let k = Int(meta.putByIdOffset) &- LLINT_FIRST_OUT_OF_LINE_OFFSET
   guard let size = cell.structure.outOfLineSize, size == k,
-        cell.growOutOfLineStorage(x23.vm, oldCapacity: outOfLineCapacity(forSize: k), newCapacity: outOfLineCapacity(forSize: k &+ 1))
+        unsafe cell.growOutOfLineStorage(x23.vm, oldCapacity: outOfLineCapacity(forSize: k), newCapacity: outOfLineCapacity(forSize: k &+ 1))
   else { become llintPutByIdSlow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   cell.setProperty(meta.putByIdOffset, canaryValue(f.value(sbyte(w, 2)), numberTag))
-  cell.setStructureID(meta.putByIdNewStructureID)
+  unsafe cell.setStructureID(meta.putByIdNewStructureID)
   if cell.isBlackAfterFence { cfr.writeBarrier(cell) }
   become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
 }
@@ -321,12 +321,12 @@ func llintPutByIdGrowTransition(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 // would have (a direct put needs no structure chain), so its next runs take op_put_by_id's fast path instead of this
 // tail (otherwise such sites, first served here, never cache).
 @inline(always)
-func cacheDirectPutIfEmpty(_ w: UInt32, _ win: InstructionWindow, _ md: MetadataTable, _ x23: CodeBlockView, _ cfr: CallFrame,
+@unsafe func cacheDirectPutIfEmpty(_ w: UInt32, _ win: InstructionWindow, _ md: MetadataTable, _ x23: CodeBlockView, _ cfr: CallFrame,
                            oldID: UInt32, offset: Int32, newID: UInt32) {
   guard byte(w, 3) & 1 != 0 else { return }
   let meta = md.entry(11, UInt32(UInt8(truncatingIfNeeded: win.u16(5))), size: LLINT_PUT_BY_ID_METADATA_SIZE, align: 8)
   guard meta.cachedStructureID == 0 else { return }
-  meta.cacheDirectPutById(oldID: oldID, offset: offset, newID: newID)
+  unsafe meta.cacheDirectPutById(oldID: oldID, offset: offset, newID: newID)
   if x23.cell.isBlackAfterFence { cfr.writeBarrier(x23.cell) }
 }
 
@@ -345,7 +345,7 @@ func llintPutByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     let w = win.u32(1) // base, property, value, flags
     let base = f.value(sbyte(w, 0))
     if base & notCellMask == 0 {
-      let cell = JSCellView(base, notCellMask)
+      let cell = unsafe JSCellView(base, notCellMask)
       if let t = x23.vm.megamorphicStoreTarget(cell, x24.identifierUID(Int(byte(w, 1)))) {
         if t.reallocating {
           // Butterfly primitives 1a for the store cache: a transition that grows the out-of-line storage, as
@@ -354,24 +354,24 @@ func llintPutByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
           let k = Int(t.offset) &- LLINT_FIRST_OUT_OF_LINE_OFFSET
           if let size = cell.structure.outOfLineSize, size == k,
              outOfLineCapacity(forSize: k &+ 1) > outOfLineCapacity(forSize: k),
-             cell.growOutOfLineStorage(x23.vm, oldCapacity: outOfLineCapacity(forSize: k), newCapacity: outOfLineCapacity(forSize: k &+ 1)) {
+             unsafe cell.growOutOfLineStorage(x23.vm, oldCapacity: outOfLineCapacity(forSize: k), newCapacity: outOfLineCapacity(forSize: k &+ 1)) {
 #if !LLINT_MEGA_GROW_NEG
             cell.setProperty(t.offset, canaryValue(f.value(sbyte(w, 2)), numberTag))
 #endif
             let oldID = cell.structureID
-            cell.setStructureID(t.newStructureID)
+            unsafe cell.setStructureID(t.newStructureID)
             if cell.isBlackAfterFence { cfr.writeBarrier(cell) }
-            cacheDirectPutIfEmpty(w, win, md, x23, cfr, oldID: oldID, offset: t.offset, newID: t.newStructureID)
+            unsafe cacheDirectPutIfEmpty(w, win, md, x23, cfr, oldID: oldID, offset: t.offset, newID: t.newStructureID)
             become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
           }
         } else {
         let oldID = cell.structureID
         let transition = t.newStructureID != cell.structureID
-        if transition { cell.setStructureID(t.newStructureID) }
+        if transition { unsafe cell.setStructureID(t.newStructureID) }
         let v = canaryValue(f.value(sbyte(w, 2)), numberTag)
         cell.setProperty(t.offset, v)
         if (transition || (v & notCellMask == 0 && v != 0)) && cell.isBlackAfterFence { cfr.writeBarrier(cell) }
-        cacheDirectPutIfEmpty(w, win, md, x23, cfr, oldID: oldID, offset: t.offset, newID: transition ? t.newStructureID : 0)
+        unsafe cacheDirectPutIfEmpty(w, win, md, x23, cfr, oldID: oldID, offset: t.offset, newID: transition ? t.newStructureID : 0)
         become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
         }
       }
@@ -388,7 +388,7 @@ func llintPutByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     let w = win.u32(1) // base, property, value, flags
     let base = f.value(sbyte(w, 0))
     if base & notCellMask == 0, byte(w, 3) & 1 == 0 {
-      let cell = JSCellView(base, notCellMask)
+      let cell = unsafe JSCellView(base, notCellMask)
       let t = cell.jsType
       if t == LLINT_JSTYPE_REGEXP_OBJECT || t == LLINT_JSTYPE_ARRAY {
         let uid = x24.identifierUID(Int(byte(w, 1)))
@@ -415,7 +415,7 @@ func llintPutByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     let w = win.u32(1)
     let base = cfr.open(x23, rb).value(sbyte(w, 0))
     if byte(w, 3) & 1 == 0, base & notCellMask == 0,
-       x23.vm.megamorphicGetter(JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 1)))) != nil {
+       x23.vm.megamorphicGetter(unsafe JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 1)))) != nil {
       become llintPutByIdMegamorphicSetterCall(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
     }
   }
@@ -448,16 +448,16 @@ func llintPutByIdMegamorphicSetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
   let f = cfr.open(x23, rb)
   let base = f.value(sbyte(w, 0))
   guard base & notCellMask == 0,
-        let e = x23.vm.megamorphicGetter(JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 1)))) else {
+        let e = x23.vm.megamorphicGetter(unsafe JSCellView(base, notCellMask), x24.identifierUID(Int(byte(w, 1)))) else {
     become llintPutByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let getterSetter = e.holder.property(e.offset)
-  guard getterSetter & notCellMask == 0, JSCellView(getterSetter, notCellMask).jsType == LLINT_JSTYPE_GETTER_SETTER else {
+  guard getterSetter & notCellMask == 0, unsafe JSCellView(getterSetter, notCellMask).jsType == LLINT_JSTYPE_GETTER_SETTER else {
     become llintPutByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
-  let setter = JSCellView(getterSetter, notCellMask).getterSetterSetter
+  let setter = unsafe JSCellView(getterSetter, notCellMask).getterSetterSetter
   guard setter != 0, setter & notCellMask == 0,
-        let t = LLIntFrameOps.virtualLookup(setter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
+        let t = unsafe LLIntFrameOps.virtualLookup(setter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
                                             codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL), !t.isInternal else {
     become llintPutByIdSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
@@ -467,9 +467,9 @@ func llintPutByIdMegamorphicSetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
 #else
   let value = f.value(sbyte(w, 2))
 #endif
-  LLIntRegs.setSP(CallFrame.pushSetterFrame(belowSP: LLIntRegs.sp(), callee: setter, codeBlock: t.codeBlock, thisValue: base,
+  unsafe LLIntRegs.setSP(CallFrame.pushSetterFrame(belowSP: LLIntRegs.sp(), callee: setter, codeBlock: t.codeBlock, thisValue: base,
                                             argument: value))
-  LLIntRegs.callReturningTo(t.code, llintRetentry_PutById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
+  unsafe LLIntRegs.callReturningTo(t.code, llintRetentry_PutById, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
 }
 #endif
 
@@ -481,7 +481,7 @@ func llintPutByIdTransitionBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ num
   let bs = pb.stream(x24)
   let f = cfr.open(x23)
   let w = bs.bytes4(pc, 1)
-  let cell = JSCellView(f.value(sbyte(w, 0)), LLINT_JSVALUE_NOT_CELL_MASK)
+  let cell = unsafe JSCellView(cell: f.value(sbyte(w, 0)))
   cfr.writeBarrier(cell)
   let meta = md.entry(11, UInt32(bs.u8(pc &+ 5)), size: LLINT_PUT_BY_ID_METADATA_SIZE, align: 8)
   let v = canaryValue(f.value(sbyte(w, 2)), numberTag)
@@ -498,7 +498,7 @@ func llintPutByIdTransitionBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @inline(never)
 func llintPutByIdBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  cfr.writeBarrier(JSCellView(cfr.open(x23).operand(pb.stream(x24), pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: cfr.open(x23).operand(pb.stream(x24), pc, 1)))
   let next = pc &+ 6
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
 }
@@ -506,7 +506,7 @@ func llintPutByIdBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 // JSArray shapes first (Int32 / Contiguous, then Double) with no extra compares, then typed arrays and strings, then
 // ArrayStorage, the rarest; cell.butterfly is loaded only where needed.
 @inline(always)
-func getByValLoad(_ cell: JSCellView, _ property: UInt64, _ x23: CodeBlockView, _ numberTag: UInt64) -> UInt64 {
+@unsafe func getByValLoad(_ cell: JSCellView, _ property: UInt64, _ x23: CodeBlockView, _ numberTag: UInt64) -> UInt64 {
   let index = UInt32(truncatingIfNeeded: property)
   let shape = cell.indexingTypeAndMisc & LLINT_INDEXING_SHAPE_MASK
   if shape == LLINT_INDEXING_INT32_SHAPE || shape == LLINT_INDEXING_CONTIGUOUS_SHAPE {
@@ -524,7 +524,7 @@ func getByValLoad(_ cell: JSCellView, _ property: UInt64, _ x23: CodeBlockView, 
   if _fastPath(shape == 0) {
     let jt = cell.jsType
     if _fastPath(jt >= LLINT_JSTYPE_FIRST_TYPED_ARRAY) {
-      return canaryValue(cell.typedArrayLoad(kind: jt &- LLINT_JSTYPE_FIRST_TYPED_ARRAY, index: index, numberTag: numberTag), numberTag)
+      return unsafe canaryValue(cell.typedArrayLoad(kind: jt &- LLINT_JSTYPE_FIRST_TYPED_ARRAY, index: index, numberTag: numberTag), numberTag)
     }
     if jt == LLINT_JSTYPE_STRING, let ch = cell.fastStringChar(at: index) {
       return canaryValue(x23.vm.singleCharString(ch), numberTag)
@@ -551,11 +551,11 @@ func opGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
   if _fastPath(base & notCellMask == 0) {
     let w2 = win.u16(5)
     let meta = md.entry(39, UInt32(UInt8(truncatingIfNeeded: w2)), size: LLINT_ARRAY_PROFILE_METADATA_SIZE, align: 4)
-    let cell = JSCellView(base, notCellMask)
-    meta.setLastSeenStructureID(cell.structureID)
+    let cell = unsafe JSCellView(base, notCellMask)
+    unsafe meta.setLastSeenStructureID(cell.structureID)
     let property = f.value(sbyte(w, 2))
     if _fastPath(property >= numberTag) {
-      let v = getByValLoad(cell, property, x23, numberTag)
+      let v = unsafe getByValLoad(cell, property, x23, numberTag)
       if _fastPath(v != 0) {
         f.write(sbyte(w, 0), v)
         md.profileValue(UInt32(byte(w, 3)), v)
@@ -635,7 +635,7 @@ func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
     let base = f.value(sbyte(w, 1))
     let key = f.value(sbyte(w, 2))
     if base & notCellMask == 0, key >= numberTag,
-       let v = getByValIndexedSlowFast(JSCellView(base, notCellMask), key, x23, md.entry(39, UInt32(win.u16(5) & 0xff), size: LLINT_ARRAY_PROFILE_METADATA_SIZE, align: 4), numberTag) {
+       let v = getByValIndexedSlowFast(unsafe JSCellView(base, notCellMask), key, x23, md.entry(39, UInt32(win.u16(5) & 0xff), size: LLINT_ARRAY_PROFILE_METADATA_SIZE, align: 4), numberTag) {
       f.write(sbyte(w, 0), v)
       md.profileValue(UInt32(byte(w, 3)), v)
       become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
@@ -643,8 +643,8 @@ func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
     // arr[-1] on an array that definitely lacks "-1" (stack[stack.length - 1] on an empty stack): undefined, with no
     // array-profile change (getByVal's index path never sees a negative key).
     if base & notCellMask == 0, key == (numberTag | UInt64(UInt32(bitPattern: -1))),
-       JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_ARRAY,
-       x23.globalObject.definitelyNegativeOneMiss(JSCellView(base, notCellMask)) {
+       unsafe JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_ARRAY,
+       x23.globalObject.definitelyNegativeOneMiss(unsafe JSCellView(base, notCellMask)) {
 #if LLINT_NEG_ONE_NEG
       let v = key  // negative control
 #else
@@ -656,12 +656,12 @@ func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
     }
     // array["44"]: an index-like string key read as the index (getByVal's toPropertyKey + parseIndex). Holes and the
     // rest go to C++.
-    if (base | key) & notCellMask == 0, JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_ARRAY,
-       let i = JSCellView(key, notCellMask).stringIndexKey {
+    if (base | key) & notCellMask == 0, unsafe JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_ARRAY,
+       let i = unsafe JSCellView(key, notCellMask).stringIndexKey {
 #if LLINT_STRING_INDEX_NEG
-      let v = getByValLoad(JSCellView(base, notCellMask), numberTag | UInt64(UInt32(bitPattern: i) &+ 1), x23, numberTag)
+      let v = getByValLoad(unsafe JSCellView(base, notCellMask), numberTag | UInt64(UInt32(bitPattern: i) &+ 1), x23, numberTag)
 #else
-      let v = getByValLoad(JSCellView(base, notCellMask), numberTag | UInt64(UInt32(bitPattern: i)), x23, numberTag)
+      let v = unsafe getByValLoad(unsafe JSCellView(base, notCellMask), numberTag | UInt64(UInt32(bitPattern: i)), x23, numberTag)
 #endif
       if v != 0 {
         f.write(sbyte(w, 0), v)
@@ -669,10 +669,10 @@ func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
         become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
       }
     }
-    if (base | key) & notCellMask == 0, let uid = JSCellView(key, notCellMask).propertyKeyUID {
+    if (base | key) & notCellMask == 0, let uid = unsafe JSCellView(key, notCellMask).propertyKeyUID {
       // array["length"]: the megamorphic cache never holds length (arrays answer it outside their property tables);
       // a JSArray with indexed storage answers publicLength, as op_get_length's ArrayLength mode does.
-      let cell0 = JSCellView(base, notCellMask)
+      let cell0 = unsafe JSCellView(base, notCellMask)
       if uid == x23.vm.lengthUID, cell0.jsType == LLINT_JSTYPE_ARRAY, cell0.indexingTypeAndMisc & LLINT_INDEXING_SHAPE_MASK != 0 {
         let length = cell0.butterfly.publicLengthInt32
         if length >= 0 {
@@ -682,7 +682,7 @@ func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
           become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
         }
       }
-      if let v = x23.vm.megamorphicLoad(JSCellView(base, notCellMask), uid) {
+      if let v = x23.vm.megamorphicLoad(unsafe JSCellView(base, notCellMask), uid) {
         f.write(sbyte(w, 0), v)
         md.profileValue(UInt32(byte(w, 3)), v)
         become table[UInt8(truncatingIfNeeded: win.u16(5) &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, rb)
@@ -690,7 +690,7 @@ func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 #if !LLINT_NO_GETTER_CALLS
       // A JS getter through the megamorphic getter cache (llintFillMegamorphicLoadCache fills it for atom and symbol
       // keys), such as a static getter read as `this.constructor[Symbol.species]`.
-      if x23.vm.megamorphicGetter(JSCellView(base, notCellMask), uid) != nil {
+      if x23.vm.megamorphicGetter(unsafe JSCellView(base, notCellMask), uid) != nil {
         become llintGetByValMegamorphicGetterCall(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
       }
 #endif
@@ -698,11 +698,11 @@ func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
       // holds a miss on a dictionary, so no fill is pre-empted). An own data property is answered and recorded in the
       // megamorphic cache as the C++ fill would record it, so a repeated key hits the cache; a prototype hit through a
       // dictionary is not cacheable there and is just answered.
-      let cell = JSCellView(base, notCellMask)
-      if cell.structure.isDictionary, JSCellView(key, notCellMask).isNonIndexKey,
-         let r = cell.lookUpDataPropertyDetail(uid, notCellMask: notCellMask) {
+      let cell = unsafe JSCellView(base, notCellMask)
+      if cell.structure.isDictionary, unsafe JSCellView(key, notCellMask).isNonIndexKey,
+         let r = unsafe cell.lookUpDataPropertyDetail(uid, notCellMask: notCellMask) {
         if r.found && r.own && r.offset >= 0 && r.offset <= 0xffff {
-          swift_llint_megamorphic_fill_own_hit(x23.vm.raw, cell.raw, uid, UInt16(truncatingIfNeeded: r.offset))
+          swift_llint_megamorphic_fill_own_hit(x23.vm.raw, cell.raw, uid.raw, UInt16(truncatingIfNeeded: r.offset))
         }
 #if LLINT_DICT_MISS_NEG
         let v = r.found ? r.value : UInt64(LLINT_JSVALUE_NULL)  // negative control
@@ -745,16 +745,16 @@ func llintGetByValMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, 
   let f = cfr.open(x23, rb)
   let base = f.value(sbyte(w, 1))
   let key = f.value(sbyte(w, 2))
-  guard (base | key) & notCellMask == 0, let uid = JSCellView(key, notCellMask).propertyKeyUID,
-        let e = x23.vm.megamorphicGetter(JSCellView(base, notCellMask), uid) else {
+  guard (base | key) & notCellMask == 0, let uid = unsafe JSCellView(key, notCellMask).propertyKeyUID,
+        let e = x23.vm.megamorphicGetter(unsafe JSCellView(base, notCellMask), uid) else {
     become llintGetByValSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let getterSetter = e.holder.property(e.offset)
-  guard getterSetter & notCellMask == 0, JSCellView(getterSetter, notCellMask).jsType == LLINT_JSTYPE_GETTER_SETTER else {
+  guard getterSetter & notCellMask == 0, unsafe JSCellView(getterSetter, notCellMask).jsType == LLINT_JSTYPE_GETTER_SETTER else {
     become llintGetByValSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
-  let getter = JSCellView(getterSetter, notCellMask).getterSetterGetter
-  guard let t = LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
+  let getter = unsafe JSCellView(getterSetter, notCellMask).getterSetterGetter
+  guard let t = unsafe LLIntFrameOps.virtualLookup(getter, codeOffset: LLINT_EXECUTABLE_JIT_CODE_FOR_CALL_ARITY,
                                             codeBlockOffset: LLINT_FUNCTION_EXECUTABLE_CODE_BLOCK_FOR_CALL), !t.isInternal else {
     become llintGetByValSlowC(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
@@ -764,8 +764,8 @@ func llintGetByValMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, 
 #else
   let thisValue = base
 #endif
-  LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
-  LLIntRegs.callReturningTo(t.code, llintRetentry_GetByVal, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
+  unsafe LLIntRegs.setSP(CallFrame.pushGetterFrame(belowSP: LLIntRegs.sp(), callee: getter, codeBlock: t.codeBlock, thisValue: thisValue))
+  unsafe LLIntRegs.callReturningTo(t.code, llintRetentry_GetByVal, md, pb, numberTag, notCellMask, t.codeBlock, t.code, 0)
 }
 #endif
 
@@ -785,14 +785,14 @@ func resolveScopeCore(_ meta: MetadataEntry, _ f: FrameSpan, _ scopeSlot: Int) -
     var scope = f.read(scopeSlot)
     var depth = meta.resolveScopeDepthOrEpoch
     while _slowPath(depth != 0) {
-      scope = scopeChainCell(scope).nextScope
+      scope = unsafe scopeChainCell(scope).nextScope
       depth &-= 1
     }
     return scope
   }
   if type == 0 {
     let scope = meta.resolveScopeConstantScope
-    return scopeChainCell(scope).globalLexicalBindingEpoch == meta.resolveScopeDepthOrEpoch ? scope : 0
+    return unsafe scopeChainCell(scope).globalLexicalBindingEpoch == meta.resolveScopeDepthOrEpoch ? scope : 0
   }
   if type == 5 {
     return meta.resolveScopeConstantScope
@@ -821,21 +821,21 @@ func opResolveScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 
 // The resolve types in order of frequency: GlobalVar / GlobalLexicalVar, ClosureVar, then GlobalProperty.
 @inline(always)
-func getFromScopeCore(_ meta: MetadataEntry, _ f: FrameSpan, _ scopeSlot: Int, _ numberTag: UInt64) -> UInt64 {
+@unsafe func getFromScopeCore(_ meta: MetadataEntry, _ f: FrameSpan, _ scopeSlot: Int, _ numberTag: UInt64) -> UInt64 {
   let type = meta.cachedStructureID & 1023
   if _fastPath(type &- 1 < 2) {
 #if LLINT_SCOPE_NEG
-    return canaryValue(meta.derefU64(at: LLINT_SCOPE_ACCESS_OPERAND) ^ 1, numberTag)
+    return canaryValue(meta.scopeOperandValue ^ 1, numberTag)
 #else
-    return canaryValue(meta.derefU64(at: LLINT_SCOPE_ACCESS_OPERAND), numberTag)
+    return canaryValue(meta.scopeOperandValue, numberTag)
 #endif
   }
   if _fastPath(type == 3) {
-    let scope = f.bytecodeCellOperand(scopeSlot)
+    let scope = unsafe f.bytecodeCellOperand(scopeSlot)
     return canaryValue(scope.lexicalVar(meta.scopeAccessOperand), numberTag)
   }
   if type == 0 {
-    let scope = f.bytecodeCellOperand(scopeSlot)
+    let scope = unsafe f.bytecodeCellOperand(scopeSlot)
     if scope.structureID == meta.scopeAccessStructureOrWatchpoint {
       let offset = Int32(truncatingIfNeeded: meta.scopeAccessOperand)
       return canaryValue(scope.property(offset), numberTag)
@@ -854,7 +854,7 @@ func opGetFromScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
   let w = win.u32(0) // opcode, dst, scope, var
   let w2 = win.u32(6) // offset, valueProfile, metadataID, next opcode
   let meta = md.entry(31, UInt32(byte(w2, 2)), size: LLINT_SCOPE_ACCESS_METADATA_SIZE, align: 8)
-  let v = getFromScopeCore(meta, f, sbyte(w, 2), numberTag)
+  let v = unsafe getFromScopeCore(meta, f, sbyte(w, 2), numberTag)
   if _fastPath(v != 0) {
     md.profileValue(UInt32(byte(w2, 1)), v)
     f.write(sbyte(w, 1), v)

@@ -37,7 +37,7 @@ func createDirectArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallF
 #else
   let stored = length
 #endif
-  guard let v = x23.vm.makeDirectArguments(structureID: x23.globalObject.directArgumentsStructureID, callee: cfr.calleeValue,
+  guard let v = unsafe x23.vm.makeDirectArguments(structureID: x23.globalObject.directArgumentsStructureID, callee: cfr.calleeValue,
                                            length: stored, capacity: capacity, frame: cfr) else { return false }
   cfr.open(x23).storeW(W.self, pb.stream(x23.unlinked), pc, 1, v)
   return true
@@ -46,7 +46,7 @@ func createDirectArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallF
 
 // op_create_lexical_environment (dst, scope, symbolTable, initialValue) allocated inline; false sends it to
 // llint_slow_path_create_lexical_environment.
-@inline(always)
+@unsafe @inline(always)
 func createLexicalEnvironmentW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                                 _ pb: BytecodePtr, _ notCellMask: UInt64) -> Bool {
 #if LLINT_NO_INLINE_LEXICAL_ENVIRONMENT
@@ -56,8 +56,8 @@ func createLexicalEnvironmentW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: Ca
   let f = cfr.open(x23)
   let table = f.operandW(W.self, bs, pc, 3)
   guard table & notCellMask == 0,
-        let v = x23.vm.makeLexicalEnvironment(globalObject: x23.globalObject, scope: f.read(W.reg(bs, pc, 2)),
-                                              symbolTable: JSCellView(table, notCellMask), initialValue: f.operandW(W.self, bs, pc, 4))
+        let v = unsafe x23.vm.makeLexicalEnvironment(globalObject: x23.globalObject, scope: f.read(W.reg(bs, pc, 2)),
+                                              symbolTable: unsafe JSCellView(table, notCellMask), initialValue: f.operandW(W.self, bs, pc, 4))
   else { return false }
   f.storeW(W.self, bs, pc, 1, v)
   return true
@@ -87,7 +87,7 @@ func newArrayW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: 
 
 // op_is_callable (dst, operand): JSCell::isCallable without getCallData: JSFunction and InternalFunction are callable,
 // other objects and non-objects not unless they override getCallData (C++).
-@inline(always)
+@unsafe @inline(always)
 func isCallableW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                                   _ notCellMask: UInt64) -> Bool {
   let bs = pb.stream(x23.unlinked)
@@ -95,7 +95,7 @@ func isCallableW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
   let v = f.operandW(W.self, bs, pc, 2)
   var r = false
   if v & notCellMask == 0 {
-    let cell = JSCellView(v, notCellMask)
+    let cell = unsafe JSCellView(v, notCellMask)
     let t = cell.jsType
     if t == LLINT_JSTYPE_JS_FUNCTION || t == LLINT_JSTYPE_INTERNAL_FUNCTION {
 #if LLINT_IS_CALLABLE_NEG
@@ -113,16 +113,18 @@ func isCallableW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
 
 // op_create_cloned_arguments (dst): a strict function's arguments object inline, up to 32 arguments; false sends it
 // to llint_slow_path_create_cloned_arguments.
-@inline(always)
+@unsafe @inline(always)
 func createClonedArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                                              _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let count = Int(cfr.argumentCountIncludingThis) &- 1
   let callee = cfr.calleeValue
-  guard count >= 0, count <= 32, callee & notCellMask == 0, JSCellView(callee, notCellMask).jsType == LLINT_JSTYPE_JS_FUNCTION,
-        let v = x23.vm.makeClonedArguments(globalObject: x23.globalObject, callee: callee, count: count, numberTag: numberTag,
-                                           element: { cfr.argumentValue(1 &+ $0) ?? LLINT_JSVALUE_UNDEFINED })
+  // A local function, not a closure: no `unsafe` is written inside a closure outside the view files.
+  @unsafe func argument(_ i: Int) -> UInt64 { unsafe cfr.argumentValue(1 &+ i) ?? LLINT_JSVALUE_UNDEFINED }
+  guard count >= 0, count <= 32, callee & notCellMask == 0, unsafe JSCellView(callee, notCellMask).jsType == LLINT_JSTYPE_JS_FUNCTION,
+        let v = unsafe x23.vm.makeClonedArguments(globalObject: x23.globalObject, callee: callee, count: count, numberTag: numberTag,
+                                           element: argument)
   else { return false }
   f.storeW(W.self, bs, pc, 1, v)
   return true
@@ -138,9 +140,10 @@ func createRestW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
   let skip = Int(W.uns(bs, pc, 2))
   let argc = Int(cfr.argumentCountIncludingThis) &- 1
   let count = argc > skip ? argc &- skip : 0
+  // A local function, not a closure: no `unsafe` is written inside a closure outside the view files.
+  @unsafe func argument(_ i: Int) -> UInt64 { unsafe cfr.argumentValue(1 &+ skip &+ i) ?? LLINT_JSVALUE_UNDEFINED }
   guard count <= 32,
-        let v = x23.vm.makeRestArray(globalObject: x23.globalObject, count: count,
-                                     element: { cfr.argumentValue(1 &+ skip &+ $0) ?? LLINT_JSVALUE_UNDEFINED })
+        let v = unsafe x23.vm.makeRestArray(globalObject: x23.globalObject, count: count, element: argument)
   else { return false }
   f.storeW(W.self, bs, pc, 1, v)
   return true
@@ -148,14 +151,14 @@ func createRestW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
 
 // op_new_reg_exp (dst, regexp) allocated inline; false sends it to llint_slow_path_new_reg_exp.
 @inline(always)
-func newRegExpW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
+@unsafe func newRegExpW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                                  _ numberTag: UInt64) -> Bool {
 #if LLINT_NO_INLINE_NEW_REGEXP
   return false
 #else
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  guard let v = x23.vm.makeRegExpObject(globalObject: x23.globalObject, regExp: f.operandW(W.self, bs, pc, 2), numberTag: numberTag)
+  guard let v = unsafe x23.vm.makeRegExpObject(globalObject: x23.globalObject, regExp: f.operandW(W.self, bs, pc, 2), numberTag: numberTag)
   else { return false }
   f.storeW(W.self, bs, pc, 1, v)
   return true
@@ -186,7 +189,7 @@ func newArrayWithSizeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
 
 // op_new_array_buffer (dst, immutableButterfly constant, recommendedIndexingType; ArrayAllocationProfile):
 // a copy-on-write array over the constant butterfly; false sends it to slow_path_new_array_buffer.
-@inline(always)
+@unsafe @inline(always)
 func newArrayBufferW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable,
                                       _ pb: BytecodePtr, _ notCellMask: UInt64) -> Bool {
 #if LLINT_NO_INLINE_NEW_ARRAY
@@ -197,7 +200,7 @@ func newArrayBufferW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
   let butterflyCell = f.operandW(W.self, bs, pc, 2)
   guard butterflyCell & notCellMask == 0 else { return false }
   let profile = md.entry(Int(LLINT_OP_NEW_ARRAY_BUFFER), W.uns(bs, pc, 4), size: UInt32(LLINT_NEW_ARRAY_BUFFER_METADATA_SIZE), align: 8)
-  guard let v = x23.vm.makeCopyOnWriteArray(globalObject: x23.globalObject, profile: profile, cellButterfly: JSCellView(butterflyCell, notCellMask))
+  guard let v = x23.vm.makeCopyOnWriteArray(globalObject: x23.globalObject, profile: profile, cellButterfly: unsafe JSCellView(butterflyCell, notCellMask))
   else { return false }
   f.storeW(W.self, bs, pc, 1, v)
   return true
@@ -206,7 +209,7 @@ func newArrayBufferW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
 
 // op_typeof_is_object (dst, operand): jsTypeofIsObject, which is `typeof v === "object"`: null, and objects
 // that neither masquerade as undefined nor are callable. Classified as typeofW does; false sends it to C++.
-@inline(always)
+@unsafe @inline(always)
 func typeofIsObjectW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                                       _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool {
   let bs = pb.stream(x23.unlinked)
@@ -214,7 +217,7 @@ func typeofIsObjectW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
   let v = f.operandW(W.self, bs, pc, 2)
   let r: Bool
   if v & notCellMask == 0 {
-    let cell = JSCellView(v, notCellMask)
+    let cell = unsafe JSCellView(v, notCellMask)
     if cell.jsType >= LLINT_JSTYPE_OBJECT {
       let flags = cell.typeFlags
       guard flags & LLINT_TYPE_FLAG_MASQUERADES_AS_UNDEFINED == 0 else { return false }
@@ -246,20 +249,20 @@ func newFunctionW<W: OperandWidth>(_: W.Type, isExpression: Bool, _ pc: UInt, _ 
 #else
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  let parts = swift_llint_new_function_parts(SwiftLLIntCPtr(raw: x23.raw), W.uns(bs, pc, 3), isExpression ? 1 : 0)
+  let parts = swift_llint_new_function_parts(llintCPointer(x23.raw), W.uns(bs, pc, 3), isExpression ? 1 : 0)
   guard parts.first != 0 else { return false }
 #if LLINT_NEW_FUNC_NEG
   let scope = UInt64(x23.globalObject.raw)  // negative control: the global scope
 #else
   let scope = f.read(W.reg(bs, pc, 2))
 #endif
-  guard let v = x23.vm.makeFunction(executable: parts.first, structure: parts.second, scope: scope) else { return false }
+  guard let v = unsafe x23.vm.makeFunction(executable: parts.first, structure: parts.second, scope: scope) else { return false }
   f.storeW(W.self, bs, pc, 1, v)
   return true
 #endif
 }
 
-@inline(always)
+@unsafe @inline(always)
 func switchCharW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView,
                                   _ pb: BytecodePtr, _ notCellMask: UInt64) -> UInt? {
   let bs = pb.stream(x24)
@@ -268,7 +271,7 @@ func switchCharW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
   canaryTrap()
   let fallThrough = UInt(bitPattern: Int(bitPattern: pc) &+ Int(entry.defaultOffset))
   guard v & notCellMask == 0 else { return fallThrough }
-  let cell = JSCellView(v, notCellMask)
+  let cell = unsafe JSCellView(v, notCellMask)
   guard cell.jsType == LLINT_JSTYPE_STRING else { return fallThrough }
   let inspected = cell.switchCharInspect()
   if inspected.isRopeLen1 { return nil }
@@ -277,14 +280,14 @@ func switchCharW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
   return UInt(bitPattern: Int(bitPattern: pc) &+ Int(off))
 }
 
-@inline(always)
+@unsafe @inline(always)
 func getPropertyEnumeratorW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                              _ pb: BytecodePtr, _ notCellMask: UInt64) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let v = f.operandW(W.self, bs, pc, 2)
   guard v & notCellMask == 0 else { return .slow }
-  let cell = JSCellView(v, notCellMask)
+  let cell = unsafe JSCellView(v, notCellMask)
   guard cell.indexingTypeAndMisc & LLINT_INDEXING_TYPE_MASK <= LLINT_INDEXING_ARRAY_WITH_UNDECIDED else { return .slow }
   guard let e = cell.structure.cachedPropertyNameEnumerator else { return .slow }
   canaryTrap()
@@ -292,24 +295,24 @@ func getPropertyEnumeratorW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallF
   return .done
 }
 
-@inline(always)
 // cold: false in the handler, which leaves enumeratorNextColdW (a call) to its .slow tail, true there.
+@unsafe @inline(always)
 func enumeratorNextW<W: OperandWidth>(_: W.Type, cold: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                       _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  guard UInt32(truncatingIfNeeded: f.read(W.reg(bs, pc, 2))) == 2 else { return cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
+  guard UInt32(truncatingIfNeeded: f.read(W.reg(bs, pc, 2))) == 2 else { return unsafe cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
   let base = f.operandW(W.self, bs, pc, 4)
   guard base & notCellMask == 0 else { return .slow }
-  let e = f.bytecodeCellOperand(W.reg(bs, pc, 5))
-  guard e.enumeratorStructureIDForNames == JSCellView(base, notCellMask).structureID else { return .slow }
+  let e = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 5))
+  guard unsafe e.enumeratorStructureIDForNames == JSCellView(base, notCellMask).structureID else { return .slow }
   let indexReg = W.reg(bs, pc, 3)
   let index = f.read(indexReg) &+ 1
   let idx32 = UInt32(truncatingIfNeeded: index)
   let end = e.enumeratorEndPropertyIndex
-  guard idx32 < end else { return cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
+  guard idx32 < end else { return unsafe cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
   canaryTrap()
   f.write(indexReg, index)
-  f.storeW(W.self, bs, pc, 1, e.enumeratorName(at: idx32, end: end))
+  unsafe f.storeW(W.self, bs, pc, 1, e.enumeratorName(at: idx32, end: end))
   return .done
 }

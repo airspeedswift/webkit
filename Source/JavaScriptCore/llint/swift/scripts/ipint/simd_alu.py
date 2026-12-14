@@ -44,7 +44,7 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
   let av = st.{get_v}(1)
   let r = Builtin.sext_Vec{lanes}xInt1_{vbt}(Builtin.cmp_{pred}_{vbt}(av, bv))
   st.{set_v}(1, r)
-  st.drop(1)
+  unsafe st.drop(1)
 ''' + tail
 
     for vt, ivt, lanes, bits in [('f32x4', 'Vec4xInt32', 4, 32), ('f64x2', 'Vec2xInt64', 2, 64)]:
@@ -57,7 +57,7 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
   let av = st.{get_f}(1)
   let r = Builtin.sext_Vec{lanes}xInt1_{ivt}(Builtin.fcmp_{pred}_{fvt}(av, bv))
   st.{set_i}(1, r)
-  st.drop(1)
+  unsafe st.drop(1)
 ''' + tail
 
     # 2. v128 bitwise & any_true & laneselect
@@ -75,14 +75,14 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
         return head + f'''  let bv = st.v128(0)
   let av = st.v128(1)
   st.setV128(1, {op_expr})
-  st.drop(1)
+  unsafe st.drop(1)
 ''' + tail
     if short == 'v128_bitselect' or short.endswith('_relaxed_laneselect'):
         return head + '''  let mask = st.v128(0)
   let bv = st.v128(1)
   let av = st.v128(2)
   st.setV128(2, SIMD2<UInt64>((av[0] & mask[0]) | (bv[0] & ~mask[0]), (av[1] & mask[1]) | (bv[1] & ~mask[1])))
-  st.drop(2)
+  unsafe st.drop(2)
 ''' + tail
     if short == 'v128_any_true':
         return head + '''  let v = st.v128(0)
@@ -118,7 +118,7 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
                 return head + f'''  let bv = st.{get_v}(0)
   let av = st.{get_v}(1)
   st.{set_v}(1, Builtin.{bop}_{vn}(av, bv))
-  st.drop(1)
+  unsafe st.drop(1)
 ''' + tail
         for sop, intr in [('add_sat_s', 'sadd_sat'), ('add_sat_u', 'uadd_sat'),
                           ('sub_sat_s', 'ssub_sat'), ('sub_sat_u', 'usub_sat'),
@@ -128,7 +128,7 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
                 return head + f'''  let bv = st.{get_v}(0)
   let av = st.{get_v}(1)
   st.{set_v}(1, Builtin.int_{intr}_{vn}(av, bv))
-  st.drop(1)
+  unsafe st.drop(1)
 ''' + tail
         for shop, intr in [('shl', 'shl'), ('shr_s', 'ashr'), ('shr_u', 'lshr')]:
             if short == f'{vt}_{shop}':
@@ -138,7 +138,7 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
   let sv = {splat_fn}(amt)
   let av = st.{get_v}(1)
   st.{set_v}(1, Builtin.{intr}_{vn}(av, sv))
-  st.drop(1)
+  unsafe st.drop(1)
 ''' + tail
 
     if short == 'i8x16_popcnt':
@@ -151,13 +151,13 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
         return head + f'''  let bv = st.{get_v}(0)
   let av = st.{get_v}(1)
   st.{set_v}(1, Builtin.int_aarch64_neon_urhadd_{vn}(av, bv))
-  st.drop(1)
+  unsafe st.drop(1)
 ''' + tail
     if short in ('i16x8_q15mulr_sat_s', 'i16x8_relaxed_q15mulr_s'):
         return head + '''  let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
   st.setVec16x8(1, Builtin.int_aarch64_neon_sqrdmulh_Vec8xInt16(av, bv))
-  st.drop(1)
+  unsafe st.drop(1)
 ''' + tail
     if short == 'i8x16_bitmask':
         return head + '''  let av = st.vec8x16(0)

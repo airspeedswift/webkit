@@ -120,7 +120,7 @@ func ipint{camel(name)}({SIG}) {{
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }}
@@ -129,7 +129,7 @@ func ipint{camel(name)}({SIG}) {{
 def call(name, prepush, cargs, throws, popbytes, result, lenoff, adv):
     C = camel(name)
     # entry: pre-pushes, saveCallSiteIndex, the instance, then the call piece with (instance, sp)
-    pre_md = '  let md = IPIntMetadata(mc)\n' if prepush else ''
+    pre_md = '  let md = unsafe IPIntMetadata(mc)\n' if prepush else ''
     pre = ''.join(f'  IPIntStack.pushInt(UInt64(md.u8({o})))\n' for o in prepush)
     entry = f'''@_silgen_name("swift_ipint_conv_{name}")
 @convention(preserve: "x19")
@@ -139,7 +139,7 @@ func ipint{C}({SIG}) {{
 }}
 '''
     uses_md = any(isinstance(x, tuple) for x in cargs)
-    call_md = '  let md = IPIntMetadata(mc)\n' if uses_md else ''
+    call_md = '  let md = unsafe IPIntMetadata(mc)\n' if uses_md else ''
     args = []
     for x in cargs:
         if x == 'sp':
@@ -167,7 +167,7 @@ func ipint{C}Call({SIG}, _ instance: UInt, _ sp: UInt) {{
 #else
   let r = ipint_extern_{name}({callargs})
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
 {unused_r}{throwpart}  become ipint{C}Result({ARGS}, {resultarg})
 }}
 '''
@@ -179,12 +179,12 @@ func ipint{C}Call({SIG}, _ instance: UInt, _ sp: UInt) {{
   IPIntStack.pushInt(UInt64(result))
 #endif
 '''
-    drop = f'  IPIntStack().drop({popbytes // 16})\n' if popbytes else ''
+    drop = f'  unsafe IPIntStack().drop({popbytes // 16})\n' if popbytes else ''
     resp = f'''@_silgen_name("swift_ipint_conv_{name}_result")
 @convention(preserve: "x19")
 @inline(never)
 func ipint{C}Result({SIG}, _ result: UInt) {{
-{drop}{push}  let md = IPIntMetadata(mc)
+{drop}{push}  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8({lenoff}))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ {adv}, next, d, e)
 }}

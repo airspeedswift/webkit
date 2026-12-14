@@ -71,7 +71,7 @@ for name, expr in BIN.items():
                        '  let rhs = st.u64(0)\n  let lhs = st.u64(1)\n'
                        + neg(expr) +
                        '  st.setV128(1, SIMD2<UInt64>(x, x))\n'
-                       '  st.drop(1)\n'))
+                       '  unsafe st.drop(1)\n'))
 for sym, expr in UN.items():
     names.append(sym)
     out.append(fn(sym, '  let st = IPIntStack()\n'

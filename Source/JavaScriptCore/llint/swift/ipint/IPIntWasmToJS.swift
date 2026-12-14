@@ -69,20 +69,20 @@
 
 import Builtin
 
-@inline(always) private func w2jLoad(_ address: UInt) -> UInt {
-  IPIntRecord.load(address, as: UInt.self)
+@unsafe @inline(always) private func w2jLoad(_ address: UInt) -> UInt {
+  unsafe IPIntRecord.load(address, as: UInt.self)
 }
 
-@inline(always) private func w2jLoadDouble(_ address: UInt) -> Double {
-  IPIntRecord.load(address, as: Double.self)
+@unsafe @inline(always) private func w2jLoadDouble(_ address: UInt) -> Double {
+  unsafe IPIntRecord.load(address, as: Double.self)
 }
 
-@inline(always) private func w2jStore(_ address: UInt, _ value: UInt) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func w2jStore(_ address: UInt, _ value: UInt) {
+  unsafe IPIntRecord.store(address, value)
 }
 
-@inline(always) private func w2jStoreDouble(_ address: UInt, _ value: Double) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func w2jStoreDouble(_ address: UInt, _ value: Double) {
+  unsafe IPIntRecord.store(address, value)
 }
 
 // The register save area / result area: x0..x7 at +0, d0..d7 at +0x40 (forEachWasmArgumentGPR / FPR).
@@ -93,14 +93,7 @@ private let w2jFrameSize: UInt = 0x80 &+ UInt(bitPattern: IPINT_WASM_TO_JS_SCRAT
 typealias IPIntWasmToJSResume = @convention(preserve: "x19") @convention(thin) (
   UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt) -> Void
 
-// The return stub (interpreter/RetStub.swift, its own object).
-@_silgen_name("swift_ipint_wasm_ret_stub")
-@convention(preserve: "x19")
-func ipintWasmRetStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
-                      _ x27: UInt, _ x28: UInt,
-                      _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt, _ r7: UInt,
-                      _ f0: Double, _ f1: Double, _ f2: Double, _ f3: Double, _ f4: Double, _ f5: Double,
-                      _ f6: Double, _ f7: Double)
+// The return stub, ipintWasmRetStub, is declared in IPIntViews.swift.
 
 // MARK: - The entry
 
@@ -118,41 +111,41 @@ func ipintWasmToJSWrapperEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
   let callerFP = IPIntRegs.fp()
   let returnPC = UInt(Builtin.readLinkRegister())
   let cfr = IPIntRegs.sp() &- 16
-  IPIntRegs.setSP(cfr)
-  w2jStore(cfr, callerFP)
-  w2jStore(cfr &+ 8, returnPC)
-  Builtin.writeFramePointer(cfr._builtinWordValue)
+  unsafe IPIntRegs.setSP(cfr)
+  unsafe w2jStore(cfr, callerFP)
+  unsafe w2jStore(cfr &+ 8, returnPC)
+  unsafe IPIntRegs.setFP(cfr)
   let regs = cfr &- w2jFrameSize
-  IPIntRegs.setSP(regs)
-  w2jStore(cfr &+ UInt(bitPattern: IPINT_WASM_TO_JS_RETURN_PC_SLOT), pc)
-  w2jStore(cfr &+ UInt(bitPattern: IPINT_WASM_TO_JS_MC_SLOT), mc)
-  let callable = w2jLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
-  w2jStore(cfr &+ UInt(bitPattern: IPINT_WASM_TO_JS_CALLABLE_FUNCTION_SLOT), callable)
-  w2jStore(regs, r0)
-  w2jStore(regs &+ 8, r1)
-  w2jStore(regs &+ 16, r2)
-  w2jStore(regs &+ 24, r3)
-  w2jStore(regs &+ 32, r4)
-  w2jStore(regs &+ 40, r5)
+  unsafe IPIntRegs.setSP(regs)
+  unsafe w2jStore(cfr &+ UInt(bitPattern: IPINT_WASM_TO_JS_RETURN_PC_SLOT), pc)
+  unsafe w2jStore(cfr &+ UInt(bitPattern: IPINT_WASM_TO_JS_MC_SLOT), mc)
+  let callable = unsafe w2jLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  unsafe w2jStore(cfr &+ UInt(bitPattern: IPINT_WASM_TO_JS_CALLABLE_FUNCTION_SLOT), callable)
+  unsafe w2jStore(regs, r0)
+  unsafe w2jStore(regs &+ 8, r1)
+  unsafe w2jStore(regs &+ 16, r2)
+  unsafe w2jStore(regs &+ 24, r3)
+  unsafe w2jStore(regs &+ 32, r4)
+  unsafe w2jStore(regs &+ 40, r5)
 #if IPINT_W2J_NEG1
   w2jStore(regs &+ 48, r7)
   w2jStore(regs &+ 56, r6)
 #else
-  w2jStore(regs &+ 48, r6)
-  w2jStore(regs &+ 56, r7)
+  unsafe w2jStore(regs &+ 48, r6)
+  unsafe w2jStore(regs &+ 56, r7)
 #endif
-  w2jStoreDouble(regs &+ w2jFPROffset, f0)
-  w2jStoreDouble(regs &+ w2jFPROffset &+ 8, f1)
-  w2jStoreDouble(regs &+ w2jFPROffset &+ 16, f2)
-  w2jStoreDouble(regs &+ w2jFPROffset &+ 24, f3)
-  w2jStoreDouble(regs &+ w2jFPROffset &+ 32, f4)
-  w2jStoreDouble(regs &+ w2jFPROffset &+ 40, f5)
+  unsafe w2jStoreDouble(regs &+ w2jFPROffset, f0)
+  unsafe w2jStoreDouble(regs &+ w2jFPROffset &+ 8, f1)
+  unsafe w2jStoreDouble(regs &+ w2jFPROffset &+ 16, f2)
+  unsafe w2jStoreDouble(regs &+ w2jFPROffset &+ 24, f3)
+  unsafe w2jStoreDouble(regs &+ w2jFPROffset &+ 32, f4)
+  unsafe w2jStoreDouble(regs &+ w2jFPROffset &+ 40, f5)
 #if IPINT_W2J_NEG2
   w2jStoreDouble(regs &+ w2jFPROffset &+ 48, f7)
   w2jStoreDouble(regs &+ w2jFPROffset &+ 56, f6)
 #else
-  w2jStoreDouble(regs &+ w2jFPROffset &+ 48, f6)
-  w2jStoreDouble(regs &+ w2jFPROffset &+ 56, f7)
+  unsafe w2jStoreDouble(regs &+ w2jFPROffset &+ 48, f6)
+  unsafe w2jStoreDouble(regs &+ w2jFPROffset &+ 56, f7)
 #endif
   become ipintWasmToJSStackSizeCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), callable)
 }
@@ -179,7 +172,7 @@ func ipintWasmToJSAllocate(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
   let cfr = IPIntRegs.fp()
   let regs = cfr &- w2jFrameSize
   let calleeSP = regs &- size
-  IPIntRegs.setSP(calleeSP)
+  unsafe IPIntRegs.setSP(calleeSP)
   become ipintWasmToJSMarshalArgumentsCall(a, b, mb, bc, c, mc, pc, d, e, calleeSP, cfr, regs, IPIntRegs.instance())
 }
 
@@ -210,13 +203,13 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
                        _ d: UInt, _ e: UInt) {
   let cfr = IPIntRegs.fp()
   let sp = IPIntRegs.sp()
-  let callable = w2jLoad(cfr &+ UInt(bitPattern: IPINT_WASM_TO_JS_CALLABLE_FUNCTION_SLOT))
-  let importFunction = w2jLoad(callable &+ UInt(bitPattern: IPINT_IMPORTABLE_FUNCTION_IMPORT_FUNCTION_OFFSET))
-  let cli = w2jLoad(callable &+ UInt(bitPattern: IPINT_IMPORTABLE_FUNCTION_CALL_LINK_INFO_OFFSET))
-  let destination = w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_MONOMORPHIC_DEST))
-  let seen = w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_CALLEE))
+  let callable = unsafe w2jLoad(cfr &+ UInt(bitPattern: IPINT_WASM_TO_JS_CALLABLE_FUNCTION_SLOT))
+  let importFunction = unsafe w2jLoad(callable &+ UInt(bitPattern: IPINT_IMPORTABLE_FUNCTION_IMPORT_FUNCTION_OFFSET))
+  let cli = unsafe w2jLoad(callable &+ UInt(bitPattern: IPINT_IMPORTABLE_FUNCTION_CALL_LINK_INFO_OFFSET))
+  let destination = unsafe w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_MONOMORPHIC_DEST))
+  let seen = unsafe w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_CALLEE))
   // (CodeBlock - CallerFrameAndPCSize)[sp]
-  w2jStore(sp, w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_CODE_BLOCK)))
+  unsafe w2jStore(sp, w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_CODE_BLOCK)))
   let resume = ipintWasmToJSResumeAddress()
   var target = destination
   if seen == importFunction || UInt64(seen) & LLINT_CALL_LINK_INFO_POLYMORPHIC_CALLEE_MASK != 0 {
@@ -229,11 +222,7 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #endif
     target = swift_ipint_default_call_trampoline_address()
   }
-  Builtin.callReturningTo(
-    UnsafeRawPointer(Builtin.inttoptr_Word(target._builtinWordValue))._rawValue, resume,
-    a._builtinWordValue, b._builtinWordValue, mb._builtinWordValue, bc._builtinWordValue, c._builtinWordValue,
-    mc._builtinWordValue, pc._builtinWordValue, d._builtinWordValue, e._builtinWordValue,
-    importFunction._builtinWordValue, UInt(0)._builtinWordValue, cli._builtinWordValue)
+  unsafe ipintCallReturningTo(target, resume, a, b, mb, bc, c, mc, pc, d, e, importFunction, 0, cli)
 }
 
 // The call's return: the JS callee preserved x19..x28 and popped its frame (sp = the callee frame + 16 again), x0 =
@@ -244,7 +233,7 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 func ipintWasmToJSReturn(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
                          _ d: UInt, _ e: UInt, _ result: UInt) {
   let sp = IPIntRegs.sp()
-  w2jStore(sp, result)
+  unsafe w2jStore(sp, result)
   become ipintWasmToJSMarshalResultsCall(a, b, mb, bc, c, mc, pc, d, e, sp, IPIntRegs.fp())
 }
 
@@ -253,7 +242,7 @@ func ipintWasmToJSReturn(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @inline(never)
 func ipintWasmToJSMarshalResultsCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
                                      _ pc: UInt, _ d: UInt, _ e: UInt, _ sp: UInt, _ cfr: UInt) {
-  let instance = w2jLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  let instance = unsafe w2jLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
   let exception = operationWasmToJSExitMarshalReturnValues(ipintCPointer(sp), ipintCPointer(cfr),
                                                            ipintCPointer(instance))
   if _slowPath(exception.raw != 0) {
@@ -277,25 +266,25 @@ func ipintWasmToJSExit(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #if IPINT_W2J_NEG3
   let r0 = w2jLoad(area &+ 8), r1 = w2jLoad(area)
 #else
-  let r0 = w2jLoad(area), r1 = w2jLoad(area &+ 8)
+  let r0 = unsafe w2jLoad(area), r1 = unsafe w2jLoad(area &+ 8)
 #endif
-  let r2 = w2jLoad(area &+ 16), r3 = w2jLoad(area &+ 24)
-  let r4 = w2jLoad(area &+ 32), r5 = w2jLoad(area &+ 40)
-  let r6 = w2jLoad(area &+ 48), r7 = w2jLoad(area &+ 56)
+  let r2 = unsafe w2jLoad(area &+ 16), r3 = unsafe w2jLoad(area &+ 24)
+  let r4 = unsafe w2jLoad(area &+ 32), r5 = unsafe w2jLoad(area &+ 40)
+  let r6 = unsafe w2jLoad(area &+ 48), r7 = unsafe w2jLoad(area &+ 56)
 #if IPINT_W2J_NEG4
   let f0 = w2jLoadDouble(area &+ w2jFPROffset &+ 8), f1 = w2jLoadDouble(area &+ w2jFPROffset)
 #else
-  let f0 = w2jLoadDouble(area &+ w2jFPROffset), f1 = w2jLoadDouble(area &+ w2jFPROffset &+ 8)
+  let f0 = unsafe w2jLoadDouble(area &+ w2jFPROffset), f1 = unsafe w2jLoadDouble(area &+ w2jFPROffset &+ 8)
 #endif
-  let f2 = w2jLoadDouble(area &+ w2jFPROffset &+ 16), f3 = w2jLoadDouble(area &+ w2jFPROffset &+ 24)
-  let f4 = w2jLoadDouble(area &+ w2jFPROffset &+ 32), f5 = w2jLoadDouble(area &+ w2jFPROffset &+ 40)
-  let f6 = w2jLoadDouble(area &+ w2jFPROffset &+ 48), f7 = w2jLoadDouble(area &+ w2jFPROffset &+ 56)
-  let instance = w2jLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
-  let callerFP = w2jLoad(cfr), returnPC = w2jLoad(cfr &+ 8)
-  Builtin.writeX19(instance._builtinWordValue)
-  IPIntRegs.setSP(cfr &+ 16)
-  Builtin.writeFramePointer(callerFP._builtinWordValue)
-  Builtin.writeLinkRegister(returnPC._builtinWordValue)
+  let f2 = unsafe w2jLoadDouble(area &+ w2jFPROffset &+ 16), f3 = unsafe w2jLoadDouble(area &+ w2jFPROffset &+ 24)
+  let f4 = unsafe w2jLoadDouble(area &+ w2jFPROffset &+ 32), f5 = unsafe w2jLoadDouble(area &+ w2jFPROffset &+ 40)
+  let f6 = unsafe w2jLoadDouble(area &+ w2jFPROffset &+ 48), f7 = unsafe w2jLoadDouble(area &+ w2jFPROffset &+ 56)
+  let instance = unsafe w2jLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  let callerFP = unsafe w2jLoad(cfr), returnPC = unsafe w2jLoad(cfr &+ 8)
+  unsafe IPIntRegs.setInstance(instance)
+  unsafe IPIntRegs.setSP(cfr &+ 16)
+  unsafe IPIntRegs.setFP(callerFP)
+  unsafe IPIntRegs.setLR(returnPC)
   become ipintWasmRetStub(a, b, mb, bc, c, mc, pc, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                           f0, f1, f2, f3, f4, f5, f6, f7)
 }
@@ -313,8 +302,8 @@ func ipintWasmToJSThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
   IPIntRegs.trap()
 #endif
   let instance = IPIntRegs.instance()
-  let pcp = IPIntPC(address: pc)
-  IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pcp, d, e)
+  let pcp = unsafe IPIntPC(address: pc)
+  unsafe IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pcp, d, e)
   become ipintWasmToJSThrowCall(a, b, mb, bc, c, mc, pc, d, e, instance, IPIntRegs.fp())
 }
 
@@ -327,6 +316,7 @@ func ipintWasmToJSThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 func ipintWasmToJSThrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
                             _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt) {
   let handler = swift_ipint_wasm_to_js_unwind(ipintCPointer(instance), ipintCPointer(cfr))
-  let pcp = IPIntPC(address: pc)
-  become ipintTargetHandler(handler.raw)(a, b, mb, bc, c, mc, pcp, d, e)
+  let pcp = unsafe IPIntPC(address: pc)
+  let target = unsafe ipintTargetHandler(handler.raw)
+  become target(a, b, mb, bc, c, mc, pcp, d, e)
 }

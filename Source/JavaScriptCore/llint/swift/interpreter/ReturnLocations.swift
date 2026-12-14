@@ -33,14 +33,14 @@ func callSiteBytecodeOffset(_ cfr: CallFrame) -> UInt {
 // ---------------------------------------------------------------------------
 // the return locations of the iterator opcodes, which continue the instruction after the call.
 
-@inline(always)
+@unsafe @inline(always)
 func iteratorOpenGetNextW<W: OperandWidth>(_: W.Type, opcodeID: Int, metadataSize: UInt32, _ pc: UInt,
     _ f: FrameSpan, _ bs: BytecodeStream, _ md: MetadataTable,
     _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool {
   let iterator = f.read(W.reg(bs, pc, 1))
   guard iterator & notCellMask == 0 else { return false }
   let meta = md.entry(opcodeID, W.uns(bs, pc, 9), size: metadataSize, align: 8)
-  let v = getByIdModes(meta.iteratorOpenModeMetadata, JSCellView(iterator, notCellMask), numberTag)
+  let v = getByIdModes(meta.iteratorOpenModeMetadata, unsafe JSCellView(iterator, notCellMask), numberTag)
   guard v != 0 else { return false }
   md.profileValue(W.uns(bs, pc, 8), v)
   f.storeW(W.self, bs, pc, 2, v)
@@ -49,13 +49,13 @@ func iteratorOpenGetNextW<W: OperandWidth>(_: W.Type, opcodeID: Int, metadataSiz
 
 enum IteratorNextOutcome { case dispatch, doneSlow, valueSlow }
 
-@inline(always)
+@unsafe @inline(always)
 func iteratorNextGetDoneW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
     _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> IteratorNextOutcome {
   let result = f.read(W.reg(bs, pc, 2))
   guard result & notCellMask == 0 else { return .doneSlow }
   let meta = md.entry(3, W.uns(bs, pc, 10), size: LLINT_ITERATOR_NEXT_METADATA_SIZE, align: 8)
-  let done = getByIdModes(meta.iteratorOpenModeMetadata, JSCellView(result, notCellMask), numberTag)
+  let done = getByIdModes(meta.iteratorOpenModeMetadata, unsafe JSCellView(result, notCellMask), numberTag)
   guard done != 0 else { return .doneSlow }
   md.profileValue(W.uns(bs, pc, 8), done)
   f.storeW(W.self, bs, pc, 1, done)
@@ -68,7 +68,7 @@ func iteratorNextAfterDoneW<W: OperandWidth>(_: W.Type, _ done: UInt64, _ pc: UI
   if done & ~0xf != 0 { return .valueSlow }
   if done & 1 != 0 { return .dispatch }
   let meta = md.entry(3, W.uns(bs, pc, 10), size: LLINT_ITERATOR_NEXT_METADATA_SIZE, align: 8)
-  let v = getByIdModes(meta.iteratorNextValueModeMetadata, f.bytecodeCellOperand(W.reg(bs, pc, 2)), numberTag)
+  let v = unsafe getByIdModes(meta.iteratorNextValueModeMetadata, f.bytecodeCellOperand(W.reg(bs, pc, 2)), numberTag)
   guard v != 0 else { return .valueSlow }
   md.profileValue(W.uns(bs, pc, 9), v)
   f.storeW(W.self, bs, pc, 2, v)
@@ -95,9 +95,9 @@ func llintEnterJITAtLoop(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 #if LLINT_PROBE_LOOP_OSR_ENTRY
   canaryTrapAlways()
 #endif
-  let jitData = cfr.codeBlockView.jitData
-  LLIntRegs.setSP(sp.raw)
-  let entry = llintAsJITLoopEntry(target)
+  let jitData = unsafe cfr.codeBlockView.jitData
+  unsafe LLIntRegs.setSP(sp.raw)
+  let entry = unsafe llintAsJITLoopEntry(target)
   become entry(md, jitData, numberTag, notCellMask)
 }
 
@@ -107,17 +107,17 @@ func llintReturnFrame() -> (cfr: CallFrame, table: DispatchTable, codeBlock: Cod
 #if LLINT_PROBE_RETURN_FRAME
   if cfr.address != 1 { LLIntRegs.trap() }
 #endif
-  let cb = cfr.codeBlockView
+  let cb = unsafe cfr.codeBlockView
   let ucb = cb.unlinked
   let bounds = LLIntBounds(cb, ucb)
-  LLIntRegs.setSP(cfr.address &- bounds.locals &* 8)
+  unsafe LLIntRegs.setSP(cfr.address &- bounds.locals &* 8)
   return (cfr, .narrow, cb, ucb, bounds)
 }
 
 @inline(always)
 func llintEntryFrame() -> (cfr: CallFrame, table: DispatchTable, codeBlock: CodeBlockView, x24: UnlinkedCodeBlockView, bounds: LLIntBounds) {
   let cfr = CallFrame.fromFP()
-  let cb = cfr.codeBlockView
+  let cb = unsafe cfr.codeBlockView
   let ucb = cb.unlinked
   return (cfr, .narrow, cb, ucb, LLIntBounds(cb, ucb))
 }

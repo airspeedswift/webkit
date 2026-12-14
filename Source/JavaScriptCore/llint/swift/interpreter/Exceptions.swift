@@ -34,14 +34,14 @@ func catchEntryState() -> (pc: UInt, cfr: CallFrame, cb: CodeBlockView, ucb: Unl
 #if LLINT_PROBE_CATCH_ENTRY
   if UInt64(throwFrame.argumentCountU32) != 0x7fff_ffff_ffff { LLIntRegs.trap() }
 #endif
-  let vm = VMView.fromFrame(throwFrame)
+  let vm = unsafe VMView.fromFrame(throwFrame)
   let tags = vm.restoreCatchCalleeSaves()
   let cfr = vm.takeCallFrameForCatch()
-  LLIntRegs.setFP(cfr.address)
-  let cb = cfr.codeBlockView
+  unsafe LLIntRegs.setFP(cfr.address)
+  let cb = unsafe cfr.codeBlockView
   let ucb = cb.unlinked
   let bounds = LLIntBounds(cb, ucb)
-  LLIntRegs.setSP(cfr.address &- bounds.locals &* 8)
+  unsafe LLIntRegs.setSP(cfr.address &- bounds.locals &* 8)
   let pb = cb.instructions
   let md = cb.metadata
   let pc = pb.offset(of: vm.targetInterpreterPCForThrow)
@@ -87,7 +87,7 @@ func llintThrowFromSlowPathTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?
 #if LLINT_PROBE_THROW_FROM_SLOW_PATH
   if x3 != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
-  VMView.fromFrame(prologueFrame()).saveCalleeSavesToEntryFrame(a25, a26, a27, a28)
+  unsafe VMView.fromFrame(prologueFrame()).saveCalleeSavesToEntryFrame(a25, a26, a27, a28)
   become llintThrowSlow(a25, a26, a27, a28, LLIntRegs.fp(), x1, x2, x3, x4)
 }
 
@@ -96,14 +96,14 @@ func llintThrowFromSlowPathTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?
 @inline(never)
 func llintThrowSlow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ cfrBits: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
-  let cfr = CallFrame(atAddress: cfrBits)
+  let cfr = unsafe CallFrame(atAddress: cfrBits)
   let pb = a26?.address ?? 0
-  let r = llint_slow_path_handle_exception(cfr.cPtr, SwiftLLIntCPtr(raw: x4 &+ pb))
+  let r = llint_slow_path_handle_exception(cfr.cPtr, llintCPointer(x4 &+ pb))
   if _slowPath(r.exception == ~0) {
     become llintThrowFromSlowPathTrampoline(a25, a26, a27, a28, 0, 0, 0, 0, x4 &+ pb)
   }
   let pc = r.pc &- pb
-  let target = VMView.fromFrame(cfr).targetMachinePCForThrow
+  let target = unsafe VMView.fromFrame(cfr).targetMachinePCForThrow
   become target(a25, a26, a27, a28, r.pc, 0, 0, 0, pc)
 }
 
@@ -116,14 +116,14 @@ func llintHandleUncaughtException(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ 
 #if LLINT_PROBE_UNCAUGHT_EXCEPTION
   if x3 != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
-  let vm = VMView.fromFrame(prologueFrame())
+  let vm = unsafe VMView.fromFrame(prologueFrame())
   let r = vm.restoreUncaughtCalleeSaves()
   vm.clearCallFrameForCatch()
   let entryFrame = vm.topEntryFrame
-  let restored = LLIntFrameOps.restoreVMRecord(entryFrame: entryFrame)
-  LLIntRegs.setSP(entryFrame &+ 16)
-  LLIntRegs.setFP(restored.callerFP)
-  LLIntRegs.setLR(restored.returnPC)
+  let restored = unsafe LLIntFrameOps.restoreVMRecord(entryFrame: entryFrame)
+  unsafe LLIntRegs.setSP(entryFrame &+ 16)
+  unsafe LLIntRegs.setFP(restored.callerFP)
+  unsafe LLIntRegs.setLR(restored.returnPC)
   become llintRetStub(r.0, r.1, r.2, r.3, UInt(LLINT_JSVALUE_UNDEFINED))
 }
 
@@ -137,12 +137,12 @@ func llintFuzzerReturnEarlyFromLoopHint(_ a25: MetadataTable?, _ a26: BytecodePt
 #if LLINT_PROBE_FUZZER_RETURN_EARLY
   if x3 != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
-  let value = cfr.codeBlockView.globalObject.globalThis
-  let r = cfr.loadSavedRegisters()
+  let value = unsafe cfr.codeBlockView.globalObject.globalThis
+  let r = unsafe cfr.loadSavedRegisters()
   let callerFP = cfr.callerFP, returnPC = cfr.returnPC
-  LLIntRegs.setSP(cfr.address &+ 16)
-  LLIntRegs.setFP(callerFP)
-  LLIntRegs.setLR(returnPC)
+  unsafe LLIntRegs.setSP(cfr.address &+ 16)
+  unsafe LLIntRegs.setFP(callerFP)
+  unsafe LLIntRegs.setLR(returnPC)
   become llintRetStub(r.0, r.1, r.2, r.3, value)
 }
 

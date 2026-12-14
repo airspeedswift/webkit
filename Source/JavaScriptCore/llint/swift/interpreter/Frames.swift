@@ -21,13 +21,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-// Shared pieces: the return stub and op_ret's frame half.
-
-// The return stub (interpreter/RetStub.swift, its own object): returns its fifth argument, i.e. a bare `ret`
-// with x0 = value and x25..x28 = the four LLInt/Baseline callee-saved registers before it.
-@_silgen_name("swift_llint_ret_stub")
-@convention(preserve: "x19-x24,d8-d15")
-func llintRetStub(_ x25: MetadataTable?, _ x26: BytecodePtr?, _ x27: UInt64, _ x28: UInt64, _ value: UInt)
+// Shared pieces: op_ret's frame half (the return stub it ends in, llintRetStub, is declared in core/LLIntViews.swift).
 
 // op_ret's frame half: reload x25..x28 from cfr - 32 .. cfr - 8, pop the frame record at cfr, and return value in x0.
 @_silgen_name("swift_llint_ret_tail")
@@ -36,10 +30,10 @@ func llintRetStub(_ x25: MetadataTable?, _ x26: BytecodePtr?, _ x27: UInt64, _ x
 @inline(never)
 func llintRetTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
                   _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ value: UInt64, _ x24: UnlinkedCodeBlockView) {
-  let r = cfr.loadSavedRegisters()
+  let r = unsafe cfr.loadSavedRegisters()
   let callerFP = cfr.callerFP, returnPC = cfr.returnPC
-  LLIntRegs.setSP(cfr.address &+ 16)
-  LLIntRegs.setFP(callerFP)
-  LLIntRegs.setLR(returnPC)
+  unsafe LLIntRegs.setSP(cfr.address &+ 16)
+  unsafe LLIntRegs.setFP(callerFP)
+  unsafe LLIntRegs.setLR(returnPC)
   become llintRetStub(r.0, r.1, r.2, r.3, UInt(value))
 }

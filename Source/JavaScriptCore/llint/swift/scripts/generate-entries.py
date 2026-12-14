@@ -67,6 +67,26 @@ DISPATCH_RELOAD = ('  let rb = LLIntBounds(x23, x24)\n'
                    '  become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)')
 
 
+# The interpreter helpers that take the handler's NotCellMask, a stack pointer or another register value on trust are
+# @unsafe (check-unsafe-boundary.py), so a generated call of one writes `unsafe`: found here by reading their
+# declarations from interpreter/, so the generated files follow when a helper gains or loses the mark.
+def _unsafe_helpers():
+    import glob
+    names = set()
+    for f in glob.glob(os.path.join(HERE, 'interpreter', '*.swift')):
+        for m in re.finditer(r'^[ \t]*@unsafe\b[^\n]*?\bfunc\s+(\w+)|^[ \t]*@unsafe\b[^\n]*\n(?:[ \t]*@[^\n]*\n)*[^\n]*?\bfunc\s+(\w+)',
+                             open(f).read(), re.M):
+            names.add(m.group(1) or m.group(2))
+    return names
+UNSAFE_HELPERS = _unsafe_helpers()
+
+
+def mark_unsafe_calls(text):
+    if not UNSAFE_HELPERS:
+        return text
+    return re.sub(r'(?<![\w.])(?<!unsafe )(%s)\(' % '|'.join(sorted(UNSAFE_HELPERS)), r'unsafe \1(', text)
+
+
 def write_if_changed(path, text):
     if not os.path.exists(path) or open(path).read() != text:
         open(path, 'w').write(text)
@@ -361,7 +381,7 @@ def extra11(w, W):
     out.append('// x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).\n'
                '@_silgen_name("swift_llint_varargs_link_op_tail_call_varargs%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
                'func opVarargsLink%s(%s) {\n'
-               '  let t = tailCallVarargsLinkW(%s.self, pc, cfr, x23, x24.raw, md, pb)\n%s}\n'
+               '  let t = unsafe tailCallVarargsLinkW(%s.self, pc, cfr, x23, x24.raw, md, pb)\n%s}\n'
                % (sfx(w), t, ARGS9, W, TAIL_BECOME))
     return out
 
@@ -402,7 +422,7 @@ def extra12(w, W):
     for op, (base, n) in BARRIER_TAILS.items():
         fn('llintBarrier12_' + tail_name(op, w), 'swift_llint_barrier_%s%s' % (op, sfx(w)),
            '  countRarePath(RarePathCounter.barrier, %s.bytes)\n  let bs = pb.stream(x24)\n  let f = cfr.open(x23)\n'
-           '  cfr.writeBarrier(JSCellView(%s, LLINT_JSVALUE_NOT_CELL_MASK))\n  let next = pc &+ %s.length(%d)\n  %s\n' % (W, base % W, W, n, DISPATCH_RELOAD))
+           '  unsafe cfr.writeBarrier(JSCellView(cell: %s))\n  let next = pc &+ %s.length(%d)\n  %s\n' % (W, base % W, W, n, DISPATCH_RELOAD))
     return out
 
 
@@ -502,7 +522,7 @@ def extra8():
             out.append('// x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).\n'
                        '@_silgen_name("swift_llint_varargs_link_op_%s%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
                        'func opVarargsLink%s(%s) {\n'
-                       '  let c = varargsLinkW(%s.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: %d, metadataSize: %d, metadataAt: %d)\n%s}\n'
+                       '  let c = unsafe varargsLinkW(%s.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: %d, metadataSize: %d, metadataAt: %d)\n%s}\n'
                        % (op, sfx(w), t, ARGS9, W, oid, size, mi, call_tail_become(op, w)))
         for op in ENUM_COLD:
             out.append(enum_cold_tail(op, w, W))
@@ -543,7 +563,7 @@ FAST_VARARGS_OPS = {'op_call_varargs': ('varargsFastFrame', 'varargsFastFill', '
 def fast_varargs(name, t):
     return ('#if !LLINT_NO_FAST_VARARGS\n'
             '  if let frame = %s(pc, cfr, x23, pb, notCellMask) {\n'
-            '    become llintVarargsFast_%s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame))\n'
+            '    become llintVarargsFast_%s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: frame))\n'
             '  }\n'
             '#endif\n') % (FAST_VARARGS_OPS[name][0], t)
 
@@ -554,8 +574,8 @@ def fast_varargs_piece(name, t):
             '@_semantics("experimental.fp_lr_are_data")\n@inline(never)\n'
             'func llintVarargsFast_%s(%s) {\n'
             '  let frame = x24.raw\n'
-            '  %s(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: %d, metadataSize: %d, callLinkInfo: %s)\n'
-            '  become llintVarargsCallee_%s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: frame &+ 16))\n}\n'
+            '  unsafe %s(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: %d, metadataSize: %d, callLinkInfo: %s)\n'
+            '  become llintVarargsCallee_%s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: frame &+ 16))\n}\n'
             % (name, t, ARGS9, FAST_VARARGS_OPS[name][1], oid, size, FAST_VARARGS_OPS[name][2], t))
 
 
@@ -569,7 +589,7 @@ def varargs_pieces(name, t, frame_fn, call_fn):
             '%s'
             '  let r = varargsSlowCall(%s, pc, cfr, pb, signalOnZero: false)\n'
             '  if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }\n'
-            '  become llintVarargsFrame_%s(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: r.sp))\n}\n'
+            '  become llintVarargsFrame_%s(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: r.sp))\n}\n'
             '@_silgen_name("swift_llint_varargs_frame_%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
             '@_semantics("experimental.fp_lr_are_data")\n@inline(never)\n'
             'func llintVarargsFrame_%s(%s) {\n'
@@ -579,12 +599,12 @@ def varargs_pieces(name, t, frame_fn, call_fn):
             'func llintVarargsCall_%s(%s) {\n'
             '  let r = varargsSlowCall(%s, pc, cfr, pb, signalOnZero: true)\n'
             '  if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }\n'
-            '  become llintVarargsCallee_%s(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: r.sp))\n}\n'
+            '  become llintVarargsCallee_%s(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: r.sp))\n}\n'
             '@_silgen_name("swift_llint_varargs_callee_%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
             '@_semantics("experimental.fp_lr_are_data")\n@inline(never)\n'
             'func llintVarargsCallee_%s(%s) {\n'
             '  let callee = varargsCalleeSP(x24.raw)\n'
-            '  become %s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, UnlinkedCodeBlockView.carrying(callee: callee))\n}\n'
+            '  become %s(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))\n}\n'
             % (name, t, ARGS9, fast_varargs(name, t) if name in FAST_VARARGS_OPS else '', frame_fn, t,
                name, t, ARGS9, t, PASS,
                name, t, ARGS9, call_fn, t,
@@ -605,8 +625,8 @@ def call_tails():
             out.append('@_silgen_name("swift_llint_call_tail_%sop_%s%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
                        '@_semantics("experimental.fp_lr_are_data")\n@inline(never)\n'
                        'func %s%s(%s) {\n'
-                       '  let t = %s(calleeFrame%s)\n'
-                       '  LLIntRegs.callReturningTo(destination, llintRetentry_%s, md, pb, numberTag, notCellMask, %s)\n}\n'
+                       '  let t = unsafe %s(calleeFrame%s)\n'
+                       '  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_%s, md, pb, numberTag, notCellMask, %s)\n}\n'
                        % (kind, op, sfx(w), nm, t, targs, helper, ', callLinkInfo' if kind else '', t, regs))
     return out
 
@@ -703,8 +723,8 @@ func llintSlow%(C)s(%(A)s) {
 func llintGetByIdICCall%(C)s(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
   cfr.storeCallSiteIndex(pc)
-  LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
-  LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdIC%(C)s,
+  unsafe LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
+  unsafe LLIntRegs.callICReturningTo(handler.callTarget, llintRetentry_GetByIdIC%(C)s,
       md, jitData, numberTag, notCellMask, base, propertyCache.raw, 0, 0, 0, handler.raw)
 }
 
@@ -768,7 +788,7 @@ for w, W in ALLW:
 for w, W in ALLW:
     out += extra12(w, W)
 out += SLOW_TAILS
-open(os.path.join(GEN, 'HandlerWideEntries.swift'), 'w').write(in_handler_section('\n'.join(out)))
+open(os.path.join(GEN, 'HandlerWideEntries.swift'), 'w').write(mark_unsafe_calls(in_handler_section('\n'.join(out))))
 inc = ['// GENERATED by scripts/generate-entries.py: the entry shims of the wide handlers (SwiftLLIntShims.s includes this).']
 for w, _ in WIDTHS:
     for op, _k in OPS:
@@ -796,7 +816,7 @@ _cxx('SWIFT_LLINT_OPCODES_P8', ' '.join('macro(op_%s)' % op for op, _ in OPS_VAL
 # out of line), or None. The C slow path / barrier cell / rare body are templates over the width type (%(W)s).
 CORE_WIDE_ONLY = [w for w in WIDTHS]
 CORE_ALL_WIDTHS = ALLW
-PB13 = 'JSCellView(f.operandW(%(W)s.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK)'
+PB13 = 'JSCellView(cell: f.operandW(%(W)s.self, bs, pc, 1))'
 OPS_CORES = [
     # (a) the wide forms
     ('inc', CORE_WIDE_ONLY, 'value', 'incDecW(%(W)s.self, 1, pc, f, bs, x24, numberTag)', 2, 'slow_path_inc', None, None),
@@ -876,7 +896,7 @@ def call_site_entry(name, t):
     return ('@_silgen_name("swift_llint_callsite_%s")\n@convention(preserve: "x19-x24,d8-d15")\n'
             '@_semantics("experimental.fp_lr_are_data")\n@inline(never)\n'
             'func llintCallSite_%s(%s,\n    _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {\n'
-            '  LLIntRegs.callReturningTo(x5, llintRetentry_%s, md, pb, numberTag, notCellMask, x0, x1, x2)\n}\n'
+            '  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_%s, md, pb, numberTag, notCellMask, x0, x1, x2)\n}\n'
             % (name, t, ARGS4, t))
 
 
@@ -940,10 +960,10 @@ def p13_entries(op, kind, core, n, slowf, barrier, rare, w, W):
         out[0] = out[0].replace('become %s(' % barT, 'become llintPutByIdBarrier(')
     elif barrier:
         out.append(p13_fn('swift_llint_barrier13_%s%s' % (op, sfx(w)), barT,
-                          with_views('  cfr.writeBarrier(%s)\n' % (barrier % d), reload_bounds=True) + p13_dispatch_after(n, W, reload_b=True), args=ARGS9))
+                          with_views('  %scfr.writeBarrier(%s)\n' % ('unsafe ' if 'JSCellView(cell:' in barrier else '', barrier % d), reload_bounds=True) + p13_dispatch_after(n, W, reload_b=True), args=ARGS9))
     if rare == 'loophint':
         rb = ('  if let t = loopOSRW(pc, cfr, x24, pb) {\n'
-              '    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: t.sp))\n  }\n'
+              '    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: t.sp))\n  }\n'
               + p13_dispatch_after(n, W, reload_b=True))
     elif rare == 'traps':
         rb = ('  storeCallSiteIndex(cfr, pc)\n  let r = llint_slow_path_handle_traps(cfr.cPtr, pb.cPtr(at: pc))\n'
@@ -977,7 +997,7 @@ for op, widths, kind, core, n, slowf, barrier, rare in OPS_CORES:
 CORE_PREFIXES = ['wide16', 'wide32']
 for op in CORE_PREFIXES:
     opcode_wide_inc.append('        SWIFT_ENTRY op_%s' % op)
-open(os.path.join(GEN, 'OpcodeWideEntries.swift'), 'w').write(in_handler_section('\n'.join(opcode_wide)))
+open(os.path.join(GEN, 'OpcodeWideEntries.swift'), 'w').write(mark_unsafe_calls(in_handler_section('\n'.join(opcode_wide))))
 write_if_changed(os.path.join(GEN, 'OpcodeWideShims.inc'), '\n'.join(opcode_wide_inc) + '\n')
 _cxx('SWIFT_LLINT_OPCODES_P13', ' '.join('macro(op_%s)' % op for op in [o for o, widths, *_ in OPS_CORES if widths is CORE_ALL_WIDTHS] + CORE_PREFIXES))
 _cxx('SWIFT_LLINT_OPCODES_WIDE_P13', ' '.join('macro(op_%s)' % op for op, *_ in OPS_CORES))
@@ -1120,7 +1140,7 @@ _cxx('SWIFT_LLINT_RETURN_LOCATIONS_P14D', ' '.join(
     'macro(op_%s%s, op_%s, %s)' % (op, sfx(w), op, w or 'narrow') for op in ITER14 for w, _ in ALLW))
 _cxx('SWIFT_LLINT_RETURN_POINTS_P14', ' '.join(
     'macro(op_%s%s, op_%s, %s)' % (op, sfx(w), op, w or 'narrow') for op in OSR14 for w, _ in ALLW))
-open(os.path.join(GEN, 'ReturnLocationEntries.swift'), 'w').write('\n'.join(return_locations))
+open(os.path.join(GEN, 'ReturnLocationEntries.swift'), 'w').write(mark_unsafe_calls('\n'.join(return_locations)))
 # The C++ side, for LLIntSwiftReturnLocations.h: the call-site names and their opcode, width.
 _cxx('SWIFT_LLINT_RETURN_LOCATIONS_P14', ' '.join(
     'macro(op_%s%s, op_%s, %s)' % (op, sfx(w), op, w or 'narrow') for op in CALL_RETURN_LOCATIONS for w, _ in ALLW))

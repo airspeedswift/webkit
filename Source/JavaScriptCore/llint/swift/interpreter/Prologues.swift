@@ -28,7 +28,7 @@
 // llint_function_for_call_prologue and llint_function_for_construct_prologue.
 
 @inline(always) func prologueFrame() -> CallFrame { CallFrame.fromFP() }
-@inline(always) func prologueCodeBlock(_ cfr: CallFrame) -> CodeBlockView { cfr.codeBlockView }
+@inline(always) func prologueCodeBlock(_ cfr: CallFrame) -> CodeBlockView { unsafe cfr.codeBlockView }
 
 @inline(always)
 func prologueFrameBottom(_ cfr: CallFrame, _ cb: CodeBlockView) -> UInt {
@@ -41,27 +41,27 @@ func prologueStackLimit(_ cb: CodeBlockView) -> UInt {
 }
 
 @inline(always)
-func prologueRegisters(_ cb: CodeBlockView, unlinked: UnlinkedCodeBlockView? = nil,
+@unsafe func prologueRegisters(_ cb: CodeBlockView, unlinked: UnlinkedCodeBlockView? = nil,
                   locals: UInt? = nil, numParameters: UInt? = nil)
     -> (table: DispatchTable, pb: BytecodePtr, md: MetadataTable, ucb: UnlinkedCodeBlockView, numberTag: UInt64, bounds: LLIntBounds) {
   let u = unlinked ?? cb.unlinked
-  return (.narrow, cb.instructions, cb.metadata, u, LLINT_JSVALUE_NUMBER_TAG, LLIntBounds(cb, u, locals: locals, numParameters: numParameters))
+  return unsafe (.narrow, cb.instructions, cb.metadata, u, LLINT_JSVALUE_NUMBER_TAG, LLIntBounds(cb, u, locals: locals, numParameters: numParameters))
 }
 
-@inline(always)
+@unsafe @inline(always)
 func prologueProfileAndRegisters(_ frame: CallFrame, _ cb: CodeBlockView, skip: UInt,
                             unlinked: UnlinkedCodeBlockView? = nil, locals: UInt? = nil)
     -> (table: DispatchTable, pb: BytecodePtr, md: MetadataTable, ucb: UnlinkedCodeBlockView, numberTag: UInt64, bounds: LLIntBounds) {
-  let numParams = LLIntFrameOps.profileArguments(frame, cb, skip: skip)
-  return prologueRegisters(cb, unlinked: unlinked, locals: locals, numParameters: numParams)
+  let numParams = unsafe LLIntFrameOps.profileArguments(frame, cb, skip: skip)
+  return unsafe prologueRegisters(cb, unlinked: unlinked, locals: locals, numParameters: numParams)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func finishPrologue(_ frame: CallFrame, _ cb: CodeBlockView, _ newSP: UInt, skip: UInt = 0,
                unlinked: UnlinkedCodeBlockView? = nil, locals: UInt? = nil)
     -> (table: DispatchTable, pb: BytecodePtr, md: MetadataTable, ucb: UnlinkedCodeBlockView, numberTag: UInt64, bounds: LLIntBounds) {
-  LLIntFrameOps.zeroStackDown(to: newSP)
-  return prologueProfileAndRegisters(frame, cb, skip: skip, unlinked: unlinked, locals: locals)
+  unsafe LLIntFrameOps.zeroStackDown(to: newSP)
+  return unsafe prologueProfileAndRegisters(frame, cb, skip: skip, unlinked: unlinked, locals: locals)
 }
 
 @_silgen_name("swift_llint_entry_llint_function_for_call_prologue")
@@ -72,11 +72,11 @@ func llintFunctionForCallPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ 
   let cfrBits = LLIntRegs.sp() &- 16
   let callerFP = LLIntRegs.fp()
   let callerLR = LLIntRegs.lr()
-  LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
-  let cfr = CallFrame(atAddress: cfrBits)
-  cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
-  LLIntRegs.setFP(cfrBits)
-  let cb = cfr.codeBlockView
+  unsafe LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
+  let cfr = unsafe CallFrame(atAddress: cfrBits)
+  unsafe cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
+  unsafe LLIntRegs.setFP(cfrBits)
+  let cb = unsafe cfr.codeBlockView
   let ucb = cb.unlinked
   let counter = ucb.bumpExecuteCounterUnchecked(5)
   if _slowPath(counter >= 0) {
@@ -88,7 +88,7 @@ func llintFunctionForCallPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ 
   if _slowPath(prologueStackLimit(cb) > newSP) {
     become llintPrologueStackCheck(nil, nil, 0, 0, 0, cfr, newSP)
   }
-  let d = finishPrologue(cfr, cb, newSP, skip: 0, unlinked: ucb, locals: locals)
+  let d = unsafe finishPrologue(cfr, cb, newSP, skip: 0, unlinked: ucb, locals: locals)
   become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
@@ -100,11 +100,11 @@ func llintFunctionForConstructPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr
   let cfrBits = LLIntRegs.sp() &- 16
   let callerFP = LLIntRegs.fp()
   let callerLR = LLIntRegs.lr()
-  LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
-  let cfr = CallFrame(atAddress: cfrBits)
-  cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
-  LLIntRegs.setFP(cfrBits)
-  let cb = cfr.codeBlockView
+  unsafe LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
+  let cfr = unsafe CallFrame(atAddress: cfrBits)
+  unsafe cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
+  unsafe LLIntRegs.setFP(cfrBits)
+  let cb = unsafe cfr.codeBlockView
   let ucb = cb.unlinked
   let counter = ucb.bumpExecuteCounterUnchecked(5)
   if _slowPath(counter >= 0) {
@@ -116,7 +116,7 @@ func llintFunctionForConstructPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr
   if _slowPath(prologueStackLimit(cb) > newSP) {
     become llintPrologueStackCheck(nil, nil, 0, 0, 1, cfr, newSP)
   }
-  let d = finishPrologue(cfr, cb, newSP, skip: 1, unlinked: ucb, locals: locals)
+  let d = unsafe finishPrologue(cfr, cb, newSP, skip: 1, unlinked: ucb, locals: locals)
   become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
@@ -124,7 +124,7 @@ func llintFunctionForConstructPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSR(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr_function_for_call(SwiftLLIntCPtr(raw: cfrBits), SwiftLLIntCPtr(raw: 0))
+  let r = llint_entry_osr_function_for_call(llintCPointer(cfrBits), llintCPointer(0))
   if r.first != 0 {
     become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
   }
@@ -135,7 +135,7 @@ func llintPrologueEntryOSR(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UI
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRConstruct(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr_function_for_construct(SwiftLLIntCPtr(raw: cfrBits), SwiftLLIntCPtr(raw: 0))
+  let r = llint_entry_osr_function_for_construct(llintCPointer(cfrBits), llintCPointer(0))
   if r.first != 0 {
     become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
   }
@@ -149,10 +149,11 @@ func llintPrologueEntryOSRConstruct(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 func llintPrologueEnterJIT(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ target: UInt) {
   let cfr = prologueFrame()
   let callerFP = cfr.callerFP, returnPC = cfr.returnPC
-  LLIntRegs.setSP(cfr.address &+ 16)
-  LLIntRegs.setFP(callerFP)
-  LLIntRegs.setLR(returnPC)
-  become llintAsPrologueJITEntry(target)(a25, a26, a27, a28)
+  unsafe LLIntRegs.setSP(cfr.address &+ 16)
+  unsafe LLIntRegs.setFP(callerFP)
+  unsafe LLIntRegs.setLR(returnPC)
+  let jump = unsafe llintAsPrologueJITEntry(target)
+  become jump(a25, a26, a27, a28)
 }
 
 @_silgen_name("swift_llint_prologue_save")
@@ -162,7 +163,7 @@ func llintPrologueEnterJIT(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UI
 func llintPrologueSaveAndCheck(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ skip: UInt) {
   let cfr = prologueFrame()
   cfr.storeCalleeSaves(a25, a26, a27, a28)
-  let cb = cfr.codeBlockView
+  let cb = unsafe cfr.codeBlockView
   let newSP = prologueFrameBottom(cfr, cb)
   if _slowPath(prologueStackLimit(cb) > newSP) {
     become llintPrologueStackCheck(nil, nil, 0, 0, skip, cfr, newSP)
@@ -176,8 +177,8 @@ func llintPrologueSaveAndCheck(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27
 func llintPrologueStackCheck(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64, _ x28: UInt64,
     _ pc: UInt, _ cfr: CallFrame?, _ newSP: UInt) {
   guard let frame = cfr else { LLIntRegs.trap() }
-  let cb = frame.codeBlockView
-  let r = llint_check_stack_and_vm_traps(frame.cPtr, cb.instructions.cPtr(at: 0), SwiftLLIntCPtr(raw: newSP))
+  let cb = unsafe frame.codeBlockView
+  let r = llint_check_stack_and_vm_traps(frame.cPtr, cb.instructions.cPtr(at: 0), llintCPointer(newSP))
   if r.second != 0 {
     become llintPrologueThrow(nil, nil, 0, 0, 0, frame, r.second)
   }
@@ -192,8 +193,8 @@ func llintPrologueStackCheck(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UI
 func llintPrologueThrow(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64, _ x28: UInt64,
     _ pc: UInt, _ cfr: CallFrame?, _ throwFrame: UInt) {
   guard let frame = cfr else { LLIntRegs.trap() }
-  let r = frame.loadSavedRegisters()
-  LLIntRegs.setFP(throwFrame)
+  let r = unsafe frame.loadSavedRegisters()
+  unsafe LLIntRegs.setFP(throwFrame)
   become llintThrowFromSlowPathTrampoline(r.0, r.1, r.2, r.3, 0, 0, 0, 0, 0)
 }
 
@@ -204,12 +205,12 @@ func llintPrologueThrow(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64,
 func llintPrologueFinish(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64, _ x28: UInt64,
     _ pc: UInt, _ cfr: CallFrame?, _ newSP: UInt) {
   guard let frame = cfr else { LLIntRegs.trap() }
-  let cb = frame.codeBlockView
-  LLIntFrameOps.zeroStackDown(to: newSP)
+  let cb = unsafe frame.codeBlockView
+  unsafe LLIntFrameOps.zeroStackDown(to: newSP)
   if _slowPath(pc & prologueArityFlag != 0) && arityIsShort(frame, cb) {
     become llintArityFixup(nil, nil, 0, 0, pc & 1, frame, 0)
   }
-  let d = pc & prologueNoProfileFlag != 0 ? prologueRegisters(cb) : prologueProfileAndRegisters(frame, cb, skip: pc & 1)
+  let d = unsafe pc & prologueNoProfileFlag != 0 ? prologueRegisters(cb) : prologueProfileAndRegisters(frame, cb, skip: pc & 1)
   become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, frame, d.table, cb, d.ucb, d.bounds)
 }
 
@@ -243,9 +244,9 @@ func arityIsShort(_ frame: CallFrame, _ cb: CodeBlockView) -> Bool {
   UInt(frame.argumentCountU32) < cb.numParameters
 }
 
-@inline(always)
+@unsafe @inline(always)
 func arityMoveFrame(_ frame: CallFrame, _ slotsToAdd: UInt) -> CallFrame {
-  LLIntFrameOps.arityMove(frame, slotsToAdd, fill: arityFillValue)
+  unsafe LLIntFrameOps.arityMove(frame, slotsToAdd, fill: arityFillValue)
 }
 
 @_silgen_name("swift_llint_entry_llint_function_for_call_arity_check")
@@ -256,11 +257,11 @@ func llintFunctionForCallArityCheck(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
   let cfrBits = LLIntRegs.sp() &- 16
   let callerFP = LLIntRegs.fp()
   let callerLR = LLIntRegs.lr()
-  LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
-  let cfr = CallFrame(atAddress: cfrBits)
-  cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
-  LLIntRegs.setFP(cfrBits)
-  let cb = cfr.codeBlockView
+  unsafe LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
+  let cfr = unsafe CallFrame(atAddress: cfrBits)
+  unsafe cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
+  unsafe LLIntRegs.setFP(cfrBits)
+  let cb = unsafe cfr.codeBlockView
   let ucb = cb.unlinked
   let counter = ucb.bumpExecuteCounterUnchecked(5)
   if _slowPath(counter >= 0) {
@@ -271,11 +272,11 @@ func llintFunctionForCallArityCheck(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
   if _slowPath(prologueStackLimit(cb) > newSP) {
     become llintPrologueStackCheck(nil, nil, 0, 0, prologueArityFlag, cfr, newSP)
   }
-  LLIntFrameOps.zeroStackDown(to: newSP)
+  unsafe LLIntFrameOps.zeroStackDown(to: newSP)
   if _slowPath(arityIsShort(cfr, cb)) {
     become llintArityFixup(nil, nil, 0, 0, 0, cfr, 0)
   }
-  let d = prologueProfileAndRegisters(cfr, cb, skip: 0, unlinked: ucb)
+  let d = unsafe prologueProfileAndRegisters(cfr, cb, skip: 0, unlinked: ucb)
   become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
@@ -287,11 +288,11 @@ func llintFunctionForConstructArityCheck(_ a25: MetadataTable?, _ a26: BytecodeP
   let cfrBits = LLIntRegs.sp() &- 16
   let callerFP = LLIntRegs.fp()
   let callerLR = LLIntRegs.lr()
-  LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
-  let cfr = CallFrame(atAddress: cfrBits)
-  cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
-  LLIntRegs.setFP(cfrBits)
-  let cb = cfr.codeBlockView
+  unsafe LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
+  let cfr = unsafe CallFrame(atAddress: cfrBits)
+  unsafe cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
+  unsafe LLIntRegs.setFP(cfrBits)
+  let cb = unsafe cfr.codeBlockView
   let ucb = cb.unlinked
   let counter = ucb.bumpExecuteCounterUnchecked(5)
   if _slowPath(counter >= 0) {
@@ -302,11 +303,11 @@ func llintFunctionForConstructArityCheck(_ a25: MetadataTable?, _ a26: BytecodeP
   if _slowPath(prologueStackLimit(cb) > newSP) {
     become llintPrologueStackCheck(nil, nil, 0, 0, 1 | prologueArityFlag, cfr, newSP)
   }
-  LLIntFrameOps.zeroStackDown(to: newSP)
+  unsafe LLIntFrameOps.zeroStackDown(to: newSP)
   if _slowPath(arityIsShort(cfr, cb)) {
     become llintArityFixup(nil, nil, 0, 0, 1, cfr, 0)
   }
-  let d = prologueProfileAndRegisters(cfr, cb, skip: 1, unlinked: ucb)
+  let d = unsafe prologueProfileAndRegisters(cfr, cb, skip: 1, unlinked: ucb)
   become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
@@ -314,7 +315,7 @@ func llintFunctionForConstructArityCheck(_ a25: MetadataTable?, _ a26: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRArityCall(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr_function_for_call_arityCheck(SwiftLLIntCPtr(raw: cfrBits), SwiftLLIntCPtr(raw: 0))
+  let r = llint_entry_osr_function_for_call_arityCheck(llintCPointer(cfrBits), llintCPointer(0))
   if r.first != 0 {
     become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
   }
@@ -325,7 +326,7 @@ func llintPrologueEntryOSRArityCall(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRArityConstruct(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr_function_for_construct_arityCheck(SwiftLLIntCPtr(raw: cfrBits), SwiftLLIntCPtr(raw: 0))
+  let r = llint_entry_osr_function_for_construct_arityCheck(llintCPointer(cfrBits), llintCPointer(0))
   if r.first != 0 {
     become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
   }
@@ -339,7 +340,7 @@ func llintPrologueEntryOSRArityConstruct(_ a25: MetadataTable?, _ a26: BytecodeP
 func llintArityFixup(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64, _ x28: UInt64,
     _ pc: UInt, _ cfr: CallFrame?, _ x24: UInt) {
   guard let frame = cfr else { LLIntRegs.trap() }
-  let cb = frame.codeBlockView
+  let cb = unsafe frame.codeBlockView
   let n = cb.numParameters
   let argc = UInt(frame.argumentCountU32)
   let slots = (n &+ ((n &+ UInt(bitPattern: LLINT_CALL_FRAME_HEADER_SLOTS)) & 1)) &- argc
@@ -348,9 +349,9 @@ func llintArityFixup(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64, _ 
   if _slowPath(limit > grown) {
     become llintArityCheckSlow(nil, nil, 0, 0, pc, frame, 0)
   }
-  let moved = arityMoveFrame(frame, slots)
-  let mcb = moved.codeBlockView
-  let d = prologueProfileAndRegisters(moved, mcb, skip: pc)
+  let moved = unsafe arityMoveFrame(frame, slots)
+  let mcb = unsafe moved.codeBlockView
+  let d = unsafe prologueProfileAndRegisters(moved, mcb, skip: pc)
   become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, moved, d.table, mcb, d.ucb, d.bounds)
 }
 
@@ -363,7 +364,7 @@ func llintArityCheckSlow(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64
   LLIntRegs.trap()
 #endif
   guard let frame = cfr else { LLIntRegs.trap() }
-  let cb = frame.codeBlockView
+  let cb = unsafe frame.codeBlockView
   let r = llint_slow_path_arityCheck(frame.cPtr, cb.instructions.cPtr(at: 0))
   if r.first != 0 {
     become llintPrologueThrow(nil, nil, 0, 0, 0, frame, r.second)
@@ -378,9 +379,9 @@ func llintArityCheckSlow(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64
 func llintArityMove(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64, _ x28: UInt64,
     _ pc: UInt, _ cfr: CallFrame?, _ slotsToAdd: UInt) {
   guard let frame = cfr else { LLIntRegs.trap() }
-  let moved = arityMoveFrame(frame, slotsToAdd)
-  let cb = moved.codeBlockView
-  let d = prologueProfileAndRegisters(moved, cb, skip: pc)
+  let moved = unsafe arityMoveFrame(frame, slotsToAdd)
+  let cb = unsafe moved.codeBlockView
+  let d = unsafe prologueProfileAndRegisters(moved, cb, skip: pc)
   become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, moved, d.table, cb, d.ucb, d.bounds)
 }
 
@@ -420,11 +421,11 @@ func llintProgramPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UIn
   let cfrBits = LLIntRegs.sp() &- 16
   let callerFP = LLIntRegs.fp()
   let callerLR = LLIntRegs.lr()
-  LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
-  let cfr = CallFrame(atAddress: cfrBits)
-  cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
-  LLIntRegs.setFP(cfrBits)
-  let cb = cfr.codeBlockView
+  unsafe LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
+  let cfr = unsafe CallFrame(atAddress: cfrBits)
+  unsafe cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
+  unsafe LLIntRegs.setFP(cfrBits)
+  let cb = unsafe cfr.codeBlockView
   let ucb = cb.unlinked
   let counter = ucb.bumpExecuteCounterUnchecked(5)
   if _slowPath(counter >= 0) {
@@ -435,8 +436,8 @@ func llintProgramPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UIn
   if _slowPath(prologueStackLimit(cb) > newSP) {
     become llintPrologueStackCheck(nil, nil, 0, 0, prologueNoProfileFlag, cfr, newSP)
   }
-  LLIntFrameOps.zeroStackDown(to: newSP)
-  let d = prologueRegisters(cb, unlinked: ucb)
+  unsafe LLIntFrameOps.zeroStackDown(to: newSP)
+  let d = unsafe prologueRegisters(cb, unlinked: ucb)
   become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
@@ -464,7 +465,7 @@ func llintEvalPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintPrologueEntryOSRProgram(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ cfrBits: UInt) {
-  let r = llint_entry_osr(SwiftLLIntCPtr(raw: cfrBits), SwiftLLIntCPtr(raw: 0))
+  let r = llint_entry_osr(llintCPointer(cfrBits), llintCPointer(0))
   if r.first != 0 {
     become llintPrologueEnterJIT(a25, a26, a27, a28, r.first)
   }

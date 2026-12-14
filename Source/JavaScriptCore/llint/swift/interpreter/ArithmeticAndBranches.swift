@@ -33,12 +33,8 @@ func llintThrow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
   become llintThrowFromSlowPathTrampoline(md, pb, numberTag, notCellMask, 0, 0, 0, 0, pc)
 }
 
-#if LLINT_COUNT
-@_silgen_name("swift_llint_handback")
-@convention(preserve: "x19-x24,d8-d15")
-func llintAsm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
-    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
-#else
+// (Under LLINT_COUNT the shim's swift_llint_handback is declared in core/LLIntViews.swift.)
+#if !LLINT_COUNT
 @_silgen_name("swift_llint_handback")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
@@ -209,26 +205,26 @@ func llintAddSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
     // A string and a StringObject whose primitive is its string (jsAddNonNumber's toPrimitive of the object, which has
     // no side effects then): the same as string + string below.
     if (lhs | rhs) & notCellMask == 0 {
-      let l = JSCellView(lhs, notCellMask), r = JSCellView(rhs, notCellMask)
+      let l = unsafe JSCellView(lhs, notCellMask), r = unsafe JSCellView(rhs, notCellMask)
       if l.jsType == LLINT_JSTYPE_STRING, r.jsType == LLINT_JSTYPE_STRING_OBJECT, let s = x23.globalObject.stringObjectPrimitive(r) {
         rhs = s
       } else if r.jsType == LLINT_JSTYPE_STRING, l.jsType == LLINT_JSTYPE_STRING_OBJECT, let s = x23.globalObject.stringObjectPrimitive(l) {
         lhs = s
       }
     }
-    if (lhs | rhs) & notCellMask == 0, JSCellView(lhs, notCellMask).jsType == LLINT_JSTYPE_STRING, JSCellView(rhs, notCellMask).jsType == LLINT_JSTYPE_STRING {
+    if (lhs | rhs) & notCellMask == 0, unsafe JSCellView(lhs, notCellMask).jsType == LLINT_JSTYPE_STRING, unsafe JSCellView(rhs, notCellMask).jsType == LLINT_JSTYPE_STRING {
       // jsString returns the other string when one is empty (makeRope declines an empty fiber).
       let result: UInt64?
-      if JSCellView(lhs, notCellMask).jsStringLengthAndIs8Bit.length == 0 {
+      if unsafe JSCellView(lhs, notCellMask).jsStringLengthAndIs8Bit.length == 0 {
         result = rhs
-      } else if JSCellView(rhs, notCellMask).jsStringLengthAndIs8Bit.length == 0 {
+      } else if unsafe JSCellView(rhs, notCellMask).jsStringLengthAndIs8Bit.length == 0 {
 #if LLINT_EMPTY_ADD_NEG
         result = rhs  // negative control: the empty side
 #else
         result = lhs
 #endif
       } else {
-        result = x23.vm.makeRope(JSCellView(lhs, notCellMask), JSCellView(rhs, notCellMask), nil)
+        result = x23.vm.makeRope(unsafe JSCellView(lhs, notCellMask), unsafe JSCellView(rhs, notCellMask), nil)
       }
       if let r = result {
         x24.orBinaryProfile(Int(byte(w, 3)), LLINT_ARITH_PROFILE_STRING_ADD_BITS)
@@ -443,7 +439,7 @@ func llintJumpOutOfLineC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 // the relational branches on two resolved strings (code-unit order), before their C slow paths. These slow
 // tails are shared by the wide16 / wide32 handlers (pc at the op_wide prefix), which are left to C.
 // Returns the next pc (nil: a wide instruction, not two resolved strings, or the out-of-line target).
-@inline(always)
+@unsafe @inline(always)
 func stringRelationJump(_ c: Compare, negated: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                         _ x24: UnlinkedCodeBlockView, _ pb: BytecodePtr, _ notCellMask: UInt64) -> UInt? {
   let bs = pb.stream(x24)
@@ -452,8 +448,8 @@ func stringRelationJump(_ c: Compare, negated: Bool, _ pc: UInt, _ cfr: CallFram
   let f = cfr.open(x23)
   let w = bs.bytes4(pc, 1) // lhs, rhs, target, next opcode
   let lhs = f.value(sbyte(w, 0)), rhs = f.value(sbyte(w, 1))
-  guard (lhs | rhs) & notCellMask == 0, JSCellView(lhs, notCellMask).jsType == LLINT_JSTYPE_STRING,
-        JSCellView(rhs, notCellMask).jsType == LLINT_JSTYPE_STRING, let order = JSCellView(lhs, notCellMask).stringCompare(JSCellView(rhs, notCellMask)) else { return nil }
+  guard (lhs | rhs) & notCellMask == 0, unsafe JSCellView(lhs, notCellMask).jsType == LLINT_JSTYPE_STRING,
+        unsafe JSCellView(rhs, notCellMask).jsType == LLINT_JSTYPE_STRING, let order = unsafe JSCellView(lhs, notCellMask).stringCompare(unsafe JSCellView(rhs, notCellMask)) else { return nil }
   let r: Bool
   switch c {
   case .less: r = order < 0
@@ -479,7 +475,7 @@ func stringRelationJump(_ c: Compare, negated: Bool, _ pc: UInt, _ cfr: CallFram
 @inline(never)
 func llintSlowBranch_jless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = stringRelationJump(.less, negated: false, pc, cfr, x23, x24, pb, notCellMask) {
+  if let next = unsafe stringRelationJump(.less, negated: false, pc, cfr, x23, x24, pb, notCellMask) {
     do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
   }
   guard let next = callSlowPath(llint_slow_path_jless, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -491,7 +487,7 @@ func llintSlowBranch_jless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @inline(never)
 func llintSlowBranch_jlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = stringRelationJump(.lessEq, negated: false, pc, cfr, x23, x24, pb, notCellMask) {
+  if let next = unsafe stringRelationJump(.lessEq, negated: false, pc, cfr, x23, x24, pb, notCellMask) {
     do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
   }
   guard let next = callSlowPath(llint_slow_path_jlesseq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -503,7 +499,7 @@ func llintSlowBranch_jlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @inline(never)
 func llintSlowBranch_jgreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = stringRelationJump(.greater, negated: false, pc, cfr, x23, x24, pb, notCellMask) {
+  if let next = unsafe stringRelationJump(.greater, negated: false, pc, cfr, x23, x24, pb, notCellMask) {
     do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
   }
   guard let next = callSlowPath(llint_slow_path_jgreater, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -515,7 +511,7 @@ func llintSlowBranch_jgreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @inline(never)
 func llintSlowBranch_jgreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = stringRelationJump(.greaterEq, negated: false, pc, cfr, x23, x24, pb, notCellMask) {
+  if let next = unsafe stringRelationJump(.greaterEq, negated: false, pc, cfr, x23, x24, pb, notCellMask) {
     do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
   }
   guard let next = callSlowPath(llint_slow_path_jgreatereq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -527,7 +523,7 @@ func llintSlowBranch_jgreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @inline(never)
 func llintSlowBranch_jnless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = stringRelationJump(.less, negated: true, pc, cfr, x23, x24, pb, notCellMask) {
+  if let next = unsafe stringRelationJump(.less, negated: true, pc, cfr, x23, x24, pb, notCellMask) {
     do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
   }
   guard let next = callSlowPath(llint_slow_path_jnless, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -539,7 +535,7 @@ func llintSlowBranch_jnless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @inline(never)
 func llintSlowBranch_jnlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = stringRelationJump(.lessEq, negated: true, pc, cfr, x23, x24, pb, notCellMask) {
+  if let next = unsafe stringRelationJump(.lessEq, negated: true, pc, cfr, x23, x24, pb, notCellMask) {
     do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
   }
   guard let next = callSlowPath(llint_slow_path_jnlesseq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -551,7 +547,7 @@ func llintSlowBranch_jnlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @inline(never)
 func llintSlowBranch_jngreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = stringRelationJump(.greater, negated: true, pc, cfr, x23, x24, pb, notCellMask) {
+  if let next = unsafe stringRelationJump(.greater, negated: true, pc, cfr, x23, x24, pb, notCellMask) {
     do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
   }
   guard let next = callSlowPath(llint_slow_path_jngreater, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -563,7 +559,7 @@ func llintSlowBranch_jngreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @inline(never)
 func llintSlowBranch_jngreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = stringRelationJump(.greaterEq, negated: true, pc, cfr, x23, x24, pb, notCellMask) {
+  if let next = unsafe stringRelationJump(.greaterEq, negated: true, pc, cfr, x23, x24, pb, notCellMask) {
     do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
   }
   guard let next = callSlowPath(llint_slow_path_jngreatereq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -809,7 +805,7 @@ func opJmp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
   become table[bs.u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func toBoolean(_ v: UInt64, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool? {
   if v & ~0xf == 0 { return v & 1 != 0 }
   if v >= numberTag {
@@ -822,7 +818,7 @@ func toBoolean(_ v: UInt64, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool?
     return d == d && d != 0
   }
   if v & notCellMask != 0 { return nil }
-  let cell = JSCellView(v, notCellMask)
+  let cell = unsafe JSCellView(v, notCellMask)
   if cell.jsType <= LLINT_JSTYPE_LAST_VALUE_COMPARE {
     // JSString::toBoolean: a non-empty string (a rope's length from its flags word); a Symbol is true. A BigInt
     // (HeapBigInt::isZero) stays in C++.
@@ -847,7 +843,7 @@ func opJtrue(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notC
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let w = bs.bytes4(pc, 0)
-  guard let b = toBoolean(cfr.open(x23, bounds).value(sbyte(w, 1)), numberTag, notCellMask) else {
+  guard let b = unsafe toBoolean(cfr.open(x23, bounds).value(sbyte(w, 1)), numberTag, notCellMask) else {
     become llintSlowBranch_jtrue(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   if b == true {
@@ -866,7 +862,7 @@ func opJfalse(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let w = bs.bytes4(pc, 0)
-  guard let b = toBoolean(cfr.open(x23, bounds).value(sbyte(w, 1)), numberTag, notCellMask) else {
+  guard let b = unsafe toBoolean(cfr.open(x23, bounds).value(sbyte(w, 1)), numberTag, notCellMask) else {
     become llintSlowBranch_jfalse(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   if b == false {
@@ -924,18 +920,18 @@ func linkCallFrame(_ meta: MetadataEntry, _ frame: CalleeFrameView, _ callee: UI
   let frameBits = frame.address
   let metaBits = meta.raw
   if _fastPath(callee == linked) {
-    frame.setCodeBlock(meta.callLinkCodeBlock)
+    unsafe frame.setCodeBlock(meta.callLinkCodeBlock)
     return (true, UInt(meta.callLinkMonomorphicDestination), frameBits, metaBits)
   }
   if linked & 1 != 0 {
-    frame.setCodeBlock(meta.callLinkCodeBlock)
+    unsafe frame.setCodeBlock(meta.callLinkCodeBlock)
     return (false, UInt(meta.callLinkMonomorphicDestination), frameBits, metaBits)
   }
-  frame.setCodeBlock(0)
+  unsafe frame.setCodeBlock(0)
   return (false, swift_llint_default_call_thunk(), frameBits, metaBits)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func setUpCall(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView,
                _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64, _ bounds: LLIntBounds,
                opcodeID: Int, calleeAt: UInt, metadataAt: UInt)
@@ -948,17 +944,17 @@ func setUpCall(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ x24: Unlink
   let frame = f.calleeFrame(argv: Int(byte(w, 2)))
   let thisVal = frame.thisValue
   if thisVal & notCellMask == 0 {
-    meta.setCallArrayProfileStructure(JSCellView(thisVal, notCellMask).structureID)
+    unsafe meta.setCallArrayProfileStructure(unsafe JSCellView(thisVal, notCellMask).structureID)
   }
   let callee = f.value(sbyte(w, 0))
   let argc = UInt32(byte(w, 1))
 #if LLINT_CANARY_FRAME
   frame.setArgCountIncludingThis(argc == 8 ? 7 : argc)
 #else
-  frame.setArgCountIncludingThis(argc)
+  unsafe frame.setArgCountIncludingThis(argc)
 #endif
   cfr.storeCallSiteIndex(pc)
-  frame.setCallee(callee)
+  unsafe frame.setCallee(callee)
   return linkCallFrame(meta, frame, callee)
 }
 
@@ -968,8 +964,8 @@ func setUpCall(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ x24: Unlink
 @inline(never)
 func llintCallTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CodeBlockView, _ callLinkInfo: UnlinkedCodeBlockView) {
-  let t = callTailMonomorphicTarget(calleeFrame.raw)
-  LLIntRegs.callReturningTo(destination, llintRetentry_Call, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
+  let t = unsafe callTailMonomorphicTarget(calleeFrame.raw)
+  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_Call, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
 }
 
 @_silgen_name("swift_llint_call_tail_linkinfo_op_call")
@@ -978,8 +974,8 @@ func llintCallTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @inline(never)
 func llintCallTailLinkInfo(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CodeBlockView, _ callLinkInfo: UnlinkedCodeBlockView) {
-  let t = callTailLinkInfoTarget(calleeFrame.raw, callLinkInfo.raw)
-  LLIntRegs.callReturningTo(destination, llintRetentry_Call, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo.raw)
+  let t = unsafe callTailLinkInfoTarget(calleeFrame.raw, callLinkInfo.raw)
+  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_Call, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo.raw)
 }
 
 @_silgen_name("swift_llint_call_tail_op_call_ignore_result")
@@ -988,8 +984,8 @@ func llintCallTailLinkInfo(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @inline(never)
 func llintCallIgnoreResultTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CodeBlockView, _ callLinkInfo: UnlinkedCodeBlockView) {
-  let t = callTailMonomorphicTarget(calleeFrame.raw)
-  LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
+  let t = unsafe callTailMonomorphicTarget(calleeFrame.raw)
+  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
 }
 
 @_silgen_name("swift_llint_call_tail_linkinfo_op_call_ignore_result")
@@ -998,8 +994,8 @@ func llintCallIgnoreResultTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @inline(never)
 func llintCallIgnoreResultTailLinkInfo(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: CodeBlockView, _ callLinkInfo: UnlinkedCodeBlockView) {
-  let t = callTailLinkInfoTarget(calleeFrame.raw, callLinkInfo.raw)
-  LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo.raw)
+  let t = unsafe callTailLinkInfoTarget(calleeFrame.raw, callLinkInfo.raw)
+  unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo.raw)
 }
 
 // jsNumber(double): an integral value in int32 range other than -0 as an Int32, anything else as a double (PNaN for NaN).

@@ -78,12 +78,12 @@ func resolveScopeRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _
     var depth = meta.resolveScopeDepthOrEpoch
     scope = f.read(W.reg(bs, pc, 2))
     while depth != 0 {
-      scope = scopeChainCell(scope).nextScope
+      scope = unsafe scopeChainCell(scope).nextScope
       depth &-= 1
     }
   } else {
     scope = meta.resolveScopeConstantScope
-    if type == 6 && scopeChainCell(scope).globalLexicalBindingEpoch != meta.resolveScopeDepthOrEpoch {
+    if unsafe type == 6 && scopeChainCell(scope).globalLexicalBindingEpoch != meta.resolveScopeDepthOrEpoch {
       countRarePath(RarePathCounter.resolveC, W.bytes)
       return false
     }
@@ -101,19 +101,19 @@ func getFromScopeRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _
   guard type == 3 || (type >= 6 && type <= 9) else { countRarePath(RarePathCounter.getC, W.bytes); return false }
   var v: UInt64 = 0
   if type == 3 {
-    let scope = f.bytecodeCellOperand(W.reg(bs, pc, 2))
+    let scope = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 2))
     v = scope.lexicalVar(meta.scopeAccessOperand)
   } else if type == 6 {
-    let scope = f.bytecodeCellOperand(W.reg(bs, pc, 2))
+    let scope = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 2))
     guard scope.structureID == meta.scopeAccessStructureOrWatchpoint else { countRarePath(RarePathCounter.getC, W.bytes); return false }
     v = scope.property(Int32(truncatingIfNeeded: meta.scopeAccessOperand))
   } else {
     guard varInjectionIntact(cb) else { countRarePath(RarePathCounter.getC, W.bytes); return false }
     if type == 9 {
-      let scope = f.bytecodeCellOperand(W.reg(bs, pc, 2))
+      let scope = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 2))
       v = scope.lexicalVar(meta.scopeAccessOperand)
     } else {
-      v = meta.derefU64(at: LLINT_SCOPE_ACCESS_OPERAND)
+      v = meta.scopeOperandValue
       guard v != 0 else { countRarePath(RarePathCounter.getC, W.bytes); return false }
     }
   }
@@ -134,7 +134,7 @@ func llintLoopHintOSR(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
   let r = llint_loop_osr(cfr.cPtr, pb.cPtr(at: pc))
   if r.first != 0 {
     countRarePath(RarePathCounter.loopEntry, 1)
-    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, r.first, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: r.second))
+    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, r.first, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: r.second))
   }
   countRarePath(RarePathCounter.loopNoEntry, 1)
   let rb = LLIntBounds(x23, x24)
@@ -187,11 +187,11 @@ func llintPutToScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
   if type >= 6 && type <= 9 && (type == 6 || varInjectionIntact(x23)) {
     let v = canaryValue(f.value(sbyte(w, 3)), numberTag)
     if type == 9 {
-      let scope = f.bytecodeCellOperand(sbyte(w, 1))
+      let scope = unsafe f.bytecodeCellOperand(sbyte(w, 1))
       scope.setLexicalVar(meta.scopeAccessOperand, v)
       barrierCell = scope
     } else if type == 6 {
-      let scope = f.bytecodeCellOperand(sbyte(w, 1))
+      let scope = unsafe f.bytecodeCellOperand(sbyte(w, 1))
       if scope.structureID == meta.scopeAccessStructureOrWatchpoint {
         scope.setProperty(Int32(truncatingIfNeeded: meta.scopeAccessOperand), v)
         barrierCell = scope
@@ -202,10 +202,10 @@ func llintPutToScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
       if type == 7 {
         ok = !globalObject.varReadOnlyInvalidated
       } else {
-        ok = !((info & 0xffc00) &>> 10 >= 2 && meta.derefU64(at: LLINT_SCOPE_ACCESS_OPERAND) == 0)
+        ok = !((info & 0xffc00) &>> 10 >= 2 && meta.scopeOperandValue == 0)
       }
-      if ok && meta.inlineWatchpointAllowsWrite(at: LLINT_SCOPE_ACCESS_STRUCTURE_OR_WATCHPOINT) {
-        meta.storeDerefU64(at: LLINT_SCOPE_ACCESS_OPERAND, v)
+      if ok && meta.scopeWatchpointAllowsWrite {
+        meta.setScopeOperandValue(v)
         barrierCell = type == 7 ? globalObject.asCell : globalObject.globalLexicalEnvironment
       }
     }

@@ -58,7 +58,7 @@ func ipintI32TruncSatF32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -86,7 +86,7 @@ func ipintI32TruncSatF32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -114,7 +114,7 @@ func ipintI32TruncSatF64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -142,7 +142,7 @@ func ipintI32TruncSatF64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -170,7 +170,7 @@ func ipintI64TruncSatF32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -198,7 +198,7 @@ func ipintI64TruncSatF32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -226,7 +226,7 @@ func ipintI64TruncSatF64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -254,7 +254,7 @@ func ipintI64TruncSatF64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   st.setInt(0, r)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
@@ -274,7 +274,7 @@ func ipintMemoryInit(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 func ipintMemoryInitCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -282,7 +282,7 @@ func ipintMemoryInitCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 #else
   let r = ipint_extern_memory_init(ipintCPointer(instance), md.u32(1), ipintCPointer(sp), md.u8(0))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -294,8 +294,8 @@ func ipintMemoryInitCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @inline(never)
 func ipintMemoryInitResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  IPIntStack().drop(3)
-  let md = IPIntMetadata(mc)
+  unsafe IPIntStack().drop(3)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(5))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 6, next, d, e)
 }
@@ -314,7 +314,7 @@ func ipintDataDrop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 func ipintDataDropCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -322,7 +322,7 @@ func ipintDataDropCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #else
   let r = ipint_extern_data_drop(ipintCPointer(instance), md.u32(0))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   _ = r
   become ipintDataDropResult(a, b, mb, bc, c, mc, pc, d, e, 0)
 }
@@ -332,7 +332,7 @@ func ipintDataDropCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @inline(never)
 func ipintDataDropResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -342,7 +342,7 @@ func ipintDataDropResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @inline(never)
 func ipintMemoryCopy(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(md.u8(0)))
   IPIntStack.pushInt(UInt64(md.u8(1)))
   ipintSaveCallSiteIndex(pc)
@@ -362,7 +362,7 @@ func ipintMemoryCopyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 #else
   let r = ipint_extern_memory_copy(ipintCPointer(instance), ipintCPointer(sp))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -374,8 +374,8 @@ func ipintMemoryCopyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @inline(never)
 func ipintMemoryCopyResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  IPIntStack().drop(5)
-  let md = IPIntMetadata(mc)
+  unsafe IPIntStack().drop(5)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(2))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 3, next, d, e)
 }
@@ -385,7 +385,7 @@ func ipintMemoryCopyResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @inline(never)
 func ipintMemoryFill(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(md.u8(0)))
   ipintSaveCallSiteIndex(pc)
   become ipintMemoryFillCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), IPIntRegs.sp())
@@ -404,7 +404,7 @@ func ipintMemoryFillCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 #else
   let r = ipint_extern_memory_fill(ipintCPointer(instance), ipintCPointer(sp))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -416,8 +416,8 @@ func ipintMemoryFillCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @inline(never)
 func ipintMemoryFillResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  IPIntStack().drop(4)
-  let md = IPIntMetadata(mc)
+  unsafe IPIntStack().drop(4)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(1))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 2, next, d, e)
 }
@@ -444,7 +444,7 @@ func ipintTableInitCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let r = ipint_extern_table_init(ipintCPointer(instance), ipintCPointer(sp), ipintCPointer(mc))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -456,8 +456,8 @@ func ipintTableInitCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @inline(never)
 func ipintTableInitResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  IPIntStack().drop(3)
-  let md = IPIntMetadata(mc)
+  unsafe IPIntStack().drop(3)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(8))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 9, next, d, e)
 }
@@ -476,7 +476,7 @@ func ipintElemDrop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 func ipintElemDropCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -484,7 +484,7 @@ func ipintElemDropCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #else
   let r = ipint_extern_elem_drop(ipintCPointer(instance), md.u32(0))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   _ = r
   become ipintElemDropResult(a, b, mb, bc, c, mc, pc, d, e, 0)
 }
@@ -494,7 +494,7 @@ func ipintElemDropCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @inline(never)
 func ipintElemDropResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -521,7 +521,7 @@ func ipintTableCopyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let r = ipint_extern_table_copy(ipintCPointer(instance), ipintCPointer(sp), ipintCPointer(mc))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -533,8 +533,8 @@ func ipintTableCopyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @inline(never)
 func ipintTableCopyResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  IPIntStack().drop(3)
-  let md = IPIntMetadata(mc)
+  unsafe IPIntStack().drop(3)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(8))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 9, next, d, e)
 }
@@ -560,7 +560,7 @@ func ipintTableGrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let r = ipint_extern_table_grow(ipintCPointer(instance), ipintCPointer(sp), ipintCPointer(mc))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   become ipintTableGrowResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -569,13 +569,13 @@ func ipintTableGrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @inline(never)
 func ipintTableGrowResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  IPIntStack().drop(2)
+  unsafe IPIntStack().drop(2)
 #if IPINT_CONV_NEG
   IPIntStack.pushInt(UInt64(result) ^ 1)  // negative control (-D IPINT_CONV_NEG)
 #else
   IPIntStack.pushInt(UInt64(result))
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -594,7 +594,7 @@ func ipintTableSize(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 func ipintTableSizeCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
 #if IPINT_CONV_NEG2
   // negative control (-D IPINT_CONV_NEG2): the operation not performed
   let r = SwiftIPIntPair(first: 0, second: 0)
@@ -602,7 +602,7 @@ func ipintTableSizeCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let r = ipint_extern_table_size(ipintCPointer(instance), md.u32(0))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   become ipintTableSizeResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -616,7 +616,7 @@ func ipintTableSizeResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 #else
   IPIntStack.pushInt(UInt64(result))
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }
@@ -643,7 +643,7 @@ func ipintTableFillCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let r = ipint_extern_table_fill(ipintCPointer(instance), ipintCPointer(sp), ipintCPointer(mc))
 #endif
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   if _slowPath(r.second == 1) {
     become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, r.first)
   }
@@ -655,8 +655,8 @@ func ipintTableFillCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @inline(never)
 func ipintTableFillResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
-  IPIntStack().drop(3)
-  let md = IPIntMetadata(mc)
+  unsafe IPIntStack().drop(3)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(4))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 5, next, d, e)
 }

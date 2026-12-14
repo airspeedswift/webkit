@@ -37,20 +37,25 @@ extension RawBackedView {
     unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: V.self)
   }
   // The out-of-line storage an address field points to, read once, with the element count the caller takes from
-  // the same owner. Views build spans from it and never see the pointer.
-  @inline(always) func storage(at field: AddressField<Self>, count: Int) -> OwnedStorage<Self> {
+  // the same owner. Views build spans from it and never see the pointer. @unsafe, as are inlineStorage and
+  // cagedStorage: the span is as sound as the count, which the caller supplies.
+  @unsafe @inline(always) func storage(at field: AddressField<Self>, count: Int) -> OwnedStorage<Self> {
     OwnedStorage(address: unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: UInt.self), count: count)
   }
   // An array inside the owner, at the field's offset.
-  @inline(always) func inlineStorage(at field: InlineArrayField<Self>, count: Int) -> OwnedStorage<Self> {
+  @unsafe @inline(always) func inlineStorage(at field: InlineArrayField<Self>, count: Int) -> OwnedStorage<Self> {
     OwnedStorage(address: raw &+ UInt(bitPattern: field.offset), count: count)
   }
   // The same for a primitive-gigacaged vector (a typed array's storage): the cage is applied here, once.
-  @inline(always) func cagedStorage(at field: AddressField<Self>, count: Int) -> OwnedStorage<Self> {
+  @unsafe @inline(always) func cagedStorage(at field: AddressField<Self>, count: Int) -> OwnedStorage<Self> {
     let uncaged = unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: UInt.self)
     return OwnedStorage(address: swift_llint_caged_primitive(uncaged), count: count)
   }
-  @inline(always) func store<V>(_ field: Field<Self, V>, _ value: V) {
+  // @unsafe: it writes any value to any field, and the views' reads trust what the fields hold (a butterfly, a
+  // structure, a frame or code address, a length that bounds a span). A view function that stores its caller's value
+  // says which it is: @unsafe, or @safe where the field holds a plain value no view or C++ path reads as an address
+  // or a bound (scripts/check-unsafe-boundary.py asks for the mark).
+  @unsafe @inline(always) func store<V>(_ field: Field<Self, V>, _ value: V) {
     unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).storeBytes(of: value, toByteOffset: field.offset, as: V.self)
   }
 }
@@ -71,9 +76,10 @@ extension StructureChainView: RawBackedView {}
 // which (a StringImpl's 8-bit flag), and only that view of it is read.
 struct OwnedStorage<Owner> {
   fileprivate let address: UInt
-  let count: Int
+  fileprivate(set) var count: Int
+  @inline(always) fileprivate init(address: UInt, count: Int) { self.address = address; self.count = count }
   // Word `index`, checked against `count`, read with a relaxed atomic load (a plain ldr on arm64).
-  @inline(always) func relaxedWord(_ index: Int) -> UInt64 {
+  @safe @inline(always) func relaxedWord(_ index: Int) -> UInt64 {
     if _slowPath(UInt(bitPattern: index) >= UInt(bitPattern: count)) { Builtin.int_trap() }
     return unsafe llintRelaxedLoadWord(address &+ UInt(bitPattern: index) &* 8)
   }
@@ -92,27 +98,6 @@ struct OwnedStorage<Owner> {
 }
 extension MegamorphicCacheView: RawBackedView {}
 
-// The interpreter's own frame words, as bounded spans: the header [cfr, cfr + 5) (caller FP, return PC, CodeBlock,
-// callee, argument count | call-site index) and the callee-save area [cfr - 4, cfr) the prologue stores x25..x28 in.
-// What is trusted: `raw` is the frame the interpreter is running in (cfr), or one it has just pushed.
-extension CallFrame {
-  @_lifetime(immortal)
-  @inline(always) func headerSlots() -> MutableSpan<UInt64> {
-    unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw, count: LLINT_CALL_FRAME_HEADER_SLOTS), copying: ())
-  }
-  // The call-site index: the high half of the argument-count slot, read as the 32-bit word it is (a shifted 64-bit
-  // slot read costs an extra instruction on every call return).
-  @inline(always) func argumentCountWord() -> UInt32 {
-    unsafe UnsafeRawPointer(raw).load(fromByteOffset: LLINT_CALL_FRAME_ARG_COUNT_SLOT, as: UInt32.self)
-  }
-  @inline(always) func callSiteIndexWord() -> UInt32 {
-    unsafe UnsafeRawPointer(raw).load(fromByteOffset: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET, as: UInt32.self)
-  }
-  @_lifetime(immortal)
-  @inline(always) func calleeSaveSlots() -> MutableSpan<UInt64> {
-    unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw - LLINT_CALLEE_SAVE_SLOTS, count: LLINT_CALLEE_SAVE_SLOTS), copying: ())
-  }
-}
 extension VMEntryRecordView: RawBackedView {}
 extension ProtoCallFrameView: RawBackedView {}
 extension CallLinkInfoView: RawBackedView {}

@@ -28,7 +28,7 @@
 //
 // Each entry is two pieces, as the JS LLInt's op_catch entry (llintCatchEntry*) and the IPInt's C calls:
 // - a frameless entry: restoreCalleeSavesFromVMEntryFrameCalleeSavesBuffer (x20..x28 are its become arguments,
-//   d8..d15 through Builtin.loadD8ToD15; x19 is the catching frame's instance, written with Builtin.writeX19), x29 =
+//   d8..d15 through Builtin.loadD8ToD15; x19 is the catching frame's instance, written with IPIntRegs.setInstance), x29 =
 //   the catching frame, the unboxed callee into its frame slot, PC / MC, and sp = cfr - (the handler's stack height +
 //   the rethrow slots) * 16 - the callee-save space, as the asm computes it from [MC];
 // - an ordinary piece with a frame below that sp: the retrieve C call (it writes the payload and / or the exnref at
@@ -38,31 +38,31 @@
 
 import Builtin
 
-@inline(always) private func ipintCatchLoad(_ address: UInt) -> UInt {
-  IPIntRecord.load(address, as: UInt.self)
+@unsafe @inline(always) private func ipintCatchLoad(_ address: UInt) -> UInt {
+  unsafe IPIntRecord.load(address, as: UInt.self)
 }
 
-@inline(always) private func ipintCatchLoad32(_ address: UInt) -> UInt32 {
-  IPIntRecord.load(address, as: UInt32.self)
+@unsafe @inline(always) private func ipintCatchLoad32(_ address: UInt) -> UInt32 {
+  unsafe IPIntRecord.load(address, as: UInt32.self)
 }
 
-@inline(always) private func ipintCatchStore(_ address: UInt, _ value: UInt) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func ipintCatchStore(_ address: UInt, _ value: UInt) {
+  unsafe IPIntRecord.store(address, value)
 }
 
 // getVMFromCallFrame: a Wasm callee (a boxed native callee) finds the VM through its instance, a JS callee through
 // its cell's block (or the precise allocation's header).
-@inline(always) private func ipintCatchVM(_ frame: UInt) -> UInt {
-  let callee = ipintCatchLoad(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
+@unsafe @inline(always) private func ipintCatchVM(_ frame: UInt) -> UInt {
+  let callee = unsafe ipintCatchLoad(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
   if UInt64(callee) & LLINT_JSVALUE_NATIVE_CALLEE_MASK == LLINT_JSVALUE_NATIVE_CALLEE_TAG {
-    let instance = ipintCatchLoad(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
-    return ipintCatchLoad(instance &+ UInt(bitPattern: IPINT_INSTANCE_VM_OFFSET))
+    let instance = unsafe ipintCatchLoad(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+    return unsafe ipintCatchLoad(instance &+ UInt(bitPattern: IPINT_INSTANCE_VM_OFFSET))
   }
   if callee & UInt(bitPattern: LLINT_PRECISE_ALLOCATION_BIT) != 0 {
-    return ipintCatchLoad(callee &- UInt(bitPattern: LLINT_PRECISE_ALLOCATION_VM_NEG_OFFSET))
+    return unsafe ipintCatchLoad(callee &- UInt(bitPattern: LLINT_PRECISE_ALLOCATION_VM_NEG_OFFSET))
   }
   let block = callee & ~UInt(bitPattern: LLINT_MARKED_BLOCK_SIZE &- 1)
-  return ipintCatchLoad(block &+ UInt(bitPattern: LLINT_MARKED_BLOCK_VM_OFFSET))
+  return unsafe ipintCatchLoad(block &+ UInt(bitPattern: LLINT_MARKED_BLOCK_VM_OFFSET))
 }
 
 struct IPIntCatchState {
@@ -77,44 +77,44 @@ struct IPIntCatchState {
 
 // ipintCatchCommon. Runs frameless, inlined into each entry.
 @inline(always) func ipintCatchCommon() -> IPIntCatchState {
-  let vm = ipintCatchVM(IPIntRegs.fp())
-  let topEntryFrame = ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_TOP_ENTRY_FRAME))
+  let vm = unsafe ipintCatchVM(IPIntRegs.fp())
+  let topEntryFrame = unsafe ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_TOP_ENTRY_FRAME))
   let buffer = topEntryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE &- LLINT_VM_ENTRY_RECORD_CALLEE_SAVE_BUFFER)
   // x19..x28 then d8..d15. x19, x22 / x23 (memory) and x25 / x26 (MC / PC) are set below; the others are the
   // registers IPInt never names, which must reach the IPInt function's caller as its caller left them.
-  let a = ipintCatchLoad(buffer &+ 8), b = ipintCatchLoad(buffer &+ 16), c = ipintCatchLoad(buffer &+ 40)
-  let d = ipintCatchLoad(buffer &+ 64), e = ipintCatchLoad(buffer &+ 72)
-  Builtin.loadD8ToD15(UnsafeMutableRawPointer(Builtin.inttoptr_Word((buffer &+ 80)._builtinWordValue))._rawValue)
+  let a = unsafe ipintCatchLoad(buffer &+ 8), b = unsafe ipintCatchLoad(buffer &+ 16), c = unsafe ipintCatchLoad(buffer &+ 40)
+  let d = unsafe ipintCatchLoad(buffer &+ 64), e = unsafe ipintCatchLoad(buffer &+ 72)
+  unsafe IPIntRecord.loadD8ToD15(from: buffer &+ 80)
 
-  let cfr = ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_CALL_FRAME_FOR_CATCH))
-  ipintCatchStore(vm &+ UInt(bitPattern: LLINT_VM_CALL_FRAME_FOR_CATCH), 0)
-  let pcOffset = ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_TARGET_INTERPRETER_PC_FOR_THROW))
-  let mcOffset = ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_TARGET_INTERPRETER_METADATA_PC_FOR_THROW))
-  Builtin.writeFramePointer(cfr._builtinWordValue)
+  let cfr = unsafe ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_CALL_FRAME_FOR_CATCH))
+  unsafe ipintCatchStore(vm &+ UInt(bitPattern: LLINT_VM_CALL_FRAME_FOR_CATCH), 0)
+  let pcOffset = unsafe ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_TARGET_INTERPRETER_PC_FOR_THROW))
+  let mcOffset = unsafe ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_TARGET_INTERPRETER_METADATA_PC_FOR_THROW))
+  unsafe IPIntRegs.setFP(cfr)
 
   // unboxWasmCallee
-  let boxed = ipintCatchLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
+  let boxed = unsafe ipintCatchLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
   let callee = (boxed & ~UInt(LLINT_JSVALUE_NATIVE_CALLEE_TAG)) &+ swift_ipint_lowest_accessible_address()
-  ipintCatchStore(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT), callee)
+  unsafe ipintCatchStore(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT), callee)
 
-  let instance = ipintCatchLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
-  Builtin.writeX19(instance._builtinWordValue)
-  let pc = pcOffset &+ ipintCatchLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_BYTECODE_OFFSET))
-  let mc = mcOffset &+ ipintCatchLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_METADATA_BUFFER_OFFSET))
+  let instance = unsafe ipintCatchLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  unsafe IPIntRegs.setInstance(instance)
+  let pc = unsafe pcOffset &+ ipintCatchLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_BYTECODE_OFFSET))
+  let mc = unsafe mcOffset &+ ipintCatchLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_METADATA_BUFFER_OFFSET))
 
   // [MC] is the handler's localSizeToAlloc + stack height; the rethrow slots sit below the locals.
-  let rethrowSlots = UInt(ipintCatchLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_NUM_RETHROW_SLOTS_OFFSET)))
-  let slots = UInt(ipintCatchLoad32(mc)) &+ rethrowSlots
+  let rethrowSlots = unsafe UInt(ipintCatchLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_NUM_RETHROW_SLOTS_OFFSET)))
+  let slots = unsafe UInt(ipintCatchLoad32(mc)) &+ rethrowSlots
   let sp = cfr &- (slots &* 16 &+ UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED))
-  IPIntRegs.setSP(sp)
-  let pcp = IPIntPC(address: pc)
+  unsafe IPIntRegs.setSP(sp)
+  let pcp = unsafe IPIntPC(address: pc)
   return IPIntCatchState(a: a, b: b, c: c, d: d, e: e, mc: mc, pc: pcp, instance: instance, cfr: cfr, sp: sp,
                          callee: callee)
 }
 
 // ipintReloadMemory, then MC past the catch's 4-byte metadata.
-@inline(always) func ipintCatchMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
-  let pair = IPIntInstance(instance).memoryBaseSizePair
+@unsafe @inline(always) func ipintCatchMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
+  let pair = unsafe IPIntInstance(instance).memoryBaseSizePair
   return (swift_llint_caged_primitive(UInt(pair[0])), UInt(pair[1]))
 }
 
@@ -139,8 +139,8 @@ func ipintCatchEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 func ipintCatchEntryCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                          _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ stack: UInt, _ callee: UInt) {
   _ = ipint_extern_retrieve_and_clear_exception(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(stack))
-  IPIntRegs.writeCallee(callee)
-  let m = ipintCatchMemory(instance)
+  unsafe IPIntRegs.writeCallee(callee)
+  let m = unsafe ipintCatchMemory(instance)
   become ipintSlot(pc)(a, b, m.base, m.size, c, mc &+ 4, pc, d, e)
 }
 
@@ -178,8 +178,8 @@ func ipintTableCatchEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 func ipintTableCatchEntryCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                               _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ stack: UInt, _ callee: UInt) {
   _ = ipint_extern_retrieve_and_clear_exception(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(stack))
-  IPIntRegs.writeCallee(callee)
-  let m = ipintCatchMemory(instance)
+  unsafe IPIntRegs.writeCallee(callee)
+  let m = unsafe ipintCatchMemory(instance)
   become ipintBlock(a, b, m.base, m.size, c, mc &+ 4, pc, d, e)
 }
 
@@ -203,8 +203,8 @@ func ipintTableCatchRefEntryCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
                                  _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ stack: UInt, _ callee: UInt) {
   _ = ipint_extern_retrieve_clear_and_push_exception_and_arguments(ipintCPointer(instance), ipintCPointer(cfr),
                                                                     ipintCPointer(stack))
-  IPIntRegs.writeCallee(callee)
-  let m = ipintCatchMemory(instance)
+  unsafe IPIntRegs.writeCallee(callee)
+  let m = unsafe ipintCatchMemory(instance)
   become ipintBlock(a, b, m.base, m.size, c, mc &+ 4, pc, d, e)
 }
 
@@ -241,7 +241,7 @@ func ipintTableCatchAllrefEntryCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
                                     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ stack: UInt,
                                     _ callee: UInt) {
   _ = ipint_extern_retrieve_clear_and_push_exception(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(stack))
-  IPIntRegs.writeCallee(callee)
-  let m = ipintCatchMemory(instance)
+  unsafe IPIntRegs.writeCallee(callee)
+  let m = unsafe ipintCatchMemory(instance)
   become ipintBlock(a, b, m.base, m.size, c, mc &+ 4, pc, d, e)
 }

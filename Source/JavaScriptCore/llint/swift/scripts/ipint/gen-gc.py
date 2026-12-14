@@ -82,18 +82,18 @@ func ipint{C}({SIG}) {{
         body = f'''  let st = IPIntStack()
   let arr = st.u64(0)
   if _slowPath(arr == LLINT_JSVALUE_NULL) {{
-    st.drop(1)
+    unsafe st.drop(1)
     IPIntFrame.setExceptionCode(IPINT_EXC_NULL_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap({ARGS})
   }}
-  let len = ipintWasmArrayLength(arr)
+  let len = unsafe ipintWasmArrayLength(arr)
   st.setInt(0, UInt64(len))
-  let next = pc + Int(IPIntMetadata(mc).u8(0))
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }}
 '''
     elif name == 'extern_convert_any':
-        body = '''  let next = pc + Int(IPIntMetadata(mc).u8(0))
+        body = '''  let next = unsafe pc + Int(IPIntMetadata(mc).u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
 '''
@@ -102,7 +102,7 @@ func ipint{C}({SIG}) {{
   let s31 = (Int32(bitPattern: st.u32(0)) &<< 1) >> 1
   let r = UInt64(UInt32(bitPattern: s31)) | LLINT_JSVALUE_NUMBER_TAG
   st.setInt(0, r)
-  let next = pc + Int(IPIntMetadata(mc).u8(0))
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
 '''
@@ -111,12 +111,12 @@ func ipint{C}({SIG}) {{
         body = f'''  let st = IPIntStack()
   let v = st.u64(0)
   if _slowPath(v == LLINT_JSVALUE_NULL) {{
-    st.drop(1)
+    unsafe st.drop(1)
     IPIntFrame.setExceptionCode(IPINT_EXC_NULL_I31_GET)
     become ipintCheckDebuggerHookAndThrowTrap({ARGS})
   }}
   st.setInt(0, {val})
-  let next = pc + Int(IPIntMetadata(mc).u8(0))
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }}
 '''
@@ -132,9 +132,9 @@ func ipint{C}({SIG}) {{
 #   ('br', branch_on_nonzero)             -> RefTestCastMetadata (6B) + BranchMetadata (13B)
 #   ('push',)                             -> IPIntStack.pushInt(UInt64(result))
 #   ('set0',)                             -> IPIntStack().setInt(0, UInt64(result))
-#   ('drop', n)                           -> IPIntStack().drop(n)
-#   ('drop_u16_push', off)                -> drop(Int(md.u16(off))), pushInt(result)
-#   ('drop_u32_push', off)                -> drop(Int(UInt(md.u32(off)))), pushInt(result)
+#   ('drop', n)                           -> unsafe IPIntStack().drop(n)
+#   ('drop_u16_push', off)                -> unsafe drop(count: Int(md.u16(off))), pushInt(result)
+#   ('drop_u32_push', off)                -> unsafe drop(count: Int(UInt(md.u32(off)))), pushInt(result)
 SPECS = {
     'struct_new': (
         'struct_new', True,
@@ -174,13 +174,13 @@ SPECS = {
         ('drop', 2), 4, 5),
     'array_new': (
         'array_new', True,
-        '  let st = IPIntStack()\n  let size = UInt(st.u32(0))\n  st.drop(1)\n  let sp = IPIntRegs.sp()\n',
+        '  let st = IPIntStack()\n  let size = UInt(st.u32(0))\n  unsafe st.drop(1)\n  let sp = IPIntRegs.sp()\n',
         [('size', 'UInt'), ('sp', 'UInt')],
         ['md.u32(0)', 'UInt32(truncatingIfNeeded: size)', 'ipintCPointer(sp)'],
         ('set0',), 4, 5),
     'array_new_default': (
         'array_new_default', True,
-        '  let st = IPIntStack()\n  let size = UInt(st.u32(0))\n  st.drop(1)\n',
+        '  let st = IPIntStack()\n  let size = UInt(st.u32(0))\n  unsafe st.drop(1)\n',
         [('size', 'UInt')],
         ['md.u32(0)', 'UInt32(truncatingIfNeeded: size)'],
         ('push',), 4, 5),
@@ -192,13 +192,13 @@ SPECS = {
         ('drop_u32_push', 4), 8, 9),
     'array_new_data': (
         'array_new_data', True,
-        '  let st = IPIntStack()\n  let size = UInt(st.u32(0))\n  let offset = UInt(st.u32(1))\n  st.drop(2)\n',
+        '  let st = IPIntStack()\n  let size = UInt(st.u32(0))\n  let offset = UInt(st.u32(1))\n  unsafe st.drop(2)\n',
         [('offset', 'UInt'), ('size', 'UInt')],
         ['ipintCPointer(mc)', 'UInt32(truncatingIfNeeded: offset)', 'UInt32(truncatingIfNeeded: size)'],
         ('push',), 8, 9),
     'array_new_elem': (
         'array_new_elem', True,
-        '  let st = IPIntStack()\n  let size = UInt(st.u32(0))\n  let offset = UInt(st.u32(1))\n  st.drop(2)\n',
+        '  let st = IPIntStack()\n  let size = UInt(st.u32(0))\n  let offset = UInt(st.u32(1))\n  unsafe st.drop(2)\n',
         [('offset', 'UInt'), ('size', 'UInt')],
         ['ipintCPointer(mc)', 'UInt32(truncatingIfNeeded: offset)', 'UInt32(truncatingIfNeeded: size)'],
         ('push',), 8, 9),
@@ -264,13 +264,13 @@ SPECS = {
         ('set0',), 4, 6),
     'ref_cast': (
         'ref_cast', True,
-        '  let st = IPIntStack()\n  let v = UInt(st.u64(0))\n  st.drop(1)\n',
+        '  let st = IPIntStack()\n  let v = UInt(st.u64(0))\n  unsafe st.drop(1)\n',
         [('v', 'UInt')],
         ['md.i32(0)', 'false', 'UInt64(v)'],
         ('push',), 4, 6),
     'ref_cast_nullable': (
         'ref_cast', True,
-        '  let st = IPIntStack()\n  let v = UInt(st.u64(0))\n  st.drop(1)\n',
+        '  let st = IPIntStack()\n  let v = UInt(st.u64(0))\n  unsafe st.drop(1)\n',
         [('v', 'UInt')],
         ['md.i32(0)', 'true', 'UInt64(v)'],
         ('push',), 4, 6),
@@ -331,7 +331,7 @@ func ipint{C}({SIG}) {{
 }}
 '''
     uses_md = any('md.' in a for a in cargs) or post[0] in ('none', 'br')
-    md_line = '  let md = IPIntMetadata(mc)\n' if uses_md else ''
+    md_line = '  let md = unsafe IPIntMetadata(mc)\n' if uses_md else ''
     full_cargs = ', '.join(['ipintCPointer(instance)'] + cargs)
     throw_check = (f'''  if _slowPath(r.second == 1) {{
     become ipintCallThrow({ARGS}, r.first)
@@ -361,11 +361,11 @@ func ipint{C}({SIG}) {{
         elif kind == 'set0':
             st_op = '  IPIntStack().setInt(0, UInt64(result))\n'
         elif kind == 'drop':
-            st_op = f'  IPIntStack().drop({post[1]})\n'
+            st_op = f'  unsafe IPIntStack().drop({post[1]})\n'
         elif kind == 'drop_u16_push':
-            st_op = f'  IPIntStack().drop(Int(md.u16({post[1]})))\n  IPIntStack.pushInt(UInt64(result))\n'
+            st_op = f'  unsafe IPIntStack().drop(count: Int(md.u16({post[1]})))\n  IPIntStack.pushInt(UInt64(result))\n'
         elif kind == 'drop_u32_push':
-            st_op = f'  IPIntStack().drop(Int(UInt(md.u32({post[1]}))))\n  IPIntStack.pushInt(UInt64(result))\n'
+            st_op = f'  unsafe IPIntStack().drop(count: Int(UInt(md.u32({post[1]}))))\n  IPIntStack.pushInt(UInt64(result))\n'
         else:
             raise ValueError(kind)
         resp = f'''
@@ -373,7 +373,7 @@ func ipint{C}({SIG}) {{
 @convention(preserve: "x19")
 @inline(never)
 func ipintGc{C}Result({SIG}{res_sig}) {{
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
 {st_op}  let next = pc + Int(md.u8({lenoff}))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ {adv}, next, d, e)
 }}
@@ -385,7 +385,7 @@ func ipintGc{C}Result({SIG}{res_sig}) {{
 func ipintGc{C}Call({SIG}, _ instance: UInt{sig_extra}) {{
   let saved = IPIntRegs.readCallee()
 {md_line}  let r = ipint_extern_{ext}({full_cargs})
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
 {unused}{throw_check}{tail}
 }}
 '''

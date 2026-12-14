@@ -27,13 +27,13 @@
 // vmEntry (the C++ -> JS boundary; gated out with -D LLINT_ASM_VMENTRY when linking a non-compiled-out base).
 #if !LLINT_ASM_VMENTRY
 
-@inline(always)
+@unsafe @inline(always)
 func vmEntryBuildFrameFixed(_ n: Int, _ fp: UInt, _ vm: UInt, _ codeBlock: UInt, _ callee: UInt, _ thisVal: UInt,
                _ arg0: UInt, _ arg1: UInt) -> UInt {
 #if LLINT_PROBE_VM_ENTRY_FIXED
   if vm != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
-  return LLIntFrameOps.buildVMFixedFrame(n, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
+  return unsafe LLIntFrameOps.buildVMFixedFrame(n, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
 }
 
 @_silgen_name("vmEntryToJavaScript")
@@ -45,12 +45,12 @@ func llintVMEntryToJavaScript(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27:
 #if LLINT_PROBE_VM_ENTRY_TO_JS
   if vm != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
-  let fp = LLIntFrameOps.enterVMRecord(vm, LLIntFrameOps.protoContext(proto))
-  guard let frame = LLIntFrameOps.buildVMFrame(fp, vm, proto) else {
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, LLIntFrameOps.protoContext(proto))
+  guard let frame = unsafe LLIntFrameOps.buildVMFrame(fp, vm, proto) else {
     become llintVMEntryStackOverflow(a25, a26, a27, a28, vm, proto)
   }
-  LLIntRegs.setSP(frame &+ 16)
-  LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, proto)
+  unsafe LLIntRegs.setSP(frame &+ 16)
+  unsafe LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, proto)
 }
 
 @_silgen_name("vmEntryToNative")
@@ -62,13 +62,13 @@ func llintVMEntryToNative(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UIn
 #if LLINT_PROBE_VM_ENTRY_TO_NATIVE
   if vm != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
-  let fp = LLIntFrameOps.enterVMRecord(vm, LLIntFrameOps.protoContext(proto))
-  guard let frame = LLIntFrameOps.buildVMFrame(fp, vm, proto) else {
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, LLIntFrameOps.protoContext(proto))
+  guard let frame = unsafe LLIntFrameOps.buildVMFrame(fp, vm, proto) else {
     become llintVMEntryStackOverflow(a25, a26, a27, a28, vm, proto)
   }
-  LLIntFrameOps.setHostCalleeFrameRecord(frame, callerFP: fp)
-  let globalObject = LLIntFrameOps.protoGlobalObject(proto)
-  LLIntRegs.vmEntryCallReturningTo(function, llintVMEntryReturn, a25, a26, a27, a28, globalObject, frame, proto)
+  unsafe LLIntFrameOps.setHostCalleeFrameRecord(frame, callerFP: fp)
+  let globalObject = unsafe LLIntFrameOps.protoGlobalObject(proto)
+  unsafe LLIntRegs.vmEntryCallReturningTo(function, llintVMEntryReturn, a25, a26, a27, a28, globalObject, frame, proto)
 }
 
 @_silgen_name("vmEntryToJavaScriptWith0Arguments")
@@ -78,10 +78,10 @@ func llintVMEntryToNative(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UIn
 func llintVMEntryToJavaScriptWith0Arguments(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ entry: UInt, _ vm: UInt, _ codeBlock: UInt, _ callee: UInt, _ thisVal: UInt, _ context: UInt, _ arg0: UInt,
     _ arg1: UInt) {
-  let fp = LLIntFrameOps.enterVMRecord(vm, context)
-  let frame = vmEntryBuildFrameFixed(0, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
-  LLIntRegs.setSP(frame &+ 16)
-  LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, context)
+  let frame = unsafe vmEntryBuildFrameFixed(0, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
+  unsafe LLIntRegs.setSP(frame &+ 16)
+  unsafe LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
 }
 
 @_silgen_name("vmEntryToJavaScriptWith1Arguments")
@@ -91,10 +91,10 @@ func llintVMEntryToJavaScriptWith0Arguments(_ a25: MetadataTable?, _ a26: Byteco
 func llintVMEntryToJavaScriptWith1Arguments(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ entry: UInt, _ vm: UInt, _ codeBlock: UInt, _ callee: UInt, _ thisVal: UInt, _ context: UInt, _ arg0: UInt,
     _ arg1: UInt) {
-  let fp = LLIntFrameOps.enterVMRecord(vm, context)
-  let frame = vmEntryBuildFrameFixed(1, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
-  LLIntRegs.setSP(frame &+ 16)
-  LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, context)
+  let frame = unsafe vmEntryBuildFrameFixed(1, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
+  unsafe LLIntRegs.setSP(frame &+ 16)
+  unsafe LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
 }
 
 @_silgen_name("vmEntryToJavaScriptWith2Arguments")
@@ -104,10 +104,10 @@ func llintVMEntryToJavaScriptWith1Arguments(_ a25: MetadataTable?, _ a26: Byteco
 func llintVMEntryToJavaScriptWith2Arguments(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ entry: UInt, _ vm: UInt, _ codeBlock: UInt, _ callee: UInt, _ thisVal: UInt, _ context: UInt, _ arg0: UInt,
     _ arg1: UInt) {
-  let fp = LLIntFrameOps.enterVMRecord(vm, context)
-  let frame = vmEntryBuildFrameFixed(2, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
-  LLIntRegs.setSP(frame &+ 16)
-  LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, context)
+  let frame = unsafe vmEntryBuildFrameFixed(2, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
+  unsafe LLIntRegs.setSP(frame &+ 16)
+  unsafe LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
 }
 
 @_silgen_name("vmEntryToJavaScriptWith3Arguments")
@@ -117,10 +117,10 @@ func llintVMEntryToJavaScriptWith2Arguments(_ a25: MetadataTable?, _ a26: Byteco
 func llintVMEntryToJavaScriptWith3Arguments(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ entry: UInt, _ vm: UInt, _ codeBlock: UInt, _ callee: UInt, _ thisVal: UInt, _ context: UInt, _ arg0: UInt,
     _ arg1: UInt) {
-  let fp = LLIntFrameOps.enterVMRecord(vm, context)
-  let frame = vmEntryBuildFrameFixed(3, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
-  LLIntRegs.setSP(frame &+ 16)
-  LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, context)
+  let frame = unsafe vmEntryBuildFrameFixed(3, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
+  unsafe LLIntRegs.setSP(frame &+ 16)
+  unsafe LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
 }
 
 @_silgen_name("vmEntryToJavaScriptWith4Arguments")
@@ -130,10 +130,10 @@ func llintVMEntryToJavaScriptWith3Arguments(_ a25: MetadataTable?, _ a26: Byteco
 func llintVMEntryToJavaScriptWith4Arguments(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ entry: UInt, _ vm: UInt, _ codeBlock: UInt, _ callee: UInt, _ thisVal: UInt, _ context: UInt, _ arg0: UInt,
     _ arg1: UInt) {
-  let fp = LLIntFrameOps.enterVMRecord(vm, context)
-  let frame = vmEntryBuildFrameFixed(4, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
-  LLIntRegs.setSP(frame &+ 16)
-  LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, context)
+  let frame = unsafe vmEntryBuildFrameFixed(4, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
+  unsafe LLIntRegs.setSP(frame &+ 16)
+  unsafe LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
 }
 
 @_silgen_name("vmEntryToJavaScriptWith5Arguments")
@@ -143,10 +143,10 @@ func llintVMEntryToJavaScriptWith4Arguments(_ a25: MetadataTable?, _ a26: Byteco
 func llintVMEntryToJavaScriptWith5Arguments(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ entry: UInt, _ vm: UInt, _ codeBlock: UInt, _ callee: UInt, _ thisVal: UInt, _ context: UInt, _ arg0: UInt,
     _ arg1: UInt) {
-  let fp = LLIntFrameOps.enterVMRecord(vm, context)
-  let frame = vmEntryBuildFrameFixed(5, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
-  LLIntRegs.setSP(frame &+ 16)
-  LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, context)
+  let frame = unsafe vmEntryBuildFrameFixed(5, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
+  unsafe LLIntRegs.setSP(frame &+ 16)
+  unsafe LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
 }
 
 @_silgen_name("vmEntryToJavaScriptWith6Arguments")
@@ -156,10 +156,10 @@ func llintVMEntryToJavaScriptWith5Arguments(_ a25: MetadataTable?, _ a26: Byteco
 func llintVMEntryToJavaScriptWith6Arguments(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
     _ entry: UInt, _ vm: UInt, _ codeBlock: UInt, _ callee: UInt, _ thisVal: UInt, _ context: UInt, _ arg0: UInt,
     _ arg1: UInt) {
-  let fp = LLIntFrameOps.enterVMRecord(vm, context)
-  let frame = vmEntryBuildFrameFixed(6, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
-  LLIntRegs.setSP(frame &+ 16)
-  LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
+  let fp = unsafe LLIntFrameOps.enterVMRecord(vm, context)
+  let frame = unsafe vmEntryBuildFrameFixed(6, fp, vm, codeBlock, callee, thisVal, arg0, arg1)
+  unsafe LLIntRegs.setSP(frame &+ 16)
+  unsafe LLIntRegs.vmEntryCallReturningTo(entry, llintVMEntryReturn, a25, a26, a27, a28, entry, vm, codeBlock)
 }
 
 @_silgen_name("swift_llint_vm_entry_return")
@@ -168,10 +168,10 @@ func llintVMEntryToJavaScriptWith6Arguments(_ a25: MetadataTable?, _ a26: Byteco
 @inline(never)
 func llintVMEntryReturn(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64, _ result: UInt) {
   let fp = LLIntRegs.fp()
-  let restored = LLIntFrameOps.restoreVMRecord(entryFrame: fp)
-  LLIntRegs.setSP(fp &+ 16)
-  LLIntRegs.setFP(restored.callerFP)
-  LLIntRegs.setLR(restored.returnPC)
+  let restored = unsafe LLIntFrameOps.restoreVMRecord(entryFrame: fp)
+  unsafe LLIntRegs.setSP(fp &+ 16)
+  unsafe LLIntRegs.setFP(restored.callerFP)
+  unsafe LLIntRegs.setLR(restored.returnPC)
   become llintRetStub(a25, a26, a27, a28, result)
 }
 
@@ -183,7 +183,7 @@ func llintVMEntryStackOverflow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27
 #if LLINT_PROBE_VM_ENTRY_STACK_OVERFLOW
   if vm != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
-  _ = llint_throw_stack_overflow_error(SwiftLLIntCPtr(raw: vm), SwiftLLIntCPtr(raw: proto))
+  _ = llint_throw_stack_overflow_error(llintCPointer(vm), llintCPointer(proto))
   become llintVMEntryReturn(a25, a26, a27, a28, UInt(LLINT_JSVALUE_UNDEFINED))
 }
 
@@ -192,7 +192,7 @@ func llintVMEntryStackOverflow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27
 // check-frameless.sh checks both.
 @_cdecl("sanitizeStackForVMImpl")
 func llintSanitizeStackForVMImpl(_ vm: UInt) {
-  LLIntFrameOps.sanitizeStack(vm)
+  unsafe LLIntFrameOps.sanitizeStack(vm)
 }
 
 // The C-ABI glue the JIT calls in place of a custom accessor or a host function when Options::useJITCage() is on
@@ -211,7 +211,7 @@ func llintVMEntryCustomSetter(_ globalObject: UInt, _ base: UInt64, _ value: UIn
 
 @_cdecl("vmEntryHostFunction")
 func llintVMEntryHostFunction(_ globalObject: UInt, _ callFrame: UInt, _ function: UInt) -> UInt64 {
-  let host = llintAsHostFunction(function)
+  let host = unsafe llintAsHostFunction(function)
   return host(globalObject, callFrame)
 }
 

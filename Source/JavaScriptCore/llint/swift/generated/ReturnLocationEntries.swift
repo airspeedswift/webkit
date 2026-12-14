@@ -33,7 +33,7 @@ func llintRetentry_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @inline(never)
 func llintCallSite_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_Call, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_Call, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_wide16")
@@ -69,7 +69,7 @@ func llintRetentry_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @inline(never)
 func llintCallSite_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_wide32")
@@ -105,7 +105,7 @@ func llintRetentry_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @inline(never)
 func llintCallSite_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_ignore_result")
@@ -134,7 +134,7 @@ func llintRetentry_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @inline(never)
 func llintCallSite_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_ignore_result_wide16")
@@ -163,7 +163,7 @@ func llintRetentry_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @inline(never)
 func llintCallSite_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResultWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResultWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_ignore_result_wide32")
@@ -192,7 +192,7 @@ func llintRetentry_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @inline(never)
 func llintCallSite_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResultWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResultWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct")
@@ -224,7 +224,7 @@ func llintRetentry_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @inline(never)
 func llintCallSite_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_Construct, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_Construct, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_wide16")
@@ -256,7 +256,7 @@ func llintRetentry_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @inline(never)
 func llintCallSite_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_ConstructWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_wide32")
@@ -288,7 +288,7 @@ func llintRetentry_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @inline(never)
 func llintCallSite_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_ConstructWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct")
@@ -320,7 +320,7 @@ func llintRetentry_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @inline(never)
 func llintCallSite_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstruct, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstruct, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_wide16")
@@ -352,7 +352,7 @@ func llintRetentry_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @inline(never)
 func llintCallSite_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_wide32")
@@ -384,7 +384,7 @@ func llintRetentry_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @inline(never)
 func llintCallSite_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs")
@@ -416,7 +416,7 @@ func llintRetentry_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @inline(never)
 func llintCallSite_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_wide16")
@@ -448,7 +448,7 @@ func llintRetentry_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @inline(never)
 func llintCallSite_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_wide32")
@@ -480,7 +480,7 @@ func llintRetentry_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @inline(never)
 func llintCallSite_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_with_spread")
@@ -512,7 +512,7 @@ func llintRetentry_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr,
 @inline(never)
 func llintCallSite_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpread, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpread, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_with_spread_wide16")
@@ -544,7 +544,7 @@ func llintRetentry_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: Byteco
 @inline(never)
 func llintCallSite_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpreadWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpreadWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_with_spread_wide32")
@@ -576,7 +576,7 @@ func llintRetentry_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: Byteco
 @inline(never)
 func llintCallSite_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpreadWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpreadWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_varargs")
@@ -608,7 +608,7 @@ func llintRetentry_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @inline(never)
 func llintCallSite_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_varargs_wide16")
@@ -640,7 +640,7 @@ func llintRetentry_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @inline(never)
 func llintCallSite_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_varargs_wide32")
@@ -672,7 +672,7 @@ func llintRetentry_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @inline(never)
 func llintCallSite_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_varargs")
@@ -704,7 +704,7 @@ func llintRetentry_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr,
 @inline(never)
 func llintCallSite_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_varargs_wide16")
@@ -736,7 +736,7 @@ func llintRetentry_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: Byteco
 @inline(never)
 func llintCallSite_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_varargs_wide32")
@@ -768,7 +768,7 @@ func llintRetentry_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: Byteco
 @inline(never)
 func llintCallSite_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_direct_eval_slow")
@@ -800,7 +800,7 @@ func llintRetentry_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @inline(never)
 func llintCallSite_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlow, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlow, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_direct_eval_slow_wide16")
@@ -832,7 +832,7 @@ func llintRetentry_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodeP
 @inline(never)
 func llintCallSite_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlowWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlowWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_direct_eval_slow_wide32")
@@ -864,7 +864,7 @@ func llintRetentry_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodeP
 @inline(never)
 func llintCallSite_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlowWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlowWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_next")
@@ -896,7 +896,7 @@ func llintRetentry_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @inline(never)
 func llintCallSite_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNext, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNext, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_next_wide16")
@@ -928,7 +928,7 @@ func llintRetentry_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePt
 @inline(never)
 func llintCallSite_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNextWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNextWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_next_wide32")
@@ -960,7 +960,7 @@ func llintRetentry_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePt
 @inline(never)
 func llintCallSite_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNextWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNextWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_by_id")
@@ -1786,7 +1786,7 @@ func llintRetloc_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
   let f = cfr.open(x23)
   f.storeW(Narrow.self, bs, pc, 1, result)
   md.profileValue(Narrow.uns(bs, pc, 7), result)
-  guard iteratorOpenGetNextW(Narrow.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
+  guard unsafe iteratorOpenGetNextW(Narrow.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_IteratorOpen(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Narrow.length(9)
@@ -1819,7 +1819,7 @@ func llintSlow14_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @inline(never)
 func llintCallSite_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpen, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpen, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_open_wide16")
@@ -1832,7 +1832,7 @@ func llintRetloc_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let f = cfr.open(x23)
   f.storeW(Wide16.self, bs, pc, 1, result)
   md.profileValue(Wide16.uns(bs, pc, 7), result)
-  guard iteratorOpenGetNextW(Wide16.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
+  guard unsafe iteratorOpenGetNextW(Wide16.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_IteratorOpenWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide16.length(9)
@@ -1865,7 +1865,7 @@ func llintSlow14_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @inline(never)
 func llintCallSite_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpenWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpenWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_open_wide32")
@@ -1878,7 +1878,7 @@ func llintRetloc_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let f = cfr.open(x23)
   f.storeW(Wide32.self, bs, pc, 1, result)
   md.profileValue(Wide32.uns(bs, pc, 7), result)
-  guard iteratorOpenGetNextW(Wide32.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
+  guard unsafe iteratorOpenGetNextW(Wide32.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_IteratorOpenWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide32.length(9)
@@ -1911,7 +1911,7 @@ func llintSlow14_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @inline(never)
 func llintCallSite_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpenWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpenWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_open")
@@ -1924,7 +1924,7 @@ func llintRetloc_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ num
   let f = cfr.open(x23)
   f.storeW(Narrow.self, bs, pc, 1, result)
   md.profileValue(Narrow.uns(bs, pc, 7), result)
-  guard iteratorOpenGetNextW(Narrow.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
+  guard unsafe iteratorOpenGetNextW(Narrow.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_AsyncIteratorOpen(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Narrow.length(9)
@@ -1957,7 +1957,7 @@ func llintSlow14_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @inline(never)
 func llintCallSite_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpen, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpen, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_open_wide16")
@@ -1970,7 +1970,7 @@ func llintRetloc_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr,
   let f = cfr.open(x23)
   f.storeW(Wide16.self, bs, pc, 1, result)
   md.profileValue(Wide16.uns(bs, pc, 7), result)
-  guard iteratorOpenGetNextW(Wide16.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
+  guard unsafe iteratorOpenGetNextW(Wide16.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide16.length(9)
@@ -2003,7 +2003,7 @@ func llintSlow14_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @inline(never)
 func llintCallSite_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpenWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpenWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_open_wide32")
@@ -2016,7 +2016,7 @@ func llintRetloc_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr,
   let f = cfr.open(x23)
   f.storeW(Wide32.self, bs, pc, 1, result)
   md.profileValue(Wide32.uns(bs, pc, 7), result)
-  guard iteratorOpenGetNextW(Wide32.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
+  guard unsafe iteratorOpenGetNextW(Wide32.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide32.length(9)
@@ -2049,7 +2049,7 @@ func llintSlow14_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @inline(never)
 func llintCallSite_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpenWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpenWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_next")
@@ -2062,7 +2062,7 @@ func llintRetloc_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
   let f = cfr.open(x23)
   f.storeW(Narrow.self, bs, pc, 2, result)
   md.profileValue(Narrow.uns(bs, pc, 7), result)
-  switch iteratorNextGetDoneW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe iteratorNextGetDoneW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
   case .dispatch: break
   case .doneSlow: become llintIterNextDoneSlow14_IteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .valueSlow: become llintIterNextValueSlow14_IteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2116,7 +2116,7 @@ func llintIterNextValueSlow14_IteratorNext(_ md: MetadataTable, _ pb: BytecodePt
 @inline(never)
 func llintCallSite_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNext, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNext, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_next_wide16")
@@ -2129,7 +2129,7 @@ func llintRetloc_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let f = cfr.open(x23)
   f.storeW(Wide16.self, bs, pc, 2, result)
   md.profileValue(Wide16.uns(bs, pc, 7), result)
-  switch iteratorNextGetDoneW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe iteratorNextGetDoneW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
   case .dispatch: break
   case .doneSlow: become llintIterNextDoneSlow14_IteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .valueSlow: become llintIterNextValueSlow14_IteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2183,7 +2183,7 @@ func llintIterNextValueSlow14_IteratorNextWide16(_ md: MetadataTable, _ pb: Byte
 @inline(never)
 func llintCallSite_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNextWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNextWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_next_wide32")
@@ -2196,7 +2196,7 @@ func llintRetloc_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let f = cfr.open(x23)
   f.storeW(Wide32.self, bs, pc, 2, result)
   md.profileValue(Wide32.uns(bs, pc, 7), result)
-  switch iteratorNextGetDoneW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe iteratorNextGetDoneW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
   case .dispatch: break
   case .doneSlow: become llintIterNextDoneSlow14_IteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .valueSlow: become llintIterNextValueSlow14_IteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2250,7 +2250,7 @@ func llintIterNextValueSlow14_IteratorNextWide32(_ md: MetadataTable, _ pb: Byte
 @inline(never)
 func llintCallSite_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
-  LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNextWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
+  unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNextWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_instanceof")
@@ -2265,7 +2265,7 @@ func llintRetloc_Instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
   let temp = Narrow.reg(bs, pc, 4)
   f.write(temp, result)
   let meta = md.entry(8, Narrow.uns(bs, pc, 7), size: 32, align: 8)
-  guard let p = instanceofAfterHasInstanceW(Narrow.self, result, f.operandW(Narrow.self, bs, pc, 3), meta, temp,
+  guard let p = unsafe instanceofAfterHasInstanceW(Narrow.self, result, f.operandW(Narrow.self, bs, pc, 3), meta, temp,
       pc, cfr, x23, md, pb, numberTag, notCellMask) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(7)
   let rb = LLIntBounds(x23, x24)
@@ -2293,7 +2293,7 @@ func llintRetloc_InstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
   let temp = Wide16.reg(bs, pc, 4)
   f.write(temp, result)
   let meta = md.entry(8, Wide16.uns(bs, pc, 7), size: 32, align: 8)
-  guard let p = instanceofAfterHasInstanceW(Wide16.self, result, f.operandW(Wide16.self, bs, pc, 3), meta, temp,
+  guard let p = unsafe instanceofAfterHasInstanceW(Wide16.self, result, f.operandW(Wide16.self, bs, pc, 3), meta, temp,
       pc, cfr, x23, md, pb, numberTag, notCellMask) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(7)
   let rb = LLIntBounds(x23, x24)
@@ -2321,7 +2321,7 @@ func llintRetloc_InstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
   let temp = Wide32.reg(bs, pc, 4)
   f.write(temp, result)
   let meta = md.entry(8, Wide32.uns(bs, pc, 7), size: 32, align: 8)
-  guard let p = instanceofAfterHasInstanceW(Wide32.self, result, f.operandW(Wide32.self, bs, pc, 3), meta, temp,
+  guard let p = unsafe instanceofAfterHasInstanceW(Wide32.self, result, f.operandW(Wide32.self, bs, pc, 3), meta, temp,
       pc, cfr, x23, md, pb, numberTag, notCellMask) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(7)
   let rb = LLIntBounds(x23, x24)

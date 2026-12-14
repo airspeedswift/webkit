@@ -81,16 +81,8 @@ func opWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
   become DispatchTable.wide32[op](md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
 }
 
-#if LLINT_COUNT
-@_silgen_name("swift_llint_handback_wide16")
-@convention(preserve: "x19-x24,d8-d15")
-func llintAsmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
-    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
-@_silgen_name("swift_llint_handback_wide32")
-@convention(preserve: "x19-x24,d8-d15")
-func llintAsmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
-    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
-#else
+// (Under LLINT_COUNT the shim's swift_llint_handback_wide16 / _wide32 are declared in core/LLIntViews.swift.)
+#if !LLINT_COUNT
 @_silgen_name("swift_llint_handback_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
@@ -266,15 +258,15 @@ func compareJumpW<W: OperandWidth>(_: W.Type, _ c: Compare, negated: Bool, _ pc:
   return .some(jumpTargetW(W.self, r != negated, k: 3, operands: 3, pc, bs))
 }
 
-@inline(always)
+@unsafe @inline(always)
 func truthJumpW<W: OperandWidth>(_: W.Type, jumpIf: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                  _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> JumpOutcome {
   let bs = pb.stream(bounds)
-  guard let b = toBoolean(cfr.open(x23, bounds).operandW(W.self, bs, pc, 1), numberTag, notCellMask) else { return .none }
+  guard let b = unsafe toBoolean(cfr.open(x23, bounds).operandW(W.self, bs, pc, 1), numberTag, notCellMask) else { return .none }
   return .some(jumpTargetW(W.self, b == jumpIf, k: 2, operands: 2, pc, bs))
 }
 
-@inline(always)
+@unsafe @inline(always)
 func eqJumpW<W: OperandWidth>(_: W.Type, jumpIfEqual: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                               _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> JumpOutcome {
   let bs = pb.stream(bounds)
@@ -286,7 +278,7 @@ func eqJumpW<W: OperandWidth>(_: W.Type, jumpIfEqual: Bool, _ pc: UInt, _ cfr: C
     let eq = UInt32(truncatingIfNeeded: lhs) == UInt32(truncatingIfNeeded: rhs)
     r = canaryValue(lhs, numberTag) != lhs ? !eq : eq
   } else {
-    guard let m = abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else { return .none }
+    guard let m = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else { return .none }
     r = m
   }
   return .some(jumpTargetW(W.self, r == jumpIfEqual, k: 3, operands: 3, pc, bs))
@@ -305,23 +297,23 @@ func bitBinaryW<W: OperandWidth>(_: W.Type, _ k: BitOp, _ pc: UInt, _ cfr: CallF
   return true
 }
 
-@inline(always)
+@unsafe @inline(always)
 func strictEqJumpW<W: OperandWidth>(_: W.Type, jumpIfEqual: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                     _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> JumpOutcome {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let lhs = f.operandW(W.self, bs, pc, 1), rhs = f.operandW(W.self, bs, pc, 2)
   let r: Bool
-  if let fast = strictEqual(lhs, rhs, numberTag, notCellMask) {
+  if let fast = unsafe strictEqual(lhs, rhs, numberTag, notCellMask) {
     r = fast
   } else {
-    guard let med = strictEqualMedium(lhs, rhs, numberTag, notCellMask) else { return .none }
+    guard let med = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else { return .none }
     r = med
   }
   return .some(jumpTargetW(W.self, r == jumpIfEqual, k: 3, operands: 3, pc, bs))
 }
 
-@inline(always)
+@unsafe @inline(always)
 func getByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
                                _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
@@ -330,14 +322,14 @@ func getByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
   let base = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(base & notCellMask == 0) else { return false }
   let meta = md.entry(22, W.uns(bs, pc, 5), size: UInt32(LLINT_GET_BY_ID_MODE_METADATA_SIZE), align: 8)
-  var v = getByIdModes(meta, JSCellView(base, notCellMask), numberTag)
+  var v = getByIdModes(meta, unsafe JSCellView(base, notCellMask), numberTag)
   if _slowPath(v == 0) {
 #if LLINT_NO_MEGAMORPHIC
     return false
 #else
     // the megamorphic load cache, as the narrow slow tail does (wide get_by_ids are where big functions,
     // such as typescript's, keep their polymorphic sites).
-    guard let mv = x23.vm.megamorphicLoad(JSCellView(base, notCellMask), x23.unlinked.identifierUID(Int(W.uns(bs, pc, 3)))) else { return false }
+    guard let mv = x23.vm.megamorphicLoad(unsafe JSCellView(base, notCellMask), x23.unlinked.identifierUID(Int(W.uns(bs, pc, 3)))) else { return false }
     v = mv
 #endif
   }
@@ -346,7 +338,7 @@ func getByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
   return true
 }
 
-@inline(always)
+@unsafe @inline(always)
 func getByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                 _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
                                 _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
@@ -355,18 +347,18 @@ func getByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: 
   let base = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(base & notCellMask == 0) else { return false }
   let meta = md.entry(39, W.uns(bs, pc, 5), size: LLINT_ARRAY_PROFILE_METADATA_SIZE, align: 4)
-  let cell = JSCellView(base, notCellMask)
-  meta.setLastSeenStructureID(cell.structureID)
+  let cell = unsafe JSCellView(base, notCellMask)
+  unsafe meta.setLastSeenStructureID(cell.structureID)
   let property = f.operandW(W.self, bs, pc, 3)
   guard _fastPath(property >= numberTag) else { return false }
-  let v = getByValLoad(cell, property, x23, numberTag)
+  let v = unsafe getByValLoad(cell, property, x23, numberTag)
   guard _fastPath(v != 0) else { return false }
   f.write(W.reg(bs, pc, 1), v)
   md.profileValue(W.uns(bs, pc, 4), v)
   return true
 }
 
-@inline(always)
+@unsafe @inline(always)
 func putByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
                                _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
@@ -375,7 +367,7 @@ func putByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
   let base = f.operandW(W.self, bs, pc, 1)
   guard _fastPath(base & notCellMask == 0) else { return false }
   let meta = md.entry(11, W.uns(bs, pc, 5), size: LLINT_PUT_BY_ID_METADATA_SIZE, align: 8)
-  let cell = JSCellView(base, notCellMask)
+  let cell = unsafe JSCellView(base, notCellMask)
   guard _fastPath(cell.structureID == meta.cachedStructureID),
         _fastPath(meta.putByIdNewStructureID == 0) else {
 #if LLINT_NO_MEGAMORPHIC
@@ -385,7 +377,7 @@ func putByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
     // the C++ slow path (by then a replace), which barriers.
     guard let t = x23.vm.megamorphicStoreTarget(cell, x23.unlinked.identifierUID(Int(W.uns(bs, pc, 2)))), !t.reallocating else { return false }
     let transition = t.newStructureID != cell.structureID
-    if transition { cell.setStructureID(t.newStructureID) }
+    if transition { unsafe cell.setStructureID(t.newStructureID) }
     let v = canaryValue(f.operandW(W.self, bs, pc, 3), numberTag)
     cell.setProperty(t.offset, v)
     return !((transition || (v & notCellMask == 0 && v != 0)) && cell.isBlackAfterFence)
@@ -399,7 +391,7 @@ func putByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
   return true
 }
 
-@inline(always)
+@unsafe @inline(always)
 func putByIdRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
                                    _ notCellMask: UInt64) -> UInt? {
@@ -408,7 +400,7 @@ func putByIdRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x2
   let base = f.operandW(W.self, bs, pc, 1)
   guard base & notCellMask == 0 else { return nil }
   let meta = md.entry(11, W.uns(bs, pc, 5), size: LLINT_PUT_BY_ID_METADATA_SIZE, align: 8)
-  let cell = JSCellView(base, notCellMask)
+  let cell = unsafe JSCellView(base, notCellMask)
   let oldID = meta.cachedStructureID
   guard cell.structureID == oldID else { return nil }
   let newID = meta.putByIdNewStructureID
@@ -417,7 +409,7 @@ func putByIdRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x2
     // a transition that grows the storage (see opPutById) is left to C++ in the wide forms.
     let k = Int(meta.putByIdOffset) &- LLINT_FIRST_OUT_OF_LINE_OFFSET
     if k >= 0 && (k == 0 || (k >= 4 && k & (k &- 1) == 0)) { return nil }
-    cell.setStructureID(newID)
+    unsafe cell.setStructureID(newID)
     if cell.isBlackAfterFence { cfr.writeBarrier(cell) }
   }
   let v = canaryValue(f.operandW(W.self, bs, pc, 3), numberTag)
@@ -431,7 +423,7 @@ func putByIdRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x2
 @inline(always)
 func resolveScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
                                     _ md: MetadataTable, _ pb: BytecodePtr) -> Bool {
-  let cb = cfr.codeBlockView
+  let cb = unsafe cfr.codeBlockView
   let bs = pb.stream(cb.unlinked)
   let f = cfr.open(cb)
   let meta = md.entry(30, W.uns(bs, pc, 6), size: LLINT_RESOLVE_SCOPE_METADATA_SIZE, align: 8)
@@ -443,13 +435,13 @@ func resolveScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
 }
 
 @inline(always)
-func getFromScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
+@unsafe func getFromScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
                                     _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64) -> Bool {
-  let cb = cfr.codeBlockView
+  let cb = unsafe cfr.codeBlockView
   let bs = pb.stream(cb.unlinked)
   let f = cfr.open(cb)
   let meta = md.entry(31, W.uns(bs, pc, 8), size: LLINT_SCOPE_ACCESS_METADATA_SIZE, align: 8)
-  let v = getFromScopeCore(meta, f, W.reg(bs, pc, 2), numberTag)
+  let v = unsafe getFromScopeCore(meta, f, W.reg(bs, pc, 2), numberTag)
   guard _fastPath(v != 0) else { return false }
   md.profileValue(W.uns(bs, pc, 7), v)
   f.write(W.reg(bs, pc, 1), v)

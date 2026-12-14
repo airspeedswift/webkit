@@ -25,11 +25,107 @@
 // Every unchecked conversion of interpreter state (registers, bytecode cursor, metadata cursor, value stack,
 // JSWebAssemblyInstance, Wasm memory-0 MutableRawSpan and atomic references, glue records and code addresses,
 // dispatch-table Spans, and SIMD lane/vector bitcasts) is encapsulated here using constants generated in
-// SwiftLLIntOffsets.h, so every other IPInt file (handlers, glue, generated) compiles with zero `unsafe`, zero
-// Unsafe*Pointer types, and zero raw memory loads/stores; compile-ipint.sh refuses an `unsafe` outside this file.
+// SwiftLLIntOffsets.h. Every other IPInt file (handlers, glue, generated) has no Unsafe*Pointer type and no raw memory
+// access of its own. A primitive here that takes an address it cannot check is marked @unsafe, so each caller writes
+// `unsafe` and is counted; one that checks the address, or takes it only from a source whose type carries the proof,
+// is safe and says so (@safe where it converts a parameter). scripts/check-unsafe-boundary.py (run by
+// compile-ipint.sh) refuses a primitive that converts an address parameter without either mark, an `unsafe` outside
+// this file that does anything but call an @unsafe primitive, and a raw pointer operation outside this file.
+//
+// Trust model (the same as core/LLIntViews.swift's). Trusted: a view type built here (IPIntPC, IPIntAtomicRef,
+// IPIntMemoryBounds, IPIntFastAddress, ...), whose inits are fileprivate or @unsafe and whose stored properties are
+// private or fileprivate(set), so an initializer in an extension in another file cannot assign them (and outside
+// this file an extension of a view type may not declare an init, nor may code use a Builtin other than arithmetic,
+// vector operations and register reads, or zeroInitializer of anything but a declared Builtin value type, so
+// Builtin.reinterpretCast cannot make one); a stored pointer (IPIntInstance.base, IPIntStack.top, ...) is fileprivate
+// outright, so none leaves this file to ride on an `unsafe` written for an @unsafe call; an entry point's parameters as a
+// register type (IPIntPC); and the machine registers read here (sp for IPIntStack(), fp for IPIntFrame, x19 for
+// IPIntInstance(), x9 for the callee), because only @unsafe functions write them (IPIntRegs.setSP / setFP / setLR /
+// setInstance / writeCallee; a raw Builtin register write outside this file is refused). Not trusted: a plain integer, whichever
+// register it arrived in. Memory 0's base and bounds-checking size come to a handler as plain UInt arguments (x22,
+// x23), so the handler wraps them with `unsafe IPIntMemoryBounds(mb, bc)` and span0 / atomic0 / anySlice / anyAtomic
+// check each access against that; span0 / atomic0 take the address and start as an IPIntFastAddress, which only
+// shortMemargStart makes (start - address < 2^24, so the address check also bounds the start); the metadata cursor
+// and an instance or record address passed as an integer are @unsafe to view. Indices from validated bytecode or
+// metadata into a structure a view owns (stack slots, locals, globals, SIMD lanes, bytecode offsets, IPIntPC + Int,
+// and anySlice / anyAtomic / anyAddress's memory index, which picks the base and size another memory is checked
+// against) are that view's contract, marked @safe where the guard sees a parameter reach an address, and are not
+// counted: a caller passing a wild index reaches any address without writing `unsafe`. A selector is not an index:
+// IPIntInstance.global / setGlobal take the binding mode that decides whether the global's slot is dereferenced, and
+// a mode-0 setGlobal stores any value there, so both are @unsafe. The moves of sp up are not on that contract: drop, dropSetInt, drop(count:) and dropKeepingTop are all
+// @unsafe (drop's check of its count bounds one call, not a loop of them), as is popCallTargetToRegisters (which
+// loads x9 / x10 from the stack top). A push moves sp down by one slot from the sp the views trust and writes there,
+// so repeated pushes write a contiguous run that ends at the stack's guard page: @safe. The value-stack and Wasm-memory
+// setters store Wasm values, which no view reads as an address without `unsafe`: @safe.
+// ipintCPointer hands an integer to C++, which dereferences it: C calls are outside what -strict-memory-safety checks.
+// Outside this file a SwiftIPIntPtr is made only by ipintCPointer (the imported init is refused there), so each such
+// integer is named at it; a uintptr_t argument to C is dereferenced unchecked all the same.
 import Builtin
 
 typealias IPIntHandler = @convention(preserve: "x19") @convention(thin) (UInt, UInt, UInt, UInt, UInt, UInt, IPIntPC, UInt, UInt) -> Void
+
+// MARK: - Symbols defined outside Swift
+
+// A body-less @_silgen_name declaration binds a symbol to whatever Swift signature it is given, and strict memory
+// safety does not check either: `@_silgen_name("memcpy") func f(_ d: UInt, _ s: UInt, _ n: Int) -> UInt` would be
+// callable with plain integers and no `unsafe`. So the declarations the IPInt needs are here, each the signature of
+// the asm entry or return stub it names, and scripts/check-unsafe-boundary.py refuses one in any other file (rule 7a).
+// They are entered only by `become` with a handler's own register arguments (the trust model above; a handler that
+// forges them is a residual the guard does not see).
+
+// The asm's slow paths (InPlaceInterpreter).
+@_silgen_name("swift_ipint_operation_call_exception")
+@convention(preserve: "x19")
+func ipintOperationCallException(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+                                 _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ code: UInt)
+
+@_silgen_name("swift_wasm_ipint_check_debugger_hook_and_throw_trap")
+@convention(preserve: "x19")
+func ipintCheckDebuggerHookAndThrowTrap(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+                                        _ pc: IPIntPC, _ d: UInt, _ e: UInt)
+
+// The call opcodes' common tail (the asm's .ipint_call_common).
+@_silgen_name("swift_ipint_call_common")
+@convention(preserve: "x19")
+func ipintCallCommon(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+                     _ d: UInt, _ e: UInt, _ entry: UInt, _ instance: UInt)
+
+// The return stubs (interpreter/RetStub.swift, their own object).
+@_silgen_name("swift_ipint_return_stub")
+@convention(preserve: "x19")
+func ipintReturnStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
+                     _ x27: UInt, _ x28: UInt,
+                     _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt, _ r7: UInt,
+                     _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector, _ v3: IPIntArgVector,
+                     _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector)
+
+@_silgen_name("swift_ipint_return_stub_void")
+@convention(preserve: "x19")
+func ipintReturnStubVoid(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
+                         _ x27: UInt, _ x28: UInt)
+
+@_silgen_name("swift_ipint_return_stub_gpr")
+@convention(preserve: "x19")
+func ipintReturnStubGPR(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
+                        _ x27: UInt, _ x28: UInt, _ r0: UInt)
+
+@_silgen_name("swift_ipint_return_stub_fpr")
+@convention(preserve: "x19")
+func ipintReturnStubFPR(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
+                        _ x27: UInt, _ x28: UInt, _ v0: IPIntArgVector)
+
+@_silgen_name("swift_ipint_wasm_ret_stub")
+@convention(preserve: "x19")
+func ipintWasmRetStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
+                      _ x27: UInt, _ x28: UInt,
+                      _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt, _ r7: UInt,
+                      _ f0: Double, _ f1: Double, _ f2: Double, _ f3: Double, _ f4: Double, _ f5: Double,
+                      _ f6: Double, _ f7: Double)
+
+@_silgen_name("swift_ipint_jspi_ret_stub")
+@convention(preserve: "x19")
+func ipintJSPIRetStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
+                      _ x27: UInt, _ x28: UInt, _ r0: UInt)
 
 @inline(always) private func ipintRawPtr(_ address: UInt) -> UnsafeRawPointer {
   UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue))
@@ -43,15 +139,16 @@ typealias IPIntHandler = @convention(preserve: "x19") @convention(thin) (UInt, U
 
 @safe
 struct IPIntPC {
-  @unsafe let raw: UnsafePointer<UInt8>
+  @unsafe fileprivate var raw: UnsafePointer<UInt8>
 
   @unsafe @inline(always)
   init(_ raw: UnsafePointer<UInt8>) { unsafe self.raw = raw }
 
   // A bytecode address the glue reads from interpreter state rather than advancing a cursor: an IPIntCallee's
   // bytecode start (function entry, catch targets as offsets from it) or the PC a frame saved (return, Wasm-to-JS
-  // throw). JavaScriptCore wrote each as the address of validated bytecode, as the asm's PC register held it.
-  @inline(always)
+  // throw). JavaScriptCore wrote each as the address of validated bytecode, as the asm's PC register held it; nothing
+  // here can check that, so it is @unsafe.
+  @unsafe @inline(always)
   init(address: UInt) { unsafe self.raw = UnsafePointer<UInt8>(Builtin.inttoptr_Word(address._builtinWordValue)) }
 
   @inline(always) var address: UInt { unsafe UInt(bitPattern: raw) }
@@ -73,7 +170,9 @@ struct IPIntPC {
     unsafe UnsafeRawPointer(raw).loadUnaligned(fromByteOffset: offset, as: Builtin.Vec16xInt8.self)
   }
 
-  @inline(always) static func + (lhs: IPIntPC, rhs: Int) -> IPIntPC { unsafe IPIntPC(lhs.raw + rhs) }
+  // The cursor moved by an instruction's length or an operand's offset: @safe on the validated-bytecode contract, as
+  // u8(offset) and the other reads above; a wild offset reaches any address.
+  @safe @inline(always) static func + (lhs: IPIntPC, rhs: Int) -> IPIntPC { unsafe IPIntPC(lhs.raw + rhs) }
 
   // Unsigned LEB128, at most 5 bytes (validated bytecode).
   @inline(always) func lebU32() -> (UInt32, IPIntPC) {
@@ -159,18 +258,21 @@ private func makeIPIntTableSpan(_ base: UnsafeRawPointer, _ count: Int) -> Span<
 @inline(always) func ipintAsmSlot(_ pc: IPIntPC) -> IPIntHandler {
   unsafe unsafeBitCast(swift_ipint_dispatch_base_address() &+ (UInt(pc.u8(0)) &<< 7), to: IPIntHandler.self)
 }
-@inline(always) func ipintTargetHandler(_ address: UInt) -> IPIntHandler {
+// A handler address C++ returned (a slow path's next handler): @unsafe, any integer becomes a code pointer.
+@unsafe @inline(always) func ipintTargetHandler(_ address: UInt) -> IPIntHandler {
   unsafe unsafeBitCast(address, to: IPIntHandler.self)
 }
 
 // The other code addresses the glue jumps or returns to, as the asm's `jmp` / `call` of a register: an IPIntCallee's
 // entrypoint or a tail call's boxed callee (IPIntWasmEntry), a JSPI pinball handler, IPIntReturn.swift's tail call
 // entered with only its first 14 arguments (a direct `b`, the rest passing through), and the Wasm-to-JS call's resume
-// point. Each is a function of the named convention, so the cast only changes the Swift type.
-@inline(always) func ipintWasmEntry(_ address: UInt) -> IPIntWasmEntry {
+// point. Each is a function of the named convention, so the cast only changes the Swift type. The two that take an
+// address read from JavaScriptCore's objects are @unsafe (any integer becomes a code pointer); the two without a
+// parameter cast a function this module defines, so their result is that function.
+@unsafe @inline(always) func ipintWasmEntry(_ address: UInt) -> IPIntWasmEntry {
   unsafe unsafeBitCast(address, to: IPIntWasmEntry.self)
 }
-@inline(always) func ipintPinballHandler(_ address: UInt) -> IPIntPinballHandler {
+@unsafe @inline(always) func ipintPinballHandler(_ address: UInt) -> IPIntPinballHandler {
   unsafe unsafeBitCast(address, to: IPIntPinballHandler.self)
 }
 @inline(always) func ipintTailCallCommonEntry() -> IPIntTailCallCommonEntry {
@@ -184,11 +286,16 @@ private func makeIPIntTableSpan(_ base: UnsafeRawPointer, _ count: Int) -> Span<
 
 enum IPIntRegs {
   @inline(always) static func sp() -> UInt { UInt(Builtin.readStackPointer()) }
-  @inline(always) static func setSP(_ v: UInt) { Builtin.writeStackPointer(v._builtinWordValue) }
+  // Register writes are @unsafe: IPIntStack(), IPIntFrame and IPIntInstance() read through sp, fp and x19 on trust,
+  // and lr is a return address.
+  @unsafe @inline(always) static func setSP(_ v: UInt) { Builtin.writeStackPointer(v._builtinWordValue) }
+  @unsafe @inline(always) static func setFP(_ v: UInt) { Builtin.writeFramePointer(v._builtinWordValue) }
+  @unsafe @inline(always) static func setLR(_ v: UInt) { Builtin.writeLinkRegister(v._builtinWordValue) }
+  @unsafe @inline(always) static func setInstance(_ v: UInt) { Builtin.writeX19(v._builtinWordValue) }
   @inline(always) static func fp() -> UInt { UInt(Builtin.readFramePointer()) }
   @inline(always) static func instance() -> UInt { UInt(Builtin.readX19()) }
   @inline(always) static func readCallee() -> UInt { UInt(Builtin.readX9()) }
-  @inline(always) static func writeCallee(_ v: UInt) { Builtin.writeX9(v._builtinWordValue) }
+  @unsafe @inline(always) static func writeCallee(_ v: UInt) { Builtin.writeX9(v._builtinWordValue) }
   @inline(always) static func trap() -> Never { Builtin.int_trap() }
 }
 
@@ -196,7 +303,7 @@ enum IPIntRegs {
 
 @safe
 struct IPIntStack {
-  @unsafe let top: UnsafeMutableRawPointer
+  @unsafe fileprivate var top: UnsafeMutableRawPointer
 
   @inline(always) init() { unsafe self.top = ipintMutPtr(IPIntRegs.sp()) }
 
@@ -206,14 +313,17 @@ struct IPIntStack {
   @inline(always) func u64(_ i: Int) -> UInt64 { unsafe slot(i).load(as: UInt64.self) }
   @inline(always) func v128(_ i: Int) -> SIMD2<UInt64> { unsafe slot(i).load(as: SIMD2<UInt64>.self) }
   // Both halves as two 64-bit stores, which pair into one stp (a SIMD2 splat went through a vector register: dup + str).
-  @inline(always) func setInt(_ i: Int, _ x: UInt64) {
+  // The setters below store the caller's value into a value-stack slot: @safe, a Wasm value that no view reads as an
+  // address, a bound or a code pointer without `unsafe` (popCallTargetToRegisters, the one read of the stack into
+  // registers, is @unsafe). The slot index is the validated-bytecode contract, as for the reads.
+  @safe @inline(always) func setInt(_ i: Int, _ x: UInt64) {
     unsafe slot(i).storeBytes(of: x, as: UInt64.self)
     unsafe slot(i).storeBytes(of: x, toByteOffset: 8, as: UInt64.self)
   }
-  @inline(always) func setLow64(_ i: Int, _ x: UInt64) {
+  @safe @inline(always) func setLow64(_ i: Int, _ x: UInt64) {
     unsafe slot(i).storeBytes(of: x, as: UInt64.self)
   }
-  @inline(always) func setFloatBits(_ i: Int, _ bits: UInt64) {
+  @safe @inline(always) func setFloatBits(_ i: Int, _ bits: UInt64) {
     unsafe slot(i).storeBytes(of: SIMD2<UInt64>(bits, 0), as: SIMD2<UInt64>.self)
   }
   @inline(always) func setV128(_ i: Int, _ v: SIMD2<UInt64>) {
@@ -235,9 +345,9 @@ struct IPIntStack {
   @inline(always) func setVecF64x2(_ i: Int, _ v: Builtin.Vec2xFPIEEE64) { unsafe slot(i).storeBytes(of: v, as: Builtin.Vec2xFPIEEE64.self) }
 
   // SIMD splat stores & 64-bit half-vector loads
-  @inline(always) func setSplat8(_ i: Int, _ x: UInt8) { unsafe slot(i).storeBytes(of: SIMD16<UInt8>(repeating: x), as: SIMD16<UInt8>.self) }
-  @inline(always) func setSplat16(_ i: Int, _ x: UInt16) { unsafe slot(i).storeBytes(of: SIMD8<UInt16>(repeating: x), as: SIMD8<UInt16>.self) }
-  @inline(always) func setSplat32(_ i: Int, _ x: UInt32) { unsafe slot(i).storeBytes(of: SIMD4<UInt32>(repeating: x), as: SIMD4<UInt32>.self) }
+  @safe @inline(always) func setSplat8(_ i: Int, _ x: UInt8) { unsafe slot(i).storeBytes(of: SIMD16<UInt8>(repeating: x), as: SIMD16<UInt8>.self) }
+  @safe @inline(always) func setSplat16(_ i: Int, _ x: UInt16) { unsafe slot(i).storeBytes(of: SIMD8<UInt16>(repeating: x), as: SIMD8<UInt16>.self) }
+  @safe @inline(always) func setSplat32(_ i: Int, _ x: UInt32) { unsafe slot(i).storeBytes(of: SIMD4<UInt32>(repeating: x), as: SIMD4<UInt32>.self) }
 
   @inline(always) func half8x8(_ i: Int, _ half: Int) -> Builtin.Vec8xInt8 {
     unsafe slot(i).load(fromByteOffset: half &* 8, as: Builtin.Vec8xInt8.self)
@@ -255,29 +365,39 @@ struct IPIntStack {
   // SIMD lane accessors (caller masks lane to valid lane index)
   @inline(always) func laneI8(_ i: Int, _ lane: Int) -> Int8 { unsafe (slot(i) + lane).load(as: Int8.self) }
   @inline(always) func laneU8(_ i: Int, _ lane: Int) -> UInt8 { unsafe (slot(i) + lane).load(as: UInt8.self) }
-  @inline(always) func setLaneU8(_ i: Int, _ lane: Int, _ v: UInt8) { unsafe (slot(i) + lane).storeBytes(of: v, as: UInt8.self) }
+  @safe @inline(always) func setLaneU8(_ i: Int, _ lane: Int, _ v: UInt8) { unsafe (slot(i) + lane).storeBytes(of: v, as: UInt8.self) }
   @inline(always) func laneI16(_ i: Int, _ lane: Int) -> Int16 { unsafe (slot(i) + lane &* 2).load(as: Int16.self) }
   @inline(always) func laneU16(_ i: Int, _ lane: Int) -> UInt16 { unsafe (slot(i) + lane &* 2).load(as: UInt16.self) }
-  @inline(always) func setLaneU16(_ i: Int, _ lane: Int, _ v: UInt16) { unsafe (slot(i) + lane &* 2).storeBytes(of: v, as: UInt16.self) }
+  @safe @inline(always) func setLaneU16(_ i: Int, _ lane: Int, _ v: UInt16) { unsafe (slot(i) + lane &* 2).storeBytes(of: v, as: UInt16.self) }
   @inline(always) func laneU32(_ i: Int, _ lane: Int) -> UInt32 { unsafe (slot(i) + lane &* 4).load(as: UInt32.self) }
-  @inline(always) func setLaneU32(_ i: Int, _ lane: Int, _ v: UInt32) { unsafe (slot(i) + lane &* 4).storeBytes(of: v, as: UInt32.self) }
+  @safe @inline(always) func setLaneU32(_ i: Int, _ lane: Int, _ v: UInt32) { unsafe (slot(i) + lane &* 4).storeBytes(of: v, as: UInt32.self) }
   @inline(always) func laneU64(_ i: Int, _ lane: Int) -> UInt64 { unsafe (slot(i) + lane &* 8).load(as: UInt64.self) }
-  @inline(always) func setLaneU64(_ i: Int, _ lane: Int, _ v: UInt64) { unsafe (slot(i) + lane &* 8).storeBytes(of: v, as: UInt64.self) }
+  @safe @inline(always) func setLaneU64(_ i: Int, _ lane: Int, _ v: UInt64) { unsafe (slot(i) + lane &* 8).storeBytes(of: v, as: UInt64.self) }
 
   // sp moves: drop n slots, keep top k while dropping n below, or push one new top slot.
   // A binary operator's result: pops the right operand and writes x into both halves of the left one's slot, the new
   // stack top. Addressed from the new top, the two halves pair into one stp at sp, where setInt(1, x) and drop(1)
   // copied the result into a vector register to store it (dup + str) and addressed the slot through a copy of sp.
-  @inline(always) func dropSetInt(_ x: UInt64) {
-    drop(1)
+  // @unsafe as drop: repeated, it moves sp up without bound.
+  @unsafe @inline(always) func dropSetInt(_ x: UInt64) {
+    unsafe drop(1)
     let t = unsafe ipintMutPtr(IPIntRegs.sp())
     unsafe t.storeBytes(of: x, as: UInt64.self)
     unsafe t.storeBytes(of: x, toByteOffset: 8, as: UInt64.self)
   }
-  @inline(always) func drop(_ n: Int) {
+  // drop: a slot count the handler writes as a constant (an operator's operands, at most 8; a larger count traps, and
+  // the check folds away for a constant). @unsafe all the same: nothing pairs a drop with the pushes it undoes, so
+  // repeated drops (a loop, or a handler that becomes itself) move sp up by any multiple of 16 bytes, and the next
+  // push writes there. That a handler's drops match its operands is the validated-bytecode stack-height contract, and
+  // each caller writes `unsafe` for it. A count read from metadata goes through drop(count:) or dropKeepingTop.
+  @unsafe @inline(always) func drop(_ n: Int) {
+    if _slowPath(UInt(bitPattern: n) > 8) { Builtin.int_trap() }
     unsafe IPIntRegs.setSP(UInt(bitPattern: top) &+ UInt(n) &* 16)
   }
-  @inline(always) func dropKeepingTop(toPop: UInt, toKeep: UInt) {
+  @unsafe @inline(always) func drop(count n: Int) {
+    unsafe IPIntRegs.setSP(UInt(bitPattern: top) &+ UInt(n) &* 16)
+  }
+  @unsafe @inline(always) func dropKeepingTop(toPop: UInt, toKeep: UInt) {
     let s = unsafe UInt(bitPattern: top)
     let newSP = s &+ toPop &* 16
     if toKeep != 0 {
@@ -290,27 +410,54 @@ struct IPIntStack {
         unsafe ipintMutPtr(dst).storeBytes(of: v, as: SIMD2<UInt64>.self)
       } while src > s
     }
-    IPIntRegs.setSP(newSP)
+    unsafe IPIntRegs.setSP(newSP)
   }
-  @inline(always) static func pushInt(_ x: UInt64) {
+  // A push stores a Wasm value (as the setters above) one slot below sp and moves sp down by that one slot, from the
+  // sp the views trust: repeated pushes write a contiguous run downwards and reach the stack's guard page, never a
+  // chosen address. @safe.
+  @safe @inline(always) static func pushInt(_ x: UInt64) {
     let s = IPIntRegs.sp() &- 16
     unsafe ipintMutPtr(s).storeBytes(of: x, as: UInt64.self)
     unsafe ipintMutPtr(s).storeBytes(of: x, toByteOffset: 8, as: UInt64.self)
-    IPIntRegs.setSP(s)
+    unsafe IPIntRegs.setSP(s)
   }
-  @inline(always) static func pushFloatBits(_ bits: UInt64) {
+  @safe @inline(always) static func pushFloatBits(_ bits: UInt64) {
     let s = IPIntRegs.sp() &- 16
     unsafe ipintMutPtr(s).storeBytes(of: SIMD2<UInt64>(bits, 0), as: SIMD2<UInt64>.self)
-    IPIntRegs.setSP(s)
+    unsafe IPIntRegs.setSP(s)
   }
-  @inline(always) static func pushV128(_ v: SIMD2<UInt64>) {
+  @safe @inline(always) static func pushV128(_ v: SIMD2<UInt64>) {
     let s = IPIntRegs.sp() &- 16
     unsafe ipintMutPtr(s).storeBytes(of: v, as: SIMD2<UInt64>.self)
-    IPIntRegs.setSP(s)
+    unsafe IPIntRegs.setSP(s)
   }
 }
 
 // MARK: - Wasm memory-0 MutableRawSpan & atomic accesses
+
+// Memory 0's base (x22, `mb`) and bounds-checking size (x23, `bc`), as a handler received them in its argument
+// registers. span0 / atomic0 / anySlice / anyAtomic / anyAddress check an access against these, so the access is only
+// as sound as the pair: the init is @unsafe, and a handler writes `unsafe IPIntMemoryBounds(mb, bc)` with the two
+// registers the asm and the IPInt entry glue keep pointed at memory 0 (any other pair would make the checks prove
+// nothing).
+@safe
+struct IPIntMemoryBounds {
+  fileprivate(set) var base: UInt
+  fileprivate(set) var size: UInt
+  @unsafe @inline(always) init(_ mb: UInt, _ bc: UInt) { self.base = mb; self.size = bc }
+}
+
+// A fast handler's memory-0 address and the access's start: start = address + a memarg's one-byte offset (h >> 8 of
+// a UInt32 halfword, so below 2^24). Only IPIntMemory.shortMemargStart makes one (its init is fileprivate and its
+// stored properties fileprivate(set)), so span0 / atomic0 can rely on start - address being small: their check of
+// address against the bounds-checking size then also proves start did not wrap. A caller-built pair would not
+// (address 0, start 2^64 - n passes both compares and reaches n - 1 bytes below the memory's base).
+@safe
+struct IPIntFastAddress {
+  fileprivate(set) var address: UInt64
+  fileprivate(set) var start: UInt64
+  @inline(always) fileprivate init(address: UInt64, start: UInt64) { self.address = address; self.start = start }
+}
 
 enum IPIntMemory {
   // The fast path of the handlers in __TEXT,__swift_ipint, which LLInt::isWasmIPIntPC includes, so a fault in them is
@@ -330,17 +477,29 @@ enum IPIntMemory {
   @inline(always)
   static func isShortMemarg(_ h: UInt32) -> Bool { (h | (h &<< 9)) & 0x18000 == 0 }
   // The address, zero-extended unless memory 0 is 64-bit, and the access's start (address + the one-byte offset).
-  @inline(always)
-  static func shortMemargStart(_ h: UInt32, _ addr0: UInt64) -> (address: UInt64, start: UInt64) {
+  // @safe: any address and halfword make an IPIntFastAddress whose start is address + (h >> 8) < address + 2^24, the
+  // one property span0 / atomic0 take from its type; they check the address itself.
+  @safe @inline(always)
+  static func shortMemargStart(_ h: UInt32, _ addr0: UInt64) -> IPIntFastAddress {
     let addr = IPIntInstance().memory0Is64Bit ? addr0 : addr0 & 0xffff_ffff
-    return (addr, addr &+ UInt64(h &>> 8))
+    return IPIntFastAddress(address: addr, start: addr &+ UInt64(h &>> 8))
   }
 
-  // The span for a fast-path address (start + memory base).
+  // A fast handler's access to memory 0: `fa` from shortMemargStart and the access's byte count. The proof is the
+  // fast path's (above): address < bc, so start (address + an offset < 128) did not wrap, and start + size - 1 < bc,
+  // so the access lies in [mb, mb + bc). It is repeated here, trapping if either fails; the handler has already sent
+  // both cases to its slow handler with these same compares, so the optimizer folds the traps away (as for atomic0).
+  // @safe: `fa` is checked here against `bounds`, whose type carries memory 0's base and bounds-checking size, and
+  // `fa`'s type carries start - address < 2^24 (only shortMemargStart makes one), so address < bc means start did not
+  // wrap (bc is far below 2^63). `size` needs no proof: size <= 0 traps in UInt64(size &- 1), and any positive size
+  // (below 2^63) added to a start below 2^63 does not wrap, so the second compare bounds the span's end.
   @_lifetime(immortal)
-  @inline(always)
-  static func span(at p: UInt, size: Int) -> MutableRawSpan {
-    unsafe _overrideLifetime(MutableRawSpan(_unsafeStart: ipintMutPtr(p), byteCount: size), copying: ())
+  @safe @inline(always)
+  static func span0(_ fa: IPIntFastAddress, size: Int, _ bounds: IPIntMemoryBounds) -> MutableRawSpan {
+    if _slowPath(fa.address >= UInt64(bounds.size)) { Builtin.int_trap() }
+    if _slowPath(fa.start &+ UInt64(size &- 1) >= UInt64(bounds.size)) { Builtin.int_trap() }
+    return unsafe _overrideLifetime(
+      MutableRawSpan(_unsafeStart: ipintMutPtr(UInt(fa.start) &+ bounds.base), byteCount: size), copying: ())
   }
 
   // A memarg, `at` bytes after the opcode's pc: LEB128 flags (alignment, and bit 6 for an explicit memory index),
@@ -359,24 +518,27 @@ enum IPIntMemory {
   // the offset and size - 1 without wrapping, and check the end against the bounds-checking size (memory 0: x23;
   // another memory: its cached mapped capacity). nil: out of bounds (the caller throws OutOfBoundsMemoryAccess).
   // Past the current size but within the bounds-checking size the access faults, as above.
+  // @safe: anyAddress checks `addr0` against `bounds` (memory 0) or that memory's own base and size, which it reads
+  // from the instance at the caller's memory index: the index is a memarg's from validated bytecode (below the
+  // instance's memory count), so for another memory this is an index contract, not a check, as for globals.
   @_lifetime(immortal)
-  @inline(always)
-  static func anySlice(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ mb: UInt, _ bc: UInt)
+  @safe @inline(always)
+  static func anySlice(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ bounds: IPIntMemoryBounds)
       -> MutableRawSpan? {
-    guard let p = anyAddress(memory: memory, offset: offset, addr0, size: size, mb, bc) else { return nil }
+    guard let p = anyAddress(memory: memory, offset: offset, addr0, size: size, bounds) else { return nil }
     return unsafe _overrideLifetime(MutableRawSpan(_unsafeStart: ipintMutPtr(p), byteCount: size), copying: ())
   }
 
   // The host address of the access anySlice checks, nil if out of bounds.
   @inline(always)
-  static func anyAddress(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ mb: UInt, _ bc: UInt) -> UInt? {
+  static func anyAddress(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ bounds: IPIntMemoryBounds) -> UInt? {
     let instance = IPIntInstance()
     let addr = instance.isMemory64(index: memory) ? addr0 : addr0 & 0xffff_ffff
     let (start, o1) = addr.addingReportingOverflow(offset)
     let (end, o2) = start.addingReportingOverflow(UInt64(size &- 1))
     if o1 || o2 { return nil }
-    var base = mb
-    var bound = UInt64(bc)
+    var base = bounds.base
+    var bound = UInt64(bounds.size)
     if memory != 0 {
       let pair = instance.memoryBaseSizePair(index: memory)
       base = UInt(pair[0])
@@ -390,19 +552,20 @@ enum IPIntMemory {
   // the fast path's (above): address < bc, so start (address + an offset < 128) did not wrap, and start + size - 1 < bc,
   // so the access lies in [mb, mb + bc). It is repeated here, trapping if either fails; the handler has already sent
   // both cases to its slow handler with these same compares, so the optimizer folds the trap away.
-  @inline(always)
-  static func atomic0(_ fa: (address: UInt64, start: UInt64), size: Int, _ mb: UInt, _ bc: UInt) -> IPIntAtomicRef {
-    if _slowPath(fa.address >= UInt64(bc)) { Builtin.int_trap() }
-    if _slowPath(fa.start &+ UInt64(size &- 1) >= UInt64(bc)) { Builtin.int_trap() }
-    return IPIntAtomicRef(address: UInt(fa.start) &+ mb, size: size)
+  // @safe: as span0 (fa's type ties start to address; size <= 0 traps, a larger size does not wrap).
+  @safe @inline(always)
+  static func atomic0(_ fa: IPIntFastAddress, size: Int, _ bounds: IPIntMemoryBounds) -> IPIntAtomicRef {
+    if _slowPath(fa.address >= UInt64(bounds.size)) { Builtin.int_trap() }
+    if _slowPath(fa.start &+ UInt64(size &- 1) >= UInt64(bounds.size)) { Builtin.int_trap() }
+    return IPIntAtomicRef(address: UInt(fa.start) &+ bounds.base, size: size)
   }
 
   // An atomic slow handler's access to any memory: anyAddress's proof (no wrap, end below that memory's
-  // bounds-checking size). nil: out of bounds.
-  @inline(always)
-  static func anyAtomic(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ mb: UInt, _ bc: UInt)
+  // bounds-checking size). nil: out of bounds. @safe: as anySlice (the memory index is an index contract).
+  @safe @inline(always)
+  static func anyAtomic(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ bounds: IPIntMemoryBounds)
       -> IPIntAtomicRef? {
-    guard let p = anyAddress(memory: memory, offset: offset, addr0, size: size, mb, bc) else { return nil }
+    guard let p = anyAddress(memory: memory, offset: offset, addr0, size: size, bounds) else { return nil }
     return IPIntAtomicRef(address: p, size: size)
   }
 
@@ -447,8 +610,8 @@ extension MutableRawSpan {
 // brk in any atomic handler; a handler that skipped its alignment or bounds branch would get one).
 @safe
 struct IPIntAtomicRef {
-  let address: UInt
-  let size: Int
+  fileprivate(set) var address: UInt
+  fileprivate(set) var size: Int
   @inline(always) fileprivate init(address: UInt, size: Int) { self.address = address; self.size = size }
 
   @inline(always) var isAligned: Bool { address & UInt(bitPattern: size &- 1) == 0 }
@@ -464,10 +627,11 @@ struct IPIntAtomicRef {
   @inline(always) func load32() -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicload_seqcst_Int32(raw(4)))) }
   @inline(always) func load64() -> UInt64 { unsafe UInt64(Builtin.atomicload_seqcst_Int64(raw(8))) }
 
-  @inline(always) func store8(_ v: UInt8) { unsafe Builtin.atomicstore_seqcst_Int8(raw(1), v._value) }
-  @inline(always) func store16(_ v: UInt16) { unsafe Builtin.atomicstore_seqcst_Int16(raw(2), v._value) }
-  @inline(always) func store32(_ v: UInt32) { unsafe Builtin.atomicstore_seqcst_Int32(raw(4), v._value) }
-  @inline(always) func store64(_ v: UInt64) { unsafe Builtin.atomicstore_seqcst_Int64(raw(8), v._value) }
+  // The stores write a Wasm value into Wasm memory, which holds plain bytes: @safe.
+  @safe @inline(always) func store8(_ v: UInt8) { unsafe Builtin.atomicstore_seqcst_Int8(raw(1), v._value) }
+  @safe @inline(always) func store16(_ v: UInt16) { unsafe Builtin.atomicstore_seqcst_Int16(raw(2), v._value) }
+  @safe @inline(always) func store32(_ v: UInt32) { unsafe Builtin.atomicstore_seqcst_Int32(raw(4), v._value) }
+  @safe @inline(always) func store64(_ v: UInt64) { unsafe Builtin.atomicstore_seqcst_Int64(raw(8), v._value) }
 
   @inline(always) func rmwAdd8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_add_seqcst_Int8(raw(1), v._value))) }
   @inline(always) func rmwAdd16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_add_seqcst_Int16(raw(2), v._value))) }
@@ -517,8 +681,9 @@ struct IPIntAtomicRef {
 
 @safe
 struct IPIntMetadata {
-  @unsafe let base: UnsafeRawPointer
-  @inline(always) init(_ mc: UInt) { unsafe self.base = ipintRawPtr(mc) }
+  @unsafe fileprivate var base: UnsafeRawPointer
+  // mc: the metadata cursor register a handler was entered with (or one the glue reloaded); not checkable here.
+  @unsafe @inline(always) init(_ mc: UInt) { unsafe self.base = ipintRawPtr(mc) }
   @inline(always) func u8(_ offset: Int) -> UInt8 { unsafe base.load(fromByteOffset: offset, as: UInt8.self) }
   @inline(always) func u16(_ offset: Int) -> UInt16 { unsafe base.loadUnaligned(fromByteOffset: offset, as: UInt16.self) }
   @inline(always) func u32(_ offset: Int) -> UInt32 { unsafe base.loadUnaligned(fromByteOffset: offset, as: UInt32.self) }
@@ -533,9 +698,10 @@ struct IPIntMetadata {
 
 @safe
 struct IPIntInstance {
-  @unsafe let base: UnsafeRawPointer
+  @unsafe fileprivate var base: UnsafeRawPointer
   @inline(always) init() { unsafe self.base = ipintRawPtr(IPIntRegs.instance()) }
-  @inline(always) init(_ address: UInt) { unsafe self.base = ipintRawPtr(address) }
+  // Another instance than x19's (a frame's CodeBlock slot, a callee's): not checkable here.
+  @unsafe @inline(always) init(_ address: UInt) { unsafe self.base = ipintRawPtr(address) }
 
   @inline(always) var memory0Is64Bit: Bool {
     unsafe base.load(fromByteOffset: IPINT_INSTANCE_MEMORY_IS_MEMORY64_OFFSET, as: UInt8.self) & 1 != 0
@@ -568,16 +734,22 @@ struct IPIntInstance {
     let slot = unsafe globals + index &* 16
     return unsafe bindingMode == 0 ? slot : slot.load(as: UnsafeMutableRawPointer.self)
   }
-  @inline(always) func global(index: Int, bindingMode: UInt8) -> SIMD2<UInt64> {
+  // global / setGlobal: a global index from validated module metadata (below the instance's global count), and that
+  // global's binding mode from the same metadata. @unsafe: the binding mode decides whether the slot is dereferenced
+  // (a portable binding holds a pointer to the value), and a mode-0 setGlobal stores any value in the slot, so a
+  // caller passing mode 1 for an inline global reads and writes 16 bytes at any address. The caller vouches that the
+  // mode is the global's own (GlobalMetadata's bindingMode).
+  @unsafe @inline(always) func global(index: Int, bindingMode: UInt8) -> SIMD2<UInt64> {
     unsafe UnsafeRawPointer(globalPtr(index: index, bindingMode: bindingMode)).load(as: SIMD2<UInt64>.self)
   }
-  @inline(always) func setGlobal(index: Int, bindingMode: UInt8, _ v: SIMD2<UInt64>) {
+  @unsafe @inline(always) func setGlobal(index: Int, bindingMode: UInt8, _ v: SIMD2<UInt64>) {
     unsafe globalPtr(index: index, bindingMode: bindingMode).storeBytes(of: v, as: SIMD2<UInt64>.self)
   }
 }
 
 enum IPIntFrame {
-  @inline(always) static func setExceptionCode(_ code: UInt32) {
+  // @safe: a Wasm::ExceptionType code, which C++ reads as a value (a switch over the exception types).
+  @safe @inline(always) static func setExceptionCode(_ code: UInt32) {
     unsafe ipintMutPtr(IPIntRegs.fp() &+ UInt(bitPattern: LLINT_CALL_FRAME_ARG_COUNT_SLOT))
       .storeBytes(of: code, as: UInt32.self)
   }
@@ -589,13 +761,15 @@ enum IPIntFrame {
       .storeBytes(of: UInt32(truncatingIfNeeded: pc.address &- start), as: UInt32.self)
   }
 
-  @inline(always) static func pushLocal(_ index: UInt) {
+  // pushLocal / setLocal: a local index from validated bytecode (below the function's local count, which sized the
+  // frame); @safe on that contract.
+  @safe @inline(always) static func pushLocal(_ index: UInt) {
     let addr = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- index &* 16
     let v = unsafe ipintRawPtr(addr).load(as: SIMD2<UInt64>.self)
     IPIntStack.pushV128(v)
   }
 
-  @inline(always) static func setLocal(_ index: UInt, _ v: SIMD2<UInt64>) {
+  @safe @inline(always) static func setLocal(_ index: UInt, _ v: SIMD2<UInt64>) {
     let addr = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- index &* 16
     unsafe ipintMutPtr(addr).storeBytes(of: v, as: SIMD2<UInt64>.self)
   }
@@ -618,20 +792,25 @@ enum IPIntFrame {
     return false
   }
 
-  @inline(always) static func popCallTargetToRegisters() {
+  // @unsafe: writes x10 / x9 with the two words at the stack top, which a call's prepare handler pushed (from the
+  // checked table or call_ref target), but which any code could have pushed with IPIntStack.pushInt, and
+  // saveCallSiteIndex then reads through x9.
+  @unsafe @inline(always) static func popCallTargetToRegisters() {
     let top = unsafe ipintRawPtr(IPIntRegs.sp())
     let callee = unsafe top.load(as: UInt.self)
     let functionInfo = unsafe top.load(fromByteOffset: 8, as: UInt.self)
-    IPIntRegs.setSP(IPIntRegs.sp() &+ 16)
+    unsafe IPIntRegs.setSP(IPIntRegs.sp() &+ 16)
     Builtin.writeX10(callee._builtinWordValue)
     Builtin.writeX9(functionInfo._builtinWordValue)
   }
 
-  @inline(always) static func reloadCalleeRegister() {
+  // @safe: writes x9 with the frame's own unboxed callee slot.
+  @safe @inline(always) static func reloadCalleeRegister() {
     Builtin.writeX9(unboxedCalleeAddress()._builtinWordValue)
   }
 
-  @inline(always) static func saveCalleeSavesToEntryFrame(
+  // instance: the JSWebAssemblyInstance whose VM's top entry frame gets the callee saves; not checkable here.
+  @unsafe @inline(always) static func saveCalleeSavesToEntryFrame(
     _ instance: UInt, _ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt
   ) {
@@ -648,7 +827,8 @@ enum IPIntFrame {
   }
 }
 
-@inline(always) func ipintWasmArrayLength(_ arrRef: UInt64) -> UInt32 {
+// arrRef: a non-null array reference the caller has type-checked; @unsafe, any integer is read as an array.
+@unsafe @inline(always) func ipintWasmArrayLength(_ arrRef: UInt64) -> UInt32 {
   unsafe ipintRawPtr(UInt(arrRef)).load(fromByteOffset: IPINT_WASM_ARRAY_SIZE_OFFSET, as: UInt32.self)
 }
 
@@ -663,14 +843,34 @@ enum IPIntFrame {
 // name: CallFrame slots, the IPIntCallee, CallLinkInfo, the JSPI pinball context and the stack slices it implants. Their
 // addresses and field offsets are JavaScriptCore's (SwiftLLIntOffsets.h), as the asm used them with loadp / storep, and
 // every field is naturally aligned. This is the one place such an address becomes a pointer (the glue files' short
-// per-file helpers, ipintEntryLoad, retStore, w2jLoad etc., forward here).
+// per-file helpers, ipintEntryLoad, retStore, w2jLoad etc., forward here). Nothing here can check the address, so
+// each primitive is @unsafe: the per-file helpers are @unsafe too, and every access the glue makes writes `unsafe`.
 enum IPIntRecord {
-  @inline(always) static func load<T: BitwiseCopyable>(_ address: UInt, as: T.Type = T.self) -> T {
+  @unsafe @inline(always) static func load<T: BitwiseCopyable>(_ address: UInt, as: T.Type = T.self) -> T {
     unsafe ipintRawPtr(address).load(as: T.self)
   }
-  @inline(always) static func store<T: BitwiseCopyable>(_ address: UInt, _ value: T) {
+  @unsafe @inline(always) static func store<T: BitwiseCopyable>(_ address: UInt, _ value: T) {
     unsafe ipintMutPtr(address).storeBytes(of: value, as: T.self)
   }
+  // d8..d15 to / from a callee-save buffer (a VM entry frame's, a JSPI context's): eight 8-byte slots at address.
+  @unsafe @inline(always) static func storeD8ToD15(to address: UInt) {
+    unsafe Builtin.storeD8ToD15(ipintMutPtr(address)._rawValue)
+  }
+  @unsafe @inline(always) static func loadD8ToD15(from address: UInt) {
+    unsafe Builtin.loadD8ToD15(ipintMutPtr(address)._rawValue)
+  }
+}
+
+// The Wasm-to-JS call (IPIntWasmToJS.swift): a call of target that returns to resume, with the twelve argument
+// registers. target is a CallLinkInfo's call destination or the default call trampoline: @unsafe.
+@unsafe @inline(always)
+func ipintCallReturningTo(_ target: UInt, _ resume: Builtin.RawPointer, _ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
+                          _ c: UInt, _ mc: UInt, _ pc: UInt, _ d: UInt, _ e: UInt, _ x0: UInt, _ x1: UInt, _ x2: UInt) {
+  unsafe Builtin.callReturningTo(
+    ipintRawPtr(target)._rawValue, resume,
+    a._builtinWordValue, b._builtinWordValue, mb._builtinWordValue, bc._builtinWordValue, c._builtinWordValue,
+    mc._builtinWordValue, pc._builtinWordValue, d._builtinWordValue, e._builtinWordValue,
+    x0._builtinWordValue, x1._builtinWordValue, x2._builtinWordValue)
 }
 
 // MARK: - Unchecked in-range float-to-int truncations & pure SIMD register bitcasts

@@ -26,7 +26,7 @@
 // op_create_this's allocation inline (JIT::emit_op_create_this): a JSFunction callee with rare data, the
 // metadata's cached callee equal to it (or seenMultipleCalleeObjects), and room in the profile allocator's interval.
 // false = the C++ slow path (which also updates the cached callee and the profile).
-@inline(always)
+@unsafe @inline(always)
 func createThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                   _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64,
                                   _ bounds: LLIntBounds) -> Bool {
@@ -34,7 +34,7 @@ func createThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
   let f = cfr.open(x23, bounds)
   let callee = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(callee & notCellMask == 0) else { return false }
-  let function = JSCellView(callee, notCellMask)
+  let function = unsafe JSCellView(callee, notCellMask)
   guard _fastPath(function.jsType == LLINT_JSTYPE_JS_FUNCTION), let rare = FunctionRareDataView(function: function) else { return false }
   guard let profile = rare.thisObjectProfile else { return false }
   let meta = md.entry(Int(LLINT_OP_CREATE_THIS), W.uns(bs, pc, 4), size: LLINT_CREATE_THIS_METADATA_SIZE, align: 8)
@@ -47,7 +47,7 @@ func createThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
 
 // op_strcat of 2 or 3 JSStrings (src, src - 1, src - 2: jsStringFromRegisterArray's order) as an inline
 // rope; anything else (other counts, a non-string, an empty string, the length limit) is the C++ slow path.
-@inline(always)
+@unsafe @inline(always)
 func strcatW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                               _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
   let bs = pb.stream(bounds)
@@ -58,13 +58,13 @@ func strcatW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: Co
   let s0 = f.value(src)
   let s1 = f.value(src &- 1)
   let s2 = count == 3 ? f.value(src &- 2) : 0
-  guard (s0 | s1 | s2) & notCellMask == 0, JSCellView(s0, notCellMask).jsType == LLINT_JSTYPE_STRING,
-        JSCellView(s1, notCellMask).jsType == LLINT_JSTYPE_STRING,
-        count == 2 || JSCellView(s2, notCellMask).jsType == LLINT_JSTYPE_STRING else { return false }
+  guard (s0 | s1 | s2) & notCellMask == 0, unsafe JSCellView(s0, notCellMask).jsType == LLINT_JSTYPE_STRING,
+        unsafe JSCellView(s1, notCellMask).jsType == LLINT_JSTYPE_STRING,
+        unsafe count == 2 || JSCellView(s2, notCellMask).jsType == LLINT_JSTYPE_STRING else { return false }
   // as jsStringFromRegisterArray's RopeBuilder, which skips empty strings: no fiber gives the empty string,
   // one gives that string itself, two or three a rope.
-  let a = JSCellView(s0, notCellMask), b = JSCellView(s1, notCellMask)
-  let c: JSCellView? = count == 3 ? JSCellView(s2, notCellMask) : nil
+  let a = unsafe JSCellView(s0, notCellMask), b = unsafe JSCellView(s1, notCellMask)
+  let c: JSCellView? = count == 3 ? unsafe JSCellView(s2, notCellMask) : nil
   let ea = a.jsStringLengthAndIs8Bit.length == 0, eb = b.jsStringLengthAndIs8Bit.length == 0
   let ec = c.map { $0.jsStringLengthAndIs8Bit.length == 0 } ?? true
   let result: UInt64
@@ -92,7 +92,7 @@ func strcatW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: Co
 // op_typeof (jsTypeStringForValue) for the cases it decides from the value alone: undefined, null, booleans,
 // numbers, strings, symbols, heap BigInts, JSFunctions, and objects that neither masquerade as undefined nor
 // override getCallData. The answer is one of VM::smallStrings; anything else is the C++ slow path.
-@inline(always)
+@unsafe @inline(always)
 func typeofW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                               _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
   let bs = pb.stream(bounds)
@@ -100,7 +100,7 @@ func typeofW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: Co
   let v = f.operandW(W.self, bs, pc, 2)
   let which: Int
   if v & notCellMask == 0 {
-    let cell = JSCellView(v, notCellMask)
+    let cell = unsafe JSCellView(v, notCellMask)
     let type = cell.jsType
     if type >= LLINT_JSTYPE_OBJECT {
       let flags = cell.typeFlags
@@ -172,7 +172,7 @@ func llintSlowDirect_CreateLexicalEnvironment(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 func opCreateLexicalEnvironment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if createLexicalEnvironmentW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
+  if unsafe createLexicalEnvironmentW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Narrow.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -207,7 +207,7 @@ func opInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
     let f = cfr.open(x23, rb)
     let base = f.operandW(Narrow.self, bs, pc, 2), key = f.operandW(Narrow.self, bs, pc, 3)
     if base & notCellMask == 0 {
-      let cell = JSCellView(base, notCellMask)
+      let cell = unsafe JSCellView(base, notCellMask)
       var answer: Bool? = nil
       if key >= numberTag {
         let shape = cell.indexingTypeAndMisc & LLINT_INDEXING_SHAPE_MASK
@@ -217,7 +217,7 @@ func opInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
           if let bits = cell.butterfly.wordIfInLength(UInt32(i)),
              shape == LLINT_INDEXING_DOUBLE_SHAPE ? bits != LLINT_PNAN_BITS : bits != 0 { answer = true }
         }
-      } else if key & notCellMask == 0, let uid = JSCellView(key, notCellMask).propertyKeyUID, cell.jsType >= LLINT_JSTYPE_OBJECT {
+      } else if key & notCellMask == 0, let uid = unsafe JSCellView(key, notCellMask).propertyKeyUID, cell.jsType >= LLINT_JSTYPE_OBJECT {
         answer = x23.vm.megamorphicHas(cell, uid)
       }
       if let a = answer {
@@ -239,7 +239,7 @@ func opSwitchString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
   // the string jump table lookup as a plain C call (tableIndex 1, scrutinee 2); a rope takes the slow path.
   do {
     let bs = pb.stream(bounds)
-    let offset = swift_llint_switch_string_offset(SwiftLLIntCPtr(raw: x23.raw), Narrow.uns(bs, pc, 1),
+    let offset = swift_llint_switch_string_offset(llintCPointer(x23.raw), Narrow.uns(bs, pc, 1),
                                                   cfr.open(x23, bounds).operandW(Narrow.self, bs, pc, 2))
     if offset != Int64.min {
 #if LLINT_SWITCH_STRING_NEG

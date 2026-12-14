@@ -128,12 +128,12 @@ func ipintAtomic{C}Slow({SIG}) {{
                    f'  let fa = IPIntMemory.shortMemargStart(h, st.u64({n - 1}))\n'
                    f'  if _slowPath(fa.address >= UInt64(bc)) {{\n' + to_slow +
                    f'  if _slowPath(fa.start &+ ({size} - 1) >= UInt64(bc)) {{\n' + to_slow +
-                   f'  let ref = IPIntMemory.atomic0(fa, size: {size}, mb, bc)\n')
+                   f'  let ref = IPIntMemory.atomic0(fa, size: {size}, unsafe IPIntMemoryBounds(mb, bc))\n')
     if size > 1:
         fast_access += f'  if _slowPath(!ref.isAligned) {{\n' + to_slow
     slow_access = (f'  let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)\n'
                    f'  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64({n - 1}), '
-                   f'size: {size}, mb, bc) else {{\n' + throw('IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS'))
+                   f'size: {size}, unsafe IPIntMemoryBounds(mb, bc)) else {{\n' + throw('IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS'))
     if size > 1:
         slow_access += f'  if _slowPath(!ref.isAligned) {{\n' + throw('IPINT_EXC_UNALIGNED_MEMORY_ACCESS')
 
@@ -153,9 +153,9 @@ func ipintAtomic{C}Slow({SIG}) {{
             b += neg + '  r = r &+ 1  // negative control\n#endif\n'
             b += f'  st.setInt({n - 1}, r)\n'
             if n > 1:
-                b += f'  st.drop({n - 1})\n'
+                b += f'  unsafe st.drop({n - 1})\n'
         else:
-            b += '  st.drop(2)\n'
+            b += '  unsafe st.drop(2)\n'
         return b
 
     tail = '  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)\n}\n'
@@ -187,7 +187,7 @@ def wait_notify_handlers():
 @inline(never)
 func ipintAtomicMemoryAtomicNotify(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(md.u8(IPINT_ATOMIC_MEMORY_METADATA_MEMORY_INDEX)))
   IPIntStack.pushInt(md.u64(IPINT_ATOMIC_MEMORY_METADATA_OFFSET))
   become ipintAtomicNotifyCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), IPIntRegs.sp())
@@ -200,7 +200,7 @@ func ipintAtomicNotifyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_notify(ipintCPointer(instance), ipintCPointer(sp))
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   become ipintAtomicNotifyResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -213,25 +213,25 @@ func ipintAtomicNotifyResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
-  IPIntStack().drop(3)
+  unsafe IPIntStack().drop(3)
 #if IPINT_ATOMIC_NEG
   IPIntStack().setInt(0, UInt64(result) ^ 1)
 #else
   IPIntStack().setInt(0, UInt64(result))
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(IPINT_ATOMIC_MEMORY_METADATA_LENGTH))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(bitPattern: IPINT_ATOMIC_MEMORY_METADATA_SIZE), next, d, e)
 }
 
-@inline(always)
+@unsafe @inline(always)
 func ipintAtomicWaitPrep(_ instance: UInt, _ mc: UInt, _ pc: IPIntPC) -> Bool {
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let memIdx = md.u8(IPINT_ATOMIC_MEMORY_METADATA_MEMORY_INDEX)
   IPIntStack.pushInt(UInt64(memIdx))
   let st = IPIntStack()
   let ptr0 = st.u64(3)
-  let is64 = IPIntInstance(instance).isMemory64(memIdx)
+  let is64 = unsafe IPIntInstance(instance).isMemory64(memIdx)
   let ptr = is64 ? ptr0 : (ptr0 & 0xffff_ffff)
   let offset = md.u64(IPINT_ATOMIC_MEMORY_METADATA_OFFSET)
   let (addr, ov) = ptr.addingReportingOverflow(offset)
@@ -250,7 +250,7 @@ func ipintAtomicWaitPrep(_ instance: UInt, _ mc: UInt, _ pc: IPIntPC) -> Bool {
 func ipintAtomicMemoryAtomicWait32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let instance = IPIntRegs.instance()
-  if _slowPath(!ipintAtomicWaitPrep(instance, mc, pc)) {
+  if unsafe _slowPath(!ipintAtomicWaitPrep(instance, mc, pc)) {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -264,7 +264,7 @@ func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_wait32(ipintCPointer(instance), ipintCPointer(sp))
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   become ipintAtomicWaitResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -274,7 +274,7 @@ func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 func ipintAtomicMemoryAtomicWait64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let instance = IPIntRegs.instance()
-  if _slowPath(!ipintAtomicWaitPrep(instance, mc, pc)) {
+  if unsafe _slowPath(!ipintAtomicWaitPrep(instance, mc, pc)) {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -288,7 +288,7 @@ func ipintAtomicWait64Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_wait64(ipintCPointer(instance), ipintCPointer(sp))
-  IPIntRegs.writeCallee(saved)
+  unsafe IPIntRegs.writeCallee(saved)
   become ipintAtomicWaitResult(a, b, mb, bc, c, mc, pc, d, e, r.first)
 }
 
@@ -301,13 +301,13 @@ func ipintAtomicWaitResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
-  IPIntStack().drop(7)
+  unsafe IPIntStack().drop(7)
 #if IPINT_ATOMIC_NEG
   IPIntStack().setInt(0, UInt64(result) ^ 1)
 #else
   IPIntStack().setInt(0, UInt64(result))
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u8(IPINT_ATOMIC_MEMORY_METADATA_LENGTH))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(bitPattern: IPINT_ATOMIC_MEMORY_METADATA_SIZE), next, d, e)
 }

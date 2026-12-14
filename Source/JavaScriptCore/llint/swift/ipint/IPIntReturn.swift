@@ -57,67 +57,45 @@
 
 import Builtin
 
-@inline(always) private func retLoad(_ address: UInt) -> UInt {
-  IPIntRecord.load(address, as: UInt.self)
+@unsafe @inline(always) private func retLoad(_ address: UInt) -> UInt {
+  unsafe IPIntRecord.load(address, as: UInt.self)
 }
 
-@inline(always) private func retLoad32(_ address: UInt) -> UInt32 {
-  IPIntRecord.load(address, as: UInt32.self)
+@unsafe @inline(always) private func retLoad32(_ address: UInt) -> UInt32 {
+  unsafe IPIntRecord.load(address, as: UInt32.self)
 }
 
-@inline(always) private func retLoadByte(_ address: UInt) -> UInt8 {
-  IPIntRecord.load(address, as: UInt8.self)
+@unsafe @inline(always) private func retLoadByte(_ address: UInt) -> UInt8 {
+  unsafe IPIntRecord.load(address, as: UInt8.self)
 }
 
-@inline(always) private func retLoadVector(_ address: UInt) -> IPIntArgVector {
-  IPIntRecord.load(address, as: IPIntArgVector.self)
+@unsafe @inline(always) private func retLoadVector(_ address: UInt) -> IPIntArgVector {
+  unsafe IPIntRecord.load(address, as: IPIntArgVector.self)
 }
 
-@inline(always) private func retStore(_ address: UInt, _ value: UInt) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func retStore(_ address: UInt, _ value: UInt) {
+  unsafe IPIntRecord.store(address, value)
 }
 
-@inline(always) private func retStore32(_ address: UInt, _ value: UInt32) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func retStore32(_ address: UInt, _ value: UInt32) {
+  unsafe IPIntRecord.store(address, value)
 }
 
-@inline(always) private func retStoreVector(_ address: UInt, _ value: IPIntArgVector) {
-  IPIntRecord.store(address, value)
+@unsafe @inline(always) private func retStoreVector(_ address: UInt, _ value: IPIntArgVector) {
+  unsafe IPIntRecord.store(address, value)
 }
 
 // ipintReloadMemory: memory 0's base (caged) and bounds-checking size, as two loads.
-@inline(always) private func retMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
+@unsafe @inline(always) private func retMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
   let pair = instance &+ UInt(bitPattern: IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET)
-  return (swift_llint_caged_primitive(retLoad(pair)), retLoad(pair &+ 8))
+  return unsafe (swift_llint_caged_primitive(retLoad(pair)), retLoad(pair &+ 8))
 }
 
-@inline(always) private func retPC(_ address: UInt) -> IPIntPC {
-  IPIntPC(address: address)
+@unsafe @inline(always) private func retPC(_ address: UInt) -> IPIntPC {
+  unsafe IPIntPC(address: address)
 }
 
-// The return stubs (interpreter/RetStub.swift, its own object).
-@_silgen_name("swift_ipint_return_stub")
-@convention(preserve: "x19")
-func ipintReturnStub(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
-                     _ x27: UInt, _ x28: UInt,
-                     _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt, _ r7: UInt,
-                     _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector, _ v3: IPIntArgVector,
-                     _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector)
-
-@_silgen_name("swift_ipint_return_stub_void")
-@convention(preserve: "x19")
-func ipintReturnStubVoid(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
-                         _ x27: UInt, _ x28: UInt)
-
-@_silgen_name("swift_ipint_return_stub_gpr")
-@convention(preserve: "x19")
-func ipintReturnStubGPR(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
-                        _ x27: UInt, _ x28: UInt, _ r0: UInt)
-
-@_silgen_name("swift_ipint_return_stub_fpr")
-@convention(preserve: "x19")
-func ipintReturnStubFPR(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt, _ x26: UInt,
-                        _ x27: UInt, _ x28: UInt, _ v0: IPIntArgVector)
+// The return stubs (ipintReturnStub, ...Void, ...GPR, ...FPR) are declared in IPIntViews.swift.
 
 // MARK: - The call return location
 
@@ -139,44 +117,44 @@ func ipintCallReturnLocation(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
                              _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector, _ v3: IPIntArgVector,
                              _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector) {
   let cfr = IPIntRegs.fp()
-  let group = cfr &+ retLoad(cfr &+ UInt(bitPattern: IPINT_THIS_ARGUMENT_OFFSET))
+  let group = unsafe cfr &+ retLoad(cfr &+ UInt(bitPattern: IPINT_THIS_ARGUMENT_OFFSET))
     &+ UInt(retLoad32(mc &+ UInt(bitPattern: IPINT_CALL_RETURN_METADATA_STACK_FRAME_SIZE)))
-  var src = IPIntRegs.sp() &+ UInt(retLoad32(mc &+ UInt(bitPattern: IPINT_CALL_RETURN_METADATA_FIRST_STACK_RESULT_SP_OFFSET)))
+  var src = unsafe IPIntRegs.sp() &+ UInt(retLoad32(mc &+ UInt(bitPattern: IPINT_CALL_RETURN_METADATA_FIRST_STACK_RESULT_SP_OFFSET)))
   var code = mc &+ UInt(bitPattern: IPINT_CALL_RETURN_METADATA_SIZE)
-  var dst = cfr &+ retLoad(group &+ 16)
+  var dst = unsafe cfr &+ retLoad(group &+ 16)
   while true {
-    let op = retLoadByte(code)
+    let op = unsafe retLoadByte(code)
     code &+= 1
     switch op {
-    case 0: dst &-= 16; retStore(dst, r0)
-    case 1: dst &-= 16; retStore(dst, r1)
-    case 2: dst &-= 16; retStore(dst, r2)
-    case 3: dst &-= 16; retStore(dst, r3)
-    case 4: dst &-= 16; retStore(dst, r4)
-    case 5: dst &-= 16; retStore(dst, r5)
+    case 0: dst &-= 16; unsafe retStore(dst, r0)
+    case 1: dst &-= 16; unsafe retStore(dst, r1)
+    case 2: dst &-= 16; unsafe retStore(dst, r2)
+    case 3: dst &-= 16; unsafe retStore(dst, r3)
+    case 4: dst &-= 16; unsafe retStore(dst, r4)
+    case 5: dst &-= 16; unsafe retStore(dst, r5)
 #if IPINT_RETURN_NEG1
     case 6: dst &-= 16; retStore(dst, r7)
     case 7: dst &-= 16; retStore(dst, r6)
 #else
-    case 6: dst &-= 16; retStore(dst, r6)
-    case 7: dst &-= 16; retStore(dst, r7)
+    case 6: dst &-= 16; unsafe retStore(dst, r6)
+    case 7: dst &-= 16; unsafe retStore(dst, r7)
 #endif
-    case IPINT_MINT_RESULT_FPR: dst &-= 16; retStoreVector(dst, v0)
-    case IPINT_MINT_RESULT_FPR &+ 1: dst &-= 16; retStoreVector(dst, v1)
-    case IPINT_MINT_RESULT_FPR &+ 2: dst &-= 16; retStoreVector(dst, v2)
-    case IPINT_MINT_RESULT_FPR &+ 3: dst &-= 16; retStoreVector(dst, v3)
-    case IPINT_MINT_RESULT_FPR &+ 4: dst &-= 16; retStoreVector(dst, v4)
-    case IPINT_MINT_RESULT_FPR &+ 5: dst &-= 16; retStoreVector(dst, v5)
+    case IPINT_MINT_RESULT_FPR: dst &-= 16; unsafe retStoreVector(dst, v0)
+    case IPINT_MINT_RESULT_FPR &+ 1: dst &-= 16; unsafe retStoreVector(dst, v1)
+    case IPINT_MINT_RESULT_FPR &+ 2: dst &-= 16; unsafe retStoreVector(dst, v2)
+    case IPINT_MINT_RESULT_FPR &+ 3: dst &-= 16; unsafe retStoreVector(dst, v3)
+    case IPINT_MINT_RESULT_FPR &+ 4: dst &-= 16; unsafe retStoreVector(dst, v4)
+    case IPINT_MINT_RESULT_FPR &+ 5: dst &-= 16; unsafe retStoreVector(dst, v5)
 #if IPINT_RETURN_NEG2
     case IPINT_MINT_RESULT_FPR &+ 6: dst &-= 16; retStoreVector(dst, v7)
     case IPINT_MINT_RESULT_FPR &+ 7: dst &-= 16; retStoreVector(dst, v6)
 #else
-    case IPINT_MINT_RESULT_FPR &+ 6: dst &-= 16; retStoreVector(dst, v6)
-    case IPINT_MINT_RESULT_FPR &+ 7: dst &-= 16; retStoreVector(dst, v7)
+    case IPINT_MINT_RESULT_FPR &+ 6: dst &-= 16; unsafe retStoreVector(dst, v6)
+    case IPINT_MINT_RESULT_FPR &+ 7: dst &-= 16; unsafe retStoreVector(dst, v7)
 #endif
     case IPINT_MINT_RESULT_STACK:
       dst &-= 16
-      retStore(dst, retLoad(src))
+      unsafe retStore(dst, retLoad(src))
       src &+= 8
     case IPINT_MINT_RESULT_STACK_VECTOR:
       // two 8-byte moves, as the asm's (a vector temporary could land in v8..v15)
@@ -185,22 +163,22 @@ func ipintCallReturnLocation(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
       retStore(dst, retLoad(src &+ 8))
       retStore(dst &+ 8, retLoad(src))
 #else
-      retStore(dst, retLoad(src))
-      retStore(dst &+ 8, retLoad(src &+ 8))
+      unsafe retStore(dst, retLoad(src))
+      unsafe retStore(dst &+ 8, retLoad(src &+ 8))
 #endif
       src &+= 16
     case IPINT_MINT_RESULT_END:
       // _mint_end: MC and the instance from the group, sp = the results' top, the callee reloaded, the memory.
-      let callerMC = retLoad(group)
-      let instance = retLoad(group &+ 8)
-      IPIntRegs.setSP(dst)
-      let boxed = retLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
+      let callerMC = unsafe retLoad(group)
+      let instance = unsafe retLoad(group &+ 8)
+      unsafe IPIntRegs.setSP(dst)
+      let boxed = unsafe retLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
       let callee = (boxed & ~UInt(LLINT_JSVALUE_NATIVE_CALLEE_TAG)) &+ swift_ipint_lowest_accessible_address()
-      retStore(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT), callee)
-      IPIntRegs.writeCallee(callee)
-      Builtin.writeX19(instance._builtinWordValue)
-      let m = retMemory(instance)
-      let next = retPC(pc)
+      unsafe retStore(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT), callee)
+      unsafe IPIntRegs.writeCallee(callee)
+      unsafe IPIntRegs.setInstance(instance)
+      let m = unsafe retMemory(instance)
+      let next = unsafe retPC(pc)
       become ipintSlot(next)(a, b, m.base, m.size, c, callerMC, next, d, e)
     default:
       // _ipint_mint_ret_dispatch_err
@@ -219,10 +197,10 @@ func ipintCallReturnLocation(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
 func ipintEndRet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                  _ d: UInt, _ e: UInt) {
   let cfr = IPIntRegs.fp()
-  let callee = retLoad(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
+  let callee = unsafe retLoad(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
   let counter = callee &+ UInt(bitPattern: IPINT_CALLEE_TIER_UP_COUNTER_OFFSET)
-  let n = Int32(bitPattern: retLoad32(counter)) &+ 10
-  retStore32(counter, UInt32(bitPattern: n))
+  let n = unsafe Int32(bitPattern: retLoad32(counter)) &+ 10
+  unsafe retStore32(counter, UInt32(bitPattern: n))
   if _slowPath(n >= 0) {
     become ipintEndRetOSRCall(a, b, mb, bc, c, mc, pc.address, d, e, cfr)
   }
@@ -236,7 +214,7 @@ func ipintEndRet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 @inline(never)
 func ipintEndRetOSRCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
                         _ d: UInt, _ e: UInt, _ cfr: UInt) {
-  let instance = retLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  let instance = unsafe retLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
   _ = ipint_extern_epilogue_osr(ipintCPointer(instance), ipintCPointer(cfr))
   become ipintUINT(a, b, mb, bc, c, mc, pc, d, e)
 }
@@ -252,96 +230,96 @@ func ipintEndRetOSRCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 func ipintUINT(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
                _ d: UInt, _ e: UInt) {
   let cfr = IPIntRegs.fp()
-  let callee = retLoad(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
-  let rtt = retLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_SIGNATURE_RTT_OFFSET))
-  var code = retLoad(rtt &+ UInt(bitPattern: IPINT_RTT_UINT_BYTECODE_OFFSET)) &+ UInt(bitPattern: IPINT_SHARED_BYTECODE_DATA_OFFSET)
+  let callee = unsafe retLoad(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
+  let rtt = unsafe retLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_SIGNATURE_RTT_OFFSET))
+  var code = unsafe retLoad(rtt &+ UInt(bitPattern: IPINT_RTT_UINT_BYTECODE_OFFSET)) &+ UInt(bitPattern: IPINT_SHARED_BYTECODE_DATA_OFFSET)
   let top = IPIntRegs.sp()
-  let op0 = retLoadByte(code &+ 4)
+  let op0 = unsafe retLoadByte(code &+ 4)
   // The common returns: no result, or one in x0 / q0.
   if op0 == IPINT_UINT_END {
-    let savedMC = retLoad(cfr &- 16), savedPC = retLoad(cfr &- 8)
-    let callerFP = retLoad(cfr), returnPC = retLoad(cfr &+ 8)
-    IPIntRegs.setSP(cfr &+ 16)
-    Builtin.writeFramePointer(callerFP._builtinWordValue)
-    Builtin.writeLinkRegister(returnPC._builtinWordValue)
+    let savedMC = unsafe retLoad(cfr &- 16), savedPC = unsafe retLoad(cfr &- 8)
+    let callerFP = unsafe retLoad(cfr), returnPC = unsafe retLoad(cfr &+ 8)
+    unsafe IPIntRegs.setSP(cfr &+ 16)
+    unsafe IPIntRegs.setFP(callerFP)
+    unsafe IPIntRegs.setLR(returnPC)
     become ipintReturnStubVoid(a, b, mb, bc, c, savedMC, savedPC, d, e)
   }
-  let op1 = retLoadByte(code &+ 5)
+  let op1 = unsafe retLoadByte(code &+ 5)
   if op0 == 0 && op1 == IPINT_UINT_END {
-    let r0 = retLoad(top)
-    let savedMC = retLoad(cfr &- 16), savedPC = retLoad(cfr &- 8)
-    let callerFP = retLoad(cfr), returnPC = retLoad(cfr &+ 8)
-    IPIntRegs.setSP(cfr &+ 16)
-    Builtin.writeFramePointer(callerFP._builtinWordValue)
-    Builtin.writeLinkRegister(returnPC._builtinWordValue)
+    let r0 = unsafe retLoad(top)
+    let savedMC = unsafe retLoad(cfr &- 16), savedPC = unsafe retLoad(cfr &- 8)
+    let callerFP = unsafe retLoad(cfr), returnPC = unsafe retLoad(cfr &+ 8)
+    unsafe IPIntRegs.setSP(cfr &+ 16)
+    unsafe IPIntRegs.setFP(callerFP)
+    unsafe IPIntRegs.setLR(returnPC)
     become ipintReturnStubGPR(a, b, mb, bc, c, savedMC, savedPC, d, e, r0)
   }
   if op0 == IPINT_UINT_FPR && op1 == IPINT_UINT_END {
 #if IPINT_RETURN_NEG6
     let v0 = IPIntArgVector(UInt64(retLoad(top)), 0)
 #else
-    let v0 = retLoadVector(top)
+    let v0 = unsafe retLoadVector(top)
 #endif
-    let savedMC = retLoad(cfr &- 16), savedPC = retLoad(cfr &- 8)
-    let callerFP = retLoad(cfr), returnPC = retLoad(cfr &+ 8)
-    IPIntRegs.setSP(cfr &+ 16)
-    Builtin.writeFramePointer(callerFP._builtinWordValue)
-    Builtin.writeLinkRegister(returnPC._builtinWordValue)
+    let savedMC = unsafe retLoad(cfr &- 16), savedPC = unsafe retLoad(cfr &- 8)
+    let callerFP = unsafe retLoad(cfr), returnPC = unsafe retLoad(cfr &+ 8)
+    unsafe IPIntRegs.setSP(cfr &+ 16)
+    unsafe IPIntRegs.setFP(callerFP)
+    unsafe IPIntRegs.setLR(returnPC)
     become ipintReturnStubFPR(a, b, mb, bc, c, savedMC, savedPC, d, e, v0)
   }
-  var dst = cfr &+ UInt(retLoad32(code))
+  var dst = unsafe cfr &+ UInt(retLoad32(code))
   code &+= 4
   var p = top
   var r0: UInt = 0, r1: UInt = 0, r2: UInt = 0, r3: UInt = 0, r4: UInt = 0, r5: UInt = 0, r6: UInt = 0, r7: UInt = 0
   var v0 = IPIntArgVector(), v1 = IPIntArgVector(), v2 = IPIntArgVector(), v3 = IPIntArgVector()
   var v4 = IPIntArgVector(), v5 = IPIntArgVector(), v6 = IPIntArgVector(), v7 = IPIntArgVector()
   while true {
-    let op = retLoadByte(code)
+    let op = unsafe retLoadByte(code)
     code &+= 1
     switch op {
-    case 0: r0 = retLoad(p)
-    case 1: r1 = retLoad(p)
-    case 2: r2 = retLoad(p)
-    case 3: r3 = retLoad(p)
-    case 4: r4 = retLoad(p)
-    case 5: r5 = retLoad(p)
+    case 0: r0 = unsafe retLoad(p)
+    case 1: r1 = unsafe retLoad(p)
+    case 2: r2 = unsafe retLoad(p)
+    case 3: r3 = unsafe retLoad(p)
+    case 4: r4 = unsafe retLoad(p)
+    case 5: r5 = unsafe retLoad(p)
 #if IPINT_RETURN_NEG4
     case 6: r7 = retLoad(p)
     case 7: r6 = retLoad(p)
 #else
-    case 6: r6 = retLoad(p)
-    case 7: r7 = retLoad(p)
+    case 6: r6 = unsafe retLoad(p)
+    case 7: r7 = unsafe retLoad(p)
 #endif
-    case IPINT_UINT_FPR: v0 = retLoadVector(p)
-    case IPINT_UINT_FPR &+ 1: v1 = retLoadVector(p)
-    case IPINT_UINT_FPR &+ 2: v2 = retLoadVector(p)
-    case IPINT_UINT_FPR &+ 3: v3 = retLoadVector(p)
-    case IPINT_UINT_FPR &+ 4: v4 = retLoadVector(p)
-    case IPINT_UINT_FPR &+ 5: v5 = retLoadVector(p)
+    case IPINT_UINT_FPR: v0 = unsafe retLoadVector(p)
+    case IPINT_UINT_FPR &+ 1: v1 = unsafe retLoadVector(p)
+    case IPINT_UINT_FPR &+ 2: v2 = unsafe retLoadVector(p)
+    case IPINT_UINT_FPR &+ 3: v3 = unsafe retLoadVector(p)
+    case IPINT_UINT_FPR &+ 4: v4 = unsafe retLoadVector(p)
+    case IPINT_UINT_FPR &+ 5: v5 = unsafe retLoadVector(p)
 #if IPINT_RETURN_NEG5
     case IPINT_UINT_FPR &+ 6: v7 = retLoadVector(p)
     case IPINT_UINT_FPR &+ 7: v6 = retLoadVector(p)
 #else
-    case IPINT_UINT_FPR &+ 6: v6 = retLoadVector(p)
-    case IPINT_UINT_FPR &+ 7: v7 = retLoadVector(p)
+    case IPINT_UINT_FPR &+ 6: v6 = unsafe retLoadVector(p)
+    case IPINT_UINT_FPR &+ 7: v7 = unsafe retLoadVector(p)
 #endif
     case IPINT_UINT_STACK:
       dst &-= 8
 #if IPINT_RETURN_NEG12
       retStore(dst, retLoad(p) &+ 1)
 #else
-      retStore(dst, retLoad(p))
+      unsafe retStore(dst, retLoad(p))
 #endif
     case IPINT_UINT_STACK_VECTOR:
       dst &-= 16
-      retStore(dst, retLoad(p))
-      retStore(dst &+ 8, retLoad(p &+ 8))
+      unsafe retStore(dst, retLoad(p))
+      unsafe retStore(dst &+ 8, retLoad(p &+ 8))
     case IPINT_UINT_END:
-      let savedMC = retLoad(cfr &- 16), savedPC = retLoad(cfr &- 8)
-      let callerFP = retLoad(cfr), returnPC = retLoad(cfr &+ 8)
-      IPIntRegs.setSP(cfr &+ 16)
-      Builtin.writeFramePointer(callerFP._builtinWordValue)
-      Builtin.writeLinkRegister(returnPC._builtinWordValue)
+      let savedMC = unsafe retLoad(cfr &- 16), savedPC = unsafe retLoad(cfr &- 8)
+      let callerFP = unsafe retLoad(cfr), returnPC = unsafe retLoad(cfr &+ 8)
+      unsafe IPIntRegs.setSP(cfr &+ 16)
+      unsafe IPIntRegs.setFP(callerFP)
+      unsafe IPIntRegs.setLR(returnPC)
       become ipintReturnStub(a, b, mb, bc, c, savedMC, savedPC, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                              v0, v1, v2, v3, v4, v5, v6, v7)
     default:
@@ -407,42 +385,42 @@ func ipintTailCallCommon(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
   let current = IPIntRegs.instance()
   // A restore frame for another instance, or for JS (which may grow this instance's memory).
   if instance != current || callee == UInt(swift_ipint_wasm_to_js_callee_boxed()) {
-    let returnPC = retLoad(cfr &+ 8)
+    let returnPC = unsafe retLoad(cfr &+ 8)
     let restoreReturn = swift_ipint_restore_frame_return_address()
     if returnPC != restoreReturn {
       let restoreFrameSize = UInt(bitPattern: IPINT_RESTORE_FRAME_SIZE)
       let restoreCFR = cfr &+ UInt(bitPattern: IPINT_FIRST_ARGUMENT_OFFSET) &- restoreFrameSize &+ callerStackArgSize
-      retStore(restoreCFR, retLoad(cfr))
-      retStore(restoreCFR &+ 8, returnPC)
-      retStore(restoreCFR &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT), current)
-      retStore(restoreCFR &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT), UInt(swift_ipint_restore_frame_callee_boxed()))
+      unsafe retStore(restoreCFR, retLoad(cfr))
+      unsafe retStore(restoreCFR &+ 8, returnPC)
+      unsafe retStore(restoreCFR &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT), current)
+      unsafe retStore(restoreCFR &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT), UInt(swift_ipint_restore_frame_callee_boxed()))
       var from = IPIntRegs.sp()
-      IPIntRegs.setSP(from &- restoreFrameSize)
+      unsafe IPIntRegs.setSP(from &- restoreFrameSize)
       while from < cfr {
-        let x = retLoad(from), y = retLoad(from &+ 8)
-        retStore(from &- restoreFrameSize, x)
-        retStore(from &- restoreFrameSize &+ 8, y)
+        let x = unsafe retLoad(from), y = unsafe retLoad(from &+ 8)
+        unsafe retStore(from &- restoreFrameSize, x)
+        unsafe retStore(from &- restoreFrameSize &+ 8, y)
         from &+= 16
       }
       cfr &-= restoreFrameSize
-      Builtin.writeFramePointer(cfr._builtinWordValue)
-      retStore(cfr, cfr &+ UInt(bitPattern: IPINT_FIRST_ARGUMENT_OFFSET) &+ callerStackArgSize)
-      retStore(cfr &+ 8, restoreReturn)
+      unsafe IPIntRegs.setFP(cfr)
+      unsafe retStore(cfr, cfr &+ UInt(bitPattern: IPINT_FIRST_ARGUMENT_OFFSET) &+ callerStackArgSize)
+      unsafe retStore(cfr &+ 8, restoreReturn)
     }
   }
 
   // The group.
   var ss = IPIntRegs.sp()
-  IPIntRegs.setSP(ss &- 64)
+  unsafe IPIntRegs.setSP(ss &- 64)
   let group = ss &- 64
-  retStore(group &+ 48, entry)
-  retStore(group &+ 56, instance)
-  retStore(group &+ 32, callee)
-  retStore(group &+ 40, functionInfo)
-  retStore(group &+ 16, retLoad(cfr &- 16))
-  retStore(group &+ 24, retLoad(cfr &- 8))
-  retStore(group, retLoad(cfr &+ 8))
-  retStore(group &+ 8, retLoad(cfr))
+  unsafe retStore(group &+ 48, entry)
+  unsafe retStore(group &+ 56, instance)
+  unsafe retStore(group &+ 32, callee)
+  unsafe retStore(group &+ 40, functionInfo)
+  unsafe retStore(group &+ 16, retLoad(cfr &- 16))
+  unsafe retStore(group &+ 24, retLoad(cfr &- 8))
+  unsafe retStore(group, retLoad(cfr &+ 8))
+  unsafe retStore(group &+ 8, retLoad(cfr))
   let end = cfr &+ UInt(bitPattern: IPINT_FIRST_ARGUMENT_OFFSET) &+ callerStackArgSize
 
   // each register argument starts as the register's incoming value (no instruction when it is not set)
@@ -450,95 +428,95 @@ func ipintTailCallCommon(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
   var v0 = in0v, v1 = in1v, v2 = in2v, v3 = in3v, v4 = in4v, v5 = in5v, v6 = in6v, v7 = in7v
   var code = mc
   while true {
-    let op = retLoadByte(code)
+    let op = unsafe retLoadByte(code)
     code &+= 1
     switch op {
-    case 0: r0 = retLoad(ss); ss &+= 16
-    case 1: r1 = retLoad(ss); ss &+= 16
-    case 2: r2 = retLoad(ss); ss &+= 16
-    case 3: r3 = retLoad(ss); ss &+= 16
-    case 4: r4 = retLoad(ss); ss &+= 16
-    case 5: r5 = retLoad(ss); ss &+= 16
+    case 0: r0 = unsafe retLoad(ss); ss &+= 16
+    case 1: r1 = unsafe retLoad(ss); ss &+= 16
+    case 2: r2 = unsafe retLoad(ss); ss &+= 16
+    case 3: r3 = unsafe retLoad(ss); ss &+= 16
+    case 4: r4 = unsafe retLoad(ss); ss &+= 16
+    case 5: r5 = unsafe retLoad(ss); ss &+= 16
 #if IPINT_RETURN_NEG7
     case 6: r7 = retLoad(ss); ss &+= 16
     case 7: r6 = retLoad(ss); ss &+= 16
 #else
-    case 6: r6 = retLoad(ss); ss &+= 16
-    case 7: r7 = retLoad(ss); ss &+= 16
+    case 6: r6 = unsafe retLoad(ss); ss &+= 16
+    case 7: r7 = unsafe retLoad(ss); ss &+= 16
 #endif
-    case IPINT_MINT_ARG_FPR: v0 = retLoadVector(ss); ss &+= 16
-    case IPINT_MINT_ARG_FPR &+ 1: v1 = retLoadVector(ss); ss &+= 16
-    case IPINT_MINT_ARG_FPR &+ 2: v2 = retLoadVector(ss); ss &+= 16
-    case IPINT_MINT_ARG_FPR &+ 3: v3 = retLoadVector(ss); ss &+= 16
-    case IPINT_MINT_ARG_FPR &+ 4: v4 = retLoadVector(ss); ss &+= 16
-    case IPINT_MINT_ARG_FPR &+ 5: v5 = retLoadVector(ss); ss &+= 16
+    case IPINT_MINT_ARG_FPR: v0 = unsafe retLoadVector(ss); ss &+= 16
+    case IPINT_MINT_ARG_FPR &+ 1: v1 = unsafe retLoadVector(ss); ss &+= 16
+    case IPINT_MINT_ARG_FPR &+ 2: v2 = unsafe retLoadVector(ss); ss &+= 16
+    case IPINT_MINT_ARG_FPR &+ 3: v3 = unsafe retLoadVector(ss); ss &+= 16
+    case IPINT_MINT_ARG_FPR &+ 4: v4 = unsafe retLoadVector(ss); ss &+= 16
+    case IPINT_MINT_ARG_FPR &+ 5: v5 = unsafe retLoadVector(ss); ss &+= 16
 #if IPINT_RETURN_NEG8
     case IPINT_MINT_ARG_FPR &+ 6: v7 = retLoadVector(ss); ss &+= 16
     case IPINT_MINT_ARG_FPR &+ 7: v6 = retLoadVector(ss); ss &+= 16
 #else
-    case IPINT_MINT_ARG_FPR &+ 6: v6 = retLoadVector(ss); ss &+= 16
-    case IPINT_MINT_ARG_FPR &+ 7: v7 = retLoadVector(ss); ss &+= 16
+    case IPINT_MINT_ARG_FPR &+ 6: v6 = unsafe retLoadVector(ss); ss &+= 16
+    case IPINT_MINT_ARG_FPR &+ 7: v7 = unsafe retLoadVector(ss); ss &+= 16
 #endif
     case IPINT_MINT_TAIL_ARG_DEC_SP:
-      IPIntRegs.setSP(IPIntRegs.sp() &- 16)
+      unsafe IPIntRegs.setSP(IPIntRegs.sp() &- 16)
     case IPINT_MINT_TAIL_ARG_STORE_0:
-      retStore(IPIntRegs.sp(), retLoad(ss))
+      unsafe retStore(IPIntRegs.sp(), retLoad(ss))
       ss &+= 16
     case IPINT_MINT_TAIL_ARG_DEC_SP_STORE_8:
-      let x = retLoad(ss)
+      let x = unsafe retLoad(ss)
       ss &+= 16
-      IPIntRegs.setSP(IPIntRegs.sp() &- 16)
-      retStore(IPIntRegs.sp() &+ 8, x)
+      unsafe IPIntRegs.setSP(IPIntRegs.sp() &- 16)
+      unsafe retStore(IPIntRegs.sp() &+ 8, x)
     case IPINT_MINT_TAIL_ARG_DEC_SP_STORE_VECTOR_0:
       // two 8-byte moves, as the asm's (a vector temporary could land in v8..v15)
-      IPIntRegs.setSP(IPIntRegs.sp() &- 16)
+      unsafe IPIntRegs.setSP(IPIntRegs.sp() &- 16)
       let top = IPIntRegs.sp()
 #if IPINT_RETURN_NEG9
       retStore(top, retLoad(ss &+ 8))
       retStore(top &+ 8, retLoad(ss))
 #else
-      retStore(top, retLoad(ss))
-      retStore(top &+ 8, retLoad(ss &+ 8))
+      unsafe retStore(top, retLoad(ss))
+      unsafe retStore(top &+ 8, retLoad(ss &+ 8))
 #endif
       ss &+= 16
     case IPINT_MINT_TAIL_ARG_DEC_SP_STORE_VECTOR_8:
-      IPIntRegs.setSP(IPIntRegs.sp() &- 16)
+      unsafe IPIntRegs.setSP(IPIntRegs.sp() &- 16)
       let top = IPIntRegs.sp()
 #if IPINT_RETURN_NEG9
       retStore(top &+ 8, retLoad(ss &+ 8))
       retStore(top &+ 16, retLoad(ss))
 #else
-      retStore(top &+ 8, retLoad(ss))
-      retStore(top &+ 16, retLoad(ss &+ 8))
+      unsafe retStore(top &+ 8, retLoad(ss))
+      unsafe retStore(top &+ 16, retLoad(ss &+ 8))
 #endif
       ss &+= 16
     case IPINT_MINT_TAIL_CALL:
       // .ipint_perform_tail_call: the stack arguments (and result space), `size` bytes from sp up, copied to end
       // below `end`; then the group above them.
-      let size = UInt(retLoad32(code))
+      let size = unsafe UInt(retLoad32(code))
       let from = IPIntRegs.sp()
       var k: UInt = 0
       while k != size {
-        let x = retLoad(from &+ k), y = retLoad(from &+ k &+ 8)
-        retStore(end &- size &+ k, x)
-        retStore(end &- size &+ k &+ 8, y)
+        let x = unsafe retLoad(from &+ k), y = unsafe retLoad(from &+ k &+ 8)
+        unsafe retStore(end &- size &+ k, x)
+        unsafe retStore(end &- size &+ k &+ 8, y)
         k &+= 16
       }
       let g = from &+ size
-      let returnPC = retLoad(g), callerFP = retLoad(g &+ 8)
-      let savedMC = retLoad(g &+ 16), savedPC = retLoad(g &+ 24)
-      let newCallee = retLoad(g &+ 32), newFunctionInfo = retLoad(g &+ 40)
-      let target = retLoad(g &+ 48), targetInstance = retLoad(g &+ 56)
+      let returnPC = unsafe retLoad(g), callerFP = unsafe retLoad(g &+ 8)
+      let savedMC = unsafe retLoad(g &+ 16), savedPC = unsafe retLoad(g &+ 24)
+      let newCallee = unsafe retLoad(g &+ 32), newFunctionInfo = unsafe retLoad(g &+ 40)
+      let target = unsafe retLoad(g &+ 48), targetInstance = unsafe retLoad(g &+ 56)
       let frame = end &- size &- UInt(bitPattern: IPINT_FIRST_ARGUMENT_OFFSET)
-      retStore(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT), newCallee)
-      retStore(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT), newFunctionInfo)
-      IPIntRegs.setSP(frame &+ 16)
-      Builtin.writeFramePointer(callerFP._builtinWordValue)
-      Builtin.writeLinkRegister(returnPC._builtinWordValue)
-      Builtin.writeX19(targetInstance._builtinWordValue)
-      IPIntRegs.writeCallee(target)
-      let m = retMemory(targetInstance)
-      let jump = ipintWasmEntry(target)
+      unsafe retStore(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT), newCallee)
+      unsafe retStore(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT), newFunctionInfo)
+      unsafe IPIntRegs.setSP(frame &+ 16)
+      unsafe IPIntRegs.setFP(callerFP)
+      unsafe IPIntRegs.setLR(returnPC)
+      unsafe IPIntRegs.setInstance(targetInstance)
+      unsafe IPIntRegs.writeCallee(target)
+      let m = unsafe retMemory(targetInstance)
+      let jump = unsafe ipintWasmEntry(target)
       become jump(a, b, m.base, m.size, c, savedMC, savedPC, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                   v0, v1, v2, v3, v4, v5, v6, v7)
     default:
@@ -566,14 +544,14 @@ func ipintRestoreFrameReturn(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
                              _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector, _ v3: IPIntArgVector,
                              _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector) {
   let cfr = IPIntRegs.fp()
-  let instance = retLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
-  let m = retMemory(instance)
-  let callerFP = retLoad(cfr), returnPC = retLoad(cfr &+ 8)
+  let instance = unsafe retLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+  let m = unsafe retMemory(instance)
+  let callerFP = unsafe retLoad(cfr), returnPC = unsafe retLoad(cfr &+ 8)
 #if !IPINT_RETURN_NEG10
-  Builtin.writeX19(instance._builtinWordValue)
+  unsafe IPIntRegs.setInstance(instance)
 #endif
-  Builtin.writeFramePointer(callerFP._builtinWordValue)
-  Builtin.writeLinkRegister(returnPC._builtinWordValue)
+  unsafe IPIntRegs.setFP(callerFP)
+  unsafe IPIntRegs.setLR(returnPC)
 #if IPINT_RETURN_NEG11
   become ipintReturnStub(a, b, mb, m.size, c, mc, pc, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                          v0, v1, v2, v3, v4, v5, v6, v7)

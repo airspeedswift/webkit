@@ -145,7 +145,7 @@ func numberToInt32(_ v: UInt64, _ numberTag: UInt64) -> Int32? {
 #if LLINT_SHADOW_CHECK
 struct ShadowState {
   var dst: Int, dstValue: UInt64, profileAddr: UInt, bits: UInt16
-  init(_ f: FrameSpan, _ dst: Int, _ profileAddr: UInt) {
+  @unsafe init(_ f: FrameSpan, _ dst: Int, _ profileAddr: UInt) {
     self.dst = dst
     self.dstValue = f.read(dst)
     self.profileAddr = profileAddr
@@ -395,7 +395,7 @@ func opToThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
   let w = win.u32(1) // srcDst, cachedStructureID, valueProfile, metadataID
   let v = f.read(sbyte(w, 0))
   if _fastPath(v & notCellMask == 0) {
-    let cell = JSCellView(v, notCellMask)
+    let cell = unsafe JSCellView(v, notCellMask)
     let meta = md.entry(47, UInt32(byte(w, 3)), size: LLINT_TO_THIS_METADATA_SIZE, align: 4)
     if _fastPath(cell.structureID == meta.cachedStructureID) {
       canaryTrap()
@@ -431,7 +431,7 @@ func llintSlowDirect_ToThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
     let sloppy = byte(w, 1) != 0
     var result: UInt64? = nil
     if v & notCellMask == 0 {
-      let t = JSCellView(v, notCellMask).jsType
+      let t = unsafe JSCellView(v, notCellMask).jsType
       if t >= LLINT_JSTYPE_OBJECT && t &- LLINT_JSTYPE_FIRST_SCOPE <= LLINT_JSTYPE_SCOPE_SPAN {
         result = sloppy ? UInt64(x23.globalObject.globalThis) : LLINT_JSVALUE_UNDEFINED
       }
@@ -540,7 +540,7 @@ func llintSlowDirect_ToNumeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
 }
 
-@inline(always)
+@unsafe @inline(always)
 func strictEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool? {
   if lhs & numberTag != 0 {
     guard rhs & numberTag != 0 else { return false }
@@ -551,7 +551,7 @@ func strictEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notC
   if rhs & numberTag != 0 { return false }
   if lhs == rhs { return true }
   if (lhs | rhs) & notCellMask != 0 { return false }
-  let cA = JSCellView(lhs, notCellMask), cB = JSCellView(rhs, notCellMask)
+  let cA = unsafe JSCellView(lhs, notCellMask), cB = unsafe JSCellView(rhs, notCellMask)
   let tA = cA.jsType
   if tA != cB.jsType { return false }
   if tA == LLINT_JSTYPE_STRING { return cA.stringEqual(cB) }
@@ -559,7 +559,7 @@ func strictEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notC
   return nil
 }
 
-@inline(always)
+@unsafe @inline(always)
 func abstractEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ x23: CodeBlockView, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool? {
   if lhs & numberTag != 0 {
     if rhs & numberTag != 0 {
@@ -578,7 +578,7 @@ func abstractEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ x23: CodeBlockView, _ n
   if (lhs & ~8) == LLINT_JSVALUE_NULL {
     if (rhs & ~8) == LLINT_JSVALUE_NULL { return true }
     if rhs & notCellMask != 0 { return false }
-    let c = JSCellView(rhs, notCellMask)
+    let c = unsafe JSCellView(rhs, notCellMask)
     if _slowPath(c.typeFlags & LLINT_TYPE_FLAG_MASQUERADES_AS_UNDEFINED != 0) {
       return masqueradesAsUndefinedHere(c, x23)
     }
@@ -586,7 +586,7 @@ func abstractEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ x23: CodeBlockView, _ n
   }
   if (rhs & ~8) == LLINT_JSVALUE_NULL {
     if lhs & notCellMask != 0 { return false }
-    let c = JSCellView(lhs, notCellMask)
+    let c = unsafe JSCellView(lhs, notCellMask)
     if _slowPath(c.typeFlags & LLINT_TYPE_FLAG_MASQUERADES_AS_UNDEFINED != 0) {
       return masqueradesAsUndefinedHere(c, x23)
     }
@@ -596,7 +596,7 @@ func abstractEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ x23: CodeBlockView, _ n
     if lhs & notCellMask != 0 && rhs & notCellMask != 0 { return false }
     return nil
   }
-  let cA = JSCellView(lhs, notCellMask), cB = JSCellView(rhs, notCellMask)
+  let cA = unsafe JSCellView(lhs, notCellMask), cB = unsafe JSCellView(rhs, notCellMask)
   let tA = cA.jsType, tB = cB.jsType
   if tA >= LLINT_JSTYPE_OBJECT && tB >= LLINT_JSTYPE_OBJECT { return false }
   if tA == LLINT_JSTYPE_STRING && tB == LLINT_JSTYPE_STRING { return cA.stringEqual(cB) }
@@ -616,7 +616,7 @@ func eqInt32Values(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64) -> Bool? {
 @inline(never)
 func llintMedium_Eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
-  guard let r = abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
+  guard let r = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
     become llintSlowDirect_Eq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   cfr.open(x23, bounds).write(sbyte(w, 0), boxBool(r))
@@ -628,7 +628,7 @@ func llintMedium_Eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @inline(never)
 func llintMedium_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
-  guard let r = abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
+  guard let r = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
     become llintSlowDirect_Neq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   cfr.open(x23, bounds).write(sbyte(w, 0), boxBool(!r))
@@ -640,7 +640,7 @@ func llintMedium_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @inline(never)
 func llintMedium_Stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
-  guard let r = strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
+  guard let r = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
     become llintSlowDirect_Stricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   cfr.open(x23, bounds).write(sbyte(w, 0), boxBool(r))
@@ -652,7 +652,7 @@ func llintMedium_Stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @inline(never)
 func llintMedium_Nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
-  guard let r = strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
+  guard let r = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
     become llintSlowDirect_Nstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   cfr.open(x23, bounds).write(sbyte(w, 0), boxBool(!r))
@@ -664,7 +664,7 @@ func llintMedium_Nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @inline(never)
 func llintMedium_Jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
-  guard let r = strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
+  guard let r = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
     become llintSlowBranch_jstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   if r {
@@ -681,7 +681,7 @@ func llintMedium_Jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @inline(never)
 func llintMedium_Jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
-  guard let r = strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
+  guard let r = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
     become llintSlowBranch_jnstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   if !r {
@@ -698,7 +698,7 @@ func llintMedium_Jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @inline(never)
 func llintMedium_Jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
-  guard let r = abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
+  guard let r = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
     become llintSlowBranch_jeq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   if r {
@@ -715,7 +715,7 @@ func llintMedium_Jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @inline(never)
 func llintMedium_Jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
-  guard let r = abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
+  guard let r = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
     become llintSlowBranch_jneq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   if !r {
@@ -781,14 +781,14 @@ func llintSlowDirect_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
 }
 
-@inline(always)
+@unsafe @inline(always)
 func strictEqual(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool? {
   let low: UInt64 = 1 << 49
   if _slowPath((lhs &+ low) | (rhs &+ low) >= low &<< 1) { return nil }
   if lhs == rhs { return canaryValue(lhs, numberTag) == lhs }
   if lhs & notCellMask != 0 || rhs & notCellMask != 0 { return canaryValue(lhs, numberTag) != lhs }
-  if _slowPath(JSCellView(lhs, notCellMask).jsType <= LLINT_JSTYPE_LAST_VALUE_COMPARE),
-     _slowPath(JSCellView(rhs, notCellMask).jsType <= LLINT_JSTYPE_LAST_VALUE_COMPARE) { return nil }
+  if _slowPath(unsafe JSCellView(lhs, notCellMask).jsType <= LLINT_JSTYPE_LAST_VALUE_COMPARE),
+     _slowPath(unsafe JSCellView(rhs, notCellMask).jsType <= LLINT_JSTYPE_LAST_VALUE_COMPARE) { return nil }
   return false
 }
 
@@ -800,7 +800,7 @@ func opStricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
   let f = cfr.open(x23, bounds)
   let w = pb.stream(bounds).bytes4(pc, 1)
   let lhs = f.value(sbyte(w, 1)), rhs = f.value(sbyte(w, 2))
-  guard let r = strictEqual(lhs, rhs, numberTag, notCellMask) else {
+  guard let r = unsafe strictEqual(lhs, rhs, numberTag, notCellMask) else {
     become llintMedium_Stricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds, lhs, rhs, w)
   }
   f.write(sbyte(w, 0), boxBool(r))
@@ -827,7 +827,7 @@ func opNstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
   let f = cfr.open(x23, bounds)
   let w = pb.stream(bounds).bytes4(pc, 1)
   let lhs = f.value(sbyte(w, 1)), rhs = f.value(sbyte(w, 2))
-  guard let r = strictEqual(lhs, rhs, numberTag, notCellMask) else {
+  guard let r = unsafe strictEqual(lhs, rhs, numberTag, notCellMask) else {
     become llintMedium_Nstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds, lhs, rhs, w)
   }
   f.write(sbyte(w, 0), boxBool(!r))
@@ -855,7 +855,7 @@ func opJstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
   let f = cfr.open(x23, bounds)
   let w = bs.bytes4(pc, 1) // lhs, rhs, target, next opcode
   let lhs = f.value(sbyte(w, 0)), rhs = f.value(sbyte(w, 1))
-  guard let r = strictEqual(lhs, rhs, numberTag, notCellMask) else {
+  guard let r = unsafe strictEqual(lhs, rhs, numberTag, notCellMask) else {
     become llintMedium_Jstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds, lhs, rhs, w)
   }
   if r {
@@ -885,7 +885,7 @@ func opJnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
   let f = cfr.open(x23, bounds)
   let w = bs.bytes4(pc, 1) // lhs, rhs, target, next opcode
   let lhs = f.value(sbyte(w, 0)), rhs = f.value(sbyte(w, 1))
-  guard let r = strictEqual(lhs, rhs, numberTag, notCellMask) else {
+  guard let r = unsafe strictEqual(lhs, rhs, numberTag, notCellMask) else {
     become llintMedium_Jnstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds, lhs, rhs, w)
   }
   if !r {
@@ -985,7 +985,7 @@ func opJeqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
   let v = cfr.open(x23, bounds).value(sbyte(w, 1))
   var taken = false
   if v & notCellMask == 0 {
-    let cell = JSCellView(v, notCellMask)
+    let cell = unsafe JSCellView(v, notCellMask)
     if _slowPath(cell.typeFlags & LLINT_TYPE_FLAG_MASQUERADES_AS_UNDEFINED != 0) {
       taken = masqueradesAsUndefinedHere(cell, x23)
     }
@@ -1012,7 +1012,7 @@ func opJneqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
   let v = cfr.open(x23, bounds).value(sbyte(w, 1))
   var taken = true
   if v & notCellMask == 0 {
-    let cell = JSCellView(v, notCellMask)
+    let cell = unsafe JSCellView(v, notCellMask)
     if _slowPath(cell.typeFlags & LLINT_TYPE_FLAG_MASQUERADES_AS_UNDEFINED != 0) {
       taken = !masqueradesAsUndefinedHere(cell, x23)
     }
@@ -1103,7 +1103,7 @@ func getLengthFast(_ meta: MetadataEntry, _ cell: JSCellView, _ structureID: UIn
 #if LLINT_GET_LENGTH_NEG
     return boxInt32(0, numberTag)  // negative control
 #else
-    return inlineStringLength(cell.stringObjectValue, numberTag)
+    return inlineStringLength(unsafe cell.stringObjectValue, numberTag)
 #endif
   }
   if cell.jsType == LLINT_JSTYPE_DIRECT_ARGUMENTS, let n = cell.directArgumentsVarargsLength {
@@ -1147,10 +1147,10 @@ func opGetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
   let w = win.u32(1)
   let base = f.value(sbyte(w, 1))
   if _fastPath(base & notCellMask == 0) {
-    let cell = JSCellView(base, notCellMask)
+    let cell = unsafe JSCellView(base, notCellMask)
     let sid = cell.structureID
     let meta = md.entry(23, UInt32(byte(w, 3)), size: LLINT_GET_LENGTH_METADATA_SIZE, align: 8)
-    meta.setGetLengthArrayProfileStructure(sid)
+    unsafe meta.setGetLengthArrayProfileStructure(sid)
     if let v = getLengthFast(meta, cell, sid, numberTag) {
       md.profileValue(UInt32(byte(w, 2)), v)
       f.write(sbyte(w, 0), v)
@@ -1177,8 +1177,8 @@ func llintSlowDirect_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
     let f = cfr.open(x23, rb)
     let w = win.u32(1)
     let base = f.value(sbyte(w, 1))
-    if base & notCellMask == 0, JSCellView(base, notCellMask).jsType >= LLINT_JSTYPE_OBJECT,
-       var v = x23.vm.megamorphicLoad(JSCellView(base, notCellMask), x23.vm.lengthUID) {
+    if base & notCellMask == 0, unsafe JSCellView(base, notCellMask).jsType >= LLINT_JSTYPE_OBJECT,
+       var v = x23.vm.megamorphicLoad(unsafe JSCellView(base, notCellMask), x23.vm.lengthUID) {
 #if LLINT_GET_LENGTH_MEGA_NEG
       v = LLINT_JSVALUE_NULL  // negative control
 #endif
@@ -1194,7 +1194,7 @@ func llintSlowDirect_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 }
 
 @inline(always)
-func putByValStore(_ cell: JSCellView, _ index: UInt32, _ rawVal: UInt64, _ meta: MetadataEntry,
+@unsafe func putByValStore(_ cell: JSCellView, _ index: UInt32, _ rawVal: UInt64, _ meta: MetadataEntry,
                    direct: Bool, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
   let indexing = cell.indexingTypeAndMisc
   guard _fastPath(indexing & LLINT_INDEXING_COPY_ON_WRITE == 0) else { return .slow }
@@ -1211,18 +1211,18 @@ func putByValStore(_ cell: JSCellView, _ index: UInt32, _ rawVal: UInt64, _ meta
       }
       meta.addArrayProfileFlags(1)
       pubLen = idx &+ 1
-      butterfly.setPublicLength(UInt32(truncatingIfNeeded: pubLen))
+      unsafe butterfly.setPublicLength(UInt32(truncatingIfNeeded: pubLen))
     }
     if shape == LLINT_INDEXING_INT32_SHAPE {
       guard v >= numberTag else { return .slow }
-      butterfly.setContiguousElement(at: idx, limit: pubLen, canaryValue(v, numberTag))
+      unsafe butterfly.setContiguousElement(at: idx, limit: pubLen, canaryValue(v, numberTag))
     } else if shape == LLINT_INDEXING_DOUBLE_SHAPE {
       let d = v >= numberTag ? Double(Int32(truncatingIfNeeded: v)) : Double(bitPattern: v &+ numberTag)
       guard d == d else { return .slow }
-      butterfly.setDoubleElement(at: idx, limit: pubLen, Double(bitPattern: canaryValue(d.bitPattern &- numberTag, numberTag) &+ numberTag))
+      unsafe butterfly.setDoubleElement(at: idx, limit: pubLen, Double(bitPattern: canaryValue(d.bitPattern &- numberTag, numberTag) &+ numberTag))
     } else {
       v = canaryValue(v, numberTag)
-      butterfly.setContiguousElement(at: idx, limit: pubLen, v)
+      unsafe butterfly.setContiguousElement(at: idx, limit: pubLen, v)
     }
   } else if shape == LLINT_INDEXING_ARRAY_STORAGE_SHAPE {
     let vecLen = Int(butterfly.vectorLength)
@@ -1230,18 +1230,18 @@ func putByValStore(_ cell: JSCellView, _ index: UInt32, _ rawVal: UInt64, _ meta
       meta.addArrayProfileFlags(2)
       return .slow
     }
-    if _slowPath(butterfly.arrayStorageElement(at: idx, vectorLen: vecLen) == 0) {
+    if unsafe _slowPath(butterfly.arrayStorageElement(at: idx, vectorLen: vecLen) == 0) {
       meta.addArrayProfileFlags(1)
       butterfly.bumpArrayStorageNumValues()
       if index >= butterfly.publicLength {
-        butterfly.setPublicLength(index &+ 1)
+        unsafe butterfly.setPublicLength(index &+ 1)
       }
     }
     v = canaryValue(v, numberTag)
-    butterfly.setArrayStorageElement(at: idx, vectorLen: vecLen, v)
+    unsafe butterfly.setArrayStorageElement(at: idx, vectorLen: vecLen, v)
   } else if !direct {
     let kind = cell.jsType &- LLINT_JSTYPE_FIRST_TYPED_ARRAY
-    guard cell.typedArrayStoreNumber(kind: kind, index: index, rawVal: canaryValue(v, numberTag), numberTag: numberTag) else { return .slow }
+    guard unsafe cell.typedArrayStoreNumber(kind: kind, index: index, rawVal: canaryValue(v, numberTag), numberTag: numberTag) else { return .slow }
     return .done
   } else {
     return .slow
@@ -1264,8 +1264,8 @@ func opPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
   guard _fastPath(base & notCellMask == 0) else { become llintSlowDirect_PutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let w2 = win.u16(5)
   let meta = md.entry(40, UInt32(UInt8(truncatingIfNeeded: w2)), size: LLINT_ARRAY_PROFILE_METADATA_SIZE, align: 4)
-  let cell = JSCellView(base, notCellMask)
-  meta.setLastSeenStructureID(cell.structureID)
+  let cell = unsafe JSCellView(base, notCellMask)
+  unsafe meta.setLastSeenStructureID(cell.structureID)
   let indexing = cell.indexingTypeAndMisc
   let property = f.value(sbyte(w, 1))
   guard _fastPath(property >= numberTag) else { become llintSlowDirect_PutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -1284,18 +1284,18 @@ func opPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
       }
       meta.addArrayProfileFlags(1)
       pubLen = idx &+ 1
-      butterfly.setPublicLength(UInt32(truncatingIfNeeded: pubLen))
+      unsafe butterfly.setPublicLength(UInt32(truncatingIfNeeded: pubLen))
     }
     if shape == LLINT_INDEXING_INT32_SHAPE {
       guard v >= numberTag else { become llintSlowDirect_PutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-      butterfly.setContiguousElement(at: idx, limit: pubLen, canaryValue(v, numberTag))
+      unsafe butterfly.setContiguousElement(at: idx, limit: pubLen, canaryValue(v, numberTag))
     } else if shape == LLINT_INDEXING_DOUBLE_SHAPE {
       let d = v >= numberTag ? Double(Int32(truncatingIfNeeded: v)) : Double(bitPattern: v &+ numberTag)
       guard d == d else { become llintSlowDirect_PutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-      butterfly.setDoubleElement(at: idx, limit: pubLen, Double(bitPattern: canaryValue(d.bitPattern &- numberTag, numberTag) &+ numberTag))
+      unsafe butterfly.setDoubleElement(at: idx, limit: pubLen, Double(bitPattern: canaryValue(d.bitPattern &- numberTag, numberTag) &+ numberTag))
     } else {
       v = canaryValue(v, numberTag)
-      butterfly.setContiguousElement(at: idx, limit: pubLen, v)
+      unsafe butterfly.setContiguousElement(at: idx, limit: pubLen, v)
     }
   } else if shape == LLINT_INDEXING_ARRAY_STORAGE_SHAPE {
     let butterfly = cell.butterfly
@@ -1304,18 +1304,18 @@ func opPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
       meta.addArrayProfileFlags(2)
       become llintSlowDirect_PutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
     }
-    if _slowPath(butterfly.arrayStorageElement(at: idx, vectorLen: vecLen) == 0) {
+    if unsafe _slowPath(butterfly.arrayStorageElement(at: idx, vectorLen: vecLen) == 0) {
       meta.addArrayProfileFlags(1)
       butterfly.bumpArrayStorageNumValues()
       if index >= butterfly.publicLength {
-        butterfly.setPublicLength(index &+ 1)
+        unsafe butterfly.setPublicLength(index &+ 1)
       }
     }
     v = canaryValue(v, numberTag)
-    butterfly.setArrayStorageElement(at: idx, vectorLen: vecLen, v)
+    unsafe butterfly.setArrayStorageElement(at: idx, vectorLen: vecLen, v)
   } else {
     let kind = cell.jsType &- LLINT_JSTYPE_FIRST_TYPED_ARRAY
-    guard cell.typedArrayStoreNumber(kind: kind, index: index, rawVal: canaryValue(v, numberTag), numberTag: numberTag) else {
+    guard unsafe cell.typedArrayStoreNumber(kind: kind, index: index, rawVal: canaryValue(v, numberTag), numberTag: numberTag) else {
       become llintSlowDirect_PutByVal(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
     }
     become table[UInt8(truncatingIfNeeded: w2 &>> 8)](md, pb, numberTag, notCellMask, pc &+ 6, cfr, table, x23, x24, bounds)
@@ -1344,8 +1344,8 @@ func llintSlowDirect_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
     let base = f.operandW(Narrow.self, bs, pc, 1), property = f.operandW(Narrow.self, bs, pc, 2)
     let v = canaryValue(f.operandW(Narrow.self, bs, pc, 3), numberTag)
     if base & notCellMask == 0, property >= numberTag,
-       JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_ARRAY || JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_DERIVED_ARRAY {
-      let cell = JSCellView(base, notCellMask)
+       unsafe JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_ARRAY || JSCellView(base, notCellMask).jsType == LLINT_JSTYPE_DERIVED_ARRAY {
+      let cell = unsafe JSCellView(base, notCellMask)
       let indexing = cell.indexingTypeAndMisc
       let shape = indexing & LLINT_INDEXING_SHAPE_MASK
       let i = Int(Int32(truncatingIfNeeded: property))
@@ -1357,12 +1357,12 @@ func llintSlowDirect_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
       if fits, indexing & LLINT_INDEXING_COPY_ON_WRITE == 0, i >= 0, i < 100_000, i == Int(b.publicLength), i >= Int(b.vectorLength),
          cell.ensureIndexedLength(x23.vm, length: i &+ 1, isDouble: shape == LLINT_INDEXING_DOUBLE_SHAPE) {
         let nb = cell.butterfly
-        nb.setPublicLength(UInt32(i &+ 1))
+        unsafe nb.setPublicLength(UInt32(i &+ 1))
         if shape == LLINT_INDEXING_DOUBLE_SHAPE {
           let d = v >= numberTag ? Double(Int32(truncatingIfNeeded: v)) : asDouble(v, numberTag)
-          nb.setDoubleElement(at: i, limit: i &+ 1, d)
+          unsafe nb.setDoubleElement(at: i, limit: i &+ 1, d)
         } else {
-          nb.setContiguousElement(at: i, limit: i &+ 1, v)
+          unsafe nb.setContiguousElement(at: i, limit: i &+ 1, v)
         }
         if cell.isBlackAfterFence { cfr.writeBarrier(cell) }
         let next = pc &+ 6
@@ -1377,10 +1377,10 @@ func llintSlowDirect_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
         cell.clearIndexedVector(double: isDouble)
         swift_llint_storefence()
         if cell.transitionOriginalArray(x23.globalObject, toShape: newShape) {
-          if i >= Int(b.publicLength) { b.setPublicLength(UInt32(i &+ 1)) }
+          if i >= Int(b.publicLength) { unsafe b.setPublicLength(UInt32(i &+ 1)) }
           let limit = Int(b.publicLength)
-          if isDouble { b.setDoubleElement(at: i, limit: limit, asDouble(v, numberTag)) }
-          else { b.setContiguousElement(at: i, limit: limit, v) }
+          if isDouble { unsafe b.setDoubleElement(at: i, limit: limit, asDouble(v, numberTag)) }
+          else { unsafe b.setContiguousElement(at: i, limit: limit, v) }
           if cell.isBlackAfterFence { cfr.writeBarrier(cell) }
           let next = pc &+ 6
           become table[bs.u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -1405,16 +1405,16 @@ func llintSlowDirect_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
     let bs = pb.stream(rb)
     let f = cfr.open(x23, rb)
     let base = f.operandW(Narrow.self, bs, pc, 1), key = f.operandW(Narrow.self, bs, pc, 2)
-    if (base | key) & notCellMask == 0, JSCellView(base, notCellMask).jsType >= LLINT_JSTYPE_OBJECT,
-       let uid = JSCellView(key, notCellMask).propertyKeyUID,
-       let t = x23.vm.megamorphicStoreTarget(JSCellView(base, notCellMask), uid) {
-      let cell = JSCellView(base, notCellMask)
+    if (base | key) & notCellMask == 0, unsafe JSCellView(base, notCellMask).jsType >= LLINT_JSTYPE_OBJECT,
+       let uid = unsafe JSCellView(key, notCellMask).propertyKeyUID,
+       let t = x23.vm.megamorphicStoreTarget(unsafe JSCellView(base, notCellMask), uid) {
+      let cell = unsafe JSCellView(base, notCellMask)
       var ok = true
       if t.reallocating {
         let k = Int(t.offset) &- LLINT_FIRST_OUT_OF_LINE_OFFSET
         ok = false
         if let size = cell.structure.outOfLineSize, size == k, outOfLineCapacity(forSize: k &+ 1) > outOfLineCapacity(forSize: k),
-           cell.growOutOfLineStorage(x23.vm, oldCapacity: outOfLineCapacity(forSize: k), newCapacity: outOfLineCapacity(forSize: k &+ 1)) { ok = true }
+           unsafe cell.growOutOfLineStorage(x23.vm, oldCapacity: outOfLineCapacity(forSize: k), newCapacity: outOfLineCapacity(forSize: k &+ 1)) { ok = true }
       }
       if ok {
         let v = canaryValue(f.operandW(Narrow.self, bs, pc, 3), numberTag)
@@ -1424,7 +1424,7 @@ func llintSlowDirect_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 #else
         cell.setProperty(t.offset, v)
 #endif
-        if transition { cell.setStructureID(t.newStructureID) }
+        if transition { unsafe cell.setStructureID(t.newStructureID) }
         if (transition || (v & notCellMask == 0 && v != 0)) && cell.isBlackAfterFence { cfr.writeBarrier(cell) }
         let next = pc &+ 6
         become table[bs.u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -1506,14 +1506,14 @@ func opPutToScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
   let v = canaryValue(f.value(sbyte(w, 3)), numberTag)
   let barrierCell: JSCellView
   if type >= 3 {
-    let scope = f.bytecodeCellOperand(sbyte(w, 1))
-    if type == 4 && !meta.inlineWatchpointAllowsWrite(at: LLINT_SCOPE_ACCESS_STRUCTURE_OR_WATCHPOINT) {
+    let scope = unsafe f.bytecodeCellOperand(sbyte(w, 1))
+    if type == 4 && !meta.scopeWatchpointAllowsWrite {
       become llintSlowDirect_PutToScope(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
     }
     scope.setLexicalVar(meta.scopeAccessOperand, v)
     barrierCell = scope
   } else if type == 0 {
-    let scope = f.bytecodeCellOperand(sbyte(w, 1))
+    let scope = unsafe f.bytecodeCellOperand(sbyte(w, 1))
     guard scope.structureID == meta.scopeAccessStructureOrWatchpoint else {
       become llintSlowDirect_PutToScope(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
     }
@@ -1527,15 +1527,15 @@ func opPutToScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
       }
       barrierCell = globalObject.asCell
     } else {
-      if (info & 0xffc00) &>> 10 >= 2 && meta.derefU64(at: LLINT_SCOPE_ACCESS_OPERAND) == 0 {
+      if (info & 0xffc00) &>> 10 >= 2 && meta.scopeOperandValue == 0 {
         become llintSlowDirect_PutToScope(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
       }
       barrierCell = globalObject.globalLexicalEnvironment
     }
-    guard meta.inlineWatchpointAllowsWrite(at: LLINT_SCOPE_ACCESS_STRUCTURE_OR_WATCHPOINT) else {
+    guard meta.scopeWatchpointAllowsWrite else {
       become llintSlowDirect_PutToScope(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
     }
-    meta.storeDerefU64(at: LLINT_SCOPE_ACCESS_OPERAND, v)
+    meta.setScopeOperandValue(v)
   }
   if v & notCellMask == 0 && v != 0 {
     if _slowPath(barrierCell.isBlackAfterFence) {
@@ -1571,7 +1571,7 @@ func llintPutToScopeBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
     let globalObject = x23.globalObject
     cell = type == 1 ? globalObject.asCell : globalObject.globalLexicalEnvironment
   } else {
-    cell = cfr.open(x23).bytecodeCellOperand(bs.s8(pc &+ 1))
+    cell = unsafe cfr.open(x23).bytecodeCellOperand(bs.s8(pc &+ 1))
   }
   cfr.writeBarrier(cell)
   let next = pc &+ 8

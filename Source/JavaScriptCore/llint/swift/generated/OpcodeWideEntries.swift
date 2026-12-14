@@ -133,7 +133,7 @@ func opLoopHintWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 func llintRare13_LoopHintWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if let t = loopOSRW(pc, cfr, x24, pb) {
-    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: t.sp))
+    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: t.sp))
   }
   let next = pc &+ Wide16.length(0)
   let rb = LLIntBounds(x23, x24)
@@ -161,7 +161,7 @@ func opLoopHintWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 func llintRare13_LoopHintWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if let t = loopOSRW(pc, cfr, x24, pb) {
-    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, UnlinkedCodeBlockView.carrying(stackPointer: t.sp))
+    become llintEnterJITAtLoop(md, pb, numberTag, notCellMask, t.target, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: t.sp))
   }
   let next = pc &+ Wide32.length(0)
   let rb = LLIntBounds(x23, x24)
@@ -231,7 +231,7 @@ func opToThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch toThisW(Wide16.self, pc, f, bs, md, notCellMask) {
+  switch unsafe toThisW(Wide16.self, pc, f, bs, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_ToThisWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -259,7 +259,7 @@ func opToThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch toThisW(Wide32.self, pc, f, bs, md, notCellMask) {
+  switch unsafe toThisW(Wide32.self, pc, f, bs, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_ToThisWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -287,7 +287,7 @@ func opStricteqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch strictEqW(Wide16.self, negated: false, pc, f, bs, numberTag, notCellMask) {
+  switch unsafe strictEqW(Wide16.self, negated: false, pc, f, bs, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_StricteqWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -315,7 +315,7 @@ func opStricteqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch strictEqW(Wide32.self, negated: false, pc, f, bs, numberTag, notCellMask) {
+  switch unsafe strictEqW(Wide32.self, negated: false, pc, f, bs, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_StricteqWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -343,7 +343,7 @@ func opNstricteqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch strictEqW(Wide16.self, negated: true, pc, f, bs, numberTag, notCellMask) {
+  switch unsafe strictEqW(Wide16.self, negated: true, pc, f, bs, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_NstricteqWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -371,7 +371,7 @@ func opNstricteqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch strictEqW(Wide32.self, negated: true, pc, f, bs, numberTag, notCellMask) {
+  switch unsafe strictEqW(Wide32.self, negated: true, pc, f, bs, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_NstricteqWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -809,7 +809,7 @@ func opGetLengthWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch getLengthW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe getLengthW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_GetLengthWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -837,7 +837,7 @@ func opGetLengthWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch getLengthW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe getLengthW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_GetLengthWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -865,7 +865,7 @@ func opPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch putByValW(Wide16.self, direct: false, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe putByValW(Wide16.self, direct: false, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_PutByValWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_PutByValWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -894,7 +894,7 @@ func llintBarrier13_PutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Wide16.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Wide16.self, bs, pc, 1)))
   let next = pc &+ Wide16.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -907,7 +907,7 @@ func opPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch putByValW(Wide32.self, direct: false, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe putByValW(Wide32.self, direct: false, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_PutByValWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_PutByValWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -936,7 +936,7 @@ func llintBarrier13_PutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Wide32.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Wide32.self, bs, pc, 1)))
   let next = pc &+ Wide32.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -1393,7 +1393,7 @@ func opToPropertyKey(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch toPropertyKeyW(Narrow.self, pc, f, bs, notCellMask) {
+  switch unsafe toPropertyKeyW(Narrow.self, pc, f, bs, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_ToPropertyKey(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -1421,7 +1421,7 @@ func opToPropertyKeyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch toPropertyKeyW(Wide16.self, pc, f, bs, notCellMask) {
+  switch unsafe toPropertyKeyW(Wide16.self, pc, f, bs, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_ToPropertyKeyWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -1449,7 +1449,7 @@ func opToPropertyKeyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch toPropertyKeyW(Wide32.self, pc, f, bs, notCellMask) {
+  switch unsafe toPropertyKeyW(Wide32.self, pc, f, bs, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_ToPropertyKeyWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -1777,7 +1777,7 @@ func opProfileType(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch profileTypeW(Narrow.self, pc, f, bs, x23, md, notCellMask) {
+  switch unsafe profileTypeW(Narrow.self, pc, f, bs, x23, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_ProfileType(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -1805,7 +1805,7 @@ func opProfileTypeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch profileTypeW(Wide16.self, pc, f, bs, x23, md, notCellMask) {
+  switch unsafe profileTypeW(Wide16.self, pc, f, bs, x23, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_ProfileTypeWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -1833,7 +1833,7 @@ func opProfileTypeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch profileTypeW(Wide32.self, pc, f, bs, x23, md, notCellMask) {
+  switch unsafe profileTypeW(Wide32.self, pc, f, bs, x23, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_ProfileTypeWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2029,7 +2029,7 @@ func opGetByIdDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch getByIdDirectW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe getByIdDirectW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_GetByIdDirect(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2057,7 +2057,7 @@ func opGetByIdDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch getByIdDirectW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe getByIdDirectW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_GetByIdDirectWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2085,7 +2085,7 @@ func opGetByIdDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch getByIdDirectW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe getByIdDirectW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_GetByIdDirectWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2113,7 +2113,7 @@ func opGetPrivateName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch getPrivateNameW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe getPrivateNameW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_GetPrivateName(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2141,7 +2141,7 @@ func opGetPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch getPrivateNameW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe getPrivateNameW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_GetPrivateNameWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2169,7 +2169,7 @@ func opGetPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch getPrivateNameW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe getPrivateNameW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_GetPrivateNameWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2197,7 +2197,7 @@ func opPutPrivateName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch putPrivateNameW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe putPrivateNameW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_PutPrivateName(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintPutByIdBarrier(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2225,7 +2225,7 @@ func opPutPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch putPrivateNameW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe putPrivateNameW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_PutPrivateNameWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_PutPrivateNameWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2254,7 +2254,7 @@ func llintBarrier13_PutPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr,
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Wide16.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Wide16.self, bs, pc, 1)))
   let next = pc &+ Wide16.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -2267,7 +2267,7 @@ func opPutPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch putPrivateNameW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe putPrivateNameW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_PutPrivateNameWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_PutPrivateNameWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2296,7 +2296,7 @@ func llintBarrier13_PutPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr,
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Wide32.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Wide32.self, bs, pc, 1)))
   let next = pc &+ Wide32.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -2309,7 +2309,7 @@ func opSetPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch setPrivateBrandW(Narrow.self, pc, f, bs, md, notCellMask) {
+  switch unsafe setPrivateBrandW(Narrow.self, pc, f, bs, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_SetPrivateBrand(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_SetPrivateBrand(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2338,7 +2338,7 @@ func llintBarrier13_SetPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Narrow.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Narrow.self, bs, pc, 1)))
   let next = pc &+ Narrow.length(3)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -2351,7 +2351,7 @@ func opSetPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch setPrivateBrandW(Wide16.self, pc, f, bs, md, notCellMask) {
+  switch unsafe setPrivateBrandW(Wide16.self, pc, f, bs, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_SetPrivateBrandWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_SetPrivateBrandWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2380,7 +2380,7 @@ func llintBarrier13_SetPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePtr
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Wide16.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Wide16.self, bs, pc, 1)))
   let next = pc &+ Wide16.length(3)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -2393,7 +2393,7 @@ func opSetPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch setPrivateBrandW(Wide32.self, pc, f, bs, md, notCellMask) {
+  switch unsafe setPrivateBrandW(Wide32.self, pc, f, bs, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_SetPrivateBrandWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_SetPrivateBrandWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2422,7 +2422,7 @@ func llintBarrier13_SetPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePtr
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Wide32.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Wide32.self, bs, pc, 1)))
   let next = pc &+ Wide32.length(3)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -2435,7 +2435,7 @@ func opCheckPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch checkPrivateBrandW(Narrow.self, pc, f, bs, md, notCellMask) {
+  switch unsafe checkPrivateBrandW(Narrow.self, pc, f, bs, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_CheckPrivateBrand(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2463,7 +2463,7 @@ func opCheckPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch checkPrivateBrandW(Wide16.self, pc, f, bs, md, notCellMask) {
+  switch unsafe checkPrivateBrandW(Wide16.self, pc, f, bs, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_CheckPrivateBrandWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2491,7 +2491,7 @@ func opCheckPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch checkPrivateBrandW(Wide32.self, pc, f, bs, md, notCellMask) {
+  switch unsafe checkPrivateBrandW(Wide32.self, pc, f, bs, md, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_CheckPrivateBrandWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: swift_llint_not_supported()
@@ -2519,7 +2519,7 @@ func opPutByValDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch putByValW(Narrow.self, direct: true, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe putByValW(Narrow.self, direct: true, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_PutByValDirect(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintPutByIdBarrier(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2547,7 +2547,7 @@ func opPutByValDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch putByValW(Wide16.self, direct: true, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe putByValW(Wide16.self, direct: true, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_PutByValDirectWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_PutByValDirectWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2576,7 +2576,7 @@ func llintBarrier13_PutByValDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr,
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Wide16.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Wide16.self, bs, pc, 1)))
   let next = pc &+ Wide16.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
@@ -2589,7 +2589,7 @@ func opPutByValDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  switch putByValW(Wide32.self, direct: true, pc, f, bs, md, numberTag, notCellMask) {
+  switch unsafe putByValW(Wide32.self, direct: true, pc, f, bs, md, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlow13_PutByValDirectWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .barrier: become llintBarrier13_PutByValDirectWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2618,7 +2618,7 @@ func llintBarrier13_PutByValDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr,
   let bounds = LLIntBounds(x23, x24)
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
-  cfr.writeBarrier(JSCellView(f.operandW(Wide32.self, bs, pc, 1), LLINT_JSVALUE_NOT_CELL_MASK))
+  unsafe cfr.writeBarrier(JSCellView(cell: f.operandW(Wide32.self, bs, pc, 1)))
   let next = pc &+ Wide32.length(5)
   let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)

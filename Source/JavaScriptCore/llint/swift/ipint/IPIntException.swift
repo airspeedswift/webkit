@@ -34,7 +34,7 @@ func ipintTry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UIn
   IPIntFrame.setExceptionCode(15)
   become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
 #endif
-  let next = pc + Int(IPIntMetadata(mc).u8(0))
+  let next = unsafe pc + Int(IPIntMetadata(mc).u8(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ 1, next, d, e)
 }
 
@@ -49,7 +49,7 @@ func ipintCatch(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
   IPIntFrame.setExceptionCode(16)
   become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u32(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(md.u32(4)), next, d, e)
 }
@@ -63,7 +63,7 @@ func ipintDelegate(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
   IPIntFrame.setExceptionCode(17)
   become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u32(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(md.u32(4)), next, d, e)
 }
@@ -77,7 +77,7 @@ func ipintCatchAll(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
   IPIntFrame.setExceptionCode(18)
   become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u32(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(md.u32(4)), next, d, e)
 }
@@ -91,7 +91,7 @@ func ipintTryTable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
   IPIntFrame.setExceptionCode(19)
   become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
 #endif
-  let md = IPIntMetadata(mc)
+  let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u32(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(md.u32(4)), next, d, e)
 }
@@ -108,7 +108,7 @@ func ipintThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 #endif
   ipintSaveCallSiteIndex(pc)
   let instance = IPIntRegs.instance()
-  IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pc, d, e)
+  unsafe IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pc, d, e)
   become ipintThrowCall(a, b, mb, bc, c, mc, pc, d, e, instance, IPIntRegs.fp(), IPIntRegs.sp())
 }
 
@@ -118,10 +118,11 @@ func ipintThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 func ipintThrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                     _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
-  let r = ipint_extern_throw_exception(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(sp),
+  let r = unsafe ipint_extern_throw_exception(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(sp),
                                        IPIntMetadata(mc).u32(IPINT_THROW_METADATA_EXCEPTION_INDEX))
-  IPIntRegs.writeCallee(saved)
-  become ipintTargetHandler(r.first)(a, b, mb, bc, c, mc, pc, d, e)
+  unsafe IPIntRegs.writeCallee(saved)
+  let target = unsafe ipintTargetHandler(r.first)
+  become target(a, b, mb, bc, c, mc, pc, d, e)
 }
 
 // rethrow (0x09): RethrowMetadata { tryDepth: u32 @0 }.
@@ -136,7 +137,7 @@ func ipintRethrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 #endif
   ipintSaveCallSiteIndex(pc)
   let instance = IPIntRegs.instance()
-  IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pc, d, e)
+  unsafe IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pc, d, e)
   become ipintRethrowCall(a, b, mb, bc, c, mc, pc, d, e, instance, IPIntRegs.fp())
 }
 
@@ -146,10 +147,11 @@ func ipintRethrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 func ipintRethrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                       _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt) {
   let saved = IPIntRegs.readCallee()
-  let r = ipint_extern_rethrow_exception(ipintCPointer(instance), ipintCPointer(cfr),
+  let r = unsafe ipint_extern_rethrow_exception(ipintCPointer(instance), ipintCPointer(cfr),
                                          IPIntMetadata(mc).u32(IPINT_RETHROW_METADATA_TRY_DEPTH))
-  IPIntRegs.writeCallee(saved)
-  become ipintTargetHandler(r.first)(a, b, mb, bc, c, mc, pc, d, e)
+  unsafe IPIntRegs.writeCallee(saved)
+  let target = unsafe ipintTargetHandler(r.first)
+  become target(a, b, mb, bc, c, mc, pc, d, e)
 }
 
 // throw_ref (0x0a): pops exnref; ValueNull (2) traps with NullExnrefReference (6).
@@ -164,14 +166,14 @@ func ipintThrowRef(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 #endif
   let st = IPIntStack()
   let exn = st.u64(0)
-  st.drop(1)
+  unsafe st.drop(1)
   if _slowPath(UInt32(truncatingIfNeeded: exn) == UInt32(LLINT_JSVALUE_NULL)) {
     IPIntFrame.setExceptionCode(IPINT_EXC_NULL_EXNREF)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
   ipintSaveCallSiteIndex(pc)
   let instance = IPIntRegs.instance()
-  IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pc, d, e)
+  unsafe IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pc, d, e)
   become ipintThrowRefCall(a, b, mb, bc, c, mc, pc, d, e, instance, IPIntRegs.fp(), UInt(exn))
 }
 
@@ -182,6 +184,7 @@ func ipintThrowRefCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
                        _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ exn: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_throw_ref(ipintCPointer(instance), ipintCPointer(cfr), UInt64(exn))
-  IPIntRegs.writeCallee(saved)
-  become ipintTargetHandler(r.first)(a, b, mb, bc, c, mc, pc, d, e)
+  unsafe IPIntRegs.writeCallee(saved)
+  let target = unsafe ipintTargetHandler(r.first)
+  become target(a, b, mb, bc, c, mc, pc, d, e)
 }

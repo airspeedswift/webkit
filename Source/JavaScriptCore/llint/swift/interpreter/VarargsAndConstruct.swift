@@ -27,16 +27,16 @@
 // super_construct, varargs, switch_char, enumerator, iterator, direct eval.
 
 @inline(always)
-func setUpFixedCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
+@unsafe func setUpFixedCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ meta: MetadataEntry, _ pb: BytecodePtr, calleeAt: UInt, argc: UInt32, argvAt: UInt)
   -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let frame = f.calleeFrame(argv: Int(W.uns(bs, pc, argvAt)))
   let callee = f.operandW(W.self, bs, pc, calleeAt)
-  frame.setArgCountIncludingThis(argc)
+  unsafe frame.setArgCountIncludingThis(argc)
   cfr.storeCallSiteIndex(pc)
-  frame.setCallee(callee)
+  unsafe frame.setCallee(callee)
   return linkCallFrame(meta, frame, callee)
 }
 
@@ -44,13 +44,13 @@ func setUpFixedCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
 func cacheCallee(_ meta: MetadataEntry, _ v: UInt64) {
   let cached = meta.callArrayProfileOrCachedCallee64
   if v == cached { return }
-  meta.setU64(LLINT_CALL_ARRAY_PROFILE_OR_CACHED_CALLEE, cached == 0 ? v : 1)
+  unsafe meta.setU64(LLINT_CALL_ARRAY_PROFILE_OR_CACHED_CALLEE, cached == 0 ? v : 1)
 }
 
 @inline(always)
 func superConstructPrologueW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
     _ md: MetadataTable, _ pb: BytecodePtr) {
-  let cb = cfr.codeBlockView
+  let cb = unsafe cfr.codeBlockView
   let bs = pb.stream(cb.unlinked)
   let meta = md.entry(13, W.uns(bs, pc, 6), size: LLINT_SUPER_CONSTRUCT_METADATA_SIZE, align: 8)
   cacheCallee(meta, cfr.open(cb).calleeFrame(argv: Int(W.uns(bs, pc, 4))).thisValue)
@@ -65,7 +65,7 @@ func superConstructVarargsPrologueW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cf
   if thisVal & notCellMask == 0 { cacheCallee(meta, thisVal) }
 }
 
-@inline(always)
+@unsafe @inline(always)
 func varargsLinkW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ calleeFrame: UInt, _ md: MetadataTable, _ pb: BytecodePtr, opcodeID: Int, metadataSize: UInt32,
     metadataAt: UInt) -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
@@ -73,7 +73,7 @@ func varargsLinkW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x2
   let meta = md.entry(opcodeID, W.uns(bs, pc, metadataAt), size: metadataSize, align: 8)
   let callee = cfr.open(x23).operandW(W.self, bs, pc, 2)
   canaryTrap()
-  return linkCallFrame(meta, CalleeFrameView(atAddress: calleeFrame), callee)
+  return unsafe linkCallFrame(meta, CalleeFrameView(atAddress: calleeFrame), callee)
 }
 
 // llint_slow_path_size_frame_for_varargs and llint_slow_path_{call,construct,super_construct}_varargs in Swift, for
@@ -85,12 +85,12 @@ func varargsLinkW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x2
 // between the two pieces runs JS or allocates, so the source is unchanged when the frameless piece copies it.
 // Operands (all three): dst 1, callee 2, thisValue 3, arguments 4, firstFree 5, firstVarArg 6, valueProfile 7,
 // metadata 8.
-@inline(always)
+@unsafe @inline(always)
 func varargsFastFrame(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                       _ notCellMask: UInt64) -> UInt? {
   let bs = pb.stream(x23.unlinked)
   let arguments = cfr.open(x23).operandW(Narrow.self, bs, pc, 4)
-  guard arguments & notCellMask == 0, let elements = JSCellView(arguments, notCellMask).varargsFastElements else { return nil }
+  guard arguments & notCellMask == 0, let elements = unsafe JSCellView(arguments, notCellMask).varargsFastElements else { return nil }
   let total = elements.count
   guard total <= UInt32(LLINT_INTERPRETER_MAX_ARGUMENTS) else { return nil }
   let firstVarArg = Narrow.uns(bs, pc, 6)
@@ -116,20 +116,20 @@ func varargsCalleeFrame(_ cfr: CallFrame, _ x23: CodeBlockView, length: Int, num
 // The frameless piece (generate-entries.py's llintVarargsFast_<op>): sp = the callee frame and the call-site index
 // (as llintVarargsFrame_* does), the frame filled, the CallLinkInfo's varargs argument count profiled; the caller then
 // becomes the call-link piece with sp = the frame + 16.
-@inline(always)
+@unsafe @inline(always)
 func varargsFastFill(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable, _ pb: BytecodePtr,
                      _ notCellMask: UInt64, frame: UInt, opcodeID: Int, metadataSize: UInt32, callLinkInfo: Int) {
-  varargsSetFrame(pc, cfr, frame)
+  unsafe varargsSetFrame(pc, cfr, frame)
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  let elements = JSCellView(f.operandW(Narrow.self, bs, pc, 4), notCellMask).acceptedVarargsElements
+  let elements = unsafe JSCellView(f.operandW(Narrow.self, bs, pc, 4), notCellMask).acceptedVarargsElements
   let firstVarArg = Narrow.uns(bs, pc, 6)
   let total = elements.count
   var length = total >= firstVarArg ? total &- firstVarArg : 0
 #if LLINT_VARARGS_NEG
   if length > 0 { length &-= 1 }  // negative control: drops the last argument
 #endif
-  CalleeFrameView(atAddress: frame).fillVarargsFrame(from: elements, firstVarArg: firstVarArg, length: length,
+  unsafe CalleeFrameView(atAddress: frame).fillVarargsFrame(from: elements, firstVarArg: firstVarArg, length: length,
       thisValue: f.operandW(Narrow.self, bs, pc, 3), callee: f.operandW(Narrow.self, bs, pc, 2), callerFrame: cfr.address)
   md.entry(opcodeID, Narrow.uns(bs, pc, 8), size: metadataSize, align: 8)
     .updateVarargsMaxArgumentCount(length &+ 1, callLinkInfo: callLinkInfo)
@@ -141,7 +141,7 @@ func varargsFastFill(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: M
 // makes passes (the total <= maxArguments, the frame above the soft stack limit) and every spread is Contiguous; nil
 // sends the instruction to the C pieces unchanged. Operands: dst 1, callee 2, thisValue 3, firstFree 4, argv 5,
 // argc 6, bitVector 7, valueProfile 8, metadata 9.
-@inline(always)
+@unsafe @inline(always)
 func varargsWithSpreadLength(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                              _ notCellMask: UInt64) -> Int? {
   let bs = pb.stream(x23.unlinked)
@@ -150,7 +150,7 @@ func varargsWithSpreadLength(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
   let argc = Int(Narrow.uns(bs, pc, 6))
   var length = 0
   for i in 0..<argc {
-    if let spread = spreadCell(f.read(argv &- i), notCellMask) {
+    if let spread = unsafe spreadCell(f.read(argv &- i), notCellMask) {
       guard let elements = spread.cellButterflyContiguousElements else { return nil }
       length &+= Int(elements.count)
     } else {
@@ -161,22 +161,22 @@ func varargsWithSpreadLength(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
   return length
 }
 
-@inline(always)
+@unsafe @inline(always)
 func varargsWithSpreadFrame(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                             _ notCellMask: UInt64) -> UInt? {
-  guard let length = varargsWithSpreadLength(pc, cfr, x23, pb, notCellMask) else { return nil }
+  guard let length = unsafe varargsWithSpreadLength(pc, cfr, x23, pb, notCellMask) else { return nil }
   return varargsCalleeFrame(cfr, x23, length: length, numUsedStackSlots: -Narrow.reg(pb.stream(x23.unlinked), pc, 4))
 }
 
 // The frameless piece of op_call_varargs_with_spread, as varargsFastFill.
-@inline(always)
+@unsafe @inline(always)
 func varargsWithSpreadFill(_ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable, _ pb: BytecodePtr,
                            _ notCellMask: UInt64, frame: UInt, opcodeID: Int, metadataSize: UInt32, callLinkInfo: Int) {
-  varargsSetFrame(pc, cfr, frame)
+  unsafe varargsSetFrame(pc, cfr, frame)
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  guard let length = varargsWithSpreadLength(pc, cfr, x23, pb, notCellMask) else { LLIntRegs.trap() }
-  CalleeFrameView(atAddress: frame).fillVarargsFrameWithSpread(from: f, argv: Narrow.reg(bs, pc, 5),
+  guard let length = unsafe varargsWithSpreadLength(pc, cfr, x23, pb, notCellMask) else { LLIntRegs.trap() }
+  unsafe CalleeFrameView(atAddress: frame).fillVarargsFrameWithSpread(from: f, argv: Narrow.reg(bs, pc, 5),
       argc: Int(Narrow.uns(bs, pc, 6)), length: length, notCellMask: notCellMask,
       thisValue: f.operandW(Narrow.self, bs, pc, 3), callee: f.operandW(Narrow.self, bs, pc, 2), callerFrame: cfr.address)
   md.entry(opcodeID, Narrow.uns(bs, pc, 9), size: metadataSize, align: 8)
