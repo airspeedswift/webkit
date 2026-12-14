@@ -46,6 +46,7 @@ public:
     JS_EXPORT_PRIVATE void clear();
     void add(int sourcePosition, std::unique_ptr<SourceProviderCacheItem>);
     const SourceProviderCacheItem* get(int sourcePosition) const LIFETIME_BOUND { return m_map.get(sourcePosition); }
+    bool isEmpty() const { return m_map.isEmpty(); }
 
     void markUsed() { m_usedSinceLastPrune = true; }
     bool takeUsedSinceLastPrune() { return std::exchange(m_usedSinceLastPrune, false); }
