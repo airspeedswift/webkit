@@ -201,7 +201,7 @@ private func isRuleDisabled(
     collector: borrowing WebCore.Style.ElementRuleCollectorFacade
 ) -> Bool {
     if pos < 512 {
-        return (workspace.disabledWords[Int(pos >> 6)] & (UInt64(1) << (pos & 63))) != 0
+        return (workspace.buffers.disabledWords[Int(pos >> 6)] & (UInt64(1) << (pos & 63))) != 0
     }
     return (collector.disabledWord(pos >> 6) & (UInt64(1) << (pos & 63))) != 0
 }
@@ -241,7 +241,8 @@ private struct ScopeMemoOverflowSlot: BitwiseCopyable {
 
 /// Persisted `~Copyable` heap-backed scratch buffers reused across elements in `SwiftCollectorSession`.
 private struct CollectorSessionBuffers: ~Copyable {
-    var matchedRules: ContiguousArray<CollectorMatchedRule> = []
+    var matchedRules = UniqueArray<CollectorMatchedRule>(capacity: 64)
+    var disabledWords = InlineArray<8, UInt64>(repeating: 0)
 
     var scopeSlots: ContiguousArray<WebCore.ElementCursor> = []
     var scopeUAHostSlots: ContiguousArray<WebCore.ElementCursor> = []
@@ -263,14 +264,10 @@ private struct CollectorSessionBuffers: ~Copyable {
     var hasScratchToReset: Bool = false
 }
 
-/// Stack-local `~Copyable` collector workspace (`0` COW on `<= 16` matched rules and `disabledWords`, `0` `swift_beginAccess`).
+/// Stack-local `~Copyable` collector workspace (`0` COW on `UniqueArray` matched rules, `0` per-element `InlineArray` zero-fill, `0` `swift_beginAccess`).
 private struct CollectorWorkspace: ~Copyable {
     var buffers: CollectorSessionBuffers
-    var inlineMatched = InlineArray<16, CollectorMatchedRule>(repeating: .empty)
-    var inlineMatchedCount: Int = 0
-    var usingMatchedOverflow: Bool = false
     var transferIndex: Int = 0
-    var disabledWords = InlineArray<8, UInt64>(repeating: 0)
     // perf/01 (Fix 2A): Moved from ElementPassState so ElementPassState can be ~Copyable.
     // Only read in 2 @inline(never) cold functions that already have workspace in scope.
     var requestedPseudoNameOpt: WTF.AtomString?
@@ -285,80 +282,34 @@ private struct CollectorWorkspace: ~Copyable {
 
     @inline(always)
     var hasMatchedRules: Bool {
-        usingMatchedOverflow ? !buffers.matchedRules.isEmpty : inlineMatchedCount > 0
+        !buffers.matchedRules.isEmpty
     }
 
     @inline(always)
     var matchedCount: Int {
-        usingMatchedOverflow ? buffers.matchedRules.count : inlineMatchedCount
+        buffers.matchedRules.count
     }
 
     @inline(always)
     mutating func appendMatchedRule(_ rule: CollectorMatchedRule) {
-        if !usingMatchedOverflow && inlineMatchedCount < 16 {
-            inlineMatched[inlineMatchedCount] = rule
-            inlineMatchedCount &+= 1
-            return
-        }
-        appendMatchedRuleOverflow(rule)
-    }
-
-    @inline(never)
-    private mutating func appendMatchedRuleOverflow(_ rule: CollectorMatchedRule) {
-        if !usingMatchedOverflow {
-            buffers.matchedRules.removeAll(keepingCapacity: true)
-            if buffers.matchedRules.capacity < 32 {
-                buffers.matchedRules.reserveCapacity(32)
-            }
-            var i = 0
-            while i < inlineMatchedCount {
-                buffers.matchedRules.append(inlineMatched[i])
-                i &+= 1
-            }
-            usingMatchedOverflow = true
-        }
         buffers.matchedRules.append(rule)
     }
 
     @inline(always)
     mutating func clearMatched() {
-        inlineMatchedCount = 0
+        buffers.matchedRules.removeAll()
         transferIndex = 0
-        if usingMatchedOverflow {
-            buffers.matchedRules.removeAll(keepingCapacity: true)
-            usingMatchedOverflow = false
-        }
     }
 
     @inline(always)
     mutating func sortMatched() {
-        if usingMatchedOverflow {
-            if buffers.matchedRules.count > 1 {
-                sortOverflowMatchedSlow()
-            }
-        } else if inlineMatchedCount > 1 {
-            sortInlineMatchedSlow()
+        if buffers.matchedRules.count > 1 {
+            sortMatchedSlow()
         }
     }
 
     @inline(never)
-    private mutating func sortInlineMatchedSlow() {
-        let count = inlineMatchedCount
-        var i = 1
-        while i < count {
-            let key = inlineMatched[i]
-            var j = i &- 1
-            while j >= 0 && collectorCompareMatchedRules(key, inlineMatched[j]) {
-                inlineMatched[j &+ 1] = inlineMatched[j]
-                j &-= 1
-            }
-            inlineMatched[j &+ 1] = key
-            i &+= 1
-        }
-    }
-
-    @inline(never)
-    private mutating func sortOverflowMatchedSlow() {
+    private mutating func sortMatchedSlow() {
         // Unstable: collectorCompareMatchedRules is a total order (rule positions are unique), so stability buys
         // nothing, and the stable `sort(by:)` (merge plus insertion runs) is ~1.9x the cost of the C++ std::sort
         // this replaced on 24-64 matched rules.
@@ -468,12 +419,8 @@ private struct CollectorWorkspace: ~Copyable {
 
     @inline(never)
     mutating func resetAfterElement() {
-        inlineMatchedCount = 0
+        buffers.matchedRules.removeAll()
         transferIndex = 0
-        if usingMatchedOverflow {
-            buffers.matchedRules.removeAll(keepingCapacity: true)
-            usingMatchedOverflow = false
-        }
         if buffers.hasScratchToReset {
             buffers.hasScratchToReset = false
             if !buffers.scopeSlots.isEmpty {
@@ -2189,7 +2136,7 @@ private func visitFrozenRuleSetDirect(
     if hasDisabled {
         var w: UInt32 = 0
         while w < 8 {
-            ws.disabledWords[Int(w)] = collector.disabledWord(w)
+            ws.buffers.disabledWords[Int(w)] = collector.disabledWord(w)
             w &+= 1
         }
     }
@@ -2677,9 +2624,9 @@ private func transferMatchedRules(
 ) {
     var idx = ws.transferIndex
     let count = ws.matchedCount
-    let isOverflow = ws.usingMatchedOverflow
+    let matchedSpan = ws.buffers.matchedRules.span
     while idx < count {
-        let rule = isOverflow ? ws.buffers.matchedRules[idx] : ws.inlineMatched[idx]
+        let rule = matchedSpan[idx]
         if rule.styleScopeOrdinal < minimumScopeOrdinal {
             break
         }
@@ -2933,7 +2880,8 @@ func swiftElementCollectorMatchRules(
     default:
         result = 0
     }
-    if ws.usingMatchedOverflow || ws.buffers.hasScratchToReset {
+    ws.clearMatched()
+    if ws.buffers.hasScratchToReset {
         ws.resetAfterElement()
     }
     session.frozenCache = consume frozenCache
