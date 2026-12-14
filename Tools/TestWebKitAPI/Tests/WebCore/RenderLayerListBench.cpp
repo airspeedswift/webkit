@@ -2618,6 +2618,10 @@ public:
     bool showDataDetectorsUIForElement(const Element&, const Event&) final { return false; }
     bool isStopping() final { return false; }
 #endif
+#if PLATFORM(WIN)
+    void AXStartFrameLoad() final { }
+    void AXFinishFrameLoad() final { }
+#endif
 };
 
 // TestPageHarness installs EmptyChromeClient, which marks its Page as a utility page and leaves
