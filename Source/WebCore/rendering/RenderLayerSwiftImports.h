@@ -434,11 +434,53 @@ inline void updatePluginScrollingNodeAttachment(ScrollingCoordinator& scrollingC
     }
 }
 
-inline bool rendererIsCurrentlyAffectingProperty(RenderLayerModelObject& renderer, CSSPropertyID property)
+enum class RendererAnimationCompositingState : uint8_t {
+    None,
+    RunningAccelerated,
+    HasEffectStack,
+};
+
+inline RendererAnimationCompositingState rendererAnimationCompositingState(const RenderLayerModelObject& renderer)
+{
+    auto styleable = Styleable::fromRenderer(renderer);
+    if (!styleable)
+        return RendererAnimationCompositingState::None;
+    if (styleable->hasRunningAcceleratedAnimations())
+        return RendererAnimationCompositingState::RunningAccelerated;
+    return styleable->keyframeEffectStack() ? RendererAnimationCompositingState::HasEffectStack : RendererAnimationCompositingState::None;
+}
+
+inline bool rendererHasKeyframeEffectStack(const RenderLayerModelObject& renderer)
+{
+    auto styleable = Styleable::fromRenderer(renderer);
+    return styleable && styleable->keyframeEffectStack();
+}
+
+inline bool rendererIsRunningAcceleratedTransformRelatedAnimation(const RenderLayerModelObject& renderer)
+{
+    auto styleable = Styleable::fromRenderer(renderer);
+    return styleable && styleable->isRunningAcceleratedTransformRelatedAnimation();
+}
+
+inline bool rendererIsCurrentlyAffectingProperty(const RenderLayerModelObject& renderer, CSSPropertyID property)
 {
     auto styleable = Styleable::fromRenderer(renderer);
     auto* effectsStack = styleable ? styleable->keyframeEffectStack() : nullptr;
     return effectsStack && effectsStack->isCurrentlyAffectingProperty(property);
+}
+
+inline bool elementLayerIsSelfPainting(const RenderElement& element)
+{
+    if (!element.hasLayer())
+        return false;
+    const auto* layer = downcast<RenderLayerModelObject>(element).layer();
+    return layer && layer->isSelfPaintingLayer();
+}
+
+inline bool modelObjectLayerIsSelfPainting(const RenderLayerModelObject& renderer)
+{
+    const auto* layer = renderer.layer();
+    return layer && layer->isSelfPaintingLayer();
 }
 
 inline bool styleTransformOperationsAreRepresentableIn2DForCompositor(const Style::ComputedStyle& style)

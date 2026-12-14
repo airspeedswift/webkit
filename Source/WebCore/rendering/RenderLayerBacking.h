@@ -472,6 +472,9 @@ private:
     void clearGraphicsLayer(GraphicsLayerName, bool unparent = true);
     GraphicsLayer* graphicsLayerForSwift(GraphicsLayerName name) { return graphicsLayerField(name).get(); }
     SWIFT_UNAVAILABLE_IN_SWIFT RefPtr<GraphicsLayer>& graphicsLayerField(GraphicsLayerName);
+    static bool isSameGraphicsLayer(const GraphicsLayer& a, const GraphicsLayer& b) { return &a == &b; }
+    static bool isSameGraphicsLayer(const GraphicsLayer* a, const GraphicsLayer& b) { return a == &b; }
+    static bool isSameGraphicsLayer(const GraphicsLayer& a, const GraphicsLayer* b) { return &a == b; }
     static bool isSameGraphicsLayer(const GraphicsLayer* a, const GraphicsLayer* b) { return a == b; }
     // The entries of the ancestor clipping stacks for Swift, by stack and index. An entry's layers have the backing as
     // their client, like the backing's own, so C++ creates and drops them.

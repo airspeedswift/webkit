@@ -570,6 +570,9 @@ private:
     void updateLayerPositionsForTreeDebugging(RenderLayer&);
 
     static bool isModelInSystemPreviewLink(RenderLayerModelObject&);
+    static bool isSameGraphicsLayer(const GraphicsLayer& a, const GraphicsLayer& b) { return &a == &b; }
+    static bool isSameGraphicsLayer(const GraphicsLayer* a, const GraphicsLayer& b) { return a == &b; }
+    static bool isSameGraphicsLayer(const GraphicsLayer& a, const GraphicsLayer* b) { return &a == b; }
     static bool isSameGraphicsLayer(const GraphicsLayer* a, const GraphicsLayer* b) { return a == b; }
 
     static bool clippingChanged(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);

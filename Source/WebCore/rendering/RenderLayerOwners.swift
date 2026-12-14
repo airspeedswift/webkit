@@ -122,8 +122,24 @@ extension WebCore.RenderLayer: UniquelyOwnable {
 }
 
 /// Whether a and b are the same layer, or both nil.
+@inline(__always)
+func isSameRenderLayer(_ a: borrowing WebCore.RenderLayer, _ b: borrowing WebCore.RenderLayer) -> Bool {
+    WebCore.RenderLayer.isSameLayer(a, b)
+}
+
+@inline(__always)
+func isSameRenderLayer(_ a: WebCore.RenderLayer?, _ b: borrowing WebCore.RenderLayer) -> Bool {
+    WebCore.RenderLayer.isSameLayer(a, b)
+}
+
+@inline(__always)
+func isSameRenderLayer(_ a: borrowing WebCore.RenderLayer, _ b: WebCore.RenderLayer?) -> Bool {
+    WebCore.RenderLayer.isSameLayer(a, b)
+}
+
+@inline(__always)
 func isSameRenderLayer(_ a: WebCore.RenderLayer?, _ b: WebCore.RenderLayer?) -> Bool {
-    (a?.ownerHandleValue ?? 0) == (b?.ownerHandleValue ?? 0)
+    WebCore.RenderLayer.isSameLayer(a, b)
 }
 
 /// The weak references a layer keeps to other layers, made when the first is set and kept until the layer's release

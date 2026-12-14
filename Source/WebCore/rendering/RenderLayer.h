@@ -282,6 +282,11 @@ public:
     }
 
     WEBCORE_EXPORT static RenderLayer* fromOwnerHandle(uint64_t);
+    uint64_t ownerHandle() const { return m_ownerHandle; }
+    static bool isSameLayer(const RenderLayer& a, const RenderLayer& b) { return &a == &b; }
+    static bool isSameLayer(const RenderLayer* a, const RenderLayer& b) { return a == &b; }
+    static bool isSameLayer(const RenderLayer& a, const RenderLayer* b) { return &a == b; }
+    static bool isSameLayer(const RenderLayer* a, const RenderLayer* b) { return a == b; }
 
     friend class RenderReplica;
     friend class RenderLayerBacking;
@@ -410,6 +415,8 @@ public:
         AllDescendantsNeedPositionUpdate = 1 << 3,
     };
 private:
+
+    bool hasLayerPositionDirtyBit(LayerPositionUpdates bit) const { return m_layerPositionDirtyBits.contains(bit); }
 
     // Adds the bit, and returns whether the bits lacked it.
     bool addLayerPositionDirtyBit(LayerPositionUpdates bit)
@@ -547,6 +554,14 @@ public:
         m_compositingDirtyBits.remove(updateBackingOrHierarchyFlags());
     }
 
+    bool hasCompositingDirtyBit(Compositing bit) const { return m_compositingDirtyBits.contains(bit); }
+    bool addCompositingDirtyBit(Compositing bit)
+    {
+        if (m_compositingDirtyBits.contains(bit))
+            return false;
+        m_compositingDirtyBits.add(bit);
+        return true;
+    }
     bool needsAnyCompositingTraversal() const { return !m_compositingDirtyBits.isEmpty(); }
     void clearCompositingPaintOrderState() { m_compositingDirtyBits = { }; }
 
@@ -1028,6 +1043,7 @@ public:
     NODELETE void setRepaintStatus(RepaintStatus);
     RepaintStatus repaintStatus() const { return m_repaintStatus; }
     bool needsFullRepaint() const { return m_repaintStatus == RepaintStatus::NeedsFullRepaint || m_repaintStatus == RepaintStatus::NeedsFullRepaintForOutOfFlowMovementLayout; }
+    bool hasSameRepaintContainer(const RenderLayer& other) const { return m_repaintContainer.get() == other.m_repaintContainer.get(); }
     NODELETE bool scheduledFullRepaintCoversContentPaintedBy(const RenderLayer& paintingLayer) const;
 
     LayoutUnit staticInlinePosition() const { return m_offsetForPosition.width(); }
@@ -1042,6 +1058,15 @@ public:
     inline bool isTransformed() const;
     // Note that this transform has the transform-origin baked in.
     TransformationMatrix* transform() const LIFETIME_BOUND { return m_transform.get(); }
+    bool hasTransformMatrix() const { return !!m_transform; }
+    bool copyTransformIfPresent(TransformationMatrix& out) const
+    {
+        if (!m_transform)
+            return false;
+        out = *m_transform;
+        return true;
+    }
+    bool rendererMayHaveNonScalingStrokeInSubtree() const { return m_renderer->mayHaveNonScalingStrokeInSubtree(); }
     // The transform by value, for Swift, which reads no interior pointer.
     std::optional<TransformationMatrix> transformValue() const { return m_transform ? std::optional { *m_transform } : std::nullopt; }
     // updateTransformFromStyle computes a transform according to the passed options (e.g. transform-origin baked in or excluded) and the given style.

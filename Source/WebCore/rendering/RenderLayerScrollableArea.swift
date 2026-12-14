@@ -1162,11 +1162,11 @@ extension WebCore.RenderLayerScrollableArea {
     public func scrollbarOffset(_ scrollbar: borrowing WebCore.Scrollbar) -> WebCore.IntSize {
         let rects = overflowControlsRects()
 
-        if WebCore.RenderLayerScrollableArea.isSameScrollbar(copy scrollbar, m_vBar.get()) {
+        if WebCore.RenderLayerScrollableArea.isSameScrollbar(scrollbar, m_vBar.get()) {
             return WebCore.toIntSize(rects.verticalScrollbar.location())
         }
 
-        if WebCore.RenderLayerScrollableArea.isSameScrollbar(copy scrollbar, m_hBar.get()) {
+        if WebCore.RenderLayerScrollableArea.isSameScrollbar(scrollbar, m_hBar.get()) {
             return WebCore.toIntSize(rects.horizontalScrollbar.location())
         }
 
@@ -1182,7 +1182,7 @@ extension WebCore.RenderLayerScrollableArea {
             return
         }
 
-        let isVerticalScrollbar = WebCore.RenderLayerScrollableArea.isSameScrollbar(copy scrollbar, m_vBar.get())
+        let isVerticalScrollbar = WebCore.RenderLayerScrollableArea.isSameScrollbar(scrollbar, m_vBar.get())
         if isVerticalScrollbar {
             if let layer = layerForVerticalScrollbar() {
                 layer.setNeedsDisplayInRect(WebCore.FloatRect(rect), .Clip)
