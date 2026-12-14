@@ -25,6 +25,7 @@
 #pragma once
 
 #include <wtf/HashMap.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -33,7 +34,8 @@ class CSSStyleSheet;
 
 namespace CSS {
 
-struct __attribute__((swift_attr("~Sendable"))) SerializationContext {
+// On Windows Swift treats this type as unsafe; Swift only creates, holds and passes it to C++, never reading its maps.
+struct __attribute__((swift_attr("~Sendable"))) SWIFT_SAFE SerializationContext {
     WEBCORE_EXPORT SerializationContext();
     SerializationContext(HashMap<WTF::String, WTF::String>&&, HashMap<Ref<CSSStyleSheet>, WTF::String>&&, bool);
     ~SerializationContext();
