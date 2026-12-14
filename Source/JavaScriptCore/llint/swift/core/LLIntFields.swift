@@ -144,6 +144,7 @@ enum CellFields {
   @inline(always) static var typedArrayVectorOffset: Field<JSCellView, UInt> { Field(LLINT_TYPED_ARRAY_VECTOR_OFFSET) }
   @inline(always) static var wrapperObjectInternalValue: Field<JSCellView, UInt> { Field(LLINT_WRAPPER_OBJECT_INTERNAL_VALUE) }
   @inline(always) static var directArgumentsLength: Field<JSCellView, UInt32> { Field(LLINT_DIRECT_ARGUMENTS_LENGTH) }
+  @inline(always) static var directArgumentsMinCapacity: Field<JSCellView, UInt32> { Field(LLINT_DIRECT_ARGUMENTS_MIN_CAPACITY) }
   @inline(always) static var directArgumentsMapped: Field<JSCellView, UInt> { Field(LLINT_DIRECT_ARGUMENTS_MAPPED) }
   @inline(always) static var jsropestringFiber1: Field<JSCellView, UInt64> { Field(LLINT_JSROPESTRING_FIBER1) }
   @inline(always) static var jsropestringFiber2: Field<JSCellView, UInt64> { Field(LLINT_JSROPESTRING_FIBER2) }

@@ -73,12 +73,12 @@
 // A function here is @safe only where it checks what it is given, where the value it stores is a plain value, or where
 // its parameter is an index or offset into a structure it owns that validated bytecode or metadata supplies; the
 // comment above each says which. The index contracts, uncounted (a wild index reaches any address without `unsafe`):
-// MetadataTable.entry (opcodeID and id; its align traps unless a power of two <= 8), the BytecodeStream reads and window (a pc plus an operand offset), FrameSpan.read / write /
-// calleeFrame(argv:) (a register operand; write's bound also admits the callee-save and header slots, which no
-// validated bytecode names as a destination), switchJumpTable, structureChainMatches (a StructureID from metadata),
-// setProperty / setLexicalVar / setInternalField / setDirectArgument (whose contract includes the receiver: an offset
-// or index that is one of that cell's own JSValue slots; called on another kind of cell, a small index writes its C++
-// fields, a JSFunction's executable for one), storeCallSiteIndex and logShadowChicken's pc.
+// MetadataTable.entry (opcodeID and id; its align traps unless a power of two <= 8), the BytecodeStream reads and window (a pc plus an operand offset), FrameSpan.read / write
+// (a register operand; write's bound also admits the callee-save and header slots, which no
+// validated bytecode names as a destination; calleeFrame(argv:) checks 6 <= argv <= locals), structureChainMatches (a StructureID from metadata),
+// setProperty / setLexicalVar / setInternalField / setDirectArgument (setInternalField checks the cell's allocation size and
+// setDirectArgument checks max(m_length, m_minCapacity); the contract still includes the receiver: called on another kind of cell,
+// a small index writes its C++ fields, a JSFunction's executable for one), storeCallSiteIndex and logShadowChicken's pc.
 // C calls are outside what -strict-memory-safety checks: an integer handed to C++ as a pointer (llintCPointer, a
 // view's cPtr; the imported SwiftLLIntCPtr init is refused outside the view files, so each is named at one of them)
 // is dereferenced there unchecked, and so is a uintptr_t argument.
@@ -665,12 +665,14 @@ struct UnlinkedCodeBlockView {
     }
   }
 
-  // @safe on the validated-bytecode contract: tableIndex is op_switch_*'s table operand.
+  // @safe: tableIndex is checked against UnlinkedSimpleJumpTableFixedVector::size().
   @safe @inline(always) func switchJumpTable(_ tableIndex: UInt32) -> SwitchJumpTableView? {
     guard let rare = unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_UNLINKED_RARE_DATA, as: UnsafeRawPointer?.self),
           let tables = unsafe rare.load(fromByteOffset: LLINT_RARE_DATA_SWITCH_JUMP_TABLES, as: UnsafeRawPointer?.self) else {
       return nil
     }
+    let count = unsafe tables.load(fromByteOffset: LLINT_SWITCH_TABLE_VECTOR_SIZE_OFFSET, as: UInt32.self)
+    if _slowPath(tableIndex >= count) { Builtin.int_trap() }
     let entry = unsafe tables + (LLINT_SWITCH_TABLE_VECTOR_DATA_OFFSET &+ Int(tableIndex) &* LLINT_SIMPLE_JUMP_TABLE_SIZE)
     return unsafe SwitchJumpTableView(entry)
   }
@@ -943,12 +945,9 @@ struct FrameSpan {
     write(W.reg(bs, pc, k), v)
   }
 
-  // @safe on the validated-bytecode contract: argv is a call's operand, a register offset inside this frame (checked
-  // under LLINT_FULL_SPAN_CHECKS).
+  // @safe: checks 6 <= argv <= locals against FrameSpan.locals (x0) in all builds.
   @safe @inline(always) func calleeFrame(argv: Int) -> CalleeFrameView {
-#if LLINT_FULL_SPAN_CHECKS
-    if _slowPath(UInt(bitPattern: argv &- 6) > UInt(bitPattern: locals &- 6)) { Builtin.int_trap() }
-#endif
+    if _slowPath(argv < 6 || argv > locals) { Builtin.int_trap() }
     return unsafe CalleeFrameView(cfr.raw - argv)
   }
 }
@@ -1049,9 +1048,7 @@ struct CallFrame {
     let csrSlots = UInt32(bitPattern: Int32(LLINT_CALLEE_SAVE_SLOTS))
     let count = Int(Int32(bitPattern: cb.numVars &- csrSlots))
     if count <= 0 { return }
-#if LLINT_FULL_SPAN_CHECKS
     if _slowPath(UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &+ count) > cb.numCalleeLocals) { Builtin.int_trap() }
-#endif
     let undefined: UInt64 = LLINT_JSVALUE_UNDEFINED
     var j = 1
     while j <= count {
@@ -1362,12 +1359,28 @@ struct JSCellView {
   @safe @inline(always) func setLexicalVar(_ index: UInt64, _ v: UInt64) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: LLINT_LEXICAL_ENV_VARIABLES_OFFSET &+ Int(index) &* 8, as: UInt64.self)
   }
-  @inline(always) func internalField(_ index: UInt32) -> UInt64 {
-    unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_INTERNAL_FIELD_OBJECT_FIELDS_OFFSET &+ 8 &* Int(index), as: UInt64.self)
+  @inline(always) private var cellSize: UInt {
+    if raw & UInt(bitPattern: LLINT_PRECISE_ALLOCATION_BIT) != 0 {
+      return unsafe llintRawPtr(raw &- UInt(bitPattern: LLINT_PRECISE_ALLOCATION_CELL_SIZE_NEG_OFFSET)).load(as: UInt.self)
+    }
+    let blockMask = ~UInt(bitPattern: LLINT_MARKED_BLOCK_SIZE &- 1)
+    let handle = unsafe llintRawPtr(raw & blockMask).load(fromByteOffset: LLINT_MARKED_BLOCK_HANDLE_OFFSET, as: UnsafeRawPointer.self)
+    let atoms = unsafe handle.load(fromByteOffset: LLINT_MARKED_BLOCK_HANDLE_ATOMS_PER_CELL, as: UInt32.self)
+    return UInt(atoms) &* UInt(bitPattern: LLINT_MARKED_BLOCK_ATOM_SIZE)
   }
-  // @safe: as setProperty (the index is the bytecode's).
+  @inline(always) func internalField(_ index: UInt32) -> UInt64 {
+    let end = UInt(bitPattern: LLINT_INTERNAL_FIELD_OBJECT_FIELDS_OFFSET) &+ (UInt(index) &+ 1) &* 8
+    if _slowPath(end > cellSize) { Builtin.int_trap() }
+    return unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_INTERNAL_FIELD_OBJECT_FIELDS_OFFSET &+ 8 &* Int(index), as: UInt64.self)
+  }
+  // @safe: bounds-checked against the cell's allocation size (receiver-type contract remains as setProperty).
   @safe @inline(always) func setInternalField(_ index: UInt32, _ v: UInt64) {
+    let end = UInt(bitPattern: LLINT_INTERNAL_FIELD_OBJECT_FIELDS_OFFSET) &+ (UInt(index) &+ 1) &* 8
+    if _slowPath(end > cellSize) { Builtin.int_trap() }
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: LLINT_INTERNAL_FIELD_OBJECT_FIELDS_OFFSET &+ 8 &* Int(index), as: UInt64.self)
+  }
+  @inline(always) private var directArgumentsCapacity: UInt32 {
+    Swift.max(load(CellFields.directArgumentsLength), load(CellFields.directArgumentsMinCapacity))
   }
   // DirectArguments::canAccessIndexQuickly + getIndexQuickly: index < m_length with no overridden
   // (mapped) arguments; nil otherwise.
@@ -1378,10 +1391,12 @@ struct JSCellView {
     return directArgument(index)
   }
   @inline(always) func directArgument(_ index: UInt32) -> UInt64 {
-    unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET &+ 8 &* Int(index), as: UInt64.self)
+    if _slowPath(index >= directArgumentsCapacity) { Builtin.int_trap() }
+    return unsafe llintRawPtr(raw).load(fromByteOffset: LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET &+ 8 &* Int(index), as: UInt64.self)
   }
-  // @safe: as setProperty (the index is checked or the bytecode's).
+  // @safe: bounds-checked against DirectArguments::internalCapacity (max(m_length, m_minCapacity)).
   @safe @inline(always) func setDirectArgument(_ index: UInt32, _ v: UInt64) {
+    if _slowPath(index >= directArgumentsCapacity) { Builtin.int_trap() }
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET &+ 8 &* Int(index), as: UInt64.self)
   }
   @inline(always) var exceptionValue: UInt64 {
@@ -3264,9 +3279,12 @@ extension GlobalObjectView {
 }
 
 extension CallFrame {
-  // CallFrame::getArgumentUnsafe(i): argument i after `this`; valid up to the arity-padded parameter count.
-  @inline(always) func argumentIncludingPadding(_ i: Int) -> UInt64 {
-    unsafe raw[LLINT_CALL_FRAME_HEADER_SLOTS &+ 1 &+ i]
+  // CallFrame::getArgumentUnsafe(i): argument i after `this`; valid up to the arity-padded parameter count
+  // (max(argumentCountIncludingThis, codeBlock.numParameters) - 1).
+  @inline(always) func argumentIncludingPadding(_ i: Int, codeBlock cb: CodeBlockView) -> UInt64 {
+    let bound = Swift.max(UInt(argumentCountU32), cb.numParameters)
+    if _slowPath(bound == 0 || UInt(bitPattern: i) >= bound &- 1) { Builtin.int_trap() }
+    return unsafe raw[LLINT_CALL_FRAME_HEADER_SLOTS &+ 1 &+ i]
   }
 }
 
@@ -3275,7 +3293,7 @@ extension FreshCell {
   // butterfly, no modified-arguments descriptor, the callee, m_length / m_minCapacity, no mapped arguments, then
   // capacity arguments from the frame. The span is the cell's own size, checked once against the capacity.
   @inline(always) fileprivate func initializeDirectArguments(structure: UInt, callee: UInt64, length: UInt32, capacity: UInt32,
-                                                             frame: CallFrame) {
+                                                             frame: CallFrame, codeBlock: CodeBlockView) {
     let blob = StructureView(structure).load(StructureFields.indexingModeOffset)
     var w = words()
     let storage = LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET / 8
@@ -3286,7 +3304,7 @@ extension FreshCell {
     w[LLINT_DIRECT_ARGUMENTS_CALLEE / 8] = callee
     w[LLINT_DIRECT_ARGUMENTS_LENGTH / 8] = UInt64(length) | UInt64(capacity) &<< 32
     w[LLINT_DIRECT_ARGUMENTS_MAPPED / 8] = 0
-    for i in 0..<Int(capacity) { w[storage &+ i] = frame.argumentIncludingPadding(i) }
+    for i in 0..<Int(capacity) { w[storage &+ i] = frame.argumentIncludingPadding(i, codeBlock: codeBlock) }
   }
 }
 
@@ -3295,10 +3313,10 @@ extension VMView {
   // the C++ slow path: past the size classes, an allocator not created yet, or an exhausted interval.
   // @unsafe: structureID becomes the cell's structure and capacity the number of frame words copied.
   @unsafe @inline(always) func makeDirectArguments(structureID: UInt32, callee: UInt64, length: UInt32, capacity: UInt32,
-                                           frame: CallFrame) -> UInt64? {
+                                           frame: CallFrame, codeBlock: CodeBlockView) -> UInt64? {
     guard let cell = cellSpaceCell(size: UInt(LLINT_DIRECT_ARGUMENTS_STORAGE_OFFSET) &+ UInt(capacity) &* 8) else { return nil }
     cell.initializeDirectArguments(structure: swift_llint_structure_base() &+ UInt(structureID), callee: callee,
-                                   length: length, capacity: capacity, frame: frame)
+                                   length: length, capacity: capacity, frame: frame, codeBlock: codeBlock)
     if _slowPath(mutatorShouldBeFenced) { swift_llint_storefence() }
     return UInt64(cell.address)
   }

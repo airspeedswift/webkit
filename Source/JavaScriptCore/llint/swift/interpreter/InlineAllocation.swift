@@ -38,7 +38,7 @@ func createDirectArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallF
   let stored = length
 #endif
   guard let v = unsafe x23.vm.makeDirectArguments(structureID: x23.globalObject.directArgumentsStructureID, callee: cfr.calleeValue,
-                                           length: stored, capacity: capacity, frame: cfr) else { return false }
+                                           length: stored, capacity: capacity, frame: cfr, codeBlock: x23) else { return false }
   cfr.open(x23).storeW(W.self, pb.stream(x23.unlinked), pc, 1, v)
   return true
 #endif

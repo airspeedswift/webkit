@@ -553,9 +553,8 @@ enum IPIntMemory {
   // the offset and size - 1 without wrapping, and check the end against the bounds-checking size (memory 0: x23;
   // another memory: its cached mapped capacity). nil: out of bounds (the caller throws OutOfBoundsMemoryAccess).
   // Past the current size but within the bounds-checking size the access faults, as above.
-  // @safe: anyAddress checks `addr0` against `bounds` (memory 0) or that memory's own base and size, which it reads
-  // from the instance at the caller's memory index: the index is a memarg's from validated bytecode (below the
-  // instance's memory count), so for another memory this is an index contract, not a check, as for globals.
+  // @safe: anyAddress checks `memory` against the instance's memory count and `addr0` against `bounds` (memory 0)
+  // or that memory's own base and size.
   @_lifetime(immortal)
   @safe @inline(always)
   static func anySlice(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ bounds: IPIntMemoryBounds)
@@ -738,13 +737,21 @@ struct IPIntInstance {
   // Another instance than x19's (a frame's CodeBlock slot, a callee's): not checkable here.
   @unsafe @inline(always) init(_ address: UInt) { unsafe self.base = ipintRawPtr(address) }
 
+  @inline(always) private var moduleInformation: UnsafeRawPointer {
+    unsafe base.load(fromByteOffset: IPINT_INSTANCE_MODULE_INFORMATION_OFFSET, as: UnsafeRawPointer.self)
+  }
+  @inline(always) private var memoryCount: UInt32 {
+    unsafe moduleInformation.load(fromByteOffset: IPINT_MODULE_INFO_MEMORIES_SIZE_OFFSET, as: UInt32.self)
+  }
+  @inline(always) private var globalCount: UInt32 {
+    unsafe moduleInformation.load(fromByteOffset: IPINT_MODULE_INFO_GLOBALS_SIZE_OFFSET, as: UInt32.self)
+  }
+
   @inline(always) var memory0Is64Bit: Bool {
     unsafe base.load(fromByteOffset: IPINT_INSTANCE_MEMORY_IS_MEMORY64_OFFSET, as: UInt8.self) & 1 != 0
   }
   @inline(always) func isMemory64(_ memIdx: UInt8) -> Bool {
-    let off = IPINT_INSTANCE_MEMORY_IS_MEMORY64_OFFSET + Int(memIdx >> 6) &* 8
-    let bits = unsafe base.load(fromByteOffset: off, as: UInt64.self)
-    return (bits &>> UInt64(memIdx & 63)) & 1 != 0
+    isMemory64(index: UInt32(memIdx))
   }
   @inline(always) var memory0Size: UInt64 {
     unsafe base.load(fromByteOffset: IPINT_INSTANCE_CACHED_MEMORY0_SIZE_OFFSET, as: UInt64.self)
@@ -765,18 +772,22 @@ struct IPIntInstance {
     return (IPIntMemoryBase(b), IPIntBoundsCheckingSize(s))
   }
   // Any memory, by its full index (a memarg's): JSWebAssemblyInstance's memory-64 bitmap, and its cached
-  // {base pointer, mapped capacity} pair (the asm's bounds-checking size for that memory).
+  // {base pointer, mapped capacity} pair (the asm's bounds-checking size for that memory), checked against
+  // ModuleInformation::memories.size().
   @inline(always) func isMemory64(index: UInt32) -> Bool {
+    if _slowPath(index >= memoryCount) { Builtin.int_trap() }
     let off = IPINT_INSTANCE_MEMORY_IS_MEMORY64_OFFSET + Int(index >> 6) &* 8
     let bits = unsafe base.load(fromByteOffset: off, as: UInt64.self)
     return (bits &>> UInt64(index & 63)) & 1 != 0
   }
   @inline(always) func memoryBaseSizePair(index: UInt32) -> SIMD2<UInt64> {
+    if _slowPath(index >= memoryCount) { Builtin.int_trap() }
     let off = IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET + Int(index) &* 16
     return unsafe base.load(fromByteOffset: off, as: SIMD2<UInt64>.self)
   }
 
   @unsafe @inline(always) private func globalPtr(index: Int, bindingMode: UInt8) -> UnsafeMutableRawPointer {
+    if _slowPath(UInt(bitPattern: index) >= UInt(globalCount)) { Builtin.int_trap() }
     let globals = unsafe base.load(fromByteOffset: IPINT_INSTANCE_GLOBALS_OFFSET, as: UnsafeMutableRawPointer.self)
     let slot = unsafe globals + index &* 16
     return unsafe bindingMode == 0 ? slot : slot.load(as: UnsafeMutableRawPointer.self)
