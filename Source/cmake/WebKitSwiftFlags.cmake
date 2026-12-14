@@ -466,7 +466,7 @@ function(webkit_add_swift_compiler_version_options)
     execute_process(COMMAND ${CMAKE_Swift_COMPILER} --version
         OUTPUT_VARIABLE _swift_version_text ERROR_VARIABLE _swift_version_text)
     if (_swift_version_text MATCHES "Swift version [0-9.]+-dev")
-        webkit_add_swift_options(-DSWIFT_DEV_TOOLCHAIN)
+        webkit_add_swift_options(-DSWIFT_DEV_TOOLCHAIN "-Xfrontend -enable-cxx-frt-unchecked-exclusivity")
     endif ()
 endfunction()
 
