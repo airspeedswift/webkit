@@ -514,6 +514,8 @@ extension Parser {
         return context.createAwait(&facade, location, argument, divotStart, argumentStart, lastTokenEndPosition)
     }
 
+    /// Inlined into parseAssignmentExpression, matching C++ ALWAYS_INLINE on parseConditionalExpression.
+    @inline(always)
     mutating func parseConditionalExpression<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade
@@ -563,6 +565,8 @@ extension Parser {
         return Int32(token.rawValue & JSC.JSTokenType.binaryOpPrecedenceMask)
     }
 
+    /// Inlined into parseConditionalExpression (and thus parseAssignmentExpression), matching C++ ALWAYS_INLINE.
+    @inline(always)
     mutating func parseBinaryExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression {
         var operandStackDepth: Int32 = 0
         var operatorStackDepth: Int32 = 0
