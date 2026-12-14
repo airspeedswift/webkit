@@ -126,9 +126,14 @@ public:
     bool decodedStringValue(JSONParseInput8 characters8 [[clang::noescape]], JSONParseInput16 characters16 [[clang::noescape]]);
     // A string at the start of the remaining input that JSONCache holds; length is set to its length when there is one.
     bool cachedStringValue(std::span<const CharType> remaining [[clang::noescape]], size_t& length);
+    bool cachedObjectStringValue(std::span<const CharType> remaining [[clang::noescape]], size_t& length);
     bool int32Value(int32_t);
+    bool objectInt32Value(int32_t);
     bool numberValue(double);
+    bool objectNumberValue(double);
+    bool objectDoubleValue(double);
     bool literalValue(JSONParseLiteral);
+    bool objectLiteralValue(JSONParseLiteral);
     // The number WTF::parseJSONDouble reads at the start of the remaining input; length is 0 when it reads none.
     double parseNumber(std::span<const CharType> remaining [[clang::noescape]], size_t& length);
     // WTF::parseDoubleFromDecimalDigitsSlow for a mantissa of at most 19 significant digits.
