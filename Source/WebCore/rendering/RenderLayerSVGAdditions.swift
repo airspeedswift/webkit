@@ -41,7 +41,8 @@ private import Synchronization
 public import WebCore_Private
 
 // Paint order item scalar metadata; child renderer weak references live on RenderLayer.
-private struct SVGPaintOrderItem: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct SVGPaintOrderItem: Sendable {
     var expectedLayerOwner: UInt64
     var zIndex: Int32
     // Only relevant for non-layer items:
@@ -100,7 +101,8 @@ struct SVGPaintOrderEntry {
     }
 }
 
-private struct SVGTransformValues: Sendable, Equatable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct SVGTransformValues: Sendable, Equatable {
     var m11: Double
     var m12: Double
     var m13: Double
@@ -139,7 +141,8 @@ private struct SVGTransformValues: Sendable, Equatable {
 }
 
 // Per-layer SVG scalar state; weak renderer references live on RenderLayer.
-private struct RenderLayerSVGData: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct RenderLayerSVGData: Sendable {
     var childrenInDOMOrderDirty = true
     var containerTransformForRepaintRects: SVGTransformValues? = nil
     var childrenInDOMOrder: [SVGPaintOrderItem] = []

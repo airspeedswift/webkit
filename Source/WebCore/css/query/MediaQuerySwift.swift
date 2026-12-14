@@ -5498,7 +5498,8 @@ struct CompiledQueryOpBuffer {
     }
 }
 
-private final class CompiledMQEntry: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class CompiledMQEntry: Sendable {
     let condition: GenericMQCondition
     let text: Swift.String
     let envMask: UInt16
@@ -5520,7 +5521,8 @@ private func mqFastHash(_ text: Swift.String) -> UInt32 {
     return hash != 0 ? hash : 1
 }
 
-private struct CompiledMQSlot: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CompiledMQSlot: Sendable {
     var hint: UInt32 = 0
     var textHash: UInt32 = 0
     var contextFlags: UInt8 = 0

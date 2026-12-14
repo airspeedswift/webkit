@@ -115,7 +115,8 @@ private enum StyleRelationKind: UInt8 {
     case affectedByHasWithAdjacentSiblingRelationship = 15
 }
 
-private protocol SelectorCheckingBackend: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+protocol SelectorCheckingBackend: ~Copyable {
     mutating func appendStyleRelation(_ element: WebCore.ElementCursor, _ kind: UInt8, _ value: UInt32)
     mutating func checkScopeOrClassCursor(_ element: WebCore.ElementCursor, _ kind: UInt8, _ name: WTF.AtomString) -> Bool
     mutating func scrollbarContextPacked() -> UInt64

@@ -56,7 +56,8 @@ private func svgBackingFloatSize(_ size: WebCore.LayoutSize) -> WebCore.FloatSiz
 // sibling its own RenderLayer. Segments cover the flat list in order: the primary segment =
 // [0, firstCompositedChild] paints into the primary graphics layer (layerSlot < 0). Each later
 // segment = (prevCompositedChild, thisCompositedChild] paints into its own overlay.
-private struct SVGPaintOrderSegment: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct SVGPaintOrderSegment: Sendable {
     var begin: UInt32
     var end: UInt32
     var precedingCompositedChildOwnerHandle: UInt64
@@ -155,7 +156,8 @@ private func setSVGPaintOrderSegmentBounds(_ bounds: WebCore.FloatRect, for back
 }
 
 extension WebCore.RenderLayerBacking {
-    private struct PendingSVGSegment {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct PendingSVGSegment {
         var begin: UInt32
         var end: UInt32
         var precedingCompositedChild: WebCore.RenderLayer?

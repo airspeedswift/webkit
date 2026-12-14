@@ -109,7 +109,8 @@ private struct CachedMemoryPolicyState {
 
 private let cachedMemoryPolicyState = Mutex<CachedMemoryPolicyState?>(nil)
 
-private struct RenderLayerWillChangeState: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct RenderLayerWillChangeState: Sendable {
     var hasWillChangeAreaEstimate = false
     var willChangeAreaBudget: Double = 0
     var coverageX: Float = 0
@@ -1403,7 +1404,8 @@ private struct BackingSharingSnapshot {
     var providerCount: Int
 }
 
-private struct BackingSharingState {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct BackingSharingState {
     var backingProviderCandidates: [BackingSharingProvider] = []
     var backingSharingStackingContext: WebCore.RenderLayer? = nil
     // Identifies a sharing sequence within one compositing update; snapshots compare it.
@@ -1430,7 +1432,7 @@ private struct BackingSharingState {
         backingSharingStackingContext = candidateStackingContext
     }
 
-    mutating func addBackingSharingCandidate(
+    fileprivate mutating func addBackingSharingCandidate(
         _ candidateLayer: WebCore.RenderLayer,
         _ candidateAbsoluteBounds: WebCore.LayoutRect,
         _ candidateStackingContext: WebCore.RenderLayer,
@@ -1472,7 +1474,7 @@ private struct BackingSharingState {
         issuePendingRepaints()
     }
 
-    func backingProviderCandidateForLayer(
+    fileprivate func backingProviderCandidateForLayer(
         _ layer: WebCore.RenderLayer,
         _ compositor: WebCore.RenderLayerCompositor,
         _ overlapMap: OverlapMapContext,
@@ -1566,7 +1568,7 @@ private struct BackingSharingState {
         return true
     }
 
-    func snapshot() -> BackingSharingSnapshot? {
+    fileprivate func snapshot() -> BackingSharingSnapshot? {
         if backingSharingStackingContext == nil {
             return nil
         }
@@ -6367,7 +6369,8 @@ extension WebCore.RenderLayerCompositor {
         return backing.commitPendingAncestorClippingData()
     }
 
-    private struct PendingAncestorClipEntry {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct PendingAncestorClipEntry {
         var clippingLayer: WebCore.RenderLayer
         var clipRect: WebCore.LayoutRoundedRect
         var isOverflowScroll: Bool

@@ -3262,7 +3262,8 @@ private func cqIsStyleComparisonDelimiter(_ tok: CQToken) -> Bool {
 }
 
 /// Parses `<style-range>` per `ContainerQueryParser.cpp` (`consumeStyleRangeFeature`).
-private func cqConsumeStyleRangeFeature(_ cursor: inout CQTokenCursor) -> CQFeature? {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+func cqConsumeStyleRangeFeature(_ cursor: inout CQTokenCursor) -> CQFeature? {
     struct StyleOperand {
         let customPropertyName: Swift.String?
         let value: CQCustomPropertyValue
@@ -4434,7 +4435,8 @@ func cqEvaluateScrollStateDirectionFeature(
     }
 }
 
-private enum CQStyleRangeCategory: UInt8, Equatable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum CQStyleRangeCategory: UInt8, Equatable {
     case number = 0
     case length = 1
     case percentage = 2
@@ -4444,7 +4446,8 @@ private enum CQStyleRangeCategory: UInt8, Equatable {
     case resolution = 6
 }
 
-private struct CQStyleRangeValue: Equatable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CQStyleRangeValue: Equatable {
     let category: CQStyleRangeCategory
     let canonicalValue: Double
     let isUnitlessZero: Bool
@@ -4721,7 +4724,8 @@ let cqFlagNeedsTreeCounting: UInt16 = 1 << 11
 let cqFlagNeedsBlockSize: UInt16 = 1 << 12
 let cqFlagNeedsRootFont: UInt16 = 1 << 13
 
-private final class CompiledCQEntry: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class CompiledCQEntry: Sendable {
     let condition: CQCondition
     let customPropertyNames: [Swift.String]
     let text: Swift.String
@@ -4750,7 +4754,8 @@ private func cqFastHash(_ text: Swift.String) -> UInt32 {
     return hash != 0 ? hash : 1
 }
 
-private struct CompiledCQSlot: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CompiledCQSlot: Sendable {
     var hint: UInt32 = 0
     var textHash: UInt32 = 0
     var parserFlags: UInt8 = 0

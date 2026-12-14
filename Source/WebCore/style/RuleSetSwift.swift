@@ -1283,7 +1283,8 @@ struct SwiftRuleSetState: ~Copyable {
         features.shrinkToFit()
     }
 
-    private struct RareUACandidate {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct RareUACandidate {
         var customPrevKind: UInt8 = 0
         var pickerPrevKind: UInt8 = 0
         var customPartAtom: WTF.AtomString? = nil

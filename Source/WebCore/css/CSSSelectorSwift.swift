@@ -468,7 +468,8 @@ func cssSelectorRecordMatchNth(
     return cssSelectorMatchNth(a: payload.nthA, b: payload.nthB, count: count)
 }
 
-private struct CompoundSlice {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CompoundSlice {
     var start: Int = 0
     var endExclusive: Int = 0
     var tagAtCompoundStart: Bool = false
@@ -477,7 +478,8 @@ private struct CompoundSlice {
     var hasLeftCompound: Bool = false
 }
 
-private struct CompoundSliceBuffer {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CompoundSliceBuffer {
     var s0 = CompoundSlice()
     var s1 = CompoundSlice()
     var s2 = CompoundSlice()

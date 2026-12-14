@@ -59,7 +59,8 @@ private enum CollectorScopeOrdinal {
     static let shadow: Int8 = Int8.max
 }
 
-private enum CollectorCheckingMode: UInt8 {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum CollectorCheckingMode: UInt8 {
     case resolvingStyle = 0
     case collectingRules = 1
     case styleInvalidation = 2
@@ -67,7 +68,8 @@ private enum CollectorCheckingMode: UInt8 {
     case collectingRulesIgnoringVirtualPseudoElements = 4
 }
 
-private struct CollectorMatchedRule: BitwiseCopyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CollectorMatchedRule: BitwiseCopyable {
     var ruleSetSlot: UInt32
     var styleRuleToken: UInt32
     var rulePosition: UInt32
@@ -93,7 +95,8 @@ private struct CollectorMatchedRule: BitwiseCopyable {
     )
 }
 
-private struct CollectorScopingRoot: BitwiseCopyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CollectorScopingRoot: BitwiseCopyable {
     var elementCursor: WebCore.ElementCursor
     var distance: UInt32
     var matchesVisited: Bool
@@ -122,7 +125,8 @@ private func collectorCompareMatchedRules(_ lhs: CollectorMatchedRule, _ rhs: Co
     return lhs.rulePosition < rhs.rulePosition
 }
 
-private struct CollectorConfig: BitwiseCopyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CollectorConfig: BitwiseCopyable {
     var mode: CollectorCheckingMode = .resolvingStyle
     var shouldIncludeEmptyRules: Bool = false
     var matchAuthorAndUserStyles: Bool = false
@@ -163,7 +167,8 @@ private func isRuleDisabled(
     return (collector.disabledWord(pos >> 6) & (UInt64(1) << (pos & 63))) != 0
 }
 
-private struct FrozenRuleSetCache: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct FrozenRuleSetCache: ~Copyable {
     var keys: ContiguousArray<UInt32> = []
     var frozens: ContiguousArray<FrozenRuleSet?> = []
 }
@@ -178,26 +183,30 @@ private func collectorCursor(_ element: WebCore.Element) -> WebCore.ElementCurso
     WebCore.makeElementCursor(element)
 }
 
-private struct ScopeMemoValue: BitwiseCopyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ScopeMemoValue: BitwiseCopyable {
     var matches: Bool = false
     var hasRoots: Bool = false
     var rootsOffset: UInt32 = 0
     var rootsCount: UInt32 = 0
 }
 
-private struct ScopeMemoDirectSlot: BitwiseCopyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ScopeMemoDirectSlot: BitwiseCopyable {
     var generation: UInt32 = 0
     var value = ScopeMemoValue()
 }
 
-private struct ScopeMemoOverflowSlot: BitwiseCopyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ScopeMemoOverflowSlot: BitwiseCopyable {
     var generation: UInt32 = 0
     var key: UInt64 = 0
     var value = ScopeMemoValue()
 }
 
 /// Persisted `~Copyable` heap-backed scratch buffers reused across elements in `SwiftCollectorSession`.
-private struct CollectorSessionBuffers: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CollectorSessionBuffers: ~Copyable {
     var matchedRules: ContiguousArray<CollectorMatchedRule> = []
 
     var scopeSlots: ContiguousArray<WebCore.ElementCursor> = []
@@ -452,7 +461,8 @@ private struct CollectorWorkspace: ~Copyable {
 }
 
 /// Stack-local per-element state passed by `inout` across RuleSet visits (keeps `CollectorWorkspace` small & copy-free).
-private struct ElementPassState {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ElementPassState {
     static let lazyQueriedUAPart: UInt16 = 1 << 0
     static let lazyQueriedCue: UInt16 = 1 << 1
     static let lazyQueriedFocus: UInt16 = 1 << 2
@@ -628,7 +638,7 @@ private struct ElementPassState {
     }
 
     @inline(always)
-    mutating func ensureClassIds(ws: inout CollectorWorkspace) {
+    fileprivate mutating func ensureClassIds(ws: inout CollectorWorkspace) {
         if (lazyQueriedMask & Self.lazyQueriedClasses) != 0 {
             return
         }
@@ -653,7 +663,7 @@ private struct ElementPassState {
     }
 
     @inline(always)
-    mutating func ensureAttrLowerIds(ws: inout CollectorWorkspace) {
+    fileprivate mutating func ensureAttrLowerIds(ws: inout CollectorWorkspace) {
         if (lazyQueriedMask & Self.lazyQueriedAttrLower) != 0 {
             return
         }
@@ -678,7 +688,7 @@ private struct ElementPassState {
     }
 
     @inline(always)
-    mutating func ensureAttrLocalIds(ws: inout CollectorWorkspace) {
+    fileprivate mutating func ensureAttrLocalIds(ws: inout CollectorWorkspace) {
         if (lazyQueriedMask & Self.lazyQueriedAttrLocal) != 0 {
             return
         }

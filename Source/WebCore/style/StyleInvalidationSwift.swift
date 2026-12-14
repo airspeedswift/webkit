@@ -72,7 +72,8 @@ struct PendingMatchElementEntry {
     let scopeSelector: SwiftHasScopeSelector?
 }
 
-private struct CachedInvalidationEntry {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CachedInvalidationEntry {
     let matchElement: SwiftMatchElement
     let frozen: FrozenRuleSet
     let isNegation: Bool
@@ -85,7 +86,8 @@ private func invCursorHasElement(_ cursor: WebCore.ElementCursor) -> Bool {
     !cursor.isNull()
 }
 
-private struct ReusableMatchElementMap {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ReusableMatchElementMap {
     struct Bucket {
         var matchElement: SwiftMatchElement
         var entries: ContiguousArray<PendingMatchElementEntry>
@@ -218,7 +220,8 @@ private struct InvalidatorRuleInformation {
     }
 }
 
-private struct ElementCursorStack {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ElementCursorStack {
     var inline = InlineArray<32, WebCore.ElementCursor>(repeating: WebCore.ElementCursor())
     var count: Int = 0
     var overflow: [WebCore.ElementCursor] = []
@@ -265,7 +268,8 @@ private struct ElementCursorStack {
 /// points (4 disjoint 4 KB sub-tables per session), with a `ContiguousArray<UInt8>` fallback on deep recursion.
 /// Stores parent hash start offsets and hashes in fixed-capacity `InlineArray`s (zero COW/ARC on the fast path), and
 /// never persists `ElementCursor` handles across steps (preserving `cursorStepDescendant` alternating-slot safety).
-private struct BloomFilterState: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct BloomFilterState: ~Copyable {
     private static let tableMask: UInt32 = 4095
     private static let inlineParentCap: Int = 64
     private static let inlineHashCap: Int = 512
@@ -724,7 +728,8 @@ private struct BloomFilterState: ~Copyable {
     }
 }
 
-private final class InvalidatorBloomFilter {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class InvalidatorBloomFilter {
     var state = BloomFilterState()
 
     @inline(never)
@@ -807,7 +812,8 @@ private func invShadowScopeRuleSetsObjectForHost(
     return result
 }
 
-private struct InvFeatureScopes {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct InvFeatureScopes {
     var primary: FrozenScopeFeatures
     var primaryMayAffectShadow: Bool
     var extraCount: Int = 0
@@ -3381,7 +3387,8 @@ private func invRunMatchElementRuleSets(
     }
 }
 
-private struct InvPseudoKeyList {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct InvPseudoKeyList {
     var count: Int = 0
     var inlineKeys = InlineArray<8, SwiftPseudoClassInvalidationKey>(
         repeating: SwiftPseudoClassInvalidationKey(pseudoClass: 0, keyType: .Universal)
@@ -3456,7 +3463,8 @@ private func invCollectPseudoClassInvalidationKeys(
     return out
 }
 
-private struct PendingPseudoGroupRule {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PendingPseudoGroupRule {
     var originIndex: UInt8
     var styleRuleToken: UInt32
     var selectorStorage: WebCore.CSSSelectorListStorage
@@ -3464,19 +3472,22 @@ private struct PendingPseudoGroupRule {
     var selectorListIndex: UInt32
 }
 
-private struct PendingPseudoGroup {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PendingPseudoGroup {
     var relationRaw: UInt8
     var hasRelationRaw: UInt8
     var isNegation: Bool
     var rules: [PendingPseudoGroupRule]
 }
 
-private struct ClassDiffItem {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ClassDiffItem {
     var key: UInt64
     var isAdd: Bool
 }
 
-private struct ClassInvalidationScratch {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ClassInvalidationScratch {
     var oldIds: [UInt64] = []
     var newIds: [UInt64] = []
     var matchedOld: [Bool] = []
@@ -3490,7 +3501,8 @@ private struct ClassInvalidationScratch {
     }
 }
 
-private struct PendingInvalidationSlot {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PendingInvalidationSlot {
     enum Kind: UInt8 {
         case unused = 0
         case single = 1
@@ -3516,7 +3528,8 @@ private struct PendingInvalidationSlot {
     }
 }
 
-private struct InvalidationWorkspace: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct InvalidationWorkspace: ~Copyable {
     var slots: [PendingInvalidationSlot] = []
     var freeSlotIndices: [Int] = []
     var nextGeneration: UInt32 = 1
@@ -3725,7 +3738,8 @@ private struct InvalidationWorkspace: ~Copyable {
     }
 }
 
-private struct ScopeInvalidationState: ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ScopeInvalidationState: ~Copyable {
     var frozenFeatures = FrozenScopeFeatures()
     var workspace = InvalidationWorkspace()
     var idInvalidationRuleSetsCache: [UInt64: ContiguousArray<CachedInvalidationEntry>] = [:]

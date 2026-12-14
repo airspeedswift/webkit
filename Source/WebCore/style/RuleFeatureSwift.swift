@@ -2612,7 +2612,8 @@ struct AtomIdSet: Sendable {
     }
 }
 
-private struct PackedRuleFeature: BitwiseCopyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PackedRuleFeature: BitwiseCopyable {
     var storageSlot: UInt32
     var selectorIndex: UInt16
     var selectorListIndex: UInt16
@@ -2633,7 +2634,8 @@ struct RuleFeatureTable {
     static let noIndex: UInt32 = .max
     private static let fibMultiplier: UInt64 = 0x9E37_79B9_7F4A_7C15
 
-    private struct Slot: BitwiseCopyable {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct Slot: BitwiseCopyable {
         var key: UInt64 = 0
         var head: UInt32 = RuleFeatureTable.noIndex
         var count: UInt32 = 0
@@ -3102,7 +3104,8 @@ final class FrozenScopeFeatures {
 
 /// Pure-Swift implementation of `WebCore::Style::RuleFeatureSet` invalidation feature collection and set merging.
 struct SwiftRuleFeatureSet: ~Copyable {
-    fileprivate struct CollectedInvalidationFeature: BitwiseCopyable {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct CollectedInvalidationFeature: BitwiseCopyable {
         static let kindId: UInt8 = 0
         static let kindClass: UInt8 = 1
         static let kindAttribute: UInt8 = 2
@@ -3124,7 +3127,8 @@ struct SwiftRuleFeatureSet: ~Copyable {
         var isExcludedAttr: Bool = false
     }
 
-    fileprivate struct SelectorFeatures {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct SelectorFeatures {
         var items: ContiguousArray<CollectedInvalidationFeature> = []
         var scratchStorages: ContiguousArray<WebCore.CSSSelectorListStorage> = []
         var scratchScopeSources: ContiguousArray<SwiftSelectorRef> = []
@@ -3172,7 +3176,8 @@ struct SwiftRuleFeatureSet: ~Copyable {
         }
     }
 
-    fileprivate struct ExcludedAttrKeys {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct ExcludedAttrKeys {
         var classKey: UInt64 = 0
         var idKey: UInt64 = 0
         var styleKey: UInt64 = 0
@@ -3370,7 +3375,8 @@ struct SwiftRuleFeatureSet: ~Copyable {
         }
     }
 
-    private struct RecursiveCollectionContext {
+    // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+    struct RecursiveCollectionContext {
         var matchElement: SwiftMatchElement = SwiftMatchElement(relation: .Subject, hasRelation: nil)
         var isNegation: WebCore.Style.IsNegation = .No
         var hasPseudoClass: SwiftSelectorRef?

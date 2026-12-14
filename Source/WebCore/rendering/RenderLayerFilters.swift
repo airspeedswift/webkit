@@ -75,7 +75,8 @@ private struct FilterPaintSetup {
 }
 
 // Per-layer software filter scalar state; filter renderer and element references live on RenderLayer.
-private struct RenderLayerFilters: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct RenderLayerFilters: Sendable {
     private var dirtySourceX: Int32 = 0
     private var dirtySourceY: Int32 = 0
     private var dirtySourceWidth: Int32 = 0
