@@ -105,6 +105,7 @@ extension Lexer {
 
     /// The first index at or after `start` of a quote, a backslash, a character below 0xE or (for a string built from
     /// 16-bit characters) a non-Latin-1 character; `codeEnd` when there is none.
+    @inline(always)
     private func findStringStop(_ start: Int, _ quote: Unit, buildStrings: Bool) -> Int {
         let checksLatin1 = Unit.bitWidth > 8 && buildStrings
         return Unit.findStringStop(source, from: start, quote: quote, checksLatin1: checksLatin1)
@@ -123,6 +124,9 @@ extension Lexer {
         return parseStringSlowCase(&data, strictMode: strictMode, buildStrings: buildStrings, &facade)
     }
 
+    /// Fast path for unescaped string literals, inlined into lexWithoutClearingLineTerminator so `buildStrings`
+    /// constant-specializes and plain strings avoid a call frame and spills.
+    @inline(always)
     mutating func parseString(
         _ data: inout TokenData,
         strictMode: Bool,
@@ -133,9 +137,9 @@ extension Lexer {
         let quote = current
         shift()
 
-        var stringStart = code
+        let stringStart = code
 
-        var found = findStringStop(stringStart, quote, buildStrings: buildStrings)
+        let found = findStringStop(stringStart, quote, buildStrings: buildStrings)
         if found == codeEnd {
             return restartInSlowCase(at: startingOffset, &data, strictMode: strictMode, buildStrings: buildStrings, &facade)
         }
@@ -150,6 +154,30 @@ extension Lexer {
             }
             return .parsedSuccessfully
         }
+
+        return parseStringEscapeLoop(
+            startingOffset: startingOffset,
+            stringStart: stringStart,
+            quote: quote,
+            &data,
+            strictMode: strictMode,
+            buildStrings: buildStrings,
+            &facade
+        )
+    }
+
+    @inline(never)
+    private mutating func parseStringEscapeLoop(
+        startingOffset: Int,
+        stringStart initialStringStart: Int,
+        quote: Unit,
+        _ data: inout TokenData,
+        strictMode: Bool,
+        buildStrings: Bool,
+        _ facade: inout JSC.JSParseFacade
+    ) -> StringParseResult {
+        var stringStart = initialStringStart
+        var found = code
 
         while current != quote {
             if current == .ascii("\\") {

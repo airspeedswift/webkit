@@ -160,6 +160,7 @@ struct Lexer<Unit: LexerCharacter>: ~Copyable, ~Escapable {
         return character(at: code &+ offset)
     }
 
+    @inline(always)
     mutating func shiftLineTerminator() {
         assert(current.isLineTerminator)
         let previous = current
@@ -171,14 +172,15 @@ struct Lexer<Unit: LexerCharacter>: ~Copyable, ~Escapable {
 
     @inline(always)
     mutating func skipWhitespace() {
-        var index = code
+        guard current.isWhiteSpace else {
+            return
+        }
+        var index = code &+ 1
         while UInt(bitPattern: index) < UInt(bitPattern: source.count) && source[index].isWhiteSpace {
             index &+= 1
         }
-        if index != code {
-            code = index
-            reloadCurrent()
-        }
+        code = index
+        reloadCurrent()
     }
 
     // Moves the cursor to `offset`, clearing the error. An offset outside the source reads as 0.
@@ -258,7 +260,8 @@ struct Lexer<Unit: LexerCharacter>: ~Copyable, ~Escapable {
         facade.appendErrorCharacters8(text.utf8.span)
     }
 
-    var invalidCharacterMessage: LexerErrorMessage {
+    @inline(never)
+    static func invalidCharacterMessage(for current: Unit) -> LexerErrorMessage {
         let text: Swift.String
         switch current {
         case 0: text = "Invalid character: '\\0'"
@@ -273,6 +276,17 @@ struct Lexer<Unit: LexerCharacter>: ~Copyable, ~Escapable {
             text = "Invalid character '\\u" + Swift.String(repeating: "0", count: max(0, 4 - digits.count)) + digits + "'"
         }
         return .text(text)
+    }
+
+    /// Out-of-line wrapper for cold identifier starts (`#private`, `@builtin`) so their copies don't bloat the main lexer.
+    @inline(never)
+    private mutating func lexIdentifierStartingAtCursorOutOfLine(
+        _ data: inout TokenData,
+        _ lexerFlags: LexerFlags,
+        _ strictMode: Bool,
+        _ facade: inout JSC.JSParseFacade
+    ) -> JSC.JSTokenType {
+        lexIdentifierStartingAtCursor(&data, lexerFlags, strictMode, &facade)
     }
 
     // MARK: Code points
@@ -558,21 +572,21 @@ struct Lexer<Unit: LexerCharacter>: ~Copyable, ~Escapable {
                     isValidPrivateName = codePoint(at: code + 1).isNonLatin1IdentStart
                 }
                 if !isValidPrivateName {
-                    errorMessage = invalidCharacterMessage
+                    errorMessage = Self.invalidCharacterMessage(for: current)
                     return returnError(.error, &tokenRecord)
                 }
                 lexerFlags.remove(.dontBuildKeywords)
-                token = lexIdentifierStartingAtCursor(&tokenRecord.data, lexerFlags, strictMode, &facade)
+                token = lexIdentifierStartingAtCursorOutOfLine(&tokenRecord.data, lexerFlags, strictMode, &facade)
 
             case .privateIdentifierStart:
                 if !parsingBuiltinFunction {
-                    errorMessage = invalidCharacterMessage
+                    errorMessage = Self.invalidCharacterMessage(for: current)
                     return returnError(.error, &tokenRecord)
                 }
-                token = lexIdentifierStartingAtCursor(&tokenRecord.data, lexerFlags, strictMode, &facade)
+                token = lexIdentifierStartingAtCursorOutOfLine(&tokenRecord.data, lexerFlags, strictMode, &facade)
 
             case .otherIdentifierPart:
-                errorMessage = invalidCharacterMessage
+                errorMessage = Self.invalidCharacterMessage(for: current)
                 return returnError(.error, &tokenRecord)
 
             case .invalid:
@@ -580,7 +594,7 @@ struct Lexer<Unit: LexerCharacter>: ~Copyable, ~Escapable {
                     fillTokenInfo(&tokenRecord)
                     return .eof
                 }
-                errorMessage = invalidCharacterMessage
+                errorMessage = Self.invalidCharacterMessage(for: current)
                 return returnError(.error, &tokenRecord)
             }
 
