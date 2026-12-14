@@ -25,7 +25,8 @@ internal import WebCore_Private
 internal import WebKit_Internal
 internal import wtf
 
-private struct StoppingFrame: Hashable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct StoppingFrame: Hashable {
     let processID: WebCore.ProcessIdentifier
     let frameID: WebCore.FrameIdentifier
 
@@ -40,7 +41,8 @@ private struct StoppingFrame: Hashable {
     }
 }
 
-private struct SuspendedPage {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct SuspendedPage {
     let process: WebKit.DebuggerPauseCoordinatorSupport.WeakPtrWebProcessProxy
     let processID: UInt64
     let pageID: WebCore.PageIdentifier

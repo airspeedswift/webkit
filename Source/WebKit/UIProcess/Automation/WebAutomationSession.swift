@@ -390,18 +390,21 @@ private func clampFiniteFloatToInt32(_ value: Float) -> Int32 {
 
 // MARK: - Session State Table
 
-private struct FrameKey: Hashable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct FrameKey: Hashable, Sendable {
     var processID: UInt64
     var objectID: UInt64
 }
 
-private struct NavigationKey: Equatable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct NavigationKey: Equatable, Sendable {
     var processID: UInt64
     var objectID: UInt64
 }
 
 // Insertion-ordered string set with O(1) membership and FIFO eviction matching WTF::ListHashSet<String>.
-private struct OrderedStringSet: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct OrderedStringSet: Sendable {
     private var order: [Swift.String] = []
     private var members: Set<Swift.String> = []
     private var headIndex = 0
@@ -449,7 +452,8 @@ private struct OrderedStringSet: Sendable {
     }
 }
 
-private struct PendingPageNavigationEntry: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PendingPageNavigationEntry: Sendable {
     var callbackID: UInt64
     var awaitedNavigation: NavigationKey?
     var awaitedSequenceNumber: UInt64?
@@ -457,7 +461,8 @@ private struct PendingPageNavigationEntry: Sendable {
     var navigationWasDestroyed: Bool
 }
 
-private struct BidiPendingNavigationEntry: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct BidiPendingNavigationEntry: Sendable {
     var id: UInt64
     var pageID: UInt64?
     var frameKey: FrameKey
@@ -476,7 +481,8 @@ private struct BidiPendingNavigationEntry: Sendable {
     }
 }
 
-private struct WebAutomationSessionState: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct WebAutomationSessionState: Sendable {
     var webPageHandleMap: [UInt64: Swift.String] = [:]
     var handleWebPageMap: [Swift.String: UInt64] = [:]
 
@@ -523,7 +529,8 @@ private struct WebAutomationSessionState: Sendable {
     }
 }
 
-private struct WebAutomationSessionStateTable: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct WebAutomationSessionStateTable: Sendable {
     var nextID: UInt64 = 1
     var states: [UInt64: WebAutomationSessionState] = [:]
 }

@@ -49,7 +49,8 @@ extension Optional where Wrapped == WebCore.IntPoint {
 private let interpolationStepIntervalSeconds = 0.016
 private let maximumInterpolationSteps = 50
 
-private struct IntPointValue: Equatable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct IntPointValue: Equatable, Sendable {
     var x: Int32
     var y: Int32
 
@@ -72,7 +73,8 @@ private struct IntPointValue: Equatable, Sendable {
     }
 }
 
-private struct IntSizeValue: Equatable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct IntSizeValue: Equatable, Sendable {
     var width: Int32
     var height: Int32
 
@@ -95,7 +97,8 @@ private struct IntSizeValue: Equatable, Sendable {
     }
 }
 
-private struct ViewportValue: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ViewportValue: Sendable {
     var originX: Float
     var originY: Float
     var width: Float
@@ -113,7 +116,8 @@ private struct ViewportValue: Sendable {
     }
 }
 
-private struct RunOptionsValue: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct RunOptionsValue: Sendable {
     var viewport: ViewportValue?
     var interpolatePointerMoves = false
     var elementOriginHandleKind = WebKit.NodeHandleKind.WebElementReference
@@ -133,7 +137,8 @@ private struct RunOptionsValue: Sendable {
     }
 }
 
-private struct AutomationErrorValue: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct AutomationErrorValue: Sendable {
     var type: Inspector.`Protocol`.Automation.ErrorMessage
     var message: Swift.String?
 
@@ -155,18 +160,21 @@ private struct AutomationErrorValue: Sendable {
     }
 }
 
+// FIXME: Make this private with the types that use it once a private type links under ThinLTO on Windows.
 #if ENABLE_WEBDRIVER_KEYBOARD_GRAPHEME_CLUSTERS
-private typealias SwiftCharKey = Swift.String
+typealias SwiftCharKey = Swift.String
 #else
-private typealias SwiftCharKey = UInt32
+typealias SwiftCharKey = UInt32
 #endif
 
-private struct VirtualKeyPair: Equatable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct VirtualKeyPair: Equatable, Sendable {
     var normalizedKey: WebKit.VirtualKey
     var rawKey: WebKit.VirtualKey
 }
 
-private struct InputSourceStateValue: Equatable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct InputSourceStateValue: Equatable, Sendable {
     var pressedCharKeys: [SwiftCharKey] = []
     var pressedVirtualKeys: [VirtualKeyPair] = []
     var pressedMouseButton: WebKit.MouseButton?
@@ -260,12 +268,14 @@ private struct InputSourceStateValue: Equatable, Sendable {
     }
 }
 
-private struct KeyFrameEntry: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct KeyFrameEntry: Sendable {
     var inputSourceIndex: UInt32
     var state: InputSourceStateValue
 }
 
-private struct KeyFrame: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct KeyFrame: Sendable {
     var states: [KeyFrameEntry] = []
     var isResetKeyFrame = false
 
@@ -279,19 +289,22 @@ private struct KeyFrame: Sendable {
 }
 
 #if ENABLE_WEBDRIVER_KEYBOARD_INTERACTIONS
-private enum KeyboardKeyValue: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum KeyboardKeyValue: Sendable {
     case virtualKey(WebKit.VirtualKey)
     case charKey(SwiftCharKey)
 }
 
-private struct KeyboardInteractionItem: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct KeyboardInteractionItem: Sendable {
     var interaction: WebKit.KeyboardInteraction
     var key: KeyboardKeyValue
 }
 #endif
 
 #if ENABLE_WEBDRIVER_MOUSE_INTERACTIONS
-private struct PointerMoveInterpolation: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PointerMoveInterpolation: Sendable {
     var id: UInt64
     var inputSourceIndex: UInt32
     var start: IntPointValue
@@ -306,12 +319,14 @@ private struct PointerMoveInterpolation: Sendable {
     var lastDeliveredLocation: IntPointValue
 }
 
-private enum PendingMouseCompletion: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum PendingMouseCompletion: Sendable {
     case stateTransition(runCompletionCount: UInt64, keyframeIndex: Int, stateIndex: Int, nextState: InputSourceStateValue)
     case interpolationStep(runCompletionCount: UInt64, interpolationID: UInt64, location: IntPointValue, isLastMove: Bool)
 }
 
-private struct PendingMouseInteraction: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PendingMouseInteraction: Sendable {
     var interaction: WebKit.MouseInteraction
     var button: WebKit.MouseButton
     var location: IntPointValue
@@ -321,7 +336,8 @@ private struct PendingMouseInteraction: Sendable {
 #endif
 
 #if ENABLE_WEBDRIVER_WHEEL_INTERACTIONS
-private struct ScrollInterpolation: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ScrollInterpolation: Sendable {
     var id: UInt64
     var inputSourceIndex: UInt32
     var location: IntPointValue
@@ -334,19 +350,22 @@ private struct ScrollInterpolation: Sendable {
     var deliveredDelta: IntSizeValue
 }
 
-private enum PendingWheelCompletion: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+enum PendingWheelCompletion: Sendable {
     case stateTransition(runCompletionCount: UInt64, keyframeIndex: Int, stateIndex: Int, nextState: InputSourceStateValue)
     case interpolationStep(runCompletionCount: UInt64, interpolationID: UInt64, delta: IntSizeValue, isLastStep: Bool)
 }
 
-private struct PendingWheelInteraction: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PendingWheelInteraction: Sendable {
     var location: IntPointValue
     var delta: IntSizeValue
     var completion: PendingWheelCompletion
 }
 #endif
 
-private struct DispatcherState: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct DispatcherState: Sendable {
     var frameIDValue: UInt64?
     var options = RunOptionsValue()
     var keyframes: [KeyFrame] = []
@@ -370,7 +389,29 @@ private struct DispatcherState: Sendable {
     #endif
 }
 
-private struct DispatcherStateTable: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+#if ENABLE_WEBDRIVER_MOUSE_INTERACTIONS
+struct SimulatedInputMoveStep: Sendable {
+    let interpolationID: UInt64
+    let button: WebKit.MouseButton
+    let pointerType: Swift.String
+    let location: IntPointValue
+}
+#endif
+
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct SimulatedInputTransitionSnapshot: Sendable {
+    let runCompletionCount: UInt64
+    let keyframeIndex: Int
+    let stateIndex: Int
+    let inputSourceIndex: UInt32
+    let nextState: InputSourceStateValue
+    let options: RunOptionsValue
+    let frameIDValue: UInt64?
+}
+
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct DispatcherStateTable: Sendable {
     var nextID: UInt64 = 1
     var states: [UInt64: DispatcherState] = [:]
 }
@@ -661,19 +702,12 @@ extension WebKit.SimulatedInputDispatcher {
         let stateID = swiftStateID()
         let now = currentMonotonicSeconds()
 
-        struct MoveStep: Sendable {
-            let interpolationID: UInt64
-            let button: WebKit.MouseButton
-            let pointerType: Swift.String
-            let location: IntPointValue
-        }
-
-        let (runCompletionCount, moves): (UInt64, [MoveStep]) = dispatcherStateTable.withLock { table in
+        let (runCompletionCount, moves): (UInt64, [SimulatedInputMoveStep]) = dispatcherStateTable.withLock { table in
             guard var state = table.states[stateID] else {
                 return (0, [])
             }
 
-            var collected: [MoveStep] = []
+            var collected: [SimulatedInputMoveStep] = []
             for index in state.pointerMoveInterpolations.indices {
                 let interpolation = state.pointerMoveInterpolations[index]
                 let elapsed = now - interpolation.startTimeSeconds
@@ -699,7 +733,7 @@ extension WebKit.SimulatedInputDispatcher {
                 state.pointerMoveInterpolations[index].lastDispatchedLocation = location
                 state.pointerMoveInterpolations[index].lastDispatchTimeSeconds = now
                 collected.append(
-                    MoveStep(
+                    SimulatedInputMoveStep(
                         interpolationID: interpolation.id,
                         button: interpolation.button,
                         pointerType: interpolation.pointerType,
@@ -965,17 +999,7 @@ extension WebKit.SimulatedInputDispatcher {
     private func transitionToNextInputSourceState() {
         let stateID = swiftStateID()
 
-        struct TransitionSnapshot: Sendable {
-            let runCompletionCount: UInt64
-            let keyframeIndex: Int
-            let stateIndex: Int
-            let inputSourceIndex: UInt32
-            let nextState: InputSourceStateValue
-            let options: RunOptionsValue
-            let frameIDValue: UInt64?
-        }
-
-        let snapshot: TransitionSnapshot? = dispatcherStateTable.withLock { table in
+        let snapshot: SimulatedInputTransitionSnapshot? = dispatcherStateTable.withLock { table in
             guard let state = table.states[stateID], state.keyframeIndex < state.keyframes.count else {
                 return nil
             }
@@ -984,7 +1008,7 @@ extension WebKit.SimulatedInputDispatcher {
                 return nil
             }
             let entry = keyframe.states[state.inputSourceStateIndex]
-            return TransitionSnapshot(
+            return SimulatedInputTransitionSnapshot(
                 runCompletionCount: state.runCompletionCount,
                 keyframeIndex: state.keyframeIndex,
                 stateIndex: state.inputSourceStateIndex,

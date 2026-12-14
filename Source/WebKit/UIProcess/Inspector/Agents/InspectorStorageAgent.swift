@@ -31,7 +31,8 @@ extension WebKit.InspectorStorageAgentSupport.CookiesCompletionHandler: CxxConsu
 }
 #endif
 
-private struct CookieKey: Hashable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CookieKey: Hashable {
     let cookie: WebCore.Cookie
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -46,7 +47,8 @@ private struct CookieKey: Hashable {
 @available(*, unavailable)
 extension CookieKey: Sendable {}
 
-private final class ProcessFramesEntry {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class ProcessFramesEntry {
     let process: WebKit.WebProcessProxy
     var frameIDs = WebKit.InspectorStorageAgentSupport.FrameIDVector()
     var sites = Set<Swift.String>()
@@ -59,7 +61,8 @@ private final class ProcessFramesEntry {
 @available(*, unavailable)
 extension ProcessFramesEntry: Sendable {}
 
-private final class FetchCookiesState {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+final class FetchCookiesState {
     var remainingReplies: Int
     var orderedCookies: [WebCore.Cookie] = []
     var seenCookies = Set<CookieKey>()

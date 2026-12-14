@@ -32,29 +32,34 @@ internal import WebCore_Private
 internal import WebKit_Internal
 internal import wtf
 
-private struct ProcessPageKey: Hashable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ProcessPageKey: Hashable, Sendable {
     let processID: UInt64
     let pageID: UInt64
 }
 
-private struct ScopedResourceIDValue: Equatable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ScopedResourceIDValue: Equatable, Sendable {
     let processID: UInt64
     let objectID: UInt64
 }
 
-private struct HeaderPairValue: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct HeaderPairValue: Sendable {
     let name: Swift.String
     let value: Swift.String
 }
 
-private struct InterceptPatternValue: Equatable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct InterceptPatternValue: Equatable, Sendable {
     let phase: Inspector.NetworkInterceptionPhase
     let url: Swift.String
     let caseSensitive: Bool
     let isRegex: Bool
 }
 
-private struct ProxyingNetworkAgentState: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ProxyingNetworkAgentState: Sendable {
     var enabled = false
     var instrumentedProcessPageCounts: [ProcessPageKey: UInt32] = [:]
     var extraRequestHeaders: [HeaderPairValue] = []
@@ -65,7 +70,8 @@ private struct ProxyingNetworkAgentState: Sendable {
     var pendingInterceptResponses: [Swift.String: ScopedResourceIDValue] = [:]
 }
 
-private struct ProxyingNetworkAgentStateTable: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ProxyingNetworkAgentStateTable: Sendable {
     var nextID: UInt64 = 1
     var states: [UInt64: ProxyingNetworkAgentState] = [:]
 }

@@ -3261,15 +3261,16 @@ private func cqIsStyleComparisonDelimiter(_ tok: CQToken) -> Bool {
     }
 }
 
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CQStyleRangeOperand {
+    let customPropertyName: Swift.String?
+    let value: CQCustomPropertyValue
+}
+
 /// Parses `<style-range>` per `ContainerQueryParser.cpp` (`consumeStyleRangeFeature`).
 // FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
 func cqConsumeStyleRangeFeature(_ cursor: inout CQTokenCursor) -> CQFeature? {
-    struct StyleOperand {
-        let customPropertyName: Swift.String?
-        let value: CQCustomPropertyValue
-    }
-
-    func consumeOperand(_ cur: inout CQTokenCursor) -> StyleOperand? {
+    func consumeOperand(_ cur: inout CQTokenCursor) -> CQStyleRangeOperand? {
         let startIdx = cur.index
         while let tok = cur.peek(), !cqIsStyleComparisonDelimiter(tok) {
             cur.consumeComponentValue()
@@ -3297,7 +3298,7 @@ func cqConsumeStyleRangeFeature(_ cursor: inout CQTokenCursor) -> CQFeature? {
         else {
             return nil
         }
-        return StyleOperand(customPropertyName: bareName, value: decl)
+        return CQStyleRangeOperand(customPropertyName: bareName, value: decl)
     }
 
     guard let firstOperand = consumeOperand(&cursor) else {
@@ -3310,7 +3311,7 @@ func cqConsumeStyleRangeFeature(_ cursor: inout CQTokenCursor) -> CQFeature? {
         return nil
     }
     var secondOp: CQComparisonOperator?
-    var thirdOperand: StyleOperand?
+    var thirdOperand: CQStyleRangeOperand?
     if !cursor.atEnd {
         guard let parsedOp = cqConsumeRangeComparisonOperator(&cursor),
             let parsedThird = consumeOperand(&cursor)
@@ -3340,7 +3341,7 @@ func cqConsumeStyleRangeFeature(_ cursor: inout CQTokenCursor) -> CQFeature? {
         schemaKind: .style
     )
 
-    func assignCenter(_ target: inout CQFeature, _ center: StyleOperand) {
+    func assignCenter(_ target: inout CQFeature, _ center: CQStyleRangeOperand) {
         if let bare = center.customPropertyName {
             target.name = bare
         } else {

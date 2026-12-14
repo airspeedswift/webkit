@@ -26,19 +26,22 @@ internal import WebCore_Private
 internal import WebKit_Internal
 internal import wtf
 
-private struct PageProcessPageKey: Hashable, Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct PageProcessPageKey: Hashable, Sendable {
     let processID: UInt64
     let pageID: UInt64
 }
 
-private struct CachedFrameDocumentInfoValue: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CachedFrameDocumentInfoValue: Sendable {
     let url: Swift.String
     let mimeType: Swift.String
     let securityOrigin: Swift.String
     let loaderID: Swift.String
 }
 
-private struct ProxyingPageAgentState: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ProxyingPageAgentState: Sendable {
     var enabled = false
     var instrumentedProcessPageCounts: [PageProcessPageKey: UInt32] = [:]
     var showPaintRects = false
@@ -48,7 +51,8 @@ private struct ProxyingPageAgentState: Sendable {
     var cachedFrameDocumentInfo: [UInt64: CachedFrameDocumentInfoValue] = [:]
 }
 
-private struct ProxyingPageAgentStateTable: Sendable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ProxyingPageAgentStateTable: Sendable {
     var nextID: UInt64 = 1
     var states: [UInt64: ProxyingPageAgentState] = [:]
 }
