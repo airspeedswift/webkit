@@ -4027,6 +4027,56 @@ final class SwiftScopeRuleSetsObject {
         let userRS = userStyleObj
         let quirkRS = quirkStyleObj
 
+        let authorEmpty = authorRS.map { $0.withState { $0.ruleCount == 0 } } ?? true
+        let userEmpty = userRS.map { $0.withState { $0.ruleCount == 0 } } ?? true
+        let quirkEmpty = quirkRS.map { $0.withState { $0.ruleCount == 0 } } ?? true
+        if authorEmpty && userEmpty && quirkEmpty {
+            if let defaultRS, let uaRS {
+                let dId = ObjectIdentifier(defaultRS)
+                let dCount = defaultRS.withState { $0.ruleCount }
+                let uCount = uaRS.withState { $0.ruleCount }
+                if let cached = uaRS.cachedMergedFeatures,
+                    let key = uaRS.cachedMergedFeaturesKey,
+                    key.defaultId == dId && key.defaultRuleCount == dCount && key.selfRuleCount == uCount
+                {
+                    invState.frozenFeatures = cached
+                    clearInvalidationCaches()
+                    return
+                }
+                var merged = SwiftRuleFeatureSet()
+                defaultRS.withState { merged.add($0.features) }
+                uaRS.withState { merged.add($0.features) }
+                merged.shrinkToFit()
+                let frozen = FrozenScopeFeatures(merged)
+                uaRS.cachedMergedFeaturesKey = (dId, dCount, uCount)
+                uaRS.cachedMergedFeatures = frozen
+                invState.frozenFeatures = frozen
+                clearInvalidationCaches()
+                return
+            }
+            if let defaultRS, uaRS == nil {
+                let dId = ObjectIdentifier(defaultRS)
+                let dCount = defaultRS.withState { $0.ruleCount }
+                if let cached = defaultRS.cachedMergedFeatures,
+                    let key = defaultRS.cachedMergedFeaturesKey,
+                    key.defaultId == dId && key.defaultRuleCount == dCount && key.selfRuleCount == dCount
+                {
+                    invState.frozenFeatures = cached
+                    clearInvalidationCaches()
+                    return
+                }
+                var merged = SwiftRuleFeatureSet()
+                defaultRS.withState { merged.add($0.features) }
+                merged.shrinkToFit()
+                let frozen = FrozenScopeFeatures(merged)
+                defaultRS.cachedMergedFeaturesKey = (dId, dCount, dCount)
+                defaultRS.cachedMergedFeatures = frozen
+                invState.frozenFeatures = frozen
+                clearInvalidationCaches()
+                return
+            }
+        }
+
         var merged = SwiftRuleFeatureSet()
         if let defaultRS {
             defaultRS.withState { merged.add($0.features) }

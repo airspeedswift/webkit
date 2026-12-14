@@ -3573,6 +3573,8 @@ func ensureFrozenRuleSet(_ rsObj: borrowing SwiftRuleSetObject) -> FrozenRuleSet
 final class SwiftRuleSetObject {
     fileprivate var state = SwiftRuleSetState()
     fileprivate var frozenCache: FrozenRuleSet?
+    var cachedMergedFeaturesKey: (defaultId: ObjectIdentifier, defaultRuleCount: UInt32, selfRuleCount: UInt32)?
+    var cachedMergedFeatures: FrozenScopeFeatures?
 
     @_expose(Cxx)
     init() {
@@ -3612,6 +3614,10 @@ final class SwiftRuleSetObject {
         if state.isFrozen {
             state.isFrozen = false
             frozenCache = nil
+        }
+        if cachedMergedFeatures != nil {
+            cachedMergedFeatures = nil
+            cachedMergedFeaturesKey = nil
         }
         return body(&state)
     }
