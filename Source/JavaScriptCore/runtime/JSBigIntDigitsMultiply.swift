@@ -2561,6 +2561,9 @@ func multiplyDigitsInto(
 // multiplyDigitsGeneral. The entry point computes one-digit products itself.
 @inline(always)
 func multiplyDigits(_ x: Span<UInt64>, _ y: Span<UInt64>, _ isSquare: Bool, _ result: consuming MutableSpan<UInt64>) -> Int {
+    if !isSquare && y.count == 1 {
+        return multiplySingle(x, y[0], &result, 0)
+    }
     if x.count == 2 && (isSquare || y.count == 2) {
         if isSquare {
             return squareCombaFixed2(x, &result, 0)
