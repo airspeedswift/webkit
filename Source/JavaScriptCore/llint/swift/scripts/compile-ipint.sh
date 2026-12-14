@@ -30,6 +30,8 @@
 # handler's pushes and pops from sp where it would copy sp through a GPR and back (VSF=0 leaves it off); x19 (the instance) made callee-saved by the become fork's
 # -aarch64-preserve-none-keep-x19, so it is the allocator's last choice (and a use would spill, which the check below
 # refuses: these handlers move sp and must stay frameless). Asserts in the object that no handler names x9..x12 or x19.
+# -disable-llvm-merge-functions-pass: LLVM's function merging made a handler whose body equals another's (i32.store and
+# f32.store, i64.store and f64.store) a `b` to the other, one more instruction and one more taken branch per dispatch.
 set -euo pipefail
 S=${SWIFT_LLINT_SRC:-$(cd "$(dirname "$0")/.." && pwd)}; OUT=$1; shift
 N=${SWIFT_LLINT_TOOLCHAIN:?set SWIFT_LLINT_TOOLCHAIN to the swift-macosx-arm64 build of a toolchain with become / @convention(preserve:) / fp_lr_are_data}
@@ -40,6 +42,7 @@ SWIFTC_FLAGS=(-target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature
   -enable-experimental-feature Lifetimes -strict-memory-safety -Werror StrictMemorySafety
   -enable-experimental-feature BecomeStatements -enable-experimental-feature BuiltinModule -wmo -parse-as-library -O -module-name SwiftIPInt
   -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 $([ "${VSF:-1}" = 0 ] || echo -Xllvm -aarch64-enable-value-stack-copy-fold)
+  -Xfrontend -disable-llvm-merge-functions-pass
   -import-objc-header $S/SwiftLLIntBridge.h "$@")
 FILES=($S/ipint/IPInt.swift)
 for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS JSPI Return; do
