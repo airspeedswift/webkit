@@ -18,6 +18,7 @@ list(APPEND TestWebCore_SOURCES
 
     Tests/WebCore/curl/Cookies.cpp
     Tests/WebCore/curl/CurlMultipartHandleTests.cpp
+    Tests/WebCore/curl/NetworkLoaderBench.cpp
     Tests/WebCore/curl/OpenSSLHelperTests.cpp
 
     Tests/WebCore/win/DIBPixelData.cpp
@@ -71,10 +72,15 @@ if (ENABLE_WEBKIT)
     list(APPEND TestWebKit_SOURCES
         ${test_main_SOURCES}
 
+        Tests/WebKit/NetworkLoaderBench.cpp
         Tests/WebKit/WKPage/CookieStorageFile.cpp
 
         win/PlatformUtilitiesWin.cpp
         win/PlatformWebViewWin.cpp
+    )
+
+    list(APPEND TestWebKit_LIBRARIES
+        Ws2_32
     )
 endif ()
 
