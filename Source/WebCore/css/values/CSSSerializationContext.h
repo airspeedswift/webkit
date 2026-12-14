@@ -35,9 +35,14 @@ class CSSStyleSheet;
 namespace CSS {
 
 // On Windows Swift treats this type as unsafe; Swift only creates, holds and passes it to C++, never reading its maps.
+// Its copy and move operations are out of line because CSSStyleSheet is incomplete here and Swift instantiates them.
 struct __attribute__((swift_attr("~Sendable"))) SWIFT_SAFE SerializationContext {
     WEBCORE_EXPORT SerializationContext();
     SerializationContext(HashMap<WTF::String, WTF::String>&&, HashMap<Ref<CSSStyleSheet>, WTF::String>&&, bool);
+    WEBCORE_EXPORT SerializationContext(const SerializationContext&);
+    WEBCORE_EXPORT SerializationContext(SerializationContext&&);
+    WEBCORE_EXPORT SerializationContext& operator=(const SerializationContext&);
+    WEBCORE_EXPORT SerializationContext& operator=(SerializationContext&&);
     ~SerializationContext();
 
     HashMap<WTF::String, WTF::String> replacementURLStrings;

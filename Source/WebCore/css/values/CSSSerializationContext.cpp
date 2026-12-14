@@ -31,6 +31,10 @@ namespace WebCore::CSS {
 
 SerializationContext::SerializationContext() = default;
 SerializationContext::~SerializationContext() = default;
+SerializationContext::SerializationContext(const SerializationContext&) = default;
+SerializationContext::SerializationContext(SerializationContext&&) = default;
+SerializationContext& SerializationContext::operator=(const SerializationContext&) = default;
+SerializationContext& SerializationContext::operator=(SerializationContext&&) = default;
 
 SerializationContext::SerializationContext(HashMap<WTF::String, WTF::String>&& replacementURLStrings, HashMap<Ref<CSSStyleSheet>, WTF::String>&& replacementURLStringsForCSSStyleSheet, bool shouldUseResolvedURLInCSSText)
     : replacementURLStrings { WTF::move(replacementURLStrings) }
