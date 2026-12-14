@@ -1764,7 +1764,8 @@ private:
     bool m_suppressAncestorClippingInsideFilter RENDER_LAYER_BIT_FIELD(1) { false };
     // 0 before RenderLayerOwners claims the layer, 1 while it owns it, 2 once its drop has begun. Written only by
     // RenderLayerFactory.
-    unsigned m_swiftOwnerState : 2 { 0 };
+    // FIXME: Make this a bit-field on Windows when Swift reads a bit-field there without destroying the record (interop limitation 139).
+    unsigned m_swiftOwnerState RENDER_LAYER_BIT_FIELD(2) { 0 };
 
     const CheckedRef<RenderLayerModelObject> m_renderer;
 
