@@ -2267,12 +2267,6 @@ bool WebPageProxy::tryClose()
     return false;
 }
 
-void WebPageProxy::tryCloseTimedOut()
-{
-    WEBPAGEPROXY_RELEASE_LOG_ERROR(Process, "tryCloseTimedOut: Timed out waiting for the process to respond to the WebPage::TryClose IPC, closing the page now");
-    askClientToClose();
-}
-
 static std::optional<URL> storageClassBaseURL(const URL& url)
 {
 #if PLATFORM(MAC)
@@ -3341,18 +3335,6 @@ RefPtr<WebProcessProxy> WebPageProxy::frameProcessForNonCachedBackForwardNavigat
     return process;
 }
 
-void WebPageProxy::tryRestoreScrollPosition()
-{
-    WEBPAGEPROXY_RELEASE_LOG(Loading, "tryRestoreScrollPosition:");
-
-    if (!hasRunningProcess()) {
-        WEBPAGEPROXY_RELEASE_LOG(Loading, "tryRestoreScrollPosition: page is not valid");
-        return;
-    }
-
-    send(Messages::WebPage::TryRestoreScrollPosition());
-}
-
 void WebPageProxy::didChangeBackForwardList(WebBackForwardListItem* added, Vector<Ref<WebBackForwardListItem>>&& removed)
 {
     RefPtr protectedPageClient { pageClient() };
@@ -4152,15 +4134,6 @@ void WebPageProxy::updateThrottleState()
         WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "updateThrottleState: UIProcess is releasing a foreground assertion because media capture is no longer active");
         dropCapturingActivity();
     }
-#endif
-}
-
-void WebPageProxy::clearAudibleActivity()
-{
-    WEBPAGEPROXY_RELEASE_LOG(ProcessSuspension, "clearAudibleActivity: UIProcess is releasing a foreground assertion because we are no longer playing audio");
-    dropAudibleActivity();
-#if ENABLE(EXTENSION_CAPABILITIES)
-    updateMediaCapability();
 #endif
 }
 

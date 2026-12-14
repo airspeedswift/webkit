@@ -585,4 +585,46 @@ extension WebKit.WebPageProxy {
         endColorPicker()
         endDateTimePicker()
     }
+
+    @cxx
+    @implementation
+    func tryCloseTimedOut() {
+        let log = WebKit.LogChannel.Process().releaseLog
+        log.error(
+            "\(releaseLogPrefix(), privacy: .public)tryCloseTimedOut: Timed out waiting for the process to respond to the WebPage::TryClose IPC, closing the page now"
+        )
+        askClientToClose()
+    }
+
+    @cxx
+    @implementation
+    func tryRestoreScrollPosition() {
+        let log = WebKit.LogChannel.Loading().releaseLog
+        log.log("\(releaseLogPrefix(), privacy: .public)tryRestoreScrollPosition:")
+
+        guard hasRunningProcess() else {
+            log.log("\(releaseLogPrefix(), privacy: .public)tryRestoreScrollPosition: page is not valid")
+            return
+        }
+
+        Messages.WebPage.sendTryRestoreScrollPosition(legacyMainFrameProcess(), webPageIDInMainFrameProcess().toUInt64())
+    }
+
+    @cxx
+    @implementation
+    func clearAudibleActivity() {
+        let log = WebKit.LogChannel.ProcessSuspension().releaseLog
+        log.log(
+            "\(releaseLogPrefix(), privacy: .public)clearAudibleActivity: UIProcess is releasing a foreground assertion because we are no longer playing audio"
+        )
+        dropAudibleActivity()
+        #if ENABLE_EXTENSION_CAPABILITIES
+        updateMediaCapability()
+        #endif
+    }
+
+    /// WEBPAGEPROXY_RELEASE_LOG's prefix: the page's address, its identifiers and its main frame process ID.
+    private func releaseLogPrefix() -> Swift.String {
+        "\(releaseLogPointer().description) - [pageProxyID=\(identifier().toUInt64()), webPageID=\(webPageIDInMainFrameProcess().toUInt64()), PID=\(legacyMainFrameProcess().processID())] WebPageProxy::"
+    }
 }
