@@ -275,8 +275,9 @@ struct RegisterPool: ~Copyable {
         }
     }
 
+    @inline(always)
     func isTemporary(_ register: RegisterID) -> Bool {
-        self[register].isTemporary
+        register.kind == .local && locals[Int(register.slot)].isTemporary
     }
 
     // A local, the register a retain or release almost always names, is counted at the call site; any other kind
