@@ -1203,6 +1203,94 @@ func cachedModFoldFixed(
     cachedModFoldDigits(&remainder, a.extracting(0..<aCount), b.extracting(0..<n), c, reducingOnceFirst: true)
 }
 
+// In-register 4-digit fold for aCount in 4...8 (covers 255/256-bit fold-path primes such as Curve25519 and
+// secp256k1). Keeps the 4-limb accumulator in scalar registers across both folds and the corrective reduction,
+// writing `remainder[0..<4]` once at the end instead of storing and reloading intermediate limbs.
+@inline(always)
+func cachedModFoldFixed4(
+    _ remainder: inout MutableSpan<UInt64>,
+    _ a: Span<UInt64>,
+    _ b: Span<UInt64>,
+    _ c: UInt64,
+    _ aCount: Int
+) {
+    let a = a.extracting(0..<aCount)
+    let b = b.extracting(0..<4)
+    precondition(remainder.count >= 4)
+
+    // First fold: r = a[0..3] + a[4..aCount-1] * c.
+    // aCount is a compile-time constant at every call site, so absent high limbs fold away.
+    var r0: UInt64
+    var r1: UInt64
+    var r2: UInt64
+    var r3: UInt64
+    var carry: UInt64
+    if aCount == 4 {
+        r0 = a[0]
+        r1 = a[1]
+        r2 = a[2]
+        r3 = a[3]
+        carry = 0
+    } else {
+        var p = UInt128(a[4]) * UInt128(c) &+ UInt128(a[0])
+        r0 = UInt64(truncatingIfNeeded: p)
+        p = (aCount > 5 ? UInt128(a[5]) * UInt128(c) : 0) &+ UInt128(a[1]) &+ (p >> 64)
+        r1 = UInt64(truncatingIfNeeded: p)
+        p = (aCount > 6 ? UInt128(a[6]) * UInt128(c) : 0) &+ UInt128(a[2]) &+ (p >> 64)
+        r2 = UInt64(truncatingIfNeeded: p)
+        p = (aCount > 7 ? UInt128(a[7]) * UInt128(c) : 0) &+ UInt128(a[3]) &+ (p >> 64)
+        r3 = UInt64(truncatingIfNeeded: p)
+        carry = UInt64(truncatingIfNeeded: p >> 64)
+
+        // Second fold: r += carry * c (branchless in registers).
+        let p2 = UInt128(carry) * UInt128(c)
+        var c0: UInt64 = 0
+        r0 = digitAdd(r0, UInt64(truncatingIfNeeded: p2), &c0)
+        var c1: UInt64 = 0
+        r1 = digitAdd(r1, UInt64(truncatingIfNeeded: p2 >> 64) &+ c0, &c1)
+        var c2: UInt64 = 0
+        r2 = digitAdd(r2, c1, &c2)
+        var c3: UInt64 = 0
+        r3 = digitAdd(r3, c2, &c3)
+        carry = c3
+    }
+
+    let b0 = b[0]
+    let b1 = b[1]
+    let b2 = b[2]
+    let b3 = b[3]
+
+    // When b's top bit is clear (e.g. 2^255 - 19), do one branch-free subtraction in registers so the common case
+    // avoids a 50/50 mispredicted branch. Use a bitwise mask because -O turns a ternary back into a branch.
+    if b3 >> (UInt64(digitBits) - 1) == 0 {
+        var bw: UInt64 = 0
+        let d0 = digitSub2(r0, b0, 0, &bw)
+        let d1 = digitSub2(r1, b1, bw, &bw)
+        let d2 = digitSub2(r2, b2, bw, &bw)
+        let d3 = digitSub2(r3, b3, bw, &bw)
+        let select = 0 &- UInt64((carry | (bw ^ 1)) != 0 ? 1 : 0)
+        r0 = (d0 & select) | (r0 & ~select)
+        r1 = (d1 & select) | (r1 & ~select)
+        r2 = (d2 & select) | (r2 & ~select)
+        r3 = (d3 & select) | (r3 & ~select)
+        carry &-= bw & select
+    }
+
+    while carry != 0 || (r3 > b3 || (r3 == b3 && (r2 > b2 || (r2 == b2 && (r1 > b1 || (r1 == b1 && r0 >= b0)))))) {
+        var bw: UInt64 = 0
+        r0 = digitSub2(r0, b0, 0, &bw)
+        r1 = digitSub2(r1, b1, bw, &bw)
+        r2 = digitSub2(r2, b2, bw, &bw)
+        r3 = digitSub2(r3, b3, bw, &bw)
+        carry &-= bw
+    }
+
+    remainder[0] = r0
+    remainder[1] = r1
+    remainder[2] = r2
+    remainder[3] = r3
+}
+
 // Subtract b from the value high * 2^(n * digitBits) + r once, if that value is at least b, and return the new high
 // digit. The difference is always formed and then selected in or discarded, so no branch depends on the comparison;
 // the borrow out of the low n digits answers it, since a borrow is covered exactly when high is non-zero.
@@ -1391,11 +1479,11 @@ func cachedModFoldDispatch(
         case (3, 4): cachedModFoldFixed(&remainder, a, b, foldFactor, 3, 4)
         case (3, 5): cachedModFoldFixed(&remainder, a, b, foldFactor, 3, 5)
         case (3, 6): cachedModFoldFixed(&remainder, a, b, foldFactor, 3, 6)
-        case (4, 4): cachedModFoldFixed(&remainder, a, b, foldFactor, 4, 4)
-        case (4, 5): cachedModFoldFixed(&remainder, a, b, foldFactor, 4, 5)
-        case (4, 6): cachedModFoldFixed(&remainder, a, b, foldFactor, 4, 6)
-        case (4, 7): cachedModFoldFixed(&remainder, a, b, foldFactor, 4, 7)
-        case (4, 8): cachedModFoldFixed(&remainder, a, b, foldFactor, 4, 8)
+        case (4, 4): cachedModFoldFixed4(&remainder, a, b, foldFactor, 4)
+        case (4, 5): cachedModFoldFixed4(&remainder, a, b, foldFactor, 5)
+        case (4, 6): cachedModFoldFixed4(&remainder, a, b, foldFactor, 6)
+        case (4, 7): cachedModFoldFixed4(&remainder, a, b, foldFactor, 7)
+        case (4, 8): cachedModFoldFixed4(&remainder, a, b, foldFactor, 8)
         default: cachedModFold(&remainder, a, b, foldFactor)
         }
         return n
