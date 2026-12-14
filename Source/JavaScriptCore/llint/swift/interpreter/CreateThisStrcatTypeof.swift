@@ -26,9 +26,9 @@
 // op_create_this's allocation inline (JIT::emit_op_create_this): a JSFunction callee with rare data, the
 // metadata's cached callee equal to it (or seenMultipleCalleeObjects), and room in the profile allocator's interval.
 // false = the C++ slow path (which also updates the cached callee and the profile).
-@unsafe @inline(always)
+@inline(always)
 func createThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                  _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64,
+                                  _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask,
                                   _ bounds: LLIntBounds) -> Bool {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
@@ -47,9 +47,9 @@ func createThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
 
 // op_strcat of 2 or 3 JSStrings (src, src - 1, src - 2: jsStringFromRegisterArray's order) as an inline
 // rope; anything else (other counts, a non-string, an empty string, the length limit) is the C++ slow path.
-@unsafe @inline(always)
+@inline(always)
 func strcatW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
-                              _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
+                              _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> Bool {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let src = W.reg(bs, pc, 2)
@@ -92,9 +92,9 @@ func strcatW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: Co
 // op_typeof (jsTypeStringForValue) for the cases it decides from the value alone: undefined, null, booleans,
 // numbers, strings, symbols, heap BigInts, JSFunctions, and objects that neither masquerade as undefined nor
 // override getCallData. The answer is one of VM::smallStrings; anything else is the C++ slow path.
-@unsafe @inline(always)
+@inline(always)
 func typeofW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
-                              _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
+                              _ numberTag: UInt64, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> Bool {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -131,7 +131,7 @@ func typeofW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: Co
 @_silgen_name("swift_llint_slow_direct_new_object")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -141,7 +141,7 @@ func llintSlowDirect_NewObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_object")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   // allocate from the profile's allocator inline (JIT::emit_op_new_object); the slow path below covers a
@@ -160,7 +160,7 @@ func opNewObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @_silgen_name("swift_llint_slow_direct_create_lexical_environment")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateLexicalEnvironment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateLexicalEnvironment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_lexical_environment, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -170,9 +170,9 @@ func llintSlowDirect_CreateLexicalEnvironment(_ md: MetadataTable, _ pb: Bytecod
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_lexical_environment")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateLexicalEnvironment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateLexicalEnvironment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe createLexicalEnvironmentW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
+  if createLexicalEnvironmentW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Narrow.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -184,7 +184,7 @@ func opCreateLexicalEnvironment(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_slow_direct_in_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_InByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_InByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_in_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -194,7 +194,7 @@ func llintSlowDirect_InByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_in_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -233,7 +233,7 @@ func opInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 
 @_silgen_name("swift_llint_op_switch_string")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
 #if !LLINT_NO_SWITCH_STRING
   // the string jump table lookup as a plain C call (tableIndex 1, scrutinee 2); a rope takes the slow path.
@@ -259,7 +259,7 @@ func opSwitchString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_switch_imm")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SwitchImm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SwitchImm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = callSlowPath(llint_slow_path_switch_imm, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
@@ -268,7 +268,7 @@ func llintSlowDirect_SwitchImm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @_silgen_name("swift_llint_slow_direct_switch_char")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SwitchChar(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SwitchChar(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = callSlowPath(llint_slow_path_switch_char, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }

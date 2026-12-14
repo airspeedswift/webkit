@@ -4,7 +4,7 @@
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_add(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_add(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAdd(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -14,7 +14,7 @@ func llintEntry_op_add(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_add_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_add_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAddWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -24,7 +24,7 @@ func llintEntry_op_add_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_add_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_add_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAddWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -34,7 +34,7 @@ func llintEntry_op_add_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_argument_count(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_argument_count(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opArgumentCount(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -44,7 +44,7 @@ func llintEntry_op_argument_count(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_argument_count_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_argument_count_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opArgumentCountWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -54,7 +54,7 @@ func llintEntry_op_argument_count_wide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_argument_count_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_argument_count_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opArgumentCountWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -64,7 +64,7 @@ func llintEntry_op_argument_count_wide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_async_iterator_next(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_async_iterator_next(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAsyncIteratorNext(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -74,7 +74,7 @@ func llintEntry_op_async_iterator_next(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_async_iterator_next_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_async_iterator_next_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAsyncIteratorNextWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -84,7 +84,7 @@ func llintEntry_op_async_iterator_next_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_async_iterator_next_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_async_iterator_next_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAsyncIteratorNextWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -94,7 +94,7 @@ func llintEntry_op_async_iterator_next_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_async_iterator_open(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_async_iterator_open(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAsyncIteratorOpen(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -104,7 +104,7 @@ func llintEntry_op_async_iterator_open(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_async_iterator_open_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_async_iterator_open_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -114,7 +114,7 @@ func llintEntry_op_async_iterator_open_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_async_iterator_open_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_async_iterator_open_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opAsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -124,7 +124,7 @@ func llintEntry_op_async_iterator_open_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_below(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_below(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBelow(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -134,7 +134,7 @@ func llintEntry_op_below(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_below_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_below_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBelowWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -144,7 +144,7 @@ func llintEntry_op_below_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_below_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_below_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBelowWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -154,7 +154,7 @@ func llintEntry_op_below_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_beloweq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_beloweq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBeloweq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -164,7 +164,7 @@ func llintEntry_op_beloweq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_beloweq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_beloweq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBeloweqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -174,7 +174,7 @@ func llintEntry_op_beloweq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_beloweq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_beloweq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBeloweqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -184,7 +184,7 @@ func llintEntry_op_beloweq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitand(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -194,7 +194,7 @@ func llintEntry_op_bitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitandWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -204,7 +204,7 @@ func llintEntry_op_bitand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitandWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -214,7 +214,7 @@ func llintEntry_op_bitand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitnot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitnot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitnot(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -224,7 +224,7 @@ func llintEntry_op_bitnot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitnot_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitnot_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitnotWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -234,7 +234,7 @@ func llintEntry_op_bitnot_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitnot_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitnot_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitnotWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -244,7 +244,7 @@ func llintEntry_op_bitnot_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitor(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -254,7 +254,7 @@ func llintEntry_op_bitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitor_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitor_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -264,7 +264,7 @@ func llintEntry_op_bitor_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitor_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitor_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -274,7 +274,7 @@ func llintEntry_op_bitor_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitxor(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -284,7 +284,7 @@ func llintEntry_op_bitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitxor_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitxor_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitxorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -294,7 +294,7 @@ func llintEntry_op_bitxor_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_bitxor_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_bitxor_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opBitxorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -304,7 +304,7 @@ func llintEntry_op_bitxor_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCall(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -314,7 +314,7 @@ func llintEntry_op_call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_direct_eval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_direct_eval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallDirectEval(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -324,7 +324,7 @@ func llintEntry_op_call_direct_eval(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_direct_eval_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_direct_eval_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallDirectEvalWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -334,7 +334,7 @@ func llintEntry_op_call_direct_eval_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_direct_eval_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_direct_eval_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallDirectEvalWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -344,7 +344,7 @@ func llintEntry_op_call_direct_eval_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_ignore_result(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_ignore_result(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallIgnoreResult(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -354,7 +354,7 @@ func llintEntry_op_call_ignore_result(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_ignore_result_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_ignore_result_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallIgnoreResultWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -364,7 +364,7 @@ func llintEntry_op_call_ignore_result_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_ignore_result_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_ignore_result_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallIgnoreResultWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -374,7 +374,7 @@ func llintEntry_op_call_ignore_result_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallVarargs(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -384,7 +384,7 @@ func llintEntry_op_call_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallVarargsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -394,7 +394,7 @@ func llintEntry_op_call_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallVarargsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -404,7 +404,7 @@ func llintEntry_op_call_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_varargs_with_spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_varargs_with_spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallVarargsWithSpread(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -414,7 +414,7 @@ func llintEntry_op_call_varargs_with_spread(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_varargs_with_spread_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_varargs_with_spread_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallVarargsWithSpreadWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -424,7 +424,7 @@ func llintEntry_op_call_varargs_with_spread_wide16(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_varargs_with_spread_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_varargs_with_spread_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallVarargsWithSpreadWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -434,7 +434,7 @@ func llintEntry_op_call_varargs_with_spread_wide32(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -444,7 +444,7 @@ func llintEntry_op_call_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_call_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_call_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCallWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -454,7 +454,7 @@ func llintEntry_op_call_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckPrivateBrand(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -464,7 +464,7 @@ func llintEntry_op_check_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_private_brand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_private_brand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckPrivateBrandWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -474,7 +474,7 @@ func llintEntry_op_check_private_brand_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_private_brand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_private_brand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckPrivateBrandWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -484,7 +484,7 @@ func llintEntry_op_check_private_brand_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_tdz(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_tdz(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckTdz(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -494,7 +494,7 @@ func llintEntry_op_check_tdz(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_tdz_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_tdz_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckTdzWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -504,7 +504,7 @@ func llintEntry_op_check_tdz_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_tdz_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_tdz_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckTdzWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -514,7 +514,7 @@ func llintEntry_op_check_tdz_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_traps(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_traps(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckTraps(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -524,7 +524,7 @@ func llintEntry_op_check_traps(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_traps_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_traps_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckTrapsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -534,7 +534,7 @@ func llintEntry_op_check_traps_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_check_traps_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_check_traps_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCheckTrapsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -544,7 +544,7 @@ func llintEntry_op_check_traps_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opConstruct(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -554,7 +554,7 @@ func llintEntry_op_construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_construct_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_construct_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opConstructVarargs(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -564,7 +564,7 @@ func llintEntry_op_construct_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_construct_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_construct_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opConstructVarargsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -574,7 +574,7 @@ func llintEntry_op_construct_varargs_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_construct_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_construct_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opConstructVarargsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -584,7 +584,7 @@ func llintEntry_op_construct_varargs_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_construct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_construct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opConstructWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -594,7 +594,7 @@ func llintEntry_op_construct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_construct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_construct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opConstructWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -604,7 +604,7 @@ func llintEntry_op_construct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_async_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_async_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateAsyncGenerator(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -614,7 +614,7 @@ func llintEntry_op_create_async_generator(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_async_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_async_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateAsyncGeneratorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -624,7 +624,7 @@ func llintEntry_op_create_async_generator_wide16(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_async_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_async_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateAsyncGeneratorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -634,7 +634,7 @@ func llintEntry_op_create_async_generator_wide32(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_cloned_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_cloned_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateClonedArguments(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -644,7 +644,7 @@ func llintEntry_op_create_cloned_arguments(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_cloned_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_cloned_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateClonedArgumentsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -654,7 +654,7 @@ func llintEntry_op_create_cloned_arguments_wide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_cloned_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_cloned_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateClonedArgumentsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -664,7 +664,7 @@ func llintEntry_op_create_cloned_arguments_wide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_direct_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_direct_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateDirectArguments(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -674,7 +674,7 @@ func llintEntry_op_create_direct_arguments(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_direct_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_direct_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateDirectArgumentsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -684,7 +684,7 @@ func llintEntry_op_create_direct_arguments_wide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_direct_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_direct_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateDirectArgumentsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -694,7 +694,7 @@ func llintEntry_op_create_direct_arguments_wide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateGenerator(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -704,7 +704,7 @@ func llintEntry_op_create_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_generator_frame_environment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_generator_frame_environment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateGeneratorFrameEnvironment(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -714,7 +714,7 @@ func llintEntry_op_create_generator_frame_environment(_ md: MetadataTable, _ pb:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_generator_frame_environment_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_generator_frame_environment_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateGeneratorFrameEnvironmentWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -724,7 +724,7 @@ func llintEntry_op_create_generator_frame_environment_wide16(_ md: MetadataTable
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_generator_frame_environment_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_generator_frame_environment_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateGeneratorFrameEnvironmentWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -734,7 +734,7 @@ func llintEntry_op_create_generator_frame_environment_wide32(_ md: MetadataTable
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateGeneratorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -744,7 +744,7 @@ func llintEntry_op_create_generator_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateGeneratorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -754,7 +754,7 @@ func llintEntry_op_create_generator_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_lexical_environment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_lexical_environment(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateLexicalEnvironment(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -764,7 +764,7 @@ func llintEntry_op_create_lexical_environment(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_lexical_environment_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_lexical_environment_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateLexicalEnvironmentWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -774,7 +774,7 @@ func llintEntry_op_create_lexical_environment_wide16(_ md: MetadataTable, _ pb: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_lexical_environment_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_lexical_environment_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateLexicalEnvironmentWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -784,7 +784,7 @@ func llintEntry_op_create_lexical_environment_wide32(_ md: MetadataTable, _ pb: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_promise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_promise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreatePromise(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -794,7 +794,7 @@ func llintEntry_op_create_promise(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_promise_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_promise_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreatePromiseWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -804,7 +804,7 @@ func llintEntry_op_create_promise_wide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_promise_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_promise_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreatePromiseWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -814,7 +814,7 @@ func llintEntry_op_create_promise_wide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_rest(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_rest(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateRest(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -824,7 +824,7 @@ func llintEntry_op_create_rest(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_rest_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_rest_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateRestWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -834,7 +834,7 @@ func llintEntry_op_create_rest_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_rest_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_rest_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateRestWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -844,7 +844,7 @@ func llintEntry_op_create_rest_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_scoped_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_scoped_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateScopedArguments(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -854,7 +854,7 @@ func llintEntry_op_create_scoped_arguments(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_scoped_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_scoped_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateScopedArgumentsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -864,7 +864,7 @@ func llintEntry_op_create_scoped_arguments_wide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_scoped_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_scoped_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateScopedArgumentsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -874,7 +874,7 @@ func llintEntry_op_create_scoped_arguments_wide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateThis(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -884,7 +884,7 @@ func llintEntry_op_create_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateThisWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -894,7 +894,7 @@ func llintEntry_op_create_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_create_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_create_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opCreateThisWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -904,7 +904,7 @@ func llintEntry_op_create_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_debug(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_debug(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDebug(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -914,7 +914,7 @@ func llintEntry_op_debug(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_debug_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_debug_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDebugWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -924,7 +924,7 @@ func llintEntry_op_debug_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_debug_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_debug_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDebugWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -934,7 +934,7 @@ func llintEntry_op_debug_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_dec(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_dec(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDec(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -944,7 +944,7 @@ func llintEntry_op_dec(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_dec_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_dec_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDecWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -954,7 +954,7 @@ func llintEntry_op_dec_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_dec_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_dec_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDecWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -964,7 +964,7 @@ func llintEntry_op_dec_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_define_accessor_property(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_define_accessor_property(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDefineAccessorProperty(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -974,7 +974,7 @@ func llintEntry_op_define_accessor_property(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_define_accessor_property_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_define_accessor_property_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDefineAccessorPropertyWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -984,7 +984,7 @@ func llintEntry_op_define_accessor_property_wide16(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_define_accessor_property_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_define_accessor_property_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDefineAccessorPropertyWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -994,7 +994,7 @@ func llintEntry_op_define_accessor_property_wide32(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_define_data_property(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_define_data_property(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDefineDataProperty(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1004,7 +1004,7 @@ func llintEntry_op_define_data_property(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_define_data_property_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_define_data_property_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDefineDataPropertyWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1014,7 +1014,7 @@ func llintEntry_op_define_data_property_wide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_define_data_property_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_define_data_property_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDefineDataPropertyWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1024,7 +1024,7 @@ func llintEntry_op_define_data_property_wide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_del_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_del_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDelById(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1034,7 +1034,7 @@ func llintEntry_op_del_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_del_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_del_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDelByIdWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1044,7 +1044,7 @@ func llintEntry_op_del_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_del_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_del_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDelByIdWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1054,7 +1054,7 @@ func llintEntry_op_del_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_del_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_del_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDelByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1064,7 +1064,7 @@ func llintEntry_op_del_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_del_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_del_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDelByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1074,7 +1074,7 @@ func llintEntry_op_del_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_del_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_del_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDelByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1084,7 +1084,7 @@ func llintEntry_op_del_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_div(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_div(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDiv(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1094,7 +1094,7 @@ func llintEntry_op_div(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_div_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_div_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDivWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1104,7 +1104,7 @@ func llintEntry_op_div_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_div_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_div_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opDivWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1114,7 +1114,7 @@ func llintEntry_op_div_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enter(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enter(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnter(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1124,7 +1124,7 @@ func llintEntry_op_enter(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_get_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_get_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorGetByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1134,7 +1134,7 @@ func llintEntry_op_enumerator_get_by_val(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_get_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_get_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorGetByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1144,7 +1144,7 @@ func llintEntry_op_enumerator_get_by_val_wide16(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_get_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_get_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorGetByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1154,7 +1154,7 @@ func llintEntry_op_enumerator_get_by_val_wide32(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_has_own_property(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_has_own_property(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorHasOwnProperty(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1164,7 +1164,7 @@ func llintEntry_op_enumerator_has_own_property(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_has_own_property_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_has_own_property_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorHasOwnPropertyWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1174,7 +1174,7 @@ func llintEntry_op_enumerator_has_own_property_wide16(_ md: MetadataTable, _ pb:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_has_own_property_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_has_own_property_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorHasOwnPropertyWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1184,7 +1184,7 @@ func llintEntry_op_enumerator_has_own_property_wide32(_ md: MetadataTable, _ pb:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_in_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_in_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorInByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1194,7 +1194,7 @@ func llintEntry_op_enumerator_in_by_val(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_in_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_in_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorInByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1204,7 +1204,7 @@ func llintEntry_op_enumerator_in_by_val_wide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_in_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_in_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorInByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1214,7 +1214,7 @@ func llintEntry_op_enumerator_in_by_val_wide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_next(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_next(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorNext(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1224,7 +1224,7 @@ func llintEntry_op_enumerator_next(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_next_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_next_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorNextWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1234,7 +1234,7 @@ func llintEntry_op_enumerator_next_wide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_next_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_next_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorNextWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1244,7 +1244,7 @@ func llintEntry_op_enumerator_next_wide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_put_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_put_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorPutByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1254,7 +1254,7 @@ func llintEntry_op_enumerator_put_by_val(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_put_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_put_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorPutByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1264,7 +1264,7 @@ func llintEntry_op_enumerator_put_by_val_wide16(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_enumerator_put_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_enumerator_put_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEnumeratorPutByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1274,7 +1274,7 @@ func llintEntry_op_enumerator_put_by_val_wide32(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1284,7 +1284,7 @@ func llintEntry_op_eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_eq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_eq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEqNull(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1294,7 +1294,7 @@ func llintEntry_op_eq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_eq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_eq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEqNullWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1304,7 +1304,7 @@ func llintEntry_op_eq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_eq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_eq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEqNullWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1314,7 +1314,7 @@ func llintEntry_op_eq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_eq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_eq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1324,7 +1324,7 @@ func llintEntry_op_eq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_eq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_eq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opEqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1334,7 +1334,7 @@ func llintEntry_op_eq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_argument(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_argument(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetArgument(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1344,7 +1344,7 @@ func llintEntry_op_get_argument(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_argument_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_argument_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetArgumentWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1354,7 +1354,7 @@ func llintEntry_op_get_argument_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_argument_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_argument_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetArgumentWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1364,7 +1364,7 @@ func llintEntry_op_get_argument_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetById(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1374,7 +1374,7 @@ func llintEntry_op_get_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id_direct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id_direct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByIdDirect(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1384,7 +1384,7 @@ func llintEntry_op_get_by_id_direct(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id_direct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id_direct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByIdDirectWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1394,7 +1394,7 @@ func llintEntry_op_get_by_id_direct_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id_direct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id_direct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByIdDirectWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1404,7 +1404,7 @@ func llintEntry_op_get_by_id_direct_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByIdWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1414,7 +1414,7 @@ func llintEntry_op_get_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByIdWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1424,7 +1424,7 @@ func llintEntry_op_get_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByIdWithThis(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1434,7 +1434,7 @@ func llintEntry_op_get_by_id_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id_with_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id_with_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByIdWithThisWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1444,7 +1444,7 @@ func llintEntry_op_get_by_id_with_this_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_id_with_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_id_with_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByIdWithThisWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1454,7 +1454,7 @@ func llintEntry_op_get_by_id_with_this_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1464,7 +1464,7 @@ func llintEntry_op_get_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1474,7 +1474,7 @@ func llintEntry_op_get_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1484,7 +1484,7 @@ func llintEntry_op_get_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_val_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_val_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByValWithThis(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1494,7 +1494,7 @@ func llintEntry_op_get_by_val_with_this(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_val_with_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_val_with_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByValWithThisWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1504,7 +1504,7 @@ func llintEntry_op_get_by_val_with_this_wide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_by_val_with_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_by_val_with_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetByValWithThisWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1514,7 +1514,7 @@ func llintEntry_op_get_by_val_with_this_wide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_from_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_from_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetFromArguments(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1524,7 +1524,7 @@ func llintEntry_op_get_from_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_from_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_from_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetFromArgumentsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1534,7 +1534,7 @@ func llintEntry_op_get_from_arguments_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_from_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_from_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetFromArgumentsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1544,7 +1544,7 @@ func llintEntry_op_get_from_arguments_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_from_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_from_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetFromScope(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1554,7 +1554,7 @@ func llintEntry_op_get_from_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_from_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_from_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetFromScopeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1564,7 +1564,7 @@ func llintEntry_op_get_from_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_from_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_from_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetFromScopeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1574,7 +1574,7 @@ func llintEntry_op_get_from_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_internal_field(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_internal_field(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetInternalField(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1584,7 +1584,7 @@ func llintEntry_op_get_internal_field(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_internal_field_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_internal_field_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetInternalFieldWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1594,7 +1594,7 @@ func llintEntry_op_get_internal_field_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_internal_field_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_internal_field_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetInternalFieldWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1604,7 +1604,7 @@ func llintEntry_op_get_internal_field_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_length(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_length(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetLength(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1614,7 +1614,7 @@ func llintEntry_op_get_length(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_length_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_length_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetLengthWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1624,7 +1624,7 @@ func llintEntry_op_get_length_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_length_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_length_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetLengthWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1634,7 +1634,7 @@ func llintEntry_op_get_length_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_parent_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_parent_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetParentScope(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1644,7 +1644,7 @@ func llintEntry_op_get_parent_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_parent_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_parent_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetParentScopeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1654,7 +1654,7 @@ func llintEntry_op_get_parent_scope_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_parent_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_parent_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetParentScopeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1664,7 +1664,7 @@ func llintEntry_op_get_parent_scope_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPrivateName(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1674,7 +1674,7 @@ func llintEntry_op_get_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPrivateNameWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1684,7 +1684,7 @@ func llintEntry_op_get_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPrivateNameWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1694,7 +1694,7 @@ func llintEntry_op_get_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_property_enumerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_property_enumerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPropertyEnumerator(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1704,7 +1704,7 @@ func llintEntry_op_get_property_enumerator(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_property_enumerator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_property_enumerator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPropertyEnumeratorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1714,7 +1714,7 @@ func llintEntry_op_get_property_enumerator_wide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_property_enumerator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_property_enumerator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPropertyEnumeratorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1724,7 +1724,7 @@ func llintEntry_op_get_property_enumerator_wide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_prototype_of(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_prototype_of(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPrototypeOf(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1734,7 +1734,7 @@ func llintEntry_op_get_prototype_of(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_prototype_of_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_prototype_of_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPrototypeOfWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1744,7 +1744,7 @@ func llintEntry_op_get_prototype_of_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_prototype_of_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_prototype_of_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetPrototypeOfWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1754,7 +1754,7 @@ func llintEntry_op_get_prototype_of_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetScope(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1764,7 +1764,7 @@ func llintEntry_op_get_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetScopeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1774,7 +1774,7 @@ func llintEntry_op_get_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_get_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_get_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGetScopeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1784,7 +1784,7 @@ func llintEntry_op_get_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_greater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_greater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGreater(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1794,7 +1794,7 @@ func llintEntry_op_greater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_greater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_greater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGreaterWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1804,7 +1804,7 @@ func llintEntry_op_greater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_greater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_greater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGreaterWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1814,7 +1814,7 @@ func llintEntry_op_greater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_greatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_greatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGreatereq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1824,7 +1824,7 @@ func llintEntry_op_greatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_greatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_greatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGreatereqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1834,7 +1834,7 @@ func llintEntry_op_greatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_greatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_greatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opGreatereqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1844,7 +1844,7 @@ func llintEntry_op_greatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasPrivateBrand(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1854,7 +1854,7 @@ func llintEntry_op_has_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_private_brand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_private_brand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasPrivateBrandWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1864,7 +1864,7 @@ func llintEntry_op_has_private_brand_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_private_brand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_private_brand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasPrivateBrandWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1874,7 +1874,7 @@ func llintEntry_op_has_private_brand_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasPrivateName(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1884,7 +1884,7 @@ func llintEntry_op_has_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasPrivateNameWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1894,7 +1894,7 @@ func llintEntry_op_has_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasPrivateNameWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1904,7 +1904,7 @@ func llintEntry_op_has_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_structure_with_flags(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_structure_with_flags(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasStructureWithFlags(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1914,7 +1914,7 @@ func llintEntry_op_has_structure_with_flags(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_structure_with_flags_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_structure_with_flags_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasStructureWithFlagsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1924,7 +1924,7 @@ func llintEntry_op_has_structure_with_flags_wide16(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_has_structure_with_flags_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_has_structure_with_flags_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opHasStructureWithFlagsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1934,7 +1934,7 @@ func llintEntry_op_has_structure_with_flags_wide32(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_identity_with_profile(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_identity_with_profile(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIdentityWithProfile(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1944,7 +1944,7 @@ func llintEntry_op_identity_with_profile(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_identity_with_profile_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_identity_with_profile_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIdentityWithProfileWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1954,7 +1954,7 @@ func llintEntry_op_identity_with_profile_wide16(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_identity_with_profile_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_identity_with_profile_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIdentityWithProfileWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1964,7 +1964,7 @@ func llintEntry_op_identity_with_profile_wide32(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_in_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_in_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInById(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1974,7 +1974,7 @@ func llintEntry_op_in_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_in_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_in_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInByIdWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1984,7 +1984,7 @@ func llintEntry_op_in_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_in_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_in_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInByIdWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1994,7 +1994,7 @@ func llintEntry_op_in_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_in_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_in_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2004,7 +2004,7 @@ func llintEntry_op_in_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_in_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_in_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2014,7 +2014,7 @@ func llintEntry_op_in_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_in_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_in_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2024,7 +2024,7 @@ func llintEntry_op_in_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_inc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_inc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInc(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2034,7 +2034,7 @@ func llintEntry_op_inc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_inc_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_inc_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIncWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2044,7 +2044,7 @@ func llintEntry_op_inc_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_inc_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_inc_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIncWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2054,7 +2054,7 @@ func llintEntry_op_inc_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInstanceof(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2064,7 +2064,7 @@ func llintEntry_op_instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_instanceof_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_instanceof_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInstanceofWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2074,7 +2074,7 @@ func llintEntry_op_instanceof_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_instanceof_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_instanceof_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opInstanceofWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2084,7 +2084,7 @@ func llintEntry_op_instanceof_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_boolean(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_boolean(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsBoolean(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2094,7 +2094,7 @@ func llintEntry_op_is_boolean(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_boolean_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_boolean_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsBooleanWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2104,7 +2104,7 @@ func llintEntry_op_is_boolean_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_boolean_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_boolean_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsBooleanWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2114,7 +2114,7 @@ func llintEntry_op_is_boolean_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_callable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_callable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsCallable(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2124,7 +2124,7 @@ func llintEntry_op_is_callable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_callable_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_callable_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsCallableWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2134,7 +2134,7 @@ func llintEntry_op_is_callable_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_callable_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_callable_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsCallableWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2144,7 +2144,7 @@ func llintEntry_op_is_callable_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_cell_with_type(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_cell_with_type(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsCellWithType(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2154,7 +2154,7 @@ func llintEntry_op_is_cell_with_type(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_cell_with_type_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_cell_with_type_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsCellWithTypeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2164,7 +2164,7 @@ func llintEntry_op_is_cell_with_type_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_cell_with_type_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_cell_with_type_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsCellWithTypeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2174,7 +2174,7 @@ func llintEntry_op_is_cell_with_type_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_constructor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_constructor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsConstructor(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2184,7 +2184,7 @@ func llintEntry_op_is_constructor(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_constructor_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_constructor_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsConstructorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2194,7 +2194,7 @@ func llintEntry_op_is_constructor_wide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_constructor_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_constructor_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsConstructorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2204,7 +2204,7 @@ func llintEntry_op_is_constructor_wide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_empty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_empty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsEmpty(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2214,7 +2214,7 @@ func llintEntry_op_is_empty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_empty_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_empty_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsEmptyWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2224,7 +2224,7 @@ func llintEntry_op_is_empty_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_empty_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_empty_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsEmptyWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2234,7 +2234,7 @@ func llintEntry_op_is_empty_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_number(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_number(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsNumber(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2244,7 +2244,7 @@ func llintEntry_op_is_number(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_number_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_number_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsNumberWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2254,7 +2254,7 @@ func llintEntry_op_is_number_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_number_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_number_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsNumberWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2264,7 +2264,7 @@ func llintEntry_op_is_number_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsObject(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2274,7 +2274,7 @@ func llintEntry_op_is_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsObjectWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2284,7 +2284,7 @@ func llintEntry_op_is_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsObjectWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2294,7 +2294,7 @@ func llintEntry_op_is_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_undefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_undefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsUndefinedOrNull(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2304,7 +2304,7 @@ func llintEntry_op_is_undefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_undefined_or_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_undefined_or_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsUndefinedOrNullWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2314,7 +2314,7 @@ func llintEntry_op_is_undefined_or_null_wide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_is_undefined_or_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_is_undefined_or_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIsUndefinedOrNullWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2324,7 +2324,7 @@ func llintEntry_op_is_undefined_or_null_wide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_close_check(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_close_check(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorCloseCheck(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2334,7 +2334,7 @@ func llintEntry_op_iterator_close_check(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_close_check_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_close_check_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorCloseCheckWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2344,7 +2344,7 @@ func llintEntry_op_iterator_close_check_wide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_close_check_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_close_check_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorCloseCheckWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2354,7 +2354,7 @@ func llintEntry_op_iterator_close_check_wide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_next(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_next(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorNext(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2364,7 +2364,7 @@ func llintEntry_op_iterator_next(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_next_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_next_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorNextWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2374,7 +2374,7 @@ func llintEntry_op_iterator_next_wide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_next_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_next_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorNextWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2384,7 +2384,7 @@ func llintEntry_op_iterator_next_wide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_open(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_open(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorOpen(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2394,7 +2394,7 @@ func llintEntry_op_iterator_open(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_open_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_open_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorOpenWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2404,7 +2404,7 @@ func llintEntry_op_iterator_open_wide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_iterator_open_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_iterator_open_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opIteratorOpenWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2414,7 +2414,7 @@ func llintEntry_op_iterator_open_wide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jbelow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jbelow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJbelow(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2424,7 +2424,7 @@ func llintEntry_op_jbelow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jbelow_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jbelow_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJbelowWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2434,7 +2434,7 @@ func llintEntry_op_jbelow_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jbelow_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jbelow_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJbelowWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2444,7 +2444,7 @@ func llintEntry_op_jbelow_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jbeloweq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jbeloweq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJbeloweq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2454,7 +2454,7 @@ func llintEntry_op_jbeloweq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jbeloweq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jbeloweq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJbeloweqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2464,7 +2464,7 @@ func llintEntry_op_jbeloweq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jbeloweq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jbeloweq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJbeloweqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2474,7 +2474,7 @@ func llintEntry_op_jbeloweq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2484,7 +2484,7 @@ func llintEntry_op_jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeqNull(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2494,7 +2494,7 @@ func llintEntry_op_jeq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeqNullWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2504,7 +2504,7 @@ func llintEntry_op_jeq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeqNullWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2514,7 +2514,7 @@ func llintEntry_op_jeq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq_ptr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq_ptr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeqPtr(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2524,7 +2524,7 @@ func llintEntry_op_jeq_ptr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq_ptr_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq_ptr_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeqPtrWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2534,7 +2534,7 @@ func llintEntry_op_jeq_ptr_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq_ptr_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq_ptr_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeqPtrWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2544,7 +2544,7 @@ func llintEntry_op_jeq_ptr_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2554,7 +2554,7 @@ func llintEntry_op_jeq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jeq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jeq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJeqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2564,7 +2564,7 @@ func llintEntry_op_jeq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jfalse(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jfalse(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJfalse(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2574,7 +2574,7 @@ func llintEntry_op_jfalse(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jfalse_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jfalse_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJfalseWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2584,7 +2584,7 @@ func llintEntry_op_jfalse_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jfalse_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jfalse_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJfalseWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2594,7 +2594,7 @@ func llintEntry_op_jfalse_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jgreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jgreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJgreater(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2604,7 +2604,7 @@ func llintEntry_op_jgreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jgreater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jgreater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJgreaterWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2614,7 +2614,7 @@ func llintEntry_op_jgreater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jgreater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jgreater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJgreaterWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2624,7 +2624,7 @@ func llintEntry_op_jgreater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jgreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jgreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJgreatereq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2634,7 +2634,7 @@ func llintEntry_op_jgreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jgreatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jgreatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJgreatereqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2644,7 +2644,7 @@ func llintEntry_op_jgreatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jgreatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jgreatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJgreatereqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2654,7 +2654,7 @@ func llintEntry_op_jgreatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJless(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2664,7 +2664,7 @@ func llintEntry_op_jless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jless_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jless_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJlessWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2674,7 +2674,7 @@ func llintEntry_op_jless_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jless_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jless_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJlessWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2684,7 +2684,7 @@ func llintEntry_op_jless_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJlesseq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2694,7 +2694,7 @@ func llintEntry_op_jlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jlesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jlesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJlesseqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2704,7 +2704,7 @@ func llintEntry_op_jlesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jlesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jlesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJlesseqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2714,7 +2714,7 @@ func llintEntry_op_jlesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jmp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jmp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJmp(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2724,7 +2724,7 @@ func llintEntry_op_jmp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jmp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jmp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJmpWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2734,7 +2734,7 @@ func llintEntry_op_jmp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jmp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jmp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJmpWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2744,7 +2744,7 @@ func llintEntry_op_jmp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2754,7 +2754,7 @@ func llintEntry_op_jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneqNull(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2764,7 +2764,7 @@ func llintEntry_op_jneq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneqNullWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2774,7 +2774,7 @@ func llintEntry_op_jneq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneqNullWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2784,7 +2784,7 @@ func llintEntry_op_jneq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq_ptr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq_ptr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneqPtr(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2794,7 +2794,7 @@ func llintEntry_op_jneq_ptr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq_ptr_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq_ptr_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneqPtrWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2804,7 +2804,7 @@ func llintEntry_op_jneq_ptr_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq_ptr_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq_ptr_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneqPtrWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2814,7 +2814,7 @@ func llintEntry_op_jneq_ptr_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2824,7 +2824,7 @@ func llintEntry_op_jneq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jneq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jneq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJneqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2834,7 +2834,7 @@ func llintEntry_op_jneq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jngreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jngreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJngreater(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2844,7 +2844,7 @@ func llintEntry_op_jngreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jngreater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jngreater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJngreaterWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2854,7 +2854,7 @@ func llintEntry_op_jngreater_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jngreater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jngreater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJngreaterWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2864,7 +2864,7 @@ func llintEntry_op_jngreater_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jngreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jngreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJngreatereq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2874,7 +2874,7 @@ func llintEntry_op_jngreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jngreatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jngreatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJngreatereqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2884,7 +2884,7 @@ func llintEntry_op_jngreatereq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jngreatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jngreatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJngreatereqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2894,7 +2894,7 @@ func llintEntry_op_jngreatereq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnless(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2904,7 +2904,7 @@ func llintEntry_op_jnless(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnless_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnless_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnlessWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2914,7 +2914,7 @@ func llintEntry_op_jnless_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnless_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnless_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnlessWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2924,7 +2924,7 @@ func llintEntry_op_jnless_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnlesseq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2934,7 +2934,7 @@ func llintEntry_op_jnlesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnlesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnlesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnlesseqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2944,7 +2944,7 @@ func llintEntry_op_jnlesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnlesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnlesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnlesseqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2954,7 +2954,7 @@ func llintEntry_op_jnlesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnstricteq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2964,7 +2964,7 @@ func llintEntry_op_jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnstricteqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2974,7 +2974,7 @@ func llintEntry_op_jnstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnstricteqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2984,7 +2984,7 @@ func llintEntry_op_jnstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnundefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnundefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnundefinedOrNull(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -2994,7 +2994,7 @@ func llintEntry_op_jnundefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnundefined_or_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnundefined_or_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnundefinedOrNullWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3004,7 +3004,7 @@ func llintEntry_op_jnundefined_or_null_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jnundefined_or_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jnundefined_or_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJnundefinedOrNullWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3014,7 +3014,7 @@ func llintEntry_op_jnundefined_or_null_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJstricteq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3024,7 +3024,7 @@ func llintEntry_op_jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJstricteqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3034,7 +3034,7 @@ func llintEntry_op_jstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJstricteqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3044,7 +3044,7 @@ func llintEntry_op_jstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jtrue(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jtrue(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJtrue(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3054,7 +3054,7 @@ func llintEntry_op_jtrue(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jtrue_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jtrue_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJtrueWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3064,7 +3064,7 @@ func llintEntry_op_jtrue_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jtrue_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jtrue_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJtrueWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3074,7 +3074,7 @@ func llintEntry_op_jtrue_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jundefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jundefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJundefinedOrNull(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3084,7 +3084,7 @@ func llintEntry_op_jundefined_or_null(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jundefined_or_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jundefined_or_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJundefinedOrNullWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3094,7 +3094,7 @@ func llintEntry_op_jundefined_or_null_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_jundefined_or_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_jundefined_or_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opJundefinedOrNullWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3104,7 +3104,7 @@ func llintEntry_op_jundefined_or_null_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_less(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_less(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLess(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3114,7 +3114,7 @@ func llintEntry_op_less(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_less_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_less_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLessWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3124,7 +3124,7 @@ func llintEntry_op_less_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_less_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_less_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLessWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3134,7 +3134,7 @@ func llintEntry_op_less_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_lesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_lesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLesseq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3144,7 +3144,7 @@ func llintEntry_op_lesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_lesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_lesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLesseqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3154,7 +3154,7 @@ func llintEntry_op_lesseq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_lesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_lesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLesseqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3164,7 +3164,7 @@ func llintEntry_op_lesseq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_log_shadow_chicken_prologue(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_log_shadow_chicken_prologue(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLogShadowChickenPrologue(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3174,7 +3174,7 @@ func llintEntry_op_log_shadow_chicken_prologue(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_log_shadow_chicken_prologue_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_log_shadow_chicken_prologue_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLogShadowChickenPrologueWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3184,7 +3184,7 @@ func llintEntry_op_log_shadow_chicken_prologue_wide16(_ md: MetadataTable, _ pb:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_log_shadow_chicken_prologue_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_log_shadow_chicken_prologue_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLogShadowChickenPrologueWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3194,7 +3194,7 @@ func llintEntry_op_log_shadow_chicken_prologue_wide32(_ md: MetadataTable, _ pb:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_log_shadow_chicken_tail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_log_shadow_chicken_tail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLogShadowChickenTail(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3204,7 +3204,7 @@ func llintEntry_op_log_shadow_chicken_tail(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_log_shadow_chicken_tail_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_log_shadow_chicken_tail_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLogShadowChickenTailWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3214,7 +3214,7 @@ func llintEntry_op_log_shadow_chicken_tail_wide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_log_shadow_chicken_tail_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_log_shadow_chicken_tail_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLogShadowChickenTailWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3224,7 +3224,7 @@ func llintEntry_op_log_shadow_chicken_tail_wide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_loop_hint(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_loop_hint(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLoopHint(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3234,7 +3234,7 @@ func llintEntry_op_loop_hint(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_loop_hint_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_loop_hint_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLoopHintWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3244,7 +3244,7 @@ func llintEntry_op_loop_hint_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_loop_hint_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_loop_hint_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLoopHintWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3254,7 +3254,7 @@ func llintEntry_op_loop_hint_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_lshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_lshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLshift(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3264,7 +3264,7 @@ func llintEntry_op_lshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_lshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_lshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLshiftWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3274,7 +3274,7 @@ func llintEntry_op_lshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_lshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_lshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opLshiftWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3284,7 +3284,7 @@ func llintEntry_op_lshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opMod(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3294,7 +3294,7 @@ func llintEntry_op_mod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mod_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mod_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opModWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3304,7 +3304,7 @@ func llintEntry_op_mod_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mod_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mod_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opModWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3314,7 +3314,7 @@ func llintEntry_op_mod_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mov(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mov(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opMov(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3324,7 +3324,7 @@ func llintEntry_op_mov(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mov_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mov_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opMovWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3334,7 +3334,7 @@ func llintEntry_op_mov_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mov_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mov_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opMovWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3344,7 +3344,7 @@ func llintEntry_op_mov_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mul(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mul(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opMul(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3354,7 +3354,7 @@ func llintEntry_op_mul(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mul_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mul_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opMulWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3364,7 +3364,7 @@ func llintEntry_op_mul_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_mul_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_mul_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opMulWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3374,7 +3374,7 @@ func llintEntry_op_mul_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_negate(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_negate(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNegate(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3384,7 +3384,7 @@ func llintEntry_op_negate(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_negate_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_negate_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNegateWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3394,7 +3394,7 @@ func llintEntry_op_negate_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_negate_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_negate_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNegateWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3404,7 +3404,7 @@ func llintEntry_op_negate_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNeq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3414,7 +3414,7 @@ func llintEntry_op_neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_neq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_neq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNeqNull(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3424,7 +3424,7 @@ func llintEntry_op_neq_null(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_neq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_neq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNeqNullWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3434,7 +3434,7 @@ func llintEntry_op_neq_null_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_neq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_neq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNeqNullWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3444,7 +3444,7 @@ func llintEntry_op_neq_null_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_neq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_neq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNeqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3454,7 +3454,7 @@ func llintEntry_op_neq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_neq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_neq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNeqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3464,7 +3464,7 @@ func llintEntry_op_neq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArray(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3474,7 +3474,7 @@ func llintEntry_op_new_array(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_buffer(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_buffer(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayBuffer(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3484,7 +3484,7 @@ func llintEntry_op_new_array_buffer(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_buffer_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_buffer_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayBufferWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3494,7 +3494,7 @@ func llintEntry_op_new_array_buffer_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_buffer_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_buffer_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayBufferWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3504,7 +3504,7 @@ func llintEntry_op_new_array_buffer_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3514,7 +3514,7 @@ func llintEntry_op_new_array_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3524,7 +3524,7 @@ func llintEntry_op_new_array_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_size(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_size(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSize(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3534,7 +3534,7 @@ func llintEntry_op_new_array_with_size(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_size_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_size_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSizeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3544,7 +3544,7 @@ func llintEntry_op_new_array_with_size_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_size_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_size_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSizeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3554,7 +3554,7 @@ func llintEntry_op_new_array_with_size_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_species(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_species(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSpecies(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3564,7 +3564,7 @@ func llintEntry_op_new_array_with_species(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_species_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_species_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSpeciesWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3574,7 +3574,7 @@ func llintEntry_op_new_array_with_species_wide16(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_species_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_species_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSpeciesWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3584,7 +3584,7 @@ func llintEntry_op_new_array_with_species_wide32(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSpread(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3594,7 +3594,7 @@ func llintEntry_op_new_array_with_spread(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_spread_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_spread_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSpreadWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3604,7 +3604,7 @@ func llintEntry_op_new_array_with_spread_wide16(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_array_with_spread_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_array_with_spread_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewArrayWithSpreadWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3614,7 +3614,7 @@ func llintEntry_op_new_array_with_spread_wide32(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFunc(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3624,7 +3624,7 @@ func llintEntry_op_new_async_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFuncExp(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3634,7 +3634,7 @@ func llintEntry_op_new_async_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFuncExpWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3644,7 +3644,7 @@ func llintEntry_op_new_async_func_exp_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFuncExpWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3654,7 +3654,7 @@ func llintEntry_op_new_async_func_exp_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFuncWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3664,7 +3664,7 @@ func llintEntry_op_new_async_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFuncWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3674,7 +3674,7 @@ func llintEntry_op_new_async_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_function_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_function_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFunctionGenerator(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3684,7 +3684,7 @@ func llintEntry_op_new_async_function_generator(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_function_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_function_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFunctionGeneratorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3694,7 +3694,7 @@ func llintEntry_op_new_async_function_generator_wide16(_ md: MetadataTable, _ pb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_function_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_function_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncFunctionGeneratorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3704,7 +3704,7 @@ func llintEntry_op_new_async_function_generator_wide32(_ md: MetadataTable, _ pb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_generator_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_generator_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncGeneratorFunc(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3714,7 +3714,7 @@ func llintEntry_op_new_async_generator_func(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_generator_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_generator_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncGeneratorFuncExp(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3724,7 +3724,7 @@ func llintEntry_op_new_async_generator_func_exp(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_generator_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_generator_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncGeneratorFuncExpWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3734,7 +3734,7 @@ func llintEntry_op_new_async_generator_func_exp_wide16(_ md: MetadataTable, _ pb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_generator_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_generator_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncGeneratorFuncExpWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3744,7 +3744,7 @@ func llintEntry_op_new_async_generator_func_exp_wide32(_ md: MetadataTable, _ pb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_generator_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_generator_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncGeneratorFuncWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3754,7 +3754,7 @@ func llintEntry_op_new_async_generator_func_wide16(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_async_generator_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_async_generator_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewAsyncGeneratorFuncWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3764,7 +3764,7 @@ func llintEntry_op_new_async_generator_func_wide32(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewFunc(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3774,7 +3774,7 @@ func llintEntry_op_new_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewFuncExp(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3784,7 +3784,7 @@ func llintEntry_op_new_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewFuncExpWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3794,7 +3794,7 @@ func llintEntry_op_new_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewFuncExpWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3804,7 +3804,7 @@ func llintEntry_op_new_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewFuncWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3814,7 +3814,7 @@ func llintEntry_op_new_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewFuncWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3824,7 +3824,7 @@ func llintEntry_op_new_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGenerator(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3834,7 +3834,7 @@ func llintEntry_op_new_generator(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator_func(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGeneratorFunc(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3844,7 +3844,7 @@ func llintEntry_op_new_generator_func(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator_func_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGeneratorFuncExp(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3854,7 +3854,7 @@ func llintEntry_op_new_generator_func_exp(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator_func_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGeneratorFuncExpWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3864,7 +3864,7 @@ func llintEntry_op_new_generator_func_exp_wide16(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator_func_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGeneratorFuncExpWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3874,7 +3874,7 @@ func llintEntry_op_new_generator_func_exp_wide32(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator_func_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGeneratorFuncWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3884,7 +3884,7 @@ func llintEntry_op_new_generator_func_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator_func_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGeneratorFuncWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3894,7 +3894,7 @@ func llintEntry_op_new_generator_func_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGeneratorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3904,7 +3904,7 @@ func llintEntry_op_new_generator_wide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewGeneratorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3914,7 +3914,7 @@ func llintEntry_op_new_generator_wide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewObject(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3924,7 +3924,7 @@ func llintEntry_op_new_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewObjectWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3934,7 +3934,7 @@ func llintEntry_op_new_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewObjectWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3944,7 +3944,7 @@ func llintEntry_op_new_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_promise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_promise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewPromise(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3954,7 +3954,7 @@ func llintEntry_op_new_promise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_promise_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_promise_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewPromiseWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3964,7 +3964,7 @@ func llintEntry_op_new_promise_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_promise_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_promise_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewPromiseWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3974,7 +3974,7 @@ func llintEntry_op_new_promise_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_reg_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_reg_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewRegExp(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3984,7 +3984,7 @@ func llintEntry_op_new_reg_exp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_reg_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_reg_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewRegExpWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -3994,7 +3994,7 @@ func llintEntry_op_new_reg_exp_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_new_reg_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_new_reg_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNewRegExpWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4004,7 +4004,7 @@ func llintEntry_op_new_reg_exp_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_nop(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_nop(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNop(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4014,7 +4014,7 @@ func llintEntry_op_nop(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_nop_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_nop_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNopWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4024,7 +4024,7 @@ func llintEntry_op_nop_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_nop_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_nop_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNopWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4034,7 +4034,7 @@ func llintEntry_op_nop_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_not(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_not(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNot(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4044,7 +4044,7 @@ func llintEntry_op_not(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_not_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_not_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNotWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4054,7 +4054,7 @@ func llintEntry_op_not_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_not_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_not_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNotWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4064,7 +4064,7 @@ func llintEntry_op_not_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNstricteq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4074,7 +4074,7 @@ func llintEntry_op_nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_nstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_nstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNstricteqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4084,7 +4084,7 @@ func llintEntry_op_nstricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_nstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_nstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opNstricteqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4094,7 +4094,7 @@ func llintEntry_op_nstricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_pow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_pow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPow(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4104,7 +4104,7 @@ func llintEntry_op_pow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_pow_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_pow_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPowWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4114,7 +4114,7 @@ func llintEntry_op_pow_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_pow_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_pow_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPowWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4124,7 +4124,7 @@ func llintEntry_op_pow_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_profile_control_flow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_profile_control_flow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opProfileControlFlow(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4134,7 +4134,7 @@ func llintEntry_op_profile_control_flow(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_profile_control_flow_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_profile_control_flow_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opProfileControlFlowWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4144,7 +4144,7 @@ func llintEntry_op_profile_control_flow_wide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_profile_control_flow_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_profile_control_flow_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opProfileControlFlowWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4154,7 +4154,7 @@ func llintEntry_op_profile_control_flow_wide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_profile_type(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_profile_type(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opProfileType(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4164,7 +4164,7 @@ func llintEntry_op_profile_type(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_profile_type_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_profile_type_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opProfileTypeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4174,7 +4174,7 @@ func llintEntry_op_profile_type_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_profile_type_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_profile_type_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opProfileTypeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4184,7 +4184,7 @@ func llintEntry_op_profile_type_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_push_with_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_push_with_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPushWithScope(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4194,7 +4194,7 @@ func llintEntry_op_push_with_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_push_with_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_push_with_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPushWithScopeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4204,7 +4204,7 @@ func llintEntry_op_push_with_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_push_with_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_push_with_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPushWithScopeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4214,7 +4214,7 @@ func llintEntry_op_push_with_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutById(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4224,7 +4224,7 @@ func llintEntry_op_put_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByIdWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4234,7 +4234,7 @@ func llintEntry_op_put_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByIdWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4244,7 +4244,7 @@ func llintEntry_op_put_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_id_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_id_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByIdWithThis(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4254,7 +4254,7 @@ func llintEntry_op_put_by_id_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_id_with_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_id_with_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByIdWithThisWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4264,7 +4264,7 @@ func llintEntry_op_put_by_id_with_this_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_id_with_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_id_with_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByIdWithThisWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4274,7 +4274,7 @@ func llintEntry_op_put_by_id_with_this_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4284,7 +4284,7 @@ func llintEntry_op_put_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val_direct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val_direct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByValDirect(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4294,7 +4294,7 @@ func llintEntry_op_put_by_val_direct(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val_direct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val_direct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByValDirectWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4304,7 +4304,7 @@ func llintEntry_op_put_by_val_direct_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val_direct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val_direct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByValDirectWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4314,7 +4314,7 @@ func llintEntry_op_put_by_val_direct_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4324,7 +4324,7 @@ func llintEntry_op_put_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4334,7 +4334,7 @@ func llintEntry_op_put_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val_with_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByValWithThis(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4344,7 +4344,7 @@ func llintEntry_op_put_by_val_with_this(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val_with_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val_with_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByValWithThisWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4354,7 +4354,7 @@ func llintEntry_op_put_by_val_with_this_wide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_by_val_with_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_by_val_with_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutByValWithThisWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4364,7 +4364,7 @@ func llintEntry_op_put_by_val_with_this_wide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterById(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4374,7 +4374,7 @@ func llintEntry_op_put_getter_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterByIdWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4384,7 +4384,7 @@ func llintEntry_op_put_getter_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterByIdWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4394,7 +4394,7 @@ func llintEntry_op_put_getter_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4404,7 +4404,7 @@ func llintEntry_op_put_getter_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4414,7 +4414,7 @@ func llintEntry_op_put_getter_by_val_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4424,7 +4424,7 @@ func llintEntry_op_put_getter_by_val_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_setter_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_setter_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterSetterById(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4434,7 +4434,7 @@ func llintEntry_op_put_getter_setter_by_id(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_setter_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_setter_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterSetterByIdWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4444,7 +4444,7 @@ func llintEntry_op_put_getter_setter_by_id_wide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_getter_setter_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_getter_setter_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutGetterSetterByIdWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4454,7 +4454,7 @@ func llintEntry_op_put_getter_setter_by_id_wide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_internal_field(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_internal_field(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutInternalField(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4464,7 +4464,7 @@ func llintEntry_op_put_internal_field(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_internal_field_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_internal_field_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutInternalFieldWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4474,7 +4474,7 @@ func llintEntry_op_put_internal_field_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_internal_field_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_internal_field_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutInternalFieldWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4484,7 +4484,7 @@ func llintEntry_op_put_internal_field_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutPrivateName(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4494,7 +4494,7 @@ func llintEntry_op_put_private_name(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutPrivateNameWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4504,7 +4504,7 @@ func llintEntry_op_put_private_name_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutPrivateNameWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4514,7 +4514,7 @@ func llintEntry_op_put_private_name_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_setter_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_setter_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutSetterById(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4524,7 +4524,7 @@ func llintEntry_op_put_setter_by_id(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_setter_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_setter_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutSetterByIdWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4534,7 +4534,7 @@ func llintEntry_op_put_setter_by_id_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_setter_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_setter_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutSetterByIdWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4544,7 +4544,7 @@ func llintEntry_op_put_setter_by_id_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_setter_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_setter_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutSetterByVal(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4554,7 +4554,7 @@ func llintEntry_op_put_setter_by_val(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_setter_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_setter_by_val_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutSetterByValWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4564,7 +4564,7 @@ func llintEntry_op_put_setter_by_val_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_setter_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_setter_by_val_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutSetterByValWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4574,7 +4574,7 @@ func llintEntry_op_put_setter_by_val_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_to_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_to_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutToArguments(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4584,7 +4584,7 @@ func llintEntry_op_put_to_arguments(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_to_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_to_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutToArgumentsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4594,7 +4594,7 @@ func llintEntry_op_put_to_arguments_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_to_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_to_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutToArgumentsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4604,7 +4604,7 @@ func llintEntry_op_put_to_arguments_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_to_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_to_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutToScope(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4614,7 +4614,7 @@ func llintEntry_op_put_to_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_to_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_to_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutToScopeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4624,7 +4624,7 @@ func llintEntry_op_put_to_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_put_to_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_put_to_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opPutToScopeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4634,7 +4634,7 @@ func llintEntry_op_put_to_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_resolve_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_resolve_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opResolveScope(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4644,7 +4644,7 @@ func llintEntry_op_resolve_scope(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opResolveScopeForHoistingFuncDeclInEval(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4654,7 +4654,7 @@ func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval(_ md: MetadataTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opResolveScopeForHoistingFuncDeclInEvalWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4664,7 +4664,7 @@ func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval_wide16(_ md: Met
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opResolveScopeForHoistingFuncDeclInEvalWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4674,7 +4674,7 @@ func llintEntry_op_resolve_scope_for_hoisting_func_decl_in_eval_wide32(_ md: Met
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_resolve_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_resolve_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opResolveScopeWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4684,7 +4684,7 @@ func llintEntry_op_resolve_scope_wide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_resolve_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_resolve_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opResolveScopeWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4694,7 +4694,7 @@ func llintEntry_op_resolve_scope_wide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_restore_generator_locals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_restore_generator_locals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRestoreGeneratorLocals(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4704,7 +4704,7 @@ func llintEntry_op_restore_generator_locals(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_restore_generator_locals_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_restore_generator_locals_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRestoreGeneratorLocalsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4714,7 +4714,7 @@ func llintEntry_op_restore_generator_locals_wide16(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_restore_generator_locals_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_restore_generator_locals_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRestoreGeneratorLocalsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4724,7 +4724,7 @@ func llintEntry_op_restore_generator_locals_wide32(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_ret(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_ret(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRet(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4734,7 +4734,7 @@ func llintEntry_op_ret(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_ret_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_ret_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRetWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4744,7 +4744,7 @@ func llintEntry_op_ret_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_ret_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_ret_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRetWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4754,7 +4754,7 @@ func llintEntry_op_ret_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_rshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_rshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRshift(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4764,7 +4764,7 @@ func llintEntry_op_rshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_rshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_rshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRshiftWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4774,7 +4774,7 @@ func llintEntry_op_rshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_rshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_rshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opRshiftWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4784,7 +4784,7 @@ func llintEntry_op_rshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_save_generator_locals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_save_generator_locals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSaveGeneratorLocals(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4794,7 +4794,7 @@ func llintEntry_op_save_generator_locals(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_save_generator_locals_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_save_generator_locals_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSaveGeneratorLocalsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4804,7 +4804,7 @@ func llintEntry_op_save_generator_locals_wide16(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_save_generator_locals_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_save_generator_locals_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSaveGeneratorLocalsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4814,7 +4814,7 @@ func llintEntry_op_save_generator_locals_wide32(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_set_function_name(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_set_function_name(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSetFunctionName(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4824,7 +4824,7 @@ func llintEntry_op_set_function_name(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_set_function_name_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_set_function_name_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSetFunctionNameWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4834,7 +4834,7 @@ func llintEntry_op_set_function_name_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_set_function_name_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_set_function_name_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSetFunctionNameWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4844,7 +4844,7 @@ func llintEntry_op_set_function_name_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_set_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_set_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSetPrivateBrand(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4854,7 +4854,7 @@ func llintEntry_op_set_private_brand(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_set_private_brand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_set_private_brand_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSetPrivateBrandWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4864,7 +4864,7 @@ func llintEntry_op_set_private_brand_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_set_private_brand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_set_private_brand_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSetPrivateBrandWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4874,7 +4874,7 @@ func llintEntry_op_set_private_brand_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSpread(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4884,7 +4884,7 @@ func llintEntry_op_spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_spread_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_spread_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSpreadWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4894,7 +4894,7 @@ func llintEntry_op_spread_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_spread_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_spread_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSpreadWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4904,7 +4904,7 @@ func llintEntry_op_spread_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_strcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_strcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opStrcat(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4914,7 +4914,7 @@ func llintEntry_op_strcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_strcat_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_strcat_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opStrcatWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4924,7 +4924,7 @@ func llintEntry_op_strcat_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_strcat_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_strcat_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opStrcatWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4934,7 +4934,7 @@ func llintEntry_op_strcat_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opStricteq(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4944,7 +4944,7 @@ func llintEntry_op_stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_stricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_stricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opStricteqWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4954,7 +4954,7 @@ func llintEntry_op_stricteq_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_stricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_stricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opStricteqWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4964,7 +4964,7 @@ func llintEntry_op_stricteq_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_sub(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_sub(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSub(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4974,7 +4974,7 @@ func llintEntry_op_sub(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_sub_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_sub_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSubWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4984,7 +4984,7 @@ func llintEntry_op_sub_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_sub_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_sub_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSubWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -4994,7 +4994,7 @@ func llintEntry_op_sub_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperConstruct(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5004,7 +5004,7 @@ func llintEntry_op_super_construct(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_construct_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_construct_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperConstructVarargs(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5014,7 +5014,7 @@ func llintEntry_op_super_construct_varargs(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_construct_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_construct_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperConstructVarargsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5024,7 +5024,7 @@ func llintEntry_op_super_construct_varargs_wide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_construct_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_construct_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperConstructVarargsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5034,7 +5034,7 @@ func llintEntry_op_super_construct_varargs_wide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_construct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_construct_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperConstructWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5044,7 +5044,7 @@ func llintEntry_op_super_construct_wide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_construct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_construct_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperConstructWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5054,7 +5054,7 @@ func llintEntry_op_super_construct_wide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_sampler_begin(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_sampler_begin(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperSamplerBegin(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5064,7 +5064,7 @@ func llintEntry_op_super_sampler_begin(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_sampler_begin_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_sampler_begin_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperSamplerBeginWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5074,7 +5074,7 @@ func llintEntry_op_super_sampler_begin_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_sampler_begin_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_sampler_begin_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperSamplerBeginWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5084,7 +5084,7 @@ func llintEntry_op_super_sampler_begin_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_sampler_end(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_sampler_end(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperSamplerEnd(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5094,7 +5094,7 @@ func llintEntry_op_super_sampler_end(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_sampler_end_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_sampler_end_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperSamplerEndWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5104,7 +5104,7 @@ func llintEntry_op_super_sampler_end_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_super_sampler_end_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_super_sampler_end_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSuperSamplerEndWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5114,7 +5114,7 @@ func llintEntry_op_super_sampler_end_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_char(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_char(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchChar(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5124,7 +5124,7 @@ func llintEntry_op_switch_char(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_char_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_char_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchCharWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5134,7 +5134,7 @@ func llintEntry_op_switch_char_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_char_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_char_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchCharWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5144,7 +5144,7 @@ func llintEntry_op_switch_char_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_imm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_imm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchImm(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5154,7 +5154,7 @@ func llintEntry_op_switch_imm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_imm_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_imm_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchImmWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5164,7 +5164,7 @@ func llintEntry_op_switch_imm_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_imm_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_imm_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchImmWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5174,7 +5174,7 @@ func llintEntry_op_switch_imm_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_string(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_string(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchString(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5184,7 +5184,7 @@ func llintEntry_op_switch_string(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_string_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_string_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchStringWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5194,7 +5194,7 @@ func llintEntry_op_switch_string_wide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_switch_string_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_switch_string_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opSwitchStringWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5204,7 +5204,7 @@ func llintEntry_op_switch_string_wide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_tail_call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_tail_call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTailCall(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5214,7 +5214,7 @@ func llintEntry_op_tail_call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_tail_call_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_tail_call_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTailCallVarargs(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5224,7 +5224,7 @@ func llintEntry_op_tail_call_varargs(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_tail_call_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_tail_call_varargs_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTailCallVarargsWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5234,7 +5234,7 @@ func llintEntry_op_tail_call_varargs_wide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_tail_call_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_tail_call_varargs_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTailCallVarargsWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5244,7 +5244,7 @@ func llintEntry_op_tail_call_varargs_wide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_tail_call_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_tail_call_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTailCallWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5254,7 +5254,7 @@ func llintEntry_op_tail_call_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_tail_call_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_tail_call_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTailCallWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5264,7 +5264,7 @@ func llintEntry_op_tail_call_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_throw(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_throw(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opThrow(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5274,7 +5274,7 @@ func llintEntry_op_throw(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_throw_static_error(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_throw_static_error(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opThrowStaticError(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5284,7 +5284,7 @@ func llintEntry_op_throw_static_error(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_throw_static_error_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_throw_static_error_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opThrowStaticErrorWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5294,7 +5294,7 @@ func llintEntry_op_throw_static_error_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_throw_static_error_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_throw_static_error_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opThrowStaticErrorWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5304,7 +5304,7 @@ func llintEntry_op_throw_static_error_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_throw_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_throw_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opThrowWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5314,7 +5314,7 @@ func llintEntry_op_throw_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_throw_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_throw_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opThrowWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5324,7 +5324,7 @@ func llintEntry_op_throw_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_number(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_number(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToNumber(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5334,7 +5334,7 @@ func llintEntry_op_to_number(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_number_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_number_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToNumberWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5344,7 +5344,7 @@ func llintEntry_op_to_number_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_number_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_number_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToNumberWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5354,7 +5354,7 @@ func llintEntry_op_to_number_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_numeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_numeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToNumeric(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5364,7 +5364,7 @@ func llintEntry_op_to_numeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_numeric_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_numeric_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToNumericWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5374,7 +5374,7 @@ func llintEntry_op_to_numeric_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_numeric_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_numeric_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToNumericWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5384,7 +5384,7 @@ func llintEntry_op_to_numeric_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToObject(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5394,7 +5394,7 @@ func llintEntry_op_to_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToObjectWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5404,7 +5404,7 @@ func llintEntry_op_to_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToObjectWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5414,7 +5414,7 @@ func llintEntry_op_to_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_primitive(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_primitive(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPrimitive(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5424,7 +5424,7 @@ func llintEntry_op_to_primitive(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_primitive_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_primitive_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPrimitiveWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5434,7 +5434,7 @@ func llintEntry_op_to_primitive_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_primitive_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_primitive_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPrimitiveWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5444,7 +5444,7 @@ func llintEntry_op_to_primitive_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_property_key(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_property_key(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPropertyKey(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5454,7 +5454,7 @@ func llintEntry_op_to_property_key(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_property_key_or_number(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_property_key_or_number(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPropertyKeyOrNumber(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5464,7 +5464,7 @@ func llintEntry_op_to_property_key_or_number(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_property_key_or_number_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_property_key_or_number_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPropertyKeyOrNumberWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5474,7 +5474,7 @@ func llintEntry_op_to_property_key_or_number_wide16(_ md: MetadataTable, _ pb: B
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_property_key_or_number_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_property_key_or_number_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPropertyKeyOrNumberWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5484,7 +5484,7 @@ func llintEntry_op_to_property_key_or_number_wide32(_ md: MetadataTable, _ pb: B
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_property_key_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_property_key_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPropertyKeyWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5494,7 +5494,7 @@ func llintEntry_op_to_property_key_wide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_property_key_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_property_key_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToPropertyKeyWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5504,7 +5504,7 @@ func llintEntry_op_to_property_key_wide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_string(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_string(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToString(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5514,7 +5514,7 @@ func llintEntry_op_to_string(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_string_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_string_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToStringWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5524,7 +5524,7 @@ func llintEntry_op_to_string_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_string_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_string_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToStringWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5534,7 +5534,7 @@ func llintEntry_op_to_string_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToThis(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5544,7 +5544,7 @@ func llintEntry_op_to_this(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToThisWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5554,7 +5554,7 @@ func llintEntry_op_to_this_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_to_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_to_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opToThisWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5564,7 +5564,7 @@ func llintEntry_op_to_this_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeof(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5574,7 +5574,7 @@ func llintEntry_op_typeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_function(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_function(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsFunction(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5584,7 +5584,7 @@ func llintEntry_op_typeof_is_function(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_function_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_function_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsFunctionWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5594,7 +5594,7 @@ func llintEntry_op_typeof_is_function_wide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_function_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_function_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsFunctionWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5604,7 +5604,7 @@ func llintEntry_op_typeof_is_function_wide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_object(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsObject(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5614,7 +5614,7 @@ func llintEntry_op_typeof_is_object(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_object_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsObjectWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5624,7 +5624,7 @@ func llintEntry_op_typeof_is_object_wide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_object_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsObjectWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5634,7 +5634,7 @@ func llintEntry_op_typeof_is_object_wide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_undefined(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_undefined(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsUndefined(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5644,7 +5644,7 @@ func llintEntry_op_typeof_is_undefined(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_undefined_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_undefined_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsUndefinedWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5654,7 +5654,7 @@ func llintEntry_op_typeof_is_undefined_wide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_is_undefined_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_is_undefined_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofIsUndefinedWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5664,7 +5664,7 @@ func llintEntry_op_typeof_is_undefined_wide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5674,7 +5674,7 @@ func llintEntry_op_typeof_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_typeof_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_typeof_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opTypeofWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5684,7 +5684,7 @@ func llintEntry_op_typeof_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_unreachable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_unreachable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUnreachable(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5694,7 +5694,7 @@ func llintEntry_op_unreachable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_unreachable_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_unreachable_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUnreachableWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5704,7 +5704,7 @@ func llintEntry_op_unreachable_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_unreachable_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_unreachable_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUnreachableWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5714,7 +5714,7 @@ func llintEntry_op_unreachable_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_unsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_unsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUnsigned(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5724,7 +5724,7 @@ func llintEntry_op_unsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_unsigned_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_unsigned_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUnsignedWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5734,7 +5734,7 @@ func llintEntry_op_unsigned_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_unsigned_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_unsigned_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUnsignedWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5744,7 +5744,7 @@ func llintEntry_op_unsigned_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_urshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_urshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUrshift(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5754,7 +5754,7 @@ func llintEntry_op_urshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_urshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_urshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUrshiftWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5764,7 +5764,7 @@ func llintEntry_op_urshift_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_urshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_urshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opUrshiftWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5774,7 +5774,7 @@ func llintEntry_op_urshift_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5784,7 +5784,7 @@ func llintEntry_op_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5794,7 +5794,7 @@ func llintEntry_op_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_yield(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_yield(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opYield(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5804,7 +5804,7 @@ func llintEntry_op_yield(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_yield_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_yield_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opYieldWide16(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -5814,7 +5814,7 @@ func llintEntry_op_yield_wide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEntry_op_yield_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEntry_op_yield_wide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let f = llintEntryFrame()
   become opYieldWide32(md, pb, numberTag, notCellMask, x4, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)

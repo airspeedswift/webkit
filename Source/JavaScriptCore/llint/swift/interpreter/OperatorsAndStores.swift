@@ -29,7 +29,7 @@
 @_silgen_name("swift_llint_slow_op")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowOp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowOp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let bs = pb.stream(x24)
   let f: SlowPath
@@ -66,7 +66,7 @@ func llintSlowOp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @_silgen_name("swift_llint_slow_jump")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowJump(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowJump(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let bs = pb.stream(x24)
   let f: SlowPath
@@ -199,7 +199,7 @@ func bitNumberW<W: OperandWidth>(_: W.Type, _ k: BitOp, profiled: Bool, shadow: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitand")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 7)
   guard bitBinary(.and, win.u32(1), cfr.open(x23, bounds), numberTag) else { become llintSlowDirect_Bitand(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -209,7 +209,7 @@ func opBitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @_silgen_name("swift_llint_slow_direct_bitand")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Bitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Bitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Narrow.self, .and, profiled: true, shadow: slow_path_bitand, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ 6
@@ -223,7 +223,7 @@ func llintSlowDirect_Bitand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitor")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 7)
   guard bitBinary(.or, win.u32(1), cfr.open(x23, bounds), numberTag) else { become llintSlowDirect_Bitor(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -233,7 +233,7 @@ func opBitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notC
 @_silgen_name("swift_llint_slow_direct_bitor")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Bitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Bitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Narrow.self, .or, profiled: true, shadow: slow_path_bitor, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ 6
@@ -247,7 +247,7 @@ func llintSlowDirect_Bitor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitxor")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 7)
   guard bitBinary(.xor, win.u32(1), cfr.open(x23, bounds), numberTag) else { become llintSlowDirect_Bitxor(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -257,7 +257,7 @@ func opBitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @_silgen_name("swift_llint_slow_direct_bitxor")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Bitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Bitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Narrow.self, .xor, profiled: true, shadow: slow_path_bitxor, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ 6
@@ -271,7 +271,7 @@ func llintSlowDirect_Bitxor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_lshift")
 @convention(preserve: "x19-x24,d8-d15")
-func opLshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 6)
   guard bitBinary(.shl, win.u32(1), cfr.open(x23, bounds), numberTag) else { become llintSlowDirect_Lshift(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -281,7 +281,7 @@ func opLshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @_silgen_name("swift_llint_slow_direct_lshift")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Lshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Lshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Narrow.self, .shl, profiled: true, shadow: slow_path_lshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ 5
@@ -295,7 +295,7 @@ func llintSlowDirect_Lshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_rshift")
 @convention(preserve: "x19-x24,d8-d15")
-func opRshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opRshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 6)
   guard bitBinary(.sar, win.u32(1), cfr.open(x23, bounds), numberTag) else { become llintSlowDirect_Rshift(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -305,7 +305,7 @@ func opRshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @_silgen_name("swift_llint_slow_direct_rshift")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Rshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Rshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Narrow.self, .sar, profiled: true, shadow: slow_path_rshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ 5
@@ -319,7 +319,7 @@ func llintSlowDirect_Rshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_urshift")
 @convention(preserve: "x19-x24,d8-d15")
-func opUrshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opUrshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let w = pb.stream(bounds).bytes4(pc, 1)
   guard bitBinary(.shr, w, cfr.open(x23, bounds), numberTag) else { become llintSlowDirect_Urshift(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -329,7 +329,7 @@ func opUrshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @_silgen_name("swift_llint_slow_direct_urshift")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Urshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Urshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Narrow.self, .shr, profiled: false, shadow: slow_path_urshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ 4
@@ -343,7 +343,7 @@ func llintSlowDirect_Urshift(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_unsigned")
 @convention(preserve: "x19-x24,d8-d15")
-func opUnsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opUnsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 5)
   let f = cfr.open(x23, bounds)
@@ -357,7 +357,7 @@ func opUnsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @_silgen_name("swift_llint_slow_direct_unsigned")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Unsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Unsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let bs = pb.stream(x24)
   let f = cfr.open(x23)
@@ -388,7 +388,7 @@ func llintSlowDirect_Unsigned(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_this")
 @convention(preserve: "x19-x24,d8-d15")
-func opToThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 6)
   let f = cfr.open(x23, bounds)
@@ -415,7 +415,7 @@ func opToThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @_silgen_name("swift_llint_slow_direct_to_this")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   // JSValue::toThis where it allocates nothing: a scope object (the global object among them) becomes globalThis in
   // sloppy code and undefined in strict code; undefined / null become globalThis in sloppy code; a strict primitive
@@ -458,7 +458,7 @@ func llintSlowDirect_ToThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_mod")
 @convention(preserve: "x19-x24,d8-d15")
-func opMod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opMod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
@@ -484,7 +484,7 @@ func opMod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
 @_silgen_name("swift_llint_slow_direct_mod")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Mod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Mod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   // Two numbers that the int32 path declines (a double operand, a zero divisor, a negative zero result): jsRemainder's
   // fmod (slow_path_mod records no profile).
@@ -515,7 +515,7 @@ func llintSlowDirect_Mod(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_numeric")
 @convention(preserve: "x19-x24,d8-d15")
-func opToNumeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToNumeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let f = cfr.open(x23, bounds)
   let w = pb.stream(bounds).bytes4(pc, 1) // dst, operand, profileIndex, next opcode
@@ -533,7 +533,7 @@ func opToNumeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @_silgen_name("swift_llint_slow_direct_to_numeric")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToNumeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToNumeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_numeric, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 4
@@ -541,7 +541,7 @@ func llintSlowDirect_ToNumeric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 }
 
 @unsafe @inline(always)
-func strictEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool? {
+func strictEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> Bool? {
   if lhs & numberTag != 0 {
     guard rhs & numberTag != 0 else { return false }
     let a = lhs >= numberTag ? Double(Int32(truncatingIfNeeded: lhs)) : asDouble(lhs, numberTag)
@@ -560,7 +560,7 @@ func strictEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notC
 }
 
 @unsafe @inline(always)
-func abstractEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ x23: CodeBlockView, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool? {
+func abstractEqualMedium(_ lhs: UInt64, _ rhs: UInt64, _ x23: CodeBlockView, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> Bool? {
   if lhs & numberTag != 0 {
     if rhs & numberTag != 0 {
       let a = lhs >= numberTag ? Double(Int32(truncatingIfNeeded: lhs)) : asDouble(lhs, numberTag)
@@ -614,7 +614,7 @@ func eqInt32Values(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64) -> Bool? {
 @_silgen_name("swift_llint_medium_eq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintMedium_Eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintMedium_Eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
   guard let r = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
     become llintSlowDirect_Eq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -626,7 +626,7 @@ func llintMedium_Eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_medium_neq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintMedium_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintMedium_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
   guard let r = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
     become llintSlowDirect_Neq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -638,7 +638,7 @@ func llintMedium_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @_silgen_name("swift_llint_medium_stricteq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintMedium_Stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintMedium_Stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
   guard let r = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
     become llintSlowDirect_Stricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -650,7 +650,7 @@ func llintMedium_Stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @_silgen_name("swift_llint_medium_nstricteq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintMedium_Nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintMedium_Nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
   guard let r = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
     become llintSlowDirect_Nstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -662,7 +662,7 @@ func llintMedium_Nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @_silgen_name("swift_llint_medium_jstricteq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintMedium_Jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintMedium_Jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
   guard let r = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
     become llintSlowBranch_jstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -679,7 +679,7 @@ func llintMedium_Jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @_silgen_name("swift_llint_medium_jnstricteq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintMedium_Jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintMedium_Jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
   guard let r = unsafe strictEqualMedium(lhs, rhs, numberTag, notCellMask) else {
     become llintSlowBranch_jnstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -696,7 +696,7 @@ func llintMedium_Jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @_silgen_name("swift_llint_medium_jeq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintMedium_Jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintMedium_Jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
   guard let r = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
     become llintSlowBranch_jeq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -713,7 +713,7 @@ func llintMedium_Jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @_silgen_name("swift_llint_medium_jneq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintMedium_Jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintMedium_Jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds, _ lhs: UInt64, _ rhs: UInt64, _ w: UInt32) {
   guard let r = unsafe abstractEqualMedium(lhs, rhs, x23, numberTag, notCellMask) else {
     become llintSlowBranch_jneq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -730,7 +730,7 @@ func llintMedium_Jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_eq")
 @convention(preserve: "x19-x24,d8-d15")
-func opEq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let f = cfr.open(x23, bounds)
   let w = pb.stream(bounds).bytes4(pc, 1)
@@ -747,7 +747,7 @@ func opEq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCell
 @_silgen_name("swift_llint_slow_direct_eq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_eq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 4
@@ -757,7 +757,7 @@ func llintSlowDirect_Eq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_neq")
 @convention(preserve: "x19-x24,d8-d15")
-func opNeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let f = cfr.open(x23, bounds)
   let w = pb.stream(bounds).bytes4(pc, 1)
@@ -774,7 +774,7 @@ func opNeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
 @_silgen_name("swift_llint_slow_direct_neq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_neq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 4
@@ -782,7 +782,7 @@ func llintSlowDirect_Neq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 }
 
 @unsafe @inline(always)
-func strictEqual(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool? {
+func strictEqual(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> Bool? {
   let low: UInt64 = 1 << 49
   if _slowPath((lhs &+ low) | (rhs &+ low) >= low &<< 1) { return nil }
   if lhs == rhs { return canaryValue(lhs, numberTag) == lhs }
@@ -795,7 +795,7 @@ func strictEqual(_ lhs: UInt64, _ rhs: UInt64, _ numberTag: UInt64, _ notCellMas
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_stricteq")
 @convention(preserve: "x19-x24,d8-d15")
-func opStricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opStricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let f = cfr.open(x23, bounds)
   let w = pb.stream(bounds).bytes4(pc, 1)
@@ -812,7 +812,7 @@ func opStricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @_silgen_name("swift_llint_slow_direct_stricteq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_stricteq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 4
@@ -822,7 +822,7 @@ func llintSlowDirect_Stricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_nstricteq")
 @convention(preserve: "x19-x24,d8-d15")
-func opNstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let f = cfr.open(x23, bounds)
   let w = pb.stream(bounds).bytes4(pc, 1)
@@ -839,7 +839,7 @@ func opNstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @_silgen_name("swift_llint_slow_direct_nstricteq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_nstricteq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 4
@@ -849,7 +849,7 @@ func llintSlowDirect_Nstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jstricteq")
 @convention(preserve: "x19-x24,d8-d15")
-func opJstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
@@ -870,7 +870,7 @@ func opJstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @_silgen_name("swift_llint_slow_branch_jstricteq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowBranch_jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowBranch_jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = callSlowPath(llint_slow_path_jstricteq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
@@ -879,7 +879,7 @@ func llintSlowBranch_jstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnstricteq")
 @convention(preserve: "x19-x24,d8-d15")
-func opJnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
@@ -900,7 +900,7 @@ func opJnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @_silgen_name("swift_llint_slow_branch_jnstricteq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowBranch_jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowBranch_jnstricteq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = callSlowPath(llint_slow_path_jnstricteq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
@@ -918,7 +918,7 @@ func jumpEqInt32(_ w: UInt32, _ f: FrameSpan, _ numberTag: UInt64) -> Bool? {
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
@@ -939,7 +939,7 @@ func opJeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
 @_silgen_name("swift_llint_slow_branch_jeq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowBranch_jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowBranch_jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = callSlowPath(llint_slow_path_jeq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
@@ -948,7 +948,7 @@ func llintSlowBranch_jeq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
@@ -969,7 +969,7 @@ func opJneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCe
 @_silgen_name("swift_llint_slow_branch_jneq")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowBranch_jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowBranch_jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let next = callSlowPath(llint_slow_path_jneq, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   do { let rb = LLIntBounds(x23, x24); become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb) }
@@ -978,7 +978,7 @@ func llintSlowBranch_jneq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq_null")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let w = bs.bytes4(pc, 0) // opcode, operand, target, next opcode
@@ -1005,7 +1005,7 @@ func opJeqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq_null")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let w = bs.bytes4(pc, 0) // opcode, operand, target, next opcode
@@ -1032,7 +1032,7 @@ func opJneqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jundefined_or_null")
 @convention(preserve: "x19-x24,d8-d15")
-func opJundefinedOrNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJundefinedOrNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let w = bs.bytes4(pc, 0)
@@ -1050,7 +1050,7 @@ func opJundefinedOrNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnundefined_or_null")
 @convention(preserve: "x19-x24,d8-d15")
-func opJnundefinedOrNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJnundefinedOrNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let w = bs.bytes4(pc, 0)
@@ -1140,7 +1140,7 @@ func getLengthFast(_ meta: MetadataEntry, _ cell: JSCellView, _ structureID: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_length")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 6)
   let f = cfr.open(x23, bounds)
@@ -1165,7 +1165,7 @@ func opGetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @_silgen_name("swift_llint_slow_direct_get_length")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
 #if !LLINT_NO_MEGAMORPHIC
   // An object's own or inherited `length` at a site whose mode is for arrays: the
@@ -1195,7 +1195,7 @@ func llintSlowDirect_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 
 @inline(always)
 @unsafe func putByValStore(_ cell: JSCellView, _ index: UInt32, _ rawVal: UInt64, _ meta: MetadataEntry,
-                   direct: Bool, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
+                   direct: Bool, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let indexing = cell.indexingTypeAndMisc
   guard _fastPath(indexing & LLINT_INDEXING_COPY_ON_WRITE == 0) else { return .slow }
   let butterfly = cell.butterfly
@@ -1255,7 +1255,7 @@ func llintSlowDirect_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 7)
   let f = cfr.open(x23, bounds)
@@ -1333,7 +1333,7 @@ func opPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @_silgen_name("swift_llint_slow_direct_put_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   // Butterfly primitives 1b: a JSArray append that needs a longer vector (putByIndexBeyondVectorLengthWithoutAttributes
   // for i == length below MIN_SPARSE_ARRAY_INDEX, a value that fits the shape): ensureLength in Swift, then the store.
@@ -1447,7 +1447,7 @@ func isInt52Overflow(_ d: Double) -> Bool {
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_div")
 @convention(preserve: "x19-x24,d8-d15")
-func opDiv(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDiv(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 7)
   let f = cfr.open(x23, bounds)
@@ -1484,7 +1484,7 @@ func opDiv(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
 @_silgen_name("swift_llint_slow_direct_div")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Div(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Div(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_div, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 6
@@ -1494,7 +1494,7 @@ func llintSlowDirect_Div(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_to_scope")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutToScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutToScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
@@ -1551,7 +1551,7 @@ func opPutToScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @_silgen_name("swift_llint_slow_direct_put_to_scope")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutToScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutToScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_to_scope, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 8
@@ -1561,7 +1561,7 @@ func llintSlowDirect_PutToScope(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_put_to_scope_barrier")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutToScopeBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutToScopeBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let bs = pb.stream(x24)
   let meta = md.entry(32, UInt32(bs.u8(pc &+ 7)), size: LLINT_SCOPE_ACCESS_METADATA_SIZE, align: 8)

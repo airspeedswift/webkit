@@ -28,9 +28,9 @@
 // enumerated structure), and the end of own-structure or generic mode (the next index past sizeOfPropertyNames: the
 // sentinel string). As the C++ it records the base structure in the array profile and the mode in the metadata.
 // Every for-in loop takes both.
-@unsafe @inline(never)
+@inline(never)
 func enumeratorNextColdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
+    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let modeReg = W.reg(bs, pc, 2), indexReg = W.reg(bs, pc, 3)
@@ -75,7 +75,7 @@ func enumeratorNextColdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFram
 
 @unsafe @inline(always)
 func enumeratorGetByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
+    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let mode = f.read(W.reg(bs, pc, 3))
@@ -95,7 +95,7 @@ func enumeratorGetByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFram
 // cold: false in the handler, which leaves enumeratorPutMegamorphicW (a call) to its .slow tail, true there.
 @unsafe @inline(always)
 func enumeratorPutByValW<W: OperandWidth>(_: W.Type, cold: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
+    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let mode = f.read(W.reg(bs, pc, 2))
@@ -110,7 +110,7 @@ func enumeratorPutByValW<W: OperandWidth>(_: W.Type, cold: Bool, _ pc: UInt, _ c
 #if LLINT_NO_MEGAMORPHIC
     return .slow
 #else
-    return unsafe cold ? enumeratorPutMegamorphicW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask, baseCell) : .slow
+    return cold ? enumeratorPutMegamorphicW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask, baseCell) : .slow
 #endif
   }
   let v = canaryValue(f.operandW(W.self, bs, pc, 6), numberTag)
@@ -121,9 +121,9 @@ func enumeratorPutByValW<W: OperandWidth>(_: W.Type, cold: Bool, _ pc: UInt, _ c
 // Own-structure mode on another structure (for (k in a) b[k] = ...): base[key] through the megamorphic store cache, which
 // slow_path_enumerator_put_by_val fills. As the C++ generic put it records HasSeenOwnStructureModeStructureMismatch.
 // Out of line so the own-structure fast path stays small.
-@unsafe @inline(never)
+@inline(never)
 func enumeratorPutMegamorphicW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ cell: JSCellView) -> P7 {
+    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ cell: JSCellView) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let key = f.read(W.reg(bs, pc, 3))
@@ -151,7 +151,7 @@ func enumeratorPutMegamorphicW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: Ca
 
 @unsafe @inline(always)
 func enumeratorHasW<W: OperandWidth>(_: W.Type, opcodeID: Int, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64) -> P7 {
+    _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let mode = f.read(W.reg(bs, pc, 3))
@@ -168,9 +168,9 @@ func enumeratorHasW<W: OperandWidth>(_: W.Type, opcodeID: Int, _ pc: UInt, _ cfr
 
 enum IterNext { case done, tryFast, fastArray, fastString, generic }
 
-@unsafe @inline(always)
+@inline(always)
 func iteratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> IterNext {
+    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> IterNext {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let nextReg = W.reg(bs, pc, 4)
@@ -243,7 +243,7 @@ func iteratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x
 
 @unsafe @inline(always)
 func iteratorOpenGenericW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64)
+    _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask)
   -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
   let bs = pb.stream(x23.unlinked)
   let meta = md.entry(6, W.uns(bs, pc, 9), size: LLINT_ITERATOR_OPEN_METADATA_SIZE, align: 8)
@@ -260,9 +260,9 @@ func iteratorOpenGenericW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFra
 // iterator protocol watchpoint still valid, and the site already in FastArray mode (C++ decides the first time, with
 // its limit on modes per site). next = 0, iterator = vm.fastArraySentinel, both profiled, and the iterable's structure
 // in the array profile as the asm records it.
-@unsafe @inline(always)
+@inline(always)
 func iteratorOpenFastArrayW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool {
+    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> Bool {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let iterable = f.operandW(W.self, bs, pc, 4)
@@ -324,7 +324,7 @@ func tailCallVarargsLinkW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFra
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallEvalTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallEvalTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ code: UInt, _ frame: UInt) {
 #if LLINT_PROBE_CALL_EVAL_TAIL
   if code != 1 { LLIntRegs.trap() }
@@ -337,7 +337,7 @@ func llintCallEvalTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallEvalTailWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallEvalTailWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ code: UInt, _ frame: UInt) {
 #if LLINT_PROBE_CALL_EVAL_TAIL
   if code != 1 { LLIntRegs.trap() }
@@ -350,7 +350,7 @@ func llintCallEvalTailWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallEvalTailWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallEvalTailWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ code: UInt, _ frame: UInt) {
 #if LLINT_PROBE_CALL_EVAL_TAIL
   if code != 1 { LLIntRegs.trap() }
@@ -375,9 +375,9 @@ func callDirectEval(_ f: SlowPath, _ pc: UInt, _ cfr: CallFrame, _ pb: BytecodeP
   return unsafe setUpFixedCallW(W.self, pc, cfr, x23, meta, pb, calleeAt: 3, argc: 1, argvAt: 5)
 }
 
-@unsafe @inline(always)
+@inline(always)
 func asyncIteratorNextIsDriverW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
-                                                 _ pb: BytecodePtr, _ notCellMask: UInt64) -> Bool {
+                                                 _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> Bool {
   let cb = unsafe cfr.codeBlockView
   let bs = pb.stream(cb.unlinked)
   let next = cfr.open(cb).read(W.reg(bs, pc, 2))

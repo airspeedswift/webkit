@@ -6,7 +6,7 @@
 @_silgen_name("swift_llint_slow_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let (f, n) = slowPathWide(pb.stream(x24).u8(pc &+ 1)) else { become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   guard let p = callSlowPath(f, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -20,7 +20,7 @@ func llintSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintGetByIdICCallWide16(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdICCallWide16(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
   cfr.storeCallSiteIndex(pc)
   unsafe LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
@@ -31,7 +31,7 @@ func llintGetByIdICCallWide16(_ md: MetadataTable, _ jitData: BytecodePtr, _ num
 @_silgen_name("swift_llint_get_by_id_rare_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetByIdRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if swift_llint_use_handler_ic() {
     if let ic = prepareGetByIdHandlerICW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
@@ -48,9 +48,9 @@ func llintGetByIdRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @_silgen_name("swift_llint_put_by_id_rare_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutByIdRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutByIdRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = unsafe putByIdRareW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  if let next = putByIdRareW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
     let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
   }
@@ -63,7 +63,7 @@ func llintPutByIdRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jless_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJlessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJlessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide16.self, .less, negated: false, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jless(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -74,7 +74,7 @@ func opJlessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jlesseq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJlesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJlesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide16.self, .lessEq, negated: false, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jlesseq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -85,7 +85,7 @@ func opJlesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jgreater_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJgreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJgreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide16.self, .greater, negated: false, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jgreater(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -96,7 +96,7 @@ func opJgreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jgreatereq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJgreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJgreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide16.self, .greaterEq, negated: false, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jgreatereq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -107,7 +107,7 @@ func opJgreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnless_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJnlessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJnlessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide16.self, .less, negated: true, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jnless(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -118,7 +118,7 @@ func opJnlessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnlesseq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJnlesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJnlesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide16.self, .lessEq, negated: true, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jnlesseq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -129,7 +129,7 @@ func opJnlesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jngreater_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJngreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJngreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide16.self, .greater, negated: true, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jngreater(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -140,7 +140,7 @@ func opJngreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jngreatereq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJngreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJngreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide16.self, .greaterEq, negated: true, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jngreatereq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -151,7 +151,7 @@ func opJngreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jmp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJmpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJmpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   let bs = pb.stream(x24)
@@ -164,7 +164,7 @@ func opJmpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jtrue_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJtrueWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJtrueWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe truthJumpW(Wide16.self, jumpIf: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jtrue(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -175,7 +175,7 @@ func opJtrueWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jfalse_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJfalseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJfalseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe truthJumpW(Wide16.self, jumpIf: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jfalse(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -186,7 +186,7 @@ func opJfalseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe eqJumpW(Wide16.self, jumpIfEqual: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jeq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -197,7 +197,7 @@ func opJeqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe eqJumpW(Wide16.self, jumpIfEqual: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jneq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -208,7 +208,7 @@ func opJneqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jstricteq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJstricteqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJstricteqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe strictEqJumpW(Wide16.self, jumpIfEqual: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -219,7 +219,7 @@ func opJstricteqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnstricteq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJnstricteqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJnstricteqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe strictEqJumpW(Wide16.self, jumpIfEqual: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jnstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -230,7 +230,7 @@ func opJnstricteqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_mov_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opMovWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opMovWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   movW(Wide16.self, pc, cfr, x23, pb, numberTag, bounds)
   let next = pc &+ Wide16.length(2)
@@ -240,7 +240,7 @@ func opMovWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_add_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opAddWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opAddWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(binaryArithW(Wide16.self, .add, pc, cfr, x23, x24, pb, numberTag, bounds)) else { become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
@@ -250,7 +250,7 @@ func opAddWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_sub_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSubWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSubWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(binaryArithW(Wide16.self, .sub, pc, cfr, x23, x24, pb, numberTag, bounds)) else { become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
@@ -260,7 +260,7 @@ func opSubWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_mul_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opMulWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opMulWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(binaryArithW(Wide16.self, .mul, pc, cfr, x23, x24, pb, numberTag, bounds)) else { become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
@@ -270,9 +270,9 @@ func opMulWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard _fastPath(unsafe getByIdW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintGetByIdRareWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard _fastPath(getByIdW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintGetByIdRareWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -280,7 +280,7 @@ func opGetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(unsafe getByValW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
@@ -290,9 +290,9 @@ func opGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard _fastPath(unsafe putByIdW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintPutByIdRareWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard _fastPath(putByIdW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintPutByIdRareWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -300,7 +300,7 @@ func opPutByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_resolve_scope_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opResolveScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opResolveScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(resolveScopeW(Wide16.self, pc, cfr, md, pb)) else { become llintResolveScopeRareWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(6)
@@ -310,7 +310,7 @@ func opResolveScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_from_scope_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetFromScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetFromScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(unsafe getFromScopeW(Wide16.self, pc, cfr, md, pb, numberTag)) else { become llintGetFromScopeRareWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(8)
@@ -320,7 +320,7 @@ func opGetFromScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_ret_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opRetWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opRetWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let value = retW(Wide16.self, pc, cfr, x23, x24, pb, numberTag, bounds) else { become llintRetReplaceWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become llintRetTail(md, pb, numberTag, notCellMask, pc, cfr, table, value, x24)
@@ -329,7 +329,7 @@ func opRetWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_object_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -339,9 +339,9 @@ func opNewObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_lexical_environment_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateLexicalEnvironmentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateLexicalEnvironmentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe createLexicalEnvironmentW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
+  if createLexicalEnvironmentW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Wide16.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -352,7 +352,7 @@ func opCreateLexicalEnvironmentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_in_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -361,7 +361,7 @@ func opInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 
 @_silgen_name("swift_llint_op_switch_string_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -373,7 +373,7 @@ func opSwitchStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitand_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide16.self, .and, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_BitandWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
@@ -383,7 +383,7 @@ func opBitandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_bitand_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_BitandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_BitandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide16.self, .and, profiled: true, shadow: slow_path_bitand, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide16.length(5)
@@ -399,7 +399,7 @@ func llintSlowDirect_BitandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitor_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide16.self, .or, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_BitorWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
@@ -409,7 +409,7 @@ func opBitorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @_silgen_name("swift_llint_slow_direct_bitor_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_BitorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_BitorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide16.self, .or, profiled: true, shadow: slow_path_bitor, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide16.length(5)
@@ -425,7 +425,7 @@ func llintSlowDirect_BitorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitxor_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitxorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitxorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide16.self, .xor, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_BitxorWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(5)
@@ -435,7 +435,7 @@ func opBitxorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_bitxor_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_BitxorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_BitxorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide16.self, .xor, profiled: true, shadow: slow_path_bitxor, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide16.length(5)
@@ -451,7 +451,7 @@ func llintSlowDirect_BitxorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_lshift_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opLshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide16.self, .shl, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_LshiftWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(4)
@@ -461,7 +461,7 @@ func opLshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_lshift_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_LshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_LshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide16.self, .shl, profiled: true, shadow: slow_path_lshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide16.length(4)
@@ -477,7 +477,7 @@ func llintSlowDirect_LshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_rshift_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opRshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opRshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide16.self, .sar, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_RshiftWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(4)
@@ -487,7 +487,7 @@ func opRshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_rshift_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_RshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_RshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide16.self, .sar, profiled: true, shadow: slow_path_rshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide16.length(4)
@@ -503,7 +503,7 @@ func llintSlowDirect_RshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_urshift_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opUrshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opUrshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide16.self, .shr, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_UrshiftWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide16.length(3)
@@ -513,7 +513,7 @@ func opUrshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @_silgen_name("swift_llint_slow_direct_urshift_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_UrshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_UrshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide16.self, .shr, profiled: false, shadow: slow_path_urshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide16.length(3)
@@ -530,7 +530,7 @@ func llintSlowDirect_UrshiftWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let (f, n) = slowPathWide(pb.stream(x24).u8(pc &+ 1)) else { become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   guard let p = callSlowPath(f, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -544,7 +544,7 @@ func llintSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintGetByIdICCallWide32(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdICCallWide32(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
   cfr.storeCallSiteIndex(pc)
   unsafe LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
@@ -555,7 +555,7 @@ func llintGetByIdICCallWide32(_ md: MetadataTable, _ jitData: BytecodePtr, _ num
 @_silgen_name("swift_llint_get_by_id_rare_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetByIdRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if swift_llint_use_handler_ic() {
     if let ic = prepareGetByIdHandlerICW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
@@ -572,9 +572,9 @@ func llintGetByIdRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @_silgen_name("swift_llint_put_by_id_rare_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutByIdRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutByIdRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  if let next = unsafe putByIdRareW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  if let next = putByIdRareW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
     let rb = LLIntBounds(x23, x24)
   become table[pb.stream(rb).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, rb)
   }
@@ -587,7 +587,7 @@ func llintPutByIdRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jless_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJlessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJlessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide32.self, .less, negated: false, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jless(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -598,7 +598,7 @@ func opJlessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jlesseq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJlesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJlesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide32.self, .lessEq, negated: false, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jlesseq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -609,7 +609,7 @@ func opJlesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jgreater_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJgreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJgreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide32.self, .greater, negated: false, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jgreater(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -620,7 +620,7 @@ func opJgreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jgreatereq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJgreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJgreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide32.self, .greaterEq, negated: false, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jgreatereq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -631,7 +631,7 @@ func opJgreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnless_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJnlessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJnlessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide32.self, .less, negated: true, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jnless(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -642,7 +642,7 @@ func opJnlessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnlesseq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJnlesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJnlesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide32.self, .lessEq, negated: true, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jnlesseq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -653,7 +653,7 @@ func opJnlesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jngreater_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJngreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJngreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide32.self, .greater, negated: true, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jngreater(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -664,7 +664,7 @@ func opJngreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jngreatereq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJngreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJngreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = compareJumpW(Wide32.self, .greaterEq, negated: true, pc, cfr, x23, pb, numberTag, bounds)
   guard let t = o else { become llintSlowBranch_jngreatereq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -675,7 +675,7 @@ func opJngreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jmp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJmpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJmpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   let bs = pb.stream(x24)
@@ -688,7 +688,7 @@ func opJmpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jtrue_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJtrueWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJtrueWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe truthJumpW(Wide32.self, jumpIf: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jtrue(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -699,7 +699,7 @@ func opJtrueWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jfalse_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJfalseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJfalseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe truthJumpW(Wide32.self, jumpIf: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jfalse(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -710,7 +710,7 @@ func opJfalseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe eqJumpW(Wide32.self, jumpIfEqual: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jeq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -721,7 +721,7 @@ func opJeqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe eqJumpW(Wide32.self, jumpIfEqual: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jneq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -732,7 +732,7 @@ func opJneqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jstricteq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJstricteqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJstricteqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe strictEqJumpW(Wide32.self, jumpIfEqual: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -743,7 +743,7 @@ func opJstricteqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jnstricteq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJnstricteqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJnstricteqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = unsafe strictEqJumpW(Wide32.self, jumpIfEqual: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds)
   guard let t = o else { become llintSlowBranch_jnstricteq(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -754,7 +754,7 @@ func opJnstricteqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_mov_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opMovWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opMovWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   movW(Wide32.self, pc, cfr, x23, pb, numberTag, bounds)
   let next = pc &+ Wide32.length(2)
@@ -764,7 +764,7 @@ func opMovWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_add_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opAddWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opAddWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(binaryArithW(Wide32.self, .add, pc, cfr, x23, x24, pb, numberTag, bounds)) else { become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
@@ -774,7 +774,7 @@ func opAddWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_sub_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSubWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSubWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(binaryArithW(Wide32.self, .sub, pc, cfr, x23, x24, pb, numberTag, bounds)) else { become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
@@ -784,7 +784,7 @@ func opSubWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_mul_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opMulWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opMulWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(binaryArithW(Wide32.self, .mul, pc, cfr, x23, x24, pb, numberTag, bounds)) else { become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
@@ -794,9 +794,9 @@ func opMulWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard _fastPath(unsafe getByIdW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintGetByIdRareWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard _fastPath(getByIdW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintGetByIdRareWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -804,7 +804,7 @@ func opGetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(unsafe getByValW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
@@ -814,9 +814,9 @@ func opGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard _fastPath(unsafe putByIdW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintPutByIdRareWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard _fastPath(putByIdW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds)) else { become llintPutByIdRareWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -824,7 +824,7 @@ func opPutByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_resolve_scope_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opResolveScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opResolveScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(resolveScopeW(Wide32.self, pc, cfr, md, pb)) else { become llintResolveScopeRareWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(6)
@@ -834,7 +834,7 @@ func opResolveScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_from_scope_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetFromScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetFromScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(unsafe getFromScopeW(Wide32.self, pc, cfr, md, pb, numberTag)) else { become llintGetFromScopeRareWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(8)
@@ -844,7 +844,7 @@ func opGetFromScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_ret_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opRetWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opRetWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let value = retW(Wide32.self, pc, cfr, x23, x24, pb, numberTag, bounds) else { become llintRetReplaceWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become llintRetTail(md, pb, numberTag, notCellMask, pc, cfr, table, value, x24)
@@ -853,7 +853,7 @@ func opRetWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_object_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -863,9 +863,9 @@ func opNewObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_lexical_environment_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateLexicalEnvironmentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateLexicalEnvironmentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe createLexicalEnvironmentW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
+  if createLexicalEnvironmentW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Wide32.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -876,7 +876,7 @@ func opCreateLexicalEnvironmentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_in_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -885,7 +885,7 @@ func opInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 
 @_silgen_name("swift_llint_op_switch_string_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -897,7 +897,7 @@ func opSwitchStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitand_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide32.self, .and, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_BitandWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
@@ -907,7 +907,7 @@ func opBitandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_bitand_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_BitandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_BitandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide32.self, .and, profiled: true, shadow: slow_path_bitand, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide32.length(5)
@@ -923,7 +923,7 @@ func llintSlowDirect_BitandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitor_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide32.self, .or, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_BitorWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
@@ -933,7 +933,7 @@ func opBitorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @_silgen_name("swift_llint_slow_direct_bitor_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_BitorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_BitorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide32.self, .or, profiled: true, shadow: slow_path_bitor, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide32.length(5)
@@ -949,7 +949,7 @@ func llintSlowDirect_BitorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitxor_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitxorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitxorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide32.self, .xor, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_BitxorWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(5)
@@ -959,7 +959,7 @@ func opBitxorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_bitxor_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_BitxorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_BitxorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide32.self, .xor, profiled: true, shadow: slow_path_bitxor, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide32.length(5)
@@ -975,7 +975,7 @@ func llintSlowDirect_BitxorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_lshift_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opLshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide32.self, .shl, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_LshiftWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(4)
@@ -985,7 +985,7 @@ func opLshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_lshift_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_LshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_LshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide32.self, .shl, profiled: true, shadow: slow_path_lshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide32.length(4)
@@ -1001,7 +1001,7 @@ func llintSlowDirect_LshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_rshift_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opRshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opRshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide32.self, .sar, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_RshiftWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(4)
@@ -1011,7 +1011,7 @@ func opRshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_slow_direct_rshift_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_RshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_RshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide32.self, .sar, profiled: true, shadow: slow_path_rshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide32.length(4)
@@ -1027,7 +1027,7 @@ func llintSlowDirect_RshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_urshift_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opUrshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opUrshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard _fastPath(bitBinaryW(Wide32.self, .shr, pc, cfr, x23, pb, numberTag, bounds)) else { become llintSlowDirect_UrshiftWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = pc &+ Wide32.length(3)
@@ -1037,7 +1037,7 @@ func opUrshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @_silgen_name("swift_llint_slow_direct_urshift_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_UrshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_UrshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if bitNumberW(Wide32.self, .shr, profiled: false, shadow: slow_path_urshift, pc, cfr, x23, x24, pb, numberTag) {
     let next = pc &+ Wide32.length(3)
@@ -1055,7 +1055,7 @@ func llintSlowDirect_UrshiftWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_narrow")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowNarrow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowNarrow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let (f, n) = slowPathWide(pb.stream(x24).u8(pc)) else { become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   guard let p = callSlowPath(f, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -1068,7 +1068,7 @@ func llintSlowNarrow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_Construct, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1078,7 +1078,7 @@ func llintCallTail7_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_Construct, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1088,7 +1088,7 @@ func llintCallTailLinkInfo7_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1098,7 +1098,7 @@ func llintCallTail7_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1108,7 +1108,7 @@ func llintCallTailLinkInfo7_ConstructWide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1118,7 +1118,7 @@ func llintCallTail7_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1128,7 +1128,7 @@ func llintCallTailLinkInfo7_ConstructWide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1138,7 +1138,7 @@ func llintCallTail7_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1148,7 +1148,7 @@ func llintCallTailLinkInfo7_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1158,7 +1158,7 @@ func llintCallTail7_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1168,7 +1168,7 @@ func llintCallTailLinkInfo7_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResultWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1178,7 +1178,7 @@ func llintCallTail7_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResultWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1188,7 +1188,7 @@ func llintCallTailLinkInfo7_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResultWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1198,7 +1198,7 @@ func llintCallTail7_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallIgnoreResultWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1208,7 +1208,7 @@ func llintCallTailLinkInfo7_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstruct, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1218,7 +1218,7 @@ func llintCallTail7_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstruct, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1228,7 +1228,7 @@ func llintCallTailLinkInfo7_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1238,7 +1238,7 @@ func llintCallTail7_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1248,7 +1248,7 @@ func llintCallTailLinkInfo7_SuperConstructWide16(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1258,7 +1258,7 @@ func llintCallTail7_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1268,7 +1268,7 @@ func llintCallTailLinkInfo7_SuperConstructWide32(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargs, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1278,7 +1278,7 @@ func llintCallTail7_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargs, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1288,7 +1288,7 @@ func llintCallTailLinkInfo7_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1298,7 +1298,7 @@ func llintCallTail7_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1308,7 +1308,7 @@ func llintCallTailLinkInfo7_CallVarargsWide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1318,7 +1318,7 @@ func llintCallTail7_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1328,7 +1328,7 @@ func llintCallTailLinkInfo7_CallVarargsWide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWithSpread, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1338,7 +1338,7 @@ func llintCallTail7_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWithSpread, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1348,7 +1348,7 @@ func llintCallTailLinkInfo7_CallVarargsWithSpread(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWithSpreadWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1358,7 +1358,7 @@ func llintCallTail7_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWithSpreadWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1368,7 +1368,7 @@ func llintCallTailLinkInfo7_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ p
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWithSpreadWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1378,7 +1378,7 @@ func llintCallTail7_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_CallVarargsWithSpreadWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1388,7 +1388,7 @@ func llintCallTailLinkInfo7_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ p
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructVarargs, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1398,7 +1398,7 @@ func llintCallTail7_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructVarargs, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1408,7 +1408,7 @@ func llintCallTailLinkInfo7_ConstructVarargs(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructVarargsWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1418,7 +1418,7 @@ func llintCallTail7_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructVarargsWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1428,7 +1428,7 @@ func llintCallTailLinkInfo7_ConstructVarargsWide16(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructVarargsWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1438,7 +1438,7 @@ func llintCallTail7_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_ConstructVarargsWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1448,7 +1448,7 @@ func llintCallTailLinkInfo7_ConstructVarargsWide32(_ md: MetadataTable, _ pb: By
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructVarargs, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1458,7 +1458,7 @@ func llintCallTail7_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructVarargs, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1468,7 +1468,7 @@ func llintCallTailLinkInfo7_SuperConstructVarargs(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructVarargsWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1478,7 +1478,7 @@ func llintCallTail7_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructVarargsWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1488,7 +1488,7 @@ func llintCallTailLinkInfo7_SuperConstructVarargsWide16(_ md: MetadataTable, _ p
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructVarargsWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1498,7 +1498,7 @@ func llintCallTail7_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: Bytec
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_SuperConstructVarargsWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1508,7 +1508,7 @@ func llintCallTailLinkInfo7_SuperConstructVarargsWide32(_ md: MetadataTable, _ p
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorOpen, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1518,7 +1518,7 @@ func llintCallTail7_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorOpen, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1528,7 +1528,7 @@ func llintCallTailLinkInfo7_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorOpenWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1538,7 +1538,7 @@ func llintCallTail7_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorOpenWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1548,7 +1548,7 @@ func llintCallTailLinkInfo7_IteratorOpenWide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorOpenWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1558,7 +1558,7 @@ func llintCallTail7_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorOpenWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1568,7 +1568,7 @@ func llintCallTailLinkInfo7_IteratorOpenWide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorNext, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1578,7 +1578,7 @@ func llintCallTail7_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorNext, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1588,7 +1588,7 @@ func llintCallTailLinkInfo7_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorNextWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1598,7 +1598,7 @@ func llintCallTail7_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorNextWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1608,7 +1608,7 @@ func llintCallTailLinkInfo7_IteratorNextWide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorNextWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1618,7 +1618,7 @@ func llintCallTail7_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_IteratorNextWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1628,7 +1628,7 @@ func llintCallTailLinkInfo7_IteratorNextWide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorOpen, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1638,7 +1638,7 @@ func llintCallTail7_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorOpen, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1648,7 +1648,7 @@ func llintCallTailLinkInfo7_AsyncIteratorOpen(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorOpenWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1658,7 +1658,7 @@ func llintCallTail7_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorOpenWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1668,7 +1668,7 @@ func llintCallTailLinkInfo7_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: B
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorOpenWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1678,7 +1678,7 @@ func llintCallTail7_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorOpenWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1688,7 +1688,7 @@ func llintCallTailLinkInfo7_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: B
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorNext, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1698,7 +1698,7 @@ func llintCallTail7_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorNext, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1708,7 +1708,7 @@ func llintCallTailLinkInfo7_AsyncIteratorNext(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorNextWide16, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1718,7 +1718,7 @@ func llintCallTail7_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorNextWide16, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1728,7 +1728,7 @@ func llintCallTailLinkInfo7_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: B
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTail7_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTail7_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailMonomorphicTarget(calleeFrame)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorNextWide32, md, pb, numberTag, notCellMask, t.callee, t.callee, t.codeBlock)
@@ -1738,7 +1738,7 @@ func llintCallTail7_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallTailLinkInfo7_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallTailLinkInfo7_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt) {
   let t = unsafe callTailLinkInfoTarget(calleeFrame, callLinkInfo)
   unsafe LLIntRegs.callReturningTo(destination, llintRetentry_AsyncIteratorNextWide32, md, pb, numberTag, notCellMask, t.callee, t.linked, callLinkInfo)
@@ -1747,7 +1747,7 @@ func llintCallTailLinkInfo7_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: B
 @_silgen_name("swift_llint_slow_direct_get_prototype_of")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetPrototypeOf(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetPrototypeOf(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_get_prototype_of, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -1758,7 +1758,7 @@ func llintSlowDirect_GetPrototypeOf(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_to_string")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_string, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -1769,7 +1769,7 @@ func llintSlowDirect_ToString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @_silgen_name("swift_llint_slow_direct_to_object")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -1780,7 +1780,7 @@ func llintSlowDirect_ToObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @_silgen_name("swift_llint_slow_direct_to_number")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_number, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -1791,10 +1791,10 @@ func llintSlowDirect_ToNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @_silgen_name("swift_llint_varargs_op_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
 #if !LLINT_NO_FAST_VARARGS
-  if let frame = unsafe varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
+  if let frame = varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
     become llintVarargsFast_CallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: frame))
   }
 #endif
@@ -1806,7 +1806,7 @@ func llintVarargs_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_CallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -1814,7 +1814,7 @@ func llintVarargsFrame_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_varargs_call_op_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_call_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -1824,7 +1824,7 @@ func llintVarargsCall_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkCallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -1833,7 +1833,7 @@ func llintVarargsCallee_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFast_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFast_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let frame = x24.raw
   unsafe varargsFastFill(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: 1, metadataSize: 80, callLinkInfo: LLINT_OP_CALL_VARARGS_CALL_LINK_INFO)
@@ -1843,7 +1843,7 @@ func llintVarargsFast_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Narrow.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 1, metadataSize: 80, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -1855,10 +1855,10 @@ func opVarargsLinkCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @_silgen_name("swift_llint_varargs_op_call_varargs_with_spread")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
 #if !LLINT_NO_FAST_VARARGS
-  if let frame = unsafe varargsWithSpreadFrame(pc, cfr, x23, pb, notCellMask) {
+  if let frame = varargsWithSpreadFrame(pc, cfr, x23, pb, notCellMask) {
     become llintVarargsFast_CallVarargsWithSpread(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: frame))
   }
 #endif
@@ -1870,7 +1870,7 @@ func llintVarargs_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_CallVarargsWithSpread(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -1878,7 +1878,7 @@ func llintVarargsFrame_CallVarargsWithSpread(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_varargs_call_op_call_varargs_with_spread")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_call_varargs_with_spread, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -1888,7 +1888,7 @@ func llintVarargsCall_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkCallVarargsWithSpread(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -1897,7 +1897,7 @@ func llintVarargsCallee_CallVarargsWithSpread(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFast_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFast_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let frame = x24.raw
   unsafe varargsWithSpreadFill(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: 2, metadataSize: 80, callLinkInfo: LLINT_OP_CALL_VARARGS_WITH_SPREAD_CALL_LINK_INFO)
@@ -1907,7 +1907,7 @@ func llintVarargsFast_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodeP
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_call_varargs_with_spread")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkCallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkCallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Narrow.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 2, metadataSize: 80, metadataAt: 9)
   if _fastPath(c.monomorphic) {
@@ -1919,10 +1919,10 @@ func opVarargsLinkCallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_varargs_op_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
 #if !LLINT_NO_FAST_VARARGS
-  if let frame = unsafe varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
+  if let frame = varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
     become llintVarargsFast_ConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: frame))
   }
 #endif
@@ -1934,7 +1934,7 @@ func llintVarargs_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_ConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -1942,7 +1942,7 @@ func llintVarargsFrame_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_varargs_call_op_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_construct_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -1952,7 +1952,7 @@ func llintVarargsCall_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -1961,7 +1961,7 @@ func llintVarargsCallee_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFast_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFast_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let frame = x24.raw
   unsafe varargsFastFill(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: 4, metadataSize: 80, callLinkInfo: LLINT_OP_CONSTRUCT_VARARGS_CALL_LINK_INFO)
@@ -1971,7 +1971,7 @@ func llintVarargsFast_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Narrow.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 4, metadataSize: 80, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -1983,10 +1983,10 @@ func opVarargsLinkConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_varargs_op_super_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
 #if !LLINT_NO_FAST_VARARGS
-  if let frame = unsafe varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
+  if let frame = varargsFastFrame(pc, cfr, x23, pb, notCellMask) {
     become llintVarargsFast_SuperConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(stackPointer: frame))
   }
 #endif
@@ -1998,7 +1998,7 @@ func llintVarargs_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_SuperConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2006,7 +2006,7 @@ func llintVarargsFrame_SuperConstructVarargs(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_varargs_call_op_super_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_super_construct_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2016,7 +2016,7 @@ func llintVarargsCall_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkSuperConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2025,7 +2025,7 @@ func llintVarargsCallee_SuperConstructVarargs(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFast_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFast_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let frame = x24.raw
   unsafe varargsFastFill(pc, cfr, x23, md, pb, notCellMask, frame: frame, opcodeID: 5, metadataSize: 88, callLinkInfo: LLINT_OP_SUPER_CONSTRUCT_VARARGS_CALL_LINK_INFO)
@@ -2035,7 +2035,7 @@ func llintVarargsFast_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodeP
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_super_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkSuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkSuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Narrow.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 5, metadataSize: 88, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -2047,9 +2047,9 @@ func opVarargsLinkSuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_enum_cold_enumerator_next")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintEnumCold_EnumeratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEnumCold_EnumeratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  switch unsafe enumeratorNextW(Narrow.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Narrow.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2062,7 +2062,7 @@ func llintEnumCold_EnumeratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_enum_cold_enumerator_put_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintEnumCold_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEnumCold_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   switch unsafe enumeratorPutByValW(Narrow.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -2077,7 +2077,7 @@ func llintEnumCold_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_iter_open_slow_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterOpenSlow_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterOpenSlow_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_open_try_fast_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode != 1 {
@@ -2096,7 +2096,7 @@ func llintIterOpenSlow_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_iterator_next_try_fast")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextTryFastIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextTryFastIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_try_fast_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode == 1 { become iteratorNextGenericIteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -2108,7 +2108,7 @@ func iteratorNextTryFastIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_iterator_next_fast_array")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextFastArrayIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextFastArrayIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_fast_array_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = r.pc &+ Narrow.length(10)
@@ -2119,7 +2119,7 @@ func iteratorNextFastArrayIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _
 @_silgen_name("swift_llint_iterator_next_fast_string")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextFastStringIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextFastStringIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_fast_string_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = r.pc &+ Narrow.length(10)
@@ -2130,7 +2130,7 @@ func iteratorNextFastStringIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_iterator_next_generic")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextGenericIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextGenericIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe iteratorNextGenericW(Narrow.self, pc, cfr, x23, md, pb)
   if _fastPath(c.monomorphic) {
@@ -2142,7 +2142,7 @@ func iteratorNextGenericIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_get_prototype_of_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetPrototypeOfWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetPrototypeOfWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_get_prototype_of, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -2153,7 +2153,7 @@ func llintSlowDirect_GetPrototypeOfWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_to_string_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_string, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -2164,7 +2164,7 @@ func llintSlowDirect_ToStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_to_object_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -2175,7 +2175,7 @@ func llintSlowDirect_ToObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_to_number_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_number, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -2186,7 +2186,7 @@ func llintSlowDirect_ToNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_varargs_op_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2196,7 +2196,7 @@ func llintVarargs_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_CallVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2204,7 +2204,7 @@ func llintVarargsFrame_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_varargs_call_op_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_call_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2214,7 +2214,7 @@ func llintVarargsCall_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkCallVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2223,7 +2223,7 @@ func llintVarargsCallee_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Wide16.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 1, metadataSize: 80, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -2235,7 +2235,7 @@ func opVarargsLinkCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_varargs_op_call_varargs_with_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs_with_spread, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2245,7 +2245,7 @@ func llintVarargs_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_CallVarargsWithSpreadWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2253,7 +2253,7 @@ func llintVarargsFrame_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: By
 @_silgen_name("swift_llint_varargs_call_op_call_varargs_with_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_call_varargs_with_spread, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2263,7 +2263,7 @@ func llintVarargsCall_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkCallVarargsWithSpreadWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2272,7 +2272,7 @@ func llintVarargsCallee_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: B
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_call_varargs_with_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkCallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkCallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Wide16.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 2, metadataSize: 80, metadataAt: 9)
   if _fastPath(c.monomorphic) {
@@ -2284,7 +2284,7 @@ func opVarargsLinkCallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_varargs_op_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2294,7 +2294,7 @@ func llintVarargs_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_ConstructVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2302,7 +2302,7 @@ func llintVarargsFrame_ConstructVarargsWide16(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_varargs_call_op_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_construct_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2312,7 +2312,7 @@ func llintVarargsCall_ConstructVarargsWide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkConstructVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2321,7 +2321,7 @@ func llintVarargsCallee_ConstructVarargsWide16(_ md: MetadataTable, _ pb: Byteco
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Wide16.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 4, metadataSize: 80, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -2333,7 +2333,7 @@ func opVarargsLinkConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_varargs_op_super_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2343,7 +2343,7 @@ func llintVarargs_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_SuperConstructVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2351,7 +2351,7 @@ func llintVarargsFrame_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: By
 @_silgen_name("swift_llint_varargs_call_op_super_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_super_construct_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2361,7 +2361,7 @@ func llintVarargsCall_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkSuperConstructVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2370,7 +2370,7 @@ func llintVarargsCallee_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: B
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_super_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkSuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkSuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Wide16.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 5, metadataSize: 88, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -2382,9 +2382,9 @@ func opVarargsLinkSuperConstructVarargsWide16(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_enum_cold_enumerator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintEnumCold_EnumeratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEnumCold_EnumeratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  switch unsafe enumeratorNextW(Wide16.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Wide16.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2397,7 +2397,7 @@ func llintEnumCold_EnumeratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_enum_cold_enumerator_put_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintEnumCold_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEnumCold_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   switch unsafe enumeratorPutByValW(Wide16.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -2412,7 +2412,7 @@ func llintEnumCold_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_iter_open_slow_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterOpenSlow_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterOpenSlow_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_open_try_fast_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode != 1 {
@@ -2431,7 +2431,7 @@ func llintIterOpenSlow_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_iterator_next_try_fast_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextTryFastIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextTryFastIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_try_fast_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode == 1 { become iteratorNextGenericIteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -2443,7 +2443,7 @@ func iteratorNextTryFastIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_iterator_next_fast_array_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextFastArrayIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextFastArrayIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_fast_array_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = r.pc &+ Wide16.length(10)
@@ -2454,7 +2454,7 @@ func iteratorNextFastArrayIteratorNextWide16(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_iterator_next_fast_string_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextFastStringIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextFastStringIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_fast_string_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = r.pc &+ Wide16.length(10)
@@ -2465,7 +2465,7 @@ func iteratorNextFastStringIteratorNextWide16(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_iterator_next_generic_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextGenericIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextGenericIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe iteratorNextGenericW(Wide16.self, pc, cfr, x23, md, pb)
   if _fastPath(c.monomorphic) {
@@ -2477,7 +2477,7 @@ func iteratorNextGenericIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_get_prototype_of_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetPrototypeOfWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetPrototypeOfWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_get_prototype_of, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -2488,7 +2488,7 @@ func llintSlowDirect_GetPrototypeOfWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_to_string_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_string, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -2499,7 +2499,7 @@ func llintSlowDirect_ToStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_to_object_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -2510,7 +2510,7 @@ func llintSlowDirect_ToObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_to_number_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_ToNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_ToNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_to_number, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -2521,7 +2521,7 @@ func llintSlowDirect_ToNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_varargs_op_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2531,7 +2531,7 @@ func llintVarargs_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_CallVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2539,7 +2539,7 @@ func llintVarargsFrame_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_varargs_call_op_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_call_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2549,7 +2549,7 @@ func llintVarargsCall_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkCallVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2558,7 +2558,7 @@ func llintVarargsCallee_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Wide32.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 1, metadataSize: 80, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -2570,7 +2570,7 @@ func opVarargsLinkCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_varargs_op_call_varargs_with_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs_with_spread, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2580,7 +2580,7 @@ func llintVarargs_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_CallVarargsWithSpreadWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2588,7 +2588,7 @@ func llintVarargsFrame_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: By
 @_silgen_name("swift_llint_varargs_call_op_call_varargs_with_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_call_varargs_with_spread, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2598,7 +2598,7 @@ func llintVarargsCall_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkCallVarargsWithSpreadWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2607,7 +2607,7 @@ func llintVarargsCallee_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: B
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_call_varargs_with_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkCallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkCallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Wide32.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 2, metadataSize: 80, metadataAt: 9)
   if _fastPath(c.monomorphic) {
@@ -2619,7 +2619,7 @@ func opVarargsLinkCallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_varargs_op_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2629,7 +2629,7 @@ func llintVarargs_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_ConstructVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2637,7 +2637,7 @@ func llintVarargsFrame_ConstructVarargsWide32(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_varargs_call_op_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_construct_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2647,7 +2647,7 @@ func llintVarargsCall_ConstructVarargsWide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkConstructVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2656,7 +2656,7 @@ func llintVarargsCallee_ConstructVarargsWide32(_ md: MetadataTable, _ pb: Byteco
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Wide32.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 4, metadataSize: 80, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -2668,7 +2668,7 @@ func opVarargsLinkConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_varargs_op_super_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2678,7 +2678,7 @@ func llintVarargs_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: Bytecod
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_SuperConstructVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2686,7 +2686,7 @@ func llintVarargsFrame_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: By
 @_silgen_name("swift_llint_varargs_call_op_super_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_super_construct_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -2696,7 +2696,7 @@ func llintVarargsCall_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: Byt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkSuperConstructVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -2705,7 +2705,7 @@ func llintVarargsCallee_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: B
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_super_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkSuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkSuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe varargsLinkW(Wide32.self, pc, cfr, x23, x24.raw, md, pb, opcodeID: 5, metadataSize: 88, metadataAt: 8)
   if _fastPath(c.monomorphic) {
@@ -2717,9 +2717,9 @@ func opVarargsLinkSuperConstructVarargsWide32(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_enum_cold_enumerator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintEnumCold_EnumeratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEnumCold_EnumeratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
-  switch unsafe enumeratorNextW(Wide32.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Wide32.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2732,7 +2732,7 @@ func llintEnumCold_EnumeratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_enum_cold_enumerator_put_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintEnumCold_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEnumCold_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   switch unsafe enumeratorPutByValW(Wide32.self, cold: true, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -2747,7 +2747,7 @@ func llintEnumCold_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_iter_open_slow_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterOpenSlow_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterOpenSlow_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_open_try_fast_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode != 1 {
@@ -2766,7 +2766,7 @@ func llintIterOpenSlow_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_iterator_next_try_fast_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextTryFastIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextTryFastIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_try_fast_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode == 1 { become iteratorNextGenericIteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -2778,7 +2778,7 @@ func iteratorNextTryFastIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_iterator_next_fast_array_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextFastArrayIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextFastArrayIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_fast_array_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = r.pc &+ Wide32.length(10)
@@ -2789,7 +2789,7 @@ func iteratorNextFastArrayIteratorNextWide32(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_iterator_next_fast_string_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextFastStringIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextFastStringIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(iterator_next_fast_string_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = r.pc &+ Wide32.length(10)
@@ -2800,7 +2800,7 @@ func iteratorNextFastStringIteratorNextWide32(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_iterator_next_generic_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func iteratorNextGenericIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func iteratorNextGenericIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let c = unsafe iteratorNextGenericW(Wide32.self, pc, cfr, x23, md, pb)
   if _fastPath(c.monomorphic) {
@@ -2812,9 +2812,9 @@ func iteratorNextGenericIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_this")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe createThisW(Narrow.self, pc, cfr, x23, md, pb, notCellMask, bounds) {
+  if createThisW(Narrow.self, pc, cfr, x23, md, pb, notCellMask, bounds) {
     let next = pc &+ Narrow.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -2825,9 +2825,9 @@ func opCreateThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe typeofW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  if typeofW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
     let next = pc &+ Narrow.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -2838,9 +2838,9 @@ func opTypeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_object")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe typeofIsObjectW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask) {
+  if typeofIsObjectW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask) {
     let next = pc &+ Narrow.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -2851,9 +2851,9 @@ func opTypeofIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_strcat")
 @convention(preserve: "x19-x24,d8-d15")
-func opStrcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opStrcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe strcatW(Narrow.self, pc, cfr, x23, pb, notCellMask, bounds) {
+  if strcatW(Narrow.self, pc, cfr, x23, pb, notCellMask, bounds) {
     let next = pc &+ Narrow.length(3)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -2864,7 +2864,7 @@ func opStrcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArray(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArray(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if newArrayW(Narrow.self, pc, cfr, x23, md, pb, numberTag) {
     let next = pc &+ Narrow.length(5)
@@ -2877,9 +2877,9 @@ func opNewArray(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_buffer")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayBuffer(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayBuffer(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe newArrayBufferW(Narrow.self, pc, cfr, x23, md, pb, notCellMask) {
+  if newArrayBufferW(Narrow.self, pc, cfr, x23, md, pb, notCellMask) {
     let next = pc &+ Narrow.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -2889,7 +2889,7 @@ func opNewArrayBuffer(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 
 @_silgen_name("swift_llint_op_new_func")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if newFunctionW(Narrow.self, isExpression: false, pc, cfr, x23, pb) {
@@ -2904,7 +2904,7 @@ func opNewFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 
 @_silgen_name("swift_llint_op_new_func_exp")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if newFunctionW(Narrow.self, isExpression: true, pc, cfr, x23, pb) {
@@ -2920,7 +2920,7 @@ func opNewFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_reg_exp")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewRegExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewRegExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if unsafe newRegExpW(Narrow.self, pc, cfr, x23, pb, numberTag) {
     let next = pc &+ Narrow.length(2)
@@ -2933,7 +2933,7 @@ func opNewRegExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_direct_arguments")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateDirectArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateDirectArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if createDirectArgumentsW(Narrow.self, pc, cfr, x23, pb) {
     let next = pc &+ Narrow.length(1)
@@ -2946,7 +2946,7 @@ func opCreateDirectArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_scoped_arguments")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateScopedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateScopedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -2955,7 +2955,7 @@ func opCreateScopedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 
 @_silgen_name("swift_llint_op_create_rest")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateRest(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateRest(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if createRestW(Narrow.self, pc, cfr, x23, pb, numberTag) {
@@ -2971,7 +2971,7 @@ func opCreateRest(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_spread")
 @convention(preserve: "x19-x24,d8-d15")
-func opSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -2981,7 +2981,7 @@ func opSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_less")
 @convention(preserve: "x19-x24,d8-d15")
-func opLess(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLess(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Narrow.self, .less, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -2995,7 +2995,7 @@ func opLess(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_lesseq")
 @convention(preserve: "x19-x24,d8-d15")
-func opLesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Narrow.self, .lessEq, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -3009,7 +3009,7 @@ func opLesseq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_greater")
 @convention(preserve: "x19-x24,d8-d15")
-func opGreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Narrow.self, .greater, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -3023,7 +3023,7 @@ func opGreater(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_greatereq")
 @convention(preserve: "x19-x24,d8-d15")
-func opGreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Narrow.self, .greaterEq, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -3037,7 +3037,7 @@ func opGreatereq(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_not")
 @convention(preserve: "x19-x24,d8-d15")
-func opNot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe notW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
@@ -3051,7 +3051,7 @@ func opNot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCel
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_negate")
 @convention(preserve: "x19-x24,d8-d15")
-func opNegate(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNegate(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch negateW(Narrow.self, pc, cfr, x23, x24, pb, numberTag, bounds) {
   case .done: break
@@ -3065,7 +3065,7 @@ func opNegate(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitnot")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitnot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitnot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch bitnotW(Narrow.self, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -3079,9 +3079,9 @@ func opBitnot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_number")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Narrow.self, .isNumber, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Narrow.self, .isNumber, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3093,9 +3093,9 @@ func opIsNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_object")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Narrow.self, .isObject, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Narrow.self, .isObject, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3107,9 +3107,9 @@ func opIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_cell_with_type")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsCellWithType(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsCellWithType(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Narrow.self, .isCellWithType, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Narrow.self, .isCellWithType, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3121,9 +3121,9 @@ func opIsCellWithType(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_undefined")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsUndefined(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsUndefined(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Narrow.self, .typeofIsUndefined, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Narrow.self, .typeofIsUndefined, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3135,9 +3135,9 @@ func opTypeofIsUndefined(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_function")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsFunction(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsFunction(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Narrow.self, .typeofIsFunction, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Narrow.self, .typeofIsFunction, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3149,9 +3149,9 @@ func opTypeofIsFunction(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_eq_null")
 @convention(preserve: "x19-x24,d8-d15")
-func opEqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Narrow.self, .eqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Narrow.self, .eqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3163,9 +3163,9 @@ func opEqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_neq_null")
 @convention(preserve: "x19-x24,d8-d15")
-func opNeqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNeqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Narrow.self, .neqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Narrow.self, .neqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3177,7 +3177,7 @@ func opNeqNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_argument_count")
 @convention(preserve: "x19-x24,d8-d15")
-func opArgumentCount(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opArgumentCount(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch argumentCountW(Narrow.self, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -3191,9 +3191,9 @@ func opArgumentCount(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_primitive")
 @convention(preserve: "x19-x24,d8-d15")
-func opToPrimitive(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToPrimitive(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toPrimitiveW(Narrow.self, propertyKeyOrNumber: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch toPrimitiveW(Narrow.self, propertyKeyOrNumber: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3205,9 +3205,9 @@ func opToPrimitive(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_property_key_or_number")
 @convention(preserve: "x19-x24,d8-d15")
-func opToPropertyKeyOrNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToPropertyKeyOrNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toPrimitiveW(Narrow.self, propertyKeyOrNumber: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch toPrimitiveW(Narrow.self, propertyKeyOrNumber: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3219,7 +3219,7 @@ func opToPropertyKeyOrNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_check_tdz")
 @convention(preserve: "x19-x24,d8-d15")
-func opCheckTdz(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCheckTdz(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch checkTdzW(Narrow.self, pc, cfr, x23, pb, bounds) {
   case .done: break
@@ -3233,7 +3233,7 @@ func opCheckTdz(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq_ptr")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneqPtr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneqPtr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = jneqPtrW(Narrow.self, pc, cfr, x23, md, pb, bounds) else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -3242,7 +3242,7 @@ func opJneqPtr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_switch_imm")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchImm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchImm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = switchImmW(Narrow.self, pc, cfr, x23, x24, pb, numberTag, bounds) else { become llintSlowDirect_SwitchImm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -3250,7 +3250,7 @@ func opSwitchImm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 
 @_silgen_name("swift_llint_op_instanceof")
 @convention(preserve: "x19-x24,d8-d15")
-func opInstanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInstanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let p = unsafe instanceofW(Narrow.self, pc, cfr, x23, md, pb, numberTag, notCellMask) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(7)
@@ -3261,9 +3261,9 @@ func opInstanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_construct")
 @convention(preserve: "x19-x24,d8-d15")
-func opConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCallW(Narrow.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 12, metadataSize: 80,
+  let c = setUpCallW(Narrow.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 12, metadataSize: 80,
                      arrayProfile: false, calleeAt: 2, argcAt: 3, argvAt: 4, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_Construct(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -3273,9 +3273,9 @@ func opConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 
 @_silgen_name("swift_llint_op_tail_call")
 @convention(preserve: "x19-x24,d8-d15")
-func opTailCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTailCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let t = unsafe tailCallW(Narrow.self, pc, cfr, x23, x24, md, pb, notCellMask) else { become llintTailCallReplace(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let t = tailCallW(Narrow.self, pc, cfr, x23, x24, md, pb, notCellMask) else { become llintTailCallReplace(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if _slowPath(t.copy) {
     become llintTailCallTailCopy(t.end, t.callee, t.linked, t.x2, t.destination, t.src, t.callerFrame, t.sp, t.returnPC)
   }
@@ -3285,7 +3285,7 @@ func opTailCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_argument")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetArgument(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetArgument(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getArgumentW(Narrow.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -3299,7 +3299,7 @@ func opGetArgument(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_internal_field")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getInternalFieldW(Narrow.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -3313,7 +3313,7 @@ func opGetInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_internal_field")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch putInternalFieldW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
@@ -3327,7 +3327,7 @@ func opPutInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_from_arguments")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetFromArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetFromArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getFromArgumentsW(Narrow.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -3341,7 +3341,7 @@ func opGetFromArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_to_arguments")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutToArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutToArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch putToArgumentsW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
@@ -3355,7 +3355,7 @@ func opPutToArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_parent_scope")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetParentScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetParentScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getParentScopeW(Narrow.self, pc, cfr, x23, pb) {
   case .done: break
@@ -3369,9 +3369,9 @@ func opGetParentScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_prototype_of")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetPrototypeOf(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetPrototypeOf(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe getPrototypeOfW(Narrow.self, pc, cfr, x23, md, pb, notCellMask) {
+  switch getPrototypeOfW(Narrow.self, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_GetPrototypeOf(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3383,9 +3383,9 @@ func opGetPrototypeOf(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_string")
 @convention(preserve: "x19-x24,d8-d15")
-func opToString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toStringW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask) {
+  switch toStringW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_ToString(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3397,9 +3397,9 @@ func opToString(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_object")
 @convention(preserve: "x19-x24,d8-d15")
-func opToObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toObjectW(Narrow.self, pc, cfr, x23, md, pb, notCellMask) {
+  switch toObjectW(Narrow.self, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_ToObject(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3411,7 +3411,7 @@ func opToObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_number")
 @convention(preserve: "x19-x24,d8-d15")
-func opToNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch toNumberW(Narrow.self, pc, cfr, x23, x24, pb, numberTag, bounds) {
   case .done: break
@@ -3425,7 +3425,7 @@ func opToNumber(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_empty")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsEmpty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsEmpty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Narrow.self, .isEmpty, pc, cfr, x23, pb) {
   case .done: break
@@ -3439,7 +3439,7 @@ func opIsEmpty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_boolean")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsBoolean(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsBoolean(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Narrow.self, .isBoolean, pc, cfr, x23, pb) {
   case .done: break
@@ -3453,7 +3453,7 @@ func opIsBoolean(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_undefined_or_null")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsUndefinedOrNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsUndefinedOrNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Narrow.self, .isUndefinedOrNull, pc, cfr, x23, pb) {
   case .done: break
@@ -3467,7 +3467,7 @@ func opIsUndefinedOrNull(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq_ptr")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeqPtr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeqPtr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = jeqPtrW(Narrow.self, pc, cfr, x23, pb) else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -3476,7 +3476,7 @@ func opJeqPtr(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_size")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSize(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSize(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if newArrayWithSizeW(Narrow.self, pc, cfr, x23, md, pb, numberTag) {
     let next = pc &+ Narrow.length(3)
@@ -3489,7 +3489,7 @@ func opNewArrayWithSize(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_define_data_property")
 @convention(preserve: "x19-x24,d8-d15")
-func opDefineDataProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDefineDataProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3499,7 +3499,7 @@ func opDefineDataProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_cloned_arguments")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateClonedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateClonedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if unsafe createClonedArgumentsW(Narrow.self, pc, cfr, x23, pb, numberTag, notCellMask) {
     let next = pc &+ Narrow.length(1)
@@ -3512,7 +3512,7 @@ func opCreateClonedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_setter_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3522,7 +3522,7 @@ func opPutGetterSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_del_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func opDelById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDelById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3532,7 +3532,7 @@ func opDelById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_del_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opDelByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDelByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3542,7 +3542,7 @@ func opDelByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ n
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_generator")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3552,7 +3552,7 @@ func opCreateGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_spread")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3562,7 +3562,7 @@ func opNewArrayWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_promise")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewPromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewPromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3572,7 +3572,7 @@ func opNewPromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_promise")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreatePromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreatePromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3582,7 +3582,7 @@ func opCreatePromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_async_generator")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateAsyncGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateAsyncGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3592,7 +3592,7 @@ func opCreateAsyncGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator_func")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3602,7 +3602,7 @@ func opNewGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator_func_exp")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3612,7 +3612,7 @@ func opNewGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_func")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3622,7 +3622,7 @@ func opNewAsyncFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_func_exp")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3632,7 +3632,7 @@ func opNewAsyncFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_generator_func")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3642,7 +3642,7 @@ func opNewAsyncGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_generator_func_exp")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3652,7 +3652,7 @@ func opNewAsyncGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3662,7 +3662,7 @@ func opNewGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_function_generator")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFunctionGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFunctionGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3672,7 +3672,7 @@ func opNewAsyncFunctionGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_define_accessor_property")
 @convention(preserve: "x19-x24,d8-d15")
-func opDefineAccessorProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDefineAccessorProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3682,7 +3682,7 @@ func opDefineAccessorProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_val_with_this")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3692,7 +3692,7 @@ func opGetByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_id_with_this")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3702,7 +3702,7 @@ func opPutByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_val_with_this")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3712,7 +3712,7 @@ func opPutByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_id_with_this")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3722,9 +3722,9 @@ func opGetByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_callable")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsCallable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsCallable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe isCallableW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
+  if isCallableW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Narrow.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -3735,7 +3735,7 @@ func opIsCallable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_constructor")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsConstructor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsConstructor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3745,7 +3745,7 @@ func opIsConstructor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_has_private_name")
 @convention(preserve: "x19-x24,d8-d15")
-func opHasPrivateName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opHasPrivateName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3755,7 +3755,7 @@ func opHasPrivateName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_has_private_brand")
 @convention(preserve: "x19-x24,d8-d15")
-func opHasPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opHasPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3765,7 +3765,7 @@ func opHasPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3775,7 +3775,7 @@ func opPutGetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_setter_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3785,7 +3785,7 @@ func opPutSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3795,7 +3795,7 @@ func opPutGetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_setter_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutSetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutSetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3805,7 +3805,7 @@ func opPutSetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_set_function_name")
 @convention(preserve: "x19-x24,d8-d15")
-func opSetFunctionName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSetFunctionName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3815,7 +3815,7 @@ func opSetFunctionName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_push_with_scope")
 @convention(preserve: "x19-x24,d8-d15")
-func opPushWithScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPushWithScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3825,7 +3825,7 @@ func opPushWithScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_species")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSpecies(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSpecies(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3835,7 +3835,7 @@ func opNewArrayWithSpecies(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_save_generator_locals")
 @convention(preserve: "x19-x24,d8-d15")
-func opSaveGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSaveGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3845,7 +3845,7 @@ func opSaveGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_restore_generator_locals")
 @convention(preserve: "x19-x24,d8-d15")
-func opRestoreGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opRestoreGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -3855,10 +3855,10 @@ func opRestoreGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_super_construct")
 @convention(preserve: "x19-x24,d8-d15")
-func opSuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   superConstructPrologueW(Narrow.self, pc, cfr, md, pb)
-  let c = unsafe setUpCallW(Narrow.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 13, metadataSize: 88,
+  let c = setUpCallW(Narrow.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 13, metadataSize: 88,
                      arrayProfile: false, calleeAt: 2, argcAt: 3, argvAt: 4, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_SuperConstruct(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -3869,7 +3869,7 @@ func opSuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_CallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3878,7 +3878,7 @@ func opCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_varargs_with_spread")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_CallVarargsWithSpread(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3887,7 +3887,7 @@ func opCallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func opConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_ConstructVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3896,7 +3896,7 @@ func opConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_super_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func opSuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   superConstructVarargsPrologueW(Narrow.self, pc, cfr, x23, md, pb, notCellMask)
   canaryTrap()
@@ -3906,18 +3906,18 @@ func opSuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_switch_char")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchChar(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchChar(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let next = unsafe switchCharW(Narrow.self, pc, cfr, x23, x24, pb, notCellMask) else { become llintSlowDirect_SwitchChar(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let next = switchCharW(Narrow.self, pc, cfr, x23, x24, pb, notCellMask) else { become llintSlowDirect_SwitchChar(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_property_enumerator")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetPropertyEnumerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetPropertyEnumerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe getPropertyEnumeratorW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
+  switch getPropertyEnumeratorW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowNarrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3929,9 +3929,9 @@ func opGetPropertyEnumerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_next")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe enumeratorNextW(Narrow.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Narrow.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintEnumCold_EnumeratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -3943,7 +3943,7 @@ func opEnumeratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_get_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorGetByValW(Narrow.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -3957,7 +3957,7 @@ func opEnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_put_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorPutByValW(Narrow.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -3971,7 +3971,7 @@ func opEnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_in_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorHasW(Narrow.self, opcodeID: 44, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
@@ -3985,7 +3985,7 @@ func opEnumeratorInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_has_own_property")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorHasOwnProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorHasOwnProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorHasW(Narrow.self, opcodeID: 45, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
@@ -3999,9 +3999,9 @@ func opEnumeratorHasOwnProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe iteratorOpenFastArrayW(Narrow.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  if iteratorOpenFastArrayW(Narrow.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
     let next = pc &+ Narrow.length(9)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -4011,9 +4011,9 @@ func opIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_next")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe iteratorNextW(Narrow.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch iteratorNextW(Narrow.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .tryFast: become iteratorNextTryFastIteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .fastArray: become iteratorNextFastArrayIteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4027,9 +4027,9 @@ func opIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe createThisW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds) {
+  if createThisW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds) {
     let next = pc &+ Wide16.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -4040,9 +4040,9 @@ func opCreateThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe typeofW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  if typeofW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
     let next = pc &+ Wide16.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -4053,9 +4053,9 @@ func opTypeofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_object_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe typeofIsObjectW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask) {
+  if typeofIsObjectW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask) {
     let next = pc &+ Wide16.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -4066,9 +4066,9 @@ func opTypeofIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_strcat_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opStrcatWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opStrcatWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe strcatW(Wide16.self, pc, cfr, x23, pb, notCellMask, bounds) {
+  if strcatW(Wide16.self, pc, cfr, x23, pb, notCellMask, bounds) {
     let next = pc &+ Wide16.length(3)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -4079,7 +4079,7 @@ func opStrcatWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if newArrayW(Wide16.self, pc, cfr, x23, md, pb, numberTag) {
     let next = pc &+ Wide16.length(5)
@@ -4092,9 +4092,9 @@ func opNewArrayWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_buffer_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayBufferWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayBufferWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe newArrayBufferW(Wide16.self, pc, cfr, x23, md, pb, notCellMask) {
+  if newArrayBufferW(Wide16.self, pc, cfr, x23, md, pb, notCellMask) {
     let next = pc &+ Wide16.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -4104,7 +4104,7 @@ func opNewArrayBufferWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 
 @_silgen_name("swift_llint_op_new_func_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if newFunctionW(Wide16.self, isExpression: false, pc, cfr, x23, pb) {
@@ -4119,7 +4119,7 @@ func opNewFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 
 @_silgen_name("swift_llint_op_new_func_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if newFunctionW(Wide16.self, isExpression: true, pc, cfr, x23, pb) {
@@ -4135,7 +4135,7 @@ func opNewFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_reg_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewRegExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewRegExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if unsafe newRegExpW(Wide16.self, pc, cfr, x23, pb, numberTag) {
     let next = pc &+ Wide16.length(2)
@@ -4148,7 +4148,7 @@ func opNewRegExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_direct_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateDirectArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateDirectArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if createDirectArgumentsW(Wide16.self, pc, cfr, x23, pb) {
     let next = pc &+ Wide16.length(1)
@@ -4161,7 +4161,7 @@ func opCreateDirectArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_scoped_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateScopedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateScopedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4170,7 +4170,7 @@ func opCreateScopedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 
 @_silgen_name("swift_llint_op_create_rest_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateRestWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateRestWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if createRestW(Wide16.self, pc, cfr, x23, pb, numberTag) {
@@ -4186,7 +4186,7 @@ func opCreateRestWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4196,7 +4196,7 @@ func opSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_less_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opLessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Wide16.self, .less, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -4210,7 +4210,7 @@ func opLessWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_lesseq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opLesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Wide16.self, .lessEq, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -4224,7 +4224,7 @@ func opLesseqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_greater_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Wide16.self, .greater, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -4238,7 +4238,7 @@ func opGreaterWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_greatereq_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Wide16.self, .greaterEq, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -4252,7 +4252,7 @@ func opGreatereqWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_not_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNotWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNotWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe notW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
@@ -4266,7 +4266,7 @@ func opNotWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_negate_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNegateWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNegateWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch negateW(Wide16.self, pc, cfr, x23, x24, pb, numberTag, bounds) {
   case .done: break
@@ -4280,7 +4280,7 @@ func opNegateWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitnot_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitnotWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitnotWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch bitnotW(Wide16.self, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -4294,9 +4294,9 @@ func opBitnotWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_number_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide16.self, .isNumber, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide16.self, .isNumber, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4308,9 +4308,9 @@ func opIsNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_object_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide16.self, .isObject, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide16.self, .isObject, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4322,9 +4322,9 @@ func opIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_cell_with_type_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsCellWithTypeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsCellWithTypeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide16.self, .isCellWithType, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide16.self, .isCellWithType, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4336,9 +4336,9 @@ func opIsCellWithTypeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_undefined_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsUndefinedWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsUndefinedWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide16.self, .typeofIsUndefined, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide16.self, .typeofIsUndefined, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4350,9 +4350,9 @@ func opTypeofIsUndefinedWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_function_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsFunctionWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsFunctionWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide16.self, .typeofIsFunction, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide16.self, .typeofIsFunction, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4364,9 +4364,9 @@ func opTypeofIsFunctionWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_eq_null_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opEqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide16.self, .eqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide16.self, .eqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4378,9 +4378,9 @@ func opEqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_neq_null_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNeqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNeqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide16.self, .neqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide16.self, .neqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4392,7 +4392,7 @@ func opNeqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_argument_count_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opArgumentCountWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opArgumentCountWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch argumentCountW(Wide16.self, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -4406,9 +4406,9 @@ func opArgumentCountWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_primitive_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opToPrimitiveWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToPrimitiveWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toPrimitiveW(Wide16.self, propertyKeyOrNumber: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch toPrimitiveW(Wide16.self, propertyKeyOrNumber: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4420,9 +4420,9 @@ func opToPrimitiveWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_property_key_or_number_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opToPropertyKeyOrNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToPropertyKeyOrNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toPrimitiveW(Wide16.self, propertyKeyOrNumber: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch toPrimitiveW(Wide16.self, propertyKeyOrNumber: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4434,7 +4434,7 @@ func opToPropertyKeyOrNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_check_tdz_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCheckTdzWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCheckTdzWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch checkTdzW(Wide16.self, pc, cfr, x23, pb, bounds) {
   case .done: break
@@ -4448,7 +4448,7 @@ func opCheckTdzWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq_ptr_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneqPtrWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneqPtrWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = jneqPtrW(Wide16.self, pc, cfr, x23, md, pb, bounds) else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -4457,7 +4457,7 @@ func opJneqPtrWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_switch_imm_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchImmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchImmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = switchImmW(Wide16.self, pc, cfr, x23, x24, pb, numberTag, bounds) else { become llintSlowDirect_SwitchImm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -4465,7 +4465,7 @@ func opSwitchImmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 
 @_silgen_name("swift_llint_op_instanceof_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opInstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let p = unsafe instanceofW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(7)
@@ -4476,9 +4476,9 @@ func opInstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_construct_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCallW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 12, metadataSize: 80,
+  let c = setUpCallW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 12, metadataSize: 80,
                      arrayProfile: false, calleeAt: 2, argcAt: 3, argvAt: 4, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_ConstructWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -4488,9 +4488,9 @@ func opConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 
 @_silgen_name("swift_llint_op_tail_call_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opTailCallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTailCallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let t = unsafe tailCallW(Wide16.self, pc, cfr, x23, x24, md, pb, notCellMask) else { become llintTailCallReplaceWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let t = tailCallW(Wide16.self, pc, cfr, x23, x24, md, pb, notCellMask) else { become llintTailCallReplaceWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if _slowPath(t.copy) {
     become llintTailCallTailCopy(t.end, t.callee, t.linked, t.x2, t.destination, t.src, t.callerFrame, t.sp, t.returnPC)
   }
@@ -4500,7 +4500,7 @@ func opTailCallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_argument_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetArgumentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetArgumentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getArgumentW(Wide16.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -4514,7 +4514,7 @@ func opGetArgumentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_internal_field_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getInternalFieldW(Wide16.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -4528,7 +4528,7 @@ func opGetInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_internal_field_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch putInternalFieldW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
@@ -4542,7 +4542,7 @@ func opPutInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_from_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetFromArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetFromArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getFromArgumentsW(Wide16.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -4556,7 +4556,7 @@ func opGetFromArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_to_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutToArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutToArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch putToArgumentsW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
@@ -4570,7 +4570,7 @@ func opPutToArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_parent_scope_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetParentScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetParentScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getParentScopeW(Wide16.self, pc, cfr, x23, pb) {
   case .done: break
@@ -4584,9 +4584,9 @@ func opGetParentScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_prototype_of_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetPrototypeOfWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetPrototypeOfWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe getPrototypeOfW(Wide16.self, pc, cfr, x23, md, pb, notCellMask) {
+  switch getPrototypeOfW(Wide16.self, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_GetPrototypeOfWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4598,9 +4598,9 @@ func opGetPrototypeOfWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_string_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opToStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toStringW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask) {
+  switch toStringW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_ToStringWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4612,9 +4612,9 @@ func opToStringWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_object_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opToObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toObjectW(Wide16.self, pc, cfr, x23, md, pb, notCellMask) {
+  switch toObjectW(Wide16.self, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_ToObjectWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -4626,7 +4626,7 @@ func opToObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_number_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opToNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch toNumberW(Wide16.self, pc, cfr, x23, x24, pb, numberTag, bounds) {
   case .done: break
@@ -4640,7 +4640,7 @@ func opToNumberWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_empty_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsEmptyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsEmptyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Wide16.self, .isEmpty, pc, cfr, x23, pb) {
   case .done: break
@@ -4654,7 +4654,7 @@ func opIsEmptyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_boolean_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsBooleanWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsBooleanWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Wide16.self, .isBoolean, pc, cfr, x23, pb) {
   case .done: break
@@ -4668,7 +4668,7 @@ func opIsBooleanWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_undefined_or_null_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsUndefinedOrNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsUndefinedOrNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Wide16.self, .isUndefinedOrNull, pc, cfr, x23, pb) {
   case .done: break
@@ -4682,7 +4682,7 @@ func opIsUndefinedOrNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq_ptr_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeqPtrWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeqPtrWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = jeqPtrW(Wide16.self, pc, cfr, x23, pb) else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -4691,7 +4691,7 @@ func opJeqPtrWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_size_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSizeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSizeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if newArrayWithSizeW(Wide16.self, pc, cfr, x23, md, pb, numberTag) {
     let next = pc &+ Wide16.length(3)
@@ -4704,7 +4704,7 @@ func opNewArrayWithSizeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_define_data_property_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opDefineDataPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDefineDataPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4714,7 +4714,7 @@ func opDefineDataPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_cloned_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateClonedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateClonedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if unsafe createClonedArgumentsW(Wide16.self, pc, cfr, x23, pb, numberTag, notCellMask) {
     let next = pc &+ Wide16.length(1)
@@ -4727,7 +4727,7 @@ func opCreateClonedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_setter_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4737,7 +4737,7 @@ func opPutGetterSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_del_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opDelByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDelByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4747,7 +4747,7 @@ func opDelByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_del_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opDelByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDelByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4757,7 +4757,7 @@ func opDelByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_generator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4767,7 +4767,7 @@ func opCreateGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4777,7 +4777,7 @@ func opNewArrayWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_promise_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewPromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewPromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4787,7 +4787,7 @@ func opNewPromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_promise_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreatePromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreatePromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4797,7 +4797,7 @@ func opCreatePromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_async_generator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateAsyncGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateAsyncGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4807,7 +4807,7 @@ func opCreateAsyncGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator_func_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4817,7 +4817,7 @@ func opNewGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator_func_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4827,7 +4827,7 @@ func opNewGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_func_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4837,7 +4837,7 @@ func opNewAsyncFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_func_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4847,7 +4847,7 @@ func opNewAsyncFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_generator_func_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4857,7 +4857,7 @@ func opNewAsyncGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_generator_func_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4867,7 +4867,7 @@ func opNewAsyncGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4877,7 +4877,7 @@ func opNewGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_function_generator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFunctionGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFunctionGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4887,7 +4887,7 @@ func opNewAsyncFunctionGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_define_accessor_property_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opDefineAccessorPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDefineAccessorPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4897,7 +4897,7 @@ func opDefineAccessorPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_val_with_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4907,7 +4907,7 @@ func opGetByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_id_with_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4917,7 +4917,7 @@ func opPutByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_val_with_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4927,7 +4927,7 @@ func opPutByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_id_with_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4937,9 +4937,9 @@ func opGetByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_callable_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsCallableWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsCallableWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe isCallableW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
+  if isCallableW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Wide16.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -4950,7 +4950,7 @@ func opIsCallableWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_constructor_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsConstructorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsConstructorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4960,7 +4960,7 @@ func opIsConstructorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_has_private_name_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opHasPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opHasPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4970,7 +4970,7 @@ func opHasPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_has_private_brand_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opHasPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opHasPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4980,7 +4980,7 @@ func opHasPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -4990,7 +4990,7 @@ func opPutGetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_setter_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5000,7 +5000,7 @@ func opPutSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5010,7 +5010,7 @@ func opPutGetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_setter_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutSetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutSetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5020,7 +5020,7 @@ func opPutSetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_set_function_name_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSetFunctionNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSetFunctionNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5030,7 +5030,7 @@ func opSetFunctionNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_push_with_scope_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opPushWithScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPushWithScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5040,7 +5040,7 @@ func opPushWithScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_species_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSpeciesWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSpeciesWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5050,7 +5050,7 @@ func opNewArrayWithSpeciesWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_save_generator_locals_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSaveGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSaveGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5060,7 +5060,7 @@ func opSaveGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_restore_generator_locals_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opRestoreGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opRestoreGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5070,10 +5070,10 @@ func opRestoreGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_super_construct_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   superConstructPrologueW(Wide16.self, pc, cfr, md, pb)
-  let c = unsafe setUpCallW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 13, metadataSize: 88,
+  let c = setUpCallW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 13, metadataSize: 88,
                      arrayProfile: false, calleeAt: 2, argcAt: 3, argvAt: 4, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_SuperConstructWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -5084,7 +5084,7 @@ func opSuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_CallVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5093,7 +5093,7 @@ func opCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_varargs_with_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_CallVarargsWithSpreadWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5102,7 +5102,7 @@ func opCallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_ConstructVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5111,7 +5111,7 @@ func opConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_super_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   superConstructVarargsPrologueW(Wide16.self, pc, cfr, x23, md, pb, notCellMask)
   canaryTrap()
@@ -5121,18 +5121,18 @@ func opSuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_switch_char_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchCharWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchCharWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let next = unsafe switchCharW(Wide16.self, pc, cfr, x23, x24, pb, notCellMask) else { become llintSlowDirect_SwitchChar(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let next = switchCharW(Wide16.self, pc, cfr, x23, x24, pb, notCellMask) else { become llintSlowDirect_SwitchChar(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_property_enumerator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetPropertyEnumeratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetPropertyEnumeratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe getPropertyEnumeratorW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
+  switch getPropertyEnumeratorW(Wide16.self, pc, cfr, x23, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5144,9 +5144,9 @@ func opGetPropertyEnumeratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe enumeratorNextW(Wide16.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Wide16.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintEnumCold_EnumeratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5158,7 +5158,7 @@ func opEnumeratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_get_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorGetByValW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -5172,7 +5172,7 @@ func opEnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_put_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorPutByValW(Wide16.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -5186,7 +5186,7 @@ func opEnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_in_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorHasW(Wide16.self, opcodeID: 44, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
@@ -5200,7 +5200,7 @@ func opEnumeratorInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_has_own_property_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorHasOwnPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorHasOwnPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorHasW(Wide16.self, opcodeID: 45, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
@@ -5214,9 +5214,9 @@ func opEnumeratorHasOwnPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe iteratorOpenFastArrayW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  if iteratorOpenFastArrayW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
     let next = pc &+ Wide16.length(9)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -5226,9 +5226,9 @@ func opIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe iteratorNextW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch iteratorNextW(Wide16.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .tryFast: become iteratorNextTryFastIteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .fastArray: become iteratorNextFastArrayIteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5242,9 +5242,9 @@ func opIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq_null_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let t = unsafe eqNullJumpW(Wide16.self, jumpIfNull: true, pc, cfr, x23, pb, notCellMask, bounds) else { become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let t = eqNullJumpW(Wide16.self, jumpIfNull: true, pc, cfr, x23, pb, notCellMask, bounds) else { become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   guard let next = t else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -5252,9 +5252,9 @@ func opJeqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq_null_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let t = unsafe eqNullJumpW(Wide16.self, jumpIfNull: false, pc, cfr, x23, pb, notCellMask, bounds) else { become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let t = eqNullJumpW(Wide16.self, jumpIfNull: false, pc, cfr, x23, pb, notCellMask, bounds) else { become llintAsmWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   guard let next = t else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -5262,9 +5262,9 @@ func opJneqNullWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCallW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 27, metadataSize: 96,
+  let c = setUpCallW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 27, metadataSize: 96,
                      arrayProfile: true, calleeAt: 2, argcAt: 3, argvAt: 4, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_CallWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -5275,9 +5275,9 @@ func opCallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_ignore_result_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCallW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 28, metadataSize: 96,
+  let c = setUpCallW(Wide16.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 28, metadataSize: 96,
                      arrayProfile: true, calleeAt: 1, argcAt: 2, argvAt: 3, metadataAt: 4)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_CallIgnoreResultWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -5288,9 +5288,9 @@ func opCallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe createThisW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds) {
+  if createThisW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds) {
     let next = pc &+ Wide32.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -5301,9 +5301,9 @@ func opCreateThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe typeofW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  if typeofW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
     let next = pc &+ Wide32.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -5314,9 +5314,9 @@ func opTypeofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_object_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe typeofIsObjectW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask) {
+  if typeofIsObjectW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask) {
     let next = pc &+ Wide32.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -5327,9 +5327,9 @@ func opTypeofIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_strcat_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opStrcatWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opStrcatWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe strcatW(Wide32.self, pc, cfr, x23, pb, notCellMask, bounds) {
+  if strcatW(Wide32.self, pc, cfr, x23, pb, notCellMask, bounds) {
     let next = pc &+ Wide32.length(3)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -5340,7 +5340,7 @@ func opStrcatWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if newArrayW(Wide32.self, pc, cfr, x23, md, pb, numberTag) {
     let next = pc &+ Wide32.length(5)
@@ -5353,9 +5353,9 @@ func opNewArrayWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_buffer_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayBufferWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayBufferWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe newArrayBufferW(Wide32.self, pc, cfr, x23, md, pb, notCellMask) {
+  if newArrayBufferW(Wide32.self, pc, cfr, x23, md, pb, notCellMask) {
     let next = pc &+ Wide32.length(4)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -5365,7 +5365,7 @@ func opNewArrayBufferWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 
 @_silgen_name("swift_llint_op_new_func_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if newFunctionW(Wide32.self, isExpression: false, pc, cfr, x23, pb) {
@@ -5380,7 +5380,7 @@ func opNewFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 
 @_silgen_name("swift_llint_op_new_func_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if newFunctionW(Wide32.self, isExpression: true, pc, cfr, x23, pb) {
@@ -5396,7 +5396,7 @@ func opNewFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_reg_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewRegExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewRegExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if unsafe newRegExpW(Wide32.self, pc, cfr, x23, pb, numberTag) {
     let next = pc &+ Wide32.length(2)
@@ -5409,7 +5409,7 @@ func opNewRegExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_direct_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateDirectArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateDirectArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if createDirectArgumentsW(Wide32.self, pc, cfr, x23, pb) {
     let next = pc &+ Wide32.length(1)
@@ -5422,7 +5422,7 @@ func opCreateDirectArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_scoped_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateScopedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateScopedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5431,7 +5431,7 @@ func opCreateScopedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 
 @_silgen_name("swift_llint_op_create_rest_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateRestWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateRestWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   if createRestW(Wide32.self, pc, cfr, x23, pb, numberTag) {
@@ -5447,7 +5447,7 @@ func opCreateRestWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5457,7 +5457,7 @@ func opSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_less_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opLessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Wide32.self, .less, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -5471,7 +5471,7 @@ func opLessWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_lesseq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opLesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opLesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Wide32.self, .lessEq, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -5485,7 +5485,7 @@ func opLesseqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_greater_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Wide32.self, .greater, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -5499,7 +5499,7 @@ func opGreaterWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_greatereq_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch compareValueW(Wide32.self, .greaterEq, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -5513,7 +5513,7 @@ func opGreatereqWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_not_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNotWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNotWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe notW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
@@ -5527,7 +5527,7 @@ func opNotWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_negate_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNegateWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNegateWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch negateW(Wide32.self, pc, cfr, x23, x24, pb, numberTag, bounds) {
   case .done: break
@@ -5541,7 +5541,7 @@ func opNegateWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_bitnot_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opBitnotWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opBitnotWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch bitnotW(Wide32.self, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -5555,9 +5555,9 @@ func opBitnotWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_number_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide32.self, .isNumber, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide32.self, .isNumber, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5569,9 +5569,9 @@ func opIsNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_object_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide32.self, .isObject, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide32.self, .isObject, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5583,9 +5583,9 @@ func opIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_cell_with_type_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsCellWithTypeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsCellWithTypeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide32.self, .isCellWithType, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide32.self, .isCellWithType, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5597,9 +5597,9 @@ func opIsCellWithTypeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_undefined_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsUndefinedWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsUndefinedWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide32.self, .typeofIsUndefined, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide32.self, .typeofIsUndefined, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5611,9 +5611,9 @@ func opTypeofIsUndefinedWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_typeof_is_function_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opTypeofIsFunctionWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTypeofIsFunctionWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide32.self, .typeofIsFunction, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide32.self, .typeofIsFunction, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5625,9 +5625,9 @@ func opTypeofIsFunctionWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_eq_null_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opEqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide32.self, .eqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide32.self, .eqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5639,9 +5639,9 @@ func opEqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_neq_null_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNeqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNeqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe typeTestW(Wide32.self, .neqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch typeTestW(Wide32.self, .neqNull, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5653,7 +5653,7 @@ func opNeqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_argument_count_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opArgumentCountWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opArgumentCountWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch argumentCountW(Wide32.self, pc, cfr, x23, pb, numberTag, bounds) {
   case .done: break
@@ -5667,9 +5667,9 @@ func opArgumentCountWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_primitive_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opToPrimitiveWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToPrimitiveWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toPrimitiveW(Wide32.self, propertyKeyOrNumber: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch toPrimitiveW(Wide32.self, propertyKeyOrNumber: false, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5681,9 +5681,9 @@ func opToPrimitiveWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_property_key_or_number_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opToPropertyKeyOrNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToPropertyKeyOrNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toPrimitiveW(Wide32.self, propertyKeyOrNumber: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
+  switch toPrimitiveW(Wide32.self, propertyKeyOrNumber: true, pc, cfr, x23, pb, numberTag, notCellMask, bounds) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5695,7 +5695,7 @@ func opToPropertyKeyOrNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_check_tdz_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCheckTdzWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCheckTdzWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch checkTdzW(Wide32.self, pc, cfr, x23, pb, bounds) {
   case .done: break
@@ -5709,7 +5709,7 @@ func opCheckTdzWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq_ptr_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneqPtrWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneqPtrWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = jneqPtrW(Wide32.self, pc, cfr, x23, md, pb, bounds) else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -5718,7 +5718,7 @@ func opJneqPtrWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_switch_imm_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchImmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchImmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = switchImmW(Wide32.self, pc, cfr, x23, x24, pb, numberTag, bounds) else { become llintSlowDirect_SwitchImm(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -5726,7 +5726,7 @@ func opSwitchImmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 
 @_silgen_name("swift_llint_op_instanceof_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opInstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let p = unsafe instanceofW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(7)
@@ -5737,9 +5737,9 @@ func opInstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_construct_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCallW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 12, metadataSize: 80,
+  let c = setUpCallW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 12, metadataSize: 80,
                      arrayProfile: false, calleeAt: 2, argcAt: 3, argvAt: 4, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_ConstructWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -5749,9 +5749,9 @@ func opConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 
 @_silgen_name("swift_llint_op_tail_call_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opTailCallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTailCallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let t = unsafe tailCallW(Wide32.self, pc, cfr, x23, x24, md, pb, notCellMask) else { become llintTailCallReplaceWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let t = tailCallW(Wide32.self, pc, cfr, x23, x24, md, pb, notCellMask) else { become llintTailCallReplaceWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if _slowPath(t.copy) {
     become llintTailCallTailCopy(t.end, t.callee, t.linked, t.x2, t.destination, t.src, t.callerFrame, t.sp, t.returnPC)
   }
@@ -5761,7 +5761,7 @@ func opTailCallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_argument_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetArgumentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetArgumentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getArgumentW(Wide32.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -5775,7 +5775,7 @@ func opGetArgumentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_internal_field_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getInternalFieldW(Wide32.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -5789,7 +5789,7 @@ func opGetInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_internal_field_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch putInternalFieldW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
@@ -5803,7 +5803,7 @@ func opPutInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_from_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetFromArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetFromArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getFromArgumentsW(Wide32.self, pc, cfr, x23, md, pb, numberTag) {
   case .done: break
@@ -5817,7 +5817,7 @@ func opGetFromArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_to_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutToArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutToArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch putToArgumentsW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
@@ -5831,7 +5831,7 @@ func opPutToArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_parent_scope_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetParentScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetParentScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch getParentScopeW(Wide32.self, pc, cfr, x23, pb) {
   case .done: break
@@ -5845,9 +5845,9 @@ func opGetParentScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_prototype_of_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetPrototypeOfWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetPrototypeOfWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe getPrototypeOfW(Wide32.self, pc, cfr, x23, md, pb, notCellMask) {
+  switch getPrototypeOfW(Wide32.self, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_GetPrototypeOfWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5859,9 +5859,9 @@ func opGetPrototypeOfWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_string_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opToStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toStringW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask) {
+  switch toStringW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_ToStringWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5873,9 +5873,9 @@ func opToStringWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_object_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opToObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe toObjectW(Wide32.self, pc, cfr, x23, md, pb, notCellMask) {
+  switch toObjectW(Wide32.self, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowDirect_ToObjectWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -5887,7 +5887,7 @@ func opToObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_to_number_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opToNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opToNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch toNumberW(Wide32.self, pc, cfr, x23, x24, pb, numberTag, bounds) {
   case .done: break
@@ -5901,7 +5901,7 @@ func opToNumberWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_empty_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsEmptyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsEmptyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Wide32.self, .isEmpty, pc, cfr, x23, pb) {
   case .done: break
@@ -5915,7 +5915,7 @@ func opIsEmptyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_boolean_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsBooleanWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsBooleanWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Wide32.self, .isBoolean, pc, cfr, x23, pb) {
   case .done: break
@@ -5929,7 +5929,7 @@ func opIsBooleanWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_undefined_or_null_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsUndefinedOrNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsUndefinedOrNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch typeTest8W(Wide32.self, .isUndefinedOrNull, pc, cfr, x23, pb) {
   case .done: break
@@ -5943,7 +5943,7 @@ func opIsUndefinedOrNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq_ptr_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeqPtrWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeqPtrWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard let next = jeqPtrW(Wide32.self, pc, cfr, x23, pb) else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
@@ -5952,7 +5952,7 @@ func opJeqPtrWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_size_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSizeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSizeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if newArrayWithSizeW(Wide32.self, pc, cfr, x23, md, pb, numberTag) {
     let next = pc &+ Wide32.length(3)
@@ -5965,7 +5965,7 @@ func opNewArrayWithSizeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_define_data_property_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opDefineDataPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDefineDataPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5975,7 +5975,7 @@ func opDefineDataPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_cloned_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateClonedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateClonedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   if unsafe createClonedArgumentsW(Wide32.self, pc, cfr, x23, pb, numberTag, notCellMask) {
     let next = pc &+ Wide32.length(1)
@@ -5988,7 +5988,7 @@ func opCreateClonedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_setter_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -5998,7 +5998,7 @@ func opPutGetterSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_del_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opDelByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDelByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6008,7 +6008,7 @@ func opDelByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_del_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opDelByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDelByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6018,7 +6018,7 @@ func opDelByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_generator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6028,7 +6028,7 @@ func opCreateGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6038,7 +6038,7 @@ func opNewArrayWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_promise_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewPromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewPromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6048,7 +6048,7 @@ func opNewPromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_promise_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreatePromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreatePromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6058,7 +6058,7 @@ func opCreatePromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_create_async_generator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCreateAsyncGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCreateAsyncGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6068,7 +6068,7 @@ func opCreateAsyncGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator_func_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6078,7 +6078,7 @@ func opNewGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator_func_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6088,7 +6088,7 @@ func opNewGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_func_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6098,7 +6098,7 @@ func opNewAsyncFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_func_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6108,7 +6108,7 @@ func opNewAsyncFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_generator_func_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6118,7 +6118,7 @@ func opNewAsyncGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_generator_func_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6128,7 +6128,7 @@ func opNewAsyncGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_generator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6138,7 +6138,7 @@ func opNewGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_async_function_generator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewAsyncFunctionGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewAsyncFunctionGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6148,7 +6148,7 @@ func opNewAsyncFunctionGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_define_accessor_property_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opDefineAccessorPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opDefineAccessorPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6158,7 +6158,7 @@ func opDefineAccessorPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_val_with_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6168,7 +6168,7 @@ func opGetByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_id_with_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6178,7 +6178,7 @@ func opPutByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_val_with_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6188,7 +6188,7 @@ func opPutByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_id_with_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6198,9 +6198,9 @@ func opGetByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_callable_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsCallableWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsCallableWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe isCallableW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
+  if isCallableW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
     let next = pc &+ Wide32.length(2)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -6211,7 +6211,7 @@ func opIsCallableWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_is_constructor_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIsConstructorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIsConstructorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6221,7 +6221,7 @@ func opIsConstructorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_has_private_name_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opHasPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opHasPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6231,7 +6231,7 @@ func opHasPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_has_private_brand_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opHasPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opHasPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6241,7 +6241,7 @@ func opHasPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6251,7 +6251,7 @@ func opPutGetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_setter_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6261,7 +6261,7 @@ func opPutSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_getter_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutGetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutGetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6271,7 +6271,7 @@ func opPutGetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_setter_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutSetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutSetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6281,7 +6281,7 @@ func opPutSetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_set_function_name_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSetFunctionNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSetFunctionNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6291,7 +6291,7 @@ func opSetFunctionNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_push_with_scope_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opPushWithScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPushWithScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6301,7 +6301,7 @@ func opPushWithScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_new_array_with_species_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opNewArrayWithSpeciesWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opNewArrayWithSpeciesWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6311,7 +6311,7 @@ func opNewArrayWithSpeciesWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_save_generator_locals_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSaveGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSaveGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6321,7 +6321,7 @@ func opSaveGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_restore_generator_locals_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opRestoreGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opRestoreGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6331,10 +6331,10 @@ func opRestoreGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_super_construct_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   superConstructPrologueW(Wide32.self, pc, cfr, md, pb)
-  let c = unsafe setUpCallW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 13, metadataSize: 88,
+  let c = setUpCallW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 13, metadataSize: 88,
                      arrayProfile: false, calleeAt: 2, argcAt: 3, argvAt: 4, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_SuperConstructWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -6345,7 +6345,7 @@ func opSuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_CallVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6354,7 +6354,7 @@ func opCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_varargs_with_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_CallVarargsWithSpreadWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6363,7 +6363,7 @@ func opCallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   canaryTrap()
   become llintVarargs_ConstructVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6372,7 +6372,7 @@ func opConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_super_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   superConstructVarargsPrologueW(Wide32.self, pc, cfr, x23, md, pb, notCellMask)
   canaryTrap()
@@ -6382,18 +6382,18 @@ func opSuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_switch_char_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opSwitchCharWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opSwitchCharWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let next = unsafe switchCharW(Wide32.self, pc, cfr, x23, x24, pb, notCellMask) else { become llintSlowDirect_SwitchChar(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let next = switchCharW(Wide32.self, pc, cfr, x23, x24, pb, notCellMask) else { become llintSlowDirect_SwitchChar(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_property_enumerator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetPropertyEnumeratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetPropertyEnumeratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe getPropertyEnumeratorW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
+  switch getPropertyEnumeratorW(Wide32.self, pc, cfr, x23, pb, notCellMask) {
   case .done: break
   case .slow: become llintSlowWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6405,9 +6405,9 @@ func opGetPropertyEnumeratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe enumeratorNextW(Wide32.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch enumeratorNextW(Wide32.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .slow: become llintEnumCold_EnumeratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .asm: become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6419,7 +6419,7 @@ func opEnumeratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_get_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorGetByValW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -6433,7 +6433,7 @@ func opEnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_put_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorPutByValW(Wide32.self, cold: false, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
@@ -6447,7 +6447,7 @@ func opEnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_in_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorHasW(Wide32.self, opcodeID: 44, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
@@ -6461,7 +6461,7 @@ func opEnumeratorInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enumerator_has_own_property_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnumeratorHasOwnPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnumeratorHasOwnPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   switch unsafe enumeratorHasW(Wide32.self, opcodeID: 45, pc, cfr, x23, md, pb, notCellMask) {
   case .done: break
@@ -6475,9 +6475,9 @@ func opEnumeratorHasOwnPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe iteratorOpenFastArrayW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  if iteratorOpenFastArrayW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
     let next = pc &+ Wide32.length(9)
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
@@ -6487,9 +6487,9 @@ func opIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  switch unsafe iteratorNextW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
+  switch iteratorNextW(Wide32.self, pc, cfr, x23, md, pb, numberTag, notCellMask) {
   case .done: break
   case .tryFast: become iteratorNextTryFastIteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .fastArray: become iteratorNextFastArrayIteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6503,9 +6503,9 @@ func opIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jeq_null_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJeqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJeqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let t = unsafe eqNullJumpW(Wide32.self, jumpIfNull: true, pc, cfr, x23, pb, notCellMask, bounds) else { become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let t = eqNullJumpW(Wide32.self, jumpIfNull: true, pc, cfr, x23, pb, notCellMask, bounds) else { become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   guard let next = t else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -6513,9 +6513,9 @@ func opJeqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_jneq_null_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opJneqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opJneqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  guard let t = unsafe eqNullJumpW(Wide32.self, jumpIfNull: false, pc, cfr, x23, pb, notCellMask, bounds) else { become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  guard let t = eqNullJumpW(Wide32.self, jumpIfNull: false, pc, cfr, x23, pb, notCellMask, bounds) else { become llintAsmWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   guard let next = t else { become llintJumpOutOfLine(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
 }
@@ -6523,9 +6523,9 @@ func opJneqNullWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCallW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 27, metadataSize: 96,
+  let c = setUpCallW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 27, metadataSize: 96,
                      arrayProfile: true, calleeAt: 2, argcAt: 3, argvAt: 4, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_CallWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -6536,9 +6536,9 @@ func opCallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_ignore_result_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCallW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 28, metadataSize: 96,
+  let c = setUpCallW(Wide32.self, pc, cfr, x23, md, pb, notCellMask, bounds, opcodeID: 28, metadataSize: 96,
                      arrayProfile: true, calleeAt: 1, argcAt: 2, argvAt: 3, metadataAt: 4)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_CallIgnoreResultWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -6549,7 +6549,7 @@ func opCallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_in_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func opInById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6559,7 +6559,7 @@ func opInById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_tail_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func opTailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard tailCallCounter(cfr, x23, x24) else { become llintTailCallVarargsReplace(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   canaryTrap()
@@ -6570,7 +6570,7 @@ func opTailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @_silgen_name("swift_llint_op_call_direct_eval")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func opCallDirectEval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallDirectEval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   become llintDirectEval_CallDirectEval(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6579,7 +6579,7 @@ func opCallDirectEval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
-func opAsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opAsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   become llintIterOpenSlow_AsyncIteratorOpen(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6588,9 +6588,9 @@ func opAsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_next")
 @convention(preserve: "x19-x24,d8-d15")
-func opAsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opAsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe asyncIteratorNextIsDriverW(Narrow.self, pc, cfr, pb, notCellMask) { become llintSlowDirect_AsyncIteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if asyncIteratorNextIsDriverW(Narrow.self, pc, cfr, pb, notCellMask) { become llintSlowDirect_AsyncIteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let c = unsafe asyncIteratorNextGenericW(Narrow.self, pc, cfr, x23, md, pb)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_AsyncIteratorNext(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -6601,7 +6601,7 @@ func opAsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_close_check")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorCloseCheck(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorCloseCheck(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = iteratorCloseCheckW(Narrow.self, pc, cfr, x23, md, pb)
   guard let t = o else { become llintSlowDirect_IteratorCloseCheck(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -6612,7 +6612,7 @@ func opIteratorCloseCheck(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @_silgen_name("swift_llint_slow_direct_async_iterator_next")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_async_iterator_next_with_driver, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(8)
@@ -6623,7 +6623,7 @@ func llintSlowDirect_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _
 @_silgen_name("swift_llint_slow_direct_iterator_close_check")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IteratorCloseCheck(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IteratorCloseCheck(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_iterator_close_check, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(5)
@@ -6634,7 +6634,7 @@ func llintSlowDirect_IteratorCloseCheck(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_direct_eval")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintDirectEval_CallDirectEval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintDirectEval_CallDirectEval(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = callDirectEval(llint_slow_path_call_direct_eval, pc, cfr, pb)
   become llintCallEvalTail(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
@@ -6643,7 +6643,7 @@ func llintDirectEval_CallDirectEval(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_iter_open_slow_async_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterOpenSlow_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterOpenSlow_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(async_iterator_open_try_fast_narrow, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode != 1 {
@@ -6662,7 +6662,7 @@ func llintIterOpenSlow_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_varargs_op_tail_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -6672,7 +6672,7 @@ func llintVarargs_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_TailCallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6680,7 +6680,7 @@ func llintVarargsFrame_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _
 @_silgen_name("swift_llint_varargs_call_op_tail_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_tail_call_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -6690,7 +6690,7 @@ func llintVarargsCall_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkTailCallVarargs(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -6699,7 +6699,7 @@ func llintVarargsCallee_TailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, 
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_tail_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkTailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkTailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let t = unsafe tailCallVarargsLinkW(Narrow.self, pc, cfr, x23, x24.raw, md, pb)
   if _slowPath(t.copy) {
@@ -6711,7 +6711,7 @@ func opVarargsLinkTailCallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_in_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opInByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6721,7 +6721,7 @@ func opInByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_tail_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opTailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard tailCallCounter(cfr, x23, x24) else { become llintTailCallVarargsReplaceWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   canaryTrap()
@@ -6732,7 +6732,7 @@ func opTailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @_silgen_name("swift_llint_op_call_direct_eval_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func opCallDirectEvalWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallDirectEvalWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   become llintDirectEval_CallDirectEvalWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6741,7 +6741,7 @@ func opCallDirectEvalWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opAsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opAsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   become llintIterOpenSlow_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6750,9 +6750,9 @@ func opAsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opAsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opAsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe asyncIteratorNextIsDriverW(Wide16.self, pc, cfr, pb, notCellMask) { become llintSlowDirect_AsyncIteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if asyncIteratorNextIsDriverW(Wide16.self, pc, cfr, pb, notCellMask) { become llintSlowDirect_AsyncIteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let c = unsafe asyncIteratorNextGenericW(Wide16.self, pc, cfr, x23, md, pb)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_AsyncIteratorNextWide16(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -6763,7 +6763,7 @@ func opAsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_close_check_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorCloseCheckWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorCloseCheckWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = iteratorCloseCheckW(Wide16.self, pc, cfr, x23, md, pb)
   guard let t = o else { become llintSlowDirect_IteratorCloseCheckWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -6774,7 +6774,7 @@ func opIteratorCloseCheckWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_slow_direct_async_iterator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_async_iterator_next_with_driver, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(8)
@@ -6785,7 +6785,7 @@ func llintSlowDirect_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_slow_direct_iterator_close_check_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IteratorCloseCheckWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IteratorCloseCheckWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_iterator_close_check, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(5)
@@ -6796,7 +6796,7 @@ func llintSlowDirect_IteratorCloseCheckWide16(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_direct_eval_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintDirectEval_CallDirectEvalWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintDirectEval_CallDirectEvalWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = callDirectEval(llint_slow_path_call_direct_eval_wide16, pc, cfr, pb)
   become llintCallEvalTailWide16(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
@@ -6805,7 +6805,7 @@ func llintDirectEval_CallDirectEvalWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_iter_open_slow_async_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterOpenSlow_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterOpenSlow_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(async_iterator_open_try_fast_wide16, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode != 1 {
@@ -6824,7 +6824,7 @@ func llintIterOpenSlow_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_varargs_op_tail_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -6834,7 +6834,7 @@ func llintVarargs_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_TailCallVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6842,7 +6842,7 @@ func llintVarargsFrame_TailCallVarargsWide16(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_varargs_call_op_tail_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_tail_call_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -6852,7 +6852,7 @@ func llintVarargsCall_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_TailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkTailCallVarargsWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -6861,7 +6861,7 @@ func llintVarargsCallee_TailCallVarargsWide16(_ md: MetadataTable, _ pb: Bytecod
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_tail_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkTailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkTailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let t = unsafe tailCallVarargsLinkW(Wide16.self, pc, cfr, x23, x24.raw, md, pb)
   if _slowPath(t.copy) {
@@ -6873,7 +6873,7 @@ func opVarargsLinkTailCallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_in_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opInByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opInByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   canaryTrap()
@@ -6883,7 +6883,7 @@ func opInByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_tail_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opTailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opTailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   guard tailCallCounter(cfr, x23, x24) else { become llintTailCallVarargsReplaceWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   canaryTrap()
@@ -6894,7 +6894,7 @@ func opTailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @_silgen_name("swift_llint_op_call_direct_eval_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func opCallDirectEvalWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallDirectEvalWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   become llintDirectEval_CallDirectEvalWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6903,7 +6903,7 @@ func opCallDirectEvalWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opAsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opAsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   become llintIterOpenSlow_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -6912,9 +6912,9 @@ func opAsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_async_iterator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opAsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opAsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if unsafe asyncIteratorNextIsDriverW(Wide32.self, pc, cfr, pb, notCellMask) { become llintSlowDirect_AsyncIteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
+  if asyncIteratorNextIsDriverW(Wide32.self, pc, cfr, pb, notCellMask) { become llintSlowDirect_AsyncIteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let c = unsafe asyncIteratorNextGenericW(Wide32.self, pc, cfr, x23, md, pb)
   if _fastPath(c.monomorphic) {
     become llintCallTail7_AsyncIteratorNextWide32(md, pb, numberTag, notCellMask, c.destination, cfr, table, c.frame, c.callLinkInfo)
@@ -6925,7 +6925,7 @@ func opAsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_iterator_close_check_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opIteratorCloseCheckWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opIteratorCloseCheckWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let o = iteratorCloseCheckW(Wide32.self, pc, cfr, x23, md, pb)
   guard let t = o else { become llintSlowDirect_IteratorCloseCheckWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -6936,7 +6936,7 @@ func opIteratorCloseCheckWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_slow_direct_async_iterator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_async_iterator_next_with_driver, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(8)
@@ -6947,7 +6947,7 @@ func llintSlowDirect_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_slow_direct_iterator_close_check_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IteratorCloseCheckWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IteratorCloseCheckWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_iterator_close_check, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(5)
@@ -6958,7 +6958,7 @@ func llintSlowDirect_IteratorCloseCheckWide32(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_direct_eval_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintDirectEval_CallDirectEvalWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintDirectEval_CallDirectEvalWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = callDirectEval(llint_slow_path_call_direct_eval_wide32, pc, cfr, pb)
   become llintCallEvalTailWide32(md, pb, numberTag, notCellMask, pc, cfr, table, r.code, r.frame)
@@ -6967,7 +6967,7 @@ func llintDirectEval_CallDirectEvalWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_iter_open_slow_async_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterOpenSlow_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterOpenSlow_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let r = callModePath(async_iterator_open_try_fast_wide32, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   if r.mode != 1 {
@@ -6986,7 +6986,7 @@ func llintIterOpenSlow_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_varargs_op_tail_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargs_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargs_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_size_frame_for_varargs, pc, cfr, pb, signalOnZero: false)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -6996,7 +6996,7 @@ func llintVarargs_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsFrame_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsFrame_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe varargsSetFrame(pc, cfr, x24.raw)
   become llintVarargsCall_TailCallVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -7004,7 +7004,7 @@ func llintVarargsFrame_TailCallVarargsWide32(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_varargs_call_op_tail_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintVarargsCall_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCall_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let r = varargsSlowCall(llint_slow_path_tail_call_varargs, pc, cfr, pb, signalOnZero: true)
   if _slowPath(r.threw) { become llintThrow(md, pb, numberTag, notCellMask, r.pc, cfr, table, x23, x24) }
@@ -7014,7 +7014,7 @@ func llintVarargsCall_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintVarargsCallee_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintVarargsCallee_TailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let callee = unsafe varargsCalleeSP(x24.raw)
   become opVarargsLinkTailCallVarargsWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, unsafe UnlinkedCodeBlockView.carrying(callee: callee))
@@ -7023,7 +7023,7 @@ func llintVarargsCallee_TailCallVarargsWide32(_ md: MetadataTable, _ pb: Bytecod
 // x24 = the callee frame (SwiftLLIntShims.s SWIFT_VARARGS).
 @_silgen_name("swift_llint_varargs_link_op_tail_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opVarargsLinkTailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opVarargsLinkTailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let t = unsafe tailCallVarargsLinkW(Wide32.self, pc, cfr, x23, x24.raw, md, pb)
   if _slowPath(t.copy) {
@@ -7035,7 +7035,7 @@ func opVarargsLinkTailCallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_ret_replace")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintRetReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.retReplace, Narrow.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -7045,11 +7045,11 @@ func llintRetReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64
 @_silgen_name("swift_llint_tail_call_replace")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintTailCallReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintTailCallReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.tailCallReplace, Narrow.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let t = unsafe tailCallW(Narrow.self, pc, cfr, x23, x24, md, pb, notCellMask, checkCounter: false)!
+  let t = tailCallW(Narrow.self, pc, cfr, x23, x24, md, pb, notCellMask, checkCounter: false)!
   if _slowPath(t.copy) {
     become llintTailCallTailCopy(t.end, t.callee, t.linked, t.x2, t.destination, t.src, t.callerFrame, t.sp, t.returnPC)
   }
@@ -7059,7 +7059,7 @@ func llintTailCallReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @_silgen_name("swift_llint_tail_call_varargs_replace")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintTailCallVarargsReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintTailCallVarargsReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.tailVarargsReplace, Narrow.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -7069,7 +7069,7 @@ func llintTailCallVarargsReplace(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @_silgen_name("swift_llint_resolve_scope_rare")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintResolveScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintResolveScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if resolveScopeRareW(Narrow.self, pc, cfr.open(x23), pb.stream(x24), x23, md) {
     let next = pc &+ Narrow.length(6)
@@ -7085,7 +7085,7 @@ func llintResolveScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @_silgen_name("swift_llint_get_from_scope_rare")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetFromScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetFromScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if getFromScopeRareW(Narrow.self, pc, cfr.open(x23), pb.stream(x24), x23, md, numberTag) {
     let next = pc &+ Narrow.length(8)
@@ -7101,7 +7101,7 @@ func llintGetFromScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @_silgen_name("swift_llint_barrier_put_internal_field")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_PutInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_PutInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Narrow.bytes)
   let bs = pb.stream(x24)
@@ -7115,7 +7115,7 @@ func llintBarrier12_PutInternalField(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_barrier_put_to_arguments")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_PutToArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_PutToArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Narrow.bytes)
   let bs = pb.stream(x24)
@@ -7129,7 +7129,7 @@ func llintBarrier12_PutToArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_barrier_enumerator_put_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Narrow.bytes)
   let bs = pb.stream(x24)
@@ -7143,7 +7143,7 @@ func llintBarrier12_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _
 @_silgen_name("swift_llint_ret_replace_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintRetReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.retReplace, Wide16.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -7153,11 +7153,11 @@ func llintRetReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @_silgen_name("swift_llint_tail_call_replace_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintTailCallReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintTailCallReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.tailCallReplace, Wide16.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let t = unsafe tailCallW(Wide16.self, pc, cfr, x23, x24, md, pb, notCellMask, checkCounter: false)!
+  let t = tailCallW(Wide16.self, pc, cfr, x23, x24, md, pb, notCellMask, checkCounter: false)!
   if _slowPath(t.copy) {
     become llintTailCallTailCopy(t.end, t.callee, t.linked, t.x2, t.destination, t.src, t.callerFrame, t.sp, t.returnPC)
   }
@@ -7167,7 +7167,7 @@ func llintTailCallReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_tail_call_varargs_replace_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintTailCallVarargsReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintTailCallVarargsReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.tailVarargsReplace, Wide16.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -7177,7 +7177,7 @@ func llintTailCallVarargsReplaceWide16(_ md: MetadataTable, _ pb: BytecodePtr, _
 @_silgen_name("swift_llint_resolve_scope_rare_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintResolveScopeRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintResolveScopeRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if resolveScopeRareW(Wide16.self, pc, cfr.open(x23), pb.stream(x24), x23, md) {
     let next = pc &+ Wide16.length(6)
@@ -7193,7 +7193,7 @@ func llintResolveScopeRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @_silgen_name("swift_llint_get_from_scope_rare_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetFromScopeRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetFromScopeRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if getFromScopeRareW(Wide16.self, pc, cfr.open(x23), pb.stream(x24), x23, md, numberTag) {
     let next = pc &+ Wide16.length(8)
@@ -7209,7 +7209,7 @@ func llintGetFromScopeRareWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @_silgen_name("swift_llint_barrier_put_internal_field_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_PutInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_PutInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Wide16.bytes)
   let bs = pb.stream(x24)
@@ -7223,7 +7223,7 @@ func llintBarrier12_PutInternalFieldWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_barrier_put_to_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_PutToArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_PutToArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Wide16.bytes)
   let bs = pb.stream(x24)
@@ -7237,7 +7237,7 @@ func llintBarrier12_PutToArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_barrier_enumerator_put_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Wide16.bytes)
   let bs = pb.stream(x24)
@@ -7251,7 +7251,7 @@ func llintBarrier12_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_ret_replace_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintRetReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.retReplace, Wide32.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -7261,11 +7261,11 @@ func llintRetReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @_silgen_name("swift_llint_tail_call_replace_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintTailCallReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintTailCallReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.tailCallReplace, Wide32.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
-  let t = unsafe tailCallW(Wide32.self, pc, cfr, x23, x24, md, pb, notCellMask, checkCounter: false)!
+  let t = tailCallW(Wide32.self, pc, cfr, x23, x24, md, pb, notCellMask, checkCounter: false)!
   if _slowPath(t.copy) {
     become llintTailCallTailCopy(t.end, t.callee, t.linked, t.x2, t.destination, t.src, t.callerFrame, t.sp, t.returnPC)
   }
@@ -7275,7 +7275,7 @@ func llintTailCallReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_tail_call_varargs_replace_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintTailCallVarargsReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintTailCallVarargsReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.tailVarargsReplace, Wide32.bytes)
   guard epilogueReplace(pc, cfr, x24, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -7285,7 +7285,7 @@ func llintTailCallVarargsReplaceWide32(_ md: MetadataTable, _ pb: BytecodePtr, _
 @_silgen_name("swift_llint_resolve_scope_rare_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintResolveScopeRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintResolveScopeRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if resolveScopeRareW(Wide32.self, pc, cfr.open(x23), pb.stream(x24), x23, md) {
     let next = pc &+ Wide32.length(6)
@@ -7301,7 +7301,7 @@ func llintResolveScopeRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @_silgen_name("swift_llint_get_from_scope_rare_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetFromScopeRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetFromScopeRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if getFromScopeRareW(Wide32.self, pc, cfr.open(x23), pb.stream(x24), x23, md, numberTag) {
     let next = pc &+ Wide32.length(8)
@@ -7317,7 +7317,7 @@ func llintGetFromScopeRareWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @_silgen_name("swift_llint_barrier_put_internal_field_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_PutInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_PutInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Wide32.bytes)
   let bs = pb.stream(x24)
@@ -7331,7 +7331,7 @@ func llintBarrier12_PutInternalFieldWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_barrier_put_to_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_PutToArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_PutToArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Wide32.bytes)
   let bs = pb.stream(x24)
@@ -7345,7 +7345,7 @@ func llintBarrier12_PutToArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_barrier_enumerator_put_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintBarrier12_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintBarrier12_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.barrier, Wide32.bytes)
   let bs = pb.stream(x24)
@@ -7359,7 +7359,7 @@ func llintBarrier12_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: Bytecode
 @_silgen_name("swift_llint_slow_direct_new_object_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -7370,7 +7370,7 @@ func llintSlowDirect_NewObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_create_lexical_environment_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateLexicalEnvironmentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateLexicalEnvironmentWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_lexical_environment, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -7381,7 +7381,7 @@ func llintSlowDirect_CreateLexicalEnvironmentWide16(_ md: MetadataTable, _ pb: B
 @_silgen_name("swift_llint_slow_direct_in_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_in_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -7392,7 +7392,7 @@ func llintSlowDirect_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_new_object_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -7403,7 +7403,7 @@ func llintSlowDirect_NewObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_create_lexical_environment_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateLexicalEnvironmentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateLexicalEnvironmentWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_lexical_environment, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -7414,7 +7414,7 @@ func llintSlowDirect_CreateLexicalEnvironmentWide32(_ md: MetadataTable, _ pb: B
 @_silgen_name("swift_llint_slow_direct_in_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_in_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -7425,7 +7425,7 @@ func llintSlowDirect_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_create_this")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7436,7 +7436,7 @@ func llintSlowDirect_CreateThis(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_slow_direct_typeof")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Typeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Typeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_typeof, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -7447,7 +7447,7 @@ func llintSlowDirect_Typeof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @_silgen_name("swift_llint_slow_direct_typeof_is_object")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_TypeofIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_TypeofIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_typeof_is_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -7458,7 +7458,7 @@ func llintSlowDirect_TypeofIsObject(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_strcat")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Strcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Strcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_strcat, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7469,7 +7469,7 @@ func llintSlowDirect_Strcat(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @_silgen_name("swift_llint_slow_direct_new_array")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArray(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArray(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_array, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(5)
@@ -7480,7 +7480,7 @@ func llintSlowDirect_NewArray(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @_silgen_name("swift_llint_slow_direct_new_array_buffer")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayBuffer(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayBuffer(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_buffer, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7491,7 +7491,7 @@ func llintSlowDirect_NewArrayBuffer(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_new_reg_exp")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewRegExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewRegExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_reg_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -7502,7 +7502,7 @@ func llintSlowDirect_NewRegExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @_silgen_name("swift_llint_slow_direct_create_direct_arguments")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateDirectArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateDirectArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_direct_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(1)
@@ -7513,7 +7513,7 @@ func llintSlowDirect_CreateDirectArguments(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_create_scoped_arguments")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateScopedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateScopedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_scoped_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -7524,7 +7524,7 @@ func llintSlowDirect_CreateScopedArguments(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_spread")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_Spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_Spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_spread, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -7535,7 +7535,7 @@ func llintSlowDirect_Spread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @_silgen_name("swift_llint_slow_direct_new_array_with_size")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSize(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSize(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_array_with_size, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7546,7 +7546,7 @@ func llintSlowDirect_NewArrayWithSize(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_define_data_property")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DefineDataProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DefineDataProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_define_data_property, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7557,7 +7557,7 @@ func llintSlowDirect_DefineDataProperty(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_slow_direct_create_cloned_arguments")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateClonedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateClonedArguments(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_cloned_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(1)
@@ -7568,7 +7568,7 @@ func llintSlowDirect_CreateClonedArguments(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_put_getter_setter_by_id")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_setter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(5)
@@ -7579,7 +7579,7 @@ func llintSlowDirect_PutGetterSetterById(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_del_by_id")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DelById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DelById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_del_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7590,7 +7590,7 @@ func llintSlowDirect_DelById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @_silgen_name("swift_llint_slow_direct_del_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DelByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DelByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_del_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7601,7 +7601,7 @@ func llintSlowDirect_DelByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @_silgen_name("swift_llint_slow_direct_create_generator")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7612,7 +7612,7 @@ func llintSlowDirect_CreateGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_new_array_with_spread")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_with_spread, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7623,7 +7623,7 @@ func llintSlowDirect_NewArrayWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_slow_direct_new_promise")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewPromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewPromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_promise, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(1)
@@ -7634,7 +7634,7 @@ func llintSlowDirect_NewPromise(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_slow_direct_create_promise")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreatePromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreatePromise(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_promise, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7645,7 +7645,7 @@ func llintSlowDirect_CreatePromise(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_create_async_generator")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateAsyncGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateAsyncGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_async_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7656,7 +7656,7 @@ func llintSlowDirect_CreateAsyncGenerator(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_new_generator_func")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_generator_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7667,7 +7667,7 @@ func llintSlowDirect_NewGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_new_generator_func_exp")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_generator_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7678,7 +7678,7 @@ func llintSlowDirect_NewGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_new_async_func")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7689,7 +7689,7 @@ func llintSlowDirect_NewAsyncFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_new_async_func_exp")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7700,7 +7700,7 @@ func llintSlowDirect_NewAsyncFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_new_async_generator_func")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_generator_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7711,7 +7711,7 @@ func llintSlowDirect_NewAsyncGeneratorFunc(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_new_async_generator_func_exp")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncGeneratorFuncExp(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_generator_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7722,7 +7722,7 @@ func llintSlowDirect_NewAsyncGeneratorFuncExp(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_slow_direct_new_generator")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(1)
@@ -7733,7 +7733,7 @@ func llintSlowDirect_NewGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_new_async_function_generator")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFunctionGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFunctionGenerator(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_async_function_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(1)
@@ -7744,7 +7744,7 @@ func llintSlowDirect_NewAsyncFunctionGenerator(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_define_accessor_property")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DefineAccessorProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DefineAccessorProperty(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_define_accessor_property, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(5)
@@ -7755,7 +7755,7 @@ func llintSlowDirect_DefineAccessorProperty(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_get_by_val_with_this")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_get_by_val_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(6)
@@ -7766,7 +7766,7 @@ func llintSlowDirect_GetByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_put_by_id_with_this")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_put_by_id_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(5)
@@ -7777,7 +7777,7 @@ func llintSlowDirect_PutByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_put_by_val_with_this")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_put_by_val_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(5)
@@ -7788,7 +7788,7 @@ func llintSlowDirect_PutByValWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_get_by_id_with_this")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_get_by_id_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(5)
@@ -7799,7 +7799,7 @@ func llintSlowDirect_GetByIdWithThis(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_is_callable")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IsCallable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IsCallable(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_is_callable, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -7810,7 +7810,7 @@ func llintSlowDirect_IsCallable(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_slow_direct_is_constructor")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IsConstructor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IsConstructor(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_is_constructor, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -7821,7 +7821,7 @@ func llintSlowDirect_IsConstructor(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_has_private_name")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_HasPrivateName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_HasPrivateName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_has_private_name, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7832,7 +7832,7 @@ func llintSlowDirect_HasPrivateName(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_has_private_brand")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_HasPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_HasPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_has_private_brand, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7843,7 +7843,7 @@ func llintSlowDirect_HasPrivateBrand(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_put_getter_by_id")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7854,7 +7854,7 @@ func llintSlowDirect_PutGetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_put_setter_by_id")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_setter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7865,7 +7865,7 @@ func llintSlowDirect_PutSetterById(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_put_getter_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7876,7 +7876,7 @@ func llintSlowDirect_PutGetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_put_setter_by_val")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutSetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutSetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_setter_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7887,7 +7887,7 @@ func llintSlowDirect_PutSetterByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_set_function_name")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SetFunctionName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SetFunctionName(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_set_function_name, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(2)
@@ -7898,7 +7898,7 @@ func llintSlowDirect_SetFunctionName(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_push_with_scope")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PushWithScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PushWithScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_push_with_scope, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -7909,7 +7909,7 @@ func llintSlowDirect_PushWithScope(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_new_array_with_species")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSpecies(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSpecies(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_with_species, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(5)
@@ -7920,7 +7920,7 @@ func llintSlowDirect_NewArrayWithSpecies(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_save_generator_locals")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SaveGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SaveGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_save_generator_locals, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7931,7 +7931,7 @@ func llintSlowDirect_SaveGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_restore_generator_locals")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_RestoreGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_RestoreGeneratorLocals(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_restore_generator_locals, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(4)
@@ -7942,7 +7942,7 @@ func llintSlowDirect_RestoreGeneratorLocals(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_create_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -7953,7 +7953,7 @@ func llintSlowDirect_CreateThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_typeof_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_TypeofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_TypeofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_typeof, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -7964,7 +7964,7 @@ func llintSlowDirect_TypeofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_typeof_is_object_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_TypeofIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_TypeofIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_typeof_is_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -7975,7 +7975,7 @@ func llintSlowDirect_TypeofIsObjectWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_strcat_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_StrcatWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_StrcatWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_strcat, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -7986,7 +7986,7 @@ func llintSlowDirect_StrcatWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_new_array_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_array, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(5)
@@ -7997,7 +7997,7 @@ func llintSlowDirect_NewArrayWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_new_array_buffer_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayBufferWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayBufferWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_buffer, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8008,7 +8008,7 @@ func llintSlowDirect_NewArrayBufferWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_new_reg_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewRegExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewRegExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_reg_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -8019,7 +8019,7 @@ func llintSlowDirect_NewRegExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_create_direct_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateDirectArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateDirectArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_direct_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(1)
@@ -8030,7 +8030,7 @@ func llintSlowDirect_CreateDirectArgumentsWide16(_ md: MetadataTable, _ pb: Byte
 @_silgen_name("swift_llint_slow_direct_create_scoped_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateScopedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateScopedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_scoped_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -8041,7 +8041,7 @@ func llintSlowDirect_CreateScopedArgumentsWide16(_ md: MetadataTable, _ pb: Byte
 @_silgen_name("swift_llint_slow_direct_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_spread, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -8052,7 +8052,7 @@ func llintSlowDirect_SpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_new_array_with_size_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSizeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSizeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_array_with_size, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8063,7 +8063,7 @@ func llintSlowDirect_NewArrayWithSizeWide16(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_define_data_property_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DefineDataPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DefineDataPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_define_data_property, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8074,7 +8074,7 @@ func llintSlowDirect_DefineDataPropertyWide16(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_slow_direct_create_cloned_arguments_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateClonedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateClonedArgumentsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_cloned_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(1)
@@ -8085,7 +8085,7 @@ func llintSlowDirect_CreateClonedArgumentsWide16(_ md: MetadataTable, _ pb: Byte
 @_silgen_name("swift_llint_slow_direct_put_getter_setter_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_setter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(5)
@@ -8096,7 +8096,7 @@ func llintSlowDirect_PutGetterSetterByIdWide16(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_del_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DelByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DelByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_del_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8107,7 +8107,7 @@ func llintSlowDirect_DelByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_del_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DelByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DelByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_del_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8118,7 +8118,7 @@ func llintSlowDirect_DelByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_create_generator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8129,7 +8129,7 @@ func llintSlowDirect_CreateGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_new_array_with_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_with_spread, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8140,7 +8140,7 @@ func llintSlowDirect_NewArrayWithSpreadWide16(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_slow_direct_new_promise_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewPromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewPromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_promise, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(1)
@@ -8151,7 +8151,7 @@ func llintSlowDirect_NewPromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_create_promise_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreatePromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreatePromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_promise, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8162,7 +8162,7 @@ func llintSlowDirect_CreatePromiseWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_create_async_generator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateAsyncGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateAsyncGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_async_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8173,7 +8173,7 @@ func llintSlowDirect_CreateAsyncGeneratorWide16(_ md: MetadataTable, _ pb: Bytec
 @_silgen_name("swift_llint_slow_direct_new_generator_func_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_generator_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8184,7 +8184,7 @@ func llintSlowDirect_NewGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_new_generator_func_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_generator_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8195,7 +8195,7 @@ func llintSlowDirect_NewGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_new_async_func_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8206,7 +8206,7 @@ func llintSlowDirect_NewAsyncFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_slow_direct_new_async_func_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8217,7 +8217,7 @@ func llintSlowDirect_NewAsyncFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_new_async_generator_func_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncGeneratorFuncWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_generator_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8228,7 +8228,7 @@ func llintSlowDirect_NewAsyncGeneratorFuncWide16(_ md: MetadataTable, _ pb: Byte
 @_silgen_name("swift_llint_slow_direct_new_async_generator_func_exp_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_generator_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8239,7 +8239,7 @@ func llintSlowDirect_NewAsyncGeneratorFuncExpWide16(_ md: MetadataTable, _ pb: B
 @_silgen_name("swift_llint_slow_direct_new_generator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(1)
@@ -8250,7 +8250,7 @@ func llintSlowDirect_NewGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_slow_direct_new_async_function_generator_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFunctionGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFunctionGeneratorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_async_function_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(1)
@@ -8261,7 +8261,7 @@ func llintSlowDirect_NewAsyncFunctionGeneratorWide16(_ md: MetadataTable, _ pb: 
 @_silgen_name("swift_llint_slow_direct_define_accessor_property_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DefineAccessorPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DefineAccessorPropertyWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_define_accessor_property, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(5)
@@ -8272,7 +8272,7 @@ func llintSlowDirect_DefineAccessorPropertyWide16(_ md: MetadataTable, _ pb: Byt
 @_silgen_name("swift_llint_slow_direct_get_by_val_with_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_get_by_val_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(6)
@@ -8283,7 +8283,7 @@ func llintSlowDirect_GetByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_put_by_id_with_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_put_by_id_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(5)
@@ -8294,7 +8294,7 @@ func llintSlowDirect_PutByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_put_by_val_with_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_put_by_val_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(5)
@@ -8305,7 +8305,7 @@ func llintSlowDirect_PutByValWithThisWide16(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_get_by_id_with_this_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_get_by_id_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(5)
@@ -8316,7 +8316,7 @@ func llintSlowDirect_GetByIdWithThisWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_is_callable_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IsCallableWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IsCallableWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_is_callable, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -8327,7 +8327,7 @@ func llintSlowDirect_IsCallableWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_is_constructor_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IsConstructorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IsConstructorWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_is_constructor, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -8338,7 +8338,7 @@ func llintSlowDirect_IsConstructorWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_has_private_name_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_HasPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_HasPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_has_private_name, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8349,7 +8349,7 @@ func llintSlowDirect_HasPrivateNameWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_has_private_brand_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_HasPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_HasPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_has_private_brand, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8360,7 +8360,7 @@ func llintSlowDirect_HasPrivateBrandWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_put_getter_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8371,7 +8371,7 @@ func llintSlowDirect_PutGetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_put_setter_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_setter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8382,7 +8382,7 @@ func llintSlowDirect_PutSetterByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_put_getter_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8393,7 +8393,7 @@ func llintSlowDirect_PutGetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_put_setter_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutSetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutSetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_setter_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8404,7 +8404,7 @@ func llintSlowDirect_PutSetterByValWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_set_function_name_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SetFunctionNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SetFunctionNameWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_set_function_name, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(2)
@@ -8415,7 +8415,7 @@ func llintSlowDirect_SetFunctionNameWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_push_with_scope_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PushWithScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PushWithScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_push_with_scope, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8426,7 +8426,7 @@ func llintSlowDirect_PushWithScopeWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_new_array_with_species_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSpeciesWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSpeciesWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_with_species, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(5)
@@ -8437,7 +8437,7 @@ func llintSlowDirect_NewArrayWithSpeciesWide16(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_save_generator_locals_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SaveGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SaveGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_save_generator_locals, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8448,7 +8448,7 @@ func llintSlowDirect_SaveGeneratorLocalsWide16(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_restore_generator_locals_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_RestoreGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_RestoreGeneratorLocalsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_restore_generator_locals, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(4)
@@ -8459,7 +8459,7 @@ func llintSlowDirect_RestoreGeneratorLocalsWide16(_ md: MetadataTable, _ pb: Byt
 @_silgen_name("swift_llint_slow_direct_create_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8470,7 +8470,7 @@ func llintSlowDirect_CreateThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_typeof_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_TypeofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_TypeofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_typeof, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -8481,7 +8481,7 @@ func llintSlowDirect_TypeofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_typeof_is_object_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_TypeofIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_TypeofIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_typeof_is_object, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -8492,7 +8492,7 @@ func llintSlowDirect_TypeofIsObjectWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_strcat_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_StrcatWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_StrcatWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_strcat, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8503,7 +8503,7 @@ func llintSlowDirect_StrcatWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_new_array_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_array, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(5)
@@ -8514,7 +8514,7 @@ func llintSlowDirect_NewArrayWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_new_array_buffer_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayBufferWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayBufferWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_buffer, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8525,7 +8525,7 @@ func llintSlowDirect_NewArrayBufferWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_new_reg_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewRegExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewRegExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_reg_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -8536,7 +8536,7 @@ func llintSlowDirect_NewRegExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow_direct_create_direct_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateDirectArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateDirectArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_direct_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(1)
@@ -8547,7 +8547,7 @@ func llintSlowDirect_CreateDirectArgumentsWide32(_ md: MetadataTable, _ pb: Byte
 @_silgen_name("swift_llint_slow_direct_create_scoped_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateScopedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateScopedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_scoped_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -8558,7 +8558,7 @@ func llintSlowDirect_CreateScopedArgumentsWide32(_ md: MetadataTable, _ pb: Byte
 @_silgen_name("swift_llint_slow_direct_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_spread, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -8569,7 +8569,7 @@ func llintSlowDirect_SpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_new_array_with_size_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSizeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSizeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_array_with_size, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8580,7 +8580,7 @@ func llintSlowDirect_NewArrayWithSizeWide32(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_define_data_property_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DefineDataPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DefineDataPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_define_data_property, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8591,7 +8591,7 @@ func llintSlowDirect_DefineDataPropertyWide32(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_slow_direct_create_cloned_arguments_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateClonedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateClonedArgumentsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_create_cloned_arguments, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(1)
@@ -8602,7 +8602,7 @@ func llintSlowDirect_CreateClonedArgumentsWide32(_ md: MetadataTable, _ pb: Byte
 @_silgen_name("swift_llint_slow_direct_put_getter_setter_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_setter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(5)
@@ -8613,7 +8613,7 @@ func llintSlowDirect_PutGetterSetterByIdWide32(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_del_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DelByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DelByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_del_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8624,7 +8624,7 @@ func llintSlowDirect_DelByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_slow_direct_del_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DelByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DelByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_del_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8635,7 +8635,7 @@ func llintSlowDirect_DelByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_slow_direct_create_generator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8646,7 +8646,7 @@ func llintSlowDirect_CreateGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_new_array_with_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_with_spread, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8657,7 +8657,7 @@ func llintSlowDirect_NewArrayWithSpreadWide32(_ md: MetadataTable, _ pb: Bytecod
 @_silgen_name("swift_llint_slow_direct_new_promise_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewPromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewPromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_promise, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(1)
@@ -8668,7 +8668,7 @@ func llintSlowDirect_NewPromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_create_promise_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreatePromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreatePromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_promise, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8679,7 +8679,7 @@ func llintSlowDirect_CreatePromiseWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_create_async_generator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_CreateAsyncGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_CreateAsyncGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_create_async_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8690,7 +8690,7 @@ func llintSlowDirect_CreateAsyncGeneratorWide32(_ md: MetadataTable, _ pb: Bytec
 @_silgen_name("swift_llint_slow_direct_new_generator_func_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_generator_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8701,7 +8701,7 @@ func llintSlowDirect_NewGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_new_generator_func_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_generator_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8712,7 +8712,7 @@ func llintSlowDirect_NewGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_new_async_func_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8723,7 +8723,7 @@ func llintSlowDirect_NewAsyncFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_slow_direct_new_async_func_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8734,7 +8734,7 @@ func llintSlowDirect_NewAsyncFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_new_async_generator_func_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncGeneratorFuncWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_generator_func, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8745,7 +8745,7 @@ func llintSlowDirect_NewAsyncGeneratorFuncWide32(_ md: MetadataTable, _ pb: Byte
 @_silgen_name("swift_llint_slow_direct_new_async_generator_func_exp_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_new_async_generator_func_exp, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8756,7 +8756,7 @@ func llintSlowDirect_NewAsyncGeneratorFuncExpWide32(_ md: MetadataTable, _ pb: B
 @_silgen_name("swift_llint_slow_direct_new_generator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(1)
@@ -8767,7 +8767,7 @@ func llintSlowDirect_NewGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @_silgen_name("swift_llint_slow_direct_new_async_function_generator_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewAsyncFunctionGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewAsyncFunctionGeneratorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_async_function_generator, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(1)
@@ -8778,7 +8778,7 @@ func llintSlowDirect_NewAsyncFunctionGeneratorWide32(_ md: MetadataTable, _ pb: 
 @_silgen_name("swift_llint_slow_direct_define_accessor_property_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_DefineAccessorPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_DefineAccessorPropertyWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_define_accessor_property, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(5)
@@ -8789,7 +8789,7 @@ func llintSlowDirect_DefineAccessorPropertyWide32(_ md: MetadataTable, _ pb: Byt
 @_silgen_name("swift_llint_slow_direct_get_by_val_with_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_get_by_val_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(6)
@@ -8800,7 +8800,7 @@ func llintSlowDirect_GetByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_put_by_id_with_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_put_by_id_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(5)
@@ -8811,7 +8811,7 @@ func llintSlowDirect_PutByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_put_by_val_with_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_put_by_val_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(5)
@@ -8822,7 +8822,7 @@ func llintSlowDirect_PutByValWithThisWide32(_ md: MetadataTable, _ pb: BytecodeP
 @_silgen_name("swift_llint_slow_direct_get_by_id_with_this_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_GetByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_GetByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_get_by_id_with_this, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(5)
@@ -8833,7 +8833,7 @@ func llintSlowDirect_GetByIdWithThisWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_is_callable_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IsCallableWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IsCallableWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_is_callable, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -8844,7 +8844,7 @@ func llintSlowDirect_IsCallableWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow_direct_is_constructor_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_IsConstructorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_IsConstructorWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_is_constructor, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -8855,7 +8855,7 @@ func llintSlowDirect_IsConstructorWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_has_private_name_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_HasPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_HasPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_has_private_name, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8866,7 +8866,7 @@ func llintSlowDirect_HasPrivateNameWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_has_private_brand_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_HasPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_HasPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_has_private_brand, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8877,7 +8877,7 @@ func llintSlowDirect_HasPrivateBrandWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_put_getter_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8888,7 +8888,7 @@ func llintSlowDirect_PutGetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_put_setter_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_setter_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8899,7 +8899,7 @@ func llintSlowDirect_PutSetterByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_put_getter_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutGetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutGetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_getter_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8910,7 +8910,7 @@ func llintSlowDirect_PutGetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_put_setter_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PutSetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PutSetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_setter_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8921,7 +8921,7 @@ func llintSlowDirect_PutSetterByValWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_slow_direct_set_function_name_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SetFunctionNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SetFunctionNameWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_set_function_name, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(2)
@@ -8932,7 +8932,7 @@ func llintSlowDirect_SetFunctionNameWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow_direct_push_with_scope_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_PushWithScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_PushWithScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_push_with_scope, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)
@@ -8943,7 +8943,7 @@ func llintSlowDirect_PushWithScopeWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @_silgen_name("swift_llint_slow_direct_new_array_with_species_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_NewArrayWithSpeciesWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_NewArrayWithSpeciesWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(slow_path_new_array_with_species, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(5)
@@ -8954,7 +8954,7 @@ func llintSlowDirect_NewArrayWithSpeciesWide32(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_save_generator_locals_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_SaveGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_SaveGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_save_generator_locals, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8965,7 +8965,7 @@ func llintSlowDirect_SaveGeneratorLocalsWide32(_ md: MetadataTable, _ pb: Byteco
 @_silgen_name("swift_llint_slow_direct_restore_generator_locals_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_RestoreGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_RestoreGeneratorLocalsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_restore_generator_locals, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(4)
@@ -8976,7 +8976,7 @@ func llintSlowDirect_RestoreGeneratorLocalsWide32(_ md: MetadataTable, _ pb: Byt
 @_silgen_name("swift_llint_slow_direct_in_by_id")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_InById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_InById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_in_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(3)
@@ -8987,7 +8987,7 @@ func llintSlowDirect_InById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @_silgen_name("swift_llint_slow_direct_in_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_InByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_InByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_in_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(3)
@@ -8998,7 +8998,7 @@ func llintSlowDirect_InByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @_silgen_name("swift_llint_slow_direct_in_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlowDirect_InByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlowDirect_InByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_in_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(3)

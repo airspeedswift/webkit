@@ -62,9 +62,9 @@ func loopOSRW(_ pc: UInt, _ cfr: CallFrame, _ ucb: UnlinkedCodeBlockView,
   return (r.first, r.second)
 }
 
-@unsafe @inline(always)
+@inline(always)
 func toThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                              _ md: MetadataTable, _ notCellMask: UInt64) -> OpcodeOutcome {
+                              _ md: MetadataTable, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let v = f.read(W.reg(bs, pc, 1))
   guard _fastPath(v & notCellMask == 0) else { return .slow }
   let cell = unsafe JSCellView(v, notCellMask)
@@ -85,7 +85,7 @@ func toThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: Bytec
 
 @unsafe @inline(always)
 func strictEqW<W: OperandWidth>(_: W.Type, negated: Bool, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                _ numberTag: UInt64, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   guard let r = unsafe strictEqual(f.operandW(W.self, bs, pc, 2), f.operandW(W.self, bs, pc, 3), numberTag,
                             notCellMask) else { return .slow }
   f.storeW(W.self, bs, pc, 1, boxBool(r != negated))
@@ -187,9 +187,9 @@ func undefinedOrNullJumpW<W: OperandWidth>(_: W.Type, negated: Bool, _ pc: UInt,
   return jumpTargetW(W.self, (v & ~8 == 2) != negated, k: 2, operands: 2, pc, bs)
 }
 
-@unsafe @inline(always)
+@inline(always)
 func getLengthW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                 _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                 _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let base = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(base & notCellMask == 0) else { return .slow }
   let cell = unsafe JSCellView(base, notCellMask)
@@ -204,7 +204,7 @@ func getLengthW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: By
 
 @unsafe @inline(always)
 func putByValW<W: OperandWidth>(_: W.Type, direct: Bool, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let base = f.operandW(W.self, bs, pc, 1)
   guard _fastPath(base & notCellMask == 0) else { return .slow }
   let meta = md.entry(direct ? 41 : 40, W.uns(bs, pc, 5), size: LLINT_ARRAY_PROFILE_METADATA_SIZE, align: 4)
@@ -218,7 +218,7 @@ func putByValW<W: OperandWidth>(_: W.Type, direct: Bool, _ pc: UInt, _ f: FrameS
 
 @inline(always)
 func putToScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream, _ cb: CodeBlockView,
-                                  _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                  _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let meta = md.entry(32, W.uns(bs, pc, 7), size: LLINT_SCOPE_ACCESS_METADATA_SIZE, align: 8)
   let info = meta.cachedStructureID
   let type = info & 1023
@@ -268,7 +268,7 @@ func putToScopeBarrierCellW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSp
 @inline(always)
 func putToScopeRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ f: FrameSpan, _ bs: BytecodeStream,
                                       _ cb: CodeBlockView, _ md: MetadataTable, _ numberTag: UInt64,
-                                      _ notCellMask: UInt64) -> Bool {
+                                      _ notCellMask: NotCellMask) -> Bool {
   let meta = md.entry(32, W.uns(bs, pc, 7), size: LLINT_SCOPE_ACCESS_METADATA_SIZE, align: 8)
   let info = meta.cachedStructureID
   let type = info & 1023
@@ -343,9 +343,9 @@ func hasStructureWithFlagsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSp
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func toPropertyKeyW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                     _ notCellMask: UInt64) -> OpcodeOutcome {
+                                     _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let v = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(v & notCellMask == 0) else { return .slow }
   let type = unsafe JSCellView(v, notCellMask).jsType
@@ -396,9 +396,9 @@ func profileControlFlowW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ bs: BytecodeS
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func profileTypeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream, _ cb: CodeBlockView,
-                                   _ md: MetadataTable, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                   _ md: MetadataTable, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let v = f.operandW(W.self, bs, pc, 1)
   guard v != 0 else { return .done }
 #if LLINT_PROFILE_TYPE_NEG
@@ -419,9 +419,9 @@ func shadowChickenW<W: OperandWidth>(_: W.Type, tail: Bool, _ pc: UInt, _ cfr: C
   return cb.vm.logShadowChicken(tail: tail, cfr: cfr, f: f, bs: bs, pc: pc, scopeIdx: scopeIdx, thisIdx: thisIdx) ? .done : .slow
 }
 
-@unsafe @inline(always)
+@inline(always)
 func getByIdDirectW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                     _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                     _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let meta = md.entry(49, W.uns(bs, pc, 5), size: LLINT_GET_BY_ID_DIRECT_METADATA_SIZE, align: 4)
   let base = f.operandW(W.self, bs, pc, 2)
   guard _fastPath(base & notCellMask == 0) else { return .slow }
@@ -433,9 +433,9 @@ func getByIdDirectW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func getPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                      _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                      _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let meta = md.entry(37, W.uns(bs, pc, 5), size: LLINT_GET_PRIVATE_NAME_METADATA_SIZE, align: 8)
   guard meta.getPrivateNameProperty == f.operandW(W.self, bs, pc, 3) else { return .slow }
   let base = f.operandW(W.self, bs, pc, 2)
@@ -448,9 +448,9 @@ func getPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ b
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func putPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                      _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                      _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let base = f.operandW(W.self, bs, pc, 1)
   guard base & notCellMask == 0 else { return .slow }
   let property = f.operandW(W.self, bs, pc, 2)
@@ -470,9 +470,9 @@ func putPrivateNameW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ b
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func setPrivateBrandW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                       _ md: MetadataTable, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                       _ md: MetadataTable, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let base = f.operandW(W.self, bs, pc, 1)
   guard base & notCellMask == 0 else { return .slow }
   let brand = f.operandW(W.self, bs, pc, 2)
@@ -485,9 +485,9 @@ func setPrivateBrandW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ 
   return _slowPath(cell.isBlackAfterFence) ? .barrier : .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func checkPrivateBrandW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-                                         _ md: MetadataTable, _ notCellMask: UInt64) -> OpcodeOutcome {
+                                         _ md: MetadataTable, _ notCellMask: NotCellMask) -> OpcodeOutcome {
   let meta = md.entry(10, W.uns(bs, pc, 3), size: LLINT_PRIVATE_BRAND_METADATA_SIZE, align: 8)
   let base = f.operandW(W.self, bs, pc, 1)
   guard base & notCellMask == 0 else { return .slow }

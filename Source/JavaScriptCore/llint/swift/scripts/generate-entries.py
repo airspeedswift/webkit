@@ -57,7 +57,7 @@ def _cxx(name, items):
     _cxx_lists[name] = items
     print('#define %s(macro) %s' % (name, items))
 GEN = os.path.join(HERE, 'generated')
-ARGS4 = '_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64'
+ARGS4 = '_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask'
 ARGS9 = ARGS4 + ',\n    _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView'
 ARGS = ARGS9 + ', _ bounds: LLIntBounds'
 PASS = 'md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24'
@@ -613,7 +613,7 @@ def varargs_pieces(name, t, frame_fn, call_fn):
 
 def call_tails():
     out = []
-    targs = ('_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,\n'
+    targs = ('_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,\n'
              '    _ destination: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ calleeFrame: UInt, _ callLinkInfo: UInt')
     for op, w in call_sites():
         t = camel(op) + camel(w) if w else camel(op)
@@ -720,7 +720,7 @@ func llintSlow%(C)s(%(A)s) {
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintGetByIdICCall%(C)s(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdICCall%(C)s(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
   cfr.storeCallSiteIndex(pc)
   unsafe LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)

@@ -54,7 +54,7 @@ func getByIdModes(_ meta: MetadataEntry, _ cell: JSCellView, _ numberTag: UInt64
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 7)
   let f = cfr.open(x23, bounds)
@@ -86,7 +86,7 @@ func opGetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let rb = LLIntBounds(x23, x24)
   let win = pb.stream(rb).window(pc, 7)
@@ -116,7 +116,7 @@ func llintGetByIdGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 
 @inline(always)
 func prepareGetByIdHandlerICW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ pb: BytecodePtr, _ notCellMask: UInt64) -> (jitData: BytecodePtr, base: UInt, propertyCache: HandlerPropertyICView, handler: InlineCacheHandlerView)? {
+    _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> (jitData: BytecodePtr, base: UInt, propertyCache: HandlerPropertyICView, handler: InlineCacheHandlerView)? {
   let rb = LLIntBounds(x23, x23.unlinked)
   let bs = pb.stream(rb)
   let f = cfr.open(x23, rb)
@@ -132,7 +132,7 @@ func prepareGetByIdHandlerICW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: Cal
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintGetByIdICCall(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdICCall(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ base: UInt, _ propertyCache: HandlerPropertyICView, _ cfr: CallFrame, _ pc: UInt, _ handler: InlineCacheHandlerView) {
   cfr.storeCallSiteIndex(pc)
   unsafe LLIntRegs.setSP(cfr.address &- cfr.codeBlockView.numCalleeLocals &* 8)
@@ -143,7 +143,7 @@ func llintGetByIdICCall(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag
 @_silgen_name("swift_llint_get_by_id_slow")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   if swift_llint_use_handler_ic() {
     if let ic = prepareGetByIdHandlerICW(Narrow.self, pc, cfr, x23, pb, notCellMask) {
@@ -200,7 +200,7 @@ func llintGetByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @_silgen_name("swift_llint_get_by_id_slow_c")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetByIdSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_get_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 6
@@ -214,7 +214,7 @@ func llintGetByIdSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let rb = LLIntBounds(x23, x24)
   let win = pb.stream(rb).window(pc, 7)
@@ -247,7 +247,7 @@ func llintGetByIdMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_put_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func opPutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opPutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 7)
   let f = cfr.open(x23, bounds)
@@ -298,7 +298,7 @@ func opPutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ no
 @_silgen_name("swift_llint_put_by_id_grow_transition_tail")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutByIdGrowTransition(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutByIdGrowTransition(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let rb = LLIntBounds(x23, x24)
   let win = pb.stream(rb).window(pc, 7)
@@ -333,7 +333,7 @@ func llintPutByIdGrowTransition(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_put_by_id_slow")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
 #if !LLINT_NO_MEGAMORPHIC
   // the VM's megamorphic store cache before the C call: a replace, or a transition that keeps the butterfly
@@ -426,7 +426,7 @@ func llintPutByIdSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @_silgen_name("swift_llint_put_by_id_slow_c")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutByIdSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutByIdSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_put_by_id, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 6
@@ -440,7 +440,7 @@ func llintPutByIdSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintPutByIdMegamorphicSetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutByIdMegamorphicSetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let rb = LLIntBounds(x23, x24)
   let win = pb.stream(rb).window(pc, 7)
@@ -476,7 +476,7 @@ func llintPutByIdMegamorphicSetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _
 @_silgen_name("swift_llint_put_by_id_transition_barrier")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutByIdTransitionBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutByIdTransitionBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let bs = pb.stream(x24)
   let f = cfr.open(x23)
@@ -496,7 +496,7 @@ func llintPutByIdTransitionBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @_silgen_name("swift_llint_put_by_id_barrier")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutByIdBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutByIdBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   unsafe cfr.writeBarrier(JSCellView(cell: cfr.open(x23).operand(pb.stream(x24), pc, 1)))
   let next = pc &+ 6
@@ -542,7 +542,7 @@ func llintPutByIdBarrier(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 7)
   let f = cfr.open(x23, bounds)
@@ -622,7 +622,7 @@ func getByValIndexedSlowFast(_ cell: JSCellView, _ key: UInt64, _ x23: CodeBlock
 @_silgen_name("swift_llint_get_by_val_slow")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
 #if !LLINT_NO_MEGAMORPHIC
   // base[string] through the megamorphic load cache when the key is a resolved atom string (the uid the
@@ -722,7 +722,7 @@ func llintGetByValSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt
 @_silgen_name("swift_llint_get_by_val_slow_c")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintGetByValSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByValSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_get_by_val, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ 6
@@ -737,7 +737,7 @@ func llintGetByValSlowC(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintGetByValMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintGetByValMegamorphicGetterCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let rb = LLIntBounds(x23, x24)
   let win = pb.stream(rb).window(pc, 7)
@@ -803,7 +803,7 @@ func resolveScopeCore(_ meta: MetadataEntry, _ f: FrameSpan, _ scopeSlot: Int) -
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_resolve_scope")
 @convention(preserve: "x19-x24,d8-d15")
-func opResolveScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opResolveScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 8)
   let f = cfr.open(x23, bounds)
@@ -847,7 +847,7 @@ func opResolveScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_get_from_scope")
 @convention(preserve: "x19-x24,d8-d15")
-func opGetFromScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opGetFromScope(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let win = pb.stream(bounds).window(pc, 10)
   let f = cfr.open(x23, bounds)

@@ -28,18 +28,18 @@
 // by its host function's address. Returns the next pc, or nil to make the call.
 // op_call / op_call_ignore_result's callee is a cell with TypeInfoPerCellBit set: for a function, the intrinsic mark
 // (strings and BigInts use the bit too; callIntrinsic checks the type).
-@unsafe @inline(always)
+@inline(always)
 func calleeMarkedIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
-                           _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
+                           _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> Bool {
   let win = pb.stream(bounds).window(pc, ignoreResult ? 5 : 7)
   let w = ignoreResult ? win.u32(1) &<< 8 : win.u32(1)
   let callee = cfr.open(x23, bounds).value(sbyte(w, 1))
   return unsafe callee & notCellMask == 0 && JSCellView(callee, notCellMask).typeFlags & LLINT_TYPE_FLAG_PER_CELL_BIT != 0
 }
 
-@unsafe @inline(always)
+@inline(always)
 func callIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable,
-                   _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> UInt? {
+                   _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> UInt? {
   // op_call: dst, callee, argc, argv, valueProfile, metadata (7 bytes); op_call_ignore_result: callee, argc, argv,
   // metadata (5 bytes). w is laid out as op_call's either way (byte 0 = dst, unused when the result is ignored).
   let win = pb.stream(bounds).window(pc, ignoreResult ? 5 : 7)
@@ -150,9 +150,9 @@ func callIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: Code
 @_silgen_name("swift_llint_call_intrinsic_op_call")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintCallIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if let next = unsafe callIntrinsic(ignoreResult: false, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds) {
+  if let next = callIntrinsic(ignoreResult: false, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds) {
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
   become llintCallGeneric(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
@@ -161,9 +161,9 @@ func llintCallIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @_silgen_name("swift_llint_call_generic_op_call")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintCallGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
+  let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
   }
@@ -173,16 +173,16 @@ func llintCallGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call")
 @convention(preserve: "x19-x24,d8-d15")
-func opCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
 #if !LLINT_NO_BUILTIN_INTRINSICS
   // Only a callee cell carrying the intrinsic mark (JSFunction::create copies it from the host's executable) enters
   // the intrinsics; the test is hinted cold so a call to a JS function falls through to setUpCall, sharing its loads.
-  if unsafe _slowPath(calleeMarkedIntrinsic(ignoreResult: false, pc, cfr, x23, pb, notCellMask, bounds)) {
+  if _slowPath(calleeMarkedIntrinsic(ignoreResult: false, pc, cfr, x23, pb, notCellMask, bounds)) {
     become llintCallIntrinsic(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
   }
 #endif
-  let c = unsafe setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
+  let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 27, calleeAt: 2, metadataAt: 6)
   if _fastPath(c.monomorphic) {
     become llintCallTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
   }
@@ -195,9 +195,9 @@ func opCall(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCe
 @_silgen_name("swift_llint_call_intrinsic_op_call_ignore_result")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintCallIgnoreResultIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallIgnoreResultIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  if let next = unsafe callIntrinsic(ignoreResult: true, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds) {
+  if let next = callIntrinsic(ignoreResult: true, pc, cfr, x23, md, pb, numberTag, notCellMask, bounds) {
     become table[pb.stream(bounds).u8(next)](md, pb, numberTag, notCellMask, next, cfr, table, x23, x24, bounds)
   }
   become llintCallIgnoreResultGeneric(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
@@ -206,9 +206,9 @@ func llintCallIgnoreResultIntrinsic(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @_silgen_name("swift_llint_call_generic_op_call_ignore_result")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintCallIgnoreResultGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallIgnoreResultGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
-  let c = unsafe setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
+  let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
   if _fastPath(c.monomorphic) {
     become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
   }
@@ -218,16 +218,16 @@ func llintCallIgnoreResultGeneric(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_call_ignore_result")
 @convention(preserve: "x19-x24,d8-d15")
-func opCallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opCallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
 #if !LLINT_NO_BUILTIN_INTRINSICS
   // Only a callee cell carrying the intrinsic mark (JSFunction::create copies it from the host's executable) enters
   // the intrinsics; the test is hinted cold so a call to a JS function falls through to setUpCall, sharing its loads.
-  if unsafe _slowPath(calleeMarkedIntrinsic(ignoreResult: true, pc, cfr, x23, pb, notCellMask, bounds)) {
+  if _slowPath(calleeMarkedIntrinsic(ignoreResult: true, pc, cfr, x23, pb, notCellMask, bounds)) {
     become llintCallIgnoreResultIntrinsic(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
   }
 #endif
-  let c = unsafe setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
+  let c = setUpCall(pc, cfr, x23, x24, md, pb, notCellMask, bounds, opcodeID: 28, calleeAt: 1, metadataAt: 4)
   if _fastPath(c.monomorphic) {
     become llintCallIgnoreResultTail(md, pb, numberTag, notCellMask, c.destination, cfr, table, unsafe CodeBlockView.carrying(calleeFrame: c.frame), unsafe UnlinkedCodeBlockView.carrying(callLinkInfo: c.callLinkInfo))
   }
@@ -237,7 +237,7 @@ func opCallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_enter")
 @convention(preserve: "x19-x24,d8-d15")
-func opEnter(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opEnter(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let next = pc &+ 1
   let nextOp = pb.stream(bounds).u8(next)

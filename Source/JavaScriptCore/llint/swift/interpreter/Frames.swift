@@ -28,7 +28,7 @@
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetTail(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
                   _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ value: UInt64, _ x24: UnlinkedCodeBlockView) {
   let r = unsafe cfr.loadSavedRegisters()
   let callerFP = cfr.callerFP, returnPC = cfr.returnPC

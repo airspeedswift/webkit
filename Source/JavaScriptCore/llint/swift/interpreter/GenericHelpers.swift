@@ -43,7 +43,7 @@ func compareValueW<W: OperandWidth>(_: W.Type, _ c: Compare, _ pc: UInt, _ cfr: 
 
 @unsafe @inline(always)
 func notW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                           _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> P7 {
+                           _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> P7 {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -94,9 +94,9 @@ func bitnotW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: Co
 
 enum TypeTest { case isNumber, isObject, isCellWithType, typeofIsUndefined, typeofIsFunction, eqNull, neqNull }
 
-@unsafe @inline(always)
+@inline(always)
 func typeTestW<W: OperandWidth>(_: W.Type, _ t: TypeTest, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> P7 {
+                                _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> P7 {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -155,9 +155,9 @@ func argumentCountW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ 
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func toPrimitiveW<W: OperandWidth>(_: W.Type, propertyKeyOrNumber: Bool, _ pc: UInt, _ cfr: CallFrame,
-                                   _ x23: CodeBlockView, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> P7 {
+                                   _ x23: CodeBlockView, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> P7 {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -198,9 +198,9 @@ func jneqPtrW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
   return jumpTargetW(W.self, true, k: 3, operands: 4, pc, bs)
 }
 
-@unsafe @inline(always)
+@inline(always)
 func eqNullJumpW<W: OperandWidth>(_: W.Type, jumpIfNull: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                  _ pb: BytecodePtr, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> UInt?? {
+                                  _ pb: BytecodePtr, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> UInt?? {
   let bs = pb.stream(bounds)
   let v = cfr.open(x23, bounds).operandW(W.self, bs, pc, 1)
   var isNull = false
@@ -241,7 +241,7 @@ func switchImmW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23:
 @unsafe @inline(always)
 func instanceofW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                   _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
-                                  _ notCellMask: UInt64) -> UInt? {
+                                  _ notCellMask: NotCellMask) -> UInt? {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let ctor = f.operandW(W.self, bs, pc, 3)
@@ -278,7 +278,7 @@ func instanceofW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
 @unsafe @inline(always)
 func instanceofAfterHasInstanceW<W: OperandWidth>(_: W.Type, _ hasInstance: UInt64, _ ctor: UInt64,
     _ meta: MetadataEntry, _ temp: Int, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> UInt? {
+    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> UInt? {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let ctorCell = unsafe JSCellView(ctor, notCellMask)
@@ -325,9 +325,9 @@ func instanceofAfterHasInstanceW<W: OperandWidth>(_: W.Type, _ hasInstance: UInt
   return callSlowPath(llint_slow_path_instanceof_from_instanceof, pc, cfr, pb)
 }
 
-@unsafe @inline(always)
+@inline(always)
 func setUpCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64, _ bounds: LLIntBounds, opcodeID: Int, metadataSize: UInt32,
+    _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask, _ bounds: LLIntBounds, opcodeID: Int, metadataSize: UInt32,
     arrayProfile: Bool, calleeAt: UInt, argcAt: UInt, argvAt: UInt, metadataAt: UInt)
   -> (monomorphic: Bool, destination: UInt, frame: UInt, callLinkInfo: UInt) {
   let bs = pb.stream(bounds)

@@ -127,7 +127,7 @@ func getFromScopeRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _
 @_silgen_name("swift_llint_loop_hint_osr")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintLoopHintOSR(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintLoopHintOSR(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   x24.bumpExecuteCounterUnchecked(1)
   storeCallSiteIndex(cfr, pc)
@@ -145,7 +145,7 @@ func llintLoopHintOSR(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @_silgen_name("swift_llint_handle_traps")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintHandleTraps(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintHandleTraps(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.traps, 1)
   storeCallSiteIndex(cfr, pc)
@@ -159,7 +159,7 @@ func llintHandleTraps(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @_silgen_name("swift_llint_enter_slow")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintEnterSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEnterSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   countRarePath(RarePathCounter.enterSlow, 1)
   guard let p = callSlowPath(slow_path_enter, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -174,7 +174,7 @@ func llintEnterSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
 @_silgen_name("swift_llint_put_to_scope_rare")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintPutToScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintPutToScopeRare(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let rb0 = LLIntBounds(x23, x24)
   let bs = pb.stream(rb0)

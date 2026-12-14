@@ -33,10 +33,10 @@ func callSiteBytecodeOffset(_ cfr: CallFrame) -> UInt {
 // ---------------------------------------------------------------------------
 // the return locations of the iterator opcodes, which continue the instruction after the call.
 
-@unsafe @inline(always)
+@inline(always)
 func iteratorOpenGetNextW<W: OperandWidth>(_: W.Type, opcodeID: Int, metadataSize: UInt32, _ pc: UInt,
     _ f: FrameSpan, _ bs: BytecodeStream, _ md: MetadataTable,
-    _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool {
+    _ numberTag: UInt64, _ notCellMask: NotCellMask) -> Bool {
   let iterator = f.read(W.reg(bs, pc, 1))
   guard iterator & notCellMask == 0 else { return false }
   let meta = md.entry(opcodeID, W.uns(bs, pc, 9), size: metadataSize, align: 8)
@@ -49,9 +49,9 @@ func iteratorOpenGetNextW<W: OperandWidth>(_: W.Type, opcodeID: Int, metadataSiz
 
 enum IteratorNextOutcome { case dispatch, doneSlow, valueSlow }
 
-@unsafe @inline(always)
+@inline(always)
 func iteratorNextGetDoneW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ f: FrameSpan, _ bs: BytecodeStream,
-    _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: UInt64) -> IteratorNextOutcome {
+    _ md: MetadataTable, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> IteratorNextOutcome {
   let result = f.read(W.reg(bs, pc, 2))
   guard result & notCellMask == 0 else { return .doneSlow }
   let meta = md.entry(3, W.uns(bs, pc, 10), size: LLINT_ITERATOR_NEXT_METADATA_SIZE, align: 8)
@@ -90,7 +90,7 @@ func canaryTrapAlways() { LLIntRegs.trap() }
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintEnterJITAtLoop(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintEnterJITAtLoop(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ target: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ sp: UnlinkedCodeBlockView) {
 #if LLINT_PROBE_LOOP_OSR_ENTRY
   canaryTrapAlways()

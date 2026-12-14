@@ -178,7 +178,7 @@ FRAME_WORDS = re.compile(r'(?<![\w])(?:read|value|operand|operandW|valueW|header
                          r'codeBlockAddress|codeBlockBits|callerFP|returnPC|thisValue|argumentValue|'
                          r'argumentCountIncludingThis|argumentCountU32|argumentCountWord|argCountIncludingThis)\b\s*\(?|'
                          r'\b(?:st|IPIntStack\(\))\.(?:u64|u32|v128)\s*\(')
-REG_WRITE = re.compile(r'\bBuiltin\.write\w+')
+REG_WRITE = re.compile(r'\bBuiltin\.(?:write\w+|load(?:X19ToX24|D8ToD15))\b')
 # The Builtins a file outside the views may use: operations on values (no address, no type pun) and register reads.
 BUILTIN_VALUE_OK = re.compile(
     r'(?:Vec\d+x\w+|Int\d+|FPIEEE\d+|Word|zeroInitializer|int_trap|read\w+|'
@@ -615,6 +615,9 @@ def base_converters():
     # A span over raw memory: its start and its count are both the proof (a caller's count reads or writes past the
     # end as surely as a caller's start), so every argument is an address argument.
     out.append(Converter(SPAN_CONV, None, 'all'))
+    # A machine-register write: a field stored by an init and later written to a register (SavedCallee.value) is also
+    # an address/proof field.
+    out.append(Converter(r'\bBuiltin\.write\w+\s*\('))
     return out
 
 

@@ -63,11 +63,11 @@
 // loadSavedRegisters, FrameSpan.bytecodeCellOperand, VMView.fromFrame), and so are the writes of the header that the
 // asm and C++ trust (writeFrameRecord, CalleeFrameView.setCodeBlock / setCallee / setArgCountIncludingThis,
 // headerSlots, calleeSaveSlots).
-// Not trusted: a plain integer, whatever register it came from. The handler's NotCellMask argument (x28) is a UInt64
-// any caller could pass as 0, so the cell check that uses it (JSCellView(_:_:), spreadCell, lookUpDataProperty) is
-// @unsafe, and so is every interpreter helper that takes the mask and passes it on. A JSValue is a plain integer too:
-// JSCellView(cell:) checks the tag against the constant, which tells a cell from an immediate but not a live cell
-// from any integer below 2^49, so it is @unsafe as well (and so is LLIntFrameOps.virtualLookup). The same holds for a
+// Not trusted: a plain integer, whatever register it came from. The handler's NotCellMask argument (x28) is a typed
+// register parameter (NotCellMask, fileprivate init and fileprivate(set) raw), so helpers that only forward it are no
+// longer rule-4 @unsafe. A JSValue itself is a plain integer: JSCellView(cell:) and JSCellView(_:_:) check the tag
+// against the mask, which tells a cell from an immediate but not a live cell from any integer below 2^49, so both stay
+// @unsafe (and so do spreadCell, lookUpDataProperty and LLIntFrameOps.virtualLookup). The same holds for a
 // frame, stack or code address passed as an integer (CallFrame(atAddress:), the llintAs* code-pointer casts,
 // LLIntFrameOps' frame builders).
 // A function here is @safe only where it checks what it is given, where the value it stores is a plain value, or where
@@ -140,13 +140,23 @@ struct LLIntBounds {
   }
 }
 
+// Typed register parameter for JSValue's NotCellMask (x28, 0xfffe_0000_0000_0002).
+// fileprivate init and fileprivate(set) stored property prevent cross-file extension forging.
+@safe
+struct NotCellMask {
+  fileprivate(set) var raw: UInt64
+  @inline(always) fileprivate init(_ raw: UInt64) { self.raw = raw }
+  @inline(always) static var constant: NotCellMask { NotCellMask(LLINT_JSVALUE_NUMBER_TAG &+ 2) }
+  @inline(always) static func & (lhs: UInt64, rhs: NotCellMask) -> UInt64 { lhs & rhs.raw }
+}
+
 typealias Handler = @convention(preserve: "x19-x24,d8-d15") @convention(thin) (
-  MetadataTable, BytecodePtr, UInt64, UInt64,
+  MetadataTable, BytecodePtr, UInt64, NotCellMask,
   UInt, CallFrame, DispatchTable, CodeBlockView, UnlinkedCodeBlockView, LLIntBounds
 ) -> Void
 
 typealias JITLoopEntry = @convention(preserve: "x19-x24,d8-d15") @convention(thin) (
-  MetadataTable, BytecodePtr, UInt64, UInt64
+  MetadataTable, BytecodePtr, UInt64, NotCellMask
 ) -> Void
 
 typealias AsmStateEntry = @convention(preserve: "x19-x24,d8-d15") @convention(thin) (
@@ -169,7 +179,7 @@ typealias TailCallTarget = @convention(preserve: "x19-x24,d8-d15") @convention(t
 ) -> Void
 
 typealias RetentryFn = @convention(preserve: "x19-x24,d8-d15") @convention(thin) (
-  MetadataTable, BytecodePtr, UInt64, UInt64,
+  MetadataTable, BytecodePtr, UInt64, NotCellMask,
   UInt
 ) -> Void
 
@@ -206,15 +216,15 @@ func llintRetStub(_ x25: MetadataTable?, _ x26: BytecodePtr?, _ x27: UInt64, _ x
 // Swift (interpreter/ArithmeticAndBranches.swift, interpreter/OperandWidths.swift).
 @_silgen_name("swift_llint_handback")
 @convention(preserve: "x19-x24,d8-d15")
-func llintAsm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintAsm(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
 @_silgen_name("swift_llint_handback_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintAsmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintAsmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
 @_silgen_name("swift_llint_handback_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintAsmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintAsmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView)
 #endif
 
@@ -251,14 +261,14 @@ enum LLIntRegs {
   @unsafe @inline(always)
   static func callReturningTo(
     _ destination: UInt, _ resume: RetentryFn,
-    _ a25: MetadataTable, _ a26: BytecodePtr, _ a27: UInt64, _ a28: UInt64,
+    _ a25: MetadataTable, _ a26: BytecodePtr, _ a27: UInt64, _ a28: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt
   ) -> Never {
     unsafe Builtin.callReturningToKeepX19X24(
       llintRawPtr(destination)._rawValue,
       unsafeBitCast(resume, to: UnsafeRawPointer.self)._rawValue,
       a25.address._builtinWordValue, a26.address._builtinWordValue,
-      UInt(a27)._builtinWordValue, UInt(a28)._builtinWordValue,
+      UInt(a27)._builtinWordValue, UInt(a28.raw)._builtinWordValue,
       x0._builtinWordValue, x1._builtinWordValue, x2._builtinWordValue
     )
   }
@@ -283,7 +293,7 @@ enum LLIntRegs {
   @unsafe @inline(always)
   static func callICReturningTo(
     _ destination: UInt, _ resume: RetentryFn,
-    _ a25: MetadataTable, _ a26: BytecodePtr, _ a27: UInt64, _ a28: UInt64,
+    _ a25: MetadataTable, _ a26: BytecodePtr, _ a27: UInt64, _ a28: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt = 0, _ x3: UInt = 0, _ x4: UInt = 0,
     _ x9: UInt
   ) -> Never {
@@ -291,7 +301,7 @@ enum LLIntRegs {
       llintRawPtr(destination)._rawValue,
       unsafeBitCast(resume, to: UnsafeRawPointer.self)._rawValue,
       a25.address._builtinWordValue, a26.address._builtinWordValue,
-      UInt(a27)._builtinWordValue, UInt(a28)._builtinWordValue,
+      UInt(a27)._builtinWordValue, UInt(a28.raw)._builtinWordValue,
       x0._builtinWordValue, x1._builtinWordValue, x2._builtinWordValue,
       x3._builtinWordValue, x4._builtinWordValue, x9._builtinWordValue
     )
@@ -1271,11 +1281,10 @@ struct JSCellView {
     if _slowPath(value & LLINT_JSVALUE_NOT_CELL_MASK != 0) { Builtin.int_trap() }
     self.raw = UInt(value)
   }
-  // The same check against the handler's NotCellMask argument (the pinned x28, which keeps the mask in a register
-  // where the constant would be rematerialized). The check is only as good as the mask: any caller could pass 0, so
-  // this one is @unsafe and the caller writes `unsafe` for passing the interpreter's own register.
-  @unsafe @inline(always) init(_ value: UInt64, _ notCellMask: UInt64) {
-    if _slowPath(value & notCellMask != 0) { Builtin.int_trap() }
+  // The same check against the handler's typed NotCellMask argument (the pinned x28, which keeps the mask in a
+  // register where the constant would be rematerialized). Still @unsafe because value is a plain integer JSValue.
+  @unsafe @inline(always) init(_ value: UInt64, _ notCellMask: NotCellMask) {
+    if _slowPath(value & notCellMask.raw != 0) { Builtin.int_trap() }
     self.raw = UInt(value)
   }
   // Unchecked, views-file only: for values this file has just tested itself.
@@ -2252,9 +2261,10 @@ struct VMView {
     topEntryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE &- LLINT_VM_ENTRY_RECORD_CALLEE_SAVE_BUFFER)
   }
 
-  // @safe: as storeCalleeSaves.
-  @inline(always)
-  @safe func saveCalleeSavesToEntryFrame(
+  // @unsafe: writes raw a28 into the entry-frame callee-save buffer that restoreCatchCalleeSaves
+  // reloads as NotCellMask and restoreUncaughtCalleeSaves reloads as saved registers.
+  @unsafe @inline(always)
+  func saveCalleeSavesToEntryFrame(
     _ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64
   ) {
     let buf = unsafe llintU64Ptr(calleeSaveBufferAddress)
@@ -2266,14 +2276,16 @@ struct VMView {
     unsafe llintStoreD8ToD15(buf + 10)
   }
 
-  @inline(always) func restoreCatchCalleeSaves() -> (numberTag: UInt64, notCellMask: UInt64) {
+  // @unsafe: loads x19..x24 / d8..d15 and materializes NotCellMask from the entry-frame callee-save buffer.
+  @unsafe @inline(always) func restoreCatchCalleeSaves() -> (numberTag: UInt64, notCellMask: NotCellMask) {
     let buf = unsafe llintU64Ptr(calleeSaveBufferAddress)
     unsafe llintLoadX19ToX24(buf)
     unsafe llintLoadD8ToD15(buf + 10)
-    return (unsafe buf[8], unsafe buf[9])
+    return (unsafe buf[8], NotCellMask(unsafe buf[9]))
   }
 
-  @inline(always) func restoreUncaughtCalleeSaves() -> SavedRegs {
+  // @unsafe: loads x19..x24 / d8..d15 and SavedRegs from the entry-frame callee-save buffer.
+  @unsafe @inline(always) func restoreUncaughtCalleeSaves() -> SavedRegs {
     let buf = unsafe llintU64Ptr(calleeSaveBufferAddress)
     unsafe llintLoadX19ToX24(buf)
     unsafe llintLoadD8ToD15(buf + 10)
@@ -3188,8 +3200,8 @@ extension CalleeFrameView {
   // argument list's slots argv, argv - 1, ..., argv - (argc - 1) in order, each JSCellButterfly (a spread) replaced by
   // its elements, after `this`; argumentCountIncludingThis = length + 1, the callee and the caller frame. `length` is
   // what varargsWithSpreadFrame summed; every Contiguous check it made still holds (nothing ran in between).
-  // @unsafe: finds the spreads with the caller's NotCellMask (spreadCell).
-  @unsafe @inline(always) func fillVarargsFrameWithSpread(from f: FrameSpan, argv: Int, argc: Int, length: Int, notCellMask: UInt64,
+  // @unsafe: takes length/callerFrame/callee and writes header slots.
+  @unsafe @inline(always) func fillVarargsFrameWithSpread(from f: FrameSpan, argv: Int, argc: Int, length: Int, notCellMask: NotCellMask,
                                                   thisValue: UInt64, callee: UInt64, callerFrame: UInt) {
     let thisSlot = LLINT_CALL_FRAME_HEADER_SLOTS
     var frame = unsafe _overrideLifetime(MutableSpan(_unsafeStart: raw, count: thisSlot &+ 1 &+ length), copying: ())
@@ -3221,8 +3233,8 @@ extension CalleeFrameView {
 
 // A slot of a call_varargs_with_spread argument list is a spread iff it holds a JSCellButterfly: op_spread's result,
 // never a user value (sizeFrameForVarargsWithSpreadBuffer relies on the same fact, without the bit vector).
-// @unsafe: tests the tag with the caller's NotCellMask (as JSCellView(_:_:)).
-@unsafe @inline(always) func spreadCell(_ v: UInt64, _ notCellMask: UInt64) -> JSCellView? {
+// @unsafe: turns a plain JSValue integer into a JSCellView (as JSCellView(_:_:)).
+@unsafe @inline(always) func spreadCell(_ v: UInt64, _ notCellMask: NotCellMask) -> JSCellView? {
   guard v & notCellMask == 0 else { return nil }
   let cell = unsafe JSCellView(v, notCellMask)
   return cell.jsType == LLINT_JSTYPE_CELL_BUTTERFLY ? cell : nil
@@ -3969,14 +3981,14 @@ extension JSCellView {
   // property's value, undefined when no object on the chain has it, nil for anything else (an object that overrides
   // getOwnPropertySlot or getPrototype, a static property table that might hold it, a structure without a table, a
   // poly-proto structure, an accessor or custom value, a chain longer than 16).
-  // lookUpDataProperty(Detail): @unsafe, they test property values' cell tags with the caller's NotCellMask.
-  @unsafe @inline(always) func lookUpDataProperty(_ uid: PropertyUID, notCellMask: UInt64) -> UInt64? {
+  // lookUpDataProperty(Detail): @unsafe, they turn a JSValue property slot into a JSCellView.
+  @unsafe @inline(always) func lookUpDataProperty(_ uid: PropertyUID, notCellMask: NotCellMask) -> UInt64? {
     unsafe lookUpDataPropertyDetail(uid, notCellMask: notCellMask)?.value
   }
 
   // lookUpDataProperty with where the value came from: its offset and whether the holder is this object (`found`
   // false: no object on the chain has it, value undefined).
-  @unsafe @inline(always) func lookUpDataPropertyDetail(_ uid: PropertyUID, notCellMask: UInt64)
+  @unsafe @inline(always) func lookUpDataPropertyDetail(_ uid: PropertyUID, notCellMask: NotCellMask)
     -> (value: UInt64, found: Bool, own: Bool, offset: Int32)? {
     let uid = uid.raw
     // An atom, not a SymbolImpl (whose table hash is hashForSymbol): the string kinds are exclusive.

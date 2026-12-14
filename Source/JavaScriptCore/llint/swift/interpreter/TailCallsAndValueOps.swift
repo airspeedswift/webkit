@@ -75,9 +75,9 @@ func tailSizes(_ cfr: CallFrame, _ x23: CodeBlockView, _ argc: UInt32) -> (old: 
                   callerFrame: callerFrame, returnPC: returnPC, copy: false, src: src, end: end)
 }
 
-@unsafe @inline(always)
+@inline(always)
 func tailCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView,
-    _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64, checkCounter: Bool = true)
+    _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask, checkCounter: Bool = true)
   -> TailCall? {
   if checkCounter {
     guard _fastPath(x24.tryBumpExecuteCounter(10)) else { return nil }
@@ -169,7 +169,7 @@ func getInternalFieldW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
 }
 
 @inline(always)
-func checkStoreBarrier(_ cell: JSCellView, _ v: UInt64, _ notCellMask: UInt64) -> P7 {
+func checkStoreBarrier(_ cell: JSCellView, _ v: UInt64, _ notCellMask: NotCellMask) -> P7 {
   if v & notCellMask == 0 && v != 0 {
     if _slowPath(cell.isBlackAfterFence) { return .asm }
   }
@@ -178,7 +178,7 @@ func checkStoreBarrier(_ cell: JSCellView, _ v: UInt64, _ notCellMask: UInt64) -
 
 @inline(always)
 func putInternalFieldW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                        _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
+                                        _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let cell = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 1))
@@ -202,7 +202,7 @@ func getFromArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
 
 @inline(always)
 func putToArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                      _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
+                                      _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let cell = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 1))
@@ -222,9 +222,9 @@ func getParentScopeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func getPrototypeOfW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                      _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64) -> P7 {
+                                      _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -241,9 +241,9 @@ func getPrototypeOfW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func toStringW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
+                                _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -262,9 +262,9 @@ func toStringW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: 
   return .done
 }
 
-@unsafe @inline(always)
+@inline(always)
 func toObjectW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: UInt64) -> P7 {
+                                _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let v = f.operandW(W.self, bs, pc, 2)

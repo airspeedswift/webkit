@@ -370,6 +370,6 @@ func llintDefaultCallTrampolineSlot(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
 
 @unsafe @inline(always)
 func makeCall(_ destination: UInt, _ resume: RetentryFn, _ a25: MetadataTable, _ a26: BytecodePtr,
-              _ a27: UInt64, _ a28: UInt64, _ x0: UInt, _ x1: UInt, _ x2: UInt) -> Never {
+              _ a27: UInt64, _ a28: NotCellMask, _ x0: UInt, _ x1: UInt, _ x2: UInt) -> Never {
   unsafe LLIntRegs.callReturningTo(destination, resume, a25, a26, a27, a28, x0, x1, x2)
 }

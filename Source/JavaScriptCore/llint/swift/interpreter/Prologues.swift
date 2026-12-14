@@ -89,7 +89,7 @@ func llintFunctionForCallPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ 
     become llintPrologueStackCheck(nil, nil, 0, 0, 0, cfr, newSP)
   }
   let d = unsafe finishPrologue(cfr, cb, newSP, skip: 0, unlinked: ucb, locals: locals)
-  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
+  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, NotCellMask.constant, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
 @_silgen_name("swift_llint_entry_llint_function_for_construct_prologue")
@@ -117,7 +117,7 @@ func llintFunctionForConstructPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr
     become llintPrologueStackCheck(nil, nil, 0, 0, 1, cfr, newSP)
   }
   let d = unsafe finishPrologue(cfr, cb, newSP, skip: 1, unlinked: ucb, locals: locals)
-  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
+  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, NotCellMask.constant, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
 @_silgen_name("swift_llint_prologue_entry_osr")
@@ -211,7 +211,7 @@ func llintPrologueFinish(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64
     become llintArityFixup(nil, nil, 0, 0, pc & 1, frame, 0)
   }
   let d = unsafe pc & prologueNoProfileFlag != 0 ? prologueRegisters(cb) : prologueProfileAndRegisters(frame, cb, skip: pc & 1)
-  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, frame, d.table, cb, d.ucb, d.bounds)
+  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, NotCellMask.constant, 0, frame, d.table, cb, d.ucb, d.bounds)
 }
 
 @_silgen_name("swift_llint_llint_function_for_call_prologue")
@@ -277,7 +277,7 @@ func llintFunctionForCallArityCheck(_ a25: MetadataTable?, _ a26: BytecodePtr?, 
     become llintArityFixup(nil, nil, 0, 0, 0, cfr, 0)
   }
   let d = unsafe prologueProfileAndRegisters(cfr, cb, skip: 0, unlinked: ucb)
-  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
+  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, NotCellMask.constant, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
 @_silgen_name("swift_llint_entry_llint_function_for_construct_arity_check")
@@ -308,7 +308,7 @@ func llintFunctionForConstructArityCheck(_ a25: MetadataTable?, _ a26: BytecodeP
     become llintArityFixup(nil, nil, 0, 0, 1, cfr, 0)
   }
   let d = unsafe prologueProfileAndRegisters(cfr, cb, skip: 1, unlinked: ucb)
-  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
+  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, NotCellMask.constant, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
 @_silgen_name("swift_llint_prologue_entry_osr_arity")
@@ -352,7 +352,7 @@ func llintArityFixup(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64, _ 
   let moved = unsafe arityMoveFrame(frame, slots)
   let mcb = unsafe moved.codeBlockView
   let d = unsafe prologueProfileAndRegisters(moved, mcb, skip: pc)
-  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, moved, d.table, mcb, d.ucb, d.bounds)
+  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, NotCellMask.constant, 0, moved, d.table, mcb, d.ucb, d.bounds)
 }
 
 @_silgen_name("swift_llint_arity_check_slow")
@@ -382,7 +382,7 @@ func llintArityMove(_ md: MetadataTable?, _ pb: BytecodePtr?, _ x27: UInt64, _ x
   let moved = unsafe arityMoveFrame(frame, slotsToAdd)
   let cb = unsafe moved.codeBlockView
   let d = unsafe prologueProfileAndRegisters(moved, cb, skip: pc)
-  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, moved, d.table, cb, d.ucb, d.bounds)
+  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, NotCellMask.constant, 0, moved, d.table, cb, d.ucb, d.bounds)
 }
 
 @_silgen_name("swift_llint_llint_function_for_call_arity_check")
@@ -438,7 +438,7 @@ func llintProgramPrologue(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UIn
   }
   unsafe LLIntFrameOps.zeroStackDown(to: newSP)
   let d = unsafe prologueRegisters(cb, unlinked: ucb)
-  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, d.numberTag &+ 2, 0, cfr, d.table, cb, d.ucb, d.bounds)
+  become d.table[d.pb.rawOpcode(at: 0)](d.md, d.pb, d.numberTag, NotCellMask.constant, 0, cfr, d.table, cb, d.ucb, d.bounds)
 }
 
 @_silgen_name("swift_llint_entry_llint_module_program_prologue")

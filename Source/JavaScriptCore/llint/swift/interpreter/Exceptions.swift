@@ -29,13 +29,13 @@
 
 @inline(always)
 func catchEntryState() -> (pc: UInt, cfr: CallFrame, cb: CodeBlockView, ucb: UnlinkedCodeBlockView,
-                          md: MetadataTable, pb: BytecodePtr, numberTag: UInt64, notCellMask: UInt64, bounds: LLIntBounds) {
+                          md: MetadataTable, pb: BytecodePtr, numberTag: UInt64, notCellMask: NotCellMask, bounds: LLIntBounds) {
   let throwFrame = prologueFrame()
 #if LLINT_PROBE_CATCH_ENTRY
   if UInt64(throwFrame.argumentCountU32) != 0x7fff_ffff_ffff { LLIntRegs.trap() }
 #endif
   let vm = unsafe VMView.fromFrame(throwFrame)
-  let tags = vm.restoreCatchCalleeSaves()
+  let tags = unsafe vm.restoreCatchCalleeSaves()
   let cfr = vm.takeCallFrameForCatch()
   unsafe LLIntRegs.setFP(cfr.address)
   let cb = unsafe cfr.codeBlockView
@@ -117,7 +117,7 @@ func llintHandleUncaughtException(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ 
   if x3 != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
   let vm = unsafe VMView.fromFrame(prologueFrame())
-  let r = vm.restoreUncaughtCalleeSaves()
+  let r = unsafe vm.restoreUncaughtCalleeSaves()
   vm.clearCallFrameForCatch()
   let entryFrame = vm.topEntryFrame
   let restored = unsafe LLIntFrameOps.restoreVMRecord(entryFrame: entryFrame)
@@ -147,20 +147,20 @@ func llintFuzzerReturnEarlyFromLoopHint(_ a25: MetadataTable?, _ a26: BytecodePt
 }
 
 @_silgen_name("swift_llint_llint_throw_from_slow_path_trampoline") @convention(preserve: "x19-x24,d8-d15") @inline(never)
-func llintThrowFromSlowPathTrampolineSlot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintThrowFromSlowPathTrampolineSlot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
   become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
 }
 @_silgen_name("swift_llint_llint_handle_uncaught_exception") @convention(preserve: "x19-x24,d8-d15") @inline(never)
-func llintHandleUncaughtExceptionSlot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintHandleUncaughtExceptionSlot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
-  become llintHandleUncaughtException(md, pb, numberTag, notCellMask, 0, 0, 0, 0, pc)
+  become llintHandleUncaughtException(md, pb, numberTag, notCellMask.raw, 0, 0, 0, 0, pc)
 }
 @_silgen_name("swift_llint_fuzzer_return_early_from_loop_hint") @convention(preserve: "x19-x24,d8-d15") @inline(never)
-func llintFuzzerReturnEarlyFromLoopHintSlot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintFuzzerReturnEarlyFromLoopHintSlot(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let _ = bounds
-  become llintFuzzerReturnEarlyFromLoopHint(md, pb, numberTag, notCellMask, 0, 0, 0, 0, pc)
+  become llintFuzzerReturnEarlyFromLoopHint(md, pb, numberTag, notCellMask.raw, 0, 0, 0, 0, pc)
 }

@@ -66,7 +66,7 @@ enum Narrow: OperandWidth {
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func opWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let op = pb.stream(bounds).u8(pc &+ 1)
   become DispatchTable.wide16[op](md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
@@ -75,7 +75,7 @@ func opWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @section("__TEXT,__swift_llint,regular,pure_instructions")
 @_silgen_name("swift_llint_op_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func opWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func opWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let op = pb.stream(bounds).u8(pc &+ 1)
   become DispatchTable.wide32[op](md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24, bounds)
@@ -86,18 +86,18 @@ func opWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ not
 @_silgen_name("swift_llint_handback_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintAsmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintAsmWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let op = pb.stream(x24).u8(pc &+ 1)
-  become DispatchTable.asmWide16Entry(op)(md, pb, numberTag, notCellMask, 0, 0, 0, 0, pc)
+  become DispatchTable.asmWide16Entry(op)(md, pb, numberTag, notCellMask.raw, 0, 0, 0, 0, pc)
 }
 @_silgen_name("swift_llint_handback_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintAsmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintAsmWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let op = pb.stream(x24).u8(pc &+ 1)
-  become DispatchTable.asmWide32Entry(op)(md, pb, numberTag, notCellMask, 0, 0, 0, 0, pc)
+  become DispatchTable.asmWide32Entry(op)(md, pb, numberTag, notCellMask.raw, 0, 0, 0, 0, pc)
 }
 #endif
 
@@ -260,7 +260,7 @@ func compareJumpW<W: OperandWidth>(_: W.Type, _ c: Compare, negated: Bool, _ pc:
 
 @unsafe @inline(always)
 func truthJumpW<W: OperandWidth>(_: W.Type, jumpIf: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                 _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> JumpOutcome {
+                                 _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> JumpOutcome {
   let bs = pb.stream(bounds)
   guard let b = unsafe toBoolean(cfr.open(x23, bounds).operandW(W.self, bs, pc, 1), numberTag, notCellMask) else { return .none }
   return .some(jumpTargetW(W.self, b == jumpIf, k: 2, operands: 2, pc, bs))
@@ -268,7 +268,7 @@ func truthJumpW<W: OperandWidth>(_: W.Type, jumpIf: Bool, _ pc: UInt, _ cfr: Cal
 
 @unsafe @inline(always)
 func eqJumpW<W: OperandWidth>(_: W.Type, jumpIfEqual: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                              _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> JumpOutcome {
+                              _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> JumpOutcome {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let lhs = f.operandW(W.self, bs, pc, 1)
@@ -299,7 +299,7 @@ func bitBinaryW<W: OperandWidth>(_: W.Type, _ k: BitOp, _ pc: UInt, _ cfr: CallF
 
 @unsafe @inline(always)
 func strictEqJumpW<W: OperandWidth>(_: W.Type, jumpIfEqual: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                    _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ bounds: LLIntBounds) -> JumpOutcome {
+                                    _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> JumpOutcome {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let lhs = f.operandW(W.self, bs, pc, 1), rhs = f.operandW(W.self, bs, pc, 2)
@@ -313,10 +313,10 @@ func strictEqJumpW<W: OperandWidth>(_: W.Type, jumpIfEqual: Bool, _ pc: UInt, _ 
   return .some(jumpTargetW(W.self, r == jumpIfEqual, k: 3, operands: 3, pc, bs))
 }
 
-@unsafe @inline(always)
+@inline(always)
 func getByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
-                               _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
+                               _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> Bool {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let base = f.operandW(W.self, bs, pc, 2)
@@ -341,7 +341,7 @@ func getByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
 @unsafe @inline(always)
 func getByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                 _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
-                                _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
+                                _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> Bool {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let base = f.operandW(W.self, bs, pc, 2)
@@ -358,10 +358,10 @@ func getByValW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: 
   return true
 }
 
-@unsafe @inline(always)
+@inline(always)
 func putByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
-                               _ notCellMask: UInt64, _ bounds: LLIntBounds) -> Bool {
+                               _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> Bool {
   let bs = pb.stream(bounds)
   let f = cfr.open(x23, bounds)
   let base = f.operandW(W.self, bs, pc, 1)
@@ -391,10 +391,10 @@ func putByIdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
   return true
 }
 
-@unsafe @inline(always)
+@inline(always)
 func putByIdRareW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                    _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64,
-                                   _ notCellMask: UInt64) -> UInt? {
+                                   _ notCellMask: NotCellMask) -> UInt? {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let base = f.operandW(W.self, bs, pc, 1)

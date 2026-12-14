@@ -46,9 +46,9 @@ func createDirectArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallF
 
 // op_create_lexical_environment (dst, scope, symbolTable, initialValue) allocated inline; false sends it to
 // llint_slow_path_create_lexical_environment.
-@unsafe @inline(always)
+@inline(always)
 func createLexicalEnvironmentW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                                _ pb: BytecodePtr, _ notCellMask: UInt64) -> Bool {
+                                                _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> Bool {
 #if LLINT_NO_INLINE_LEXICAL_ENVIRONMENT
   return false
 #else
@@ -87,9 +87,9 @@ func newArrayW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: 
 
 // op_is_callable (dst, operand): JSCell::isCallable without getCallData: JSFunction and InternalFunction are callable,
 // other objects and non-objects not unless they override getCallData (C++).
-@unsafe @inline(always)
+@inline(always)
 func isCallableW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
-                                  _ notCellMask: UInt64) -> Bool {
+                                  _ notCellMask: NotCellMask) -> Bool {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -115,7 +115,7 @@ func isCallableW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
 // to llint_slow_path_create_cloned_arguments.
 @unsafe @inline(always)
 func createClonedArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
-                                             _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool {
+                                             _ numberTag: UInt64, _ notCellMask: NotCellMask) -> Bool {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let count = Int(cfr.argumentCountIncludingThis) &- 1
@@ -189,9 +189,9 @@ func newArrayWithSizeW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame,
 
 // op_new_array_buffer (dst, immutableButterfly constant, recommendedIndexingType; ArrayAllocationProfile):
 // a copy-on-write array over the constant butterfly; false sends it to slow_path_new_array_buffer.
-@unsafe @inline(always)
+@inline(always)
 func newArrayBufferW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ md: MetadataTable,
-                                      _ pb: BytecodePtr, _ notCellMask: UInt64) -> Bool {
+                                      _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> Bool {
 #if LLINT_NO_INLINE_NEW_ARRAY
   return false
 #else
@@ -209,9 +209,9 @@ func newArrayBufferW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _
 
 // op_typeof_is_object (dst, operand): jsTypeofIsObject, which is `typeof v === "object"`: null, and objects
 // that neither masquerade as undefined nor are callable. Classified as typeofW does; false sends it to C++.
-@unsafe @inline(always)
+@inline(always)
 func typeofIsObjectW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
-                                      _ numberTag: UInt64, _ notCellMask: UInt64) -> Bool {
+                                      _ numberTag: UInt64, _ notCellMask: NotCellMask) -> Bool {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -262,9 +262,9 @@ func newFunctionW<W: OperandWidth>(_: W.Type, isExpression: Bool, _ pc: UInt, _ 
 #endif
 }
 
-@unsafe @inline(always)
+@inline(always)
 func switchCharW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView,
-                                  _ pb: BytecodePtr, _ notCellMask: UInt64) -> UInt? {
+                                  _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> UInt? {
   let bs = pb.stream(x24)
   let v = cfr.open(x23).operandW(W.self, bs, pc, 2)
   guard let entry = x24.switchJumpTable(W.uns(bs, pc, 1)) else { return nil }
@@ -280,9 +280,9 @@ func switchCharW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23
   return UInt(bitPattern: Int(bitPattern: pc) &+ Int(off))
 }
 
-@unsafe @inline(always)
+@inline(always)
 func getPropertyEnumeratorW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                             _ pb: BytecodePtr, _ notCellMask: UInt64) -> P7 {
+                                             _ pb: BytecodePtr, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
   let v = f.operandW(W.self, bs, pc, 2)
@@ -296,12 +296,12 @@ func getPropertyEnumeratorW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallF
 }
 
 // cold: false in the handler, which leaves enumeratorNextColdW (a call) to its .slow tail, true there.
-@unsafe @inline(always)
+@inline(always)
 func enumeratorNextW<W: OperandWidth>(_: W.Type, cold: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
-                                      _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64) -> P7 {
+                                      _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> P7 {
   let bs = pb.stream(x23.unlinked)
   let f = cfr.open(x23)
-  guard UInt32(truncatingIfNeeded: f.read(W.reg(bs, pc, 2))) == 2 else { return unsafe cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
+  guard UInt32(truncatingIfNeeded: f.read(W.reg(bs, pc, 2))) == 2 else { return cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
   let base = f.operandW(W.self, bs, pc, 4)
   guard base & notCellMask == 0 else { return .slow }
   let e = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 5))
@@ -310,7 +310,7 @@ func enumeratorNextW<W: OperandWidth>(_: W.Type, cold: Bool, _ pc: UInt, _ cfr: 
   let index = f.read(indexReg) &+ 1
   let idx32 = UInt32(truncatingIfNeeded: index)
   let end = e.enumeratorEndPropertyIndex
-  guard idx32 < end else { return unsafe cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
+  guard idx32 < end else { return cold ? enumeratorNextColdW(W.self, pc, cfr, x23, md, pb, numberTag, notCellMask) : .slow }
   canaryTrap()
   f.write(indexReg, index)
   unsafe f.storeW(W.self, bs, pc, 1, e.enumeratorName(at: idx32, end: end))

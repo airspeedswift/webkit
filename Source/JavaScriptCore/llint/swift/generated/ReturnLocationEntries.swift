@@ -2,7 +2,7 @@
 
 @_silgen_name("swift_llint_retloc_op_call")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
 #if LLINT_CALL_RESULT_CANARY
   let result = UInt64(pc) &+ 1
@@ -22,7 +22,7 @@ func llintRetloc_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt6
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_Call(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -31,14 +31,14 @@ func llintRetentry_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_Call(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_Call, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
 #if LLINT_CALL_RESULT_CANARY
   let result = UInt64(pc) &+ 1
@@ -58,7 +58,7 @@ func llintRetloc_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -67,14 +67,14 @@ func llintRetentry_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
 #if LLINT_CALL_RESULT_CANARY
   let result = UInt64(pc) &+ 1
@@ -94,7 +94,7 @@ func llintRetloc_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -103,14 +103,14 @@ func llintRetentry_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_ignore_result")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -123,7 +123,7 @@ func llintRetloc_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallIgnoreResult(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -132,14 +132,14 @@ func llintRetentry_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallIgnoreResult(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResult, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_ignore_result_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -152,7 +152,7 @@ func llintRetloc_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallIgnoreResultWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -161,14 +161,14 @@ func llintRetentry_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallIgnoreResultWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResultWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_ignore_result_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -181,7 +181,7 @@ func llintRetloc_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallIgnoreResultWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -190,14 +190,14 @@ func llintRetentry_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallIgnoreResultWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallIgnoreResultWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -213,7 +213,7 @@ func llintRetloc_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_Construct(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -222,14 +222,14 @@ func llintRetentry_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_Construct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_Construct, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -245,7 +245,7 @@ func llintRetloc_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_ConstructWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -254,14 +254,14 @@ func llintRetentry_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_ConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -277,7 +277,7 @@ func llintRetloc_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_ConstructWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -286,14 +286,14 @@ func llintRetentry_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_ConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -309,7 +309,7 @@ func llintRetloc_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_SuperConstruct(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -318,14 +318,14 @@ func llintRetentry_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_SuperConstruct(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstruct, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -341,7 +341,7 @@ func llintRetloc_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_SuperConstructWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -350,14 +350,14 @@ func llintRetentry_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_SuperConstructWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -373,7 +373,7 @@ func llintRetloc_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_SuperConstructWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -382,14 +382,14 @@ func llintRetentry_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_SuperConstructWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -405,7 +405,7 @@ func llintRetloc_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallVarargs(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -414,14 +414,14 @@ func llintRetentry_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -437,7 +437,7 @@ func llintRetloc_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallVarargsWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -446,14 +446,14 @@ func llintRetentry_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -469,7 +469,7 @@ func llintRetloc_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallVarargsWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -478,14 +478,14 @@ func llintRetentry_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_with_spread")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -501,7 +501,7 @@ func llintRetloc_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallVarargsWithSpread(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -510,14 +510,14 @@ func llintRetentry_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallVarargsWithSpread(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpread, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_with_spread_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -533,7 +533,7 @@ func llintRetloc_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallVarargsWithSpreadWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -542,14 +542,14 @@ func llintRetentry_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallVarargsWithSpreadWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpreadWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_varargs_with_spread_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -565,7 +565,7 @@ func llintRetloc_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallVarargsWithSpreadWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -574,14 +574,14 @@ func llintRetentry_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallVarargsWithSpreadWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallVarargsWithSpreadWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -597,7 +597,7 @@ func llintRetloc_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_ConstructVarargs(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -606,14 +606,14 @@ func llintRetentry_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_ConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -629,7 +629,7 @@ func llintRetloc_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_ConstructVarargsWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -638,14 +638,14 @@ func llintRetentry_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_ConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -661,7 +661,7 @@ func llintRetloc_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_ConstructVarargsWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -670,14 +670,14 @@ func llintRetentry_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_ConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_ConstructVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_varargs")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -693,7 +693,7 @@ func llintRetloc_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_SuperConstructVarargs(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -702,14 +702,14 @@ func llintRetentry_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_SuperConstructVarargs(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargs, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_varargs_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -725,7 +725,7 @@ func llintRetloc_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_SuperConstructVarargsWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -734,14 +734,14 @@ func llintRetentry_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_SuperConstructVarargsWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargsWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_super_construct_varargs_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -757,7 +757,7 @@ func llintRetloc_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: Bytecode
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_SuperConstructVarargsWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -766,14 +766,14 @@ func llintRetentry_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: Byteco
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_SuperConstructVarargsWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_SuperConstructVarargsWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_direct_eval_slow")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -789,7 +789,7 @@ func llintRetloc_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallDirectEvalSlow(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -798,14 +798,14 @@ func llintRetentry_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallDirectEvalSlow(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlow, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_direct_eval_slow_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -821,7 +821,7 @@ func llintRetloc_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallDirectEvalSlowWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -830,14 +830,14 @@ func llintRetentry_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallDirectEvalSlowWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlowWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_call_direct_eval_slow_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -853,7 +853,7 @@ func llintRetloc_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_CallDirectEvalSlowWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -862,14 +862,14 @@ func llintRetentry_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodeP
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_CallDirectEvalSlowWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_CallDirectEvalSlowWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_next")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -885,7 +885,7 @@ func llintRetloc_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_AsyncIteratorNext(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -894,14 +894,14 @@ func llintRetentry_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_AsyncIteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNext, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -917,7 +917,7 @@ func llintRetloc_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_AsyncIteratorNextWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -926,14 +926,14 @@ func llintRetentry_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_AsyncIteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNextWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -949,7 +949,7 @@ func llintRetloc_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_AsyncIteratorNextWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -958,14 +958,14 @@ func llintRetentry_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_AsyncIteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorNextWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -981,7 +981,7 @@ func llintRetloc_GetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetById(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -990,7 +990,7 @@ func llintRetentry_GetById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByIdIC(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByIdIC(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   let pb = f.codeBlock.instructions
   become llintRetloc_GetById(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -998,7 +998,7 @@ func llintRetentry_GetByIdIC(_ md: MetadataTable, _ jitData: BytecodePtr, _ numb
 
 @_silgen_name("swift_llint_retloc_op_get_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1014,7 +1014,7 @@ func llintRetloc_GetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetByIdWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -1023,7 +1023,7 @@ func llintRetentry_GetByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByIdICWide16(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByIdICWide16(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   let pb = f.codeBlock.instructions
   become llintRetloc_GetByIdWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1031,7 +1031,7 @@ func llintRetentry_GetByIdICWide16(_ md: MetadataTable, _ jitData: BytecodePtr, 
 
 @_silgen_name("swift_llint_retloc_op_get_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1047,7 +1047,7 @@ func llintRetloc_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetByIdWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -1056,7 +1056,7 @@ func llintRetentry_GetByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByIdICWide32(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByIdICWide32(_ md: MetadataTable, _ jitData: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   let pb = f.codeBlock.instructions
   become llintRetloc_GetByIdWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
@@ -1064,7 +1064,7 @@ func llintRetentry_GetByIdICWide32(_ md: MetadataTable, _ jitData: BytecodePtr, 
 
 @_silgen_name("swift_llint_retloc_op_get_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1080,14 +1080,14 @@ func llintRetloc_GetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetByVal(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1103,14 +1103,14 @@ func llintRetloc_GetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetByValWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1126,14 +1126,14 @@ func llintRetloc_GetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetByValWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_length")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1149,14 +1149,14 @@ func llintRetloc_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetLength(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetLength(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_length_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetLengthWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetLengthWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1172,14 +1172,14 @@ func llintRetloc_GetLengthWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetLengthWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetLengthWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetLengthWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_length_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetLengthWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetLengthWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1195,14 +1195,14 @@ func llintRetloc_GetLengthWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numbe
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetLengthWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetLengthWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetLengthWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_by_id_direct")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetByIdDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetByIdDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1218,14 +1218,14 @@ func llintRetloc_GetByIdDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByIdDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByIdDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetByIdDirect(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_by_id_direct_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetByIdDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetByIdDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1241,14 +1241,14 @@ func llintRetloc_GetByIdDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByIdDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByIdDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetByIdDirectWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_get_by_id_direct_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_GetByIdDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_GetByIdDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1264,14 +1264,14 @@ func llintRetloc_GetByIdDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_GetByIdDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_GetByIdDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_GetByIdDirectWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_get_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1287,14 +1287,14 @@ func llintRetloc_EnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorGetByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorGetByVal(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_get_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1310,14 +1310,14 @@ func llintRetloc_EnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorGetByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorGetByValWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_get_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1333,14 +1333,14 @@ func llintRetloc_EnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorGetByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorGetByValWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_in_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_InByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_InByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1355,14 +1355,14 @@ func llintRetloc_InByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_InByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_InByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_InByVal(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_in_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1377,14 +1377,14 @@ func llintRetloc_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_InByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_InByValWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_in_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1399,14 +1399,14 @@ func llintRetloc_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_InByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_InByValWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_in_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_InById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_InById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1421,14 +1421,14 @@ func llintRetloc_InById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UIn
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_InById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_InById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_InById(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_in_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_InByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_InByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1443,14 +1443,14 @@ func llintRetloc_InByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_InByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_InByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_InByIdWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_in_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_InByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_InByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1465,14 +1465,14 @@ func llintRetloc_InByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_InByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_InByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_InByIdWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_in_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1487,14 +1487,14 @@ func llintRetloc_EnumeratorInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorInByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorInByVal(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_in_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1509,14 +1509,14 @@ func llintRetloc_EnumeratorInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorInByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorInByValWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_in_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1531,14 +1531,14 @@ func llintRetloc_EnumeratorInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorInByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorInByValWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_id")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1551,14 +1551,14 @@ func llintRetloc_PutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UI
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutById(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutById(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_id_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1571,14 +1571,14 @@ func llintRetloc_PutByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutByIdWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutByIdWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_id_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1591,14 +1591,14 @@ func llintRetloc_PutByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberT
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutByIdWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutByIdWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1611,14 +1611,14 @@ func llintRetloc_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: U
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutByVal(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1631,14 +1631,14 @@ func llintRetloc_PutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutByValWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1651,14 +1651,14 @@ func llintRetloc_PutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutByValWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_val_direct")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutByValDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutByValDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1671,14 +1671,14 @@ func llintRetloc_PutByValDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutByValDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutByValDirect(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutByValDirect(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_val_direct_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutByValDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutByValDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1691,14 +1691,14 @@ func llintRetloc_PutByValDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutByValDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutByValDirectWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutByValDirectWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_put_by_val_direct_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_PutByValDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_PutByValDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1711,14 +1711,14 @@ func llintRetloc_PutByValDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_PutByValDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_PutByValDirectWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_PutByValDirectWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_put_by_val")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1731,14 +1731,14 @@ func llintRetloc_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorPutByVal(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorPutByVal(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_put_by_val_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1751,14 +1751,14 @@ func llintRetloc_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorPutByValWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorPutByValWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_enumerator_put_by_val_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the accessor's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1771,14 +1771,14 @@ func llintRetloc_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_EnumeratorPutByValWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_EnumeratorPutByValWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1786,7 +1786,7 @@ func llintRetloc_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
   let f = cfr.open(x23)
   f.storeW(Narrow.self, bs, pc, 1, result)
   md.profileValue(Narrow.uns(bs, pc, 7), result)
-  guard unsafe iteratorOpenGetNextW(Narrow.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
+  guard iteratorOpenGetNextW(Narrow.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_IteratorOpen(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Narrow.length(9)
@@ -1797,7 +1797,7 @@ func llintRetloc_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_IteratorOpen(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -1805,7 +1805,7 @@ func llintRetentry_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_slow14_op_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlow14_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlow14_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_iterator_open_get_next, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(9)
@@ -1817,14 +1817,14 @@ func llintSlow14_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_IteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpen, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1832,7 +1832,7 @@ func llintRetloc_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let f = cfr.open(x23)
   f.storeW(Wide16.self, bs, pc, 1, result)
   md.profileValue(Wide16.uns(bs, pc, 7), result)
-  guard unsafe iteratorOpenGetNextW(Wide16.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
+  guard iteratorOpenGetNextW(Wide16.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_IteratorOpenWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide16.length(9)
@@ -1843,7 +1843,7 @@ func llintRetloc_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_IteratorOpenWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -1851,7 +1851,7 @@ func llintRetentry_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow14_op_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlow14_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlow14_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_iterator_open_get_next, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(9)
@@ -1863,14 +1863,14 @@ func llintSlow14_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_IteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpenWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1878,7 +1878,7 @@ func llintRetloc_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let f = cfr.open(x23)
   f.storeW(Wide32.self, bs, pc, 1, result)
   md.profileValue(Wide32.uns(bs, pc, 7), result)
-  guard unsafe iteratorOpenGetNextW(Wide32.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
+  guard iteratorOpenGetNextW(Wide32.self, opcodeID: 6, metadataSize: 120, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_IteratorOpenWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide32.length(9)
@@ -1889,7 +1889,7 @@ func llintRetloc_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_IteratorOpenWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -1897,7 +1897,7 @@ func llintRetentry_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_slow14_op_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlow14_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlow14_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_iterator_open_get_next, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(9)
@@ -1909,14 +1909,14 @@ func llintSlow14_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_IteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorOpenWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1924,7 +1924,7 @@ func llintRetloc_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ num
   let f = cfr.open(x23)
   f.storeW(Narrow.self, bs, pc, 1, result)
   md.profileValue(Narrow.uns(bs, pc, 7), result)
-  guard unsafe iteratorOpenGetNextW(Narrow.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
+  guard iteratorOpenGetNextW(Narrow.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_AsyncIteratorOpen(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Narrow.length(9)
@@ -1935,7 +1935,7 @@ func llintRetloc_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_AsyncIteratorOpen(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -1943,7 +1943,7 @@ func llintRetentry_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ n
 @_silgen_name("swift_llint_slow14_op_async_iterator_open")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlow14_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlow14_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_async_iterator_open_get_next, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(9)
@@ -1955,14 +1955,14 @@ func llintSlow14_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ num
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_AsyncIteratorOpen(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpen, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -1970,7 +1970,7 @@ func llintRetloc_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr,
   let f = cfr.open(x23)
   f.storeW(Wide16.self, bs, pc, 1, result)
   md.profileValue(Wide16.uns(bs, pc, 7), result)
-  guard unsafe iteratorOpenGetNextW(Wide16.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
+  guard iteratorOpenGetNextW(Wide16.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide16.length(9)
@@ -1981,7 +1981,7 @@ func llintRetloc_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_AsyncIteratorOpenWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -1989,7 +1989,7 @@ func llintRetentry_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow14_op_async_iterator_open_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlow14_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlow14_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_async_iterator_open_get_next, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(9)
@@ -2001,14 +2001,14 @@ func llintSlow14_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_AsyncIteratorOpenWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpenWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_async_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -2016,7 +2016,7 @@ func llintRetloc_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr,
   let f = cfr.open(x23)
   f.storeW(Wide32.self, bs, pc, 1, result)
   md.profileValue(Wide32.uns(bs, pc, 7), result)
-  guard unsafe iteratorOpenGetNextW(Wide32.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
+  guard iteratorOpenGetNextW(Wide32.self, opcodeID: 7, metadataSize: 104, pc, f, bs, md, numberTag, notCellMask) else {
     become llintSlow14_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   }
   let next = pc &+ Wide32.length(9)
@@ -2027,7 +2027,7 @@ func llintRetloc_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_AsyncIteratorOpenWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -2035,7 +2035,7 @@ func llintRetentry_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePt
 @_silgen_name("swift_llint_slow14_op_async_iterator_open_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintSlow14_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintSlow14_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_async_iterator_open_get_next, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(9)
@@ -2047,14 +2047,14 @@ func llintSlow14_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr,
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_AsyncIteratorOpenWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_AsyncIteratorOpenWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_next")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -2062,7 +2062,7 @@ func llintRetloc_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
   let f = cfr.open(x23)
   f.storeW(Narrow.self, bs, pc, 2, result)
   md.profileValue(Narrow.uns(bs, pc, 7), result)
-  switch unsafe iteratorNextGetDoneW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch iteratorNextGetDoneW(Narrow.self, pc, f, bs, md, numberTag, notCellMask) {
   case .dispatch: break
   case .doneSlow: become llintIterNextDoneSlow14_IteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .valueSlow: become llintIterNextValueSlow14_IteratorNext(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2075,7 +2075,7 @@ func llintRetloc_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTa
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_IteratorNext(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -2083,7 +2083,7 @@ func llintRetentry_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ number
 @_silgen_name("swift_llint_iter_next_done_slow14_op_iterator_next")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterNextDoneSlow14_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterNextDoneSlow14_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let s = llint_slow_path_iterator_next_get_done(cfr.cPtr, pb.cPtr(at: pc))
   if _slowPath(s.exception == ~0) { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -2102,7 +2102,7 @@ func llintIterNextDoneSlow14_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr
 @_silgen_name("swift_llint_iter_next_value_slow14_op_iterator_next")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterNextValueSlow14_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterNextValueSlow14_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_iterator_next_get_value, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Narrow.length(10)
@@ -2114,14 +2114,14 @@ func llintIterNextValueSlow14_IteratorNext(_ md: MetadataTable, _ pb: BytecodePt
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_IteratorNext(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNext, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -2129,7 +2129,7 @@ func llintRetloc_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let f = cfr.open(x23)
   f.storeW(Wide16.self, bs, pc, 2, result)
   md.profileValue(Wide16.uns(bs, pc, 7), result)
-  switch unsafe iteratorNextGetDoneW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch iteratorNextGetDoneW(Wide16.self, pc, f, bs, md, numberTag, notCellMask) {
   case .dispatch: break
   case .doneSlow: become llintIterNextDoneSlow14_IteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .valueSlow: become llintIterNextValueSlow14_IteratorNextWide16(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2142,7 +2142,7 @@ func llintRetloc_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_IteratorNextWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -2150,7 +2150,7 @@ func llintRetentry_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_iter_next_done_slow14_op_iterator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterNextDoneSlow14_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterNextDoneSlow14_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let s = llint_slow_path_iterator_next_get_done(cfr.cPtr, pb.cPtr(at: pc))
   if _slowPath(s.exception == ~0) { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -2169,7 +2169,7 @@ func llintIterNextDoneSlow14_IteratorNextWide16(_ md: MetadataTable, _ pb: Bytec
 @_silgen_name("swift_llint_iter_next_value_slow14_op_iterator_next_wide16")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterNextValueSlow14_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterNextValueSlow14_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_iterator_next_get_value, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide16.length(10)
@@ -2181,14 +2181,14 @@ func llintIterNextValueSlow14_IteratorNextWide16(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_IteratorNextWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNextWide16, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_iterator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the call site passes the callee's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -2196,7 +2196,7 @@ func llintRetloc_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
   let f = cfr.open(x23)
   f.storeW(Wide32.self, bs, pc, 2, result)
   md.profileValue(Wide32.uns(bs, pc, 7), result)
-  switch unsafe iteratorNextGetDoneW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
+  switch iteratorNextGetDoneW(Wide32.self, pc, f, bs, md, numberTag, notCellMask) {
   case .dispatch: break
   case .doneSlow: become llintIterNextDoneSlow14_IteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
   case .valueSlow: become llintIterNextValueSlow14_IteratorNextWide32(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24)
@@ -2209,7 +2209,7 @@ func llintRetloc_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ nu
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_IteratorNextWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
@@ -2217,7 +2217,7 @@ func llintRetentry_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ 
 @_silgen_name("swift_llint_iter_next_done_slow14_op_iterator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterNextDoneSlow14_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterNextDoneSlow14_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   let s = llint_slow_path_iterator_next_get_done(cfr.cPtr, pb.cPtr(at: pc))
   if _slowPath(s.exception == ~0) { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
@@ -2236,7 +2236,7 @@ func llintIterNextDoneSlow14_IteratorNextWide32(_ md: MetadataTable, _ pb: Bytec
 @_silgen_name("swift_llint_iter_next_value_slow14_op_iterator_next_wide32")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
-func llintIterNextValueSlow14_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintIterNextValueSlow14_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView) {
   guard let p = callSlowPath(llint_slow_path_iterator_next_get_value, pc, cfr, pb) else { become llintThrow(md, pb, numberTag, notCellMask, pc, cfr, table, x23, x24) }
   let next = p &+ Wide32.length(10)
@@ -2248,14 +2248,14 @@ func llintIterNextValueSlow14_IteratorNextWide32(_ md: MetadataTable, _ pb: Byte
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintCallSite_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintCallSite_IteratorNextWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt, _ x5: UInt) {
   unsafe LLIntRegs.callReturningTo(x5, llintRetentry_IteratorNextWide32, md, pb, numberTag, notCellMask, x0, x1, x2)
 }
 
 @_silgen_name("swift_llint_retloc_op_instanceof")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_Instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_Instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the getter's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -2276,14 +2276,14 @@ func llintRetloc_Instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag:
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_Instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_Instanceof(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_Instanceof(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_instanceof_wide16")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_InstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_InstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the getter's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -2304,14 +2304,14 @@ func llintRetloc_InstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_InstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_InstanceofWide16(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_InstanceofWide16(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
 
 @_silgen_name("swift_llint_retloc_op_instanceof_wide32")
 @convention(preserve: "x19-x24,d8-d15")
-func llintRetloc_InstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64,
+func llintRetloc_InstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask,
     _ pc: UInt, _ cfr: CallFrame, _ table: DispatchTable, _ x23: CodeBlockView, _ x24: UnlinkedCodeBlockView, _ bounds: LLIntBounds) {
   let result = UInt64(pc)  // the return entry passes the getter's result in the pc slot
   let pc = callSiteBytecodeOffset(cfr)
@@ -2332,7 +2332,7 @@ func llintRetloc_InstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numb
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func llintRetentry_InstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: UInt64, _ result: UInt) {
+func llintRetentry_InstanceofWide32(_ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask, _ result: UInt) {
   let f = llintReturnFrame()
   become llintRetloc_InstanceofWide32(md, pb, numberTag, notCellMask, result, f.cfr, f.table, f.codeBlock, f.x24, f.bounds)
 }
