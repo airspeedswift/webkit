@@ -31,6 +31,7 @@
 namespace WebCore {
 
 class ContainerNode;
+class TreeScope;
 template<typename> class ExceptionOr;
 
 class CSSStyleSheetObservableArray : public JSC::ObservableArray {
