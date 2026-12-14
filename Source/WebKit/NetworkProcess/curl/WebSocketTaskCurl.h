@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "NetworkLoadForward.h"
 #include "NetworkSessionCurl.h"
 #include "WebSocketTask.h"
 #include <WebCore/CurlStream.h>
@@ -34,6 +35,7 @@
 #include <WebCore/WebSocketFrame.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeWeakPtr.h>
+#include <wtf/text/StringView.h>
 
 namespace WebKit {
 class WebSocketTask;
@@ -50,7 +52,46 @@ struct ClientOrigin;
 namespace WebKit {
 
 class NetworkSocketChannel;
+#ifndef __swift__
+class WebSocketTaskImpl;
+#endif
 struct SessionSet;
+
+// What the opening handshake read from the received bytes: how many it took (the server's handshake response, which
+// the task then drops from its buffer), and whether the handshake is complete or failed, and why.
+struct WebSocketTaskHandshakeResult {
+    size_t headerLength { 0 };
+    bool isComplete { false };
+    bool hasFailed { false };
+    String error;
+};
+
+// The frame at the start of the received bytes, inflated: incomplete, failed (and why), or its values, a copy of its
+// payload and its length in the buffer.
+struct WebSocketTaskReceivedFrame {
+    bool isIncomplete { false };
+    bool hasFailed { false };
+    String error;
+    uint8_t opCode { WebCore::WebSocketFrame::OpCodeInvalid };
+    bool isFinal { false };
+    bool reserved2 { false };
+    bool reserved3 { false };
+    bool isMasked { false };
+    size_t frameLength { 0 };
+    Vector<uint8_t> payload;
+};
+
+// The text of a frame's UTF-8 bytes: empty when there are none, null when they are not UTF-8.
+inline String webSocketTaskStringFromUTF8(std::span<const uint8_t> bytes NOESCAPE)
+{
+    return bytes.size() ? String::fromUTF8(bytes) : emptyString();
+}
+inline Vector<uint8_t> webSocketTaskUTF8(const String& string)
+{
+    Vector<uint8_t> bytes;
+    bytes.append(makeUTF8CString(string).span());
+    return bytes;
+}
 
 class WebSocketTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebSocketTask>, public WebCore::CurlStream::Client {
     WTF_MAKE_TZONE_ALLOCATED(WebSocketTask);
@@ -72,36 +113,27 @@ public:
 
     const WebCore::SecurityOriginData& topOrigin() const LIFETIME_BOUND { return m_topOrigin; }
 
+    // What WebSocketTaskImpl (WebSocketTaskCurl.swift), which keeps the connection's state and handles the frames, asks
+    // of the connection.
+    void validateOpeningHandshake(std::span<const uint8_t> receivedData NOESCAPE, WebSocketTaskHandshakeResult&);
+    void parseReceivedFrame(std::span<uint8_t> receivedData NOESCAPE, WebSocketTaskReceivedFrame&);
+    bool sendFrameData(uint8_t opCode, std::span<const uint8_t> payload NOESCAPE, String& failureReason);
+    void didReceiveTextFrame(const String&);
+    void didReceiveBinaryFrame(std::span<const uint8_t> payload NOESCAPE);
+    void fail(const String& reason) { didFail(String { reason }); }
+    void didClose(int32_t code, const String& reason);
+
 private:
     WebSocketTask(NetworkSocketChannel&, WebPageProxyIdentifier, const WebCore::ResourceRequest&, const String& protocol, const WebCore::ClientOrigin&);
-
-    enum class State : uint8_t {
-        Connecting,
-        Handshaking,
-        Opened,
-        Closing,
-        Closed
-    };
 
     void didOpen(WebCore::CurlStreamID) final;
     void didSendData(WebCore::CurlStreamID, size_t) final { };
     void didReceiveData(WebCore::CurlStreamID, const WebCore::SharedBuffer&) final;
-    void didFail(WebCore::CurlStreamID, CURLcode, WebCore::CertificateInfo&&) final;
+    void didFail(WebCore::CurlStreamID, int errorCode, WebCore::CertificateInfo&&) final;
 
     void tryServerTrustEvaluation(WebCore::AuthenticationChallenge&&, String&&);
 
-    bool appendReceivedBuffer(const WebCore::SharedBuffer&);
-    void skipReceivedBuffer(size_t len);
-
-    std::expected<bool, String> validateOpeningHandshake();
-    std::optional<String> receiveFrames(NOESCAPE const Function<void(WebCore::WebSocketFrame::OpCode, std::span<const uint8_t>)>&);
-    std::optional<String> validateFrame(const WebCore::WebSocketFrame&);
-
-    bool sendFrame(WebCore::WebSocketFrame::OpCode, std::span<const uint8_t> data);
-    void sendClosingHandshakeIfNeeded(int32_t, const String& reason);
-
     void didFail(String&& reason);
-    void didClose(int32_t code, const String& reason);
 
     bool isStreamInvalidated() { return m_streamID == WebCore::invalidCurlStreamID; }
     void destructStream();
@@ -115,26 +147,19 @@ private:
     WebCore::CurlStreamScheduler& m_scheduler;
     WebCore::CurlStreamID m_streamID { WebCore::invalidCurlStreamID };
 
-    State m_state { State::Connecting };
-
     std::unique_ptr<WebCore::WebSocketHandshake> m_handshake;
     WebCore::WebSocketDeflateFramer m_deflateFramer;
 
-    bool m_didCompleteOpeningHandshake { false };
-
-    bool m_shouldDiscardReceivedData { false };
-    Vector<uint8_t> m_receiveBuffer;
-
-    bool m_hasContinuousFrame { false };
-    WebCore::WebSocketFrame::OpCode m_continuousFrameOpCode { WebCore::WebSocketFrame::OpCode::OpCodeInvalid };
-    Vector<uint8_t> m_continuousFrameData;
-
-    bool m_receivedClosingHandshake { false };
-    int32_t m_closeEventCode { WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeNotSpecified };
-    String m_closeEventReason;
-
-    bool m_didSendClosingHandshake { false };
-    bool m_receivedDidFail { false };
+    // The Swift class, which Swift sees as an incomplete class of its own: a C++ declaration of the Swift class's
+    // name would shadow it there.
+#ifndef __swift__
+    using Impl = WebSocketTaskImpl;
+#else
+    class Impl;
+#endif
+    // The connection's state, the received bytes, the fragmented message being received and the closing handshake:
+    // WebSocketTaskImpl's.
+    std::unique_ptr<Impl, SwiftImplDeleter<Impl>> m_impl;
 };
 
 } // namespace WebKit

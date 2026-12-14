@@ -225,16 +225,6 @@ NetworkCachePtr retainedCopy(Cache& cache)
     return NetworkCachePtr { new Cache(cache) };
 }
 
-void PrefetchCacheDeleter::operator()(PrefetchCache* prefetchCache) const
-{
-    delete prefetchCache;
-}
-
-PrefetchCachePtr makePrefetchCache()
-{
-    return PrefetchCachePtr { new PrefetchCache(newPrefetchCache()) };
-}
-
 #if PLATFORM(GTK) || PLATFORM(WPE)
 static void dumpFileChanged(NetworkDiskCacheWeakReference* cache)
 {

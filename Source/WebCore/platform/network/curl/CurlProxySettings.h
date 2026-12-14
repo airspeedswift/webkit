@@ -26,6 +26,7 @@
 #pragma once
 
 #include <wtf/ArgumentCoder.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/URL.h>
 #include <wtf/text/WTFString.h>
 
@@ -34,7 +35,7 @@
 
 namespace WebCore {
 
-class CurlProxySettings {
+class SWIFT_PRIVATE_FILEID("WebCore/CurlProxySettings.swift") CurlProxySettings {
 public:
     enum class Mode : uint8_t {
         Default,
@@ -63,6 +64,9 @@ public:
     Mode mode() const { return m_mode; }
     const String& url() const LIFETIME_BOUND { return m_urlSerializedWithPort; }
     const String& ignoreHosts() const LIFETIME_BOUND { return m_ignoreHosts; }
+    // For Swift, which cannot hold the references above safely.
+    String urlCopy() const { return m_urlSerializedWithPort; }
+    String ignoreHostsCopy() const { return m_ignoreHosts; }
 
     WEBCORE_EXPORT void setUserPass(const String&, const String&);
     const String user() const { return m_url.user(); }
@@ -90,7 +94,5 @@ private:
 
     void rebuildUrl();
 };
-
-bool protocolIsInSocksFamily(const URL&);
 
 } // namespace WebCore

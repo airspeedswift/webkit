@@ -81,7 +81,7 @@ extension NetworkDiskCache {
         _ storageKey: WebKit.NetworkCache.Key,
         _ request: consuming WebCore.ResourceRequest,
         _ info: WebKit.NetworkCache.RetrieveInfo,
-        _ box: NetworkCacheHandlerBox<WebKit.NetworkCache.RetrieveCompletionHandler?>
+        _ completion: NetworkCacheRetrieveCompletion
     ) {
         let sessionID = self.sessionID
         // Holds the cache, so a cache destroyed before the posted task runs still delivers the entry.
@@ -91,10 +91,10 @@ extension NetworkDiskCache {
                 WebKit.NetworkCache.networkCacheVerifyVaryingRequestHeaders(sessionID, entry.varyingRequestHeaders(), request)
             {
                 info.setSpeculativeLoadDecision(.Yes)
-                self.completeRetrieve(box, entry, &info)
+                self.completeRetrieve(completion, entry, &info)
             } else {
                 info.setSpeculativeLoadDecision(.NoDueToVaryingHeaderMismatch)
-                self.completeRetrieve(box, nil, &info)
+                self.completeRetrieve(completion, nil, &info)
             }
         }
     }
@@ -106,12 +106,12 @@ extension NetworkDiskCache {
         _ storageKey: WebKit.NetworkCache.Key,
         _ frameID: WebKit.NetworkCache.OptionalFrameID,
         _ loadOptions: NetworkCacheLoadOptions,
-        _ box: NetworkCacheHandlerBox<WebKit.NetworkCache.RetrieveCompletionHandler?>,
+        _ completion: NetworkCacheRetrieveCompletion,
         _ info: inout WebKit.NetworkCache.RetrieveInfo
     ) -> Bool {
         if record.isNull() {
             WebKit.LogChannel.NetworkCache().debugLog.log("(NetworkProcess) not found in storage")
-            completeRetrieve(box, nil, &info)
+            completeRetrieve(completion, nil, &info)
             return false
         }
 
@@ -123,7 +123,7 @@ extension NetworkDiskCache {
         if let decoded = entry, decoded.response().httpStatusCode() == WebCore.httpStatus304NotModified {
             WebKit.LogChannel.NetworkCache().debugLog
                 .log("(NetworkProcess) discarding poisoned 304 entry from disk cache (rdar://181130091)")
-            completeRetrieve(box, nil, &info)
+            completeRetrieve(completion, nil, &info)
             return false
         }
 
@@ -164,28 +164,48 @@ extension NetworkDiskCache {
             entry = nil
         }
 
-        completeRetrieve(box, entry, &info)
+        completeRetrieve(completion, entry, &info)
         return decision != .NoDueToDecodeFailure
     }
 
     func completeRetrieve(
-        _ box: NetworkCacheHandlerBox<WebKit.NetworkCache.RetrieveCompletionHandler?>,
+        _ completion: NetworkCacheRetrieveCompletion,
         _ entry: NetworkCacheEntry?,
         _ info: inout WebKit.NetworkCache.RetrieveInfo
     ) {
         info.completionTime = WTF.MonotonicTime.now()
         WebKit.NetworkCache.signpostRetrieve(info, entry != nil)
 
-        let token = entry.map { retrievedEntries.park($0) } ?? 0
-        box.complete(token, info)
-        // The completion takes its entry at its start, unconditionally.
-        if token != 0 {
-            let leftover = retrievedEntries.take(token)
-            if leftover != nil {
-                fatalError("A retrieved entry's completion did not take it")
+        switch completion {
+        case .cxx(let box):
+            let token = entry.map { retrievedEntries.park($0) } ?? 0
+            box.complete(token, info)
+            // The completion takes its entry at its start, unconditionally.
+            if token != 0 {
+                let leftover = retrievedEntries.take(token)
+                if leftover != nil {
+                    fatalError("A retrieved entry's completion did not take it")
+                }
             }
+        case .swift(let box):
+            // A Swift caller is given the entry itself: no token, nothing parked.
+            // Called on the main thread, as the C++ handler's call-thread assertion requires.
+            assert(WTF.RunLoop.isMain())
+            box.complete(entry, info)
         }
     }
+}
+
+/// A Swift caller's retrieve completion.
+///
+/// It is given the entry, or nil for a miss, and the retrieve's information, and is called once.
+typealias NetworkCacheSwiftRetrieveHandler = (NetworkCacheEntry?, borrowing WebKit.NetworkCache.RetrieveInfo) -> Void
+
+/// Where a retrieve's result goes: a C++ caller's handler, which takes the entry by token, or a Swift caller's closure,
+/// which is given the entry.
+enum NetworkCacheRetrieveCompletion {
+    case cxx(NetworkCacheHandlerBox<WebKit.NetworkCache.RetrieveCompletionHandler?>)
+    case swift(NetworkCacheHandlerBox<NetworkCacheSwiftRetrieveHandler?>)
 }
 
 /// The retrieved entries that retrieve's C++ completions take by token (NetworkCache.h).
@@ -206,6 +226,15 @@ struct NetworkCacheRetrievedEntries {
 
     mutating func take(_ token: UInt64) -> NetworkCacheEntry? {
         entries.removeValue(forKey: token)
+    }
+}
+
+extension NetworkCacheHandlerBox where Handler == NetworkCacheSwiftRetrieveHandler? {
+    func complete(_ entry: NetworkCacheEntry?, _ info: borrowing WebKit.NetworkCache.RetrieveInfo) {
+        guard let handler = handler.take() else {
+            fatalError("A retrieve completes once")
+        }
+        handler(entry, info)
     }
 }
 

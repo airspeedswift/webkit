@@ -27,11 +27,12 @@
 #include "WebSocketTaskCurl.h"
 
 #include "NetworkProcess.h"
-#include <wtf/Borrow.h>
 #include "NetworkSessionCurl.h"
 #include "NetworkSocketChannel.h"
+#include "WebKit-Swift.h"
 #include <WebCore/AuthenticationChallenge.h>
 #include <WebCore/ClientOrigin.h>
+#include <WebCore/CurlContext.h>
 #include <WebCore/CurlStreamScheduler.h>
 #include <WebCore/WebSocketHandshake.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -39,6 +40,21 @@
 
 namespace WebKit {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebSocketTask);
+
+// The received bytes, the frames' protocol state and what the task does with each frame are WebSocketTaskImpl's
+// (WebSocketTaskCurl.swift), which spells these close codes as integers.
+static_assert(WebCore::ThreadableWebSocketChannel::CloseEventCodeNotSpecified == -1);
+static_assert(WebCore::ThreadableWebSocketChannel::CloseEventCodeNoStatusRcvd == 1005);
+static_assert(WebCore::ThreadableWebSocketChannel::CloseEventCodeAbnormalClosure == 1006);
+static_assert(WebCore::ThreadableWebSocketChannel::CloseEventCodeTLSHandshake == 1015);
+
+// WebSocketTaskOpCode (WebSocketTaskCurl.swift) spells the frame opcodes as integers.
+static_assert(WebCore::WebSocketFrame::OpCodeContinuation == 0x0);
+static_assert(WebCore::WebSocketFrame::OpCodeText == 0x1);
+static_assert(WebCore::WebSocketFrame::OpCodeBinary == 0x2);
+static_assert(WebCore::WebSocketFrame::OpCodeClose == 0x8);
+static_assert(WebCore::WebSocketFrame::OpCodePing == 0x9);
+static_assert(WebCore::WebSocketFrame::OpCodePong == 0xA);
 
 Ref<WebSocketTask> WebSocketTask::create(NetworkSocketChannel& channel, WebPageProxyIdentifier webProxyPageID, const WebCore::ResourceRequest& request, const String& protocol, const WebCore::ClientOrigin& clientOrigin)
 {
@@ -51,6 +67,7 @@ WebSocketTask::WebSocketTask(NetworkSocketChannel& channel, WebPageProxyIdentifi
     , m_request(request.isolatedCopy())
     , m_protocol(protocol)
     , m_scheduler(WebCore::CurlContext::singleton().streamScheduler())
+    , m_impl(new Impl(Impl::init()))
 {
     // We use topOrigin in case of service worker websocket connections, for which pageID does not link to a real page.
     // In that case, let's only call the callback for same origin loads.
@@ -71,43 +88,19 @@ WebSocketTask::~WebSocketTask()
 
 void WebSocketTask::sendString(std::span<const uint8_t> utf8, CompletionHandler<void()>&& callback)
 {
-    if (m_state == State::Opened) {
-        if (!sendFrame(WebCore::WebSocketFrame::OpCodeText, utf8))
-            didFail("Failed to send WebSocket frame."_s);
-    }
+    webSocketTaskSendMessage(*m_impl, this, WebCore::WebSocketFrame::OpCodeText, utf8);
     callback();
 }
 
 void WebSocketTask::sendData(std::span<const uint8_t> data, CompletionHandler<void()>&& callback)
 {
-    if (m_state == State::Opened) {
-        if (!sendFrame(WebCore::WebSocketFrame::OpCodeBinary, data))
-            didFail("Failed to send WebSocket frame."_s);
-    }
+    webSocketTaskSendMessage(*m_impl, this, WebCore::WebSocketFrame::OpCodeBinary, data);
     callback();
 }
 
 void WebSocketTask::close(int32_t code, const String& reason)
 {
-    if (m_state == State::Closed)
-        return;
-
-    if (m_state == State::Connecting || m_state == State::Handshaking) {
-        didClose(WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeAbnormalClosure, { });
-        return;
-    }
-
-    sendClosingHandshakeIfNeeded(code, reason);
-}
-
-void WebSocketTask::cancel()
-{
-
-}
-
-void WebSocketTask::resume()
-{
-
+    m_impl->close(this, code, reason);
 }
 
 NetworkSessionCurl* WebSocketTask::networkSession()
@@ -117,10 +110,8 @@ NetworkSessionCurl* WebSocketTask::networkSession()
 
 void WebSocketTask::didOpen(WebCore::CurlStreamID)
 {
-    if (m_state != State::Connecting)
+    if (!m_impl->didOpenStream())
         return;
-
-    m_state = State::Handshaking;
 
     m_handshake = makeUnique<WebCore::WebSocketHandshake>(m_request.url(), m_protocol, m_request.httpUserAgent(), m_request.httpHeaderField(WebCore::HTTPHeaderName::Origin), m_request.allowCookies(), false);
     m_handshake->reset();
@@ -163,103 +154,17 @@ void WebSocketTask::didOpen(WebCore::CurlStreamID)
 
 void WebSocketTask::didReceiveData(WebCore::CurlStreamID, const WebCore::SharedBuffer& buffer)
 {
-    if (m_state == State::Connecting || m_state == State::Closed)
-        return;
-
-    if (!buffer.size()) {
-        didClose(WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeAbnormalClosure, { });
-        return;
-    }
-
-    if (m_shouldDiscardReceivedData || m_receivedClosingHandshake)
-        return;
-
-    if (!appendReceivedBuffer(buffer)) {
-        didFail("Ran out of memory while receiving WebSocket data."_s);
-        return;
-    }
-
-    auto validateResult = validateOpeningHandshake();
-    if (!validateResult.has_value()) {
-        didFail(String(validateResult.error()));
-        return;
-    }
-    if (!validateResult.value())
-        return;
-
-    auto frameResult = receiveFrames([this, weakThis = ThreadSafeWeakPtr { *this }](WebCore::WebSocketFrame::OpCode opCode, std::span<const uint8_t> data) {
-        RefPtr protectedThis = weakThis.get();
-        if (!protectedThis)
-            return;
-
-        switch (opCode) {
-        case WebCore::WebSocketFrame::OpCodeText:
-            {
-                String message = data.size() ? String::fromUTF8(data) : emptyString();
-                if (!message.isNull())
-                    protect(m_channel)->didReceiveText(message);
-                else
-                    didFail("Could not decode a text frame as UTF-8."_s);
-            }
-            break;
-
-        case WebCore::WebSocketFrame::OpCodeBinary:
-            protect(m_channel)->didReceiveBinaryData(data);
-            break;
-
-        case WebCore::WebSocketFrame::OpCodeClose:
-            if (!data.size())
-                m_closeEventCode = WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeNoStatusRcvd;
-            else if (data.size() == 1) {
-                m_closeEventCode = WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeAbnormalClosure;
-                didFail("Received a broken close frame containing an invalid size body."_s);
-                return;
-            } else {
-                auto highByte = static_cast<unsigned char>(data[0]);
-                auto lowByte = static_cast<unsigned char>(data[1]);
-                m_closeEventCode = highByte << 8 | lowByte;
-                if (m_closeEventCode == WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeNoStatusRcvd
-                    || m_closeEventCode == WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeAbnormalClosure
-                    || m_closeEventCode == WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeTLSHandshake) {
-                    m_closeEventCode = WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeAbnormalClosure;
-                    didFail("Received a broken close frame containing a reserved status code."_s);
-                    return;
-                }
-            }
-            if (data.size() >= 3)
-                m_closeEventReason = String::fromUTF8({ &data[2], data.size() - 2 });
-            else
-                m_closeEventReason = emptyString();
-
-            m_receivedClosingHandshake = true;
-            sendClosingHandshakeIfNeeded(m_closeEventCode, m_closeEventReason);
-            didClose(m_closeEventCode, m_closeEventReason);
-            break;
-
-        case WebCore::WebSocketFrame::OpCodePing:
-            if (!sendFrame(WebCore::WebSocketFrame::OpCodePong, data))
-                didFail("Failed to send WebSocket frame."_s);
-            break;
-
-        case WebCore::WebSocketFrame::OpCodeContinuation:
-        case WebCore::WebSocketFrame::OpCodePong:
-        case WebCore::WebSocketFrame::OpCodeInvalid:
-            break;
-        }
-    });
-
-    if (frameResult) {
-        didFail(String(*frameResult));
-        return;
-    }
+    // Handling the bytes may fail or close the connection, which drops the channel's reference to the task.
+    Ref protectedThis { *this };
+    webSocketTaskDidReceiveData(*m_impl, this, buffer.span());
 }
 
-void WebSocketTask::didFail(WebCore::CurlStreamID, CURLcode errorCode, WebCore::CertificateInfo&& certificateInfo)
+void WebSocketTask::didFail(WebCore::CurlStreamID, int errorCode, WebCore::CertificateInfo&& certificateInfo)
 {
     auto reason = makeString("WebSocket network error: error code "_s, static_cast<uint32_t>(errorCode));
 
     if (errorCode == CURLE_PEER_FAILED_VERIFICATION && networkSession()) {
-        RELEASE_ASSERT(m_state == State::Connecting);
+        RELEASE_ASSERT(m_impl->isConnecting());
         destructStream();
 
         tryServerTrustEvaluation({ m_request.url(), WTF::move(certificateInfo), WebCore::ResourceError(errorCode, m_request.url()) }, WTF::move(reason));
@@ -283,46 +188,32 @@ void WebSocketTask::tryServerTrustEvaluation(WebCore::AuthenticationChallenge&& 
     });
 }
 
-bool WebSocketTask::appendReceivedBuffer(const WebCore::SharedBuffer& buffer)
+void WebSocketTask::validateOpeningHandshake(std::span<const uint8_t> receivedData, WebSocketTaskHandshakeResult& result)
 {
-    size_t newBufferSize = m_receiveBuffer.size() + buffer.size();
-    if (newBufferSize < m_receiveBuffer.size())
-        return false;
-
-    m_receiveBuffer.append(buffer.span());
-    return true;
-}
-
-void WebSocketTask::skipReceivedBuffer(size_t length)
-{
-    memmoveSpan(m_receiveBuffer.mutableSpan(), m_receiveBuffer.subspan(length));
-    m_receiveBuffer.shrink(m_receiveBuffer.size() - length);
-}
-
-std::expected<bool, String> WebSocketTask::validateOpeningHandshake()
-{
-    if (m_didCompleteOpeningHandshake)
-        return true;
-
-    if (m_state != State::Handshaking || !m_handshake || m_handshake->mode() != WebCore::WebSocketHandshake::Incomplete) {
+    result = { };
+    if (!m_handshake || m_handshake->mode() != WebCore::WebSocketHandshake::Incomplete) {
         m_handshake = nullptr;
-        return makeUnexpected("Unexpected handshakeing condition"_s);
+        result.hasFailed = true;
+        result.error = "Unexpected handshakeing condition"_s;
+        return;
     }
 
-    auto headerLength = m_handshake->readServerHandshake(m_receiveBuffer.span());
+    auto headerLength = m_handshake->readServerHandshake(receivedData);
     if (headerLength <= 0)
-        return false;
+        return;
 
-    skipReceivedBuffer(headerLength);
+    // The caller drops the server's handshake response, headerLength bytes, from the received bytes.
+    result.headerLength = static_cast<size_t>(headerLength);
 
     if (m_handshake->mode() != WebCore::WebSocketHandshake::Connected) {
-        auto reason = m_handshake->failureReason();
+        result.hasFailed = true;
+        result.error = m_handshake->failureReason();
         if (!m_handshake->serverHandshakeResponse().isNull()) {
             if (RefPtr channel = m_channel.get())
                 channel->didReceiveHandshakeResponse(WebCore::ResourceResponse(m_handshake->serverHandshakeResponse()));
         }
         m_handshake = nullptr;
-        return makeUnexpected(reason);
+        return;
     }
 
     auto serverSetCookie = m_handshake->serverSetCookie();
@@ -331,125 +222,53 @@ std::expected<bool, String> WebSocketTask::validateOpeningHandshake()
             storageSession->setCookiesFromHTTPResponse(m_request.firstPartyForCookies(), m_request.url(), serverSetCookie);
     }
 
-    m_state = State::Opened;
-    m_didCompleteOpeningHandshake = true;
-
     if (RefPtr channel = m_channel.get()) {
         channel->didConnect(m_handshake->serverWebSocketProtocol(), m_handshake->acceptedExtensions());
         channel->didReceiveHandshakeResponse(WebCore::ResourceResponse(m_handshake->serverHandshakeResponse()));
     }
     m_handshake = nullptr;
-    return true;
+    result.isComplete = true;
 }
 
-std::optional<String> WebSocketTask::receiveFrames(NOESCAPE const Function<void(WebCore::WebSocketFrame::OpCode, std::span<const uint8_t>)>& callback)
+void WebSocketTask::parseReceivedFrame(std::span<uint8_t> receivedData, WebSocketTaskReceivedFrame& result)
 {
-    if (m_state != State::Opened && m_state != State::Closing)
-        return std::nullopt;
-
-    while (m_receiveBuffer.size() && !m_shouldDiscardReceivedData && !m_receivedClosingHandshake) {
-        WebCore::WebSocketFrame frame;
-        const uint8_t* frameEnd;
-        String errorString;
-        auto parseResult = WebCore::WebSocketFrame::parseFrame(m_receiveBuffer.mutableSpan(), frame, frameEnd, errorString);
-        if (parseResult == WebCore::WebSocketFrame::FrameIncomplete)
-            return std::nullopt;
-        if (parseResult == WebCore::WebSocketFrame::FrameError)
-            return errorString;
-
-        auto inflateResult = m_deflateFramer.inflate(frame);
-        if (!inflateResult->succeeded())
-            return inflateResult->failureReason();
-
-        if (auto validateResult = validateFrame(frame))
-            return *validateResult;
-
-        if (!frame.final || frame.opCode == WebCore::WebSocketFrame::OpCodeContinuation) {
-            if (frame.opCode != WebCore::WebSocketFrame::OpCodeContinuation) {
-                m_hasContinuousFrame = true;
-                m_continuousFrameOpCode = frame.opCode;
-            }
-
-            m_continuousFrameData.append(frame.payload);
-
-            if (frame.final) {
-                callback(m_continuousFrameOpCode, borrow(m_continuousFrameData)->span());
-                m_hasContinuousFrame = false;
-                m_continuousFrameData.clear();
-            }
-        } else
-            callback(frame.opCode, frame.payload);
-
-        if (!m_receiveBuffer.isEmpty())
-            skipReceivedBuffer(frameEnd - m_receiveBuffer.begin());
-    }
-
-    return std::nullopt;
-}
-
-std::optional<String> WebSocketTask::validateFrame(const WebCore::WebSocketFrame& frame)
-{
-    if (WebCore::WebSocketFrame::isReservedOpCode(frame.opCode))
-        return makeString("Unrecognized frame opcode: "_s, static_cast<unsigned>(frame.opCode));
-
-    if (frame.reserved2 || frame.reserved3)
-        return makeString("One or more reserved bits are on: reserved2 = "_s, static_cast<unsigned>(frame.reserved2), ", reserved3 = "_s, static_cast<unsigned>(frame.reserved3));
-
-    if (frame.masked)
-        return  "A server must not mask any frames that it sends to the client."_s;
-
-    // All control frames must not be fragmented.
-    if (WebCore::WebSocketFrame::isControlOpCode(frame.opCode) && !frame.final)
-        return makeString("Received fragmented control frame: opcode = "_s, static_cast<unsigned>(frame.opCode));
-
-    // All control frames must have a payload of 125 bytes or less, which means the frame must not contain
-    // the "extended payload length" field.
-    if (WebCore::WebSocketFrame::isControlOpCode(frame.opCode) && WebCore::WebSocketFrame::needsExtendedLengthField(frame.payload.size()))
-        return makeString("Received control frame having too long payload: "_s, frame.payload.size(), " bytes"_s);
-
-    // A new data frame is received before the previous continuous frame finishes.
-    // Note that control frames are allowed to come in the middle of continuous frames.
-    if (m_hasContinuousFrame && frame.opCode != WebCore::WebSocketFrame::OpCodeContinuation && !WebCore::WebSocketFrame::isControlOpCode(frame.opCode))
-        return "Received new data frame but previous continuous frame is unfinished."_s;
-
-    // An unexpected continuation frame is received without any leading frame.
-    if (!m_hasContinuousFrame && frame.opCode == WebCore::WebSocketFrame::OpCodeContinuation)
-        return "Received unexpected continuation frame."_s;
-
-    return std::nullopt;
-}
-
-void WebSocketTask::sendClosingHandshakeIfNeeded(int32_t code, const String& reason)
-{
-    if (m_didSendClosingHandshake)
+    result = { };
+    WebCore::WebSocketFrame frame;
+    const uint8_t* frameEnd;
+    auto parseResult = WebCore::WebSocketFrame::parseFrame(receivedData, frame, frameEnd, result.error);
+    if (parseResult == WebCore::WebSocketFrame::FrameIncomplete) {
+        result.isIncomplete = true;
         return;
-
-    Vector<uint8_t> buf;
-    if (!m_receivedClosingHandshake && code != WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeNotSpecified) {
-        unsigned char highByte = static_cast<unsigned short>(code) >> 8;
-        unsigned char lowByte = static_cast<unsigned short>(code);
-        buf.append(static_cast<char>(highByte));
-        buf.append(static_cast<char>(lowByte));
-        buf.append(makeUTF8CString(reason).span());
+    }
+    if (parseResult == WebCore::WebSocketFrame::FrameError) {
+        result.hasFailed = true;
+        return;
     }
 
-    if (!sendFrame(WebCore::WebSocketFrame::OpCodeClose, buf.span()))
-        didFail("Failed to send WebSocket frame."_s);
+    // The inflated payload is the framer's until inflateResult goes: the result takes a copy.
+    auto inflateResult = m_deflateFramer.inflate(frame);
+    if (!inflateResult->succeeded()) {
+        result.hasFailed = true;
+        result.error = inflateResult->failureReason();
+        return;
+    }
 
-    m_state = State::Closing;
-    m_didSendClosingHandshake = true;
+    result.opCode = frame.opCode;
+    result.isFinal = frame.final;
+    result.reserved2 = frame.reserved2;
+    result.reserved3 = frame.reserved3;
+    result.isMasked = frame.masked;
+    result.frameLength = frameEnd - receivedData.data();
+    result.payload = frame.payload;
 }
 
-bool WebSocketTask::sendFrame(WebCore::WebSocketFrame::OpCode opCode, std::span<const uint8_t> data)
+bool WebSocketTask::sendFrameData(uint8_t opCode, std::span<const uint8_t> payload, String& failureReason)
 {
-    if (m_didSendClosingHandshake)
-        return true;
-
-    WebCore::WebSocketFrame frame(opCode, true, false, true, data);
+    WebCore::WebSocketFrame frame(static_cast<WebCore::WebSocketFrame::OpCode>(opCode), true, false, true, payload);
 
     auto deflateResult = m_deflateFramer.deflate(frame);
     if (!deflateResult->succeeded()) {
-        didFail(deflateResult->failureReason());
+        failureReason = deflateResult->failureReason();
         return false;
     }
 
@@ -463,21 +282,23 @@ bool WebSocketTask::sendFrame(WebCore::WebSocketFrame::OpCode opCode, std::span<
     return true;
 }
 
+void WebSocketTask::didReceiveTextFrame(const String& message)
+{
+    protect(m_channel)->didReceiveText(message);
+}
+
+void WebSocketTask::didReceiveBinaryFrame(std::span<const uint8_t> payload)
+{
+    protect(m_channel)->didReceiveBinaryData(payload);
+}
+
 void WebSocketTask::didFail(String&& reason)
 {
-    if (m_receivedDidFail)
+    // Stops handling received data (Hybi-10, section 7.1.7), once.
+    if (!m_impl->didFail())
         return;
 
-    m_receivedDidFail = true;
-
-    // Hybi-10 specification explicitly states we must not continue to handle incoming data
-    // once the WebSocket connection is failed (section 7.1.7).
-    m_shouldDiscardReceivedData = true;
-    if (!m_receiveBuffer.isEmpty())
-        skipReceivedBuffer(m_receiveBuffer.size()); // Save memory.
     m_deflateFramer.didFail();
-    m_hasContinuousFrame = false;
-    m_continuousFrameData.clear();
 
     protect(m_channel)->didReceiveMessageError(WTF::move(reason));
     didClose(WebCore::ThreadableWebSocketChannel::CloseEventCode::CloseEventCodeAbnormalClosure, { });
@@ -487,10 +308,8 @@ void WebSocketTask::didClose(int32_t code, const String& reason)
 {
     destructStream();
 
-    if (m_state == State::Closed)
+    if (!m_impl->didClose())
         return;
-
-    m_state = State::Closed;
 
     callOnMainRunLoop([weakThis = ThreadSafeWeakPtr { *this }, code, reason] {
         if (RefPtr protectedThis = weakThis.get())

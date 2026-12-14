@@ -24,11 +24,12 @@
     ExceptionForEnabledBy,
     DispatchedFrom=WebContent,
     DispatchedTo=Networking,
-    SwiftImplementation
+    SwiftImplementation,
+    SwiftState=NetworkConnectionState
 ]
 messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
 
-    ScheduleResourceLoad(struct WebKit::NetworkResourceLoadParameters resourceLoadParameters, std::optional<WebKit::NetworkResourceLoadIdentifier> existingLoaderToResume)
+    ScheduleResourceLoad([CxxDecoded] struct WebKit::NetworkResourceLoadParameters resourceLoadParameters, std::optional<WebKit::NetworkResourceLoadIdentifier> existingLoaderToResume) SwiftTypes WantsReceiver
     PerformSynchronousLoad(struct WebKit::NetworkResourceLoadParameters resourceLoadParameters) -> (WebCore::ResourceError error, WebCore::ResourceResponse response, Vector<uint8_t> data) Synchronous
     TestProcessIncomingSyncMessagesWhenWaitingForSyncReply(WebKit::WebPageProxyIdentifier pageID) -> (bool handled) Synchronous
     # Synchronous because fetchLater() has to throw QuotaExceededError, carrying the quota
@@ -39,13 +40,13 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     AddDeferredFetch(WebCore::DeferredFetchIdentifier reservationIdentifier, struct WebKit::NetworkResourceLoadParameters parameters)
     SendDeferredFetch(WebCore::DeferredFetchIdentifier reservationIdentifier)
     RemoveDeferredFetch(WebCore::DeferredFetchIdentifier reservationIdentifier)
-    RemoveLoadIdentifier(WebCore::ResourceLoaderIdentifier resourceLoadIdentifier)
-    PageLoadCompleted(WebCore::PageIdentifier webPageID)
+    RemoveLoadIdentifier(WebCore::ResourceLoaderIdentifier resourceLoadIdentifier) SwiftTypes WantsReceiver
+    PageLoadCompleted(WebCore::PageIdentifier webPageID) SwiftTypes WantsReceiver
     BrowsingContextRemoved(WebKit::WebPageProxyIdentifier webPageProxyID, WebCore::PageIdentifier webPageID, WebCore::FrameIdentifier webFrameID)
     PrefetchDNS(String hostname)
     SendH2Ping(URL url, WebKit::WebPageProxyIdentifier webPageProxyID, WebCore::PageIdentifier webPageID, WebCore::FrameIdentifier webFrameID, enum:bool std::optional<WebKit::NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections) -> (std::expected<Seconds, WebCore::ResourceError> result)
     PreconnectTo(struct WebKit::PreconnectRequest request);
-    IsResourceLoadFinished(WebCore::ResourceLoaderIdentifier resourceLoadIdentifier) -> (bool isFinished)
+    IsResourceLoadFinished(WebCore::ResourceLoaderIdentifier resourceLoadIdentifier) -> (bool isFinished) SwiftTypes WantsReceiver
 #if ENABLE(WEB_AUTHN) && PLATFORM(COCOA)
     PresentDigitalCredentialRequest(WebKit::WebPageProxyIdentifier webPageProxyID, struct WebCore::DigitalCredentialsRequestData requestData, Vector<WebCore::UnvalidatedDigitalCredentialRequest> rawRequests) -> (std::expected<WebCore::DigitalCredentialsResponseData, WebCore::ExceptionData> response)
 #endif
@@ -72,8 +73,8 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     UnsubscribeFromCookieChangeNotifications(String host) AllowedWhenWaitingForSyncReply
 #endif
 
-    SubscribeToStorageAccessPermissionChanges([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain) SwiftTypes
-    UnsubscribeFromStorageAccessPermissionChanges([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain) SwiftTypes
+    SubscribeToStorageAccessPermissionChanges([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain) SwiftTypes WantsReceiver
+    UnsubscribeFromStorageAccessPermissionChanges([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain) SwiftTypes WantsReceiver
 
     RegisterInternalFileBlobURL(URL url, String path, String replacementPath, WebKit::SandboxExtensionHandle extensionHandle, String contentType)
     RegisterInternalBlobURL(URL url, Vector<WebCore::BlobPart> blobParts, String contentType)
@@ -98,13 +99,13 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     ClearPageSpecificData(WebCore::PageIdentifier pageID);
 
     [EnabledBy=StorageAccessAPIEnabled] RemoveStorageAccessForFrame(WebCore::FrameIdentifier frameID, WebKit::WebPageProxyIdentifier webPageProxyID);
-    LogUserInteraction([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> domain) SwiftTypes SwiftSyncHandler
-    ResourceLoadStatisticsUpdated(Vector<WebCore::ResourceLoadStatistics> statistics) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue
-    [EnabledBy=StorageAccessAPIEnabled] HasStorageAccess([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, WebCore::FrameIdentifier frameID, WebKit::WebPageProxyIdentifier webPageProxyID) -> (bool hasStorageAccess) SwiftTypes SwiftSyncHandler SwiftReplyValue
-    [EnabledBy=StorageAccessAPIEnabled] RequestStorageAccess([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, WebCore::FrameIdentifier frameID, WebKit::WebPageProxyIdentifier webPageProxyID, enum:bool WebCore::StorageAccessScope scope, enum:bool WebCore::HasUserGestureOrNoUserGestureRequired hasUserGestureOrNoUserGestureRequired) -> (struct WebCore::RequestStorageAccessResult result) SwiftTypes SwiftSyncHandler SwiftReplyValue
-    [EnabledBy=StorageAccessAPIEnabled] QueryStorageAccessPermission([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, std::optional<WebKit::WebPageProxyIdentifier> webPageProxyID) -> (enum:uint8_t WebCore::PermissionState permissionState) SwiftTypes SwiftSyncHandler SwiftReplyValue
+    LogUserInteraction([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> domain) SwiftTypes SwiftSyncHandler WantsReceiver
+    ResourceLoadStatisticsUpdated(Vector<WebCore::ResourceLoadStatistics> statistics) -> () SwiftTypes SwiftSyncHandler SwiftReplyValue WantsReceiver
+    [EnabledBy=StorageAccessAPIEnabled] HasStorageAccess([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, WebCore::FrameIdentifier frameID, WebKit::WebPageProxyIdentifier webPageProxyID) -> (bool hasStorageAccess) SwiftTypes SwiftSyncHandler SwiftReplyValue WantsReceiver
+    [EnabledBy=StorageAccessAPIEnabled] RequestStorageAccess([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, WebCore::FrameIdentifier frameID, WebKit::WebPageProxyIdentifier webPageProxyID, enum:bool WebCore::StorageAccessScope scope, enum:bool WebCore::HasUserGestureOrNoUserGestureRequired hasUserGestureOrNoUserGestureRequired) -> (struct WebCore::RequestStorageAccessResult result) SwiftTypes SwiftSyncHandler SwiftReplyValue WantsReceiver
+    [EnabledBy=StorageAccessAPIEnabled] QueryStorageAccessPermission([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> subFrameDomain, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> topFrameDomain, std::optional<WebKit::WebPageProxyIdentifier> webPageProxyID) -> (enum:uint8_t WebCore::PermissionState permissionState) SwiftTypes SwiftSyncHandler SwiftReplyValue WantsReceiver
     [EnabledBy=StorageAccessAPIEnabled] StorageAccessQuirkForTopFrameDomain(URL topFrameURL) -> (Vector<WebCore::RegistrableDomain> domains)
-    [EnabledBy=StorageAccessAPIEnabled] RequestStorageAccessUnderOpener([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> domainInNeedOfStorageAccess, WebKit::WebPageProxyIdentifier openerWebPageProxyID, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> openerDomain) SwiftTypes SwiftSyncHandler
+    [EnabledBy=StorageAccessAPIEnabled] RequestStorageAccessUnderOpener([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> domainInNeedOfStorageAccess, WebKit::WebPageProxyIdentifier openerWebPageProxyID, [CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> openerDomain) SwiftTypes SwiftSyncHandler WantsReceiver
 
     [EnabledBy=AllowTestOnlyOriginAccessAllowListIPC] AddOriginAccessAllowListEntry(String sourceOrigin, String destinationProtocol, String destinationHost, bool allowDestinationSubdomains);
     [EnabledBy=AllowTestOnlyOriginAccessAllowListIPC] RemoveOriginAccessAllowListEntry(String sourceOrigin, String destinationProtocol, String destinationHost, bool allowDestinationSubdomains);
@@ -114,7 +115,7 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     GetNetworkLoadIntermediateInformation(WebCore::ResourceLoaderIdentifier resourceLoadIdentifier) -> (Vector<WebCore::NetworkTransactionInformation> transactions) Synchronous
     TakeNetworkLoadInformationMetrics(WebCore::ResourceLoaderIdentifier resourceLoadIdentifier) -> (WebCore::NetworkLoadMetrics networkMetrics) Synchronous
 
-    EstablishSWContextConnection(WebKit::WebPageProxyIdentifier webPageProxyID, IPC::Untrusted<WebCore::Site> site, std::optional<WebCore::ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, enum:uint8_t WebCore::CrossOriginEmbedderPolicyValue crossOriginEmbedderPolicy) -> ()
+    EstablishSWContextConnection(WebKit::WebPageProxyIdentifier webPageProxyID, [CxxDecoded] IPC::Untrusted<WebCore::Site> site, [CxxDecoded] std::optional<WebCore::ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, enum:uint8_t WebCore::CrossOriginEmbedderPolicyValue crossOriginEmbedderPolicy) -> () SwiftTypes WantsReceiver
     CloseSWContextConnection()
     PingPongForServiceWorkers() -> (bool isSuccess)
 
@@ -131,7 +132,7 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
     MessagePortDisentangled(struct WebCore::MessagePortIdentifier local)
     MessagePortClosed(struct WebCore::MessagePortIdentifier local)
     TakeAllMessagesForPort(struct WebCore::MessagePortIdentifier port) -> (Vector<WebCore::MessageWithMessagePorts> messages, std::optional<WebKit::MessageBatchIdentifier> messageBatchIdentifier)
-    QueryLocalNetworkAccessPermission(std::optional<WebKit::WebPageProxyIdentifier> webPageProxyID, struct IPC::Untrusted<WebCore::ClientOrigin> origin, enum:uint8_t WebCore::IPAddressSpace addressSpace) -> (enum:uint8_t std::optional<WebCore::PermissionState> state)
+    QueryLocalNetworkAccessPermission(std::optional<WebKit::WebPageProxyIdentifier> webPageProxyID, [CxxDecoded] struct IPC::Untrusted<WebCore::ClientOrigin> origin, enum:uint8_t WebCore::IPAddressSpace addressSpace) -> (enum:uint8_t std::optional<WebCore::PermissionState> state) SwiftTypes WantsReceiver
     PostMessageToRemote(struct WebCore::MessageWithMessagePorts message, struct WebCore::MessagePortIdentifier remote, Vector<URL> blobURLs)
     DidDeliverMessagePortMessages(WebKit::MessageBatchIdentifier messageBatchIdentifier)
     FlushNetworkProcessIPC() -> ()
@@ -166,8 +167,8 @@ messages -> NetworkConnectionToWebProcess WantsDispatchMessage {
 
     LoadImageForDecoding(WebCore::ResourceRequest request, WebKit::WebPageProxyIdentifier pageID, uint64_t maximumBytesFromNetwork) -> (std::expected<Ref<WebCore::FragmentedSharedBuffer>, WebCore::ResourceError> result)
 
-    SetLoginStatus([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> domain, enum:uint8_t WebCore::IsLoggedIn loggedInStatus, std::optional<WebCore::LoginStatus> lastAuthentication) -> () SwiftTypes
-    IsLoggedIn([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> domain) -> (bool result) SwiftTypes
+    SetLoginStatus([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> domain, enum:uint8_t WebCore::IsLoggedIn loggedInStatus, std::optional<WebCore::LoginStatus> lastAuthentication) -> () SwiftTypes WantsReceiver
+    IsLoggedIn([CxxDecoded] IPC::Untrusted<WebCore::RegistrableDomain> domain) -> (bool result) SwiftTypes WantsReceiver
 
     DropNonSerializableInProcessCache(WebCore::ProcessIdentifier originProcess, WebCore::NonSerializedDataIdentifier identifier)
 

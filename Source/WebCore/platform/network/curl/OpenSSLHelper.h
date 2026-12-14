@@ -29,14 +29,11 @@
 #include <openssl/ssl.h>
 #include <wtf/Vector.h>
 
+// The C++ forms of the certificate code's Swift (OpenSSLHelper.swift), for its C++ callers: CertificateInfoCurl.cpp,
+// the tests and the benchmark.
 namespace OpenSSL {
 
-std::unique_ptr<WebCore::CertificateInfo> createCertificateInfo(std::optional<long>&&, SSL*);
 WebCore::CertificateInfo::CertificateChain createCertificateChain(X509_STORE_CTX*);
 std::optional<WebCore::CertificateSummary> createSummaryInfo(const Vector<uint8_t>& pem);
-
-String tlsVersion(const SSL*);
-String tlsCipherName(const SSL*);
-WEBCORE_EXPORT String canonicalizeIPv6Address(std::span<uint8_t, 16> data);
 
 } // namespace OpenSSL

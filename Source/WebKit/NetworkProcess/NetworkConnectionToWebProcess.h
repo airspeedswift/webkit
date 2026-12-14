@@ -28,13 +28,15 @@
 #include "Connection.h"
 #include "DownloadID.h"
 #include "NetworkActivityTracker.h"
+#include "NetworkLoaderCompletionHandlers.h"
 #include "NetworkMDNSRegister.h"
 #include "NetworkRTCProvider.h"
 #include "NetworkResourceLoadIdentifier.h"
-#include "NetworkResourceLoadMap.h"
+#include "NetworkSchemeRegistry.h"
 #include "NetworkStorageSession.h"
 #include "PolicyDecision.h"
 #include "ProcessCrossOriginIsolation.h"
+#include "RemoteWorkerType.h"
 #include "SandboxExtension.h"
 #include "SharedPreferencesForWebProcess.h"
 #include "StorageAccessPermissionChangeObserver.h"
@@ -60,6 +62,7 @@
 #include <WebCore/PushSubscriptionIdentifier.h>
 #include <WebCore/RTCDataChannelIdentifier.h>
 #include <WebCore/RegistrableDomain.h>
+#include <WebCore/ResourceLoaderIdentifier.h>
 #include <WebCore/SecurityOriginData.h>
 #include <WebCore/WebSocketIdentifier.h>
 #include <WebCore/WebTransportConnectionInfo.h>
@@ -70,6 +73,7 @@
 #include <wtf/RefCounted.h>
 #include <wtf/SHA1.h>
 #include <wtf/StringPrintStream.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/URLHash.h>
 
 #if ENABLE(IPC_TESTING_API)
@@ -118,12 +122,14 @@ enum class IsInitiatedByWorker : bool;
 }
 
 namespace IPC {
+template<typename> class CxxDecodedArgument;
 struct StreamServerConnectionHandle;
 }
 
 namespace WebKit {
 
 class NetworkOriginAccessPatterns;
+class NetworkLoad;
 class NetworkSchemeRegistry;
 class NetworkResourceLoader;
 class NetworkSession;
@@ -152,6 +158,11 @@ namespace NetworkCache {
 struct DataKey;
 }
 
+using NetworkTransactionInformationVector = Vector<WebCore::NetworkTransactionInformation>;
+using RefNetworkLoad = Ref<NetworkLoad>;
+using ResourceLoaderIdentifierVector = Vector<WebCore::ResourceLoaderIdentifier>;
+
+// m_swiftStateToken names the connection's Swift state (NetworkConnectionToWebProcess.swift).
 class SWIFT_PRIVATE_FILEID("WebKit/NetworkConnectionToWebProcess.swift") NetworkConnectionToWebProcess final
     : public RefCounted<NetworkConnectionToWebProcess>
 #if ENABLE(APPLE_PAY_REMOTE_UI)
@@ -166,6 +177,28 @@ class SWIFT_PRIVATE_FILEID("WebKit/NetworkConnectionToWebProcess.swift") Network
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(NetworkConnectionToWebProcess);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NetworkConnectionToWebProcess);
 public:
+    // Public: the Swift implementations of the handlers with these replies name them, and Swift sees no private types there.
+    using EmptyReply = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
+    using BoolReply = WTF::MoveOnlyArgument<CompletionHandler<void(bool)>>;
+    using UInt32Reply = WTF::MoveOnlyArgument<CompletionHandler<void(uint32_t)>>;
+    using RegistrableDomainsReply = WTF::MoveOnlyArgument<CompletionHandler<void(Vector<WebCore::RegistrableDomain>)>>;
+    using OptionalWebPageProxyIdentifier = std::optional<WebPageProxyIdentifier>;
+    // The UI process's reply to a local network access permission query, which Swift makes from a closure.
+    using OptionalPermissionState = std::optional<WebCore::PermissionState>;
+    using OptionalPermissionStateCompletionHandler = CompletionHandler<void(OptionalPermissionState)>;
+    // The state an OptionalPermissionState holds, which Swift reads without CxxOptional (WebKitInternalCxx.h,
+    // optionalScalarValue).
+    static WebCore::PermissionState permissionStateValue(const OptionalPermissionState& state)
+    {
+        RELEASE_ASSERT(state);
+        return *state;
+    }
+    using ImageForDecodingResult = std::expected<Ref<WebCore::FragmentedSharedBuffer>, WebCore::ResourceError>;
+    using LoadImageForDecodingReply = WTF::MoveOnlyArgument<CompletionHandler<void(ImageForDecodingResult&&)>>;
+    // Swift cannot name NetworkActivityTracker on Windows (a non-trivial class with a trivial ABI), so the Swift
+    // implementations of the activity tracking members name its completion code through this alias.
+    using NetworkActivityCompletionCode = NetworkActivityTracker::CompletionCode;
+
     USING_CAN_MAKE_WEAKPTR(MessageReceiver);
     USING_CAN_MAKE_CHECKEDPTR(IPC::Connection::Client);
 
@@ -186,10 +219,15 @@ public:
     SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
     SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
+    // Public: Swift's validateCookieAccess (NetworkConnectionToWebProcess.swift) names them, and a private type in a
+    // Swift signature crashes the compiler's module serialization.
+    enum class CookieAccess : uint8_t { Disallow, Allow, Terminate };
+    enum class AllowUnhostedURL : bool { No, Yes };
+
     std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const { return m_sharedPreferencesForWebProcess; }
     const SharedPreferencesForWebProcess& sharedPreferencesForWebProcessValue() const LIFETIME_BOUND { return m_sharedPreferencesForWebProcess; }
     ProcessCrossOriginIsolation crossOriginIsolation() const { return m_crossOriginIsolation; }
-    void updateSharedPreferencesForWebProcess(SharedPreferencesForWebProcess&&);
+    void updateSharedPreferencesForWebProcess(SharedPreferencesForWebProcess);
 
     // std::nullopt means the process may host documents from any site.
     void setHostedDomains(std::optional<HashSet<WebCore::RegistrableDomain>>&& domains) { m_hostedDomains = WTF::move(domains); }
@@ -211,59 +249,28 @@ public:
         WebCore::IPAddressSpace addressSpace;
         WebCore::SecurityOriginData origin;
     };
-    void recordLocalNetworkAccessFrame(WebCore::FrameIdentifier, LocalNetworkAccessFrameRecord&&);
-    std::optional<LocalNetworkAccessFrameRecord> localNetworkAccessFrameRecord(WebCore::FrameIdentifier, std::optional<WebCore::FrameIdentifier> parentFrameID) const;
+    using OptionalLocalNetworkAccessFrameRecord = std::optional<LocalNetworkAccessFrameRecord>;
+    OptionalLocalNetworkAccessFrameRecord localNetworkAccessFrameRecord(WebCore::FrameIdentifier, std::optional<WebCore::FrameIdentifier> parentFrameID) const;
 
-    void didCleanupResourceLoader(NetworkResourceLoader&);
-    void transferKeptAliveLoad(NetworkResourceLoader&);
+    SWIFT_MAIN_ACTOR void didCleanupResourceLoader(NetworkResourceLoader&);
+    SWIFT_MAIN_ACTOR void transferKeptAliveLoad(NetworkResourceLoader&);
     void setOnLineState(bool);
 
     bool captureExtraNetworkLoadMetricsEnabled() const { return m_captureExtraNetworkLoadMetricsEnabled; }
 
     RefPtr<WebCore::BlobDataFileReference> getBlobDataFileReferenceForPath(const String& path);
 
-    void getNetworkLoadInformationResponse(WebCore::ResourceLoaderIdentifier identifier, CompletionHandler<void(const WebCore::ResourceResponse&)>&& completionHandler)
-    {
-        if (auto* info = m_networkLoadInformationByID.get(identifier))
-            return completionHandler(info->response);
-        completionHandler({ });
-    }
-
-    void getNetworkLoadIntermediateInformation(WebCore::ResourceLoaderIdentifier identifier, CompletionHandler<void(const Vector<WebCore::NetworkTransactionInformation>&)>&& completionHandler)
-    {
-        if (auto* info = m_networkLoadInformationByID.get(identifier))
-            return completionHandler(info->transactions);
-        completionHandler({ });
-    }
-
-    void takeNetworkLoadInformationMetrics(WebCore::ResourceLoaderIdentifier identifier, CompletionHandler<void(const WebCore::NetworkLoadMetrics&)>&& completionHandler)
-    {
-        if (auto info = m_networkLoadInformationByID.take(identifier))
-            return completionHandler(info->metrics);
-        completionHandler({ });
-    }
-
-    void addNetworkLoadInformation(WebCore::ResourceLoaderIdentifier identifier, WebCore::NetworkLoadInformation&& information)
-    {
-        ASSERT(!m_networkLoadInformationByID.contains(identifier));
-        m_networkLoadInformationByID.add(identifier, makeUnique<WebCore::NetworkLoadInformation>(WTF::move(information)));
-    }
-
-    void addNetworkLoadInformationMetrics(WebCore::ResourceLoaderIdentifier identifier, const WebCore::NetworkLoadMetrics& metrics)
-    {
-        ASSERT(m_networkLoadInformationByID.contains(identifier));
-        m_networkLoadInformationByID.ensure(identifier, [] {
-            return makeUnique<WebCore::NetworkLoadInformation>();
-        }).iterator->value->metrics = metrics;
-    }
-
-    void removeNetworkLoadInformation(WebCore::ResourceLoaderIdentifier identifier)
-    {
-        m_networkLoadInformationByID.remove(identifier);
-    }
+    // The load information of the loads whose extra metrics are captured is the connection's Swift state, until the
+    // web process takes the metrics. A load without any gives empty values.
+    void getNetworkLoadInformationResponse(WebCore::ResourceLoaderIdentifier identifier, CompletionHandler<void(const WebCore::ResourceResponse&)>&& completionHandler) { completionHandler(networkLoadInformationResponse(identifier)); }
+    void getNetworkLoadIntermediateInformation(WebCore::ResourceLoaderIdentifier identifier, CompletionHandler<void(const Vector<WebCore::NetworkTransactionInformation>&)>&& completionHandler) { completionHandler(networkLoadIntermediateInformation(identifier)); }
+    void takeNetworkLoadInformationMetrics(WebCore::ResourceLoaderIdentifier identifier, CompletionHandler<void(const WebCore::NetworkLoadMetrics&)>&& completionHandler) { completionHandler(takeNetworkLoadMetrics(identifier)); }
+    SWIFT_MAIN_ACTOR void addNetworkLoadInformation(WebCore::ResourceLoaderIdentifier, WebCore::NetworkLoadInformation);
+    SWIFT_MAIN_ACTOR void addNetworkLoadInformationMetrics(WebCore::ResourceLoaderIdentifier, WebCore::NetworkLoadMetrics);
+    void removeNetworkLoadInformation(WebCore::ResourceLoaderIdentifier identifier) { takeNetworkLoadMetrics(identifier); }
 
     std::optional<NetworkActivityTracker> startTrackingResourceLoad(WebCore::PageIdentifier, WebCore::ResourceLoaderIdentifier resourceID, bool isTopResource);
-    void stopTrackingResourceLoad(WebCore::ResourceLoaderIdentifier resourceID, NetworkActivityTracker::CompletionCode);
+    void stopTrackingResourceLoad(WebCore::ResourceLoaderIdentifier resourceID, NetworkActivityCompletionCode);
 
     Vector<Ref<WebCore::BlobDataFileReference>> resolveBlobReferences(NetworkResourceLoadParameters&);
 
@@ -287,8 +294,9 @@ public:
     void cookieAcceptPolicyChanged(WebCore::HTTPCookieAcceptPolicy);
 
     void broadcastConsoleMessage(JSC::MessageSource, JSC::MessageLevel, const String& message);
-    RefPtr<NetworkResourceLoader> takeNetworkResourceLoader(WebCore::ResourceLoaderIdentifier);
-    void adoptNetworkResourceLoader(WebCore::ResourceLoaderIdentifier, Ref<NetworkResourceLoader>&&);
+    // The connection's live loaders are its Swift state, by their identifiers.
+    SWIFT_MAIN_ACTOR RefPtr<NetworkResourceLoader> takeNetworkResourceLoader(WebCore::ResourceLoaderIdentifier);
+    SWIFT_MAIN_ACTOR void adoptNetworkResourceLoader(WebCore::ResourceLoaderIdentifier, NetworkResourceLoader&);
 
     NetworkOriginAccessPatterns& originAccessPatterns() LIFETIME_BOUND { return m_originAccessPatterns.get(); }
 
@@ -296,7 +304,7 @@ public:
     void installMockContentFilter(WebCore::MockContentFilterSettings&&);
 #endif
 
-    void useRedirectionForCurrentNavigation(WebCore::ResourceLoaderIdentifier, WebCore::ResourceResponse&&);
+    SWIFT_MAIN_ACTOR void useRedirectionForCurrentNavigation(WebCore::ResourceLoaderIdentifier, WebCore::ResourceResponse);
 
 #if ENABLE(WEB_RTC)
     NetworkMDNSRegister& mdnsRegister() LIFETIME_BOUND { return m_mdnsRegister; }
@@ -306,17 +314,19 @@ public:
 #endif
 
     WebSWServerToContextConnection* swContextConnection() LIFETIME_BOUND_EXCEPT_IN_SWIFT { return m_swContextConnection.get(); }
-    void clearFrameLoadRecordsForStorageAccess(WebCore::FrameIdentifier);
-    void allowAccessToFile(const String& path);
+    SWIFT_MAIN_ACTOR void clearFrameLoadRecordsForStorageAccess(WebCore::FrameIdentifier);
+    void allowAccessToFile(String path);
     void loadCancelledDownloadRedirectRequestInFrame(const WebCore::ResourceRequest&, const WebCore::FrameIdentifier&, const WebCore::PageIdentifier&);
 
     NODELETE bool isAlwaysOnLoggingAllowed() const;
 
     NODELETE std::optional<NetworkActivityTracker::CompletionCode> lastRootActivityCompletionCodeForTesting(WebCore::PageIdentifier) const;
 
-    // Called by NetworkSession when draining the deferred-claim queue for a parked loader.
-    void completeQueuedExistingLoaderResume(Ref<NetworkResourceLoader>&&, NetworkResourceLoadParameters&&);
+    // Called by NetworkSession when it hands a parked loader to this connection, the claimant its destination names.
+    void completeQueuedExistingLoaderResume(NetworkResourceLoader&, const NetworkResourceLoadParameters&);
     void terminateForInvalidLoaderResumeClaim();
+    // The connection's Swift state, and for the session's parked loaders, the connection that claimed one.
+    uint64_t swiftStateToken() const { return m_swiftStateToken; }
 #if ENABLE(WEB_AUTHN) && PLATFORM(COCOA)
     void presentDigitalCredentialRequest(WebPageProxyIdentifier, WebCore::DigitalCredentialsRequestData&&, Vector<WebCore::UnvalidatedDigitalCredentialRequest>&&, CompletionHandler<void(std::expected<WebCore::DigitalCredentialsResponseData, WebCore::ExceptionData>&&)>&&);
 #endif
@@ -329,7 +339,7 @@ public:
     SWIFT_MAIN_ACTOR void startListeningForStorageAccessPermissionChanges(WebResourceLoadStatisticsStore&, WebCore::RegistrableDomain&& topFrameDomain, WebCore::RegistrableDomain&& subFrameDomain);
     SWIFT_MAIN_ACTOR void stopListeningForStorageAccessPermissionChanges(WebResourceLoadStatisticsStore&, WebCore::RegistrableDomain&& topFrameDomain, WebCore::RegistrableDomain&& subFrameDomain);
     SWIFT_MAIN_ACTOR bool isLoginStatusAPIRequiresWebAuthnEnabled() const { return m_sharedPreferencesForWebProcess.loginStatusAPIRequiresWebAuthnEnabled; }
-    // WebCore::LoginStatus::TimeToLiveAuthentication, which Swift cannot import.
+    // WebCore::LoginStatus::TimeToLiveAuthentication, which Swift cannot import (NetworkConnectionToWebProcess.swift).
     static Seconds loginStatusTimeToLiveAuthentication();
     // WebCore::LoginStatusAuthenticationType::Unmanaged, for Swift callers, where the name Unmanaged reads as Swift's
     // manually reference-counted pointer type.
@@ -348,31 +358,54 @@ private:
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
     void didReceiveSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&) override;
     void didClose(IPC::Connection&) override;
+    // didClose's body (NetworkConnectionToWebProcess.swift). The override stays here: on Windows, Swift cannot
+    // implement a virtual of a base other than the first.
+    SWIFT_MAIN_ACTOR void didCloseConnection(IPC::Connection&);
+    void closeInNetworkSession(NetworkSession&, IPC::Connection&);
     void didReceiveInvalidMessage(IPC::Connection&, IPC::MessageName, const Vector<uint32_t>& indicesOfObjectsFailingDecoding) override;
 
     // Message handlers.
-    bool dispatchMessage(IPC::Connection&, IPC::Decoder&);
+    SWIFT_MAIN_ACTOR bool dispatchMessage(IPC::Connection&, IPC::Decoder&);
     bool dispatchSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&);
-    void scheduleResourceLoad(NetworkResourceLoadParameters&&, std::optional<NetworkResourceLoadIdentifier> existingLoaderToResume);
-    void performSynchronousLoad(NetworkResourceLoadParameters&&, CompletionHandler<void(const WebCore::ResourceError&, const WebCore::ResourceResponse, Vector<uint8_t>&&)>&&);
-    void testProcessIncomingSyncMessagesWhenWaitingForSyncReply(WebPageProxyIdentifier, CompletionHandler<void(bool)>&&);
+    // For dispatchMessage (NetworkConnectionToWebProcess.swift): the children whose lookup and dispatch stay in C++,
+    // and the receivers that some platforms only have. dispatchToOtherReceiver returns whether it
+    // knows the receiver.
+    void dispatchToSocketChannel(IPC::Connection&, IPC::Decoder&);
+    void dispatchToTransportSession(IPC::Connection&, IPC::Decoder&);
+    bool dispatchToOtherReceiver(IPC::Connection&, IPC::Decoder&);
+    SWIFT_MAIN_ACTOR void scheduleResourceLoad(NetworkResourceLoadParametersArgument, uint64_t existingLoaderToResume);
+    // For the Swift dispatch of the loader messages (NetworkConnectionToWebProcess.swift): the loader to resume by its
+    // raw value, which Swift's identifier has checked, and 0 for none.
+    void scheduleResourceLoad(IPC::CxxDecodedArgument<NetworkResourceLoadParameters>&, uint64_t existingLoaderToResume);
+    // The live loader this connection has with the identifier, or null.
+    SWIFT_MAIN_ACTOR RefPtr<NetworkResourceLoader> networkResourceLoader(WebCore::ResourceLoaderIdentifier) const;
+    SWIFT_MAIN_ACTOR void abortAllNetworkResourceLoaders();
+    static bool originalRequestHasUpload(NetworkResourceLoader&);
+    SWIFT_MAIN_ACTOR WebCore::ResourceResponse networkLoadInformationResponse(WebCore::ResourceLoaderIdentifier) const;
+    SWIFT_MAIN_ACTOR NetworkTransactionInformationVector networkLoadIntermediateInformation(WebCore::ResourceLoaderIdentifier) const;
+    SWIFT_MAIN_ACTOR WebCore::NetworkLoadMetrics takeNetworkLoadMetrics(WebCore::ResourceLoaderIdentifier);
+    // Implemented in Swift: the connection's Swift state, made for the connection and destroyed with it.
+    SWIFT_MAIN_ACTOR uint64_t createSwiftState();
+    SWIFT_MAIN_ACTOR static void destroySwiftState(uint64_t token);
+    SWIFT_MAIN_ACTOR void performSynchronousLoad(NetworkResourceLoadParametersArgument, SynchronousLoadReplyArgument);
+    void testProcessIncomingSyncMessagesWhenWaitingForSyncReply(WebPageProxyIdentifier, BoolReply);
     void reserveDeferredFetchQuota(WebPageProxyIdentifier, WebCore::FrameIdentifier controlFrameIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&& reportingOrigin, uint64_t maximumQuota, bool isTopLevelControlFrame, uint64_t requestedBytes, CompletionHandler<void(std::optional<WebCore::DeferredFetchIdentifier>, uint64_t availableBytes)>&&);
-    void releaseDeferredFetchQuota(WebCore::DeferredFetchIdentifier);
+    SWIFT_MAIN_ACTOR void releaseDeferredFetchQuota(WebCore::DeferredFetchIdentifier);
     void addDeferredFetch(WebCore::DeferredFetchIdentifier, NetworkResourceLoadParameters&&);
     void sendDeferredFetch(WebCore::DeferredFetchIdentifier);
     void removeDeferredFetch(WebCore::DeferredFetchIdentifier);
     void sendAllDeferredFetches();
-    void prefetchDNS(const String&);
+    SWIFT_MAIN_ACTOR void prefetchDNS(String hostname);
+    SWIFT_MAIN_ACTOR void addLoadWaitingForServiceWorkerImport(WebCore::ResourceLoaderIdentifier);
+    SWIFT_MAIN_ACTOR bool removeLoadWaitingForServiceWorkerImport(WebCore::ResourceLoaderIdentifier);
     void sendH2Ping(URL&&, WebPageProxyIdentifier, WebCore::PageIdentifier, WebCore::FrameIdentifier, std::optional<NavigatingToAppBoundDomain>, OptionSet<WebCore::AdvancedPrivacyProtections>, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&&);
     void preconnectTo(PreconnectRequest&&);
-    void isResourceLoadFinished(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(bool)>&&);
 #if ENABLE(IPC_TESTING_API)
     void takeInvalidMessageStringForTesting(CompletionHandler<void(String&&)>&&);
     void addSyntheticParkedLoaderForTesting(NetworkResourceLoadIdentifier, WebCore::ProcessIdentifier destination, CompletionHandler<void(bool)>&&);
     void removeSyntheticParkedLoaderForTesting(NetworkResourceLoadIdentifier, CompletionHandler<void()>&&);
 #endif
 
-    void removeLoadIdentifier(WebCore::ResourceLoaderIdentifier);
     void pageLoadCompleted(WebCore::PageIdentifier);
     void browsingContextRemoved(WebPageProxyIdentifier, WebCore::PageIdentifier, WebCore::FrameIdentifier);
     void crossOriginRedirectReceived(WebCore::ResourceLoaderIdentifier, const URL& redirectURL);
@@ -383,9 +416,10 @@ private:
 
     void registerURLSchemesAsCORSEnabled(Vector<String>&& schemes);
 
-    enum class CookieAccess : uint8_t { Disallow, Allow, Terminate };
-    enum class AllowUnhostedURL : bool { No, Yes };
-    CookieAccess validateCookieAccess(ASCIILiteral messageName, const URL& firstParty, const URL&, const WebCore::SameSiteInfo*, std::optional<WebPageProxyIdentifier>, AllowUnhostedURL = AllowUnhostedURL::No);
+    // claimsSameSite is the message's SameSiteInfo::isSameSite, false for a message without one.
+    CookieAccess validateCookieAccess(IPC::MessageName, URL firstParty, URL, bool claimsSameSite, std::optional<WebPageProxyIdentifier>, AllowUnhostedURL = AllowUnhostedURL::No);
+    // Whether a message's claim that its cookie access is same-site holds (validateCookieAccess). Always true outside COCOA and SOUP.
+    static bool shouldTreatAsSameSite(const URL& firstParty, const URL&);
 
     void cookiesForDOM(const URL& firstParty, const WebCore::SameSiteInfo&, const URL&, WebCore::FrameIdentifier, WebCore::IncludeSecureCookies, WebPageProxyIdentifier, CompletionHandler<void(String cookieString, bool secureCookiesAccessed)>&&);
     void setCookiesFromDOM(const URL& firstParty, const WebCore::SameSiteInfo&, const URL&, WebCore::FrameIdentifier, const String& cookieString, WebCore::RequiresScriptTrackingPrivacy, WebPageProxyIdentifier);
@@ -393,8 +427,8 @@ private:
     void getRawCookies(const URL& firstParty, const WebCore::SameSiteInfo&, const URL&, std::optional<WebCore::FrameIdentifier>, std::optional<WebPageProxyIdentifier>, CompletionHandler<void(Vector<WebCore::Cookie>&&)>&&);
     void setRawCookie(const URL& firstParty, const URL&, const WebCore::Cookie&, WebCore::ShouldPartitionCookie);
     void deleteCookie(const URL& firstParty, const URL&, const String& cookieName, CompletionHandler<void()>&&);
-    void cookiesEnabledSync(const URL& firstParty, const URL&, std::optional<WebCore::FrameIdentifier>, WebPageProxyIdentifier, CompletionHandler<void(bool enabled)>&&);
-    void cookiesEnabled(const URL& firstParty, const URL&, std::optional<WebCore::FrameIdentifier>, WebPageProxyIdentifier, CompletionHandler<void(bool enabled)>&&);
+    SWIFT_MAIN_ACTOR void cookiesEnabledSync(URL firstParty, URL, std::optional<WebCore::FrameIdentifier>, WebPageProxyIdentifier, BoolReply);
+    SWIFT_MAIN_ACTOR void cookiesEnabled(URL firstParty, URL, std::optional<WebCore::FrameIdentifier>, WebPageProxyIdentifier, BoolReply);
 
     void cookiesForDOMAsync(const URL&, const WebCore::SameSiteInfo&, const URL&, std::optional<WebCore::FrameIdentifier>, WebCore::IncludeSecureCookies, WebCore::CookieStoreGetOptions&&, std::optional<WebPageProxyIdentifier>, CompletionHandler<void(std::optional<Vector<WebCore::Cookie>>&&)>&&);
     void setCookieFromDOMAsync(const URL&, const WebCore::SameSiteInfo&, const URL&, std::optional<WebCore::FrameIdentifier>, WebCore::Cookie&&, WebCore::RequiresScriptTrackingPrivacy, std::optional<WebPageProxyIdentifier>, CompletionHandler<void(bool)>&&);
@@ -408,25 +442,25 @@ private:
     void blobSize(const URL&, CompletionHandler<void(uint64_t)>&&);
     void unregisterBlobURL(const URL&, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& topOrigin);
     void writeBlobsToTemporaryFilesForIndexedDB(const Vector<String>& blobURLs, CompletionHandler<void(Vector<String>&&)>&&);
-    void registerBlobPathForTesting(const String& path, CompletionHandler<void()>&&);
+    SWIFT_MAIN_ACTOR void registerBlobPathForTesting(String path, EmptyReply);
     void generalStoragePathForTesting(CompletionHandler<void(String&&)>&&);
     bool isFilePathAllowed(String path);
 
     void registerBlobURLHandle(const URL&, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& topOrigin);
     void unregisterBlobURLHandle(const URL&, IPC::Untrusted<std::optional<WebCore::SecurityOriginData>>&& topOrigin);
-    bool ownsBlobURL(const URL&) const;
+    bool ownsBlobURL(URL) const;
 
-    void setCaptureExtraNetworkLoadMetricsEnabled(bool);
+    SWIFT_MAIN_ACTOR void setCaptureExtraNetworkLoadMetricsEnabled(bool);
 
     void createSocketChannel(const WebCore::ResourceRequest&, const String& protocol, WebCore::WebSocketIdentifier, WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, IPC::Untrusted<WebCore::ClientOrigin>&&, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
-    void queryLocalNetworkAccessPermission(std::optional<WebPageProxyIdentifier>, IPC::Untrusted<WebCore::ClientOrigin>&&, WebCore::IPAddressSpace, CompletionHandler<void(std::optional<WebCore::PermissionState>)>&&);
-    void countWebSocketChannelsForTesting(CompletionHandler<void(uint32_t)>&&);
+    void countWebSocketChannelsForTesting(UInt32Reply);
 
     void establishSharedWorkerServerConnection();
     void unregisterSharedWorkerConnection();
 
     void establishSWServerConnection();
-    void establishSWContextConnection(WebPageProxyIdentifier, IPC::Untrusted<WebCore::Site>&&, std::optional<WebCore::ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, WebCore::CrossOriginEmbedderPolicyValue, CompletionHandler<void()>&&);
+    // The constructor's last statements, after the connection opens (NetworkConnectionToWebProcess.swift).
+    void establishWorkerServerConnections();
     void closeSWContextConnection();
     void unregisterSWConnection();
     void pingPongForServiceWorkers(CompletionHandler<void(bool)>&& callback) { callback(true); }
@@ -446,7 +480,7 @@ private:
     void takeAllMessagesForPort(const WebCore::MessagePortIdentifier&, CompletionHandler<void(Vector<WebCore::MessageWithMessagePorts>&&, std::optional<MessageBatchIdentifier>)>&&);
     void postMessageToRemote(WebCore::MessageWithMessagePorts&&, const WebCore::MessagePortIdentifier&, Vector<URL>&& blobURLs);
     void didDeliverMessagePortMessages(MessageBatchIdentifier);
-    void flushNetworkProcessIPC(CompletionHandler<void()>&&);
+    void flushNetworkProcessIPC(EmptyReply);
 
     void closeAllEntangledMessagePorts();
 
@@ -471,11 +505,11 @@ private:
     bool builtInNotificationsEnabled() const { return m_sharedPreferencesForWebProcess.builtInNotificationsEnabled; }
 #endif
 
-    void clearPageSpecificData(WebCore::PageIdentifier);
+    SWIFT_MAIN_ACTOR void clearPageSpecificData(WebCore::PageIdentifier);
 
     void removeStorageAccessForFrame(WebCore::FrameIdentifier, WebPageProxyIdentifier);
 
-    void storageAccessQuirkForTopFrameDomain(URL&& topFrameURL, CompletionHandler<void(Vector<RegistrableDomain>)>&&);
+    void storageAccessQuirkForTopFrameDomain(URL topFrameURL, RegistrableDomainsReply);
 
     void dropNonSerializableInProcessCache(WebCore::ProcessIdentifier, WebCore::NonSerializedDataIdentifier);
     void addOriginAccessAllowListEntry(String sourceOrigin, String destinationProtocol, String destinationHost, bool allowDestinationSubdomains);
@@ -536,16 +570,16 @@ private:
     };
 
     void stopAllNetworkActivityTracking();
-    void stopAllNetworkActivityTrackingForPage(WebCore::PageIdentifier, NetworkActivityTracker::CompletionCode rootCompletionCode = NetworkActivityTracker::CompletionCode::Cancel);
+    void stopAllNetworkActivityTrackingForPage(WebCore::PageIdentifier, NetworkActivityCompletionCode rootCompletionCode = NetworkActivityCompletionCode::Cancel);
     size_t findRootNetworkActivity(WebCore::PageIdentifier);
     size_t findNetworkActivityTracker(WebCore::ResourceLoaderIdentifier resourceID);
 
     void hasUploadStateChanged(bool);
 
-    void loadImageForDecoding(WebCore::ResourceRequest&&, WebPageProxyIdentifier, uint64_t, CompletionHandler<void(std::expected<Ref<WebCore::FragmentedSharedBuffer>, WebCore::ResourceError>&&)>&&);
+    SWIFT_MAIN_ACTOR void loadImageForDecoding(WebCore::ResourceRequest, WebPageProxyIdentifier, uint64_t, LoadImageForDecodingReply);
 
-    void setResourceLoadSchedulingMode(WebCore::PageIdentifier, WebCore::LoadSchedulingMode);
-    void prioritizeResourceLoads(const Vector<WebCore::ResourceLoaderIdentifier>&);
+    SWIFT_MAIN_ACTOR void setResourceLoadSchedulingMode(WebCore::PageIdentifier, WebCore::LoadSchedulingMode);
+    SWIFT_MAIN_ACTOR void prioritizeResourceLoads(ResourceLoaderIdentifierVector);
 
 #if ENABLE(APPLE_PAY_REMOTE_UI)
     WebPaymentCoordinatorProxy& paymentCoordinator() LIFETIME_BOUND;
@@ -577,14 +611,19 @@ private:
     const PAL::SessionID m_sessionID;
 
     HashMap<WebCore::WebSocketIdentifier, Ref<NetworkSocketChannel>> m_networkSocketChannels;
-    NetworkResourceLoadMap m_networkResourceLoaders;
-    HashSet<WebCore::ResourceLoaderIdentifier> m_loadsWaitingForServiceWorkerImport;
+    const uint64_t m_swiftStateToken { createSwiftState() };
     Vector<ResourceNetworkActivityTracker> m_networkActivityTrackers;
     HashMap<WebCore::PageIdentifier, NetworkActivityTracker::CompletionCode> m_lastRootActivityCompletionCodesForTesting;
+    // FIXME: (rdar://193738426) Swift reads a field of a shared-reference class only by copying it: these members
+    // read and change the hash containers in place. Remove them when Swift can borrow a field.
+    void setLastRootActivityCompletionCodeForTesting(WebCore::PageIdentifier pageID, NetworkActivityCompletionCode code) { m_lastRootActivityCompletionCodesForTesting.set(pageID, code); }
     HashMap<WebCore::FrameIdentifier, LocalNetworkAccessFrameRecord> m_localNetworkAccessFrameRecords;
+    OptionalLocalNetworkAccessFrameRecord localNetworkAccessFrameRecordCopy(WebCore::FrameIdentifier frameID) const { return m_localNetworkAccessFrameRecords.getOptional(frameID); }
+    void setLocalNetworkAccessFrameRecord(WebCore::FrameIdentifier frameID, const LocalNetworkAccessFrameRecord& record) { m_localNetworkAccessFrameRecords.set(frameID, record); }
+    void removeLocalNetworkAccessFrameRecord(WebCore::FrameIdentifier frameID) { m_localNetworkAccessFrameRecords.remove(frameID); }
 
-    HashMap<WebCore::ResourceLoaderIdentifier, std::unique_ptr<WebCore::NetworkLoadInformation>> m_networkLoadInformationByID;
     HashSet<WebCore::DeferredFetchIdentifier> m_deferredFetchQuotaReservations;
+    bool removeDeferredFetchQuotaReservation(WebCore::DeferredFetchIdentifier identifier) { return m_deferredFetchQuotaReservations.remove(identifier); }
     void retainBlobURLsForDeferredFetch(WebCore::DeferredFetchIdentifier, const NetworkResourceLoadParameters&);
     void releaseBlobURLsForDeferredFetch(WebCore::DeferredFetchIdentifier, const NetworkResourceLoadParameters*);
 
@@ -625,10 +664,10 @@ private:
     using BlobURLKey = std::pair<URL, std::optional<WebCore::SecurityOriginData>>;
     HashSet<BlobURLKey> m_blobURLs;
     HashCountedSet<BlobURLKey> m_blobURLHandles;
+    bool hasBlobURLKey(const BlobURLKey& key) const { return m_blobURLs.contains(key) || m_blobURLHandles.contains(key); }
     SharedPreferencesForWebProcess m_sharedPreferencesForWebProcess;
     std::optional<HashSet<WebCore::RegistrableDomain>> m_hostedDomains;
     const ProcessCrossOriginIsolation m_crossOriginIsolation;
-    HashSet<String> m_allowedFilePaths;
 #if ENABLE(IPC_TESTING_API)
     const Ref<IPCTester> m_ipcTester;
 #endif
@@ -637,6 +676,6 @@ private:
 #if ENABLE(LAUNCHSERVICES_SANDBOX_EXTENSION_BLOCKING)
     String m_pendingDisplayName;
 #endif
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 } // namespace WebKit

@@ -334,16 +334,25 @@
 #include "WebGPUProxyIdentifiers.h"
 #endif
 
-// The storage classes Swift implements or calls.
+// The storage classes Swift implements or calls; the network loader's classes Swift implements (NetworkConnectionToWebProcess.h
+// is included above), their receivers' Swift dispatch, and the messages its Swift sends through their CxxSenders functions.
 #include "BackgroundFetchStoreManager.h"
 #include "CacheStorageCache.h"
 #include "CacheStorageDiskStore.h"
 #include "CacheStorageRegistry.h"
 #include "FileSystemStorageHandle.h"
 #include "FileSystemStorageHandleRegistry.h"
+#include "NetworkConnectionToWebProcessMessages.h"
+#include "NetworkProcessConnectionMessages.h"
+#include "NetworkProcessProxyMessages.h"
+#include "NetworkResourceLoader.h"
+#include "NetworkResourceLoaderMessages.h"
 #include "NetworkStorageManager.h"
 #include "NetworkStorageManagerMessages.h"
 #include "NetworkStorageSwiftTypes.h"
+#include "WebFrameProxyFromNetworkProcessMessages.h"
+#include "WebPageMessages.h"
+#include "WebResourceLoaderMessages.h"
 
 // SuspendableWorkQueue is a foreign reference type, so Swift needs its definition before ResourceLoadStatisticsStore.h names it.
 #include <wtf/SuspendableWorkQueue.h>

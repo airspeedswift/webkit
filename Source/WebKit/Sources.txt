@@ -63,11 +63,12 @@ NetworkProcess/NetworkDataTaskBlob.cpp @cost:3
 NetworkProcess/NetworkLoad.cpp @cost:4
 NetworkProcess/NetworkLoadChecker.cpp @cost:7
 NetworkProcess/NetworkLoadScheduler.cpp @cost:3
+NetworkProcess/NetworkLoadSchedulerTestSupport.cpp
+NetworkProcess/NetworkResourceLoaderTestSupport.cpp
 NetworkProcess/NetworkOriginAccessPatterns.cpp
 NetworkProcess/NetworkProcess.cpp @cost:11
 NetworkProcess/NetworkProcessPlatformStrategies.cpp
 NetworkProcess/NetworkResourceLoadParameters.cpp @cost:3
-NetworkProcess/NetworkResourceLoadMap.cpp @cost:4
 NetworkProcess/NetworkResourceLoader.cpp @cost:9
 NetworkProcess/NetworkSchemeRegistry.cpp
 NetworkProcess/NetworkSession.cpp @cost:9

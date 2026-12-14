@@ -23,12 +23,13 @@
 [
     ExceptionForEnabledBy,
     DispatchedFrom=WebContent,
-    DispatchedTo=Networking
+    DispatchedTo=Networking,
+    SwiftImplementation
 ]
 messages -> NetworkResourceLoader {
-    ContinueDidReceiveResponse()
+    ContinueDidReceiveResponse() SwiftTypes
 
-    PendingStreamAppendData(IPC::SharedBufferReference chunk)
-    PendingStreamEnd()
-    PendingStreamError()
+    PendingStreamAppendData(IPC::SharedBufferReference chunk) SwiftTypes SwiftSyncHandler
+    PendingStreamEnd() SwiftTypes
+    PendingStreamError() SwiftTypes
 }

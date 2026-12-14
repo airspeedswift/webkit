@@ -86,6 +86,8 @@ public:
         m_didComplete = false;
     }
 
+    void clearHeaders() { m_headers.clear(); }
+
     const Vector<String>& headers() { return m_headers; }
     const Vector<uint8_t>& data() { return m_data; }
     bool complete() { return m_didComplete; }
@@ -800,6 +802,154 @@ TEST(CurlMultipartHandleTests, MaxHeaderSize)
 
     handle->completeHeaderProcessing();
     EXPECT_TRUE(handle->hasError());
+}
+
+// The parser's buffer keeps consumed bytes behind a read offset and removes them before an append once there are 32 KB
+// of them. After the part's headers the buffer is empty; a body of 32 KB + 11 + delta bytes is flushed but for the
+// 11 bytes ("--boundary" and one) it keeps, which puts the read offset at 32 KB + delta before the next append.
+static void checkBodyAcrossCompactionThreshold(int delta)
+{
+    constexpr size_t compactionThreshold = 32 * 1024;
+    constexpr size_t retainedTail = 11;
+
+    MultipartHandleClient client;
+    auto curlResponse = createCurlResponse();
+    auto handle = CurlMultipartHandle::createIfNeeded(client, curlResponse);
+
+    handle->didReceiveMessage(byteCast<uint8_t>("--boundary\r\nContent-type: text/plain\r\n\r\n"_span8));
+    EXPECT_EQ(client.headers().size(), 1u);
+    client.clear();
+    handle->completeHeaderProcessing();
+
+    Vector<uint8_t> body;
+    for (size_t i = 0; i < compactionThreshold + retainedTail + delta; i++)
+        body.append('a' + i % 26);
+    handle->didReceiveMessage(body.span());
+    EXPECT_EQ(client.data().size(), body.size() - retainedTail);
+
+    Vector<uint8_t> more;
+    for (size_t i = 0; i < 100; i++)
+        more.append('A' + i % 26);
+    handle->didReceiveMessage(more.span());
+
+    handle->didReceiveMessage(byteCast<uint8_t>("\r\n--boundary--\r\n"_span8));
+    handle->didCompleteMessage();
+
+    Vector<uint8_t> expected;
+    expected.append(body.span());
+    expected.append(more.span());
+    EXPECT_FALSE(handle->hasError());
+    EXPECT_TRUE(client.complete());
+    EXPECT_TRUE(client.data() == expected);
+}
+
+TEST(CurlMultipartHandleTests, CompactionThresholdMinusOne)
+{
+    checkBodyAcrossCompactionThreshold(-1);
+}
+
+TEST(CurlMultipartHandleTests, CompactionThreshold)
+{
+    checkBodyAcrossCompactionThreshold(0);
+}
+
+TEST(CurlMultipartHandleTests, CompactionThresholdPlusOne)
+{
+    checkBodyAcrossCompactionThreshold(1);
+}
+
+// A header block of 32 KB + delta bytes, its terminator included: the buffer starts with 32 KB and grows past it.
+static void checkHeaderBlockAroundInitialCapacity(int delta)
+{
+    constexpr size_t initialCapacity = 32 * 1024;
+    auto prefix = "x-long: "_span8;
+    auto terminator = "\r\n\r\n"_span8;
+
+    Vector<uint8_t> data;
+    data.append("--boundary\r\n"_span8);
+    Vector<uint8_t> header;
+    header.append(prefix);
+    while (header.size() < initialCapacity + delta - terminator.size())
+        header.append('v');
+    data.append(header.span());
+    data.append(terminator);
+
+    MultipartHandleClient client;
+    auto curlResponse = createCurlResponse();
+    auto handle = CurlMultipartHandle::createIfNeeded(client, curlResponse);
+
+    // The block arrives in pieces of 1000 bytes, so it is in the buffer across several appends.
+    for (size_t offset = 0; offset < data.size(); offset += 1000)
+        handle->didReceiveMessage(data.subspan(offset, std::min<size_t>(1000, data.size() - offset)));
+
+    EXPECT_FALSE(handle->hasError());
+    ASSERT_EQ(client.headers().size(), 1u);
+    EXPECT_EQ(client.headers().at(0).length(), header.size() + 2);
+}
+
+TEST(CurlMultipartHandleTests, HeaderBlockInitialCapacityMinusOne)
+{
+    checkHeaderBlockAroundInitialCapacity(-1);
+}
+
+TEST(CurlMultipartHandleTests, HeaderBlockInitialCapacity)
+{
+    checkHeaderBlockAroundInitialCapacity(0);
+}
+
+TEST(CurlMultipartHandleTests, HeaderBlockInitialCapacityPlusOne)
+{
+    checkHeaderBlockAroundInitialCapacity(1);
+}
+
+// Pieces around curl's CURL_MAX_WRITE_SIZE (16 KB), and larger, as a fake transfer may give them.
+static void checkBodyInPiecesOf(size_t pieceSize)
+{
+    Vector<uint8_t> body;
+    for (size_t i = 0; i < 3 * pieceSize + 7; i++)
+        body.append('a' + i % 26);
+
+    Vector<uint8_t> data;
+    data.append("--boundary\r\nContent-type: text/plain\r\n\r\n"_span8);
+    data.append(body.span());
+    data.append("\r\n--boundary--\r\n"_span8);
+
+    MultipartHandleClient client;
+    auto curlResponse = createCurlResponse();
+    auto handle = CurlMultipartHandle::createIfNeeded(client, curlResponse);
+
+    for (size_t offset = 0; offset < data.size(); offset += pieceSize) {
+        handle->didReceiveMessage(data.subspan(offset, std::min(pieceSize, data.size() - offset)));
+        if (client.headers().size()) {
+            client.clearHeaders();
+            handle->completeHeaderProcessing();
+        }
+    }
+    handle->didCompleteMessage();
+
+    EXPECT_FALSE(handle->hasError());
+    EXPECT_TRUE(client.complete());
+    EXPECT_TRUE(client.data() == body);
+}
+
+TEST(CurlMultipartHandleTests, Pieces16383)
+{
+    checkBodyInPiecesOf(16383);
+}
+
+TEST(CurlMultipartHandleTests, Pieces16384)
+{
+    checkBodyInPiecesOf(16384);
+}
+
+TEST(CurlMultipartHandleTests, Pieces16385)
+{
+    checkBodyInPiecesOf(16385);
+}
+
+TEST(CurlMultipartHandleTests, Pieces65536)
+{
+    checkBodyInPiecesOf(65536);
 }
 
 }

@@ -27,7 +27,10 @@
 
 #if USE(CURL)
 
+#include <WebCore/CertificateSummary.h>
 #include <WebCore/OpenSSLHelper.h>
+#include <openssl/pem.h>
+#include <openssl/x509v3.h>
 
 using namespace WebCore;
 
@@ -38,47 +41,128 @@ namespace Curl {
 class OpenSSLHelperTests : public testing::Test {
 };
 
+// A self-signed certificate with the subject entries and subject alternative names given, written as PEM.
+static Vector<uint8_t> makeCertificatePEM(const Vector<std::pair<const char*, const char*>>& subject, const char* alternativeNames)
+{
+    EVP_PKEY* key = EVP_PKEY_new();
+    RSA* rsa = RSA_new();
+    BIGNUM* exponent = BN_new();
+    BN_set_word(exponent, RSA_F4);
+    RSA_generate_key_ex(rsa, 2048, exponent, nullptr);
+    EVP_PKEY_assign_RSA(key, rsa);
+    BN_free(exponent);
+
+    X509* certificate = X509_new();
+    ASN1_INTEGER_set(X509_get_serialNumber(certificate), 1);
+    // 2001-01-01 00:00:00 UTC to 2031-01-01 00:00:00 UTC.
+    ASN1_TIME_set(X509_getm_notBefore(certificate), 978307200);
+    ASN1_TIME_set(X509_getm_notAfter(certificate), 1924992000);
+    X509_set_pubkey(certificate, key);
+    X509_NAME* name = X509_get_subject_name(certificate);
+    for (auto& [field, value] : subject)
+        X509_NAME_add_entry_by_txt(name, field, MBSTRING_ASC, byteCast<unsigned char>(value), -1, -1, 0);
+    X509_set_issuer_name(certificate, name);
+    if (alternativeNames) {
+        X509V3_CTX context;
+        X509V3_set_ctx(&context, certificate, certificate, nullptr, nullptr, 0);
+        X509_EXTENSION* extension = X509V3_EXT_conf_nid(nullptr, &context, NID_subject_alt_name, alternativeNames);
+        X509_add_ext(certificate, extension, -1);
+        X509_EXTENSION_free(extension);
+    }
+    X509_sign(certificate, key, EVP_sha256());
+
+    BIO* bio = BIO_new(BIO_s_mem());
+    PEM_write_bio_X509(bio, certificate);
+    char* data = nullptr;
+    auto length = BIO_get_mem_data(bio, &data);
+    Vector<uint8_t> pem(byteCast<uint8_t>(unsafeMakeSpan(data, static_cast<size_t>(length))));
+    BIO_free(bio);
+    X509_free(certificate);
+    EVP_PKEY_free(key);
+    return pem;
+}
+
+// The IPv6 addresses of a certificate's subject alternative names, as its summary gives them, in their order.
 TEST(OpenSSLHelper, IPv6AddressCompression)
 {
-    String ipv6;
-    unsigned char ipAddress[] = { 0x2a, 0x00, 0x8a, 0x00, 0xa0, 0x00, 0x11, 0x90, 0x00, 0x00, 0x00, 0x01, 0x00, 0x0, 0x02, 0x52 };
-    ipv6 = OpenSSL::canonicalizeIPv6Address(ipAddress);
-    EXPECT_EQ("2a00:8a00:a000:1190:0:1:0:252"_s, ipv6);
+    auto pem = makeCertificatePEM({ { "CN", "example.test" } },
+        "IP:2a00:8a00:a000:1190:0000:0001:0000:0252,"
+        // Ensure the zero compression could handle multiple octects.
+        "IP:0000:0000:0000:0000:0000:0000:0000:0001,"
+        // Make sure multiple 0 octects compressed.
+        "IP:fe80:0000:0000:0000:02aa:00ff:fe9a:4ca2,"
+        // Test zero compression at the end of string.
+        "IP:2a00:0000:0000:1190:0001:0000:0000:0000,"
+        // Test zero compression at the beginning of string.
+        "IP:0000:0000:0000:1190:0000:0001:0000:0000,"
+        // Test zero compression only done once.
+        "IP:0001:0001:0000:1190:0000:0000:0001:0000,"
+        // Make sure noncompressable IPv6 is the same.
+        "IP:1234:5678:abcd:1234:5678:abcd:1234:5678,"
+        // When there are multiple consecutive octet sections that can be compressed, make sure the first occurring one is compressed.
+        "IP:0001:0000:0000:0001:0000:0000:0001:0000");
+    auto summary = OpenSSL::createSummaryInfo(pem);
+    ASSERT_TRUE(summary);
+    ASSERT_EQ(8U, summary->ipAddresses.size());
+    EXPECT_EQ("2a00:8a00:a000:1190:0:1:0:252"_s, summary->ipAddresses[0]);
+    EXPECT_EQ("::1"_s, summary->ipAddresses[1]);
+    EXPECT_EQ("fe80::2aa:ff:fe9a:4ca2"_s, summary->ipAddresses[2]);
+    EXPECT_EQ("2a00:0:0:1190:1::"_s, summary->ipAddresses[3]);
+    EXPECT_EQ("::1190:0:1:0:0"_s, summary->ipAddresses[4]);
+    EXPECT_EQ("1:1:0:1190::1:0"_s, summary->ipAddresses[5]);
+    EXPECT_EQ("1234:5678:abcd:1234:5678:abcd:1234:5678"_s, summary->ipAddresses[6]);
+    EXPECT_EQ("1::1:0:0:1:0"_s, summary->ipAddresses[7]);
+}
 
-    // Ensure the zero compression could handle multiple octects.
-    unsigned char ipAddress2[] = { 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x01 };
-    ipv6 = OpenSSL::canonicalizeIPv6Address(ipAddress2);
-    EXPECT_EQ("::1"_s, ipv6);
+TEST(OpenSSLHelper, SummaryOfNonCertificate)
+{
+    EXPECT_FALSE(OpenSSL::createSummaryInfo({ }));
+    EXPECT_FALSE(OpenSSL::createSummaryInfo(Vector<uint8_t> { 'n', 'o', 't', ' ', 'a', ' ', 'p', 'e', 'm' }));
+    auto pem = makeCertificatePEM({ { "CN", "example.test" } }, nullptr);
+    pem.shrink(100);
+    EXPECT_FALSE(OpenSSL::createSummaryInfo(pem));
+}
 
-    // Make sure multiple 0 octects compressed.
-    unsigned char ipAddress3[] = { 0xfe, 0x80, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x02, 0xaa, 0x0, 0xff, 0xfe, 0x9a, 0x4c, 0xa2 };
-    ipv6 = OpenSSL::canonicalizeIPv6Address(ipAddress3);
-    EXPECT_EQ("fe80::2aa:ff:fe9a:4ca2"_s, ipv6);
+// The subject and DNS names are "true", as the C++ implementation gave: toString(const ASN1_STRING*) lost overload
+// resolution to WTF::toString, which prints the pointer as a bool. When the FIXME in OpenSSLHelper.swift is fixed,
+// so is this test.
+TEST(OpenSSLHelper, SummaryNamesAndAddresses)
+{
+    auto pem = makeCertificatePEM({ { "CN", "example.test" }, { "O", "WebKit" } }, "DNS:example.test,DNS:www.example.test,IP:127.0.0.1,IP:2001:db8::1,IP:::1");
+    auto summary = OpenSSL::createSummaryInfo(pem);
+    ASSERT_TRUE(summary);
+    EXPECT_EQ("true"_s, summary->subject);
+    ASSERT_EQ(2U, summary->dnsNames.size());
+    EXPECT_EQ("true"_s, summary->dnsNames[0]);
+    EXPECT_EQ("true"_s, summary->dnsNames[1]);
+    ASSERT_EQ(3U, summary->ipAddresses.size());
+    EXPECT_EQ("127.0.0.1"_s, summary->ipAddresses[0]);
+    EXPECT_EQ("2001:db8::1"_s, summary->ipAddresses[1]);
+    EXPECT_EQ("::1"_s, summary->ipAddresses[2]);
+    EXPECT_LT(summary->validFrom, summary->validUntil);
+}
 
-    // Test zero compression at the end of string.
-    unsigned char ipAddress4[] = { 0x2a, 0x0, 0x0, 0x0, 0x0, 0x0, 0x11, 0x90, 0x0, 0x01, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0 };
-    ipv6 = OpenSSL::canonicalizeIPv6Address(ipAddress4);
-    EXPECT_EQ("2a00:0:0:1190:1::"_s, ipv6);
+TEST(OpenSSLHelper, SummarySubjectFallsBack)
+{
+    auto organizationOnly = OpenSSL::createSummaryInfo(makeCertificatePEM({ { "O", "WebKit" } }, nullptr));
+    ASSERT_TRUE(organizationOnly);
+    EXPECT_EQ("true"_s, organizationOnly->subject);
+    EXPECT_TRUE(organizationOnly->dnsNames.isEmpty());
 
-    // Test zero compression at the beginning of string.
-    unsigned char ipAddress5[] = { 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x11, 0x90, 0x0, 0x0, 0x0, 0x01, 0x0, 0x0, 0x0, 0x0 };
-    ipv6 = OpenSSL::canonicalizeIPv6Address(ipAddress5);
-    EXPECT_EQ("::1190:0:1:0:0"_s, ipv6);
+    // Neither CN nor O: the whole subject as X509_NAME_print_ex prints it.
+    auto neither = OpenSSL::createSummaryInfo(makeCertificatePEM({ { "C", "US" }, { "L", "Cupertino" } }, nullptr));
+    ASSERT_TRUE(neither);
+    EXPECT_TRUE(neither->subject.contains("Cupertino"_s));
+    EXPECT_LT(neither->subject.find("Cupertino"_s), neither->subject.find("US"_s));
 
-    // Test zero compression only done once.
-    unsigned char ipAddress6[] = { 0x0, 0x01, 0x0, 0x01, 0x0, 0x0, 0x11, 0x90, 0x0, 0x0, 0x0, 0x0, 0x0, 0x01, 0x0, 0x0 };
-    ipv6 = OpenSSL::canonicalizeIPv6Address(ipAddress6);
-    EXPECT_EQ("1:1:0:1190::1:0"_s, ipv6);
+    auto empty = OpenSSL::createSummaryInfo(makeCertificatePEM({ }, nullptr));
+    ASSERT_TRUE(empty);
+    EXPECT_TRUE(empty->subject.isNull());
+}
 
-    // Make sure noncompressable IPv6 is the same.
-    unsigned char ipAddress7[] = { 0x12, 0x34, 0x56, 0x78, 0xab, 0xcd, 0x12, 0x34, 0x56, 0x78, 0xab, 0xcd, 0x12, 0x34, 0x56, 0x78 };
-    ipv6 = OpenSSL::canonicalizeIPv6Address(ipAddress7);
-    EXPECT_EQ("1234:5678:abcd:1234:5678:abcd:1234:5678"_s, ipv6);
-
-    // When there are multiple consecutive octet sections that can be compressed, make sure the first occurring one is compressed.
-    unsigned char ipAddress8[] = { 0x0, 0x01, 0x0, 0x0, 0x0, 0x0, 0x0, 0x01, 0x0, 0x0, 0x0, 0x0, 0x0, 0x01, 0x0, 0x0 };
-    ipv6 = OpenSSL::canonicalizeIPv6Address(ipAddress8);
-    EXPECT_EQ("1::1:0:0:1:0"_s, ipv6);
+TEST(OpenSSLHelper, CertificateChainOfNoContext)
+{
+    EXPECT_TRUE(OpenSSL::createCertificateChain(nullptr).isEmpty());
 }
 
 }

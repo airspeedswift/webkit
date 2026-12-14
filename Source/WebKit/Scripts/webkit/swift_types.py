@@ -115,6 +115,7 @@ _CXX_DECODED_TYPES = {
     'WebCore::DOMCacheIdentifier': ('WebCore.DOMCacheIdentifier', 'IPCCoding.CxxDecoded.DOMCacheIdentifier'),
     'WebCore::ClientOrigin': ('WebCore.ClientOrigin', 'IPCCoding.CxxDecoded.ClientOrigin'),
     'WebCore::DOMCacheEngine::CacheInfos': ('WebCore.DOMCacheEngine.CacheInfos', 'IPCCoding.CxxDecoded.CacheInfos'),
+    'IPC::SharedBufferReference': ('IPC.SharedBufferReference', 'IPCCoding.CxxDecoded.SharedBufferReference'),
 }
 
 
@@ -195,6 +196,9 @@ CXX_ENUM_TYPES = {
     # The CG renderer's text drawing.
     'WebCore::FontSmoothingMode': 'WebCore.FontSmoothingMode',
     'WebCore::StrokeStyle': 'WebCore.StrokeStyle',
+    # The network process's local network access and service worker context messages, whose C++ takes them as they are.
+    'WebCore::IPAddressSpace': 'WebCore.IPAddressSpace',
+    'WebCore::CrossOriginEmbedderPolicyValue': 'WebCore.CrossOriginEmbedderPolicyValue',
     # The generated message names (MessageNames.h), in no .serialization.in: SwiftCoding.swift says which values C++ declares, as
     # WTF::isValidEnum<IPC::MessageName>() does.
     'IPC::MessageName': 'IPC.MessageName',

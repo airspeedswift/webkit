@@ -25,24 +25,29 @@
 
 #pragma once
 
+#include "AuthenticationChallengeDisposition.h"
 #include "NetworkDataTask.h"
 #include "NetworkLoadParameters.h"
-#include <WebCore/CurlRequestClient.h>
+#include <WebCore/AuthenticationChallenge.h>
+#include <WebCore/CurlRequest.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/ProtectionSpace.h>
 #include <WebCore/ResourceResponse.h>
 #include <WebCore/ShouldRelaxThirdPartyCookieBlocking.h>
 #include <wtf/FileHandle.h>
 #include <wtf/MonotonicTime.h>
+#include <wtf/SwiftBridging.h>
 
 namespace WebCore {
-class CurlRequest;
 class SharedBuffer;
 }
 
 namespace WebKit {
 
-class NetworkDataTaskCurl final : public NetworkDataTask, public WebCore::CurlRequestClient {
+// resume, cancel, invalidateAndCancel, state, setTimingAllowFailedFlag, shouldStartHTTPRedirection,
+// shouldRedirectAsGET, continueHTTPRedirection, continueProxyAuthentication, continueServerTrustEvaluation,
+// restartWithCredential, continueHttpAuthentication, curlDidSendData, blockCookies and deleteDownloadFile are implemented in NetworkDataTaskCurl.swift.
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkDataTaskCurl.swift") NetworkDataTaskCurl final : public NetworkDataTask {
 public:
     static Ref<NetworkDataTask> create(NetworkSession& session, NetworkDataTaskClient& client, const NetworkLoadParameters& parameters)
     {
@@ -50,9 +55,6 @@ public:
     }
 
     ~NetworkDataTaskCurl();
-
-    void ref() const final { NetworkDataTask::ref(); }
-    void deref() const final { NetworkDataTask::deref(); }
 
 private:
     enum class RequestStatus {
@@ -68,37 +70,49 @@ private:
     NetworkDataTask::State state() const override;
     void setTimingAllowFailedFlag() final;
 
-    Ref<WebCore::CurlRequest> createCurlRequest(WebCore::ResourceRequest&&, RequestStatus = RequestStatus::NewRequest);
-    void curlDidSendData(WebCore::CurlRequest&, unsigned long long, unsigned long long) override;
-    void curlDidReceiveResponse(WebCore::CurlRequest&, WebCore::CurlResponse&&) override;
-    void curlDidReceiveData(WebCore::CurlRequest&, Ref<WebCore::SharedBuffer>&&) override;
-    void curlDidComplete(WebCore::CurlRequest&, WebCore::NetworkLoadMetrics&&) override;
-    void curlDidFailWithError(WebCore::CurlRequest&, WebCore::ResourceError&&, WebCore::CertificateInfo&&) override;
+    // By value, so that Swift can call it (C++ callers move their request in).
+    Ref<WebCore::CurlRequest> createCurlRequest(WebCore::ResourceRequest, RequestStatus = RequestStatus::NewRequest);
+    // The curl request's notifications (createCurlRequest).
+    void curlDidSendData(WebCore::CurlRequest&, unsigned long long, unsigned long long);
+    void curlDidReceiveResponse(WebCore::CurlRequest&, WebCore::CurlResponse&&);
+    void curlDidReceiveData(WebCore::CurlRequest&, Ref<WebCore::SharedBuffer>&&);
+    void curlDidComplete(WebCore::CurlRequest&, WebCore::NetworkLoadMetrics&&);
+    void curlDidFailWithError(WebCore::CurlRequest&, WebCore::ResourceError&&, WebCore::CertificateInfo&&);
 
     void invokeDidReceiveResponse();
 
     bool shouldStartHTTPRedirection();
-    bool shouldRedirectAsGET(const WebCore::ResourceRequest&, bool crossOrigin);
+    bool shouldRedirectAsGET(WebCore::ResourceRequest, bool crossOrigin);
     void willPerformHTTPRedirection();
+    void continueHTTPRedirection(WebCore::ResourceRequest, bool didChangeCredential);
+    // By value, for NetworkDataTaskCurl.swift.
+    WebCore::Credential initialCredentialCopy() const { return m_initialCredential; }
+    WebCore::ResourceRequest requestWithReferrerRestrictedIfNeeded(WebCore::ResourceRequest request) { restrictRequestReferrerToOriginIfNeeded(request); return request; }
 
     void tryHttpAuthentication(WebCore::AuthenticationChallenge&&);
+    void continueHttpAuthentication(WebCore::AuthenticationChallenge, AuthenticationChallengeDisposition, WebCore::Credential);
+    // For NetworkDataTaskCurl.swift, which cannot reach the credential storage (a reference into the storage session).
+    void storeCredentialForChallenge(const WebCore::Credential&, const WebCore::AuthenticationChallenge&);
     void tryProxyAuthentication(WebCore::AuthenticationChallenge&&);
+    void continueProxyAuthentication(WebCore::AuthenticationChallenge, AuthenticationChallengeDisposition, WebCore::Credential);
+    void setProxyCredential(WebCore::Credential);
     void tryServerTrustEvaluation(WebCore::AuthenticationChallenge&&);
-    void restartWithCredential(const WebCore::ProtectionSpace&, const WebCore::Credential&);
+    void continueServerTrustEvaluation(WebCore::AuthenticationChallenge, AuthenticationChallengeDisposition, WebCore::Credential);
+    void restartWithCredential(WebCore::ProtectionSpace, WebCore::Credential);
 
     void appendCookieHeader(WebCore::ResourceRequest&);
     void handleCookieHeaders(const WebCore::ResourceRequest&, const WebCore::CurlResponse&);
 
-    bool isThirdPartyRequest(const WebCore::ResourceRequest&);
     bool shouldBlockCookies(const WebCore::ResourceRequest&);
     void blockCookies();
-    void unblockCookies();
 
     void updateNetworkLoadMetrics(WebCore::NetworkLoadMetrics&);
 
     void setPendingDownloadLocation(const String&, SandboxExtension::Handle&&, bool /*allowOverwrite*/) override;
     String suggestedFilename() const override;
     void deleteDownloadFile();
+    // By value, for NetworkDataTaskCurl.swift.
+    String pendingDownloadLocationCopy() const { return pendingDownloadLocation(); }
 
     Markable<WebCore::FrameIdentifier> m_frameID;
     Markable<WebPageProxyIdentifier> m_webPageProxyID;
@@ -119,6 +133,6 @@ private:
     MonotonicTime m_startTime;
     bool m_failsTAOCheck { false };
     bool m_hasCrossOriginRedirect { false };
-};
+} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(.ref, .deref);
 
 } // namespace WebKit

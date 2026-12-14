@@ -28,18 +28,9 @@
 
 #if USE(CURL)
 
-#if PLATFORM(WIN)
-#include <winsock2.h>
-#endif
-
-#include <curl/curl.h>
-#include <wtf/text/MakeString.h>
+#include "WebCore-Swift.h"
 
 namespace WebCore {
-
-static constexpr uint16_t SocksProxyPort = 1080;
-
-static std::optional<String> createProxyUrl(const URL&);
 
 CurlProxySettings::CurlProxySettings(URL&& proxyUrl, String&& ignoreHosts)
     : m_mode(Mode::Custom)
@@ -52,10 +43,11 @@ CurlProxySettings::CurlProxySettings(URL&& proxyUrl, String&& ignoreHosts)
     rebuildUrl();
 }
 
+// The proxy URL with its port and the authentication method are Swift's (CurlProxySettings.swift).
 void CurlProxySettings::rebuildUrl()
 {
-    if (auto url = createProxyUrl(m_url))
-        m_urlSerializedWithPort = WTF::move(*url);
+    if (auto url = curlProxySerializedURL(m_url); !url.isNull())
+        m_urlSerializedWithPort = WTF::move(url);
 }
 
 void CurlProxySettings::setUserPass(const String& user, const String& password)
@@ -66,27 +58,9 @@ void CurlProxySettings::setUserPass(const String& user, const String& password)
     rebuildUrl();
 }
 
-static long determineAuthMethod(long authMethod)
-{
-    if (authMethod & CURLAUTH_NEGOTIATE)
-        return CURLAUTH_NEGOTIATE;
-    if (authMethod & CURLAUTH_DIGEST)
-        return CURLAUTH_DIGEST;
-    if (authMethod & CURLAUTH_NTLM)
-        return CURLAUTH_NTLM;
-    if (authMethod & CURLAUTH_BASIC)
-        return CURLAUTH_BASIC;
-    return CURLAUTH_NONE;
-}
-
 void CurlProxySettings::setAuthMethod(long authMethod)
 {
-    m_authMethod = determineAuthMethod(authMethod);
-}
-
-bool protocolIsInSocksFamily(const URL& url)
-{
-    return url.protocolIs("socks4"_s) || url.protocolIs("socks4a"_s) || url.protocolIs("socks5"_s) || url.protocolIs("socks5h"_s);
+    m_authMethod = curlProxyAuthMethod(authMethod);
 }
 
 CurlProxySettings::IPCData CurlProxySettings::toIPCData() const
@@ -114,39 +88,6 @@ CurlProxySettings CurlProxySettings::fromIPCData(CurlProxySettings::IPCData&& ip
             return CurlProxySettings { WTF::move(customData.url), WTF::move(customData.ignoreHosts) };
         }
     );
-}
-
-static std::optional<uint16_t> getProxyPort(const URL& url)
-{
-    auto port = url.port();
-    if (port)
-        return port;
-
-    // For Curl port, if port number is not specified for HTTP Proxy protocol, port 80 is used.
-    // This differs for libcurl's default port number for HTTP proxy whose value (1080) is for socks.
-    if (url.protocolIsInHTTPFamily())
-        return defaultPortForProtocol(url.protocol());
-
-    if (protocolIsInSocksFamily(url))
-        return SocksProxyPort;
-
-    return std::nullopt;
-}
-
-static std::optional<String> createProxyUrl(const URL &url)
-{
-    if (url.isEmpty() || url.host().isEmpty())
-        return std::nullopt;
-
-    if (!url.protocolIsInHTTPFamily() && !protocolIsInSocksFamily(url))
-        return std::nullopt;
-
-    auto port = getProxyPort(url);
-    if (!port)
-        return std::nullopt;
-
-    auto userpass = url.hasCredentials() ? makeString(url.user(), ':', url.password(), '@') : String();
-    return makeString(url.protocol(), "://"_s, userpass, url.host(), ':', *port);
 }
 
 }

@@ -40,7 +40,6 @@ final class NetworkCacheSpeculativeLoad {
 
     private let cache: NetworkDiskCache
     private let client: WebKit.NetworkCache.SpeculativeLoad
-    private var networkLoad: WebKit.NetworkLoad?
     private var completionHandler: ((NetworkCacheEntry?) -> Void)?
     let originalRequest: WebCore.ResourceRequest
     private var response = WebCore.ResourceResponse()
@@ -69,20 +68,16 @@ final class NetworkCacheSpeculativeLoad {
         self.cacheEntry = entryForValidation
 
         setEventHandler()
-        networkLoad =
-            client.createNetworkLoad(
-                frameID,
-                originalRequest,
-                loadOptions.isNavigatingToAppBoundDomain,
-                loadOptions.allowPrivacyProxy,
-                loadOptions.advancedPrivacyProtections,
-                cache.sessionID
-            )
-            .get()
-        // Stored before it starts: the start can deliver an event, which may complete and clear it.
-        if let networkLoad {
-            networkLoad.startWithScheduling()
-        } else {
+        // The client keeps the load it starts: the start can deliver an event, which may complete and clear it.
+        let started = client.startNetworkLoad(
+            frameID,
+            originalRequest,
+            loadOptions.isNavigatingToAppBoundDomain,
+            loadOptions.allowPrivacyProxy,
+            loadOptions.advancedPrivacyProtections,
+            cache.sessionID
+        )
+        if !started {
             let handler = self.completionHandler.take()
             WebKit.NetworkCache.dispatchOnMain(
                 consuming: .init {
@@ -98,10 +93,9 @@ final class NetworkCacheSpeculativeLoad {
     }
 
     func cancel() {
-        guard let networkLoad = networkLoad.take() else {
+        guard client.cancelNetworkLoad() else {
             return
         }
-        networkLoad.cancel()
         completionHandler.take()?(nil)
     }
 
@@ -223,7 +217,7 @@ final class NetworkCacheSpeculativeLoad {
             return
         }
         didCompleteLoad = true
-        networkLoad = nil
+        client.clearNetworkLoad()
 
         // Make sure speculatively revalidated resources do not get validated by the NetworkResourceLoader again.
         cacheEntry?.setNeedsValidation(false)

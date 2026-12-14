@@ -57,6 +57,8 @@ struct NetworkResourceLoadParameters {
     NODELETE RefPtr<WebCore::SecurityOrigin> parentOrigin() const;
     NetworkLoadParameters networkLoadParameters() const;
     WebCore::SecurityOriginData topOriginForServiceWorkers(const WebCore::ResourceRequest&) const;
+    // By value, for Swift, which sees the vector's elements through unsafe pointers.
+    Ref<WebCore::SecurityOrigin> frameAncestorOriginAt(size_t index) const { return frameAncestorOrigins[index]; }
 
     WebPageProxyIdentifier webPageProxyID;
     WebCore::PageIdentifier webPageID;

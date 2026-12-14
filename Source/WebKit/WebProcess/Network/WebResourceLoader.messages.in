@@ -22,7 +22,8 @@
 
 [
     DispatchedFrom=Networking,
-    DispatchedTo=WebContent
+    DispatchedTo=WebContent,
+    CxxSenders
 ]
 messages -> WebResourceLoader {
     WillSendRequest(WebCore::ResourceRequest request, IPC::FormDataReference requestBody, WebCore::ResourceResponse redirectResponse) -> (WebCore::ResourceRequest newRequest, bool isAllowedToAskUserForCredentials)

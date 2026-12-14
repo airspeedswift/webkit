@@ -292,7 +292,7 @@ extension WebKit.ServiceWorkerFetchTask {
         }
         let loader = protectedLoader
         let newRequest = redirectedCurrentRequest(response)
-        loader.willSendServiceWorkerRedirectedRequest(consuming: m_currentRequest, consuming: newRequest, consuming: response)
+        loader.willSendServiceWorkerRedirectedRequest(m_currentRequest, newRequest, response)
     }
 
     @cxx

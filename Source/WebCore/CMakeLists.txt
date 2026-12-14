@@ -3554,6 +3554,27 @@ if (ENABLE_WEB_AUDIO)
         platform/audio/VectorMath.cpp
         platform/audio/ZeroPole.cpp)
 endif ()
+if (USE_CURL)
+    # The trampolines that call the curl back end's Swift, the C++ forms of its certificate code, and the C++ shells of
+    # its parsers, cookie database, proxy settings and public suffix lookups.
+    list(APPEND _webcore_swift_interop_sources_all_ports
+        platform/network/curl/AuthenticationChallengeCurl.cpp
+        platform/network/curl/CookieJarDB.cpp
+        platform/network/curl/CookieUtil.cpp
+        platform/network/curl/CurlContext.cpp
+        platform/network/curl/CurlMultipartHandle.cpp
+        platform/network/curl/CurlProxySettings.cpp
+        platform/network/curl/CurlRequest.cpp
+        platform/network/curl/CurlStreamScheduler.cpp
+        platform/network/curl/CurlSwiftBoundary.cpp
+        platform/network/curl/OpenSSLHelper.cpp
+        platform/network/curl/OpenSSLSwiftBoundary.cpp
+        platform/network/curl/PublicSuffixStoreCurl.cpp
+        platform/network/curl/ResourceErrorCurl.cpp
+        platform/network/curl/ResourceRequestCurl.cpp
+        platform/network/curl/ResourceResponseCurl.cpp
+    )
+endif ()
 # The C++ of the Swift ports that only the Apple ports have.
 set(_webcore_swift_interop_sources_apple
     page/scrolling/mac/ScrollerPairMac.mm
@@ -5374,6 +5395,12 @@ else ()
         platform/network/HTTPStatusCodes.h platform/network/StoredCredentialsPolicy.h)
     if (USE_CURL)
         list(APPEND _webcore_swift_core_submodules platform/network/curl/ResourceResponse.h)
+        # The curl back end's multipart parser and cookie storage (CurlMultipartHandle.swift, CookieUtil.swift,
+        # CookieJarDB.swift).
+        list(APPEND _webcore_swift_core_submodules platform/Cookie.h platform/network/ParsedContentType.h
+            platform/network/curl/CookieJarDBSwiftTypes.h platform/network/curl/CurlParsersSwiftTypes.h)
+        # CurlRequest.swift: a local file's MIME type.
+        list(APPEND _webcore_swift_core_submodules platform/MIMETypeRegistry.h)
     elseif (PORT STREQUAL "GTK" OR PORT STREQUAL "WPE")
         # USE(SOUP) (PlatformUse.h); their PlatformGTK.cmake and PlatformWPE.cmake include platform/Soup.cmake.
         list(APPEND _webcore_swift_core_submodules platform/network/soup/ResourceResponse.h)
@@ -5388,6 +5415,12 @@ else ()
         "        header \"${WEBCORE_DIR}/platform/network/HTTPHeaderParsersTypes.h\"\n"
         # LinkHeader.swift's return type, which the Apple ports' Swift sees through the framework's umbrella.
         "        header \"${WEBCORE_DIR}/loader/LinkHeader.h\"\n"
+        "        requires cplusplus\n"
+        "        export *\n"
+        "    }\n"
+        # NetworkConnectionToWebProcess.swift's storage access quirk lookup.
+        "    explicit module StorageAccessQuirks {\n"
+        "        header \"${WEBCORE_DIR}/platform/network/StorageAccessQuirks.h\"\n"
         "        requires cplusplus\n"
         "        export *\n"
         "    }\n")
@@ -5678,6 +5711,28 @@ else ()
         platform/graphics/ImageBuffer.h
         platform/graphics/PixelFormat.h
     )
+    if (USE_CURL)
+        # The curl back end's Swift: the typed forms of libcurl's variadic functions and OpenSSL's macros.
+        string(APPEND _webcore_swift_modules
+            "    explicit module CurlSwiftBoundary {\n"
+            "        header \"${WEBCORE_DIR}/platform/network/curl/CurlSwiftBoundaryTypes.h\"\n"
+            "        header \"${WEBCORE_DIR}/platform/network/curl/CurlSwiftBoundary.h\"\n"
+            "        header \"${WEBCORE_DIR}/platform/network/curl/CurlStreamSwiftBoundary.h\"\n"
+            "        header \"${WEBCORE_DIR}/platform/network/curl/OpenSSLSwiftBoundary.h\"\n"
+            "        requires cplusplus\n"
+            "        export *\n"
+            "    }\n"
+            "    explicit module CurlContext {\n"
+            "        header \"${WEBCORE_DIR}/platform/network/curl/CurlContext.h\"\n"
+            "        requires cplusplus\n"
+            "        export *\n"
+            "    }\n"
+            "    explicit module CurlRequest {\n"
+            "        header \"${WEBCORE_DIR}/platform/network/curl/CurlRequest.h\"\n"
+            "        requires cplusplus\n"
+            "        export *\n"
+            "    }\n")
+    endif ()
     # The RenderLayer subsystem's Swift imports WebCore_Private whole, as the Apple ports' umbrella has every private
     # header: here the headers it needs are one non-explicit submodule, which `internal import WebCore_Private` sees.
     string(APPEND _webcore_swift_modules
@@ -5838,6 +5893,27 @@ target_sources(WebCore PRIVATE ${WebCore_WEBGPU_DOM_SWIFT_SOURCES})
 if (ENABLE_WEB_AUDIO)
     list(TRANSFORM WebCore_AUDIO_DSP_SWIFT_SOURCES PREPEND "${WEBCORE_DIR}/")
     target_sources(WebCore PRIVATE ${WebCore_AUDIO_DSP_SWIFT_SOURCES})
+endif ()
+
+# The curl back end's Swift, on the ports that build curl (platform/Curl.cmake).
+if (USE_CURL)
+    target_sources(WebCore PRIVATE
+        "${WEBCORE_DIR}/platform/network/curl/CookieJarDB.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CookieUtil.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlContext.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlFormDataStream.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlMultipartHandle.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlProxySettings.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlRequest.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlRequestScheduler.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlRequestStatus.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlSSLVerifier.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlStream.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlStreamScheduler.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlTransferCallbacks.swift"
+        "${WEBCORE_DIR}/platform/network/curl/CurlTransferHandle.swift"
+        "${WEBCORE_DIR}/platform/network/curl/OpenSSLHelper.swift"
+        "${WEBCORE_DIR}/platform/network/curl/PublicSuffixStoreCurl.swift")
 endif ()
 
 WEBKIT_FRAMEWORK(WebCore)

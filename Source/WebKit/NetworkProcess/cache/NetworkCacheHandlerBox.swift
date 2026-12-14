@@ -21,7 +21,7 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-/// A C++ caller's handler, held in a class because a closure cannot capture a move-only `WTF::Function`.
+/// A completion handler, C++ or Swift, held in a class so that a closure can capture it and call it once.
 final class NetworkCacheHandlerBox<Handler: ~Copyable> {
     var handler: Handler
 

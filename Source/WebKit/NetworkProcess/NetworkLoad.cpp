@@ -28,14 +28,13 @@
 
 #include "AuthenticationChallengeDisposition.h"
 #include "AuthenticationManager.h"
-#include "MessageSenderInlines.h"
 #include "NetworkDataTaskBlob.h"
 #include "NetworkLoadClient.h"
 #include "NetworkLoadScheduler.h"
 #include "NetworkProcess.h"
-#include "NetworkProcessProxyMessages.h"
 #include "NetworkSession.h"
 #include "WebErrors.h"
+#include "WebKit-Swift.h"
 #include <WebCore/AuthenticationChallenge.h>
 #include <WebCore/HTTPStatusCodes.h>
 #include <WebCore/ResourceRequest.h>
@@ -243,9 +242,13 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkLoad::ConditionEmulator);
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkLoad);
 
+// The load's decisions, its identifier, webFrameID, webPageID and didNegotiateModernTLS are NetworkLoadImpl's
+// (NetworkLoad.swift).
+
 NetworkLoad::NetworkLoad(NetworkLoadClient& client, NetworkLoadParameters&& parameters, NetworkSession& networkSession)
     : m_client(client)
     , m_parameters(WTF::move(parameters))
+    , m_impl(new Impl(Impl::init(Impl::createIdentifier(), m_parameters.webFrameID, m_parameters.webPageID)))
     , m_currentRequest(m_parameters.request)
 {
     if (m_parameters.request.url().protocolIsBlob())
@@ -256,22 +259,30 @@ NetworkLoad::NetworkLoad(NetworkLoadClient& client, NetworkLoadParameters&& para
 
 NetworkLoad::NetworkLoad(NetworkLoadClient& client, NetworkSession& networkSession, NOESCAPE const CreateTaskCallback& createTask)
     : m_client(client)
+    , m_impl(new Impl(Impl::init(Impl::createIdentifier(), m_parameters.webFrameID, m_parameters.webPageID)))
     , m_task(createTask(*this))
 {
 }
 
-std::optional<WebCore::FrameIdentifier> NetworkLoad::webFrameID() const
+uint64_t NetworkLoad::identifier() const
 {
-    if (parameters().webFrameID)
-        return parameters().webFrameID;
-    return std::nullopt;
+    return m_impl->identifier();
 }
 
-std::optional<WebCore::PageIdentifier> NetworkLoad::webPageID() const
+NetworkLoaderOptionalFrameIdentifier NetworkLoad::webFrameID() const
 {
-    if (parameters().webPageID)
-        return parameters().webPageID;
-    return std::nullopt;
+    return m_impl->webFrameID();
+}
+
+NetworkLoaderOptionalPageIdentifier NetworkLoad::webPageID() const
+{
+    return m_impl->webPageID();
+}
+
+uint64_t NetworkLoad::webPageKey() const
+{
+    auto page = webPageID();
+    return page ? page->toUInt64() : 0;
 }
 
 void NetworkLoad::start()
@@ -286,16 +297,6 @@ void NetworkLoad::start()
         task->resume();
 }
 
-void NetworkLoad::startWithScheduling()
-{
-    RefPtr task = m_task;
-    if (!task || !task->networkSession())
-        return;
-    Ref scheduler = protect(task->networkSession())->networkLoadScheduler();
-    m_scheduler = scheduler.get();
-    scheduler->schedule(*this);
-}
-
 NetworkLoad::~NetworkLoad()
 {
     RELEASE_ASSERT(RunLoop::isMain());
@@ -304,6 +305,9 @@ NetworkLoad::~NetworkLoad()
         scheduler->unschedule(*this);
     if (auto* task = m_task.get())
         task->clearClient();
+
+    // The Swift state goes while the load is whole (its scheduler, above, reads the identifier from it).
+    m_impl = nullptr;
 }
 
 void NetworkLoad::cancel()
@@ -423,10 +427,8 @@ void NetworkLoad::willPerformHTTPRedirection(ResourceResponse&& redirectResponse
     redirectResponse.setSource(ResourceResponse::Source::Network);
 
     auto oldRequest = WTF::move(m_currentRequest);
-    request.setRequester(oldRequest.requester());
-
-    m_currentRequest = request;
-    client->willSendRedirectedRequest(WTF::move(oldRequest), WTF::move(request), WTF::move(redirectResponse), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)] (ResourceRequest&& newRequest) mutable {
+    m_currentRequest = m_impl->willPerformHTTPRedirection(WTF::move(request), oldRequest.requester());
+    client->willSendRedirectedRequest(WTF::move(oldRequest), ResourceRequest { m_currentRequest }, WTF::move(redirectResponse), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](ResourceRequest&& newRequest) mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return completionHandler({ });
@@ -528,7 +530,7 @@ void NetworkLoad::didReceiveData(const WebCore::SharedBuffer& buffer)
 void NetworkLoad::didCompleteWithError(const ResourceError& error, const WebCore::NetworkLoadMetrics& networkLoadMetrics)
 {
     if (RefPtr scheduler = std::exchange(m_scheduler, nullptr).get())
-        scheduler->unschedule(*this, &networkLoadMetrics);
+        scheduler->unscheduleCompletedLoad(*this, networkLoadMetrics);
 
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
     if (m_conditionEmulator && protect(m_conditionEmulator)->deferCompletion(error, networkLoadMetrics)) [[unlikely]]
@@ -544,24 +546,6 @@ void NetworkLoad::didCompleteWithError(const ResourceError& error, const WebCore
     else
         client->didFailLoading(error);
 }
-
-void NetworkLoad::didSendData(uint64_t totalBytesSent, uint64_t totalBytesExpectedToSend)
-{
-    if (RefPtr client = m_client.get())
-        client->didSendData(totalBytesSent, totalBytesExpectedToSend);
-}
-
-#if ENABLE(INSPECTOR_NETWORK_THROTTLING)
-
-void NetworkLoad::emulatedConditionsDidChange()
-{
-    if (CheckedPtr conditionEmulator = m_conditionEmulator.get())
-        conditionEmulator->conditionsDidChange();
-    else
-        m_conditionEmulator = ConditionEmulator::tryCreate(*this);
-}
-
-#endif // ENABLE(INSPECTOR_NETWORK_THROTTLING)
 
 void NetworkLoad::wasBlocked()
 {
@@ -587,11 +571,29 @@ void NetworkLoad::wasBlockedByDisabledFTP()
         client->didFailLoading(ftpDisabledError(m_currentRequest));
 }
 
+void NetworkLoad::didSendData(uint64_t totalBytesSent, uint64_t totalBytesExpectedToSend)
+{
+    if (RefPtr client = m_client.get())
+        client->didSendData(totalBytesSent, totalBytesExpectedToSend);
+}
+
 void NetworkLoad::didNegotiateModernTLS(const URL& url)
 {
     if (m_parameters.webPageProxyID)
-        NetworkProcess::singleton().send(Messages::NetworkProcessProxy::DidNegotiateModernTLS(*m_parameters.webPageProxyID, url));
+        m_impl->didNegotiateModernTLS(*m_parameters.webPageProxyID, url);
 }
+
+#if ENABLE(INSPECTOR_NETWORK_THROTTLING)
+
+void NetworkLoad::emulatedConditionsDidChange()
+{
+    if (CheckedPtr conditionEmulator = m_conditionEmulator.get())
+        conditionEmulator->conditionsDidChange();
+    else
+        m_conditionEmulator = ConditionEmulator::tryCreate(*this);
+}
+
+#endif // ENABLE(INSPECTOR_NETWORK_THROTTLING)
 
 String NetworkLoad::description() const
 {
@@ -612,13 +614,6 @@ void NetworkLoad::setTimingAllowFailedFlag()
 {
     if (RefPtr task = m_task)
         task->setTimingAllowFailedFlag();
-}
-
-String NetworkLoad::attributedBundleIdentifier(WebPageProxyIdentifier pageID)
-{
-    if (RefPtr task = m_task)
-        return task->attributedBundleIdentifier(pageID);
-    return { };
 }
 
 size_t NetworkLoad::bytesTransferredOverNetwork() const

@@ -218,8 +218,9 @@ static String describeKey(const Key& key)
 
 static PrefetchCache& prefetchCache()
 {
-    static NeverDestroyed<PrefetchCachePtr> cache { makePrefetchCache() };
-    return *cache.get();
+    // Made by the free function: C++ calls no Swift initializer under Embedded Swift (PrefetchCache.swift).
+    static NeverDestroyed<PrefetchCache> cache { newPrefetchCache() };
+    return cache.get();
 }
 
 // SubresourceInfo's coder is the Swift type's (NetworkCacheSubresources.swift).

@@ -30,10 +30,10 @@ messages -> NetworkProcessConnection WantsDispatchMessage {
     DidCacheResource(WebCore::ResourceRequest request, WebCore::ShareableResourceHandle resource)
 #endif
 
-    DidFinishPreconnection(WebCore::ResourceLoaderIdentifier preconnectionIdentifier, WebCore::ResourceError error)
-    SetOnLineState(bool isOnLine);
-    CookieAcceptPolicyChanged(enum:uint8_t WebCore::HTTPCookieAcceptPolicy policy);
-    UpdateCachedCookiesEnabled();
+    DidFinishPreconnection(WebCore::ResourceLoaderIdentifier preconnectionIdentifier, WebCore::ResourceError error) CxxSender
+    SetOnLineState(bool isOnLine) CxxSender
+    CookieAcceptPolicyChanged(enum:uint8_t WebCore::HTTPCookieAcceptPolicy policy) CxxSender
+    UpdateCachedCookiesEnabled() CxxSender
 
 #if HAVE(COOKIE_CHANGE_LISTENER_API)
     CookiesAdded(String host, Vector<WebCore::Cookie> cookies);
@@ -45,12 +45,12 @@ messages -> NetworkProcessConnection WantsDispatchMessage {
     ConnectToRTCDataChannelRemoteSource(struct WebCore::RTCDataChannelIdentifier source, struct WebCore::RTCDataChannelIdentifier handler) -> (std::optional<bool> result)
 #endif
 
-    MessagesAvailableForPort(struct WebCore::MessagePortIdentifier port)
-    DropNonSerializableInProcessCache(WebCore::NonSerializedDataIdentifier identifier)
+    MessagesAvailableForPort(struct WebCore::MessagePortIdentifier port) CxxSender
+    DropNonSerializableInProcessCache(WebCore::NonSerializedDataIdentifier identifier) CxxSender
 
-    BroadcastConsoleMessage(enum:uint8_t JSC::MessageSource messageSource, enum:uint8_t JSC::MessageLevel messageLevel, String message)
-    NotifyWorkerReportObservers(WebCore::ScriptExecutionContextIdentifier workerIdentifier, Ref<WebCore::Report> report)
-    LoadCancelledDownloadRedirectRequestInFrame(WebCore::ResourceRequest request, WebCore::FrameIdentifier frameID, WebCore::PageIdentifier pageID)
+    BroadcastConsoleMessage(enum:uint8_t JSC::MessageSource messageSource, enum:uint8_t JSC::MessageLevel messageLevel, String message) CxxSender
+    NotifyWorkerReportObservers(WebCore::ScriptExecutionContextIdentifier workerIdentifier, Ref<WebCore::Report> report) CxxSender
+    LoadCancelledDownloadRedirectRequestInFrame(WebCore::ResourceRequest request, WebCore::FrameIdentifier frameID, WebCore::PageIdentifier pageID) CxxSender
 
-    StorageAccessPermissionChanged(WebCore::RegistrableDomain topFrameDomain, WebCore::RegistrableDomain subFrameDomain)
+    StorageAccessPermissionChanged(WebCore::RegistrableDomain topFrameDomain, WebCore::RegistrableDomain subFrameDomain) CxxSender
 }

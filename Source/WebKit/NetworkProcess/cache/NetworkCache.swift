@@ -924,6 +924,8 @@ final class NetworkDiskCache {
 
     // MARK: Retrieve
 
+    /// A C++ caller's retrieve: its handler takes the entry by token (`takeRetrievedEntry`).
+    ///
     /// The storage's or the speculative load's completion keeps `request`, so it is taken `consuming`.
     @used
     func retrieve(
@@ -933,6 +935,31 @@ final class NetworkDiskCache {
         _ allowPrivacyProxy: Bool,
         _ advancedPrivacyProtections: WebKit.NetworkCache.NetworkCacheAdvancedPrivacyProtections,
         _ completionHandler: WebKit.NetworkCache.RetrieveHandlerBox
+    ) {
+        let box = NetworkCacheHandlerBox(Optional(WebKit.NetworkCache.takeRetrieveHandler(completionHandler)))
+        retrieve(request, frameID, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, .cxx(box))
+    }
+
+    /// A Swift caller's retrieve: `completionHandler` is given the entry itself, once, on the main thread.
+    func retrieve(
+        _ request: consuming WebCore.ResourceRequest,
+        _ frameID: WebKit.NetworkCache.OptionalFrameID,
+        _ isNavigatingToAppBoundDomain: WebKit.NetworkCache.OptionalAppBoundDomain,
+        _ allowPrivacyProxy: Bool,
+        _ advancedPrivacyProtections: WebKit.NetworkCache.NetworkCacheAdvancedPrivacyProtections,
+        _ completionHandler: @escaping NetworkCacheSwiftRetrieveHandler
+    ) {
+        let box = NetworkCacheHandlerBox(Optional(completionHandler))
+        retrieve(request, frameID, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections, .swift(box))
+    }
+
+    private func retrieve(
+        _ request: consuming WebCore.ResourceRequest,
+        _ frameID: WebKit.NetworkCache.OptionalFrameID,
+        _ isNavigatingToAppBoundDomain: WebKit.NetworkCache.OptionalAppBoundDomain,
+        _ allowPrivacyProxy: Bool,
+        _ advancedPrivacyProtections: WebKit.NetworkCache.NetworkCacheAdvancedPrivacyProtections,
+        _ completion: NetworkCacheRetrieveCompletion
     ) {
         assert(request.urlCopy().protocolIsInHTTPFamily())
         let loadOptions = NetworkCacheLoadOptions(
@@ -953,8 +980,6 @@ final class NetworkDiskCache {
         info.startTime = WTF.MonotonicTime.now()
         info.priority = priority
 
-        let box = NetworkCacheHandlerBox(Optional(WebKit.NetworkCache.takeRetrieveHandler(completionHandler)))
-
         // Speculative revalidation needs a frame, a speculative load manager, and a request that can use it.
         let canUseSpeculativeRevalidation =
             frameID.hasValue && speculativeLoadManager != nil
@@ -966,7 +991,7 @@ final class NetworkDiskCache {
         let retrieveDecision = Self.makeRetrieveDecision(request)
         info.setRetrieveDecision(retrieveDecision)
         if retrieveDecision != .Yes {
-            completeRetrieve(box, nil, &info)
+            completeRetrieve(completion, nil, &info)
             return
         }
 
@@ -974,7 +999,7 @@ final class NetworkDiskCache {
         if canUseSpeculativeRevalidation, let speculativeLoadManager, let globalFrameID = frameID.value,
             speculativeLoadManager.canRetrieve(storageKey, request, globalFrameID)
         {
-            retrieveSpeculatively(speculativeLoadManager, storageKey, request, info, box)
+            retrieveSpeculatively(speculativeLoadManager, storageKey, request, info, completion)
             return
         }
 
@@ -987,7 +1012,7 @@ final class NetworkDiskCache {
                 storageKey,
                 frameID,
                 loadOptions,
-                box,
+                completion,
                 &info
             )
         }

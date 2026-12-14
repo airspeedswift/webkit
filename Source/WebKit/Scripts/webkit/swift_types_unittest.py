@@ -66,6 +66,7 @@ class SwiftTypeAndCoderTest(unittest.TestCase):
             ('Ref<WebCore::PathImpl>', ('WebCore.PathImpl', 'IPCCoding.CxxDecoded.PathImpl')),
             ('WebCore::ImageBufferFormat', ('WebCore.ImageBufferFormat', 'IPCCoding.CxxDecoded.ImageBufferFormat')),
             ('WebCore::ImageBufferResourceLimits', ('WebCore.ImageBufferResourceLimits', 'IPCCoding.CxxDecoded.ImageBufferResourceLimits')),
+            ('IPC::SharedBufferReference', ('IPC.SharedBufferReference', 'IPCCoding.CxxDecoded.SharedBufferReference')),
             ('std::optional<std::pair<WebCore::CDMMessageType, Ref<WebCore::SharedBuffer>>>', ('(IPCTypes.CDMMessageType, WebCore.SharedBuffer)?', 'IPCCoding.StdOptional<IPCCoding.Pair<IPCTypes.CxxName.WebCore_CDMMessageType, IPCCoding.CxxDecoded.SharedBuffer>>')),
             ('MachSendRight', ('IPCTypes.MachSendRight', 'IPCTypes.MachSendRight')),
             ('WTF::MachSendRight', ('IPCTypes.MachSendRight', 'IPCTypes.MachSendRight')),

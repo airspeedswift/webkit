@@ -26,6 +26,8 @@
 #pragma once
 
 #include "AppPrivacyReport.h"
+#include "BackgroundFetchState.h"
+#include "BackgroundFetchStoreImpl.h"
 #include "DataTaskIdentifier.h"
 #include "NavigatingToAppBoundDomain.h"
 #include "NetworkCacheForward.h"
@@ -33,11 +35,13 @@
 #include "NetworkResourceLoadIdentifier.h"
 #include "NetworkStorageSession.h"
 #include "PrivateClickMeasurementManagerInterface.h"
+#include "PrivateRelayed.h"
 #include "SandboxExtension.h"
 #include "ServiceWorkerSoftUpdateLoader.h"
 #include "WebPageProxyIdentifier.h"
 #include "WebResourceLoadStatisticsStore.h"
 #include <WebCore/BlobRegistryImpl.h>
+#include <WebCore/CertificateInfo.h>
 #include <WebCore/ClientOrigin.h>
 #include <WebCore/DNS.h>
 #include <WebCore/FetchIdentifier.h>
@@ -53,6 +57,7 @@
 #include <wtf/HashSet.h>
 #include <wtf/LazyUniqueRef.h>
 #include <wtf/Ref.h>
+#include <wtf/RefCountable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Seconds.h>
 #include <wtf/TZoneMalloc.h>
@@ -62,7 +67,6 @@
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
-class CertificateInfo;
 enum class IPAddressSpace : uint8_t;
 class ResourceMonitorThrottlerHolder;
 class ResourceRequest;
@@ -98,6 +102,13 @@ class WebResourceLoadStatisticsStore;
 class WebSharedWorkerServer;
 class WebSocketTask;
 class WebSWOriginStore;
+
+// For Swift, which returns a parked loader to C++ in one, and takes a claim's load parameters in the other.
+using RefPtrNetworkResourceLoader = RefPtr<NetworkResourceLoader>;
+// For Swift, which returns the session's background fetch store to SWServer.
+using RefBackgroundFetchStore = Ref<WebCore::BackgroundFetchStore>;
+using NetworkResourceLoadParametersArgument = WTF::MoveOnlyArgument<NetworkResourceLoadParameters>;
+using OptionalIPAddress = std::optional<WebCore::IPAddress>;
 class WebSWServerConnection;
 struct BackgroundFetchState;
 struct NetworkSessionCreationParameters;
@@ -108,7 +119,7 @@ namespace CacheStorage {
 class Engine;
 }
 
-class NetworkSession : public WebCore::SWServerDelegate, public RefCounted<NetworkSession>, public CanMakeCheckedPtr<NetworkSession> {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkSession.swift") NetworkSession : public WebCore::SWServerDelegate, public RefCounted<NetworkSession>, public CanMakeCheckedPtr<NetworkSession> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkSession);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NetworkSession);
 public:
@@ -133,31 +144,37 @@ public:
     SWIFT_UNSAFE void decrementCheckedPtrCount() const final { CanMakeCheckedPtr::decrementCheckedPtrCount(); }
     SWIFT_UNSAFE void setDidBeginCheckedPtrDeletion() final { CanMakeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
 
+    // The replies of the members Swift implements (NetworkSession.swift), named for Swift, which cannot name the specialization.
+    using VoidReply = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
+    using StringReply = WTF::MoveOnlyArgument<CompletionHandler<void(String)>>;
+
     PAL::SessionID sessionID() const { return m_sessionID; }
     SWIFT_MAIN_ACTOR NODELETE NetworkStorageSession* networkStorageSession() const;
 
     void registerNetworkDataTask(NetworkDataTask&);
     void unregisterNetworkDataTask(NetworkDataTask&);
 
-    void destroyPrivateClickMeasurementStore(CompletionHandler<void()>&&);
+    void destroyPrivateClickMeasurementStore(VoidReply);
 
     WebResourceLoadStatisticsStore* resourceLoadStatistics() const LIFETIME_BOUND { return m_resourceLoadStatistics.get(); }
     void setTrackingPreventionEnabled(bool);
     NODELETE bool isTrackingPreventionEnabled() const;
     static WebCore::IsKnownCrossSiteTracker isRequestToKnownCrossSiteTracker(const WebCore::ResourceRequest&);
-    static WebCore::IsKnownCrossSiteTracker isResourceFromKnownCrossSiteTracker(const URL& firstParty, const URL& resource);
+    static WebCore::IsKnownCrossSiteTracker isResourceFromKnownCrossSiteTracker(URL firstParty, URL resource);
     bool isPrevalentDomain(const URL&) const;
+    using WebsiteDataTypes = OptionSet<WebsiteDataType>;
+    using RegistrableDomainSetReply = WTF::MoveOnlyArgument<CompletionHandler<void(HashSet<WebCore::RegistrableDomain>&&)>>;
     void deleteAndRestrictWebsiteDataForRegistrableDomains(OptionSet<WebsiteDataType>, RegistrableDomainsToDeleteOrRestrictWebsiteDataFor&&, CompletionHandler<void(HashSet<WebCore::RegistrableDomain>&&)>&&);
-    void registrableDomainsWithWebsiteData(OptionSet<WebsiteDataType>, CompletionHandler<void(HashSet<WebCore::RegistrableDomain>&&)>&&);
+    void registrableDomainsWithWebsiteData(WebsiteDataTypes, RegistrableDomainSetReply);
     bool enableResourceLoadStatisticsLogTestingEvent() const { return m_enableResourceLoadStatisticsLogTestingEvent; }
     void setResourceLoadStatisticsLogTestingEvent(bool log) { m_enableResourceLoadStatisticsLogTestingEvent = log; }
     virtual bool hasIsolatedSession(const WebCore::RegistrableDomain&) const { return false; }
     virtual void clearIsolatedSessions() { }
     NODELETE void setShouldDowngradeReferrerForTesting(bool);
     NODELETE bool shouldDowngradeReferrer() const;
-    void setThirdPartyCookieBlockingMode(WebCore::ThirdPartyCookieBlockingMode);
+    SWIFT_MAIN_ACTOR void setThirdPartyCookieBlockingMode(WebCore::ThirdPartyCookieBlockingMode);
     WebCore::ThirdPartyCookieBlockingMode thirdPartyCookieBlockingMode() const { return m_thirdPartyCookieBlockingMode; }
-    void setShouldEnbleSameSiteStrictEnforcement(WebCore::SameSiteStrictEnforcementEnabled);
+    SWIFT_MAIN_ACTOR void setShouldEnbleSameSiteStrictEnforcement(WebCore::SameSiteStrictEnforcementEnabled);
     void setExemptAllowlistedCookiesFromITP(bool);
     void setFirstPartyHostCNAMEDomain(String&& firstPartyHost, WebCore::RegistrableDomain&& cnameDomain);
     std::optional<WebCore::RegistrableDomain> firstPartyHostCNAMEDomain(const String& firstPartyHost);
@@ -166,11 +183,12 @@ public:
     void setThirdPartyCNAMEDomainForTesting(WebCore::RegistrableDomain&& domain) { m_thirdPartyCNAMEDomainForTesting = WTF::move(domain); };
     std::optional<WebCore::RegistrableDomain> thirdPartyCNAMEDomainForTesting() const { return m_thirdPartyCNAMEDomainForTesting; }
     void resetFirstPartyDNSData();
-    void destroyResourceLoadStatistics(CompletionHandler<void()>&&);
+    SWIFT_MAIN_ACTOR void destroyResourceLoadStatistics(VoidReply);
 
-    void requestLocalNetworkAccessPermission(WebPageProxyIdentifier, const WebCore::ClientOrigin&, WebCore::IPAddressSpace, CompletionHandler<void(WebCore::PermissionState)>&&);
-
-    WebCore::IPAddressSpace classifyConnectionAddressSpace(const std::optional<WebCore::IPAddress>&, const URL&) const;
+    // Implemented in Swift, which keeps the address space overrides for testing in the session's Swift state, and takes
+    // the port unwrapped (Swift cannot unwrap a std::optional<uint16_t> on Windows).
+    SWIFT_MAIN_ACTOR WebCore::IPAddressSpace classifyConnectionAddressSpaceForPort(OptionalIPAddress, bool hasPort, uint16_t port) const;
+    WebCore::IPAddressSpace classifyConnectionAddressSpace(const std::optional<WebCore::IPAddress>& address, const URL& url) const { auto port = url.port(); return classifyConnectionAddressSpaceForPort(address, !!port, port.value_or(0)); }
 
 #if ENABLE(APP_BOUND_DOMAINS)
     virtual bool hasAppBoundSession() const { return false; }
@@ -181,65 +199,63 @@ public:
     virtual void donateToSKAdNetwork(WebCore::PrivateClickMeasurement&&) { }
     virtual void notifyAdAttributionKitOfSessionTermination() { }
     void handlePrivateClickMeasurementConversion(WebCore::PCM::AttributionTriggerData&&, const URL& requestURL, const WebCore::ResourceRequest& redirectRequest, String&& attributedBundleIdentifier);
-    void simulatePrivateClickMeasurementConversion(int priority, int triggerData, const URL& sourceURL, const URL& destinationURL);
-    void dumpPrivateClickMeasurement(CompletionHandler<void(String)>&&);
-    void clearPrivateClickMeasurement(CompletionHandler<void()>&&);
-    void clearPrivateClickMeasurementForRegistrableDomain(WebCore::RegistrableDomain&&, CompletionHandler<void()>&&);
+    void simulatePrivateClickMeasurementConversion(int priority, int triggerData, URL sourceURL, URL destinationURL);
+    void dumpPrivateClickMeasurement(StringReply);
+    void clearPrivateClickMeasurement(VoidReply);
+    void clearPrivateClickMeasurementForRegistrableDomain(WebCore::RegistrableDomain, VoidReply);
     void setPrivateClickMeasurementOverrideTimerForTesting(bool value);
-    void markAttributedPrivateClickMeasurementsAsExpiredForTesting(CompletionHandler<void()>&&);
-    void setPrivateClickMeasurementTokenPublicKeyURLForTesting(URL&&);
-    void setPrivateClickMeasurementTokenSignatureURLForTesting(URL&&);
-    void setPrivateClickMeasurementAttributionReportURLsForTesting(URL&& sourceURL, URL&& destinationURL);
+    void markAttributedPrivateClickMeasurementsAsExpiredForTesting(VoidReply);
+    void setPrivateClickMeasurementTokenPublicKeyURLForTesting(URL);
+    void setPrivateClickMeasurementTokenSignatureURLForTesting(URL);
+    void setPrivateClickMeasurementAttributionReportURLsForTesting(URL sourceURL, URL destinationURL);
     void markPrivateClickMeasurementsAsExpiredForTesting();
     NODELETE void setPrivateClickMeasurementEphemeralMeasurementForTesting(bool);
-    void setPCMFraudPreventionValuesForTesting(String&& unlinkableToken, String&& secretToken, String&& signature, String&& keyID);
+    void setPCMFraudPreventionValuesForTesting(String unlinkableToken, String secretToken, String signature, String keyID);
     void firePrivateClickMeasurementTimerImmediatelyForTesting();
-    void allowTLSCertificateChainForLocalPCMTesting(const WebCore::CertificateInfo&);
+    void allowTLSCertificateChainForLocalPCMTesting(WebCore::CertificateInfo);
     void setPrivateClickMeasurementAppBundleIDForTesting(String&&);
 
-    void addKeptAliveLoad(Ref<NetworkResourceLoader>&&);
-    void removeKeptAliveLoad(NetworkResourceLoader&);
+    // The kept-alive loads are Swift's (NetworkSession.swift), in the session's Swift state.
+    SWIFT_MAIN_ACTOR void addKeptAliveLoad(NetworkResourceLoader&);
+    SWIFT_MAIN_ACTOR void removeKeptAliveLoad(NetworkResourceLoader&);
 
-    void addLoaderAwaitingWebProcessTransfer(Ref<NetworkResourceLoader>&&);
-    void setParkedLoaderDestinationAndResolvePendingClaims(NetworkResourceLoadIdentifier, WebCore::ProcessIdentifier destinationWebProcess);
-    void removeLoaderWaitingWebProcessTransfer(NetworkResourceLoadIdentifier);
-    size_t loadersAwaitingWebProcessTransferCount() const { return m_loadersAwaitingWebProcessTransfer.size(); }
+    // The loaders awaiting a web process transfer, their destinations, pending claims and expiry are Swift's
+    // (NetworkSession.swift), in the session's Swift state.
+    SWIFT_MAIN_ACTOR void addLoaderAwaitingWebProcessTransfer(NetworkResourceLoader&);
+    SWIFT_MAIN_ACTOR void setParkedLoaderDestinationAndResolvePendingClaims(NetworkResourceLoadIdentifier, WebCore::ProcessIdentifier destinationWebProcess);
+    SWIFT_MAIN_ACTOR void removeLoaderWaitingWebProcessTransfer(NetworkResourceLoadIdentifier);
+    SWIFT_MAIN_ACTOR size_t loadersAwaitingWebProcessTransferCount() const;
+    // False if no loader is parked for this identifier (legitimate fallthrough to fresh load).
+    SWIFT_MAIN_ACTOR bool hasLoaderAwaitingWebProcessTransfer(NetworkResourceLoadIdentifier) const;
 
     enum class LoaderAwaitingWebProcessTransferOutcome : uint8_t {
-        Success, // loader returned in claim.loader
-        NotFound, // no parked loader for this identifier (legitimate fallthrough to fresh load)
-        Pending, // parked loader exists, destination not yet known from UIProcess (caller should queue)
-        WrongCaller, // parked loader exists, destination known, caller is not it (call site MESSAGE_CHECKs)
+        Success, // the caller resumed the parked loader
+        Pending, // destination not yet known from UIProcess (the claim is queued)
+        WrongCaller, // destination known, caller is not it (call site MESSAGE_CHECKs)
+        PendingClaimsFull, // destination not yet known and the pending-claim queue is full (call site MESSAGE_CHECKs)
     };
-    struct LoaderAwaitingWebProcessTransferClaim {
-        RefPtr<NetworkResourceLoader> loader;
-        LoaderAwaitingWebProcessTransferOutcome outcome { LoaderAwaitingWebProcessTransferOutcome::NotFound };
-    };
-    LoaderAwaitingWebProcessTransferClaim takeLoaderAwaitingWebProcessTransfer(NetworkResourceLoadIdentifier, WebCore::ProcessIdentifier callerWebProcess);
+    // The loader must be parked (hasLoaderAwaitingWebProcessTransfer).
+    SWIFT_MAIN_ACTOR LoaderAwaitingWebProcessTransferOutcome claimLoaderAwaitingWebProcessTransfer(NetworkResourceLoadIdentifier, NetworkConnectionToWebProcess& caller, NetworkResourceLoadParametersArgument);
 
     // Unchecked take for the trusted in-NetworkProcess Enhanced Security return-to-sender path, where a
     // declined process swap resumes the load in the original process. There is no untrusted caller to
     // validate here (and the declined loader never had a destination recorded), so this bypasses the
     // ownership check used by the ScheduleResourceLoad IPC path above.
-    RefPtr<NetworkResourceLoader> takeParkedLoaderForOriginalProcess(NetworkResourceLoadIdentifier);
-
-    // Returns false if the per-identifier pending-claim queue is full (caller should MESSAGE_CHECK kill).
-    bool queuePendingLoaderClaim(NetworkResourceLoadIdentifier, WeakPtr<NetworkConnectionToWebProcess>, NetworkResourceLoadParameters&&);
+    SWIFT_MAIN_ACTOR RefPtrNetworkResourceLoader takeParkedLoaderForOriginalProcess(NetworkResourceLoadIdentifier);
 
 #if ENABLE(IPC_TESTING_API)
     // Insert a synthetic parked entry without a real NetworkResourceLoader. Returns false if an entry
     // for `identifier` is already parked. Used by tests to deterministically drive the bind-to-claimant
-    // ownership check in takeLoaderAwaitingWebProcessTransfer.
-    bool addSyntheticLoaderAwaitingWebProcessTransferForTesting(NetworkResourceLoadIdentifier, std::optional<WebCore::ProcessIdentifier> destination);
-    void removeSyntheticLoaderAwaitingWebProcessTransferForTesting(NetworkResourceLoadIdentifier);
+    // ownership check in claimLoaderAwaitingWebProcessTransfer.
+    SWIFT_MAIN_ACTOR bool addSyntheticLoaderAwaitingWebProcessTransferForTesting(NetworkResourceLoadIdentifier, WebCore::ProcessIdentifier destination);
+    SWIFT_MAIN_ACTOR void removeSyntheticLoaderAwaitingWebProcessTransferForTesting(NetworkResourceLoadIdentifier);
 #endif
 
     NetworkCache::Cache* cache() LIFETIME_BOUND { return m_cache.get(); }
 
-// Hidden from Swift: Swift's PrefetchCache is the class in PrefetchCache.swift; only C++ calls this.
-#ifndef __swift__
-    NODELETE PrefetchCache& prefetchCache() LIFETIME_BOUND;
-#endif
+    // The session's prefetch cache, which its Swift state owns.
+    SWIFT_MAIN_ACTOR void clearPrefetchCache();
+    SWIFT_MAIN_ACTOR void storeInPrefetchCache(URL, WebCore::ResourceResponse, PrivateRelayed, RefPtr<WebCore::FragmentedSharedBuffer>);
 
     virtual RefPtr<WebSocketTask> createWebSocketTask(WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, NetworkSocketChannel&, const WebCore::ResourceRequest&, const String& protocol, const WebCore::ClientOrigin&, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, WebCore::StoredCredentialsPolicy, WebCore::IsInitiatedByWorker);
     virtual void removeWebSocketTask(WebSocketTask&) { }
@@ -255,7 +271,7 @@ public:
     bool isStaleWhileRevalidateEnabled() const { return m_isStaleWhileRevalidateEnabled; }
     bool qualifiedServerTrustDebugEnabledForTesting() const { return m_qualifiedServerTrustDebugEnabledForTesting; }
 
-    void lowMemoryHandler(WTF::Critical);
+    SWIFT_MAIN_ACTOR void lowMemoryHandler(WTF::Critical);
 
     void removeSoftUpdateLoader(ServiceWorkerSoftUpdateLoader* loader) { m_softUpdateLoaders.remove(loader); }
     void addNavigationPreloaderTask(ServiceWorkerFetchTask&);
@@ -269,12 +285,15 @@ public:
 
     NODELETE bool hasServiceWorkerDatabasePath() const;
 
-    void getAllBackgroundFetchIdentifiers(CompletionHandler<void(Vector<String>&&)>&&);
-    void getBackgroundFetchState(const String&, CompletionHandler<void(std::optional<BackgroundFetchState>&&)>&&);
-    void abortBackgroundFetch(const String&, CompletionHandler<void()>&&);
-    void pauseBackgroundFetch(const String&, CompletionHandler<void()>&&);
-    void resumeBackgroundFetch(const String&, CompletionHandler<void()>&&);
-    void clickBackgroundFetch(const String&, CompletionHandler<void()>&&);
+    // The background fetch members are Swift's (NetworkSession.swift), which names their replies through these aliases.
+    using StringVectorReply = WTF::MoveOnlyArgument<CompletionHandler<void(Vector<String>&&)>>;
+    using BackgroundFetchStateReply = WTF::MoveOnlyArgument<CompletionHandler<void(std::optional<BackgroundFetchState>&&)>>;
+    void getAllBackgroundFetchIdentifiers(StringVectorReply);
+    void getBackgroundFetchState(String, BackgroundFetchStateReply);
+    void abortBackgroundFetch(String, VoidReply);
+    void pauseBackgroundFetch(String, VoidReply);
+    void resumeBackgroundFetch(String, VoidReply);
+    void clickBackgroundFetch(String, VoidReply);
 
     WebSharedWorkerServer* sharedWorkerServer() LIFETIME_BOUND { return const_cast<WebSharedWorkerServer*>(m_sharedWorkerServer.getIfExists()); }
     WebSharedWorkerServer& ensureSharedWorkerServer() LIFETIME_BOUND { return const_cast<WebSharedWorkerServer&>(m_sharedWorkerServer.get(*this)); }
@@ -334,10 +353,13 @@ public:
     virtual bool hasCompressionDictionarySupport() const { return false; }
 
     void setInspectionForServiceWorkersAllowed(bool);
-    void setPersistedDomains(HashSet<WebCore::RegistrableDomain>&&);
+    SWIFT_MAIN_ACTOR void setPersistedDomains(HashSet<WebCore::RegistrableDomain>);
+    // FIXME: Swift iterating the HashSet references an iterator conformance that does not link on Windows.
+    Vector<WebCore::RegistrableDomain> persistedDomainsVector() const { return copyToVector(m_persistedDomains); }
 
-    void recordHTTPSConnectionTiming(const WebCore::NetworkLoadMetrics&);
-    double currentHTTPSConnectionAverageTiming() const { return m_recentHTTPSConnectionTiming.currentMovingAverage; }
+    // Implemented in Swift, which keeps the recent connection times in the session's Swift state.
+    SWIFT_MAIN_ACTOR void recordHTTPSConnectionTiming(WebCore::NetworkLoadMetrics);
+    SWIFT_MAIN_ACTOR double currentHTTPSConnectionAverageTiming() const;
 
     virtual bool isNetworkSessionCocoa() const { return false; }
 
@@ -360,7 +382,12 @@ public:
 protected:
     NetworkSession(const NetworkSessionCreationParameters&);
 
-    void forwardResourceLoadStatisticsSettings();
+    // Implemented in Swift: the session's Swift state, made for the session and destroyed with it.
+    SWIFT_MAIN_ACTOR uint64_t createSwiftState();
+    SWIFT_MAIN_ACTOR static void destroySwiftState(uint64_t token);
+    uint64_t swiftStateToken() const { return m_swiftStateToken; }
+
+    SWIFT_MAIN_ACTOR void forwardResourceLoadStatisticsSettings();
     NODELETE WebSWOriginStore* swOriginStore() const LIFETIME_BOUND;
 
     // SWServerDelegate
@@ -399,44 +426,8 @@ protected:
     std::optional<WebCore::PrivateClickMeasurement> m_ephemeralMeasurement;
     bool m_isRunningEphemeralMeasurementTest { false };
 
-    HashSet<Ref<NetworkResourceLoader>> m_keptAliveLoads;
+    const uint64_t m_swiftStateToken { createSwiftState() };
 
-    class CachedNetworkResourceLoader : public RefCountedAndCanMakeWeakPtr<CachedNetworkResourceLoader> {
-        WTF_MAKE_TZONE_ALLOCATED(CachedNetworkResourceLoader);
-    public:
-        static Ref<CachedNetworkResourceLoader> create(Ref<NetworkResourceLoader>&&);
-#if ENABLE(IPC_TESTING_API)
-        static Ref<CachedNetworkResourceLoader> createForTesting();
-#endif
-        ~CachedNetworkResourceLoader();
-        RefPtr<NetworkResourceLoader> takeLoader();
-
-        std::optional<WebCore::ProcessIdentifier> destinationWebProcess() const { return m_destinationWebProcess; }
-        void setDestinationWebProcess(WebCore::ProcessIdentifier destination) { m_destinationWebProcess = destination; }
-
-        struct PendingClaim;
-        // Cap the number of pending claims to prevent the WebContent process from
-        // allocating many claims in the NetworkProcess. This limit on claims covers
-        // claims from all processes.
-        static constexpr size_t maxPendingClaims = 4;
-        bool addPendingClaim(WeakPtr<NetworkConnectionToWebProcess>, NetworkResourceLoadParameters&&);
-        Vector<std::unique_ptr<PendingClaim>> takePendingClaims();
-
-    private:
-        explicit CachedNetworkResourceLoader(Ref<NetworkResourceLoader>&&);
-#if ENABLE(IPC_TESTING_API)
-        CachedNetworkResourceLoader();
-#endif
-        void expirationTimerFired();
-
-        WebCore::Timer m_expirationTimer;
-        RefPtr<NetworkResourceLoader> m_loader;
-        std::optional<WebCore::ProcessIdentifier> m_destinationWebProcess;
-        Vector<std::unique_ptr<PendingClaim>> m_pendingClaims;
-    };
-    HashMap<NetworkResourceLoadIdentifier, Ref<CachedNetworkResourceLoader>> m_loadersAwaitingWebProcessTransfer;
-
-    const NetworkCache::PrefetchCachePtr m_prefetchCache;
 
     bool m_isInvalidated { false };
     NetworkCache::NetworkCachePtr m_cache;
@@ -462,12 +453,6 @@ protected:
     bool m_inspectionForServiceWorkersAllowed { true };
     const LazyUniqueRef<NetworkSession, WebSharedWorkerServer> m_sharedWorkerServer;
 
-    struct RecentHTTPSConnectionTiming {
-        static constexpr unsigned maxEntries { 25 };
-        Deque<Seconds, maxEntries> recentConnectionTimings;
-        double currentMovingAverage { 0 };
-    } m_recentHTTPSConnectionTiming;
-
     const Ref<NetworkStorageManager> m_storageManager;
     String m_cacheStorageDirectory;
 
@@ -477,14 +462,7 @@ protected:
 
     HashMap<WebPageProxyIdentifier, String> m_attributedBundleIdentifierFromPageIdentifiers;
 
-    void setIPAddressSpaceOverridesForTesting(const String&);
-
-    struct IPAddressSpaceOverrideForTesting {
-        WebCore::IPAddress address;
-        uint16_t port;
-        WebCore::IPAddressSpace space;
-    };
-    Vector<IPAddressSpaceOverrideForTesting> m_ipAddressSpaceOverridesForTesting;
+    SWIFT_MAIN_ACTOR void setIPAddressSpaceOverridesForTesting(String);
 
     Vector<WebCore::SecurityOriginData> m_mockPushSubscriptionOriginsForTesting;
 #if ENABLE(WEB_PUSH_NOTIFICATIONS)

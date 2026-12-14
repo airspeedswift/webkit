@@ -59,8 +59,6 @@ public:
 
     ErrorRecoveryMethod errorRecoveryMethod() const { return ErrorRecoveryMethod::NoRecovery; }
 
-    static bool platformCompare(const ResourceError& a, const ResourceError& b);
-
 private:
     friend class ResourceErrorBase;
 

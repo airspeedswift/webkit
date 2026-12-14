@@ -25,26 +25,20 @@
 
 #pragma once
 
-#include "CurlContext.h"
-#include <wtf/TZoneMalloc.h>
-#include <wtf/URL.h>
-#include <wtf/UniqueArray.h>
-#include <wtf/Vector.h>
+#include "CertificateInfo.h"
 
 namespace WebCore {
 
-class CurlStreamScheduler;
 class SharedBuffer;
-class SocketStreamError;
 
 using CurlStreamID = uint16_t;
 const CurlStreamID invalidCurlStreamID = 0;
 
+// A WebSocket stream's options and client. The stream itself is CurlStreamImpl (CurlStream.swift), on the stream
+// thread (CurlStreamScheduler.swift).
 class CurlStream {
-    WTF_MAKE_TZONE_ALLOCATED(CurlStream);
-    WTF_MAKE_NONCOPYABLE(CurlStream);
 public:
-    using LocalhostAlias = CurlHandle::LocalhostAlias;
+    enum class LocalhostAlias : bool { Disable, Enable };
 
     enum class ServerTrustEvaluation : bool { Disable, Enable };
 
@@ -53,39 +47,9 @@ public:
         virtual void didOpen(CurlStreamID) = 0;
         virtual void didSendData(CurlStreamID, size_t) = 0;
         virtual void didReceiveData(CurlStreamID, const SharedBuffer&) = 0;
-        virtual void didFail(CurlStreamID, CURLcode, CertificateInfo&&) = 0;
+        // The error code is libcurl's CURLcode.
+        virtual void didFail(CurlStreamID, int errorCode, CertificateInfo&&) = 0;
     };
-
-    static std::unique_ptr<CurlStream> create(CurlStreamScheduler& scheduler, CurlStreamID streamID, URL&& url, ServerTrustEvaluation serverTrustEvaluation, LocalhostAlias localhostAlias)
-    {
-        return makeUnique<CurlStream>(scheduler, streamID, WTF::move(url), serverTrustEvaluation, localhostAlias);
-    }
-
-    CurlStream(CurlStreamScheduler&, CurlStreamID, URL&&, ServerTrustEvaluation, LocalhostAlias);
-    virtual ~CurlStream();
-
-    void send(UniqueArray<uint8_t>&&, size_t);
-
-    void appendMonitoringFd(fd_set&, fd_set&, fd_set&, int&);
-    void tryToTransfer(const fd_set&, const fd_set&, const fd_set&);
-
-private:
-    void destroyHandle();
-
-    void tryToReceive();
-    void tryToSend();
-
-    void notifyFailure(CURLcode);
-
-    static const size_t kReceiveBufferSize = 16 * 1024;
-
-    CurlStreamScheduler& m_scheduler;
-    CurlStreamID m_streamID;
-
-    std::unique_ptr<CurlHandle> m_curlHandle;
-
-    Vector<std::pair<UniqueArray<uint8_t>, size_t>> m_sendBuffers;
-    size_t m_sendBufferOffset { 0 };
 };
 
 } // namespace WebCore

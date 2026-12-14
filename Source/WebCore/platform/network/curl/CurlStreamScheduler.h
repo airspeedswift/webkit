@@ -28,15 +28,14 @@
 #include "CurlStream.h"
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
-#include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
-
-namespace WTF {
-class Thread;
-}
+#include <wtf/URL.h>
+#include <wtf/UniqueArray.h>
 
 namespace WebCore {
 
+// The WebSocket streams' main-thread side: their identifiers and clients. The streams themselves are on the stream
+// thread (CurlStreamWorker, CurlStreamScheduler.swift).
 class CurlStreamScheduler {
     WTF_MAKE_TZONE_ALLOCATED(CurlStreamScheduler);
     WTF_MAKE_NONCOPYABLE(CurlStreamScheduler);
@@ -48,26 +47,12 @@ public:
     WEBCORE_EXPORT void destroyStream(CurlStreamID);
     WEBCORE_EXPORT void send(CurlStreamID, UniqueArray<uint8_t>&&, size_t);
 
-    void callOnWorkerThread(Function<void()>&&);
     void callClientOnMainThread(CurlStreamID, Function<void(CurlStream::Client&)>&&);
 
 private:
-    void startThreadIfNeeded();
-    void stopThreadIfNoMoreJobRunning();
-
-    void executeTasks();
-
-    void workerThread();
-
-    Lock m_mutex;
-    RefPtr<WTF::Thread> m_thread;
-    bool m_runThread { false };
-
     CurlStreamID m_currentStreamID = 1;
 
-    Vector<Function<void()>> m_taskQueue;
     HashMap<CurlStreamID, CurlStream::Client*> m_clientList;
-    HashMap<CurlStreamID, std::unique_ptr<CurlStream>> m_streamList;
 };
 
 } // namespace WebCore

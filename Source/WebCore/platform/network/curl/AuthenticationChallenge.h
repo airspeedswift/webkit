@@ -49,14 +49,13 @@ public:
 
     AuthenticationClient* authenticationClient() const { return nullptr; }
 
+    // By value, for Swift, which cannot hold the references the base class returns.
+    ProtectionSpace protectionSpaceCopy() const { return protectionSpace(); }
+    ResourceError errorCopy() const { return error(); }
+
 private:
-    ProtectionSpace::ServerType protectionSpaceServerTypeFromURI(const URL&, bool isForProxy);
     ProtectionSpace protectionSpaceForPasswordBased(const CurlResponse&, const ResourceResponse&);
     ProtectionSpace protectionSpaceForServerTrust(const URL&, const CertificateInfo&);
-    std::optional<uint16_t> determineProxyPort(const URL&);
-    ProtectionSpace::AuthenticationScheme authenticationSchemeFromCurlAuth(long);
-    String parseRealm(const ResourceResponse&);
-    void removeLeadingAndTrailingQuotes(String&);
 };
 
 } // namespace WebCore

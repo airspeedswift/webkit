@@ -69,6 +69,7 @@
 #include <wtf/MonotonicTime.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RetainPtr.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/WeakPtr.h>
@@ -159,6 +160,11 @@ public:
     using RedirectDomain = WebCore::RegistrableDomain;
     using DomainInNeedOfStorageAccess = WebCore::RegistrableDomain;
     using OpenerDomain = WebCore::RegistrableDomain;
+
+    // The replies of the message handlers that Swift implements (NetworkProcess+Loading.swift), by the name Swift knows
+    // them by. Swift calls take() on one once.
+    using VoidReply = WTF::MoveOnlyArgument<CompletionHandler<void()>>;
+    using UInt64Reply = WTF::MoveOnlyArgument<CompletionHandler<void(uint64_t)>>;
 
     SWIFT_MAIN_ACTOR NODELETE static NetworkProcess& singleton();
     ~NetworkProcess();
@@ -258,9 +264,8 @@ public:
     // The session's statistics store, for the Swift message handlers; null without a session (which asserts if
     // assertsOnMissingSession) or a store.
     SWIFT_MAIN_ACTOR WebResourceLoadStatisticsStore* WTF_NULLABLE resourceLoadStatisticsForSwift(PAL::SessionID, bool assertsOnMissingSession);
-    // Swift cannot reach NetworkSession, so these two forward to the session's members.
+    // Forwards to the session's virtual clearIsolatedSessions(), which Swift does not call.
     SWIFT_MAIN_ACTOR void clearIsolatedSessionsForSwift(PAL::SessionID);
-    SWIFT_MAIN_ACTOR void resetFirstPartyDNSDataForSwift(PAL::SessionID);
     // The statistics inbox's suspension (WebResourceLoadStatisticsStore.swift), for WebResourceLoadStatisticsStore's
     // suspend() and resume(): suspending runs completeStatisticsSuspendForSwift(completionIdentifier) once suspended.
     SWIFT_MAIN_ACTOR void suspendStatisticsInboxForSwift(uint64_t completionIdentifier);
@@ -313,8 +318,9 @@ public:
 
     void preconnectTo(PAL::SessionID, WebPageProxyIdentifier, WebCore::PageIdentifier, WebCore::ResourceRequest&&, WebCore::StoredCredentialsPolicy, std::optional<NavigatingToAppBoundDomain>, OptionSet<WebCore::AdvancedPrivacyProtections>, uint64_t requiredCookiesVersion);
 
-    void setSessionIsControlledByAutomation(PAL::SessionID, bool);
-    NODELETE bool sessionIsControlledByAutomation(PAL::SessionID) const;
+    // The sessions controlled by automation are Swift's (NetworkProcess+Loading.swift).
+    SWIFT_MAIN_ACTOR void setSessionIsControlledByAutomation(PAL::SessionID, bool);
+    SWIFT_MAIN_ACTOR NODELETE bool sessionIsControlledByAutomation(PAL::SessionID) const;
 
     void connectionToWebProcessClosed(IPC::Connection&, PAL::SessionID);
 
@@ -368,15 +374,20 @@ public:
     void setPCMFraudPreventionValuesForTesting(PAL::SessionID, String&& unlinkableToken, String&& secretToken, String&& signature, String&& keyID, CompletionHandler<void()>&&);
     void setPrivateClickMeasurementAppBundleIDForTesting(PAL::SessionID, String&& appBundleIDForTesting, CompletionHandler<void()>&&);
 
-    void addKeptAliveLoad(Ref<NetworkResourceLoader>&&);
-    void removeKeptAliveLoad(NetworkResourceLoader&);
+    // The session keeps the load alive (NetworkSession.swift).
+    SWIFT_MAIN_ACTOR void addKeptAliveLoad(NetworkResourceLoader&);
+    SWIFT_MAIN_ACTOR void removeKeptAliveLoad(NetworkResourceLoader&);
 
     const OptionSet<NetworkCache::CacheOption>& cacheOptions() const LIFETIME_BOUND { return m_cacheOptions; }
 
     NetworkConnectionToWebProcess* webProcessConnection(WebCore::ProcessIdentifier) const;
+    // Swift takes the connection counted, so it never holds one without a reference.
+    RefPtr<NetworkConnectionToWebProcess> protectedWebProcessConnection(WebCore::ProcessIdentifier) const;
     NODELETE NetworkConnectionToWebProcess* webProcessConnection(const IPC::Connection&) const;
     SWIFT_MAIN_ACTOR WebCore::MessagePortChannelRegistry& messagePortChannelRegistry() LIFETIME_BOUND { return m_messagePortChannelRegistry.get(); }
     SWIFT_MAIN_ACTOR Ref<WebCore::MessagePortChannelRegistry> protectedMessagePortChannelRegistry() { return m_messagePortChannelRegistry; }
+    // Public, not under the friend below: NetworkConnectionToWebProcess calls it from Swift, which sees no friends.
+    void releaseDeferredFetchQuota(WebCore::DeferredFetchIdentifier);
 
     void setServiceWorkerFetchTimeoutForTesting(Seconds, CompletionHandler<void()>&&);
     void resetServiceWorkerFetchTimeoutForTesting(CompletionHandler<void()>&&);
@@ -559,7 +570,7 @@ private:
 #endif
 #endif
     void dataTaskWithRequest(WebPageProxyIdentifier, PAL::SessionID, WebCore::ResourceRequest&&, const std::optional<WebCore::SecurityOriginData>& topOrigin, IPC::FormDataReference&&, CompletionHandler<void(std::optional<DataTaskIdentifier>)>&&);
-    void cancelDataTask(DataTaskIdentifier, PAL::SessionID, CompletionHandler<void()>&&);
+    void cancelDataTask(DataTaskIdentifier, PAL::SessionID, VoidReply);
     void applicationDidEnterBackground();
     void applicationWillEnterForeground();
 
@@ -574,7 +585,7 @@ private:
 
     void addWebPageNetworkParameters(PAL::SessionID, WebPageProxyIdentifier, WebPageNetworkParameters&&);
     void removeWebPageNetworkParameters(PAL::SessionID, WebPageProxyIdentifier);
-    void countNonDefaultSessionSets(PAL::SessionID, CompletionHandler<void(uint64_t)>&&);
+    void countNonDefaultSessionSets(PAL::SessionID, UInt64Reply);
 
 #if PLATFORM(COCOA)
     void clearProxyConfigData(PAL::SessionID);
@@ -589,7 +600,7 @@ private:
 #endif
 
 #if USE(CURL)
-    void setNetworkProxySettings(PAL::SessionID, WebCore::CurlProxySettings&&);
+    SWIFT_MAIN_ACTOR void setNetworkProxySettings(PAL::SessionID, WebCore::CurlProxySettings);
 #endif
 
 #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
@@ -598,7 +609,7 @@ private:
 
     void terminateRemoteWorkerContextConnectionWhenPossible(RemoteWorkerType, PAL::SessionID, const WebCore::RegistrableDomain&, WebCore::ProcessIdentifier);
     void runningOrTerminatingServiceWorkerCountForTesting(PAL::SessionID, CompletionHandler<void(unsigned)>&&) const;
-    void loadersAwaitingWebProcessTransferCountForTesting(PAL::SessionID, CompletionHandler<void(uint64_t)>&&) const;
+    void loadersAwaitingWebProcessTransferCountForTesting(PAL::SessionID, UInt64Reply) const;
     void platformFlushCookies(PAL::SessionID, CompletionHandler<void()>&&);
     
     void registerURLSchemeAsSecure(const String&) const;
@@ -629,7 +640,6 @@ private:
     friend class NetworkConnectionToWebProcess;
     std::pair<std::optional<WebCore::DeferredFetchIdentifier>, uint64_t> reserveDeferredFetchQuota(WebPageProxyIdentifier, WebCore::FrameIdentifier controlFrameIdentifier, const WebCore::SecurityOriginData& reportingOrigin, uint64_t maximumQuota, bool isTopLevelControlFrame, uint64_t requestedBytes);
     void releaseDeferredFetchControlFrameIfUnused(WebPageProxyIdentifier, WebCore::FrameIdentifier);
-    void releaseDeferredFetchQuota(WebCore::DeferredFetchIdentifier);
 
     // Connections to WebProcesses.
     HashMap<WebCore::ProcessIdentifier, Ref<NetworkConnectionToWebProcess>> m_webProcessConnections;
@@ -643,8 +653,6 @@ private:
 
     using NetworkProcessSupplementMap = HashMap<ASCIILiteral, std::unique_ptr<NetworkProcessSupplement>>;
     NetworkProcessSupplementMap m_supplements;
-
-    HashSet<PAL::SessionID> m_sessionsControlledByAutomation;
 
     HashMap<PAL::SessionID, RefPtr<NetworkSession>> m_networkSessions;
     HashMap<PAL::SessionID, RefPtr<NetworkStorageSession>> m_networkStorageSessions;
