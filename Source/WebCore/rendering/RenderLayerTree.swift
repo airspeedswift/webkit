@@ -9902,12 +9902,14 @@ extension WebCore.RenderLayer {
                 }
             }
 
+            #if os(macOS) || os(iOS) || os(visionOS) // HAVE(SUPPORT_HDR_DISPLAY)
             if !request.isHDRContentSatisfied() && WebCore.rendererHasHDRContent(childRenderElement) {
                 request.setHasHDRContent()
                 if request.isSatisfied() {
                     return
                 }
             }
+            #endif
 
             determineNonLayerDescendantsPaintedContentRecursive(childRenderElement, &renderersTraversed, &request)
             if request.isSatisfied() {
@@ -9963,12 +9965,14 @@ extension WebCore.RenderLayer {
             }
         }
 
+        #if os(macOS) || os(iOS) || os(visionOS) // HAVE(SUPPORT_HDR_DISPLAY)
         if !request.isHDRContentSatisfied() && WebCore.rendererHasHDRContent(layerRenderer) {
             request.setHasHDRContent()
             if request.isSatisfied() {
                 return true
             }
         }
+        #endif
 
         if hasVisibleBoxDecorationsOrBackground() {
             request.setHasPaintedContent()
