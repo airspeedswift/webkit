@@ -7492,7 +7492,11 @@ extension WebCore.RenderLayerCompositor {
     }
 
     private func requiresCompositingForModel(_ renderer: WebCore.RenderLayerModelObject) -> Bool {
+        #if os(macOS) || os(iOS) || os(visionOS) // ENABLE(MODEL_ELEMENT)
         renderer.isRenderModel()
+        #else
+        false
+        #endif
     }
 
     private static func styleChangeMayAffectIndirectCompositingReasons(
