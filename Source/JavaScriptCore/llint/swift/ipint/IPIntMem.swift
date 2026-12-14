@@ -48,7 +48,7 @@ func ipintI32LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 #else
   let x: UInt64 = UInt64(mem.u32())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -76,7 +76,7 @@ func ipintI64LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 #else
   let x: UInt64 = mem.u64()
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -104,7 +104,7 @@ func ipintI32Load8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #else
   let x: UInt64 = UInt64(UInt32(bitPattern: Int32(mem.i8())))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -132,7 +132,7 @@ func ipintI32Load8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #else
   let x: UInt64 = UInt64(mem.u8())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -160,7 +160,7 @@ func ipintI32Load16sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let x: UInt64 = UInt64(UInt32(bitPattern: Int32(mem.i16())))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -188,7 +188,7 @@ func ipintI32Load16uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let x: UInt64 = UInt64(mem.u16())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -216,7 +216,7 @@ func ipintI64Load8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #else
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i8()))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -244,7 +244,7 @@ func ipintI64Load8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #else
   let x: UInt64 = UInt64(mem.u8())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -272,7 +272,7 @@ func ipintI64Load16sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i16()))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -300,7 +300,7 @@ func ipintI64Load16uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let x: UInt64 = UInt64(mem.u16())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -328,7 +328,7 @@ func ipintI64Load32sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i32()))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -356,7 +356,7 @@ func ipintI64Load32uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #else
   let x: UInt64 = UInt64(mem.u32())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -695,7 +695,7 @@ func ipintI32LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 #else
   let x: UInt64 = UInt64(mem.u32())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -717,7 +717,7 @@ func ipintI64LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 #else
   let x: UInt64 = mem.u64()
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -739,7 +739,7 @@ func ipintI32Load8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 #else
   let x: UInt64 = UInt64(UInt32(bitPattern: Int32(mem.i8())))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -761,7 +761,7 @@ func ipintI32Load8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 #else
   let x: UInt64 = UInt64(mem.u8())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -783,7 +783,7 @@ func ipintI32Load16sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 #else
   let x: UInt64 = UInt64(UInt32(bitPattern: Int32(mem.i16())))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -805,7 +805,7 @@ func ipintI32Load16uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 #else
   let x: UInt64 = UInt64(mem.u16())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -827,7 +827,7 @@ func ipintI64Load8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 #else
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i8()))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -849,7 +849,7 @@ func ipintI64Load8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 #else
   let x: UInt64 = UInt64(mem.u8())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -871,7 +871,7 @@ func ipintI64Load16sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 #else
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i16()))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -893,7 +893,7 @@ func ipintI64Load16uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 #else
   let x: UInt64 = UInt64(mem.u16())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -915,7 +915,7 @@ func ipintI64Load32sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 #else
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i32()))
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -937,7 +937,7 @@ func ipintI64Load32uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 #else
   let x: UInt64 = UInt64(mem.u32())
 #endif
-  st.setV128(0, SIMD2<UInt64>(x, x))
+  st.setInt(0, x)
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }

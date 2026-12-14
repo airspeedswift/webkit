@@ -181,8 +181,10 @@ struct IPIntStack {
   @inline(always) func u32(_ i: Int) -> UInt32 { unsafe slot(i).load(as: UInt32.self) }
   @inline(always) func u64(_ i: Int) -> UInt64 { unsafe slot(i).load(as: UInt64.self) }
   @inline(always) func v128(_ i: Int) -> SIMD2<UInt64> { unsafe slot(i).load(as: SIMD2<UInt64>.self) }
+  // Both halves as two 64-bit stores, which pair into one stp (a SIMD2 splat went through a vector register: dup + str).
   @inline(always) func setInt(_ i: Int, _ x: UInt64) {
-    unsafe slot(i).storeBytes(of: SIMD2<UInt64>(x, x), as: SIMD2<UInt64>.self)
+    unsafe slot(i).storeBytes(of: x, as: UInt64.self)
+    unsafe slot(i).storeBytes(of: x, toByteOffset: 8, as: UInt64.self)
   }
   @inline(always) func setLow64(_ i: Int, _ x: UInt64) {
     unsafe slot(i).storeBytes(of: x, as: UInt64.self)
@@ -268,7 +270,8 @@ struct IPIntStack {
   }
   @inline(always) static func pushInt(_ x: UInt64) {
     let s = IPIntRegs.sp() &- 16
-    unsafe ipintMutPtr(s).storeBytes(of: SIMD2<UInt64>(x, x), as: SIMD2<UInt64>.self)
+    unsafe ipintMutPtr(s).storeBytes(of: x, as: UInt64.self)
+    unsafe ipintMutPtr(s).storeBytes(of: x, toByteOffset: 8, as: UInt64.self)
     IPIntRegs.setSP(s)
   }
   @inline(always) static func pushFloatBits(_ bits: UInt64) {

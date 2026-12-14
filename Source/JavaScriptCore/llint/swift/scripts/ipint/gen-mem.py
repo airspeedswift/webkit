@@ -65,6 +65,10 @@ LOADS = {
     'i64_load32u_mem': (4, 'UInt64(mem.u32())'),
 }
 # float loads push like pushFloat32 / pushFloat64: the bits in the low lane, zero above
+# An integer load's result goes into both halves of the slot as two 64-bit stores, which pair into one stp; a SIMD2
+# splat stored it through a vector register (dup + str). A float load's high half is zero.
+PUSH_INT = 'st.setInt(0, x)'
+PUSH_FLOAT = 'st.setV128(0, SIMD2<UInt64>(x, 0))'
 FLOAT_LOADS = {'f32_load_mem': (4, 'UInt64(mem.u32())'), 'f64_load_mem': (8, 'mem.u64()')}
 STORES = {  # name: (size, Swift statement storing value v: UInt64 into MutableRawSpan `mem`)
     'i32_store_mem': (4, 'mem.storeU32(UInt32(truncatingIfNeeded: v))'),
@@ -115,7 +119,7 @@ func ipint%(c)s(%(a)s) {
   }
   let mem = IPIntMemory.span(at: UInt(fa.start) &+ mb, size: %(size)d)
 %(x)s
-  st.setV128(0, SIMD2<UInt64>(x, %(l2)s))
+  %(push)s
   let next = pc + 3
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -131,7 +135,7 @@ func ipint%(c)sSlow(%(a)s) {
 %(throw)s
   }
 %(x)s
-  st.setV128(0, SIMD2<UInt64>(x, %(l2)s))
+  %(push)s
   let next = m.next
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
@@ -187,7 +191,7 @@ fast, slow = [], []
 for name, (size, expr) in list(LOADS.items()) + list(FLOAT_LOADS.items()):
     names.append(name)
     f, sl = (LOAD % dict(n=name, c=camel(name), a=ARGS, call=CALL, size=size, x=neg_load(expr), sec=SECTION,
-                         throw=THROW, l2='0' if name in FLOAT_LOADS else 'x')).split('\n\n', 1)
+                         throw=THROW, push=PUSH_FLOAT if name in FLOAT_LOADS else PUSH_INT)).split('\n\n', 1)
     fast.append(f + '\n'); slow.append(sl)
 for name, (size, stmt) in STORES.items():
     names.append(name)
