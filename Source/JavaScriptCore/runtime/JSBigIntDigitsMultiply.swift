@@ -2393,7 +2393,7 @@ func multiplyDigitsInto(
 // The entry point's kernel: with isSquare, y is empty and the product is x * x. It takes the result by value, as the
 // addition and subtraction kernels do. Two- and four-digit products are computed here; the rest go to
 // multiplyDigitsGeneral. The entry point computes one-digit products itself.
-@inline(never)
+@inline(always)
 func multiplyDigits(_ x: Span<UInt64>, _ y: Span<UInt64>, _ isSquare: Bool, _ result: consuming MutableSpan<UInt64>) -> Int {
     if x.count == 2 && (isSquare || y.count == 2) {
         if isSquare {

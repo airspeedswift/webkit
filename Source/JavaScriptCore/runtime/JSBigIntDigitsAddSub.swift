@@ -118,6 +118,8 @@ func addDigitsInto(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout Mutable
             return FixedSizeDigits<3>.addSchoolbook(x, y, &result)
         case 4:
             return FixedSizeDigits<4>.addSchoolbook(x, y, &result)
+        case 6:
+            return FixedSizeDigits<6>.addSchoolbook(x, y, &result)
         default:
             break
         }
@@ -190,6 +192,7 @@ func subSchoolbook(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout Mutable
 }
 
 // result := x - y, with x >= y and result.count >= x.count. Returns the difference's length, x.count.
+@inline(always)
 func subDigitsInto(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout MutableSpan<UInt64>) -> Int {
     assert(x.count >= y.count)
     assert(compareDigits(x, y) >= 0)
@@ -205,6 +208,8 @@ func subDigitsInto(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout Mutable
             return FixedSizeDigits<3>.subSchoolbook(x, y, &result)
         case 4:
             return FixedSizeDigits<4>.subSchoolbook(x, y, &result)
+        case 6:
+            return FixedSizeDigits<6>.subSchoolbook(x, y, &result)
         default:
             break
         }
@@ -212,11 +217,9 @@ func subDigitsInto(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: inout Mutable
     return subSchoolbook(x, y, &result)
 }
 
-// The entry points' kernels for addition and subtraction. Each entry point's kernels take its result by value, so
-// that the entry point, inlined into its C++ caller, passes the span in registers rather than through the caller's
-// stack.
+// The entry points' kernels for addition and subtraction.
 
-@inline(never)
+@inline(always)
 func addDigits(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: consuming MutableSpan<UInt64>) -> Int {
     if y.count == 1 {
         return addSingle(x, y[0], &result)
@@ -224,7 +227,7 @@ func addDigits(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: consuming Mutable
     return addDigitsInto(x, y, &result)
 }
 
-@inline(never)
+@inline(always)
 func subDigits(_ x: Span<UInt64>, _ y: Span<UInt64>, _ result: consuming MutableSpan<UInt64>) -> Int {
     if y.count == 1 {
         return subSingle(x, y[0], &result)
