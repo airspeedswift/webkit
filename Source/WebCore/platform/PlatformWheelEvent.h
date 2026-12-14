@@ -49,6 +49,9 @@ enum class WheelScrollGestureState : uint8_t {
     NonBlocking
 };
 
+// A name for Swift, which cannot spell a class template specialization.
+using OptionalWheelScrollGestureState = std::optional<WheelScrollGestureState>;
+
 // The ScrollByPixelWheelEvent is a fine-grained event that specifies the precise number of pixels to scroll.
 // It is sent directly by touch pads on macOS, or synthesized when platforms generate line-by-line scrolling events.
 //

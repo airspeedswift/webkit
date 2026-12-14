@@ -81,7 +81,6 @@ enum class ScrollingTreeCommitResult : uint8_t { Failed, Committed, NeedsHosting
 
 // Names for Swift, which cannot spell a class template specialization.
 using OptionalLayerHostingContextIdentifier = std::optional<LayerHostingContextIdentifier>;
-using OptionalWheelScrollGestureState = std::optional<WheelScrollGestureState>;
 using RectEdgesBool = RectEdges<bool>;
 using RectEdgesRubberBandingBehavior = RectEdges<RubberBandingBehavior>;
 
