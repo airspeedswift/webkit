@@ -52,10 +52,11 @@ import Builtin
 
 // getVMFromCallFrame: a Wasm callee (a boxed native callee) finds the VM through its instance, a JS callee through
 // its cell's block (or the precise allocation's header).
-@unsafe @inline(always) private func ipintCatchVM(_ frame: UInt) -> UInt {
-  let callee = unsafe ipintCatchLoad(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
+@inline(always) private func ipintCatchVM() -> UInt {
+  let ef = GlueRecord.ipintEntryFrameAtFP()
+  let callee = ef.loadUInt(at: LLINT_CALL_FRAME_CALLEE_SLOT)
   if UInt64(callee) & LLINT_JSVALUE_NATIVE_CALLEE_MASK == LLINT_JSVALUE_NATIVE_CALLEE_TAG {
-    let instance = unsafe ipintCatchLoad(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
+    let instance = ef.loadUInt(at: LLINT_CALL_FRAME_CODE_BLOCK_SLOT)
     return unsafe ipintCatchLoad(instance &+ UInt(bitPattern: IPINT_INSTANCE_VM_OFFSET))
   }
   if callee & UInt(bitPattern: LLINT_PRECISE_ALLOCATION_BIT) != 0 {
@@ -77,7 +78,7 @@ struct IPIntCatchState {
 
 // ipintCatchCommon. Runs frameless, inlined into each entry.
 @inline(always) func ipintCatchCommon() -> IPIntCatchState {
-  let vm = unsafe ipintCatchVM(IPIntRegs.fp())
+  let vm = ipintCatchVM()
   let topEntryFrame = unsafe ipintCatchLoad(vm &+ UInt(bitPattern: LLINT_VM_TOP_ENTRY_FRAME))
   let buffer = topEntryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE &- LLINT_VM_ENTRY_RECORD_CALLEE_SAVE_BUFFER)
   // x19..x28 then d8..d15. x19, x22 / x23 (memory) and x25 / x26 (MC / PC) are set below; the others are the

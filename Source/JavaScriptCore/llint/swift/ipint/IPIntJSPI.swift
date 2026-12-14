@@ -90,44 +90,41 @@ func ipintEnterWebAssemblySuspendingFunction(_ x20: UInt, _ x21: UInt, _ x22: UI
   // functionPrologue
   let callerFP = IPIntRegs.fp()
   let returnPC = UInt(Builtin.readLinkRegister())
-  let frame = IPIntRegs.sp() &- 16
-  unsafe IPIntRegs.setSP(frame)
-  unsafe jspiStore(frame, callerFP)
-  unsafe jspiStore(frame &+ 8, returnPC)
-  unsafe IPIntRegs.setFP(frame)
+  let frame = unsafe GlueRecord.reserveFrameRecord()
+  unsafe frame.storeUInt(at: 0, callerFP)
+  unsafe frame.storeUInt(at: 8, returnPC)
+  unsafe IPIntRegs.setFP(frame.base)
   // copyCalleeSavesToBuffer(sp)
-  let buffer = frame &- jspiBufferSize
-  unsafe IPIntRegs.setSP(buffer)
-  unsafe jspiStore(buffer, IPIntRegs.instance())
-  unsafe jspiStore(buffer &+ 8, x20)
-  unsafe jspiStore(buffer &+ 16, x21)
-  unsafe jspiStore(buffer &+ 24, x22)
+  let buffer = unsafe frame.reserveCalleeSaveBufferBelow()
+  unsafe buffer.storeUInt(at: 0, IPIntRegs.instance())
+  unsafe buffer.storeUInt(at: 8, x20)
+  unsafe buffer.storeUInt(at: 16, x21)
+  unsafe buffer.storeUInt(at: 24, x22)
 #if IPINT_JSPI_NEG1
-  jspiStore(buffer &+ 32, x24)
-  jspiStore(buffer &+ 40, x23)
+  unsafe buffer.storeUInt(at: 32, x24)
+  unsafe buffer.storeUInt(at: 40, x23)
 #else
-  unsafe jspiStore(buffer &+ 32, x23)
-  unsafe jspiStore(buffer &+ 40, x24)
+  unsafe buffer.storeUInt(at: 32, x23)
+  unsafe buffer.storeUInt(at: 40, x24)
 #endif
-  unsafe jspiStore(buffer &+ 48, x25)
-  unsafe jspiStore(buffer &+ 56, x26)
-  unsafe jspiStore(buffer &+ 64, x27)
-  unsafe jspiStore(buffer &+ 72, x28)
+  unsafe buffer.storeUInt(at: 48, x25)
+  unsafe buffer.storeUInt(at: 56, x26)
+  unsafe buffer.storeUInt(at: 64, x27)
+  unsafe buffer.storeUInt(at: 72, x28)
 #if IPINT_JSPI_NEG2
-  jspiStore(buffer &+ 80, 0); jspiStore(buffer &+ 88, 0); jspiStore(buffer &+ 96, 0); jspiStore(buffer &+ 104, 0)
-  jspiStore(buffer &+ 112, 0); jspiStore(buffer &+ 120, 0); jspiStore(buffer &+ 128, 0); jspiStore(buffer &+ 136, 0)
+  unsafe buffer.storeUInt(at: 80, 0); unsafe buffer.storeUInt(at: 88, 0); unsafe buffer.storeUInt(at: 96, 0); unsafe buffer.storeUInt(at: 104, 0)
+  unsafe buffer.storeUInt(at: 112, 0); unsafe buffer.storeUInt(at: 120, 0); unsafe buffer.storeUInt(at: 128, 0); unsafe buffer.storeUInt(at: 136, 0)
 #else
-  unsafe IPIntRecord.storeD8ToD15(to: buffer &+ jspiBufferFPROffset)
+  unsafe buffer.storeCalleeSaveD8ToD15()
 #endif
   // vmEntryRecord(vm.topEntryFrame)->calleeSaveRegistersBuffer, pushed twice.
   let vm = unsafe jspiLoad(globalObject &+ UInt(bitPattern: LLINT_GLOBAL_OBJECT_VM))
   let topEntryFrame = unsafe jspiLoad(vm &+ UInt(bitPattern: LLINT_VM_TOP_ENTRY_FRAME))
   let entryBuffer = topEntryFrame &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE &- LLINT_VM_ENTRY_RECORD_CALLEE_SAVE_BUFFER)
-  let slot = buffer &- 16
-  unsafe IPIntRegs.setSP(slot)
-  unsafe jspiStore(slot, entryBuffer)
-  unsafe jspiStore(slot &+ 8, entryBuffer)
-  become ipintJSPISuspendCall(x20, x21, x22, x23, x24, x25, x26, x27, x28, globalObject, callFrame, buffer)
+  let slot = unsafe buffer.reservePairBelow()
+  unsafe slot.storeUInt(at: 0, entryBuffer)
+  unsafe slot.storeUInt(at: 8, entryBuffer)
+  become ipintJSPISuspendCall(x20, x21, x22, x23, x24, x25, x26, x27, x28, globalObject, callFrame, buffer.base)
 }
 
 // runWebAssemblySuspendingFunction: null to return normally (an exception is pending), or the frame to teleport to.
@@ -155,9 +152,9 @@ func ipintJSPIReturn(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: 
 #if IPINT_JSPI_NEG5
   IPIntRegs.trap()
 #endif
-  let frame = IPIntRegs.fp()
-  let callerFP = unsafe jspiLoad(frame), returnPC = unsafe jspiLoad(frame &+ 8)
-  unsafe IPIntRegs.setSP(frame &+ 16)
+  let frame = GlueRecord.frameRecordAtFP()
+  let callerFP = frame.loadUInt(at: 0), returnPC = frame.loadUInt(at: 8)
+  unsafe IPIntRegs.setSP(frame.base &+ 16)
   unsafe IPIntRegs.setFP(callerFP)
   unsafe IPIntRegs.setLR(returnPC)
   become ipintJSPIRetStub(x20, x21, x22, x23, x24, x25, x26, x27, x28, 0)
@@ -175,10 +172,10 @@ func ipintJSPITeleport(_ target: UInt) {
 #endif
 #if IPINT_JSPI_NEG3
   // Every GPR callee save rotated by one slot.
-  let entryBuffer = jspiLoad(IPIntRegs.sp()) &+ 8
-  let x28 = jspiLoad(entryBuffer &- 8)
+  let entryBuffer = GlueRecord.pairAtSP().loadUInt(at: 0) &+ 8
+  let x28 = unsafe jspiLoad(entryBuffer &- 8)
 #else
-  let entryBuffer = unsafe jspiLoad(IPIntRegs.sp())
+  let entryBuffer = GlueRecord.pairAtSP().loadUInt(at: 0)
   let x28 = unsafe jspiLoad(entryBuffer &+ 72)
 #endif
   let x19 = unsafe jspiLoad(entryBuffer)
@@ -285,27 +282,25 @@ private let pinballArgumentFPROffset: UInt = 64
                                           _ x25: UInt, _ x26: UInt, _ x27: UInt, _ x28: UInt) -> UInt {
   let callerFP = IPIntRegs.fp()
   let returnPC = UInt(Builtin.readLinkRegister())
-  let frame = IPIntRegs.sp() &- 16
-  unsafe IPIntRegs.setSP(frame)
-  unsafe jspiStore(frame, callerFP)
-  unsafe jspiStore(frame &+ 8, returnPC)
-  unsafe IPIntRegs.setFP(frame)
-  unsafe IPIntRegs.setSP(frame &- pinballContextSize)
+  let frame = unsafe GlueRecord.reserveFrameRecord()
+  unsafe frame.storeUInt(at: 0, callerFP)
+  unsafe frame.storeUInt(at: 8, returnPC)
+  unsafe IPIntRegs.setFP(frame.base)
   // Read back, so the stores below address from it (positive offsets, paired) rather than from the entry's sp.
-  let ctx = IPIntRegs.sp()
-  let saves = ctx &+ UInt(IPINT_PINBALL_CONTEXT_HANDLER_CALLEE_SAVES)
-  unsafe jspiStore(saves, IPIntRegs.instance())
-  unsafe jspiStore(saves &+ 8, x20)
-  unsafe jspiStore(saves &+ 16, x21)
-  unsafe jspiStore(saves &+ 24, x22)
-  unsafe jspiStore(saves &+ 32, x23)
-  unsafe jspiStore(saves &+ 40, x24)
-  unsafe jspiStore(saves &+ 48, x25)
-  unsafe jspiStore(saves &+ 56, x26)
-  unsafe jspiStore(saves &+ 64, x27)
-  unsafe jspiStore(saves &+ 72, x28)
-  unsafe IPIntRecord.storeD8ToD15(to: saves &+ jspiBufferFPROffset)
-  return ctx
+  let ctx = unsafe frame.reservePinballContextBelow()
+  let saves = ctx.subrecord(at: IPINT_PINBALL_CONTEXT_HANDLER_CALLEE_SAVES, size: 144)
+  unsafe saves.storeUInt(at: 0, IPIntRegs.instance())
+  unsafe saves.storeUInt(at: 8, x20)
+  unsafe saves.storeUInt(at: 16, x21)
+  unsafe saves.storeUInt(at: 24, x22)
+  unsafe saves.storeUInt(at: 32, x23)
+  unsafe saves.storeUInt(at: 40, x24)
+  unsafe saves.storeUInt(at: 48, x25)
+  unsafe saves.storeUInt(at: 56, x26)
+  unsafe saves.storeUInt(at: 64, x27)
+  unsafe saves.storeUInt(at: 72, x28)
+  unsafe saves.storeCalleeSaveD8ToD15()
+  return ctx.base
 }
 
 // The sentinel (functionPrologue with the resume function as its return PC, sp = ctx, fp = the handler's frame), its
@@ -443,8 +438,8 @@ func ipintPinballImplantCall(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt,
 @inline(never)
 func ipintPinballEnterSlice(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
                             _ x26: UInt, _ x27: UInt, _ x28: UInt) {
-  let frame = IPIntRegs.fp()
-  let args = unsafe jspiLoad(frame &+ 16)
+  let frame = GlueRecord.frameRecordWithPairAtFP()
+  let args = frame.loadUInt(at: 16)
   let fargs = args &+ pinballArgumentFPROffset
 #if IPINT_PINBALL_NEG1
   let r0 = jspiLoad(args) &+ 2
@@ -456,8 +451,8 @@ func ipintPinballEnterSlice(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, 
   let f0 = unsafe jspiLoadDouble(fargs), f1 = unsafe jspiLoadDouble(fargs &+ 8), f2 = unsafe jspiLoadDouble(fargs &+ 16)
   let f3 = unsafe jspiLoadDouble(fargs &+ 24), f4 = unsafe jspiLoadDouble(fargs &+ 32), f5 = unsafe jspiLoadDouble(fargs &+ 40)
   let f6 = unsafe jspiLoadDouble(fargs &+ 48), f7 = unsafe jspiLoadDouble(fargs &+ 56)
-  let callerFP = unsafe jspiLoad(frame), returnPC = unsafe jspiLoad(frame &+ 8)
-  unsafe IPIntRegs.setSP(frame &+ 16)
+  let callerFP = frame.loadUInt(at: 0), returnPC = frame.loadUInt(at: 8)
+  unsafe IPIntRegs.setSP(frame.base &+ 16)
   unsafe IPIntRegs.setFP(callerFP)
   unsafe IPIntRegs.setLR(returnPC)
   become ipintWasmRetStub(x20, x21, x22, x23, x24, x25, x26, x27, x28, r0, r1, r2, r3, r4, r5, r6, r7,
@@ -471,11 +466,11 @@ func ipintPinballEnterSlice(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, 
 @inline(never)
 func ipintPinballFulfillResume(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
                                _ x26: UInt, _ x27: UInt, _ x28: UInt) {
-  let ctx = IPIntRegs.sp()
-  if unsafe _slowPath(jspiLoad(ctx &+ UInt(IPINT_PINBALL_CONTEXT_STACK_OVERFLOW_DETECTED)) != 0) {
-    become ipintPinballStackOverflowCall(ctx)
+  let ctx = GlueRecord.pinballContextAtSP()
+  if _slowPath(ctx.loadUInt(at: IPINT_PINBALL_CONTEXT_STACK_OVERFLOW_DETECTED) != 0) {
+    become ipintPinballStackOverflowCall(ctx.base)
   }
-  become ipintPinballContinueCall(x20, x21, x22, x23, x24, x25, x26, x27, x28, ctx)
+  become ipintPinballContinueCall(x20, x21, x22, x23, x24, x25, x26, x27, x28, ctx.base)
 }
 
 @_silgen_name("swift_ipint_pinball_continue_call")
@@ -506,15 +501,15 @@ func ipintPinballStackOverflowCall(_ ctx: UInt) {
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func ipintPinballReturn(_ result: UInt) {
-  let frame = IPIntRegs.fp()
-  let saves = frame &- pinballContextSize &+ UInt(IPINT_PINBALL_CONTEXT_HANDLER_CALLEE_SAVES)
-  let x20 = unsafe jspiLoad(saves &+ 8), x21 = unsafe jspiLoad(saves &+ 16), x22 = unsafe jspiLoad(saves &+ 24)
-  let x23 = unsafe jspiLoad(saves &+ 32), x24 = unsafe jspiLoad(saves &+ 40), x25 = unsafe jspiLoad(saves &+ 48)
-  let x26 = unsafe jspiLoad(saves &+ 56), x27 = unsafe jspiLoad(saves &+ 64), x28 = unsafe jspiLoad(saves &+ 72)
-  unsafe IPIntRecord.loadD8ToD15(from: saves &+ jspiBufferFPROffset)
-  unsafe IPIntRegs.setInstance(jspiLoad(saves))
-  let callerFP = unsafe jspiLoad(frame), returnPC = unsafe jspiLoad(frame &+ 8)
-  unsafe IPIntRegs.setSP(frame &+ 16)
+  let frame = GlueRecord.frameRecordAtFP()
+  let saves = GlueRecord.pinballContextBelowFP().subrecord(at: IPINT_PINBALL_CONTEXT_HANDLER_CALLEE_SAVES, size: 144)
+  let x20 = saves.loadUInt(at: 8), x21 = saves.loadUInt(at: 16), x22 = saves.loadUInt(at: 24)
+  let x23 = saves.loadUInt(at: 32), x24 = saves.loadUInt(at: 40), x25 = saves.loadUInt(at: 48)
+  let x26 = saves.loadUInt(at: 56), x27 = saves.loadUInt(at: 64), x28 = saves.loadUInt(at: 72)
+  unsafe saves.loadCalleeSaveD8ToD15()
+  unsafe IPIntRegs.setInstance(saves.loadUInt(at: 0))
+  let callerFP = frame.loadUInt(at: 0), returnPC = frame.loadUInt(at: 8)
+  unsafe IPIntRegs.setSP(frame.base &+ 16)
   unsafe IPIntRegs.setFP(callerFP)
   unsafe IPIntRegs.setLR(returnPC)
   become ipintJSPIRetStub(x20, x21, x22, x23, x24, x25, x26, x27, x28, result)
@@ -534,25 +529,24 @@ func ipintJSPIExitImplantedSlice(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: U
                                  _ r7: UInt,
                                  _ f0: Double, _ f1: Double, _ f2: Double, _ f3: Double, _ f4: Double, _ f5: Double,
                                  _ f6: Double, _ f7: Double) {
-  let sentinel = IPIntRegs.fp()
-  let args = sentinel &+ 16 &+ UInt(IPINT_PINBALL_CONTEXT_ARGUMENTS)
-  let fargs = args &+ pinballArgumentFPROffset
+  let sentinel = GlueRecord.frameRecordAtFP()
+  let args = GlueRecord.pinballContextAboveFP().subrecord(at: IPINT_PINBALL_CONTEXT_ARGUMENTS, size: 128)
 #if !IPINT_PINBALL_NEG2
-  unsafe jspiStore(args, r0)
+  unsafe args.storeUInt(at: 0, r0)
 #endif
-  unsafe jspiStore(args &+ 8, r1); unsafe jspiStore(args &+ 16, r2); unsafe jspiStore(args &+ 24, r3)
-  unsafe jspiStore(args &+ 32, r4); unsafe jspiStore(args &+ 40, r5); unsafe jspiStore(args &+ 48, r6); unsafe jspiStore(args &+ 56, r7)
-  unsafe jspiStoreDouble(fargs, f0); unsafe jspiStoreDouble(fargs &+ 8, f1); unsafe jspiStoreDouble(fargs &+ 16, f2)
-  unsafe jspiStoreDouble(fargs &+ 24, f3); unsafe jspiStoreDouble(fargs &+ 32, f4); unsafe jspiStoreDouble(fargs &+ 40, f5)
-  unsafe jspiStoreDouble(fargs &+ 48, f6); unsafe jspiStoreDouble(fargs &+ 56, f7)
-  let record = sentinel &- UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE)
-  let vm = unsafe jspiLoad(record &+ UInt(bitPattern: LLINT_VM_ENTRY_RECORD_VM))
+  unsafe args.storeUInt(at: 8, r1); unsafe args.storeUInt(at: 16, r2); unsafe args.storeUInt(at: 24, r3)
+  unsafe args.storeUInt(at: 32, r4); unsafe args.storeUInt(at: 40, r5); unsafe args.storeUInt(at: 48, r6); unsafe args.storeUInt(at: 56, r7)
+  unsafe args.storeDouble(at: 64, f0); unsafe args.storeDouble(at: 72, f1); unsafe args.storeDouble(at: 80, f2)
+  unsafe args.storeDouble(at: 88, f3); unsafe args.storeDouble(at: 96, f4); unsafe args.storeDouble(at: 104, f5)
+  unsafe args.storeDouble(at: 112, f6); unsafe args.storeDouble(at: 120, f7)
+  let record = GlueRecord.vmEntryRecordBelowFP()
+  let vm = record.loadUInt(at: LLINT_VM_ENTRY_RECORD_VM)
   unsafe jspiStore(vm &+ UInt(bitPattern: LLINT_VM_TOP_CALL_FRAME),
-            jspiLoad(record &+ UInt(bitPattern: LLINT_VM_ENTRY_RECORD_PREV_TOP_CALL_FRAME)))
+            record.loadUInt(at: LLINT_VM_ENTRY_RECORD_PREV_TOP_CALL_FRAME))
   unsafe jspiStore(vm &+ UInt(bitPattern: LLINT_VM_TOP_ENTRY_FRAME),
-            jspiLoad(record &+ UInt(bitPattern: LLINT_VM_ENTRY_RECORD_PREV_TOP_ENTRY_FRAME)))
-  let callerFP = unsafe jspiLoad(sentinel), returnPC = unsafe jspiLoad(sentinel &+ 8)
-  unsafe IPIntRegs.setSP(sentinel &+ 16)
+            record.loadUInt(at: LLINT_VM_ENTRY_RECORD_PREV_TOP_ENTRY_FRAME))
+  let callerFP = sentinel.loadUInt(at: 0), returnPC = sentinel.loadUInt(at: 8)
+  unsafe IPIntRegs.setSP(sentinel.base &+ 16)
   unsafe IPIntRegs.setFP(callerFP)
   unsafe IPIntRegs.setLR(returnPC)
   become ipintReturnStubVoid(x20, x21, x22, x23, x24, x25, x26, x27, x28)
@@ -612,7 +606,7 @@ func ipintPinballUnwindSlice(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt,
   unsafe jspiStore(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT), 0)
   unsafe jspiStore(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT),
             jspiLoad(ctx &+ UInt(IPINT_PINBALL_CONTEXT_ZOMBIE_FRAME_CALLEE)))
-  unsafe jspiStore(frame &+ UInt(IPINT_CALL_FRAME_ARGUMENT_COUNT_SLOT), 0)
+  unsafe jspiStore(frame &+ UInt(bitPattern: IPINT_CALL_FRAME_ARGUMENT_COUNT_SLOT), 0)
   unsafe jspiStore(frame &+ UInt(IPINT_THIS_ARGUMENT_OFFSET), ctx)
   become ipintPinballUnwindImplantCall(x20, x21, x22, x23, x24, x25, x26, x27, x28, ctx, base, sentinel, frame)
 }
@@ -638,9 +632,9 @@ func ipintPinballUnwindThrow(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt,
 #if IPINT_PINBALL_NEG7
   IPIntRegs.trap()
 #endif
-  let frame = IPIntRegs.fp()
-  let ctx = unsafe jspiLoad(frame &+ UInt(IPINT_THIS_ARGUMENT_OFFSET))
-  unsafe jspiStore(frame &+ UInt(IPINT_THIS_ARGUMENT_OFFSET), 0)
+  let frame = GlueRecord.pretendThrowingFrameAtFP()
+  let ctx = frame.loadUInt(at: IPINT_THIS_ARGUMENT_OFFSET)
+  unsafe frame.storeUInt(at: IPINT_THIS_ARGUMENT_OFFSET, 0)
   let instance = IPIntRegs.instance()
   let vm = unsafe jspiLoad(instance &+ UInt(IPINT_INSTANCE_VM_OFFSET))
   unsafe jspiStore(vm &+ UInt(bitPattern: LLINT_VM_EXCEPTION), jspiLoad(ctx &+ UInt(IPINT_PINBALL_CONTEXT_EXCEPTION)))
@@ -662,8 +656,8 @@ func ipintPinballUnwindThrow(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt,
   unsafe jspiStore(buffer &+ 64, x27)
   unsafe jspiStore(buffer &+ 72, x28)
   unsafe IPIntRecord.storeD8ToD15(to: buffer &+ jspiBufferFPROffset)
-  unsafe jspiStore32(frame &+ UInt(bitPattern: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET), 0)
-  become ipintPinballUnwindCall(x20, x21, x22, x23, x24, x25, x26, x27, x28, frame, instance)
+  unsafe frame.storeUInt32(at: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET, 0)
+  become ipintPinballUnwindCall(x20, x21, x22, x23, x24, x25, x26, x27, x28, frame.base, instance)
 }
 
 @_silgen_name("swift_ipint_pinball_unwind_call")
@@ -681,11 +675,11 @@ func ipintPinballUnwindCall(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, 
 @inline(never)
 func ipintPinballRejectResume(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
                               _ x26: UInt, _ x27: UInt, _ x28: UInt) {
-  let ctx = IPIntRegs.sp()
-  if unsafe _slowPath(jspiLoad(ctx &+ UInt(IPINT_PINBALL_CONTEXT_STACK_OVERFLOW_DETECTED)) != 0) {
-    become ipintPinballStackOverflowCall(ctx)
+  let ctx = GlueRecord.pinballContextAtSP()
+  if _slowPath(ctx.loadUInt(at: IPINT_PINBALL_CONTEXT_STACK_OVERFLOW_DETECTED) != 0) {
+    become ipintPinballStackOverflowCall(ctx.base)
   }
-  become ipintPinballFinishRejectCall(ctx)
+  become ipintPinballFinishRejectCall(ctx.base)
 }
 
 @_silgen_name("swift_ipint_pinball_finish_reject_call")

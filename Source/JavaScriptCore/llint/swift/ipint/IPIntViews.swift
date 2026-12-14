@@ -894,6 +894,187 @@ enum IPIntFrame {
   SwiftIPIntPtr(raw: address)
 }
 
+// MARK: - Typed fixed-layout glue records (GlueRecord)
+
+// A typed view over a fixed-layout IPInt glue stack record (frame record, callee-save buffer, PinballHandlerContext,
+// VMEntryRecord, or IPInt entry frame). Constructed only from trusted registers (IPIntRegs.sp() after reserving the
+// record's fixed byte size, or IPIntRegs.fp() / IPIntRegs.sp() at a known fixed layout). Every accessor checks that
+// [offset, offset + width) lies within [minOffset, maxOffset) (trapping via Builtin.int_trap() if out of bounds);
+// for static offsets and constant record layouts, LLVM folds the check away completely.
+@safe
+struct GlueRecord {
+  fileprivate(set) var base: UInt
+  fileprivate(set) var minOffset: Int
+  fileprivate(set) var maxOffset: Int
+
+  @inline(always) fileprivate init(base: UInt, minOffset: Int = 0, maxOffset: Int) {
+    self.base = base
+    self.minOffset = minOffset
+    self.maxOffset = maxOffset
+  }
+
+  @inline(always) private static var calleeSaveBufferSize: Int {
+    (Int(IPINT_NUMBER_OF_CALLEE_SAVES_REGISTERS) &* 8 &+ 15) & ~15
+  }
+
+  @inline(always) private static var pinballContextSize: Int {
+    (Int(IPINT_PINBALL_CONTEXT_SIZE) &+ 15) & ~15
+  }
+
+  @inline(always) private func checkRange(_ offset: Int, width: Int) {
+    let span = maxOffset &- minOffset
+    if _slowPath(
+      UInt(bitPattern: width) > UInt(bitPattern: span)
+        || UInt(bitPattern: offset &- minOffset) > UInt(bitPattern: span &- width)
+    ) {
+      Builtin.int_trap()
+    }
+  }
+
+  // MARK: - Constructors from trusted registers (SP / FP)
+
+  // @unsafe reservations: decrement SP without a stack-limit check.
+  // Reserve a 16-byte frame record below SP (sp -= 16) -> [sp, sp + 16).
+  @unsafe @inline(always) static func reserveFrameRecord() -> GlueRecord {
+    let frame = IPIntRegs.sp() &- 16
+    unsafe IPIntRegs.setSP(frame)
+    return GlueRecord(base: frame, maxOffset: 16)
+  }
+
+  // Reserve a 16-byte frame record below SP (sp -= 16) and reload SP -> [sp, sp + 16).
+  @unsafe @inline(always) static func reserveFrameRecordReloadSP() -> GlueRecord {
+    unsafe IPIntRegs.setSP(IPIntRegs.sp() &- 16)
+    return GlueRecord(base: IPIntRegs.sp(), maxOffset: 16)
+  }
+
+  // Reserve a 16-byte pair below this record (sp = base - 16) -> [base - 16, base).
+  @unsafe @inline(always) func reservePairBelow() -> GlueRecord {
+    let slot = base &- 16
+    unsafe IPIntRegs.setSP(slot)
+    return GlueRecord(base: slot, maxOffset: 16)
+  }
+
+  // Reserve the 16-byte-aligned callee-save buffer (144 bytes) below this record (sp = base - 144).
+  @unsafe @inline(always) func reserveCalleeSaveBufferBelow() -> GlueRecord {
+    let sz = GlueRecord.calleeSaveBufferSize
+    let buf = base &- UInt(bitPattern: sz)
+    unsafe IPIntRegs.setSP(buf)
+    return GlueRecord(base: buf, maxOffset: sz)
+  }
+
+  // Reserve the 16-byte-aligned PinballHandlerContext below this record (sp = base - pinballContextSize).
+  @unsafe @inline(always) func reservePinballContextBelow() -> GlueRecord {
+    let sz = GlueRecord.pinballContextSize
+    unsafe IPIntRegs.setSP(base &- UInt(bitPattern: sz))
+    return GlueRecord(base: IPIntRegs.sp(), maxOffset: sz)
+  }
+
+  // Reserve the IPInt entry callee-save space below this frame record (sp = base - 32) -> [base - 32, base + 48).
+  @unsafe @inline(always) func reserveIPIntEntryCalleeSaves() -> GlueRecord {
+    let below = IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED
+    unsafe IPIntRegs.setSP(base &- UInt(bitPattern: below))
+    return GlueRecord(base: base, minOffset: -below, maxOffset: 48)
+  }
+
+  // Non-chainable static views anchored directly at FP or SP (read-only via @safe loadUInt/loadDouble/subrecord).
+  // View the PinballHandlerContext directly above the sentinel frame record at FP: [fp + 16, fp + 16 + pinballContextSize).
+  @safe @inline(always) static func pinballContextAboveFP() -> GlueRecord {
+    GlueRecord(base: IPIntRegs.fp() &+ 16, maxOffset: pinballContextSize)
+  }
+
+  // View the VMEntryRecord directly below the sentinel frame record at FP: [fp - LLINT_VM_ENTRY_RECORD_SIZE, fp).
+  @safe @inline(always) static func vmEntryRecordBelowFP() -> GlueRecord {
+    let sz = LLINT_VM_ENTRY_RECORD_SIZE
+    return GlueRecord(base: IPIntRegs.fp() &- UInt(bitPattern: sz), maxOffset: sz)
+  }
+
+  // View the PinballHandlerContext directly below the frame record at FP: [fp - pinballContextSize, fp).
+  @safe @inline(always) static func pinballContextBelowFP() -> GlueRecord {
+    let sz = pinballContextSize
+    return GlueRecord(base: IPIntRegs.fp() &- UInt(bitPattern: sz), maxOffset: sz)
+  }
+
+  // View the 16-byte frame record at FP: [fp, fp + 16).
+  @safe @inline(always) static func frameRecordAtFP() -> GlueRecord {
+    GlueRecord(base: IPIntRegs.fp(), maxOffset: 16)
+  }
+
+  // View the 32-byte frame record + saved pair above FP: [fp, fp + 32).
+  @safe @inline(always) static func frameRecordWithPairAtFP() -> GlueRecord {
+    GlueRecord(base: IPIntRegs.fp(), maxOffset: 32)
+  }
+
+  // View the 48-byte pretend throwing frame at FP: [fp, fp + 48).
+  @safe @inline(always) static func pretendThrowingFrameAtFP() -> GlueRecord {
+    GlueRecord(base: IPIntRegs.fp(), maxOffset: 48)
+  }
+
+  // View the 16-byte pair at SP: [sp, sp + 16).
+  @safe @inline(always) static func pairAtSP() -> GlueRecord {
+    GlueRecord(base: IPIntRegs.sp(), maxOffset: 16)
+  }
+
+  // View the PinballHandlerContext at SP: [sp, sp + pinballContextSize).
+  @safe @inline(always) static func pinballContextAtSP() -> GlueRecord {
+    GlueRecord(base: IPIntRegs.sp(), maxOffset: pinballContextSize)
+  }
+
+  // View the IPInt entry frame around FP: [fp - 32, fp + 48).
+  @safe @inline(always) static func ipintEntryFrameAtFP() -> GlueRecord {
+    GlueRecord(base: IPIntRegs.fp(), minOffset: -IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED, maxOffset: 48)
+  }
+
+  // MARK: - Sub-records and static-offset accessors (checks fold for constant offsets)
+
+  @safe @inline(always) func subrecord(at offset: Int, size subSize: Int) -> GlueRecord {
+    if _slowPath(
+      UInt(bitPattern: subSize) > UInt(bitPattern: maxOffset &- minOffset)
+        || UInt(bitPattern: offset &- minOffset) > UInt(bitPattern: maxOffset &- minOffset &- subSize)
+    ) {
+      Builtin.int_trap()
+    }
+    return GlueRecord(base: base &+ UInt(bitPattern: offset), maxOffset: subSize)
+  }
+
+  @safe @inline(always) func loadUInt(at offset: Int) -> UInt {
+    checkRange(offset, width: 8)
+    return unsafe ipintRawPtr(base &+ UInt(bitPattern: offset)).load(as: UInt.self)
+  }
+
+  @safe @inline(always) func loadDouble(at offset: Int) -> Double {
+    checkRange(offset, width: 8)
+    return unsafe ipintRawPtr(base &+ UInt(bitPattern: offset)).load(as: Double.self)
+  }
+
+  // @unsafe stores and callee-save register reload: glue records overlap trusted frame-header/callee-save slots
+  // (callerFP, returnPC, instance, callee, saved MC/PC) and loadD8ToD15 overwrites machine registers d8..d15.
+  @unsafe @inline(always) func storeUInt(at offset: Int, _ value: UInt) {
+    checkRange(offset, width: 8)
+    unsafe ipintMutPtr(base &+ UInt(bitPattern: offset)).storeBytes(of: value, as: UInt.self)
+  }
+
+  @unsafe @inline(always) func storeUInt32(at offset: Int, _ value: UInt32) {
+    checkRange(offset, width: 4)
+    unsafe ipintMutPtr(base &+ UInt(bitPattern: offset)).storeBytes(of: value, as: UInt32.self)
+  }
+
+  @unsafe @inline(always) func storeDouble(at offset: Int, _ value: Double) {
+    checkRange(offset, width: 8)
+    unsafe ipintMutPtr(base &+ UInt(bitPattern: offset)).storeBytes(of: value, as: Double.self)
+  }
+
+  // Store/load d8..d15 (64 bytes at offset 80) in a 144-byte callee-save buffer.
+  @unsafe @inline(always) func storeCalleeSaveD8ToD15() {
+    checkRange(80, width: 64)
+    unsafe Builtin.storeD8ToD15(ipintMutPtr(base &+ 80)._rawValue)
+  }
+
+  @unsafe @inline(always) func loadCalleeSaveD8ToD15() {
+    checkRange(80, width: 64)
+    unsafe Builtin.loadD8ToD15(ipintRawPtr(base &+ 80)._rawValue)
+  }
+}
+
 // MARK: - Glue records by address
 
 // The IPInt glue (catch entries, function entry, return, Wasm-to-JS, JSPI) reads and writes fields of records it

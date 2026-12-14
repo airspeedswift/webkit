@@ -165,7 +165,7 @@ typealias IPIntWasmEntry = @convention(preserve: "x19") @convention(thin) (
       // The end from its own read of x29: derived from the same value as dst, it made the compiler count the
       // arguments in a second induction variable (one more instruction per argument).
       let end = IPIntRegs.fp() &- UInt(bitPattern: IPINT_LOCALS_BASE_OFFSET) &- localSize
-      let reloaded = unsafe ipintEntryLoad(IPIntRegs.fp() &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
+      let reloaded = GlueRecord.ipintEntryFrameAtFP().loadUInt(at: IPINT_UNBOXED_CALLEE_STACK_SLOT)
       var initCode = unsafe ipintEntryLoad(reloaded &+ UInt(bitPattern: IPINT_CALLEE_LOCAL_INIT_BYTECODE_OFFSET))
       while dst != end {
         let byte = unsafe Int8(bitPattern: ipintEntryLoadByte(initCode))
@@ -195,7 +195,7 @@ typealias IPIntWasmEntry = @convention(preserve: "x19") @convention(thin) (
 // ipintPrologueOSR's counter: IPIntCallee's tier-up counter += 5; true (tier up) when it is no longer negative.
 @inline(always)
 private func ipintEntryBumpTierUpCounter() -> Bool {
-  let callee = unsafe ipintEntryLoad(IPIntRegs.fp() &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
+  let callee = GlueRecord.ipintEntryFrameAtFP().loadUInt(at: IPINT_UNBOXED_CALLEE_STACK_SLOT)
   let counter = callee &+ UInt(bitPattern: IPINT_CALLEE_TIER_UP_COUNTER_OFFSET)
   let n = unsafe Int32(bitPattern: ipintEntryLoad32(counter)) &+ 5
   unsafe ipintEntryStore32(counter, UInt32(bitPattern: n))
@@ -216,20 +216,20 @@ func ipintEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
   // preserveCallerPCAndCFR, saveIPIntRegisters
   let callerFP = IPIntRegs.fp()
   let returnPC = UInt(Builtin.readLinkRegister())
-  unsafe IPIntRegs.setSP(IPIntRegs.sp() &- 16)
-  let cfr = IPIntRegs.sp()
-  unsafe ipintEntryStore(cfr, callerFP)
-  unsafe ipintEntryStore(cfr &+ 8, returnPC)
+  let frameRec = unsafe GlueRecord.reserveFrameRecordReloadSP()
+  let cfr = frameRec.base
+  unsafe frameRec.storeUInt(at: 0, callerFP)
+  unsafe frameRec.storeUInt(at: 8, returnPC)
   unsafe IPIntRegs.setFP(cfr)
-  unsafe IPIntRegs.setSP(cfr &- UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED))
-  unsafe ipintEntryStore(cfr &- 16, mc)
-  unsafe ipintEntryStore(cfr &- 8, pc)
+  let ef = unsafe frameRec.reserveIPIntEntryCalleeSaves()
+  unsafe ef.storeUInt(at: -16, mc)
+  unsafe ef.storeUInt(at: -8, pc)
   let instance = IPIntRegs.instance()
-  unsafe ipintEntryStore(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT), instance)
+  unsafe ef.storeUInt(at: LLINT_CALL_FRAME_CODE_BLOCK_SLOT, instance)
   // unboxWasmCallee
-  let boxed = unsafe ipintEntryLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALLEE_SLOT))
+  let boxed = ef.loadUInt(at: LLINT_CALL_FRAME_CALLEE_SLOT)
   let callee = (boxed & ~UInt(LLINT_JSVALUE_NATIVE_CALLEE_TAG)) &+ swift_ipint_lowest_accessible_address()
-  unsafe ipintEntryStore(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT), callee)
+  unsafe ef.storeUInt(at: IPINT_UNBOXED_CALLEE_STACK_SLOT, callee)
 
   // checkStackOverflow
   let frameSize = unsafe UInt(ipintEntryLoad32(callee &+ UInt(bitPattern: IPINT_CALLEE_MAX_FRAME_SIZE_IN_V128_OFFSET))) &<< 4
@@ -237,7 +237,7 @@ func ipintEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
   if unsafe _slowPath(ipintEntryLoad(instance &+ UInt(bitPattern: IPINT_INSTANCE_TRAP_AWARE_SOFT_STACK_LIMIT_OFFSET)) > candidate) {
     // operationCallMayThrow's saveCallSiteIndex, from PC = the caller's x26 as in the asm
     let start = unsafe ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_BYTECODE_OFFSET))
-    unsafe ipintEntryStore32(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET), UInt32(truncatingIfNeeded: pc &- start))
+    unsafe ef.storeUInt32(at: LLINT_CALL_FRAME_CALL_SITE_INDEX_OFFSET, UInt32(truncatingIfNeeded: pc &- start))
     become ipintEntryStackCheckCall(a, b, cfr, candidate, c, callee, 0, d, e,
                                     r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
   }
@@ -264,8 +264,7 @@ func ipintEntryBody(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
                     _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt, _ r7: UInt,
                     _ v0: IPIntArgVector, _ v1: IPIntArgVector, _ v2: IPIntArgVector, _ v3: IPIntArgVector,
                     _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector) {
-  let cfr = IPIntRegs.fp()
-  let callee = unsafe ipintEntryLoad(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
+  let callee = GlueRecord.ipintEntryFrameAtFP().loadUInt(at: IPINT_UNBOXED_CALLEE_STACK_SLOT)
 #if IPINT_ENTRY_NEG7
   ipintEntryArguments(callee, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v7, v6)
 #else
@@ -314,8 +313,8 @@ func ipintEntryStackCheckCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @inline(never)
 func ipintEntryThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
                      _ d: UInt, _ e: UInt, _ code: UInt) {
-  let cfr = IPIntRegs.fp()
-  let savedMC = unsafe ipintEntryLoad(cfr &- 16), savedPC = unsafe ipintEntryLoad(cfr &- 8)
+  let ef = GlueRecord.ipintEntryFrameAtFP()
+  let savedMC = ef.loadUInt(at: -16), savedPC = ef.loadUInt(at: -8)
   IPIntStack.pushV128(SIMD2<UInt64>(UInt64(savedPC), UInt64(savedMC)))
   IPIntStack.pushV128(SIMD2<UInt64>(UInt64(bc), UInt64(bc)))
   let pcp = unsafe IPIntPC(address: savedPC)
@@ -358,10 +357,10 @@ func ipintEntryOSREnter(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 #if IPINT_ENTRY_NEG4
   IPIntRegs.trap()
 #endif
-  let cfr = IPIntRegs.fp()
-  let savedMC = unsafe ipintEntryLoad(cfr &- 16), savedPC = unsafe ipintEntryLoad(cfr &- 8)
-  let callerFP = unsafe ipintEntryLoad(cfr), returnPC = unsafe ipintEntryLoad(cfr &+ 8)
-  unsafe IPIntRegs.setSP(cfr &+ 16)
+  let ef = GlueRecord.ipintEntryFrameAtFP()
+  let savedMC = ef.loadUInt(at: -16), savedPC = ef.loadUInt(at: -8)
+  let callerFP = ef.loadUInt(at: 0), returnPC = ef.loadUInt(at: 8)
+  unsafe IPIntRegs.setSP(ef.base &+ 16)
   unsafe IPIntRegs.setFP(callerFP)
   unsafe IPIntRegs.setLR(returnPC)
   let target = unsafe ipintWasmEntry(mc)
