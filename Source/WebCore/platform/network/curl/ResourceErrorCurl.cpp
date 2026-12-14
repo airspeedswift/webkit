@@ -29,33 +29,21 @@
 #if USE(CURL)
 
 #include "CurlContext.h"
+#include "WebCore-Swift.h"
 
 namespace WebCore {
 
-static const String& curlErrorDomain()
-{
-    static NeverDestroyed<const String> errorDomain(MAKE_STATIC_STRING_IMPL("CurlErrorDomain"));
-    return errorDomain;
-}
-
 ResourceError::ResourceError(int curlCode, const URL& failingURL, Type type)
-    : ResourceErrorBase(curlErrorDomain(), curlCode, failingURL, CurlHandle::errorDescription(static_cast<CURLcode>(curlCode)), type, IsSanitized::No)
+    : ResourceErrorBase(curlErrorDomain(), curlCode, failingURL, String::fromLatin1(curl_easy_strerror(static_cast<CURLcode>(curlCode))), type, IsSanitized::No)
 {
 }
 
+// The error made from IPC data is Swift's (CurlRequest.swift).
 ResourceError ResourceError::fromIPCData(std::optional<IPCData>&& ipcData)
 {
     if (!ipcData)
         return { };
-
-    return {
-        ipcData->domain,
-        ipcData->errorCode,
-        ipcData->failingURL,
-        ipcData->localizedDescription,
-        ipcData->type,
-        ipcData->isSanitized
-    };
+    return curlResourceErrorFromIPCData(*ipcData);
 }
 
 auto ResourceError::ipcData() const -> std::optional<IPCData>
@@ -80,11 +68,6 @@ bool ResourceError::isCertificationVerificationError() const
 
 void ResourceError::doPlatformIsolatedCopy(const ResourceError&)
 {
-}
-
-bool ResourceError::platformCompare(const ResourceError&, const ResourceError&)
-{
-    return true;
 }
 
 } // namespace WebCore

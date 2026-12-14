@@ -71,11 +71,15 @@ public:
     SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
     SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
-    // The network load of request for frameID with this client, not started; null when the session is gone. The
-    // caller stores it before it calls startWithScheduling(), since the load can call its client inside the start.
+    // Makes the network load of request for frameID with this client, keeps it, and starts it; false when the session is
+    // gone. The load is kept before it starts, since it can call its client inside the start.
     // Kept in C++: the load is made for the NetworkSession, which Swift does not import (no shared-reference
     // annotation, and its unique_ptr members and declared destructor leave it neither copyable nor movable).
-    RefPtr<NetworkLoad> createNetworkLoad(const GlobalFrameID&, const WebCore::ResourceRequest&, std::optional<NavigatingToAppBoundDomain>, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, PAL::SessionID);
+    bool startNetworkLoad(const GlobalFrameID&, const WebCore::ResourceRequest&, std::optional<NavigatingToAppBoundDomain>, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, PAL::SessionID);
+    // Cancels the load and lets it go; false when there is none (it completed, or was never made).
+    bool cancelNetworkLoad();
+    // Lets the completed load go.
+    void clearNetworkLoad();
     // Kept in C++: the PreconnectTask is made for the NetworkSession too (with SERVER_PRECONNECT; otherwise nothing).
     static void preconnect(const GlobalFrameID&, const WebCore::ResourceRequest&, std::optional<NavigatingToAppBoundDomain>, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>, PAL::SessionID);
     // Kept in C++: NetworkStorageSession is not imported either (noncopyable, with no shared-reference annotation).
@@ -85,7 +89,7 @@ public:
     SpeculativeLoadEvent takeEvent() { return std::exchange(m_event, { }); }
 
 private:
-    SpeculativeLoad() = default;
+    SpeculativeLoad();
     static NetworkLoadParameters makeParameters(const GlobalFrameID&, const WebCore::ResourceRequest&, std::optional<NavigatingToAppBoundDomain>, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections>);
     void deliver(SpeculativeLoadEvent&&);
 
@@ -101,6 +105,7 @@ private:
 
     CompletionHandler<void()> m_eventHandler;
     SpeculativeLoadEvent m_event;
+    RefPtr<NetworkLoad> m_networkLoad;
 };
 
 // The test support's dry run of the speculative load manager (defined in NetworkCacheTestSupport.cpp). While it is on, the

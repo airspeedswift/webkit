@@ -956,7 +956,7 @@ void NetworkProcess::destroySession(PAL::SessionID sessionID, CompletionHandler<
         });
     }
     m_networkStorageSessions.remove(sessionID);
-    m_sessionsControlledByAutomation.remove(sessionID);
+    setSessionIsControlledByAutomation(sessionID, false);
     if (completionHandler)
         completionHandler();
 }
@@ -1041,12 +1041,6 @@ void NetworkProcess::clearIsolatedSessionsForSwift(PAL::SessionID sessionID)
 {
     if (CheckedPtr session = networkSession(sessionID))
         session->clearIsolatedSessions();
-}
-
-void NetworkProcess::resetFirstPartyDNSDataForSwift(PAL::SessionID sessionID)
-{
-    if (CheckedPtr session = networkSession(sessionID))
-        session->resetFirstPartyDNSData();
 }
 
 void NetworkProcess::getAllStorageAccessEntries(PAL::SessionID sessionID, CompletionHandler<void(Vector<String> domains)>&& completionHandler)
@@ -1429,19 +1423,6 @@ void NetworkProcess::preconnectTo(PAL::SessionID sessionID, WebPageProxyIdentifi
     UNUSED_PARAM(storedCredentialsPolicy);
     UNUSED_PARAM(advancedPrivacyProtections);
 #endif
-}
-
-bool NetworkProcess::sessionIsControlledByAutomation(PAL::SessionID sessionID) const
-{
-    return m_sessionsControlledByAutomation.contains(sessionID);
-}
-
-void NetworkProcess::setSessionIsControlledByAutomation(PAL::SessionID sessionID, bool controlled)
-{
-    if (controlled)
-        m_sessionsControlledByAutomation.add(sessionID);
-    else
-        m_sessionsControlledByAutomation.remove(sessionID);
 }
 
 void NetworkProcess::fetchWebsitesWithUserInteractions(PAL::SessionID sessionID, CompletionHandler<void(std::optional<HashMap<RegistrableDomain, WallTime>>&&)>&& completionHandler)
@@ -2186,13 +2167,6 @@ void NetworkProcess::dataTaskWithRequest(WebPageProxyIdentifier pageID, PAL::Ses
     });
 }
 
-void NetworkProcess::cancelDataTask(DataTaskIdentifier identifier, PAL::SessionID sessionID, CompletionHandler<void()>&& completionHandler)
-{
-    if (CheckedPtr session = networkSession(sessionID))
-        session->cancelDataTask(identifier);
-    completionHandler();
-}
-
 void NetworkProcess::setCacheModelSynchronouslyForTesting(CacheModel cacheModel, CompletionHandler<void()>&& completionHandler)
 {
     setCacheModel(cacheModel);
@@ -2279,15 +2253,6 @@ void NetworkProcess::runningOrTerminatingServiceWorkerCountForTesting(PAL::Sessi
         return completionHandler(0);
 
     completionHandler(session->ensureSWServer().runningOrTerminatingCount());
-}
-
-void NetworkProcess::loadersAwaitingWebProcessTransferCountForTesting(PAL::SessionID sessionID, CompletionHandler<void(uint64_t)>&& completionHandler) const
-{
-    CheckedPtr session = networkSession(sessionID);
-    if (!session)
-        return completionHandler(0);
-
-    completionHandler(session->loadersAwaitingWebProcessTransferCount());
 }
 
 void NetworkProcess::isStorageSuspendedForTesting(PAL::SessionID sessionID, CompletionHandler<void(bool)>&& completionHandler)
@@ -2899,18 +2864,6 @@ void NetworkProcess::setPrivateClickMeasurementAppBundleIDForTesting(PAL::Sessio
     completionHandler();
 }
 
-void NetworkProcess::addKeptAliveLoad(Ref<NetworkResourceLoader>&& loader)
-{
-    if (CheckedPtr session = networkSession(loader->sessionID()))
-        session->addKeptAliveLoad(WTF::move(loader));
-}
-
-void NetworkProcess::removeKeptAliveLoad(NetworkResourceLoader& loader)
-{
-    if (CheckedPtr session = networkSession(loader.sessionID()))
-        session->removeKeptAliveLoad(loader);
-}
-
 void NetworkProcess::connectionToWebProcessClosed(IPC::Connection& connection, PAL::SessionID sessionID)
 {
     if (CheckedPtr session = networkSession(sessionID))
@@ -2918,6 +2871,11 @@ void NetworkProcess::connectionToWebProcessClosed(IPC::Connection& connection, P
 }
 
 NetworkConnectionToWebProcess* NetworkProcess::webProcessConnection(ProcessIdentifier identifier) const
+{
+    return m_webProcessConnections.get(identifier);
+}
+
+RefPtr<NetworkConnectionToWebProcess> NetworkProcess::protectedWebProcessConnection(ProcessIdentifier identifier) const
 {
     return m_webProcessConnections.get(identifier);
 }
@@ -3127,12 +3085,6 @@ void NetworkProcess::removeWebPageNetworkParameters(PAL::SessionID sessionID, We
     // Not removing pageID from m_allowedWebPageProxyIdentifiers: a web process can still have page-scoped loads in
     // flight after teardown, and dropping the grant would cancel them. Entries are cleared when the connection goes
     // away, and a stale identifier grants nothing as long as everything keyed by pageID is revoked above.
-}
-
-void NetworkProcess::countNonDefaultSessionSets(PAL::SessionID sessionID, CompletionHandler<void(uint64_t)>&& completionHandler)
-{
-    CheckedPtr session = networkSession(sessionID);
-    completionHandler(session ? session->countNonDefaultSessionSets() : 0);
 }
 
 void NetworkProcess::allowFilesAccessFromWebProcess(WebCore::ProcessIdentifier processID, const Vector<String>& paths, CompletionHandler<void()>&& completionHandler)

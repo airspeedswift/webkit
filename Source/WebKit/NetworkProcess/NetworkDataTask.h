@@ -40,6 +40,8 @@
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CompletionHandler.h>
+#include <wtf/RefCountable.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/text/WTFString.h>
 
@@ -65,6 +67,12 @@ struct NetworkLoadParameters;
 using RedirectCompletionHandler = CompletionHandler<void(WebCore::ResourceRequest&&)>;
 using ChallengeCompletionHandler = CompletionHandler<void(AuthenticationChallengeDisposition, const WebCore::Credential&)>;
 using ResponseCompletionHandler = CompletionHandler<void(WebCore::PolicyAction)>;
+
+// The completion handlers as parameters of members that Swift implements with @cxx @implementation, which can't take a
+// move-only C++ value or an rvalue reference: C++ callers pass the handler, which converts to its box implicitly.
+using RedirectCompletionHandlerArgument = WTF::MoveOnlyArgument<RedirectCompletionHandler>;
+using ChallengeCompletionHandlerArgument = WTF::MoveOnlyArgument<ChallengeCompletionHandler>;
+using ResponseCompletionHandlerArgument = WTF::MoveOnlyArgument<ResponseCompletionHandler>;
 
 class NetworkDataTaskClient : public AbstractRefCountedAndCanMakeWeakPtr<NetworkDataTaskClient> {
 public:
@@ -95,9 +103,20 @@ public:
     }
 
     virtual ~NetworkDataTaskClient() { }
+} SWIFT_SHARED_REFERENCE(.ref, .deref);
+
+// The type NetworkDataTask.swift sets m_pendingDownload with.
+using WeakPtrPendingDownload = WeakPtr<PendingDownload>;
+
+// Declared outside NetworkDataTask, which Swift does not import, for the curl task's Swift.
+enum class NetworkDataTaskState {
+    Running,
+    Suspended,
+    Canceling,
+    Completed
 };
 
-class NetworkDataTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<NetworkDataTask, WTF::DestructionThread::Main> {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkDataTask.swift") NetworkDataTask : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<NetworkDataTask, WTF::DestructionThread::Main> {
 public:
     static Ref<NetworkDataTask> create(NetworkSession&, NetworkDataTaskClient&, const NetworkLoadParameters&);
 
@@ -111,15 +130,10 @@ public:
     void didReceiveResponse(WebCore::ResourceResponse&&, NegotiatedLegacyTLS, PrivateRelayed, std::optional<WebCore::IPAddress>, ResponseCompletionHandler&&);
     bool shouldCaptureExtraNetworkLoadMetrics() const;
 
-    enum class State {
-        Running,
-        Suspended,
-        Canceling,
-        Completed
-    };
+    using State = NetworkDataTaskState;
     virtual State state() const = 0;
 
-    NetworkDataTaskClient* client() const { return m_client.get(); }
+    NetworkDataTaskClient* client() const SWIFT_RETURNS_UNRETAINED { return m_client.get(); }
     void clearClient() { m_client = nullptr; }
 
     std::optional<DownloadID> pendingDownloadID() const { return m_pendingDownloadID.asOptional(); }
@@ -144,11 +158,13 @@ public:
 
     bool isInitiatedByWorker() const { return m_isInitiatedByWorker; }
 
+    // By value, for the platform tasks' Swift, which cannot read the protected members.
+    WebCore::StoredCredentialsPolicy storedCredentialsPolicy() const { return m_storedCredentialsPolicy; }
+
     virtual String description() const;
     virtual void setH2PingCallback(const URL&, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&&);
 
     virtual void setPriority(WebCore::ResourceLoadPriority) { }
-    String attributedBundleIdentifier(WebPageProxyIdentifier);
 
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
     void notifyEmulatedConditionsChanged();

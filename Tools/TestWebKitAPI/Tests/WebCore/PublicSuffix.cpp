@@ -214,6 +214,29 @@ TEST_F(PublicSuffix, topPrivatelyControlledDomainWithoutPublicSuffix)
     EXPECT_EQ(String(), publicSuffixStore.topPrivatelyControlledDomainWithoutPublicSuffix("...."_s));
 }
 
+#if USE(CURL)
+// libpsl reads a domain as its UTF-8, in which each unpaired surrogate is U+FFFD.
+TEST_F(PublicSuffix, TopPrivatelyControlledDomainWithUnpairedSurrogate)
+{
+    auto& publicSuffixStore = PublicSuffixStore::singleton();
+    const char16_t replacementCharacter[] = { 0xFFFD, 'b', '.', 'c', 'o', 'm', 0 };
+    const char16_t highSurrogate[] = { 0xD800, 'b', '.', 'c', 'o', 'm', 0 };
+    const char16_t lowSurrogate[] = { 0xDC00, 'b', '.', 'c', 'o', 'm', 0 };
+    const char16_t twoReplacementCharacters[] = { 0xFFFD, 0xFFFD, 'b', '.', 'c', 'o', 'm', 0 };
+    const char16_t reversedPair[] = { 0xDC00, 0xD800, 'b', '.', 'c', 'o', 'm', 0 };
+    const char16_t pairAfterHighSurrogate[] = { 0xD800, 0xD83D, 0xDE00, 'b', '.', 'c', 'o', 'm', 0 };
+    const char16_t replacementCharacterBeforePair[] = { 0xFFFD, 0xD83D, 0xDE00, 'b', '.', 'c', 'o', 'm', 0 };
+
+    auto expected = publicSuffixStore.topPrivatelyControlledDomain(utf16String(replacementCharacter));
+    EXPECT_FALSE(expected.isNull());
+    EXPECT_EQ(expected, publicSuffixStore.topPrivatelyControlledDomain(utf16String(highSurrogate)));
+    EXPECT_EQ(expected, publicSuffixStore.topPrivatelyControlledDomain(utf16String(lowSurrogate)));
+    EXPECT_EQ(publicSuffixStore.topPrivatelyControlledDomain(utf16String(twoReplacementCharacters)), publicSuffixStore.topPrivatelyControlledDomain(utf16String(reversedPair)));
+    EXPECT_EQ(publicSuffixStore.topPrivatelyControlledDomain(utf16String(replacementCharacterBeforePair)), publicSuffixStore.topPrivatelyControlledDomain(utf16String(pairAfterHighSurrogate)));
+    EXPECT_FALSE(publicSuffixStore.isPublicSuffix(utf16String(highSurrogate)));
+}
+#endif
+
 #if PLATFORM(COCOA)
 TEST_F(PublicSuffix, PublicSuffixCache)
 {

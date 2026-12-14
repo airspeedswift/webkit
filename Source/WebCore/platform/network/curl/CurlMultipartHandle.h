@@ -27,71 +27,42 @@
 
 #pragma once
 
+#include "CurlMultipartHandleClient.h"
+#include <span>
 #include <wtf/CheckedRef.h>
+#include <wtf/Forward.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/Vector.h>
-#include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
-class CurlMultipartHandleClient;
 class CurlResponse;
-class SharedBuffer;
+struct CurlMultipartHandleSwiftParser;
 
-class CurlMultipartHandle {
+// The C++ callers' handle on a multipart/x-mixed-replace parser, whose state and logic are Swift's
+// (CurlMultipartParser, CurlMultipartHandle.swift). Each member forwards to it, then makes the client calls the parser
+// queued.
+class SWIFT_PRIVATE_FILEID("WebCore/CurlMultipartHandle.swift") CurlMultipartHandle {
     WTF_MAKE_TZONE_ALLOCATED(CurlMultipartHandle);
 public:
     WEBCORE_EXPORT static std::unique_ptr<CurlMultipartHandle> createIfNeeded(CurlMultipartHandleClient&, const CurlResponse&);
 
-    CurlMultipartHandle(CurlMultipartHandleClient&, Latin1CString&&);
-    ~CurlMultipartHandle() { }
+    CurlMultipartHandle(CurlMultipartHandleClient&, std::unique_ptr<CurlMultipartHandleSwiftParser>&&);
+    WEBCORE_EXPORT ~CurlMultipartHandle();
 
     WEBCORE_EXPORT void didReceiveMessage(std::span<const uint8_t>);
     WEBCORE_EXPORT void didCompleteMessage();
 
     WEBCORE_EXPORT void completeHeaderProcessing();
 
-    bool completed() { return m_didCompleteMessage; }
-    bool hasError() const { return m_hasError; }
+    WEBCORE_EXPORT bool completed() const;
+    WEBCORE_EXPORT bool hasError() const;
 
 private:
-    enum class State {
-        FindBoundaryStart,
-        InHeader,
-        WaitingForHeaderProcessing,
-        InBody,
-        WaitingForTerminate,
-        Terminating,
-        End
-    };
+    void dispatchEvents();
 
-    enum class ParseHeadersResult {
-        Success,
-        NeedMoreData,
-        HeaderSizeTooLarge
-    };
-
-    struct FindBoundaryResult {
-        bool isSyntaxError { false };
-        bool hasBoundary { false };
-        bool hasCloseDelimiter { false };
-        size_t processed { 0 };
-        size_t dataEnd { 0 };
-    };
-
-    bool processContent();
-    FindBoundaryResult findBoundary();
-    ParseHeadersResult parseHeadersIfPossible();
-
-    CheckedRef<CurlMultipartHandleClient> m_client;
-
-    Latin1CString m_boundary;
-    Vector<uint8_t> m_buffer;
-    Vector<String> m_headers;
-
-    State m_state { State::FindBoundaryStart };
-    bool m_didCompleteMessage { false };
-    bool m_hasError { false };
+    const CheckedRef<CurlMultipartHandleClient> m_client;
+    const std::unique_ptr<CurlMultipartHandleSwiftParser> m_parser;
 };
 
 } // namespace WebCore

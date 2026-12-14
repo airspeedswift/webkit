@@ -29,25 +29,17 @@
 
 #if USE(CURL)
 
+#include "WebCore-Swift.h"
+
 namespace WebCore {
 
 void ResourceRequest::updateFromDelegatePreservingOldProperties(const ResourceRequest& delegateProvidedRequest)
 {
-    // These are things we don't want willSendRequest delegate to mutate or reset.
-    auto oldPriority = internalPriority();
+    // The properties a delegate may not change are kept by Swift (CurlRequest.swift), but for these two.
     RefPtr<FormData> oldHTTPBody = httpBody();
-    bool isHiddenFromInspector = hiddenFromInspector();
-    auto oldRequester = requester();
-    auto oldInitiatorIdentifier = initiatorIdentifier();
     auto oldInspectorInitiatorNodeIdentifier = inspectorInitiatorNodeIdentifier();
-
-    *this = delegateProvidedRequest;
-
-    setInternalPriority(oldPriority);
+    curlUpdateFromDelegatePreservingOldProperties(*this, delegateProvidedRequest);
     setHTTPBody(WTF::move(oldHTTPBody));
-    setHiddenFromInspector(isHiddenFromInspector);
-    setRequester(oldRequester);
-    setInitiatorIdentifier(oldInitiatorIdentifier);
     if (oldInspectorInitiatorNodeIdentifier)
         setInspectorInitiatorNodeIdentifier(*oldInspectorInitiatorNodeIdentifier);
 }

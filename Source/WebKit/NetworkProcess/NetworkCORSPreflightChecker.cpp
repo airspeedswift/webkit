@@ -28,28 +28,35 @@
 
 #include "AuthenticationChallengeDisposition.h"
 #include "AuthenticationManager.h"
-#include "Logging.h"
 #include "NetworkLoadParameters.h"
 #include "NetworkProcess.h"
 #include "NetworkResourceLoader.h"
+#include "NetworkSession.h"
 #include "WebErrors.h"
+#include "WebKit-Swift.h"
 #include <WebCore/CrossOriginAccessControl.h>
 #include <WebCore/SecurityOrigin.h>
 #include <wtf/TZoneMallocInlines.h>
-#include <wtf/text/MakeString.h>
-
-#define CORS_CHECKER_RELEASE_LOG(fmt, ...) RELEASE_LOG(Network, "%p - NetworkCORSPreflightChecker::" fmt, this, ##__VA_ARGS__)
 
 namespace WebKit {
 
 using namespace WebCore;
 
+static_assert(std::string_view(errorDomainWebKitInternal.characters(), errorDomainWebKitInternal.length()) == "WebKitInternal", "The domain NetworkCORSPreflightChecker.swift repeats");
+
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkCORSPreflightChecker);
 
 NetworkCORSPreflightChecker::NetworkCORSPreflightChecker(NetworkResourceLoader* networkResourceLoader, Parameters&& parameters, bool shouldCaptureExtraNetworkLoadMetrics, CompletionCallback&& completionCallback)
-    : m_parameters(WTF::move(parameters))
+    : m_originalRequest(WTF::move(parameters.originalRequest))
+    , m_sourceOrigin(WTF::move(parameters.sourceOrigin))
+    , m_topOrigin(WTF::move(parameters.topOrigin))
+    , m_referrer(WTF::move(parameters.referrer))
+    , m_sessionID(parameters.sessionID)
+    , m_webPageProxyID(parameters.webPageProxyID)
+    , m_storedCredentialsPolicy(parameters.storedCredentialsPolicy)
+    , m_includeFetchMetadata(parameters.includeFetchMetadata)
+    , m_impl(new Impl(Impl::init(WTF::move(parameters.userAgent), parameters.allowPrivacyProxy, parameters.advancedPrivacyProtections, shouldCaptureExtraNetworkLoadMetrics)))
     , m_completionCallback(WTF::move(completionCallback))
-    , m_shouldCaptureExtraNetworkLoadMetrics(shouldCaptureExtraNetworkLoadMetrics)
     , m_networkResourceLoader(networkResourceLoader)
 {
 }
@@ -67,47 +74,28 @@ NetworkCORSPreflightChecker::~NetworkCORSPreflightChecker()
 
 void NetworkCORSPreflightChecker::startPreflight()
 {
-    CORS_CHECKER_RELEASE_LOG("startPreflight");
-
-    NetworkLoadParameters loadParameters;
-    loadParameters.request = createAccessControlPreflightRequest(m_parameters.originalRequest, protect(m_parameters.sourceOrigin), m_parameters.referrer, m_parameters.includeFetchMetadata);
-    loadParameters.advancedPrivacyProtections = m_parameters.advancedPrivacyProtections;
-    if (!m_parameters.userAgent.isNull())
-        loadParameters.request.setHTTPHeaderField(HTTPHeaderName::UserAgent, m_parameters.userAgent);
-
-    if (m_shouldCaptureExtraNetworkLoadMetrics)
-        m_loadInformation = NetworkTransactionInformation { NetworkTransactionInformation::Type::Preflight, loadParameters.request, { }, { } };
-
-    loadParameters.webPageProxyID = m_parameters.webPageProxyID;
-    loadParameters.allowPrivacyProxy = m_parameters.allowPrivacyProxy;
-
-    if (CheckedPtr networkSession = NetworkProcess::singleton().networkSession(m_parameters.sessionID)) {
-        Ref task = NetworkDataTask::create(*networkSession, *this, WTF::move(loadParameters));
-        m_task = task.copyRef();
-        task->resume();
-    } else
+    auto loadParameters = m_impl->loadParameters(createAccessControlPreflightRequest(m_originalRequest, m_sourceOrigin, m_referrer, m_includeFetchMetadata), m_webPageProxyID);
+    CheckedPtr networkSession = NetworkProcess::singleton().networkSession(m_sessionID);
+    if (!networkSession) {
         ASSERT_NOT_REACHED();
+        return;
+    }
+    Ref task = NetworkDataTask::create(*networkSession, *this, loadParameters);
+    m_task = task.copyRef();
+    task->resume();
 }
 
-void NetworkCORSPreflightChecker::willPerformHTTPRedirection(WebCore::ResourceResponse&& response, WebCore::ResourceRequest&&, RedirectCompletionHandler&& completionHandler)
+void NetworkCORSPreflightChecker::willPerformHTTPRedirection(ResourceResponse&& response, ResourceRequest&&, RedirectCompletionHandler&& completionHandler)
 {
-    auto httpStatusCode = response.httpStatusCode();
-    if (m_shouldCaptureExtraNetworkLoadMetrics)
-        m_loadInformation.response = WTF::move(response);
-
-    CORS_CHECKER_RELEASE_LOG("willPerformHTTPRedirection");
+    auto error = m_impl->redirectionError(response, m_originalRequest.url());
     completionHandler({ });
-    m_completionCallback(ResourceError { errorDomainWebKitInternal, 0, m_parameters.originalRequest.url(), makeString("Preflight response is not successful. Status code: "_s, httpStatusCode), ResourceError::Type::AccessControl });
+    m_completionCallback(WTF::move(error));
 }
 
-void NetworkCORSPreflightChecker::didReceiveChallenge(WebCore::AuthenticationChallenge&& challenge, NegotiatedLegacyTLS negotiatedLegacyTLS, ChallengeCompletionHandler&& completionHandler)
+void NetworkCORSPreflightChecker::didReceiveChallenge(AuthenticationChallenge&& challenge, NegotiatedLegacyTLS negotiatedLegacyTLS, ChallengeCompletionHandler&& completionHandler)
 {
-    CORS_CHECKER_RELEASE_LOG("didReceiveChallenge, authentication scheme: %u", static_cast<unsigned>(challenge.protectionSpace().authenticationScheme()));
-
     auto scheme = challenge.protectionSpace().authenticationScheme();
-    bool isTLSHandshake = scheme == ProtectionSpace::AuthenticationScheme::ServerTrustEvaluationRequested
-        || scheme == ProtectionSpace::AuthenticationScheme::ClientCertificateRequested;
-
+    bool isTLSHandshake = m_impl->isTLSHandshake(scheme);
 #if USE(GLIB)
     bool askUserForCredentials = scheme == ProtectionSpace::AuthenticationScheme::ClientCertificatePINRequested;
 #else
@@ -118,97 +106,69 @@ void NetworkCORSPreflightChecker::didReceiveChallenge(WebCore::AuthenticationCha
         return;
     }
 
-    protect(NetworkProcess::singleton().authenticationManager())->didReceiveAuthenticationChallenge(m_parameters.sessionID, m_parameters.webPageProxyID, &m_parameters.topOrigin->data(), challenge, negotiatedLegacyTLS, WTF::move(completionHandler));
+    protect(NetworkProcess::singleton().authenticationManager())->didReceiveAuthenticationChallenge(m_sessionID, m_webPageProxyID, &m_topOrigin->data(), challenge, negotiatedLegacyTLS, WTF::move(completionHandler));
 }
 
-void NetworkCORSPreflightChecker::didReceiveResponse(WebCore::ResourceResponse&& response, NegotiatedLegacyTLS, PrivateRelayed, ResponseCompletionHandler&& completionHandler)
+void NetworkCORSPreflightChecker::didReceiveResponse(ResourceResponse&& response, NegotiatedLegacyTLS, PrivateRelayed, ResponseCompletionHandler&& completionHandler)
 {
-    if (m_shouldCaptureExtraNetworkLoadMetrics)
-        m_loadInformation.response = response;
-
-    m_response = WTF::move(response);
-
-    CORS_CHECKER_RELEASE_LOG("didReceiveResponse http_status_code=%d", m_response.httpStatusCode());
-
+    m_impl->didReceiveResponse(WTF::move(response));
     completionHandler(PolicyAction::Ignore);
     if (RefPtr task = std::exchange(m_task, nullptr)) {
         task->clearClient();
         task->cancel();
     }
-    completePreflight(ResourceError { });
+    completePreflight({ });
 }
 
-void NetworkCORSPreflightChecker::didReceiveData(const WebCore::SharedBuffer&)
+void NetworkCORSPreflightChecker::didReceiveData(const SharedBuffer&)
 {
-    CORS_CHECKER_RELEASE_LOG("didReceiveData");
+    m_impl->didReceiveData();
 }
 
-void NetworkCORSPreflightChecker::didCompleteWithError(const WebCore::ResourceError& preflightError, const WebCore::NetworkLoadMetrics& metrics)
+void NetworkCORSPreflightChecker::didCompleteWithError(const ResourceError& preflightError, const NetworkLoadMetrics& metrics)
 {
-    if (m_shouldCaptureExtraNetworkLoadMetrics)
-        m_loadInformation.metrics = metrics;
-
+    m_impl->didComplete(metrics);
     completePreflight(ResourceError { preflightError });
 }
 
 void NetworkCORSPreflightChecker::completePreflight(ResourceError&& preflightError)
 {
-    ASSERT(m_completionCallback);
-
     if (!preflightError.isNull()) {
-        CORS_CHECKER_RELEASE_LOG("didCompleteWithError");
-        auto error = WTF::move(preflightError);
-        if (error.isNull() || error.isGeneral())
-            error.setType(ResourceError::Type::AccessControl);
-
-        m_completionCallback(WTF::move(error));
+        m_completionCallback(m_impl->loadError(WTF::move(preflightError)));
         return;
     }
-
-    CORS_CHECKER_RELEASE_LOG("didComplete http_status_code=%d", m_response.httpStatusCode());
-
-    auto result = validatePreflightResponse(m_parameters.sessionID, m_parameters.originalRequest, m_response, m_parameters.storedCredentialsPolicy, protect(m_parameters.topOrigin), protect(m_parameters.sourceOrigin), m_networkResourceLoader);
-    if (!result) {
-        CORS_CHECKER_RELEASE_LOG("didComplete, AccessControl error: %s", makeUTF8CString(result.error()));
-        m_completionCallback(ResourceError { errorDomainWebKitInternal, 0, m_parameters.originalRequest.url(), result.error(), ResourceError::Type::AccessControl });
-        return;
-    }
-    m_completionCallback(ResourceError { });
+    RefPtr loader = m_networkResourceLoader;
+    bool checksAccessControl = !loader || loader->parameters().crossOriginAccessControlCheckEnabled;
+    m_completionCallback(m_impl->responseCheckError(m_sessionID, m_originalRequest, m_storedCredentialsPolicy, m_topOrigin->data(), m_sourceOrigin->data(), m_sourceOrigin->toString(), checksAccessControl));
 }
 
-void NetworkCORSPreflightChecker::didSendData(uint64_t totalBytesSent, uint64_t totalBytesExpectedToSend)
+void NetworkCORSPreflightChecker::didSendData(uint64_t, uint64_t)
 {
 }
 
 void NetworkCORSPreflightChecker::wasBlocked()
 {
-    CORS_CHECKER_RELEASE_LOG("wasBlocked");
-    m_completionCallback(ResourceError { errorDomainWebKitInternal, 0, m_parameters.originalRequest.url(), "CORS-preflight request was blocked"_s, ResourceError::Type::AccessControl });
+    m_completionCallback(m_impl->wasBlocked(m_originalRequest.url()));
 }
 
 void NetworkCORSPreflightChecker::cannotShowURL()
 {
-    CORS_CHECKER_RELEASE_LOG("cannotShowURL");
-    m_completionCallback(ResourceError { errorDomainWebKitInternal, 0, m_parameters.originalRequest.url(), "Preflight response was blocked"_s, ResourceError::Type::AccessControl });
+    m_completionCallback(m_impl->cannotShowURL(m_originalRequest.url()));
 }
 
 void NetworkCORSPreflightChecker::wasBlockedByRestrictions()
 {
-    CORS_CHECKER_RELEASE_LOG("wasBlockedByRestrictions");
-    m_completionCallback(ResourceError { errorDomainWebKitInternal, 0, m_parameters.originalRequest.url(), "Preflight response was blocked"_s, ResourceError::Type::AccessControl });
+    m_completionCallback(m_impl->wasBlockedByRestrictions(m_originalRequest.url()));
 }
 
 void NetworkCORSPreflightChecker::wasBlockedByDisabledFTP()
 {
-    m_completionCallback(ftpDisabledError(m_parameters.originalRequest));
+    m_completionCallback(ftpDisabledError(m_originalRequest));
 }
 
 NetworkTransactionInformation NetworkCORSPreflightChecker::takeInformation()
 {
-    ASSERT(m_shouldCaptureExtraNetworkLoadMetrics);
-    return WTF::move(m_loadInformation);
+    return m_impl->takeInformation();
 }
 
-} // Namespace WebKit
-
-#undef CORS_CHECKER_RELEASE_LOG
+} // namespace WebKit

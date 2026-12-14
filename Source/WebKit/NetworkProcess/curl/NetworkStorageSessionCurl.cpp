@@ -28,6 +28,7 @@
 
 #if USE(CURL)
 
+#include "WebKit-Swift.h"
 #include <WebCore/Cookie.h>
 #include <WebCore/CookieJarDB.h>
 #include <WebCore/CookieStoreGetOptions.h>
@@ -42,28 +43,6 @@
 
 namespace WebKit {
 using namespace WebCore;
-
-static String defaultCookieJarPath()
-{
-    static constexpr auto defaultFileName = "cookie.jar.db"_s;
-    char* cookieJarPath = getenv("CURL_COOKIE_JAR_PATH");
-    if (cookieJarPath)
-        return String::fromUTF8(cookieJarPath);
-
-#if PLATFORM(WIN)
-    return FileSystem::pathByAppendingComponent(FileSystem::localUserSpecificStorageDirectory(), defaultFileName);
-#else
-    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=192417
-    return defaultFileName;
-#endif
-}
-
-static String alternativeServicesStorageFile(const String& alternativeServicesDirectory)
-{
-    static constexpr auto defaultFileName = "altsvc-cache.txt"_s;
-
-    return FileSystem::pathByAppendingComponent(alternativeServicesDirectory, defaultFileName);
-}
 
 static std::pair<String, bool> cookiesForSession(const NetworkStorageSession& session, const URL& firstParty, const SameSiteInfo& sameSiteInfo, const URL& url, bool forHTTPHeader, IncludeSecureCookies includeSecureCookies)
 {
@@ -90,11 +69,11 @@ static std::pair<String, bool> cookiesForSession(const NetworkStorageSession& se
 NetworkStorageSession::NetworkStorageSession(PAL::SessionID sessionID, const String& alternativeServicesDirectory)
     : WebCore::CookieStorageSession(sessionID)
     // :memory: creates in-memory database, see https://www.sqlite.org/inmemorydb.html
-    , m_cookieDatabase(makeUniqueRef<CookieJarDB>(sessionID.isEphemeral() ? ":memory:"_s : defaultCookieJarPath()))
+    , m_cookieDatabase(makeUniqueRef<CookieJarDB>(sessionID.isEphemeral() ? ":memory:"_s : curlDefaultCookieJarPath()))
 {
     if (!alternativeServicesDirectory.isEmpty()) {
         FileSystem::makeAllDirectories(alternativeServicesDirectory);
-        CurlContext::singleton().setAlternativeServicesStorageFile(alternativeServicesStorageFile(alternativeServicesDirectory));
+        CurlContext::singleton().setAlternativeServicesStorageFile(curlAlternativeServicesStorageFile(alternativeServicesDirectory));
     }
 }
 
@@ -256,7 +235,7 @@ void NetworkStorageSession::setProxySettings(const CurlProxySettings& proxySetti
 
 void NetworkStorageSession::clearAlternativeServices()
 {
-    CurlContext::singleton().clearAlternativeServicesStorageFile();
+    curlStorageSessionClearAlternativeServices();
 }
 
 } // namespace WebKit

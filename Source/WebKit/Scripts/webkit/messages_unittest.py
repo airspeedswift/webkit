@@ -515,6 +515,22 @@ messages -> TestReceiver {
         header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders=FEATURE]\nmessages -> TestReceiver {\n    EmptyMessage()\n}\n')))
         self.assertIn('#if ENABLE(FEATURE)\ninline void sendEmptyMessage(IPC::Connection& connection, uint64_t destinationID)\n{\n    connection.send(EmptyMessage(), destinationID);\n}\n\n#endif\n', header)
 
+        receiver = parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    PlainMessage(double value) CxxSender\n    OtherMessage(bool flag)\n}\n'))
+        header = messages.generate_messages_header(receiver)
+        self.assertIn('inline void sendPlainMessage(IPC::Connection& connection, uint64_t destinationID, double value)\n{\n    connection.send(PlainMessage(value), destinationID);\n}\n', header)
+        self.assertNotIn('sendOtherMessage', header)
+        header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    ReplyMessage(uint32_t value) -> (bool reply) CxxSender\n}\n')))
+        self.assertIn('inline void sendReplyMessage(IPC::Connection& connection, uint64_t destinationID, uint32_t value, ReplyMessage::Reply&& completionHandler)\n{\n    connection.sendWithAsyncReply(ReplyMessage(value), WTF::move(completionHandler), destinationID);\n}\n', header)
+        header = messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    SyncMessage(uint32_t value) -> (bool reply) Synchronous CxxSender\n}\n')))
+        self.assertIn('inline bool sendSyncMessage(IPC::Connection& connection, uint64_t destinationID, uint32_t value, bool replyIfFailed)\n{\n    auto [reply] = connection.sendSync(SyncMessage(value), destinationID).takeReplyOr(replyIfFailed);\n    return reply;\n}\n', header)
+        with self.assertRaises(Exception):
+            messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    SyncPairMessage(uint32_t value) -> (bool reply, uint32_t other) Synchronous CxxSender\n}\n')))
+        with self.assertRaises(Exception):
+            messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    MovedMessage(MachSendRight sendRight) CxxSender\n}\n')))
+        for name, reply in (('completionHandler', ''), ('replyIfFailed', ' Synchronous'), ('reply', ' Synchronous'), ('connection', '')):
+            with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Clash has a parameter named '%s', which its C\+\+ sender uses itself" % name):
+                messages.generate_messages_header(parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo]\nmessages -> TestReceiver {\n    Clash(uint32_t %s) -> (bool flag)%s CxxSender\n}\n' % (name, reply))))
+
         with self.assertRaisesRegex(Exception, r"ERROR: Receiver TestReceiver has 'CxxSenders', which is for receivers whose messages are sent on an IPC::Connection"):
             parser.parse(io.StringIO('[ExceptionForEnabledBy, ExceptionForDispatchedFrom, ExceptionForDispatchedTo, CxxSenders]\nmessages -> TestReceiver Stream {\n    EmptyMessage()\n}\n'))
         with self.assertRaisesRegex(Exception, r"ERROR: Message TestReceiver.Clash has a parameter named 'connection', which its C\+\+ sender \('CxxSenders'\) takes itself"):

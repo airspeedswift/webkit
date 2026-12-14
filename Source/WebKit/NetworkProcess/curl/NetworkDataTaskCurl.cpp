@@ -37,6 +37,7 @@
 #include "WebErrors.h"
 #include <WebCore/AuthenticationChallenge.h>
 #include <WebCore/CookieJar.h>
+#include <WebCore/CurlContext.h>
 #include <WebCore/CurlRequest.h>
 #include <WebCore/NetworkLoadMetrics.h>
 #include <WebCore/NotImplemented.h>
@@ -91,46 +92,17 @@ NetworkDataTaskCurl::~NetworkDataTaskCurl()
     invalidateAndCancel();
 }
 
-void NetworkDataTaskCurl::resume()
+// A notification of the curl request that calls the task's member while the task is alive.
+template<typename... Arguments>
+static auto curlRequestNotificationForTask(NetworkDataTaskCurl& task, void (NetworkDataTaskCurl::*member)(CurlRequest&, Arguments...))
 {
-    ASSERT(m_state != State::Running);
-    if (m_state == State::Canceling || m_state == State::Completed)
-        return;
-
-    m_state = State::Running;
-
-    if (m_curlRequest)
-        m_curlRequest->resume();
+    return [weakTask = ThreadSafeWeakPtr { task }, member](CurlRequest& request, Arguments... arguments) {
+        if (RefPtr protectedTask = weakTask)
+            (protectedTask.get()->*member)(request, std::forward<Arguments>(arguments)...);
+    };
 }
 
-void NetworkDataTaskCurl::cancel()
-{
-    if (m_state == State::Canceling || m_state == State::Completed)
-        return;
-
-    m_state = State::Canceling;
-
-    if (m_curlRequest)
-        m_curlRequest->cancel();
-
-    if (isDownload())
-        deleteDownloadFile();
-}
-
-void NetworkDataTaskCurl::invalidateAndCancel()
-{
-    cancel();
-
-    if (m_curlRequest)
-        m_curlRequest->invalidateClient();
-}
-
-NetworkDataTask::State NetworkDataTaskCurl::state() const
-{
-    return m_state;
-}
-
-Ref<CurlRequest> NetworkDataTaskCurl::createCurlRequest(ResourceRequest&& request, RequestStatus status)
+Ref<CurlRequest> NetworkDataTaskCurl::createCurlRequest(ResourceRequest request, RequestStatus status)
 {
     if (status == RequestStatus::NewRequest && !m_blockingCookies)
         appendCookieHeader(request);
@@ -138,21 +110,18 @@ Ref<CurlRequest> NetworkDataTaskCurl::createCurlRequest(ResourceRequest&& reques
     // Creates a CurlRequest in suspended state.
     // Then, NetworkDataTaskCurl::resume() will be called and communication resumes.
     const auto captureMetrics = shouldCaptureExtraNetworkLoadMetrics() ? CurlRequest::CaptureNetworkLoadMetrics::Extended : CurlRequest::CaptureNetworkLoadMetrics::Basic;
-    auto curlRequest = CurlRequest::create(request, *this, captureMetrics);
+    auto curlRequest = CurlRequest::create(request, {
+        curlRequestNotificationForTask(*this, &NetworkDataTaskCurl::curlDidSendData),
+        curlRequestNotificationForTask(*this, &NetworkDataTaskCurl::curlDidReceiveResponse),
+        curlRequestNotificationForTask(*this, &NetworkDataTaskCurl::curlDidReceiveData),
+        curlRequestNotificationForTask(*this, &NetworkDataTaskCurl::curlDidComplete),
+        curlRequestNotificationForTask(*this, &NetworkDataTaskCurl::curlDidFailWithError),
+    }, captureMetrics);
 
     if (protect(NetworkProcess::singleton())->localhostAliasesForTesting().contains<StringViewHashTranslator>(curlRequest->resourceRequest().url().host()))
         curlRequest->enableLocalhostAlias();
 
     return curlRequest;
-}
-
-void NetworkDataTaskCurl::curlDidSendData(CurlRequest&, unsigned long long totalBytesSent, unsigned long long totalBytesExpectedToSend)
-{
-    Ref protectedThis { *this };
-    if (state() == State::Canceling || state() == State::Completed || !m_client)
-        return;
-
-    m_client->didSendData(totalBytesSent, totalBytesExpectedToSend);
 }
 
 void NetworkDataTaskCurl::curlDidReceiveResponse(CurlRequest& request, CurlResponse&& receivedResponse)
@@ -254,42 +223,6 @@ void NetworkDataTaskCurl::curlDidFailWithError(CurlRequest& request, ResourceErr
     }
 
     m_client->didCompleteWithError(resourceError);
-}
-
-bool NetworkDataTaskCurl::shouldStartHTTPRedirection()
-{
-    auto statusCode = m_response.httpStatusCode();
-    if (statusCode < 300 || statusCode >= 400)
-        return false;
-
-    // Some 3xx status codes aren't actually redirects.
-    if (statusCode == 300 || statusCode == 304 || statusCode == 305 || statusCode == 306)
-        return false;
-
-    if (m_response.httpHeaderField(HTTPHeaderName::Location).isEmpty())
-        return false;
-
-    return true;
-}
-
-bool NetworkDataTaskCurl::shouldRedirectAsGET(const ResourceRequest& request, bool crossOrigin)
-{
-    if (request.httpMethod() == "GET"_s || request.httpMethod() == "HEAD"_s)
-        return false;
-
-    if (!request.url().protocolIsInHTTPFamily())
-        return true;
-
-    if (m_response.isSeeOther())
-        return true;
-
-    if ((m_response.isMovedPermanently() || m_response.isFound()) && (request.httpMethod() == "POST"_s))
-        return true;
-
-    if (crossOrigin && (request.httpMethod() == "DELETE"_s))
-        return true;
-
-    return false;
 }
 
 void NetworkDataTaskCurl::invokeDidReceiveResponse()
@@ -395,25 +328,8 @@ void NetworkDataTaskCurl::willPerformHTTPRedirection()
     if (!m_blockingCookies && shouldBlockCookies(request))
         blockCookies();
     auto response = ResourceResponse(m_response);
-    m_client->willPerformHTTPRedirection(WTF::move(response), WTF::move(request), [this, protectedThis = Ref { *this }, didChangeCredential](const ResourceRequest& newRequest) {
-        if (newRequest.isNull() || m_state == State::Canceling)
-            return;
-
-        if (m_curlRequest)
-            m_curlRequest->cancel();
-
-        auto requestCopy = newRequest;
-        restrictRequestReferrerToOriginIfNeeded(requestCopy);
-        m_curlRequest = createCurlRequest(WTF::move(requestCopy));
-        if (didChangeCredential && !m_initialCredential.isEmpty()) {
-            m_curlRequest->setUserPass(m_initialCredential.user(), m_initialCredential.password());
-            m_curlRequest->setAuthenticationScheme(ProtectionSpace::AuthenticationScheme::HTTPBasic);
-        }
-
-        if (m_state != State::Suspended) {
-            m_state = State::Suspended;
-            resume();
-        }
+    m_client->willPerformHTTPRedirection(WTF::move(response), WTF::move(request), [this, protectedThis = Ref { *this }, didChangeCredential](ResourceRequest&& newRequest) {
+        continueHTTPRedirection(WTF::move(newRequest), didChangeCredential);
     });
 }
 
@@ -443,7 +359,7 @@ void NetworkDataTaskCurl::tryHttpAuthentication(AuthenticationChallenge&& challe
                     ASSERT(credential.persistence() == CredentialPersistence::None);
                     if (challenge.failureResponse().isUnauthorized()) {
                         // Store the credential back, possibly adding it as a default for this directory.
-                        storageSession->credentialStorage().set(m_partition, credential, challenge.protectionSpace(), challenge.failureResponse().url());
+                        storeCredentialForChallenge(credential, challenge);
                     }
                     restartWithCredential(challenge.protectionSpace(), credential);
                     return;
@@ -453,89 +369,34 @@ void NetworkDataTaskCurl::tryHttpAuthentication(AuthenticationChallenge&& challe
     }
 
     m_client->didReceiveChallenge(AuthenticationChallenge(challenge), NegotiatedLegacyTLS::No, [this, protectedThis = Ref { *this }, challenge](AuthenticationChallengeDisposition disposition, const Credential& credential) {
-        if (m_state == State::Canceling || m_state == State::Completed)
-            return;
-
-        if (disposition == AuthenticationChallengeDisposition::Cancel) {
-            cancel();
-            m_client->didCompleteWithError(cancelledError(m_curlRequest->resourceRequest()));
-            return;
-        }
-
-        if (disposition == AuthenticationChallengeDisposition::UseCredential && !credential.isEmpty()) {
-            if (m_storedCredentialsPolicy == StoredCredentialsPolicy::Use && (credential.persistence() == CredentialPersistence::ForSession || credential.persistence() == CredentialPersistence::Permanent)) {
-                if (CheckedPtr storageSession = m_session->networkStorageSession())
-                    storageSession->credentialStorage().set(m_partition, credential, challenge.protectionSpace(), challenge.failureResponse().url());
-            }
-
-            restartWithCredential(challenge.protectionSpace(), credential);
-            return;
-        }
-
-        invokeDidReceiveResponse();
+        continueHttpAuthentication(challenge, disposition, credential);
     });
+}
+
+void NetworkDataTaskCurl::storeCredentialForChallenge(const Credential& credential, const AuthenticationChallenge& challenge)
+{
+    if (CheckedPtr storageSession = m_session->networkStorageSession())
+        storageSession->credentialStorage().set(m_partition, credential, challenge.protectionSpace(), challenge.failureResponse().url());
 }
 
 void NetworkDataTaskCurl::tryProxyAuthentication(WebCore::AuthenticationChallenge&& challenge)
 {
     m_client->didReceiveChallenge(AuthenticationChallenge(challenge), NegotiatedLegacyTLS::No, [this, protectedThis = Ref { *this }, challenge](AuthenticationChallengeDisposition disposition, const Credential& credential) {
-        if (m_state == State::Canceling || m_state == State::Completed)
-            return;
-
-        if (disposition == AuthenticationChallengeDisposition::Cancel) {
-            cancel();
-            m_client->didCompleteWithError(cancelledError(m_curlRequest->resourceRequest()));
-            return;
-        }
-
-        if (disposition == AuthenticationChallengeDisposition::UseCredential && !credential.isEmpty()) {
-            CurlContext::singleton().setProxyUserPass(credential.user(), credential.password());
-            CurlContext::singleton().setDefaultProxyAuthMethod();
-
-            auto requestCredential = m_curlRequest ? Credential(m_curlRequest->user(), m_curlRequest->password(), CredentialPersistence::None) : Credential();
-            restartWithCredential(challenge.protectionSpace(), requestCredential);
-            return;
-        }
-
-        invokeDidReceiveResponse();
+        continueProxyAuthentication(challenge, disposition, credential);
     });
+}
+
+void NetworkDataTaskCurl::setProxyCredential(Credential credential)
+{
+    CurlContext::singleton().setProxyUserPass(credential.user(), credential.password());
+    CurlContext::singleton().setDefaultProxyAuthMethod();
 }
 
 void NetworkDataTaskCurl::tryServerTrustEvaluation(AuthenticationChallenge&& challenge)
 {
     m_client->didReceiveChallenge(AuthenticationChallenge(challenge), NegotiatedLegacyTLS::No, [this, protectedThis = Ref { *this }, challenge](AuthenticationChallengeDisposition disposition, const Credential& credential) {
-        if (m_state == State::Canceling || m_state == State::Completed)
-            return;
-
-        if (disposition == AuthenticationChallengeDisposition::UseCredential && !credential.isEmpty()) {
-            auto requestCredential = m_curlRequest ? Credential(m_curlRequest->user(), m_curlRequest->password(), CredentialPersistence::None) : Credential();
-            restartWithCredential(challenge.protectionSpace(), requestCredential);
-            return;
-        }
-
-        cancel();
-        m_client->didCompleteWithError(challenge.error());
+        continueServerTrustEvaluation(challenge, disposition, credential);
     });
-}
-
-void NetworkDataTaskCurl::restartWithCredential(const ProtectionSpace& protectionSpace, const Credential& credential)
-{
-    ASSERT(m_curlRequest);
-
-    auto previousRequest = m_curlRequest->resourceRequest();
-    auto shouldDisableServerTrustEvaluation = protectionSpace.authenticationScheme() == ProtectionSpace::AuthenticationScheme::ServerTrustEvaluationRequested || m_curlRequest->isServerTrustEvaluationDisabled();
-    m_curlRequest->cancel();
-
-    m_curlRequest = createCurlRequest(WTF::move(previousRequest), RequestStatus::ReusedRequest);
-    m_curlRequest->setAuthenticationScheme(protectionSpace.authenticationScheme());
-    m_curlRequest->setUserPass(credential.user(), credential.password());
-    if (shouldDisableServerTrustEvaluation)
-        m_curlRequest->disableServerTrustEvaluation();
-
-    if (m_state != State::Suspended) {
-        m_state = State::Suspended;
-        resume();
-    }
 }
 
 void NetworkDataTaskCurl::appendCookieHeader(WebCore::ResourceRequest& request)
@@ -562,14 +423,15 @@ void NetworkDataTaskCurl::handleCookieHeaders(const WebCore::ResourceRequest& re
     }
 }
 
-void NetworkDataTaskCurl::blockCookies()
+void NetworkDataTaskCurl::updateNetworkLoadMetrics(WebCore::NetworkLoadMetrics& networkLoadMetrics)
 {
-    m_blockingCookies = true;
-}
+    if (!m_startTime)
+        m_startTime = networkLoadMetrics.fetchStart;
 
-void NetworkDataTaskCurl::unblockCookies()
-{
-    m_blockingCookies = false;
+    networkLoadMetrics.redirectStart = m_startTime;
+    networkLoadMetrics.redirectCount = m_redirectCount;
+    networkLoadMetrics.failsTAOCheck = m_failsTAOCheck;
+    networkLoadMetrics.hasCrossOriginRedirect = m_hasCrossOriginRedirect;
 }
 
 bool NetworkDataTaskCurl::shouldBlockCookies(const WebCore::ResourceRequest& request)
@@ -582,27 +444,6 @@ bool NetworkDataTaskCurl::shouldBlockCookies(const WebCore::ResourceRequest& req
     if (shouldBlockCookies)
         return true;
     return false;
-}
-
-bool NetworkDataTaskCurl::isThirdPartyRequest(const WebCore::ResourceRequest& request)
-{
-    return !WebCore::areRegistrableDomainsEqual(request.url(), request.firstPartyForCookies());
-}
-
-void NetworkDataTaskCurl::updateNetworkLoadMetrics(WebCore::NetworkLoadMetrics& networkLoadMetrics)
-{
-    if (!m_startTime)
-        m_startTime = networkLoadMetrics.fetchStart;
-
-    networkLoadMetrics.redirectStart = m_startTime;
-    networkLoadMetrics.redirectCount = m_redirectCount;
-    networkLoadMetrics.failsTAOCheck = m_failsTAOCheck;
-    networkLoadMetrics.hasCrossOriginRedirect = m_hasCrossOriginRedirect;
-}
-
-void NetworkDataTaskCurl::setTimingAllowFailedFlag()
-{
-    m_failsTAOCheck = true;
 }
 
 void NetworkDataTaskCurl::setPendingDownloadLocation(const String& filename, SandboxExtension::Handle&& sandboxExtensionHandle, bool allowOverwrite)
@@ -621,14 +462,6 @@ String NetworkDataTaskCurl::suggestedFilename() const
         return suggestedFilename;
 
     return PAL::decodeURLEscapeSequences(m_response.url().lastPathComponent());
-}
-
-void NetworkDataTaskCurl::deleteDownloadFile()
-{
-    if (m_downloadDestinationFile) {
-        m_downloadDestinationFile = { };
-        FileSystem::deleteFile(m_pendingDownloadLocation);
-    }
 }
 
 } // namespace WebKit

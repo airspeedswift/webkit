@@ -36,10 +36,6 @@ namespace CookieUtil {
 
 std::optional<Cookie> parseCookieHeader(const String&);
 
-bool isIPAddress(const String&);
-
-bool domainMatch(const String& cookieDomain, const String& host);
-
 } // namespace CookieUtil
 
 } // namespace WebCore

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "NetworkDataTask.h"
+#include "NetworkLoadForward.h"
 #include "WebPageProxyIdentifier.h"
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/NetworkLoadInformation.h>
@@ -46,12 +47,23 @@ namespace WebKit {
 
 class NetworkProcess;
 class NetworkResourceLoader;
+#ifndef __swift__
+class NetworkCORSPreflightCheckerImpl;
+#endif
 
-class NetworkCORSPreflightChecker final : public RefCounted<NetworkCORSPreflightChecker>, private NetworkDataTaskClient {
+// The template types NetworkCORSPreflightCheckerImpl's C++ entry points take, by names its generated header can use.
+using NetworkCORSPreflightAdvancedPrivacyProtections = OptionSet<WebCore::AdvancedPrivacyProtections>;
+using NetworkCORSPreflightWebPageProxyID = Markable<WebPageProxyIdentifier>;
+
+// The preflight's own state and decisions are the Swift class NetworkCORSPreflightCheckerImpl
+// (NetworkCORSPreflightChecker.swift). This class is the network data task's client, which C++ calls through
+// NetworkDataTaskClient, and keeps the caller's request and origins, the task and the completion handler, which
+// NetworkCORSPreflightChecker.swift can read.
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkCORSPreflightChecker.swift") NetworkCORSPreflightChecker final : public RefCounted<NetworkCORSPreflightChecker>, private NetworkDataTaskClient {
     WTF_MAKE_TZONE_ALLOCATED(NetworkCORSPreflightChecker);
 public:
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
+    SWIFT_UNSAFE void deref() const final { RefCounted::deref(); }
 
     struct Parameters {
         WebCore::ResourceRequest originalRequest;
@@ -73,7 +85,6 @@ public:
         return adoptRef(*new NetworkCORSPreflightChecker(networkResourceLoader, WTF::move(parameters), shouldCaptureExtraNetworkLoadMetrics, WTF::move(completionCallback)));
     }
     ~NetworkCORSPreflightChecker();
-    const WebCore::ResourceRequest& originalRequest() const LIFETIME_BOUND { return m_parameters.originalRequest; }
 
     void startPreflight();
 
@@ -95,12 +106,24 @@ private:
 
     void completePreflight(WebCore::ResourceError&&);
 
-    Parameters m_parameters;
-    WebCore::ResourceResponse m_response;
+    // The Swift class, which Swift sees as an incomplete class of its own: a C++ declaration of the Swift class's
+    // name would shadow it there.
+#ifndef __swift__
+    using Impl = NetworkCORSPreflightCheckerImpl;
+#else
+    class Impl;
+#endif
+    WebCore::ResourceRequest m_originalRequest;
+    const Ref<WebCore::SecurityOrigin> m_sourceOrigin;
+    const Ref<WebCore::SecurityOrigin> m_topOrigin;
+    String m_referrer;
+    PAL::SessionID m_sessionID;
+    Markable<WebPageProxyIdentifier> m_webPageProxyID;
+    WebCore::StoredCredentialsPolicy m_storedCredentialsPolicy;
+    bool m_includeFetchMetadata { false };
+    std::unique_ptr<Impl, SwiftImplDeleter<Impl>> m_impl;
     CompletionCallback m_completionCallback;
     RefPtr<NetworkDataTask> m_task;
-    bool m_shouldCaptureExtraNetworkLoadMetrics { false };
-    WebCore::NetworkTransactionInformation m_loadInformation;
     WeakPtr<NetworkResourceLoader> m_networkResourceLoader;
 };
 

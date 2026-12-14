@@ -199,6 +199,13 @@ public:
             return m_networkLoadMetrics.get();
         return nullptr;
     }
+    // By value, for Swift, which sees the pointer above as an unsafe pointer.
+    std::optional<NetworkLoadMetrics> deprecatedNetworkLoadMetricsCopy() const
+    {
+        if (m_networkLoadMetrics)
+            return *m_networkLoadMetrics;
+        return std::nullopt;
+    }
     void setDeprecatedNetworkLoadMetrics(Box<NetworkLoadMetrics>&& metrics)
     {
         m_networkLoadMetrics = WTF::move(metrics);

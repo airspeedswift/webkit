@@ -27,6 +27,7 @@
 
 #include "DownloadID.h"
 #include "NetworkDataTask.h"
+#include "NetworkLoadForward.h"
 #include "NetworkLoadParameters.h"
 #include "NetworkSession.h"
 #include <wtf/CheckedRef.h>
@@ -40,10 +41,13 @@ class AuthenticationChallenge;
 namespace WebKit {
 
 class NetworkLoadClient;
+#ifndef __swift__
+class NetworkLoadImpl;
+#endif
 class NetworkLoadScheduler;
 class NetworkProcess;
 
-class NetworkLoad final : public RefCounted<NetworkLoad>, public NetworkDataTaskClient {
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkLoad.swift") NetworkLoad final : public RefCounted<NetworkLoad>, public NetworkDataTaskClient {
     WTF_MAKE_TZONE_ALLOCATED(NetworkLoad);
 public:
     SWIFT_UNSAFE void ref() const final { RefCounted::ref(); }
@@ -63,7 +67,8 @@ public:
     ~NetworkLoad();
 
     void start();
-    void startWithScheduling();
+    // Implemented in NetworkLoad.swift.
+    SWIFT_MAIN_ACTOR void startWithScheduling();
     void cancel();
 
     bool isAllowedToAskUserForCredentials() const;
@@ -74,7 +79,17 @@ public:
 
     const NetworkLoadParameters& parameters() const LIFETIME_BOUND { return m_parameters; }
     const URL& url() const LIFETIME_BOUND { return parameters().request.url(); }
-    String attributedBundleIdentifier(WebPageProxyIdentifier);
+
+    // What the load's scheduler reads (NetworkLoadScheduler.swift), by value.
+    // FIXME: (rdar://193738426) Swift reads a reference returned by a shared reference type's member as a pointer.
+    URL urlCopy() const { return url(); }
+    WebCore::ResourceLoadPriority requestPriority() const { return m_parameters.request.internalPriority(); }
+    String requestUserAgent() const { return m_parameters.request.httpUserAgent(); }
+    WebCore::ResourceLoadPriority currentRequestPriority() const { return m_currentRequest.internalPriority(); }
+    bool currentRequestIsConditional() const { return m_currentRequest.isConditional(); }
+    bool currentRequestIsTopSite() const { return m_currentRequest.isTopSite(); }
+    URL currentRequestURLCopy() const { return m_currentRequest.url(); } // For NetworkResourceLoader.swift's didReceiveResponseWithResponse.
+    WebCore::ResourceRequest currentRequestCopy() const { return m_currentRequest; } // For NetworkResourceLoader.swift's abort.
 
     void convertTaskToDownload(PendingDownload&, const WebCore::ResourceRequest&, const WebCore::ResourceResponse&, ResponseCompletionHandler&&);
     NODELETE void setPendingDownloadID(DownloadID);
@@ -89,12 +104,18 @@ public:
     void setH2PingCallback(const URL&, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&&);
 
     void setTimingAllowFailedFlag();
-    NODELETE std::optional<WebCore::FrameIdentifier> webFrameID() const;
-    NODELETE std::optional<WebCore::PageIdentifier> webPageID() const;
+    NODELETE NetworkLoaderOptionalFrameIdentifier webFrameID() const;
+    NODELETE NetworkLoaderOptionalPageIdentifier webPageID() const;
+    // webPageID()'s identifier, or 0 for a load with no page, for Swift: on Windows, WebKit's Swift cannot unwrap
+    // std::optional<WebCore::PageIdentifier>, which WebCore's Swift also unwraps.
+    uint64_t webPageKey() const;
 
     NODELETE size_t bytesTransferredOverNetwork() const;
 
     void clearClient() { m_client = nullptr; }
+
+    // The load's name in its scheduler (NetworkLoadScheduler.swift), from a counter in Swift that only increases.
+    uint64_t identifier() const;
 
 private:
     NetworkLoad(NetworkLoadClient&, NetworkLoadParameters&&, NetworkSession&);
@@ -119,18 +140,28 @@ private:
 
     void notifyDidReceiveResponse(WebCore::ResourceResponse&&, NegotiatedLegacyTLS, PrivateRelayed, ResponseCompletionHandler&&);
 
+    // The Swift class, which Swift sees as an incomplete class of its own: a C++ declaration of the Swift class's
+    // name would shadow it there.
+#ifndef __swift__
+    using Impl = NetworkLoadImpl;
+#else
+    class Impl;
+#endif
     WeakPtr<NetworkLoadClient> m_client;
     const NetworkLoadParameters m_parameters;
+    std::unique_ptr<Impl, SwiftImplDeleter<Impl>> m_impl;
     RefPtr<NetworkDataTask> m_task;
     WeakPtr<NetworkLoadScheduler> m_scheduler;
 
     // FIXME: Deduplicate this with NetworkDataTask's m_previousRequest.
+    // The load's state that C++ that stays reads by reference (PendingDownload, PreconnectTask), and the members that
+    // write it, stay the entry's until those readers move.
     WebCore::ResourceRequest m_currentRequest; // Updated on redirects.
 
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
     class ConditionEmulator;
     std::unique_ptr<ConditionEmulator> m_conditionEmulator;
 #endif // ENABLE(INSPECTOR_NETWORK_THROTTLING)
-};
+} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
 
 } // namespace WebKit

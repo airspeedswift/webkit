@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2018 Sony Interactive Entertainment Inc.
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -9,7 +9,7 @@
  * 2. Redistributions in binary form must reproduce the above copyright
  *    notice, this list of conditions and the following disclaimer in the
  *    documentation and/or other materials provided with the distribution.
- * 
+ *
  * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
  * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
  * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -25,147 +25,78 @@
 
 #pragma once
 
-#include "CurlFormDataStream.h"
-#include "CurlMultipartHandle.h"
-#include "CurlMultipartHandleClient.h"
-#include "CurlRequestSchedulerClient.h"
 #include "CurlResponse.h"
+#include "CurlSwiftBoundaryTypes.h"
 #include "ProtectionSpace.h"
+#include "ResourceError.h"
 #include "ResourceRequest.h"
-#include <wtf/MonotonicTime.h>
+#include "SharedBuffer.h"
+#include <wtf/Function.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/ThreadSafeRefCounted.h>
 
 namespace WebCore {
 
-class CurlRequestClient;
-class NetworkLoadMetrics;
-class ResourceError;
-class FragmentedSharedBuffer;
+class CurlRequest;
 
-class CurlRequest final : public ThreadSafeRefCounted<CurlRequest>, public CurlRequestSchedulerClient, public CurlMultipartHandleClient, public CanMakeThreadSafeCheckedPtr<CurlRequest> {
+// What the request's transfer tells the one that made the request, on the main thread, until the client is invalidated.
+struct CurlRequestNotifications {
+    Function<void(CurlRequest&, unsigned long long bytesSent, unsigned long long totalBytesToBeSent)> didSendData;
+    Function<void(CurlRequest&, CurlResponse)> didReceiveResponse;
+    Function<void(CurlRequest&, Ref<SharedBuffer>)> didReceiveData;
+    Function<void(CurlRequest&, NetworkLoadMetrics)> didComplete;
+    Function<void(CurlRequest&, ResourceError, CertificateInfo)> didFailWithError;
+};
+
+// A request's curl transfer. Its state and its transfer are Swift's (CurlRequest.swift), by the identifier it holds.
+// invalidateClient, setAuthenticationScheme, setUserPass, isServerTrustEvaluationDisabled, disableServerTrustEvaluation,
+// enableLocalhostAlias, resume, cancel, user, password and completeDidReceiveResponse are implemented in
+// CurlRequest.swift, where the transfer calls the notifications.
+class SWIFT_PRIVATE_FILEID("WebCore/CurlRequest.swift") CurlRequest final : public ThreadSafeRefCounted<CurlRequest> {
     WTF_MAKE_TZONE_ALLOCATED(CurlRequest);
     WTF_MAKE_NONCOPYABLE(CurlRequest);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(CurlRequest);
 public:
     enum class CaptureNetworkLoadMetrics : uint8_t {
         Basic,
         Extended
     };
 
-    static Ref<CurlRequest> create(const ResourceRequest& request, CurlRequestClient& client, CaptureNetworkLoadMetrics captureMetrics = CaptureNetworkLoadMetrics::Basic)
+    static Ref<CurlRequest> create(const ResourceRequest& request, CurlRequestNotifications&& notifications, CaptureNetworkLoadMetrics captureMetrics = CaptureNetworkLoadMetrics::Basic)
     {
-        return adoptRef(*new CurlRequest(request, &client, captureMetrics));
+        return adoptRef(*new CurlRequest(request, WTF::move(notifications), captureMetrics));
     }
 
-    ~CurlRequest() = default;
+    WEBCORE_EXPORT ~CurlRequest();
 
     WEBCORE_EXPORT void invalidateClient();
     WEBCORE_EXPORT void setAuthenticationScheme(ProtectionSpace::AuthenticationScheme);
-    WEBCORE_EXPORT void setUserPass(const String&, const String&);
-    bool isServerTrustEvaluationDisabled() { return m_shouldDisableServerTrustEvaluation; }
-    void disableServerTrustEvaluation() { m_shouldDisableServerTrustEvaluation = true; }
-    void enableLocalhostAlias() { m_localhostAlias = CurlHandle::LocalhostAlias::Enable; }
+    WEBCORE_EXPORT void setUserPass(String user, String password);
+    WEBCORE_EXPORT bool isServerTrustEvaluationDisabled();
+    WEBCORE_EXPORT void disableServerTrustEvaluation();
+    WEBCORE_EXPORT void enableLocalhostAlias();
 
     WEBCORE_EXPORT void resume();
     WEBCORE_EXPORT void cancel();
 
     const ResourceRequest& resourceRequest() const LIFETIME_BOUND { return m_request; }
-    bool isCancelled();
-    bool isCompletedOrCancelled();
-    Seconds timeoutInterval() const;
-
-    const String& user() const LIFETIME_BOUND { return m_user; }
-    const String& password() const LIFETIME_BOUND { return m_password; }
+    // For Swift, which cannot hold the reference above safely.
+    ResourceRequest resourceRequestCopy() const { return m_request; }
+    WEBCORE_EXPORT String user();
+    WEBCORE_EXPORT String password();
 
     // Processing for DidReceiveResponse
     WEBCORE_EXPORT void completeDidReceiveResponse();
 
+    CurlTransferIdentifier transferIdentifier() const { return m_transferIdentifier; }
+
 private:
-    WEBCORE_EXPORT CurlRequest(const ResourceRequest&, CurlRequestClient*, CaptureNetworkLoadMetrics);
+    WEBCORE_EXPORT CurlRequest(const ResourceRequest&, CurlRequestNotifications&&, CaptureNetworkLoadMetrics);
 
-    // CheckedPtr interface
-    uint32_t checkedPtrCount() const final { return CanMakeThreadSafeCheckedPtr::checkedPtrCount(); }
-    uint32_t checkedPtrCountWithoutThreadCheck() const final { return CanMakeThreadSafeCheckedPtr::checkedPtrCountWithoutThreadCheck(); }
-    void incrementCheckedPtrCount() const final { CanMakeThreadSafeCheckedPtr::incrementCheckedPtrCount(); }
-    void decrementCheckedPtrCount() const final { CanMakeThreadSafeCheckedPtr::decrementCheckedPtrCount(); }
-    void setDidBeginCheckedPtrDeletion() final { CanMakeThreadSafeCheckedPtr::setDidBeginCheckedPtrDeletion(); }
-
-    void retain() override { ref(); }
-    void release() override { deref(); }
-    CURL* handle() override { return m_curlHandle ? m_curlHandle->handle() : nullptr; }
-
-    void startWithJobManager();
-
-    void callClient(Function<void(CurlRequest&, CurlRequestClient&)>&&);
-    void runOnMainThread(Function<void()>&&);
-    void runOnWorkerThreadIfRequired(Function<void()>&&);
-
-    // Transfer processing of Request body, Response header/body
-    // Called by worker thread in case of async, main thread in case of sync.
-    CURL* setupTransfer() override;
-    size_t willSendData(char*, size_t, size_t);
-    size_t didReceiveHeader(String&&);
-    size_t didReceiveData(std::span<const uint8_t>);
-    void didReceiveHeaderFromMultipart(Vector<String>&&) override;
-    void didReceiveDataFromMultipart(std::span<const uint8_t>) override;
-    void didCompleteFromMultipart() override;
-    void didCompleteTransfer(CURLcode) override;
-    void didCancelTransfer() override;
-    void finalizeTransfer();
-
-    int didReceiveDebugInfo(curl_infotype, std::span<const char>);
-
-    // For setup 
-    void appendAcceptLanguageHeaderIfNeeded(HTTPHeaderMap&);
-    void setupPOST();
-    void setupPUT();
-
-    // Processing for DidReceiveResponse
-    bool needToInvokeDidReceiveResponse() const { return m_didReceiveResponse && !m_didNotifyResponse; }
-    bool needToInvokeDidCancelTransfer() const { return m_didNotifyResponse && !m_didReturnFromNotify && m_mustInvokeCancelTransfer; }
-    void invokeDidReceiveResponseForFile(const URL&);
-    void invokeDidReceiveResponse(const CurlResponse&, Function<void()>&& completionHandler = { });
-
-    NetworkLoadMetrics networkLoadMetrics();
-    std::optional<long long> getContentLength();
-
-    // Callback functions for curl
-    static size_t willSendDataCallback(char*, size_t, size_t, void*);
-    static size_t didReceiveHeaderCallback(char*, size_t, size_t, void*);
-    static size_t didReceiveDataCallback(char*, size_t, size_t, void*);
-    static int didReceiveDebugInfoCallback(CURL*, curl_infotype, char*, size_t, void*);
-
-
-    CurlRequestClient* m_client { };
-    Lock m_statusMutex;
-    bool m_cancelled { false };
-    bool m_completed { false };
-
-    ResourceRequest m_request;
-    String m_user;
-    String m_password;
-    unsigned long m_authType { CURLAUTH_ANY };
-    bool m_shouldDisableServerTrustEvaluation { false };
-    CurlHandle::LocalhostAlias m_localhostAlias { CurlHandle::LocalhostAlias::Disable };
-
-    std::unique_ptr<CurlHandle> m_curlHandle;
-    CurlFormDataStream m_formDataStream;
-    std::unique_ptr<CurlMultipartHandle> m_multipartHandle;
-
-    CurlResponse m_response;
-    bool m_didStartTransfer { false };
-    bool m_didReceiveResponse { false };
-    bool m_didNotifyResponse { false };
-    bool m_didReturnFromNotify { false };
-    bool m_mustInvokeCancelTransfer { false };
-    Function<void()> m_responseCompletionHandler;
-
-    bool m_captureExtraMetrics;
-    size_t m_requestHeaderSize { 0 };
-    HTTPHeaderMap m_requestHeaders;
-    MonotonicTime m_performStartTime;
-    size_t m_totalReceivedSize { 0 };
+    const CurlRequestNotifications m_notifications;
+    const ResourceRequest m_request;
+    const CurlTransferIdentifier m_transferIdentifier;
 };
 
 } // namespace WebCore

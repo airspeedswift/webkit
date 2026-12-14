@@ -630,6 +630,22 @@ enum IPCCoding {
             }
         }
 
+        /// IPC::SharedBufferReference, whose bytes stay in the shared memory or the buffer C++ decodes them into.
+        enum SharedBufferReference: IPCCoder {
+            // Sending, as C++ decodes it: a value filled through the decoder would be in the decoder's region, which
+            // dispatch cannot send to the main actor.
+            static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> sending IPC.SharedBufferReference {
+                guard let reference = decoder.decodeSharedBufferReference().value else {
+                    throw IPCDecodingError()
+                }
+                return reference
+            }
+
+            static func encode(_ value: IPC.SharedBufferReference, to encoder: IPC.SwiftReplyEncoder) {
+                encoder.encodeSharedBufferReference(value)
+            }
+        }
+
         /// WTF::String, with the lone surrogates a Swift String cannot hold.
         enum String: IPCCoder {
             static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> WTF.String {

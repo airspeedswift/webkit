@@ -39,7 +39,6 @@ class NetworkCacheEntry;
 class NetworkCacheStorage;
 class NetworkDiskCache;
 class NetworkDiskCacheWeakReference;
-class PrefetchCache;
 }
 #endif
 
@@ -52,14 +51,12 @@ const AtomString& recordTypeName(RecordType);
 using Cache = WebKit::NetworkDiskCache;
 using CompressionDictionaryEntry = WebKit::NetworkCacheCompressionDictionaryEntry;
 using Entry = WebKit::NetworkCacheEntry;
-using PrefetchCache = WebKit::PrefetchCache;
 #else
 // Swift sees C++ headers that hold these by pointer and never reads the members; it declares them incomplete, since
 // its own classes of the same names would conflict.
 class Cache;
 class CompressionDictionaryEntry;
 class Entry;
-class PrefetchCache;
 #endif
 
 // A retained reference to the Swift cache; released in NetworkCache.cpp.
@@ -68,14 +65,7 @@ struct NetworkCacheDeleter {
 };
 using NetworkCachePtr = std::unique_ptr<Cache, NetworkCacheDeleter>;
 
-// The session's prefetch cache (PrefetchCache.swift), held the same way.
-struct PrefetchCacheDeleter {
-    void operator()(PrefetchCache*) const;
-};
-using PrefetchCachePtr = std::unique_ptr<PrefetchCache, PrefetchCacheDeleter>;
-
-// Swift and C++ see different declarations of the held classes, so the holders must keep one layout.
+// Swift and C++ see different declarations of the held class, so the holder must keep one layout.
 static_assert(sizeof(NetworkCachePtr) == sizeof(void*));
-static_assert(sizeof(PrefetchCachePtr) == sizeof(void*));
 
 } // namespace WebKit::NetworkCache

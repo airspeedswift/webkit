@@ -192,6 +192,12 @@
 #include "ScrollingTreeScrollingNode.h"
 
 #include "platform/audio/AudioDSPBoundaryTypes.h"
+#if USE(CURL)
+#include "CookieJarDBSwiftTypes.h"
+#include "CurlParsersSwiftTypes.h"
+#include "CurlSwiftBoundaryTypes.h"
+#include "ProtectionSpace.h"
+#endif
 #include "WebAuthnSwiftTypes.h"
 
 #include "BiquadFilterType.h"

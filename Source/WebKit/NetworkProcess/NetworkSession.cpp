@@ -66,12 +66,10 @@
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/SWServer.h>
 #include <WebCore/SharedBuffer.h>
-#include <numeric>
 #include <wtf/Borrow.h>
 #include <wtf/RuntimeApplicationChecks.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
-#include <wtf/text/StringToIntegerConversion.h>
 
 #if PLATFORM(COCOA)
 #include "DefaultWebBrowserChecks.h"
@@ -93,8 +91,6 @@
 
 namespace WebKit {
 using namespace WebCore;
-
-constexpr Seconds cachedNetworkResourceLoaderLifetime { 30_s };
 
 class ImageDecoderLoad final : public RefCounted<ImageDecoderLoad>, public NetworkLoadClient {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ImageDecoderLoad);
@@ -162,7 +158,6 @@ private:
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkSession);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkSession::CachedNetworkResourceLoader);
 
 void NetworkSession::loadImageForDecoding(ResourceRequest&& request, WebPageProxyIdentifier pageID, size_t maximumBytesFromNetwork, CompletionHandler<void(std::expected<Ref<FragmentedSharedBuffer>, ResourceError>&&)>&& completionHandler)
 {
@@ -220,6 +215,7 @@ static Ref<NetworkStorageManager> createNetworkStorageManager(const NetworkSessi
     return NetworkStorageManager::create(NetworkProcess::singleton(), parameters.sessionID, parameters.dataStoreIdentifier, connectionID, parameters.generalStorageDirectory, parameters.localStorageDirectory, parameters.indexedDBDirectory, parameters.cacheStorageDirectory, serviceWorkerStorageDirectory, parameters.perOriginStorageQuota, parameters.originQuotaRatio, parameters.totalQuotaRatio, parameters.standardVolumeCapacity, parameters.volumeCapacityOverride, parameters.unifiedOriginStorageLevel, parameters.storageSiteValidationEnabled, parameters.timeBasedEvictionMode, parameters.timeBasedEvictionThreshold, parameters.lastModificationTimeUpdateIntervalOverride, parameters.timeBasedEvictionIntervalOverride);
 }
 
+
 #if ENABLE(WEB_PUSH_NOTIFICATIONS)
 static WebPushD::WebPushDaemonConnectionConfiguration configurationWithHostAuditToken(WebPushD::WebPushDaemonConnectionConfiguration configuration)
 {
@@ -250,7 +246,6 @@ NetworkSession::NetworkSession(const NetworkSessionCreationParameters& parameter
     , m_privateClickMeasurement(managerOrProxy(*this, parameters))
     , m_privateClickMeasurementDebugModeEnabled(parameters.enablePrivateClickMeasurementDebugMode)
     , m_privateClickMeasurementPrivateRelayEnforcementEnabled(parameters.enablePrivateClickMeasurementPrivateRelayEnforcement)
-    , m_prefetchCache(NetworkCache::makePrefetchCache())
     , m_broadcastChannelRegistry(NetworkBroadcastChannelRegistry::create())
     , m_testSpeedMultiplier(parameters.testSpeedMultiplier)
     , m_allowsServerPreconnect(parameters.allowsServerPreconnect)
@@ -330,77 +325,7 @@ NetworkSession::NetworkSession(const NetworkSessionCreationParameters& parameter
 NetworkSession::~NetworkSession()
 {
     destroyResourceLoadStatistics([] { });
-    for (auto& loader : std::exchange(m_keptAliveLoads, { }))
-        loader->abort();
-}
-
-void NetworkSession::requestLocalNetworkAccessPermission(WebPageProxyIdentifier pageID, const WebCore::ClientOrigin& origin, WebCore::IPAddressSpace addressSpace, CompletionHandler<void(WebCore::PermissionState)>&& completionHandler)
-{
-    protect(NetworkProcess::singleton().parentProcessConnection())->sendWithAsyncReply(Messages::NetworkProcessProxy::RequestLocalNetworkAccessPermission(m_sessionID, pageID, origin, addressSpace), WTF::move(completionHandler));
-}
-
-static std::optional<WebCore::IPAddressSpace> addressSpaceFromName(StringView name)
-{
-    if (name == "local"_s)
-        return WebCore::IPAddressSpace::Local;
-    if (name == "public"_s)
-        return WebCore::IPAddressSpace::Public;
-    if (name == "loopback"_s)
-        return WebCore::IPAddressSpace::Loopback;
-    return std::nullopt;
-}
-
-void NetworkSession::setIPAddressSpaceOverridesForTesting(const String& overrides)
-{
-    m_ipAddressSpaceOverridesForTesting.clear();
-    if (overrides.isEmpty())
-        return;
-
-    // Each entry is <address>:<port>=<space>, e.g. "127.0.0.1:8802=local".
-    for (auto entry : StringView { overrides }.split(',')) {
-        auto equals = entry.reverseFind('=');
-        auto colon = entry.reverseFind(':');
-        if (equals == notFound || colon == notFound || colon > equals) {
-            ASSERT_NOT_REACHED();
-            continue;
-        }
-
-        auto address = WebCore::IPAddress::fromString(entry.left(colon).toString());
-        auto port = parseInteger<uint16_t>(entry.substring(colon + 1, equals - colon - 1));
-        auto space = addressSpaceFromName(entry.substring(equals + 1));
-        if (!address || !port || !space) {
-            ASSERT_NOT_REACHED();
-            continue;
-        }
-
-        m_ipAddressSpaceOverridesForTesting.append({ *address, *port, *space });
-    }
-}
-
-WebCore::IPAddressSpace NetworkSession::classifyConnectionAddressSpace(const std::optional<WebCore::IPAddress>& resolvedIPAddress, const URL& url) const
-{
-    if (!resolvedIPAddress)
-        return WebCore::IPAddressSpace::Unknown;
-
-    // Checked first, so a test can describe a space a loopback-only server could not otherwise produce.
-    if (auto port = url.port()) {
-        for (auto& candidate : borrow(m_ipAddressSpaceOverridesForTesting)) {
-            if (candidate.port == *port && candidate.address == *resolvedIPAddress)
-                return candidate.space;
-        }
-    }
-
-    return WebCore::classifyIPAddressSpace(*resolvedIPAddress);
-}
-
-void NetworkSession::destroyResourceLoadStatistics(CompletionHandler<void()>&& completionHandler)
-{
-    RefPtr resourceLoadStatistics = m_resourceLoadStatistics;
-    if (!resourceLoadStatistics)
-        return completionHandler();
-
-    resourceLoadStatistics->didDestroyNetworkSession(WTF::move(completionHandler));
-    m_resourceLoadStatistics = nullptr;
+    destroySwiftState(m_swiftStateToken);
 }
 
 void NetworkSession::invalidateAndCancel()
@@ -420,11 +345,6 @@ void NetworkSession::invalidateAndCancel()
 
     if (auto server = std::exchange(m_swServer, { }))
         server->close();
-}
-
-void NetworkSession::destroyPrivateClickMeasurementStore(CompletionHandler<void()>&& completionHandler)
-{
-    m_privateClickMeasurement->destroyStoreForTesting(WTF::move(completionHandler));
 }
 
 void NetworkSession::setTrackingPreventionEnabled(bool enabled)
@@ -456,21 +376,6 @@ void NetworkSession::setTrackingPreventionEnabled(bool enabled)
     forwardResourceLoadStatisticsSettings();
 }
 
-void NetworkSession::forwardResourceLoadStatisticsSettings()
-{
-    Ref resourceLoadStatistics = *m_resourceLoadStatistics;
-    resourceLoadStatistics->setThirdPartyCookieBlockingMode(m_thirdPartyCookieBlockingMode);
-    resourceLoadStatistics->setSameSiteStrictEnforcementEnabled(m_sameSiteStrictEnforcementEnabled);
-    resourceLoadStatistics->setFirstPartyWebsiteDataRemovalMode(m_firstPartyWebsiteDataRemovalMode);
-    resourceLoadStatistics->setStandaloneApplicationDomain(m_standaloneApplicationDomain);
-    resourceLoadStatistics->setPersistedDomains(copyToVector(m_persistedDomains));
-}
-
-bool NetworkSession::isTrackingPreventionEnabled() const
-{
-    return !!m_resourceLoadStatistics;
-}
-
 IsKnownCrossSiteTracker NetworkSession::isRequestToKnownCrossSiteTracker(const ResourceRequest& request)
 {
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
@@ -478,19 +383,6 @@ IsKnownCrossSiteTracker NetworkSession::isRequestToKnownCrossSiteTracker(const R
 #else
     return IsKnownCrossSiteTracker::No;
 #endif
-}
-
-IsKnownCrossSiteTracker NetworkSession::isResourceFromKnownCrossSiteTracker(const URL& firstParty, const URL& resource)
-{
-    ResourceRequest request { URL { resource } };
-    request.setFirstPartyForCookies(firstParty);
-    return isRequestToKnownCrossSiteTracker(request);
-}
-
-bool NetworkSession::isPrevalentDomain(const URL& url) const
-{
-    CheckedPtr storageSession = networkStorageSession();
-    return storageSession && storageSession->shouldBlockThirdPartyCookies(RegistrableDomain { url });
 }
 
 void NetworkSession::deleteAndRestrictWebsiteDataForRegistrableDomains(OptionSet<WebsiteDataType> dataTypes, RegistrableDomainsToDeleteOrRestrictWebsiteDataFor&& domains, CompletionHandler<void(HashSet<RegistrableDomain>&&)>&& completionHandler)
@@ -504,35 +396,10 @@ void NetworkSession::deleteAndRestrictWebsiteDataForRegistrableDomains(OptionSet
     NetworkProcess::singleton().deleteAndRestrictWebsiteDataForRegistrableDomains(m_sessionID, dataTypes, WTF::move(domains), WTF::move(completionHandler));
 }
 
-void NetworkSession::registrableDomainsWithWebsiteData(OptionSet<WebsiteDataType> dataTypes, CompletionHandler<void(HashSet<RegistrableDomain>&&)>&& completionHandler)
+bool NetworkSession::isPrevalentDomain(const URL& url) const
 {
-    NetworkProcess::singleton().registrableDomainsWithWebsiteData(m_sessionID, dataTypes, WTF::move(completionHandler));
-}
-
-void NetworkSession::setShouldDowngradeReferrerForTesting(bool enabled)
-{
-    m_downgradeReferrer = enabled;
-}
-
-bool NetworkSession::shouldDowngradeReferrer() const
-{
-    return m_downgradeReferrer;
-}
-
-void NetworkSession::setThirdPartyCookieBlockingMode(ThirdPartyCookieBlockingMode blockingMode)
-{
-    ASSERT(m_resourceLoadStatistics);
-    m_thirdPartyCookieBlockingMode = blockingMode;
-    if (RefPtr resourceLoadStatistics = m_resourceLoadStatistics)
-        resourceLoadStatistics->setThirdPartyCookieBlockingMode(blockingMode);
-}
-
-void NetworkSession::setShouldEnbleSameSiteStrictEnforcement(WebCore::SameSiteStrictEnforcementEnabled enabled)
-{
-    ASSERT(m_resourceLoadStatistics);
-    m_sameSiteStrictEnforcementEnabled = enabled;
-    if (RefPtr resourceLoadStatistics = m_resourceLoadStatistics)
-        resourceLoadStatistics->setSameSiteStrictEnforcementEnabled(enabled);
+    CheckedPtr storageSession = networkStorageSession();
+    return storageSession && storageSession->shouldBlockThirdPartyCookies(RegistrableDomain { url });
 }
 
 void NetworkSession::setExemptAllowlistedCookiesFromITP(bool exempt)
@@ -558,13 +425,6 @@ std::optional<WebCore::RegistrableDomain> NetworkSession::firstPartyHostCNAMEDom
     if (iterator == m_firstPartyHostCNAMEDomains.end())
         return std::nullopt;
     return iterator->value;
-}
-
-void NetworkSession::resetFirstPartyDNSData()
-{
-    m_firstPartyHostCNAMEDomains.clear();
-    m_firstPartyHostIPAddresses.clear();
-    m_thirdPartyCNAMEDomainForTesting = std::nullopt;
 }
 
 void NetworkSession::setFirstPartyHostIPAddress(const String& firstPartyHost, const String& addressString)
@@ -645,107 +505,6 @@ void NetworkSession::handlePrivateClickMeasurementConversion(WebCore::PCM::Attri
     m_privateClickMeasurement->handleAttribution(WTF::move(attributionTriggerData), requestURL, RegistrableDomain(redirectRequest.url()), redirectRequest.firstPartyForCookies(), WTF::move(appBundleID));
 }
 
-void NetworkSession::simulatePrivateClickMeasurementConversion(int priority, int triggerData, const URL& sourceURL, const URL& destinationURL)
-{
-    RegistrableDomain destinationSite { destinationURL };
-    if (!destinationSite.matches(URL { "https://pcmdestination.example"_s }))
-        return;
-
-    ResourceRequest request { URL { sourceURL }, destinationURL.strippedForUseAsReferrer().string };
-    request.setFirstPartyForCookies(destinationURL);
-
-    WebCore::PCM::AttributionTriggerData attributionTriggerData;
-    attributionTriggerData.data = triggerData;
-    attributionTriggerData.priority = priority;
-    handlePrivateClickMeasurementConversion(WTF::move(attributionTriggerData), sourceURL, request, { });
-}
-
-void NetworkSession::dumpPrivateClickMeasurement(CompletionHandler<void(String)>&& completionHandler)
-{
-    m_privateClickMeasurement->toStringForTesting(WTF::move(completionHandler));
-}
-
-void NetworkSession::clearPrivateClickMeasurement(CompletionHandler<void()>&& completionHandler)
-{
-    m_privateClickMeasurement->clear(WTF::move(completionHandler));
-    m_ephemeralMeasurement = std::nullopt;
-    m_isRunningEphemeralMeasurementTest = false;
-}
-
-void NetworkSession::clearPrivateClickMeasurementForRegistrableDomain(WebCore::RegistrableDomain&& domain, CompletionHandler<void()>&& completionHandler)
-{
-    m_privateClickMeasurement->clearForRegistrableDomain(WTF::move(domain), WTF::move(completionHandler));
-}
-
-void NetworkSession::setPrivateClickMeasurementOverrideTimerForTesting(bool value)
-{
-    m_privateClickMeasurement->setOverrideTimerForTesting(value);
-}
-
-void NetworkSession::markAttributedPrivateClickMeasurementsAsExpiredForTesting(CompletionHandler<void()>&& completionHandler)
-{
-    m_privateClickMeasurement->markAttributedPrivateClickMeasurementsAsExpiredForTesting(WTF::move(completionHandler));
-}
-
-void NetworkSession::setPrivateClickMeasurementTokenPublicKeyURLForTesting(URL&& url)
-{
-    m_privateClickMeasurement->setTokenPublicKeyURLForTesting(WTF::move(url));
-}
-
-void NetworkSession::setPrivateClickMeasurementTokenSignatureURLForTesting(URL&& url)
-{
-    m_privateClickMeasurement->setTokenSignatureURLForTesting(WTF::move(url));
-}
-
-void NetworkSession::setPrivateClickMeasurementAttributionReportURLsForTesting(URL&& sourceURL, URL&& destinationURL)
-{
-    m_privateClickMeasurement->setAttributionReportURLsForTesting(WTF::move(sourceURL), WTF::move(destinationURL));
-}
-
-void NetworkSession::markPrivateClickMeasurementsAsExpiredForTesting()
-{
-    m_privateClickMeasurement->markAllUnattributedAsExpiredForTesting();
-}
-
-void NetworkSession::setPrivateClickMeasurementEphemeralMeasurementForTesting(bool value)
-{
-    m_isRunningEphemeralMeasurementTest = value;
-}
-
-// FIXME: Switch to non-mocked test data once the right cryptography library is available in open source.
-void NetworkSession::setPCMFraudPreventionValuesForTesting(String&& unlinkableToken, String&& secretToken, String&& signature, String&& keyID)
-{
-    m_privateClickMeasurement->setPCMFraudPreventionValuesForTesting(WTF::move(unlinkableToken), WTF::move(secretToken), WTF::move(signature), WTF::move(keyID));
-}
-
-void NetworkSession::setPrivateClickMeasurementDebugMode(bool enabled)
-{
-    if (m_privateClickMeasurementDebugModeEnabled == enabled)
-        return;
-
-    m_privateClickMeasurementDebugModeEnabled = enabled;
-    m_privateClickMeasurement->setDebugModeIsEnabled(enabled);
-}
-
-void NetworkSession::setPrivateClickMeasurementPrivateRelayEnforcement(bool enabled)
-{
-    if (m_privateClickMeasurementPrivateRelayEnforcementEnabled == enabled)
-        return;
-
-    m_privateClickMeasurementPrivateRelayEnforcementEnabled = enabled;
-    m_privateClickMeasurement->setPrivateRelayEnforcementIsEnabled(enabled);
-}
-
-void NetworkSession::firePrivateClickMeasurementTimerImmediatelyForTesting()
-{
-    m_privateClickMeasurement->startTimerImmediatelyForTesting();
-}
-
-void NetworkSession::setShouldSendPrivateTokenIPCForTesting(bool enabled)
-{
-    m_shouldSendPrivateTokenIPCForTesting = enabled;
-}
-
 #if ENABLE(OPT_IN_PARTITIONED_COOKIES)
 void NetworkSession::setOptInCookiePartitioningEnabled(bool enabled)
 {
@@ -758,11 +517,6 @@ void NetworkSession::setOptInCookiePartitioningEnabled(bool enabled)
 }
 #endif
 
-void NetworkSession::allowTLSCertificateChainForLocalPCMTesting(const WebCore::CertificateInfo& certificateInfo)
-{
-    m_privateClickMeasurement->allowTLSCertificateChainForLocalPCMTesting(certificateInfo);
-}
-
 void NetworkSession::setPrivateClickMeasurementAppBundleIDForTesting(String&& appBundleIDForTesting)
 {
 #if PLATFORM(COCOA)
@@ -773,182 +527,6 @@ void NetworkSession::setPrivateClickMeasurementAppBundleIDForTesting(String&& ap
 #endif
     m_privateClickMeasurement->setPrivateClickMeasurementAppBundleIDForTesting(WTF::move(appBundleIDForTesting));
 }
-
-void NetworkSession::addKeptAliveLoad(Ref<NetworkResourceLoader>&& loader)
-{
-    ASSERT(m_sessionID == loader->sessionID());
-    ASSERT(!m_keptAliveLoads.contains(loader));
-    m_keptAliveLoads.add(WTF::move(loader));
-}
-
-void NetworkSession::removeKeptAliveLoad(NetworkResourceLoader& loader)
-{
-    ASSERT(m_sessionID == loader.sessionID());
-    ASSERT(m_keptAliveLoads.contains(loader));
-    m_keptAliveLoads.remove(loader);
-}
-
-Ref<NetworkSession::CachedNetworkResourceLoader> NetworkSession::CachedNetworkResourceLoader::create(Ref<NetworkResourceLoader>&& loader)
-{
-    return adoptRef(*new NetworkSession::CachedNetworkResourceLoader(WTF::move(loader)));
-}
-
-NetworkSession::CachedNetworkResourceLoader::CachedNetworkResourceLoader(Ref<NetworkResourceLoader>&& loader)
-    : m_expirationTimer(*this, &CachedNetworkResourceLoader::expirationTimerFired)
-    , m_loader(WTF::move(loader))
-{
-    m_expirationTimer.startOneShot(cachedNetworkResourceLoaderLifetime);
-}
-
-#if ENABLE(IPC_TESTING_API)
-Ref<NetworkSession::CachedNetworkResourceLoader> NetworkSession::CachedNetworkResourceLoader::createForTesting()
-{
-    return adoptRef(*new NetworkSession::CachedNetworkResourceLoader());
-}
-
-NetworkSession::CachedNetworkResourceLoader::CachedNetworkResourceLoader()
-    : m_expirationTimer(*this, &CachedNetworkResourceLoader::expirationTimerFired)
-{
-    m_expirationTimer.startOneShot(cachedNetworkResourceLoaderLifetime);
-}
-#endif
-
-RefPtr<NetworkResourceLoader> NetworkSession::CachedNetworkResourceLoader::takeLoader()
-{
-    return std::exchange(m_loader, nullptr);
-}
-
-void NetworkSession::CachedNetworkResourceLoader::expirationTimerFired()
-{
-    RefPtr loader = m_loader;
-#if ENABLE(IPC_TESTING_API)
-    // Synthetic test entries are created without an attached loader; the timer is a no-op for them.
-    if (!loader)
-        return;
-#endif
-    CheckedPtr session = protect(loader->connectionToWebProcess())->networkSession();
-    ASSERT(session);
-    if (!session)
-        return;
-
-    session->removeLoaderWaitingWebProcessTransfer(loader->identifier());
-}
-
-void NetworkSession::addLoaderAwaitingWebProcessTransfer(Ref<NetworkResourceLoader>&& loader)
-{
-    ASSERT(m_sessionID == loader->sessionID());
-    auto identifier = loader->identifier();
-    ASSERT(!m_loadersAwaitingWebProcessTransfer.contains(identifier));
-    m_loadersAwaitingWebProcessTransfer.add(identifier, CachedNetworkResourceLoader::create(WTF::move(loader)));
-}
-
-struct NetworkSession::CachedNetworkResourceLoader::PendingClaim {
-    WTF_MAKE_TZONE_ALLOCATED(PendingClaim);
-public:
-    WeakPtr<NetworkConnectionToWebProcess> connection;
-    NetworkResourceLoadParameters loadParameters;
-};
-
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkSession::CachedNetworkResourceLoader::PendingClaim);
-
-NetworkSession::CachedNetworkResourceLoader::~CachedNetworkResourceLoader() = default;
-
-bool NetworkSession::CachedNetworkResourceLoader::addPendingClaim(WeakPtr<NetworkConnectionToWebProcess> connection, NetworkResourceLoadParameters&& loadParameters)
-{
-    if (m_pendingClaims.size() >= maxPendingClaims)
-        return false;
-    m_pendingClaims.append(makeUnique<PendingClaim>(PendingClaim { WTF::move(connection), WTF::move(loadParameters) }));
-    return true;
-}
-
-Vector<std::unique_ptr<NetworkSession::CachedNetworkResourceLoader::PendingClaim>> NetworkSession::CachedNetworkResourceLoader::takePendingClaims()
-{
-    return std::exchange(m_pendingClaims, { });
-}
-
-void NetworkSession::setParkedLoaderDestinationAndResolvePendingClaims(NetworkResourceLoadIdentifier identifier, WebCore::ProcessIdentifier destinationWebProcess)
-{
-    auto entry = m_loadersAwaitingWebProcessTransfer.find(identifier);
-    if (entry == m_loadersAwaitingWebProcessTransfer.end())
-        return;
-    Ref parkedLoader = entry->value;
-    parkedLoader->setDestinationWebProcess(destinationWebProcess);
-
-    const auto pendingClaims = parkedLoader->takePendingClaims();
-    if (pendingClaims.isEmpty())
-        return;
-
-    // Walk pending claims. The one whose caller matches the destination completes the transfer;
-    // any others were sent by processes that were not nominated for this loader and are terminated.
-    bool transferred = false;
-    for (auto& claim : pendingClaims) {
-        RefPtr connection = claim->connection.get();
-        if (!connection)
-            continue;
-
-        if (connection->webProcessIdentifier() != destinationWebProcess)
-            connection->terminateForInvalidLoaderResumeClaim();
-        else if (!transferred) {
-            m_loadersAwaitingWebProcessTransfer.remove(identifier);
-            if (RefPtr loader = parkedLoader->takeLoader())
-                connection->completeQueuedExistingLoaderResume(loader.releaseNonNull(), WTF::move(claim->loadParameters));
-            transferred = true;
-        }
-        // If transferred && identifiers match: duplicate from correct process — ignore silently.
-    }
-}
-
-NetworkSession::LoaderAwaitingWebProcessTransferClaim NetworkSession::takeLoaderAwaitingWebProcessTransfer(NetworkResourceLoadIdentifier identifier, WebCore::ProcessIdentifier callerWebProcess)
-{
-    auto it = m_loadersAwaitingWebProcessTransfer.find(identifier);
-    if (it == m_loadersAwaitingWebProcessTransfer.end())
-        return { nullptr, LoaderAwaitingWebProcessTransferOutcome::NotFound };
-    auto destination = it->value->destinationWebProcess();
-    if (!destination)
-        return { nullptr, LoaderAwaitingWebProcessTransferOutcome::Pending };
-    if (*destination != callerWebProcess)
-        return { nullptr, LoaderAwaitingWebProcessTransferOutcome::WrongCaller };
-    auto cachedResourceLoader = m_loadersAwaitingWebProcessTransfer.take(identifier);
-    return { cachedResourceLoader->takeLoader(), LoaderAwaitingWebProcessTransferOutcome::Success };
-}
-
-RefPtr<NetworkResourceLoader> NetworkSession::takeParkedLoaderForOriginalProcess(NetworkResourceLoadIdentifier identifier)
-{
-    auto cachedResourceLoader = m_loadersAwaitingWebProcessTransfer.take(identifier);
-    return cachedResourceLoader ? cachedResourceLoader->takeLoader() : nullptr;
-}
-
-bool NetworkSession::queuePendingLoaderClaim(NetworkResourceLoadIdentifier identifier, WeakPtr<NetworkConnectionToWebProcess> connection, NetworkResourceLoadParameters&& loadParameters)
-{
-    auto it = m_loadersAwaitingWebProcessTransfer.find(identifier);
-    if (it == m_loadersAwaitingWebProcessTransfer.end())
-        return true;
-    return protect(it->value)->addPendingClaim(WTF::move(connection), WTF::move(loadParameters));
-}
-
-void NetworkSession::removeLoaderWaitingWebProcessTransfer(NetworkResourceLoadIdentifier identifier)
-{
-    if (auto cachedResourceLoader = m_loadersAwaitingWebProcessTransfer.take(identifier))
-        cachedResourceLoader->takeLoader()->abort();
-}
-
-#if ENABLE(IPC_TESTING_API)
-bool NetworkSession::addSyntheticLoaderAwaitingWebProcessTransferForTesting(NetworkResourceLoadIdentifier identifier, std::optional<WebCore::ProcessIdentifier> destination)
-{
-    if (m_loadersAwaitingWebProcessTransfer.contains(identifier))
-        return false;
-    auto cached = CachedNetworkResourceLoader::createForTesting();
-    if (destination)
-        cached->setDestinationWebProcess(*destination);
-    m_loadersAwaitingWebProcessTransfer.add(identifier, WTF::move(cached));
-    return true;
-}
-
-void NetworkSession::removeSyntheticLoaderAwaitingWebProcessTransferForTesting(NetworkResourceLoadIdentifier identifier)
-{
-    m_loadersAwaitingWebProcessTransfer.remove(identifier);
-}
-#endif
 
 RefPtr<WebSocketTask> NetworkSession::createWebSocketTask(WebPageProxyIdentifier, std::optional<WebCore::FrameIdentifier>, std::optional<WebCore::PageIdentifier>, NetworkSocketChannel&, const WebCore::ResourceRequest&, const String& protocol, const WebCore::ClientOrigin&, bool, bool, OptionSet<WebCore::AdvancedPrivacyProtections>, WebCore::StoredCredentialsPolicy, IsInitiatedByWorker)
 {
@@ -973,10 +551,6 @@ NetworkLoadScheduler& NetworkSession::networkLoadScheduler() LIFETIME_BOUND
     return *m_networkLoadScheduler;
 }
 
-String NetworkSession::attributedBundleIdentifierFromPageIdentifier(WebPageProxyIdentifier identifier) const
-{
-    return m_attributedBundleIdentifierFromPageIdentifiers.get(identifier);
-}
 
 #if ENABLE(NETWORK_ISSUE_REPORTING)
 
@@ -987,23 +561,9 @@ void NetworkSession::reportNetworkIssue(WebPageProxyIdentifier pageIdentifier, c
 
 #endif // ENABLE(NETWORK_ISSUE_REPORTING)
 
-void NetworkSession::lowMemoryHandler(Critical)
-{
-    m_prefetchCache->clear();
-
-    if (RefPtr swServer = m_swServer)
-        swServer->handleLowMemoryWarning();
-    m_storageManager->handleLowMemoryWarning();
-}
-
 void NetworkSession::addNavigationPreloaderTask(ServiceWorkerFetchTask& task)
 {
     m_navigationPreloaders.add(task.fetchIdentifier(), task);
-}
-
-void NetworkSession::removeNavigationPreloaderTask(ServiceWorkerFetchTask& task)
-{
-    m_navigationPreloaders.remove(task.fetchIdentifier());
 }
 
 ServiceWorkerFetchTask* NetworkSession::navigationPreloaderTaskFromFetchIdentifier(FetchIdentifier identifier)
@@ -1014,20 +574,6 @@ ServiceWorkerFetchTask* NetworkSession::navigationPreloaderTaskFromFetchIdentifi
 WebSWOriginStore* NetworkSession::swOriginStore() const
 {
     return m_swServer ? &downcast<WebSWOriginStore>(m_swServer->originStore()) : nullptr;
-}
-
-void NetworkSession::registerSWServerConnection(WebSWServerConnection& connection)
-{
-    auto* store = swOriginStore();
-    ASSERT(store);
-    if (store)
-        store->registerSWServerConnection(connection);
-}
-
-void NetworkSession::unregisterSWServerConnection(WebSWServerConnection& connection)
-{
-    if (auto* store = swOriginStore())
-        store->unregisterSWServerConnection(connection);
 }
 
 SWServer& NetworkSession::ensureSWServer() LIFETIME_BOUND
@@ -1065,50 +611,6 @@ void NetworkSession::setEmulatedConditions(std::optional<uint64_t> bandwidthByte
     });
 }
 #endif // ENABLE(INSPECTOR_NETWORK_THROTTLING)
-
-NODELETE static double connectionTimesMovingAverage(const Deque<Seconds, 25>& connectionTimes)
-{
-    constexpr double alphaSmoothing { 0.75 };
-    // EWMA:
-    // s_0 = x_0
-    // s_t = a * x_{t-1} + (1 - a) * s_{t-1}
-    //
-    // Where x_0 is the average of all recent connection timings, and alpha is 0.75.
-
-    double average = std::accumulate(connectionTimes.begin(), connectionTimes.end(), Seconds { }).seconds() / connectionTimes.size();
-    for (auto&& timing : connectionTimes)
-        average = alphaSmoothing * timing.seconds() + (1 - alphaSmoothing) * average;
-
-    return average;
-}
-
-void NetworkSession::recordHTTPSConnectionTiming(const NetworkLoadMetrics& metrics)
-{
-    constexpr double minumumConnectionTimeout { 3 };
-    constexpr double computedTimeoutScalingFactor { 1.5 };
-
-    if (metrics.reusedConnection())
-        return;
-
-    if (metrics.secureConnectionStart == reusedTLSConnectionSentinel)
-        return;
-
-    Seconds connectionEstablishmentTime = metrics.connectEnd - metrics.secureConnectionStart;
-    if (connectionEstablishmentTime.seconds() <= 0.0)
-        return;
-
-    auto& recentTiming = m_recentHTTPSConnectionTiming;
-    if (recentTiming.recentConnectionTimings.size() >= recentTiming.maxEntries)
-        recentTiming.recentConnectionTimings.removeFirst();
-    recentTiming.recentConnectionTimings.append(connectionEstablishmentTime);
-
-    auto newMovingAverage = connectionTimesMovingAverage(recentTiming.recentConnectionTimings);
-    newMovingAverage = std::max(minumumConnectionTimeout, newMovingAverage * computedTimeoutScalingFactor);
-    if (newMovingAverage != recentTiming.currentMovingAverage) {
-        recentTiming.currentMovingAverage = newMovingAverage;
-        RELEASE_LOG(Network, "NetworkSession::recordHTTPSConnectionTiming: Updating moving average: %lf", newMovingAverage);
-    }
-}
 
 void NetworkSession::softUpdate(ServiceWorkerJobData&& jobData, bool shouldRefreshCache, WebCore::ResourceRequest&& request, CompletionHandler<void(WebCore::WorkerFetchResult&&)>&& completionHandler)
 {
@@ -1155,70 +657,11 @@ RefPtr<BackgroundFetchRecordLoader> NetworkSession::createBackgroundFetchRecordL
     return RefPtr { BackgroundFetchLoad::create(NetworkProcess::singleton(), m_sessionID, client, request, responseDataSize, clientOrigin) };
 }
 
-Ref<BackgroundFetchStore> NetworkSession::createBackgroundFetchStore()
-{
-    return ensureBackgroundFetchStore();
-}
-
 BackgroundFetchStoreImpl& NetworkSession::ensureBackgroundFetchStore() LIFETIME_BOUND
 {
     if (!m_backgroundFetchStore)
         lazyInitialize(m_backgroundFetchStore, BackgroundFetchStoreImpl::create(m_storageManager.get(), ensureSWServer()));
     return *m_backgroundFetchStore;
-}
-
-void NetworkSession::getAllBackgroundFetchIdentifiers(CompletionHandler<void(Vector<String>&&)>&& callback)
-{
-    protect(ensureBackgroundFetchStore())->getAllBackgroundFetchIdentifiers(WTF::move(callback));
-}
-
-void NetworkSession::getBackgroundFetchState(const String& identifier, CompletionHandler<void(std::optional<BackgroundFetchState>&&)>&& callback)
-{
-    protect(ensureBackgroundFetchStore())->getBackgroundFetchState(identifier, WTF::move(callback));
-}
-
-void NetworkSession::abortBackgroundFetch(const String& identifier, CompletionHandler<void()>&& callback)
-{
-    protect(ensureBackgroundFetchStore())->abortBackgroundFetch(identifier, WTF::move(callback));
-}
-
-void NetworkSession::pauseBackgroundFetch(const String& identifier, CompletionHandler<void()>&& callback)
-{
-    protect(ensureBackgroundFetchStore())->pauseBackgroundFetch(identifier, WTF::move(callback));
-}
-
-void NetworkSession::resumeBackgroundFetch(const String& identifier, CompletionHandler<void()>&& callback)
-{
-    protect(ensureBackgroundFetchStore())->resumeBackgroundFetch(identifier, WTF::move(callback));
-}
-
-void NetworkSession::clickBackgroundFetch(const String& identifier, CompletionHandler<void()>&& callback)
-{
-    protect(ensureBackgroundFetchStore())->clickBackgroundFetch(identifier, WTF::move(callback));
-}
-
-void NetworkSession::setInspectionForServiceWorkersAllowed(bool inspectable)
-{
-    if (m_inspectionForServiceWorkersAllowed == inspectable)
-        return;
-
-    m_inspectionForServiceWorkersAllowed = inspectable;
-
-    if (RefPtr swServer = m_swServer)
-        swServer->setInspectable(inspectable ? ServiceWorkerIsInspectable::Yes : ServiceWorkerIsInspectable::No);
-}
-
-void NetworkSession::setPersistedDomains(HashSet<WebCore::RegistrableDomain>&& domains)
-{
-    m_persistedDomains = WTF::move(domains);
-
-    if (RefPtr resourceLoadStatistics = m_resourceLoadStatistics)
-        resourceLoadStatistics->setPersistedDomains(copyToVector(m_persistedDomains));
-}
-
-PrefetchCache& NetworkSession::prefetchCache() LIFETIME_BOUND
-{
-    return *m_prefetchCache;
 }
 
 #if ENABLE(CONTENT_EXTENSIONS)

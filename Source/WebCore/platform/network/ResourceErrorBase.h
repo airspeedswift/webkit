@@ -61,9 +61,13 @@ public:
     WEBCORE_EXPORT ResourceError isolatedCopy() const;
 
     const String& domain() const { lazyInit(); return m_domain; }
+    // By value for Swift, which imports the const& getter as a pointer.
+    String domainCopy() const { return domain(); }
     int errorCode() const { lazyInit(); return m_errorCode; }
     const URL& failingURL() const { lazyInit(); return m_failingURL; }
     const String& localizedDescription() const { lazyInit(); return m_localizedDescription; }
+    // By value for Swift, which imports the const& getter as a pointer.
+    String localizedDescriptionCopy() const { return localizedDescription(); }
 
     String sanitizedDescription() const { return m_isSanitized  == IsSanitized::Yes ? m_localizedDescription : "Load failed"_s; }
 

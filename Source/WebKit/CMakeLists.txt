@@ -1012,9 +1012,15 @@ if (NOT APPLE)
 endif ()
 
 set(WebKit_SWIFT_INTEROP_SOURCES
+    NetworkProcess/NetworkCORSPreflightChecker.cpp
     NetworkProcess/NetworkConnectionToWebProcess.cpp
+    NetworkProcess/NetworkDataTask.cpp
+    NetworkProcess/NetworkLoad.cpp
+    NetworkProcess/NetworkLoadChecker.cpp
+    NetworkProcess/NetworkLoadScheduler.cpp
     NetworkProcess/NetworkProcess.cpp
     NetworkProcess/NetworkResourceLoader.cpp
+    NetworkProcess/NetworkResourceLoaderTestSupport.cpp
     NetworkProcess/NetworkSession.cpp
 
     NetworkProcess/ServiceWorker/ServiceWorkerNavigationPreloader.cpp
@@ -1075,6 +1081,9 @@ set(WebKit_SWIFT_INTEROP_SOURCES
     ${WebKit_DERIVED_SOURCES_DIR}/GPUProcess/media/RemoteMediaEngineConfigurationFactoryProxyMessageReceiver.cpp
     ${WebKit_DERIVED_SOURCES_DIR}/GPUProcess/media/RemoteVideoFrameObjectHeapMessageReceiver.cpp
 
+    ${WebKit_DERIVED_SOURCES_DIR}/NetworkProcess/NetworkConnectionToWebProcessMessageReceiver.cpp
+    ${WebKit_DERIVED_SOURCES_DIR}/NetworkProcess/NetworkResourceLoaderMessageReceiver.cpp
+
     ${WebKit_DERIVED_SOURCES_DIR}/Shared/IPCSwiftStreamTesterMessageReceiver.cpp
     ${WebKit_DERIVED_SOURCES_DIR}/Shared/IPCSwiftWorkQueueTesterMessageReceiver.cpp
     ${WebKit_DERIVED_SOURCES_DIR}/Shared/IPCTesterReceiverMessageReceiver.cpp
@@ -1110,7 +1119,12 @@ if (USE_CAIRO)
     )
 endif ()
 if (USE_CURL)
-    list(APPEND WebKit_SWIFT_INTEROP_SOURCES NetworkProcess/curl/NetworkProcessCurl.cpp)
+    list(APPEND WebKit_SWIFT_INTEROP_SOURCES
+        NetworkProcess/curl/NetworkDataTaskCurl.cpp
+        NetworkProcess/curl/NetworkProcessCurl.cpp
+        NetworkProcess/curl/NetworkStorageSessionCurl.cpp
+        NetworkProcess/curl/WebSocketTaskCurl.cpp
+    )
 endif ()
 if (APPLE)
     list(APPEND WebKit_SWIFT_INTEROP_SOURCES
@@ -1875,6 +1889,7 @@ set_source_files_properties(
     ${WebKit_DERIVED_SOURCES_DIR}/IPCTesterMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkConnectionToWebProcessMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkProcessMessageReceiver.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/NetworkResourceLoaderMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/NetworkStorageManagerMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/RemoteVideoFrameObjectHeapMessageReceiver.swift
     ${WebKit_DERIVED_SOURCES_DIR}/ServiceWorkerFetchTaskMessageReceiver.swift
@@ -1901,9 +1916,21 @@ list(APPEND WebKit_SOURCES
     ${WEBKIT_DIR}/NetworkProcess/Classifier/WebResourceLoadStatisticsStore.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkContentRuleListManager.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkConnectionToWebProcess+ResourceLoadStatistics.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkProcess+Loading.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkProcess+ResourceLoadStatistics.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkProcess+StatisticsDomains.swift
     ${WEBKIT_DIR}/NetworkProcess/NetworkConnectionToWebProcess+StatisticsUpdated.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkConnectionToWebProcess.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkCORSPreflightChecker.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkDataTask.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkLoad.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkLoadChecker.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkLoadScheduler.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkLoaderCompletionHandlers.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkLoaderTokens.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkResourceLoader.swift
+    ${WEBKIT_DIR}/NetworkProcess/NetworkSession.swift
+    ${WebKit_DERIVED_SOURCES_DIR}/NetworkResourceLoaderMessageReceiver.swift
     ${WEBKIT_DIR}/NetworkProcess/storage/BackgroundFetchStoreManager.swift
     ${WEBKIT_DIR}/NetworkProcess/storage/CacheStorageCache.swift
     ${WEBKIT_DIR}/NetworkProcess/storage/CacheStorageDiskStore.swift
@@ -2065,6 +2092,14 @@ if (ENABLE_IPC_TESTING_SWIFT)
     list(APPEND WebKit_SOURCES
         ${WEBKIT_DIR}/Shared/IPCTesterReceiver.swift
         ${WebKit_DERIVED_SOURCES_DIR}/IPCTesterReceiverMessageReceiver.swift
+    )
+endif ()
+
+if (USE_CURL)
+    list(APPEND WebKit_SOURCES
+        ${WEBKIT_DIR}/NetworkProcess/curl/NetworkDataTaskCurl.swift
+        ${WEBKIT_DIR}/NetworkProcess/curl/NetworkStorageSessionCurl.swift
+        ${WEBKIT_DIR}/NetworkProcess/curl/WebSocketTaskCurl.swift
     )
 endif ()
 

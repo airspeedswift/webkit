@@ -25,15 +25,13 @@
 
 #pragma once
 
+#include "NetworkLoadForward.h"
 #include <WebCore/LoadSchedulingMode.h>
 #include <WebCore/NetworkLoadMetrics.h>
 #include <WebCore/PageIdentifier.h>
-#include <tuple>
-#include <wtf/HashMap.h>
-#include <wtf/HashSet.h>
+#include <WebCore/ResourceError.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakListHashSet.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -44,7 +42,8 @@ namespace WebKit {
 
 class NetworkLoad;
 
-class NetworkLoadScheduler : public RefCountedAndCanMakeWeakPtr<NetworkLoadScheduler> {
+// The scheduler's members are Swift's (NetworkLoadScheduler.swift), and so is its state, named by m_swiftStateToken.
+class SWIFT_PRIVATE_FILEID("WebKit/NetworkLoadScheduler.swift") NetworkLoadScheduler : public RefCountedAndCanMakeWeakPtr<NetworkLoadScheduler> {
     WTF_MAKE_TZONE_ALLOCATED(NetworkLoadScheduler);
 public:
     static Ref<NetworkLoadScheduler> create()
@@ -54,45 +53,31 @@ public:
 
     ~NetworkLoadScheduler();
 
-    void schedule(NetworkLoad&);
-    void unschedule(NetworkLoad&, const WebCore::NetworkLoadMetrics* = nullptr);
+    // Swift implements the members taking a value by value: a C++ reference is not safe there.
+    SWIFT_MAIN_ACTOR void schedule(NetworkLoad&);
+    // A load that goes, or loses its task, before it completes; and one that completed, with its metrics.
+    SWIFT_MAIN_ACTOR void unschedule(NetworkLoad&);
+    SWIFT_MAIN_ACTOR void unscheduleCompletedLoad(NetworkLoad&, WebCore::NetworkLoadMetrics);
 
-    void startedPreconnectForMainResource(const URL&, const String& userAgent);
-    void finishedPreconnectForMainResource(const URL&, const String& userAgent, const WebCore::ResourceError&);
+    SWIFT_MAIN_ACTOR void startedPreconnectForMainResource(URL, String userAgent);
+    SWIFT_MAIN_ACTOR void finishedPreconnectForMainResource(URL, String userAgent, WebCore::ResourceError);
 
-    void setResourceLoadSchedulingMode(WebCore::PageIdentifier, WebCore::LoadSchedulingMode);
-    void prioritizeLoads(const Vector<Ref<NetworkLoad>>&);
-    void clearPageData(WebCore::PageIdentifier);
+    SWIFT_MAIN_ACTOR void setResourceLoadSchedulingMode(WebCore::PageIdentifier, WebCore::LoadSchedulingMode);
+    SWIFT_MAIN_ACTOR void prioritizeLoads(NetworkLoadVector);
+    SWIFT_MAIN_ACTOR void clearPageData(WebCore::PageIdentifier);
+
+    SWIFT_MAIN_ACTOR size_t http1XOriginCountForTesting();
+    SWIFT_MAIN_ACTOR void updateOriginProtocolInfoForTesting(String protocolHostAndPort, String alpnProtocolID);
+
+    // Implemented in Swift: the scheduler's Swift state, made for the scheduler and destroyed with it.
+    SWIFT_MAIN_ACTOR uint64_t createSwiftState();
+    SWIFT_MAIN_ACTOR static void destroySwiftState(uint64_t token);
+    uint64_t swiftStateToken() const { return m_swiftStateToken; }
 
 private:
     NetworkLoadScheduler();
 
-    void scheduleLoad(NetworkLoad&);
-    void unscheduleLoad(NetworkLoad&);
-
-    void scheduleMainResourceLoad(NetworkLoad&);
-    void unscheduleMainResourceLoad(NetworkLoad&, const WebCore::NetworkLoadMetrics*);
-
-    bool isOriginHTTP1X(const String&);
-    void updateOriginProtocolInfo(const String&, const String&);
-
-    class HostContext;
-    HostContext* contextForLoad(const NetworkLoad&);
-
-    using PageContext = HashMap<String, std::unique_ptr<HostContext>>;
-    HashMap<WebCore::PageIdentifier, std::unique_ptr<PageContext>> m_pageContexts;
-
-    struct PendingMainResourcePreconnectInfo {
-        unsigned pendingPreconnects {1};
-        WeakListHashSet<NetworkLoad> pendingLoads;
-    };
-    // Maps (protocolHostAndPort, userAgent) => PendingMainResourcePreconnectInfo.
-    using PendingPreconnectMap = HashMap<std::tuple<String, String>, PendingMainResourcePreconnectInfo>;
-    PendingPreconnectMap m_pendingMainResourcePreconnects;
-
-    void maybePrunePreconnectInfo(PendingPreconnectMap::iterator&);
-
-    HashSet<String> m_http1XOrigins;
+    const uint64_t m_swiftStateToken { createSwiftState() };
 };
 
 }

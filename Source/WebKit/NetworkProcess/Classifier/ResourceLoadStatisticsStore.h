@@ -32,6 +32,7 @@
 #include "WebResourceLoadStatisticsStore.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/SQLiteStatement.h>
 #include <pal/SessionID.h>
 #include <wtf/FileSystem.h>
 #include <wtf/Forward.h>
@@ -48,7 +49,6 @@
 namespace WebCore {
 class KeyedDecoder;
 class KeyedEncoder;
-class SQLiteStatement;
 enum class StorageAccessPromptWasShown : bool;
 enum class StorageAccessWasGranted : uint8_t;
 struct ResourceLoadStatistics;

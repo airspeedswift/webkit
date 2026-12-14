@@ -28,6 +28,7 @@
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/Forward.h>
+#include <wtf/RefCountable.h>
 
 namespace WebCore {
 class AuthenticationChallenge;
@@ -42,7 +43,13 @@ enum class PolicyAction : uint8_t;
 namespace WebKit {
 
 enum class PrivateRelayed : bool;
+using RedirectCompletionHandler = CompletionHandler<void(WebCore::ResourceRequest&&)>;
 using ResponseCompletionHandler = CompletionHandler<void(WebCore::PolicyAction)>;
+
+// The completion handlers as parameters of members that Swift implements with @cxx @implementation, which can't take a
+// move-only C++ value or an rvalue reference: C++ callers pass the handler, which converts to its box implicitly.
+using RedirectCompletionHandlerArgument = WTF::MoveOnlyArgument<RedirectCompletionHandler>;
+using ResponseCompletionHandlerArgument = WTF::MoveOnlyArgument<ResponseCompletionHandler>;
 
 class NetworkLoadClient : public AbstractRefCountedAndCanMakeWeakPtr<NetworkLoadClient>, public CanMakeThreadSafeCheckedPtr<NetworkLoadClient> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(NetworkLoadClient);
@@ -55,7 +62,7 @@ public:
     virtual bool isAllowedToAskUserForCredentials() const = 0;
 
     virtual void didSendData(uint64_t bytesSent, uint64_t totalBytesToBeSent) = 0;
-    virtual void willSendRedirectedRequest(WebCore::ResourceRequest&&, WebCore::ResourceRequest&& redirectRequest, WebCore::ResourceResponse&& redirectResponse, CompletionHandler<void(WebCore::ResourceRequest&&)>&&) = 0;
+    virtual void willSendRedirectedRequest(WebCore::ResourceRequest&&, WebCore::ResourceRequest&& redirectRequest, WebCore::ResourceResponse&& redirectResponse, RedirectCompletionHandler&&) = 0;
     virtual void didReceiveInformationalResponse(WebCore::ResourceResponse&&) { };
     virtual void didReceiveResponse(WebCore::ResourceResponse&&, PrivateRelayed, ResponseCompletionHandler&&) = 0;
     virtual void didReceiveBuffer(const WebCore::FragmentedSharedBuffer&) = 0;

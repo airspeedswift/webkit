@@ -44,6 +44,7 @@ public:
     ALWAYS_INLINE ~LinkHeader() = default;
 
     const String& url() const LIFETIME_BOUND { return m_url; }
+    String urlCopy() const { return m_url; }
     const String& rel() const LIFETIME_BOUND { return m_rel; }
     const String& as() const LIFETIME_BOUND { return m_as; }
     const String& mimeType() const LIFETIME_BOUND { return m_mimeType; }

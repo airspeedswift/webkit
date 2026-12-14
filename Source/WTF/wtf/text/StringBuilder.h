@@ -77,6 +77,8 @@ public:
     const String& toString() & LIFETIME_BOUND;
     String toString() && { toString(); auto string = WTF::move(m_string); clear(); return string; }
     const String& toStringPreserveCapacity() const LIFETIME_BOUND;
+    // For Swift, which sees the reference results above as pointers.
+    String toStringCopy() const { return toStringPreserveCapacity(); }
     AtomString toAtomString() const;
 
 #if USE(FOUNDATION) && defined(__OBJC__)

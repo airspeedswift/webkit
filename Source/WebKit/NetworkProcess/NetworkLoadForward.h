@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 Sony Interactive Entertainment Inc.
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -9,7 +9,7 @@
  * 2. Redistributions in binary form must reproduce the above copyright
  *    notice, this list of conditions and the following disclaimer in the
  *    documentation and/or other materials provided with the distribution.
- * 
+ *
  * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
  * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
  * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
@@ -25,25 +25,33 @@
 
 #pragma once
 
-#include <wtf/AbstractRefCounted.h>
-#include <wtf/Ref.h>
+#include <WebCore/FrameIdentifier.h>
+#include <WebCore/PageIdentifier.h>
+#include <optional>
+#include <wtf/Forward.h>
+#include <wtf/Vector.h>
+#include <wtf/WeakPtr.h>
+#include <wtf/text/WTFString.h>
 
-namespace WebCore {
+namespace WebKit {
 
-class CertificateInfo;
-class CurlRequest;
-class CurlResponse;
-class NetworkLoadMetrics;
-class ResourceError;
-class SharedBuffer;
+class NetworkLoad;
+class NetworkLoadScheduler;
+class PendingDownload;
 
-class CurlRequestClient : public AbstractRefCounted {
-public:
-    virtual void curlDidSendData(CurlRequest&, unsigned long long bytesSent, unsigned long long totalBytesToBeSent) = 0;
-    virtual void curlDidReceiveResponse(CurlRequest&, CurlResponse&&) = 0;
-    virtual void curlDidReceiveData(CurlRequest&, Ref<SharedBuffer>&&) = 0;
-    virtual void curlDidComplete(CurlRequest&, NetworkLoadMetrics&&) = 0;
-    virtual void curlDidFailWithError(CurlRequest&, ResourceError&&, CertificateInfo&&) = 0;
+// The instantiations of NetworkLoad's holders that the load's and its scheduler's Swift members take or keep
+// (NetworkLoad.swift, NetworkLoadScheduler.swift).
+using WeakPtrNetworkLoad = WeakPtr<NetworkLoad>;
+using WeakPtrNetworkLoadScheduler = WeakPtr<NetworkLoadScheduler>;
+using WeakPtrPendingDownload = WeakPtr<PendingDownload>;
+using NetworkLoadVector = Vector<Ref<NetworkLoad>>;
+using NetworkLoaderOptionalFrameIdentifier = std::optional<WebCore::FrameIdentifier>;
+using NetworkLoaderOptionalPageIdentifier = std::optional<WebCore::PageIdentifier>;
+
+// Deletes the Swift class a C++ owner holds, as its std::unique_ptr's deleter. The owner's constructor and destructor
+// are in its .cpp, the one file that has the Swift class's declaration, so only that file instantiates the delete.
+template<typename T> struct SwiftImplDeleter {
+    void operator()(T* impl) const { delete impl; }
 };
 
-} // namespace WebCore
+} // namespace WebKit

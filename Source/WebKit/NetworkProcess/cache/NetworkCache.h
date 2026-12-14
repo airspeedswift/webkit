@@ -225,7 +225,6 @@ private:
 
 #ifndef __swift__
 NetworkCachePtr retainedCopy(Cache&);
-PrefetchCachePtr makePrefetchCache();
 
 // Opens the Swift cache and gives it its speculation state and its dump notification (NetworkCache.cpp).
 NetworkCachePtr openNetworkCache(const String& cachePath, OptionSet<CacheOption>, PAL::SessionID);

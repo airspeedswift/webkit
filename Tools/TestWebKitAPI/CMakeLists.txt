@@ -695,9 +695,12 @@ if (ENABLE_WEBKIT)
         set(TestNetworkCache_SOURCES
             Tests/NetworkCache/NetworkCacheBench.cpp
             Tests/NetworkCache/NetworkCacheReach.cpp
+            Tests/NetworkCache/NetworkLoadSchedulerTests.cpp
+            Tests/NetworkCache/NetworkResourceLoaderTests.cpp
         )
         set(TestNetworkCache_PRIVATE_INCLUDE_DIRECTORIES
             ${TestWebKit_PRIVATE_INCLUDE_DIRECTORIES}
+            ${WEBKIT_DIR}/NetworkProcess
             ${WEBKIT_DIR}/NetworkProcess/cache
         )
         set(TestNetworkCache_LIBRARIES

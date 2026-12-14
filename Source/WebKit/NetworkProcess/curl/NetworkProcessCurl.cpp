@@ -57,17 +57,6 @@ void NetworkProcess::clearDiskCache(WallTime modifiedSince, CompletionHandler<vo
     });
 }
 
-void NetworkProcess::platformTerminate()
-{
-    notImplemented();
-}
-
-void NetworkProcess::setNetworkProxySettings(PAL::SessionID sessionID, WebCore::CurlProxySettings&& settings)
-{
-    if (auto* networkStorageSession = storageSession(sessionID))
-        networkStorageSession->setProxySettings(settings);
-    else
-        ASSERT_NOT_REACHED();
-}
+// platformTerminate is Swift's (NetworkStorageSessionCurl.swift); setNetworkProxySettings is in NetworkSessionCurl.cpp.
 
 } // namespace WebKit

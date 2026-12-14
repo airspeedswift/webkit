@@ -336,6 +336,8 @@ WTF_EXPORT_PRIVATE Vector<String> removeQueryParameters(URL&, const HashSet<Stri
 WTF_EXPORT_PRIVATE Vector<String> removeQueryParameters(URL&, NOESCAPE const Function<bool(const String&, const String&)>&);
 
 NODELETE WTF_EXPORT_PRIVATE const URL& aboutBlankURL();
+// By value, for Swift, which sees the reference above as an unsafe pointer.
+inline URL aboutBlankURLCopy() { return aboutBlankURL(); }
 NODELETE WTF_EXPORT_PRIVATE const URL& aboutSrcDocURL();
 
 WTF_EXPORT_PRIVATE bool isValidJavaScriptURL(StringView url);
@@ -443,4 +445,5 @@ inline unsigned URL::pathAfterLastSlash() const
 } // namespace WTF
 
 using WTF::aboutBlankURL;
+using WTF::aboutBlankURLCopy;
 using WTF::aboutSrcDocURL;

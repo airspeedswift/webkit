@@ -32,13 +32,14 @@
 #include "NetworkLoadParameters.h"
 #include "NetworkProcess.h"
 #include "NetworkSession.h"
+#include "PrivateRelayed.h"
+#include "WebKit-Swift.h"
 #include <WebCore/FormData.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ResourceError.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/ResourceResponse.h>
 #include <wtf/RunLoop.h>
-#include <wtf/text/MakeString.h>
 
 #if PLATFORM(COCOA)
 #include "NetworkDataTaskCocoa.h"
@@ -52,6 +53,9 @@
 
 namespace WebKit {
 using namespace WebCore;
+
+// The data task is the base of each platform's C++ task, which reads its state in place; the response's refusal
+// messages are Swift's (NetworkDataTask.swift).
 
 Ref<NetworkDataTask> NetworkDataTask::create(NetworkSession& session, NetworkDataTaskClient& client, const NetworkLoadParameters& parameters)
 {
@@ -170,11 +174,11 @@ void NetworkDataTask::didReceiveResponse(ResourceResponse&& response, Negotiated
     auto url = response.url();
     if (response.isHTTP09()) {
         std::optional<uint16_t> port = url.port();
-        if (port && !WTF::isDefaultPortForProtocol(port.value(), url.protocol())) {
+        if (auto message = networkDataTaskHTTP09RefusalMessage(url, !port || WTF::isDefaultPortForProtocol(port.value(), url.protocol())); !message.isNull()) {
             completionHandler(PolicyAction::Ignore);
             cancel();
             if (RefPtr client = m_client.get())
-                client->didCompleteWithError({ String(), 0, url, makeString("Cancelled load from '"_s, url.stringCenterEllipsizedToLength(), "' because it is using HTTP/0.9."_s) });
+                client->didCompleteWithError({ String(), 0, url, WTF::move(message) });
             return;
         }
     }
@@ -184,11 +188,11 @@ void NetworkDataTask::didReceiveResponse(ResourceResponse&& response, Negotiated
     if (!isTopLevelNavigation()
         && firstPartyURL.protocolIs("https"_s) && !SecurityOrigin::isLocalhostAddress(firstPartyURL.host())
         && url.protocolIs("http"_s) && SecurityOrigin::isLocalhostAddress(url.host())) {
-        if (resolvedIPAddress && !resolvedIPAddress->isLoopback()) {
+        if (auto message = networkDataTaskLocalhostRefusalMessage(url, resolvedIPAddress && !resolvedIPAddress->isLoopback()); !message.isNull()) {
             completionHandler(PolicyAction::Ignore);
             cancel();
             if (RefPtr client = m_client.get())
-                client->didCompleteWithError({ String(), 0, url, makeString("Cancelled load from '"_s, url.stringCenterEllipsizedToLength(), "' because localhost did not resolve to a loopback address."_s) });
+                client->didCompleteWithError({ String(), 0, url, WTF::move(message) });
             return;
         }
     }
@@ -216,10 +220,9 @@ String NetworkDataTask::description() const
     return emptyString();
 }
 
-void NetworkDataTask::setH2PingCallback(const URL& url, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&& completionHandler)
+PendingDownload* NetworkDataTask::pendingDownload() const
 {
-    ASSERT_NOT_REACHED();
-    completionHandler(makeUnexpected(internalError(url)));
+    return m_pendingDownload.get();
 }
 
 void NetworkDataTask::restrictRequestReferrerToOriginIfNeeded(WebCore::ResourceRequest& request)
@@ -230,22 +233,10 @@ void NetworkDataTask::restrictRequestReferrerToOriginIfNeeded(WebCore::ResourceR
         request.setExistingHTTPReferrerToOriginString();
 }
 
-String NetworkDataTask::attributedBundleIdentifier(WebPageProxyIdentifier pageID)
+void NetworkDataTask::setH2PingCallback(const URL& url, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&& completionHandler)
 {
-    if (auto* session = m_session.get())
-        return session->attributedBundleIdentifierFromPageIdentifier(pageID);
-    return { };
-}
-
-void NetworkDataTask::setPendingDownload(PendingDownload& pendingDownload)
-{
-    ASSERT(!m_pendingDownload);
-    m_pendingDownload = { pendingDownload };
-}
-
-PendingDownload* NetworkDataTask::pendingDownload() const
-{
-    return m_pendingDownload.get();
+    ASSERT_NOT_REACHED();
+    completionHandler(makeUnexpected(internalError(url)));
 }
 
 } // namespace WebKit

@@ -965,4 +965,39 @@ module WebKit_Internal [system] {
         header "../../Shared/NetworkStorageSession.h"
         export *
     }
+
+    // The network loader's C++ that its Swift implements members of (NetworkConnectionToWebProcess.swift,
+    // NetworkCORSPreflightChecker.swift, NetworkLoadChecker.swift, NetworkResourceLoader.swift, NetworkLoadScheduler.swift;
+    // NetworkLoad.swift and NetworkDataTask.swift for the headers NetworkCacheCxx imports), and the errors the load
+    // reports (WebErrors.h). After NetworkCacheCxx, whose headers these include.
+    module NetworkLoaderCxx {
+        requires cplusplus20
+        header "../../NetworkProcess/NetworkCORSPreflightChecker.h"
+        header "../../NetworkProcess/NetworkConnectionToWebProcess.h"
+        header "../../NetworkProcess/NetworkLoadChecker.h"
+        header "../../NetworkProcess/NetworkLoadForward.h"
+        header "../../NetworkProcess/NetworkLoadScheduler.h"
+        header "../../NetworkProcess/Downloads/PendingDownload.h"
+        header "../../NetworkProcess/NetworkResourceLoader.h"
+        header "../../NetworkProcess/NetworkResourceLoadParameters.h"
+        header "../../NetworkProcess/NetworkSocketChannel.h"
+        header "../../Shared/WebErrors.h"
+        export *
+    }
+
+    // The curl port's data task, whose members NetworkDataTaskCurl.swift implements. Only that file imports it, and only
+    // the curl ports build it (CMakeLists.txt, USE_CURL), so no other port reads its curl headers.
+    explicit module NetworkLoaderCurlCxx {
+        requires cplusplus20
+        header "../../NetworkProcess/curl/NetworkDataTaskCurl.h"
+        export *
+    }
+
+    // The curl port's WebSocket task, whose frames WebSocketTaskCurl.swift handles. As with NetworkLoaderCurlCxx, only
+    // that file imports it, and only the curl ports build it (CMakeLists.txt, USE_CURL).
+    explicit module NetworkSocketCurlCxx {
+        requires cplusplus20
+        header "../../NetworkProcess/curl/WebSocketTaskCurl.h"
+        export *
+    }
 }

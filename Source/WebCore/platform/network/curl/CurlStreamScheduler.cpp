@@ -25,8 +25,11 @@
 
 #include "config.h"
 #include "CurlStreamScheduler.h"
+
+#include "WebCore-Swift.h"
+#include <wtf/MainThread.h>
+#include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
-#include <wtf/Threading.h>
 
 #if USE(CURL)
 
@@ -55,9 +58,8 @@ CurlStreamID CurlStreamScheduler::createStream(const URL& url, CurlStream::Clien
     auto streamID = m_currentStreamID;
     m_clientList.add(streamID, &client);
 
-    callOnWorkerThread([this, streamID, url = url.isolatedCopy(), serverTrustEvaluation, localhostAlias]() mutable {
-        m_streamList.add(streamID, CurlStream::create(*this, streamID, WTF::move(url), serverTrustEvaluation, localhostAlias));
-    });
+    auto urlUTF8 = makeUTF8CString(url.string());
+    curlStreamWorkerOpen(streamID, byteCast<uint8_t>(urlUTF8.span()), serverTrustEvaluation == CurlStream::ServerTrustEvaluation::Disable, localhostAlias == CurlStream::LocalhostAlias::Enable);
 
     return streamID;
 }
@@ -69,32 +71,14 @@ void CurlStreamScheduler::destroyStream(CurlStreamID streamID)
     if (m_clientList.contains(streamID))
         m_clientList.remove(streamID);
 
-    callOnWorkerThread([this, streamID]() {
-        if (m_streamList.contains(streamID))
-            m_streamList.remove(streamID);
-    });
+    curlStreamWorkerClose(streamID);
 }
 
 void CurlStreamScheduler::send(CurlStreamID streamID, UniqueArray<uint8_t>&& data, size_t length)
 {
     ASSERT(isMainThread());
 
-    callOnWorkerThread([this, streamID, data = WTF::move(data), length]() mutable {
-        if (auto stream = m_streamList.get(streamID))
-            stream->send(WTF::move(data), length);
-    });
-}
-
-void CurlStreamScheduler::callOnWorkerThread(Function<void()>&& task)
-{
-    ASSERT(isMainThread());
-
-    {
-        Locker locker { m_mutex };
-        m_taskQueue.append(WTF::move(task));
-    }
-
-    startThreadIfNeeded();
+    curlStreamWorkerSend(streamID, unsafeMakeSpan(data.get(), length));
 }
 
 void CurlStreamScheduler::callClientOnMainThread(CurlStreamID streamID, Function<void(CurlStream::Client&)>&& task)
@@ -105,88 +89,6 @@ void CurlStreamScheduler::callClientOnMainThread(CurlStreamID streamID, Function
         if (auto client = m_clientList.get(streamID))
             task(*client);
     });
-}
-
-void CurlStreamScheduler::startThreadIfNeeded()
-{
-    {
-        Locker locker { m_mutex };
-        if (m_runThread)
-            return;
-    }
-
-    if (m_thread)
-        m_thread->waitForCompletion();
-
-    m_runThread = true;
-
-    m_thread = Thread::create("curlStreamThread"_s, [this] {
-        workerThread();
-    }, ThreadType::Network);
-}
-
-void CurlStreamScheduler::stopThreadIfNoMoreJobRunning()
-{
-    ASSERT(!isMainThread());
-
-    if (m_streamList.size())
-        return;
-
-    Locker locker { m_mutex };
-    if (m_taskQueue.size())
-        return;
-
-    m_runThread = false;
-}
-
-void CurlStreamScheduler::executeTasks()
-{
-    ASSERT(!isMainThread());
-
-    Vector<Function<void()>> taskQueue;
-
-    {
-        Locker locker { m_mutex };
-        taskQueue = WTF::move(m_taskQueue);
-    }
-
-    for (auto& task : taskQueue)
-        task();
-}
-
-void CurlStreamScheduler::workerThread()
-{
-    ASSERT(!isMainThread());
-    static const int selectTimeoutMS = 20;
-    struct timeval timeout { 0, selectTimeoutMS * 1000};
-
-    while (m_runThread) {
-        executeTasks();
-
-        int rc = 0;
-        fd_set readfds;
-        fd_set writefds;
-        fd_set exceptfds;
-
-        do {
-            int maxfd = -1;
-
-            FD_ZERO(&readfds);
-            FD_ZERO(&writefds);
-            FD_ZERO(&exceptfds);
-
-            for (auto& stream : m_streamList.values())
-                stream->appendMonitoringFd(readfds, writefds, exceptfds, maxfd);
-
-            if (maxfd >= 0)
-                rc = ::select(maxfd + 1, &readfds, &writefds, &exceptfds, &timeout);
-        } while (rc == -1 && errno == EINTR);
-
-        for (auto& stream : m_streamList.values())
-            stream->tryToTransfer(readfds, writefds, exceptfds);
-
-        stopThreadIfNoMoreJobRunning();
-    }
 }
 
 }

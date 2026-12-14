@@ -28,6 +28,7 @@
 #include "Connection.h"
 #include "Decoder.h"
 #include "Encoder.h"
+#include "SharedBufferReference.h"
 #include "StreamConnectionEncoder.h"
 #include "StreamConnectionWorkQueue.h"
 #include "StreamServerConnection.h"
@@ -303,6 +304,9 @@ public:
     [[nodiscard]] bool decodeClientOrigin(WebCore::ClientOrigin&);
     std::optional<WebCore::DOMCacheIdentifier> decodeDOMCacheIdentifier();
     [[nodiscard]] bool decodeCacheInfos(WebCore::DOMCacheEngine::CacheInfos&);
+    // Sending: the reference is new, and holds its own buffer or shared memory, not the decoder's, so dispatch can send
+    // it to a handler on the main actor.
+    std::optional<SharedBufferReference> decodeSharedBufferReference() __attribute__((swift_attr("sending")));
     [[nodiscard]] bool decodeString(String&);
 #if ENABLE(MEDIA_STREAM)
     // A WebCore::MediaConstraints, as the WebCore::CaptureConstraints that Swift reads it through. Sending: the holder is
@@ -612,6 +616,7 @@ public:
     void encodeClientOrigin(const WebCore::ClientOrigin&);
     void encodeDOMCacheIdentifier(const WebCore::DOMCacheIdentifier&);
     void encodeCacheInfos(const WebCore::DOMCacheEngine::CacheInfos&);
+    void encodeSharedBufferReference(const SharedBufferReference&);
     void encodeString(const String&);
 #if ENABLE(MEDIA_STREAM)
     void encodeCaptureConstraints(const WebCore::CaptureConstraints&);

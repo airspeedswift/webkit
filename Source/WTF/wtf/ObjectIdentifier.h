@@ -134,6 +134,9 @@ public:
     // operator== function template below for ==.
     uint64_t toUInt64() const { return ObjectIdentifierGenericBase::toUInt64(); }
     bool isEqual(const ObjectIdentifierGeneric& other) const { return toUInt64() == other.toUInt64(); }
+    // An identifier from the raw value of a Swift IPC identifier, which the decoder has checked: a named function, so
+    // that Swift's call does not depend on which of the constructors above the importer keeps.
+    static ObjectIdentifierGeneric fromUInt64(uint64_t identifier) { return ObjectIdentifierGeneric { identifier }; }
 #endif
 };
 

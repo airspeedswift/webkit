@@ -29,7 +29,7 @@ from webkit.opaque_ipc_types import opaque_ipc_types
 from webkit.untrusted_origins import unwrap_if_untrusted, unwrap_untrusted
 from webkit import parser
 from webkit import swift_types
-from webkit.model import CXX_SENDERS_ATTRIBUTE, DESCRIBE_ARGUMENTS_ON_EVERY_PORT_ATTRIBUTE, NOT_RECORDED_ATTRIBUTE, CXX_DECODED_ATTRIBUTE, SENT_FROM_CXX_ATTRIBUTE, CXX_ENCODED_REPLY_ATTRIBUTE, SWIFT_REPLY_VALUE_ATTRIBUTE, LENT_ATTRIBUTE, WANTS_CONNECTION_ATTRIBUTE, SWIFT_MAY_DECLINE_ATTRIBUTE, SWIFT_SYNC_HANDLER_ATTRIBUTE, SWIFT_COMPLETION_HANDLER_ATTRIBUTE, BUILTIN_ATTRIBUTE, SYNCHRONOUS_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLY_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE, MAINTHREADCALLBACK_ATTRIBUTE, ANYTHREADCALLBACK_ATTRIBUTE, STREAM_ATTRIBUTE, WORK_QUEUE_ATTRIBUTE, CALL_WITH_REPLY_ID_ATTRIBUTE, NOT_USING_IPC_CONNECTION_ATTRIBUTE, WANTS_DISPATCH_MESSAGE_ATTRIBUTE, WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE, SWIFT_ACTOR_ATTRIBUTE, SWIFT_DESTINATION_ID_ATTRIBUTE, MessageReceiver, Message, has_cxx_stream_sender
+from webkit.model import CXX_SENDERS_ATTRIBUTE, CXX_SENDER_ATTRIBUTE, DESCRIBE_ARGUMENTS_ON_EVERY_PORT_ATTRIBUTE, NOT_RECORDED_ATTRIBUTE, CXX_DECODED_ATTRIBUTE, SENT_FROM_CXX_ATTRIBUTE, CXX_ENCODED_REPLY_ATTRIBUTE, SWIFT_REPLY_VALUE_ATTRIBUTE, LENT_ATTRIBUTE, WANTS_CONNECTION_ATTRIBUTE, SWIFT_MAY_DECLINE_ATTRIBUTE, SWIFT_SYNC_HANDLER_ATTRIBUTE, SWIFT_COMPLETION_HANDLER_ATTRIBUTE, BUILTIN_ATTRIBUTE, SYNCHRONOUS_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLY_ATTRIBUTE, ALLOWEDWHENWAITINGFORSYNCREPLYDURINGUNBOUNDEDIPC_ATTRIBUTE, MAINTHREADCALLBACK_ATTRIBUTE, ANYTHREADCALLBACK_ATTRIBUTE, STREAM_ATTRIBUTE, WORK_QUEUE_ATTRIBUTE, CALL_WITH_REPLY_ID_ATTRIBUTE, NOT_USING_IPC_CONNECTION_ATTRIBUTE, WANTS_DISPATCH_MESSAGE_ATTRIBUTE, WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE, SWIFT_ACTOR_ATTRIBUTE, SWIFT_DESTINATION_ID_ATTRIBUTE, MessageReceiver, Message, has_cxx_stream_sender
 
 # The coder generated Swift uses for a [Lent] argument, whose bytes are lent to its handler.
 LENT_BYTES_CODER = 'IPC.LentBytes'
@@ -450,22 +450,62 @@ def cxx_sender_argument(parameter):
     return parameter.name
 
 
-# For a receiver with 'CxxSenders': a function for each message without a reply whose arguments C++ needn't move, which
-# sends it on the connection, for Swift, which can't name the message classes or call Connection::send().
+# The messages that have a CxxSenders function: every message of a receiver with 'CxxSenders', or each with 'CxxSender'.
+def cxx_sender_messages(receiver):
+    return [message for message in receiver.messages if receiver.has_attribute(CXX_SENDERS_ATTRIBUTE) or message.has_attribute(CXX_SENDER_ATTRIBUTE)]
+
+
+# A message with 'CxxSender' and an asynchronous reply: its CxxSenders function also takes the reply's completion
+# handler, and sends the message with Connection::sendWithAsyncReply().
+def has_cxx_async_reply_sender(message):
+    return message.has_attribute(CXX_SENDER_ATTRIBUTE) and message.reply_parameters is not None and not message.is_async_reply and not message.has_attribute(SYNCHRONOUS_ATTRIBUTE)
+
+
+# A synchronous message with 'CxxSender' and one reply parameter: its CxxSenders function sends the message with
+# Connection::sendSync() and returns the reply, or the reply it is given for a failed send.
+def has_cxx_sync_reply_sender(message):
+    return message.has_attribute(CXX_SENDER_ATTRIBUTE) and message.has_attribute(SYNCHRONOUS_ATTRIBUTE) and message.reply_parameters is not None and len(message.reply_parameters) == 1
+
+
+# For a receiver with 'CxxSenders', or a message with 'CxxSender': a function for each message without a reply whose
+# arguments C++ needn't move, which sends it on the connection, for Swift, which can't name the message classes or call
+# Connection::send(). A message with 'CxxSender' and an asynchronous reply, or a synchronous one with one reply
+# parameter, gets one too.
 def generate_cxx_senders(receiver):
     result = []
     if receiver.cxx_senders_enabled_by:
         result.append('#if ENABLE(%s)\n' % receiver.cxx_senders_enabled_by)
-    for message in receiver.messages:
-        if message.reply_parameters is not None or message.is_async_reply:
+    for message in cxx_sender_messages(receiver):
+        has_async_reply = has_cxx_async_reply_sender(message)
+        has_sync_reply = has_cxx_sync_reply_sender(message)
+        if (message.reply_parameters is not None or message.is_async_reply) and not has_async_reply and not has_sync_reply:
+            if message.has_attribute(CXX_SENDER_ATTRIBUTE):
+                raise Exception("ERROR: Message %s.%s has '%s', but a CxxSenders function sends no synchronous message with more than one reply parameter" % (receiver.name, message.name, CXX_SENDER_ATTRIBUTE))
             continue
         if any(type_must_be_moved(unwrap_if_untrusted(parameter.type)) for parameter in message.parameters):
+            if message.has_attribute(CXX_SENDER_ATTRIBUTE):
+                raise Exception("ERROR: Message %s.%s has '%s', but a CxxSenders function sends no message whose arguments C++ must move" % (receiver.name, message.name, CXX_SENDER_ATTRIBUTE))
             continue
+        own_names = ['connection', 'destinationID'] + (['completionHandler'] if has_async_reply else []) + (['replyIfFailed', 'reply'] if has_sync_reply else [])
+        for parameter in message.parameters:
+            if parameter.name in own_names:
+                raise Exception("ERROR: Message %s.%s has a parameter named '%s', which its C++ sender uses itself" % (receiver.name, message.name, parameter.name))
         parameters = ['IPC::Connection& connection', 'uint64_t destinationID'] + [cxx_sender_parameter(x) for x in message.parameters]
+        if has_async_reply:
+            parameters.append('%s::Reply&& completionHandler' % message.name)
+        if has_sync_reply:
+            reply_type = message.reply_parameters[0].type
+            parameters.append('%s replyIfFailed' % reply_type)
         sender = []
-        sender.append('inline void send%s(%s)\n' % (message.name, ', '.join(parameters)))
+        sender.append('inline %s send%s(%s)\n' % (reply_type if has_sync_reply else 'void', message.name, ', '.join(parameters)))
         sender.append('{\n')
-        sender.append('    connection.send(%s(%s), destinationID);\n' % (message.name, ', '.join([cxx_sender_argument(x) for x in message.parameters])))
+        if has_sync_reply:
+            sender.append('    auto [reply] = connection.sendSync(%s(%s), destinationID).takeReplyOr(replyIfFailed);\n' % (message.name, ', '.join([cxx_sender_argument(x) for x in message.parameters])))
+            sender.append('    return reply;\n')
+        elif has_async_reply:
+            sender.append('    connection.sendWithAsyncReply(%s(%s), WTF::move(completionHandler), destinationID);\n' % (message.name, ', '.join([cxx_sender_argument(x) for x in message.parameters])))
+        else:
+            sender.append('    connection.send(%s(%s), destinationID);\n' % (message.name, ', '.join([cxx_sender_argument(x) for x in message.parameters])))
         sender.append('}\n')
         result.append(surround_in_condition(''.join(sender), message.condition))
         result.append('\n')
@@ -1078,7 +1118,7 @@ def forward_declarations_and_headers(receiver):
         headers.add('<wtf/RefPtr.h>')
 
     # The CxxSenders functions make the Refs and RefPtrs of their arguments' objects.
-    if receiver.cxx_senders_enabled_by:
+    if receiver.cxx_senders_enabled_by or any(message.has_attribute(CXX_SENDER_ATTRIBUTE) for message in receiver.messages):
         for parameter in receiver.iterparameters():
             match = re.match(r'^(Ref|RefPtr)<(.+)>$', parameter.type)
             if match:
@@ -1090,6 +1130,13 @@ def forward_declarations_and_headers(receiver):
         for message in filter(has_cxx_stream_sender, receiver.messages):
             for parameter in message.parameters + (message.reply_parameters or []):
                 headers.update(headers_for_type(unwrap_if_untrusted(parameter.type), for_implementation_file=True))
+
+    # A CxxSenders function, which is inline, makes its message's std::optional arguments, which needs their types.
+    for message in cxx_sender_messages(receiver):
+        for parameter in message.parameters:
+            type = unwrap_if_untrusted(parameter.type)
+            if type.startswith('std::optional<') and type.endswith('>'):
+                headers.update(headers_for_type(type[14: len(type) - 1], for_implementation_file=True))
 
     non_template_wtf_types = frozenset([
         'MachSendRight',
@@ -1742,7 +1789,7 @@ def generate_messages_header(receiver):
     result.append('\n')
     result.append('\n'.join([message_to_struct_declaration(receiver, x) for x in receiver.messages]))
     result.append('\n')
-    if receiver.has_attribute(CXX_SENDERS_ATTRIBUTE):
+    if cxx_sender_messages(receiver):
         result += generate_cxx_senders(receiver)
     if receiver.cxx_stream_senders_destination:
         result += generate_cxx_stream_senders(receiver)

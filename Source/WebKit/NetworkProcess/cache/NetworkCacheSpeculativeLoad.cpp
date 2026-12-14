@@ -48,8 +48,12 @@ Ref<SpeculativeLoad> SpeculativeLoad::create()
     return adoptRef(*new SpeculativeLoad);
 }
 
+SpeculativeLoad::SpeculativeLoad() = default;
+
 SpeculativeLoad::~SpeculativeLoad()
 {
+    // The load goes first, so the handler never runs while it is alive.
+    m_networkLoad = nullptr;
     // At teardown the handler is the Swift load's empty one (set by its deinit) or one whose load is gone, so
     // calling it does nothing; an uncalled CompletionHandler asserts in its destructor.
     if (auto handler = std::exchange(m_eventHandler, { }))
@@ -72,12 +76,30 @@ NetworkLoadParameters SpeculativeLoad::makeParameters(const GlobalFrameID& frame
     return parameters;
 }
 
-RefPtr<NetworkLoad> SpeculativeLoad::createNetworkLoad(const GlobalFrameID& frameID, const ResourceRequest& request, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections, PAL::SessionID sessionID)
+bool SpeculativeLoad::startNetworkLoad(const GlobalFrameID& frameID, const ResourceRequest& request, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections, PAL::SessionID sessionID)
 {
     CheckedPtr networkSession = NetworkProcess::singleton().networkSession(sessionID);
     if (!networkSession)
-        return nullptr;
-    return NetworkLoad::create(*this, makeParameters(frameID, request, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections), *networkSession);
+        return false;
+    ASSERT(!m_networkLoad);
+    Ref networkLoad = NetworkLoad::create(*this, makeParameters(frameID, request, isNavigatingToAppBoundDomain, allowPrivacyProxy, advancedPrivacyProtections), *networkSession);
+    m_networkLoad = networkLoad.copyRef();
+    networkLoad->startWithScheduling();
+    return true;
+}
+
+bool SpeculativeLoad::cancelNetworkLoad()
+{
+    RefPtr networkLoad = std::exchange(m_networkLoad, nullptr);
+    if (!networkLoad)
+        return false;
+    networkLoad->cancel();
+    return true;
+}
+
+void SpeculativeLoad::clearNetworkLoad()
+{
+    m_networkLoad = nullptr;
 }
 
 void SpeculativeLoad::preconnect(const GlobalFrameID& frameID, const ResourceRequest& request, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, bool allowPrivacyProxy, OptionSet<AdvancedPrivacyProtections> advancedPrivacyProtections, PAL::SessionID sessionID)

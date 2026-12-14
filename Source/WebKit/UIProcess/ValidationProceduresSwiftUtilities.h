@@ -32,7 +32,9 @@
 #include "ValidationProcedures.h"
 #include <WebCore/ClientOrigin.h>
 #include <WebCore/RegistrableDomain.h>
+#include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/SecurityOriginData.h>
+#include <WebCore/Site.h>
 #include <optional>
 #include <wtf/text/WTFString.h>
 
@@ -107,6 +109,29 @@ SWIFT_UNSAFE inline std::optional<WebCore::RegistrableDomain> takeUnvalidatedNee
     if (!untrusted)
         return std::nullopt;
     return WTF::move(*untrusted).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+}
+
+SWIFT_UNSAFE inline std::optional<WebCore::Site> takeUnvalidatedNeedsReview(IPC::CxxDecodedArgument<IPC::Untrusted<WebCore::Site>>& argument)
+{
+    auto untrusted = argument.take();
+    if (!untrusted)
+        return std::nullopt;
+    return WTF::move(*untrusted).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
+}
+
+// The domain of a site, by value: Swift reads Site::domain(), a LIFETIME_BOUND reference, only as a pointer.
+inline WebCore::RegistrableDomain siteDomain(const WebCore::Site& site)
+{
+    return site.domain();
+}
+
+// The value of a C++-decoded std::optional argument of a message that takes Swift types, which has no IPC::Untrusted to
+// open. The argument is taken once, by the handler it is passed to.
+inline std::optional<WebCore::ScriptExecutionContextIdentifier> takeCxxDecodedValue(IPC::CxxDecodedArgument<std::optional<WebCore::ScriptExecutionContextIdentifier>>& argument)
+{
+    auto value = argument.take();
+    RELEASE_ASSERT(value);
+    return *value;
 }
 
 } // namespace WebKit
