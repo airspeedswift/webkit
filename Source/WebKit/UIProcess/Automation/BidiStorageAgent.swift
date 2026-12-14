@@ -228,7 +228,7 @@ private func booleanMember(_ object: WTF.JSONImpl.Object, name: Swift.String, is
     guard let value = object.getValue(WTF.String(fromUTF8: name)).get() else {
         return nil
     }
-    guard let boolean = Optional(fromCxx: value.asBoolean()) else {
+    guard let boolean = Optional(scalarFromCxx: value.asBoolean()) else {
         isInvalid = true
         return nil
     }
@@ -426,19 +426,19 @@ func bidiCookieFilterMatches(_ filter: consuming WebKit.BidiCookieFilter, _ cook
     if let path = Optional(fromCxx: filter.path), path.description != cookie.path.description {
         return false
     }
-    if let size = Optional(fromCxx: filter.size), UInt64(size) != sizeForCookie(cookie) {
+    if let size = Optional(scalarFromCxx: filter.size), UInt64(size) != sizeForCookie(cookie) {
         return false
     }
-    if let httpOnly = Optional(fromCxx: filter.httpOnly), httpOnly != cookie.httpOnly {
+    if let httpOnly = Optional(scalarFromCxx: filter.httpOnly), httpOnly != cookie.httpOnly {
         return false
     }
-    if let secure = Optional(fromCxx: filter.secure), secure != cookie.secure {
+    if let secure = Optional(scalarFromCxx: filter.secure), secure != cookie.secure {
         return false
     }
     if let sameSite = Optional(fromCxx: filter.sameSite), sameSite != sameSiteForCookie(cookie) {
         return false
     }
-    if let expiry = Optional(fromCxx: filter.expiry), expiryForCookie(cookie) != UInt64(expiry) {
+    if let expiry = Optional(scalarFromCxx: filter.expiry), expiryForCookie(cookie) != UInt64(expiry) {
         return false
     }
     return true
@@ -569,8 +569,8 @@ func bidiStorageParseSetCookie(_ cookie: WTF.JSONImpl.Object) -> WebKit.BidiStor
     result.cookie.value = value
     result.cookie.domain = domain
     result.cookie.path = cookie.getString(WTF.String(fromUTF8: "path"))
-    result.cookie.secure = Optional(fromCxx: cookie.getBoolean(WTF.String(fromUTF8: "secure"))) ?? false
-    result.cookie.httpOnly = Optional(fromCxx: cookie.getBoolean(WTF.String(fromUTF8: "httpOnly"))) ?? false
+    result.cookie.secure = Optional(scalarFromCxx: cookie.getBoolean(WTF.String(fromUTF8: "secure"))) ?? false
+    result.cookie.httpOnly = Optional(scalarFromCxx: cookie.getBoolean(WTF.String(fromUTF8: "httpOnly"))) ?? false
     return result
 }
 

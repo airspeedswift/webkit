@@ -1260,19 +1260,19 @@ func swiftParseAddSingleCookie(
     }
     result.expires = expires * 1000.0
 
-    guard let secure = Optional(fromCxx: cookieObject.getBoolean(WTF.String(fromUTF8: "secure"))) else {
+    guard let secure = Optional(scalarFromCxx: cookieObject.getBoolean(WTF.String(fromUTF8: "secure"))) else {
         result.error = errorString("MissingParameter", details: "The parameter 'secure' was not found.")
         return result
     }
     result.secure = secure
 
-    guard let session = Optional(fromCxx: cookieObject.getBoolean(WTF.String(fromUTF8: "session"))) else {
+    guard let session = Optional(scalarFromCxx: cookieObject.getBoolean(WTF.String(fromUTF8: "session"))) else {
         result.error = errorString("MissingParameter", details: "The parameter 'session' was not found.")
         return result
     }
     result.session = session
 
-    guard let httpOnly = Optional(fromCxx: cookieObject.getBoolean(WTF.String(fromUTF8: "httpOnly"))) else {
+    guard let httpOnly = Optional(scalarFromCxx: cookieObject.getBoolean(WTF.String(fromUTF8: "httpOnly"))) else {
         result.error = errorString("MissingParameter", details: "The parameter 'httpOnly' was not found.")
         return result
     }
@@ -1320,7 +1320,7 @@ func swiftSetSessionPermissions(_ stateID: UInt64, _ permissions: WTF.JSONImpl.A
             return errorString("InvalidParameter", details: "The parameter 'permission' has an unknown value.")
         }
 
-        guard let permissionValue = Optional(fromCxx: permission.getBoolean(WTF.String(fromUTF8: "value"))) else {
+        guard let permissionValue = Optional(scalarFromCxx: permission.getBoolean(WTF.String(fromUTF8: "value"))) else {
             return errorString("InvalidParameter", details: "The parameter 'value' is missing or invalid.")
         }
 

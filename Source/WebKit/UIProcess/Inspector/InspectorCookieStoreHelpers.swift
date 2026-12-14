@@ -48,7 +48,7 @@ func cookieFilterFromProtocol(_ filter: WTF.JSONImpl.Object?) -> WebKit.CookieFi
     }
 
     let httpOnly = filter.getBoolean(WebKit.InspectorCookieFilterKeys.protocolKey(1))
-    if Optional(fromCxx: httpOnly) != nil {
+    if httpOnly.has_value() {
         parsed.httpOnly = httpOnly
         remaining -= 1
         if remaining == 0 {
@@ -57,7 +57,7 @@ func cookieFilterFromProtocol(_ filter: WTF.JSONImpl.Object?) -> WebKit.CookieFi
     }
 
     let secure = filter.getBoolean(WebKit.InspectorCookieFilterKeys.protocolKey(2))
-    if Optional(fromCxx: secure) != nil {
+    if secure.has_value() {
         parsed.secure = secure
         remaining -= 1
         if remaining == 0 {
@@ -139,11 +139,11 @@ private func nonEmptyStringsEqual(_ lhs: borrowing WTF.String, _ rhs: borrowing 
 @_expose(Cxx)
 @used
 func cookieFilterMatches(_ filter: borrowing WebKit.CookieFilter, _ cookie: borrowing WebCore.Cookie) -> Bool {
-    if let httpOnly = Optional(fromCxx: filter.httpOnly), cookie.httpOnly != httpOnly {
+    if let httpOnly = Optional(scalarFromCxx: filter.httpOnly), cookie.httpOnly != httpOnly {
         return false
     }
 
-    if let secure = Optional(fromCxx: filter.secure), cookie.secure != secure {
+    if let secure = Optional(scalarFromCxx: filter.secure), cookie.secure != secure {
         return false
     }
 

@@ -192,7 +192,7 @@ private func fetchCookiesAccessibleToInspectedPage(
     var currentFrame: WebKit.WebFrameProxy? = mainFrame
     while let frame = currentFrame {
         // Only frames with a page identifier in their hosting process can be queried.
-        if Optional(fromCxx: frame.webPageIDInCurrentProcess()) != nil {
+        if frame.webPageIDInCurrentProcess().has_value() {
             let process = WebKit.InspectorStorageAgentSupport.frameProcess(frame).get()
             let processID = process.coreProcessIdentifier().toUInt64()
             let entry: ProcessFramesEntry
@@ -365,9 +365,9 @@ func inspectorStorageAgentSetCookie(
     webCoreCookie.value = value
     webCoreCookie.domain = domain
     webCoreCookie.path = cookie.getString(WTF.String("path"))
-    webCoreCookie.secure = Optional(fromCxx: cookie.getBoolean(WTF.String("secure"))) ?? false
-    webCoreCookie.httpOnly = Optional(fromCxx: cookie.getBoolean(WTF.String("httpOnly"))) ?? false
-    webCoreCookie.session = Optional(fromCxx: cookie.getBoolean(WTF.String("session"))) ?? false
+    webCoreCookie.secure = Optional(scalarFromCxx: cookie.getBoolean(WTF.String("secure"))) ?? false
+    webCoreCookie.httpOnly = Optional(scalarFromCxx: cookie.getBoolean(WTF.String("httpOnly"))) ?? false
+    webCoreCookie.session = Optional(scalarFromCxx: cookie.getBoolean(WTF.String("session"))) ?? false
     // A session cookie has no expiry, but getCookies must emit the required `expires` field, so it
     // serializes a session cookie's absent expiry as 0. Echoing that back must not set expires to 0
     // (the 1970 epoch, i.e. already expired). Treat session (and any non-positive timestamp) as "no

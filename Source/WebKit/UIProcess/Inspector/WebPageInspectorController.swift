@@ -467,8 +467,15 @@ final class WebPageInspectorControllerSwiftState {
         let process = WebKit.WebPageInspectorControllerSupport.frameProcess(frame).get()
         WebKit.WebPageInspectorControllerSupport.addFrameTarget(page, frame.frameID(), process, false)
 
-        if let pageID = Optional(fromCxx: frame.webPageIDInCurrentProcess()) {
-            WebKit.WebPageInspectorControllerSupport.setProcessInstrumentation(page, process, pageID, true, false)
+        let pageID = frame.webPageIDInCurrentProcess()
+        if pageID.has_value() {
+            WebKit.WebPageInspectorControllerSupport.setProcessInstrumentation(
+                page,
+                process,
+                WebKit.optionalPageIdentifierValue(pageID),
+                true,
+                false
+            )
         }
     }
 

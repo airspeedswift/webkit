@@ -491,6 +491,13 @@ inline bool optionalScalarValue(const std::optional<bool>& value)
     return *value;
 }
 
+// For the same reason, a std::optional<WebCore::PageIdentifier>'s value, read after has_value().
+inline WebCore::PageIdentifier optionalPageIdentifierValue(const std::optional<WebCore::PageIdentifier>& value)
+{
+    RELEASE_ASSERT(value);
+    return *value;
+}
+
 // Not an optionalScalarValue overload: size_t is uint64_t on some platforms and not on others.
 inline size_t optionalSizeValue(const std::optional<size_t>& value)
 {

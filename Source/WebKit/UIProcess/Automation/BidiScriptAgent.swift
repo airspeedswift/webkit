@@ -477,7 +477,7 @@ private func parseLocalValue(
 
     case "boolean":
         guard let value = object.getValue(WTF.String(fromUTF8: "value")).get(),
-            let booleanValue = Optional(fromCxx: value.asBoolean())
+            let booleanValue = Optional(scalarFromCxx: value.asBoolean())
         else {
             return (false, nil)
         }
@@ -975,7 +975,7 @@ final class BidiScriptAgentSwiftState {
 
         guard let parsedResult = WTF.JSONImpl.Value.parseJSONString(serializedResult).get(),
             let resultObject = parsedResult.asObject().get(),
-            let success = Optional(fromCxx: resultObject.getBoolean(WTF.String(fromUTF8: "success")))
+            let success = Optional(scalarFromCxx: resultObject.getBoolean(WTF.String(fromUTF8: "success")))
         else {
             outParsed.error = WTF.String(fromUTF8: "InternalError;Malformed script result")
             return
