@@ -3726,7 +3726,12 @@ private struct InvalidationWorkspace: ~Copyable {
 }
 
 private struct ScopeInvalidationState: ~Copyable {
-    var frozenFeatures = FrozenScopeFeatures.empty
+    private var _frozenFeatures: FrozenScopeFeatures?
+    @inline(always)
+    var frozenFeatures: FrozenScopeFeatures {
+        get { _frozenFeatures ?? FrozenScopeFeatures() }
+        set { _frozenFeatures = newValue }
+    }
     var workspace = InvalidationWorkspace()
     var idInvalidationRuleSetsCache: [UInt64: ContiguousArray<CachedInvalidationEntry>] = [:]
     var classInvalidationRuleSetsCache: [UInt64: ContiguousArray<CachedInvalidationEntry>] = [:]

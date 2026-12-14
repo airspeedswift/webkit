@@ -3202,8 +3202,6 @@ struct PseudoClassRuleTable {
 /// Immutable `let`-only snapshot of aggregated `ScopeRuleSets` features, read via a single pointer load with zero
 /// `swift_beginAccess` or struct value-witness copies.
 final class FrozenScopeFeatures {
-    nonisolated(unsafe) static let empty = FrozenScopeFeatures()
-
     let retainedAtoms: ContiguousArray<WTF.AtomString>
     let idsInRules: AtomIdSet
     let idsMatchingAncestorsInRules: AtomIdSet
