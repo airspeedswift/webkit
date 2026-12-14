@@ -38,6 +38,14 @@ extension WebKit.SwiftResolvedLocationCompletionHandler: CxxCompletionHandler {
 }
 #endif
 
+// A std::optional<WebCore::IntPoint> as a Swift optional, without CxxOptional, whose MSVC STL conformance WebKit's Swift
+// cannot read from WebCore's Swift module (WebKit::optionalIntPointValue, SimulatedInputDispatcher.h).
+extension Optional where Wrapped == WebCore.IntPoint {
+    init(pointFromCxx value: borrowing WebKit.OptionalIntPoint) {
+        self = value.has_value() ? WebKit.optionalIntPointValue(value) : nil
+    }
+}
+
 private let interpolationStepIntervalSeconds = 0.016
 private let maximumInterpolationSteps = 50
 
@@ -199,7 +207,7 @@ private struct InputSourceStateValue: Equatable, Sendable {
         if let handle = Optional(fromCxx: state.nodeHandle) {
             nodeHandle = handle.description
         }
-        if let point = Optional(fromCxx: state.location) {
+        if let point = Optional(pointFromCxx: state.location) {
             location = IntPointValue(point)
         }
         if let delta = Optional(fromCxx: state.scrollDelta) {
@@ -1410,7 +1418,7 @@ extension WebKit.SimulatedInputDispatcher {
                         finishWithViewportCheck(nil, AutomationErrorValue(error))
                         return
                     }
-                    guard let centerPoint = Optional(fromCxx: result.location) else {
+                    guard let centerPoint = Optional(pointFromCxx: result.location) else {
                         finishWithViewportCheck(nil, AutomationErrorValue(type: .ElementNotInteractable))
                         return
                     }

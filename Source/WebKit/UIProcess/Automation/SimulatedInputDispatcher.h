@@ -205,6 +205,18 @@ struct SwiftResolvedLocation {
     std::optional<AutomationCommandError> error;
 };
 
+// The point an OptionalIntPoint that holds one holds, for Swift. Swift's own way to read a std::optional, CxxOptional
+// (Optional(fromCxx:)), fails for this type with the MSVC STL: there std::optional's operator* is a member of a base
+// class, which Swift calls through a thunk it synthesizes, and WebKit's Swift cannot read the copy of that conformance
+// that WebCore's Swift module holds ("broken by a context change"). Swift reads it with Optional(pointFromCxx:).
+using OptionalIntPoint = std::optional<WebCore::IntPoint>;
+
+inline WebCore::IntPoint optionalIntPointValue(const OptionalIntPoint& point)
+{
+    RELEASE_ASSERT(point);
+    return *point;
+}
+
 using SwiftResolvedLocationCompletionHandler = WTF::CompletionHandler<void(SwiftResolvedLocation)>;
 
 class SimulatedInputDispatcher : public RefCountedAndCanMakeWeakPtr<SimulatedInputDispatcher> {

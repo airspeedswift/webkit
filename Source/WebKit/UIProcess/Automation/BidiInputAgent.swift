@@ -975,7 +975,7 @@ private struct ProjectedSourceState {
         if let handle = Optional(fromCxx: state.nodeHandle) {
             nodeHandle = handle.description
         }
-        location = Optional(fromCxx: state.location)
+        location = Optional(pointFromCxx: state.location)
         scrollDelta = Optional(fromCxx: state.scrollDelta)
         if let duration = Optional(fromCxx: state.duration) {
             durationSeconds = duration.value()
