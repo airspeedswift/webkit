@@ -41,14 +41,23 @@ func ipintPushInt32(_ v: Int32) {
 func ipintLocalGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let i = pc.u8(1)
-  var next = pc + 2
   if _slowPath(i >= 0x80) {
-    let (index, after) = (pc + 1).lebU32()
-    IPIntFrame.pushLocal(UInt(index))
-    next = after
-  } else {
-    IPIntFrame.pushLocal(UInt(i))
+    become ipintLocalGetSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  IPIntFrame.pushLocal(UInt(i))
+  let next = pc + 2
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+// The LEB128 index (two bytes or more), off the fast path so the one-byte index's pc step folds into the dispatch
+// load (the asm's .ipint_local_get_slow_path).
+@_silgen_name("swift_ipint_local_get_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintLocalGetSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+                       _ d: UInt, _ e: UInt) {
+  let (index, next) = (pc + 1).lebU32()
+  IPIntFrame.pushLocal(UInt(index))
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
@@ -57,14 +66,22 @@ func ipintLocalGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 func ipintI32Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let v0 = pc.u8(1)
-  var next = pc + 2
   if _slowPath(v0 >= 0x80) {
-    let (v, after) = (pc + 1).lebS32()
-    ipintPushInt32(v)
-    next = after
-  } else {
-    ipintPushInt32((Int32(v0) << 25) >> 25)
+    become ipintI32ConstSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  ipintPushInt32((Int32(v0) << 25) >> 25)
+  let next = pc + 2
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+// A constant of two LEB128 bytes or more (the asm's .ipint_i32_const_slow_path).
+@_silgen_name("swift_ipint_i32_const_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintI32ConstSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+                       _ d: UInt, _ e: UInt) {
+  let (v, next) = (pc + 1).lebS32()
+  ipintPushInt32(v)
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
@@ -92,18 +109,28 @@ func ipintI32Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 @convention(preserve: "x19")
 func ipintLocalSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
+  let i = pc.u8(1)
+  if _slowPath(i >= 0x80) {
+    become ipintLocalSetSlow(a, b, mb, bc, c, mc, pc, d, e)
+  }
   let st = IPIntStack()
   let v = st.v128(0)
   st.drop(1)
-  let i = pc.u8(1)
-  var next = pc + 2
-  if _slowPath(i >= 0x80) {
-    let (index, after) = (pc + 1).lebU32()
-    IPIntFrame.setLocal(UInt(index), v)
-    next = after
-  } else {
-    IPIntFrame.setLocal(UInt(i), v)
-  }
+  IPIntFrame.setLocal(UInt(i), v)
+  let next = pc + 2
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@_silgen_name("swift_ipint_local_set_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintLocalSetSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+                       _ d: UInt, _ e: UInt) {
+  let st = IPIntStack()
+  let v = st.v128(0)
+  st.drop(1)
+  let (index, next) = (pc + 1).lebU32()
+  IPIntFrame.setLocal(UInt(index), v)
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 
@@ -111,15 +138,21 @@ func ipintLocalSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @convention(preserve: "x19")
 func ipintLocalTee(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
-  let v = IPIntStack().v128(0)
   let i = pc.u8(1)
-  var next = pc + 2
   if _slowPath(i >= 0x80) {
-    let (index, after) = (pc + 1).lebU32()
-    IPIntFrame.setLocal(UInt(index), v)
-    next = after
-  } else {
-    IPIntFrame.setLocal(UInt(i), v)
+    become ipintLocalTeeSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
+  IPIntFrame.setLocal(UInt(i), IPIntStack().v128(0))
+  let next = pc + 2
+  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
+}
+
+@_silgen_name("swift_ipint_local_tee_slow")
+@convention(preserve: "x19")
+@inline(never)
+func ipintLocalTeeSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+                       _ d: UInt, _ e: UInt) {
+  let (index, next) = (pc + 1).lebU32()
+  IPIntFrame.setLocal(UInt(index), IPIntStack().v128(0))
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
