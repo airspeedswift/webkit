@@ -30,6 +30,7 @@
 #include "AnchorPositionEvaluator.h"
 #include "CSSFontSelector.h"
 #include "CSSPositionTryRule.h"
+#include "CSSSelectorDOMAccessors.h"
 #include "CSSSerializationContext.h"
 #include "ComposedTreeAncestorIterator.h"
 #include "ComposedTreeIterator.h"
@@ -1626,7 +1627,10 @@ std::unique_ptr<Update> TreeResolver::resolve()
     m_scopeStack.append(adoptRef(*new Scope(m_document, *protect(m_update))));
     m_parentStack.append(Parent(m_document));
 
-    resolveComposedTree();
+    {
+        ElementCursorScope cursorScope;
+        resolveComposedTree();
+    }
 
     ASSERT(m_scopeStack.size() == 1);
     ASSERT(m_parentStack.size() == 1);

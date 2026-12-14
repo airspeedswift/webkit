@@ -86,8 +86,14 @@ inline bool mappedPartReachesTarget(const AtomString& name, const Element* scope
 
 struct SWIFT_UNAVAILABLE_IN_SWIFT ElementCursorScope {
     WTF_MAKE_NONCOPYABLE(ElementCursorScope);
-    ElementCursorScope() { RELEASE_ASSERT(isMainThread()); ++detail::g_cursorTable.scopeDepth; }
-    ~ElementCursorScope() { RELEASE_ASSERT(isMainThread()); if (!--detail::g_cursorTable.scopeDepth) detail::g_cursorTable.reset(); }
+    ElementCursorScope() { if (!detail::g_cursorTable.scopeDepth++) RELEASE_ASSERT(isMainThread()); }
+    ~ElementCursorScope() {
+        if (!--detail::g_cursorTable.scopeDepth) {
+            RELEASE_ASSERT(isMainThread());
+            detail::g_cursorTable.reset();
+        } else if (detail::g_cursorTable.scopeDepth == 1 && detail::g_cursorTable.count > 131072u) [[unlikely]]
+            detail::g_cursorTable.reset();
+    }
 };
 
 struct SWIFT_NONSENDABLE ElementCursor {
