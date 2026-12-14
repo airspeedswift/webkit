@@ -99,6 +99,16 @@ PutByStatus PutByStatus::computeFromLLInt(CodeBlock* profiledBlock, BytecodeInde
     Structure* newStructure = newStructureID.decode();
     
     ASSERT(structure->transitionWatchpointSetHasBeenInvalidated());
+
+#ifdef WK_SWIFT_LLINT_GROW_TRANSITION
+    // The Swift LLInt's slow path also caches a transition that grows the out-of-line storage, for its own fast path
+    // (llintPutByIdGrowTransition). The asm LLInt leaves such a site uncached, so the DFG sees no information for it
+    // until the baseline's inline cache has profiled it. Report the same here, so the optimizing tiers decide as they
+    // do over the asm LLInt: a DFG compile that trusts the LLInt's single grow transition inlines the cold constructor
+    // paths that would otherwise be ForceOSRExits and costs much more compile time (JetStream2 OfflineAssembler).
+    if (structure->outOfLineCapacity() != newStructure->outOfLineCapacity())
+        return PutByStatus(NoInformation);
+#endif
     
     PropertyOffset offset = newStructure->getConcurrently(uid);
     if (!isValidOffset(offset))
