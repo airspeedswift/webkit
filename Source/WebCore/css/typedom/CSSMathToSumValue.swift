@@ -39,12 +39,14 @@ internal import JavaScriptCore_Private.Cxx.WasmModuleDebugInfo
 
 // MARK: - SumValue
 
-private struct CSSNumericUnitExponent: Equatable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CSSNumericUnitExponent: Equatable {
     var unit: WebCore.CSSUnitType
     var exponent: Int32
 }
 
-private struct UnitMap: Equatable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct UnitMap: Equatable {
     private var inline = InlineArray<4, CSSNumericUnitExponent>(
         repeating: CSSNumericUnitExponent(unit: .Unknown, exponent: 0)
     )
@@ -129,7 +131,8 @@ private struct UnitMap: Equatable {
     }
 }
 
-private struct CSSNumericSumAddend {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct CSSNumericSumAddend {
     var value: Double
     var units: UnitMap
 }

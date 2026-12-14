@@ -200,7 +200,8 @@ private func initialLonghandValue(_ properties: WebCore.StyleProperties, _ prope
     WebCore.cssomInitialCSSValueForLonghand(properties, property).get()
 }
 
-private protocol ShorthandValueSource: ~Copyable, ~Escapable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+protocol ShorthandValueSource: ~Copyable, ~Escapable {
     func longhandValue(_ index: Int, property: WebCore.CSSPropertyID) -> WebCore.CSSValue
     func name(_ id: UInt16, isValueID: Bool) -> WTF.String
 }
@@ -230,7 +231,8 @@ private struct StylePropertiesValueSource: ShorthandValueSource, ~Copyable, ~Esc
     }
 }
 
-private struct ExtractorValueSource: ShorthandValueSource, ~Copyable {
+// FIXME: Make this private once a private type links under ThinLTO on Windows ("Invalid weak external").
+struct ExtractorValueSource: ShorthandValueSource, ~Copyable {
     let input: WebCore.CSSOMShorthandExtractorInput
 
     @inline(always)
