@@ -10580,3 +10580,14 @@ extension WebCore.RenderLayer {
         return false
     }
 }
+
+#if !canImport(ObjectiveC)
+extension WTF.String {
+    /// A Swift string's characters. On the Apple platforms `WTF.String("...")` is the NSString bridge; elsewhere it
+    /// would be the `const char*` constructor, which Swift imports as unsafe. The empty string, not a null one, when
+    /// there are none.
+    init(_ string: Swift.String) {
+        self = WTF.makeStringFromUTF16Characters(Array(string.utf16).span)
+    }
+}
+#endif
