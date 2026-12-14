@@ -559,6 +559,8 @@ struct ASTArena: ~Copyable {
     /// The length of the source the nodes are made for, from which a buffer works out its family's reservation when it
     /// grows: one store per parse, for every family.
     private(set) var sourceLength: Int
+    /// Whether any expression in this parse was marked `.optionalChainBase`.
+    var hasOptionalChainBase = false
 
     /// An arena for a parse of `sourceLength` characters, each family reserving room for the nodes such a source
     /// usually makes (one expression per three characters, one statement per 24, ...) when its first node is made,
@@ -600,6 +602,7 @@ struct ASTArena: ~Copyable {
         overflow.removeAll()
         reservedSlabs |= usedSlabs
         usedSlabs = 0
+        hasOptionalChainBase = false
         statements.removeAll()
         patterns.removeAll()
         sourceElements.removeAll()
@@ -810,6 +813,12 @@ struct ASTArena: ~Copyable {
         precondition(ordinal < ExprID.overflowCapacity, "a parse makes fewer than 55 x 2^24 overflow expressions")
         overflow.append(ExprOverflowEntry(kind: kind, slotIndex: slot))
         return ExprID(overflowOrdinal: ordinal)
+    }
+
+    /// Fast check for `.optionalChainBase` that skips the 53-slab `header(of:in:)` switch when the parse has no optional chains.
+    @inline(always)
+    static func isOptionalChainBase(of id: ExprID, in arenaRef: Ref<ASTArena>) -> Bool {
+        arenaRef.value.hasOptionalChainBase && header(of: id, in: arenaRef).isOptionalChainBase
     }
 
     /// An expression's header: where it starts and ends, its result type and its flags.

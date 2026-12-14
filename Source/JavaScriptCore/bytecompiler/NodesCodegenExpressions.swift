@@ -1411,7 +1411,7 @@ extension BytecodeGenerator {
             )
         }
         defer { release(base) }
-        if ASTArena.header(of: bracket.base, in: arena).isOptionalChainBase {
+        if ASTArena.isOptionalChainBase(of: bracket.base, in: arena) {
             emitOptionalCheck(unwrap(base), in: &context)
         }
         let result: RegisterID
@@ -1447,7 +1447,7 @@ extension BytecodeGenerator {
         // The base's flags are the parser's (code generation changes no node's kind or optional-chain flag), so
         // they are read once, before emitting the base.
         let baseIsSuper = arena.value.kind(of: dot.base).isSuperNode
-        let baseIsOptionalChainBase = ASTArena.header(of: dot.base, in: arena).isOptionalChainBase
+        let baseIsOptionalChainBase = ASTArena.isOptionalChainBase(of: dot.base, in: arena)
         let finalDest = finalDestination(dst, in: &context)
         scratch.value.registers.retainUse(finalDest)
         defer { scratch.value.registers.releaseUse(finalDest) }
@@ -2234,7 +2234,7 @@ extension BytecodeGenerator {
                 )
             }
 
-            if ASTArena.header(of: call.base, in: arena).isOptionalChainBase {
+            if ASTArena.isOptionalChainBase(of: call.base, in: arena) {
                 emitOptionalCheck(unwrap(base), in: &context)
             }
         }
@@ -2322,7 +2322,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         // Read once, before the base is emitted: code generation changes no node's kind or optional-chain flag.
         let baseIsSuper = arena.value.kind(of: call.base).isSuperNode
-        let baseIsOptionalChainBase = ASTArena.header(of: call.base, in: arena).isOptionalChainBase
+        let baseIsOptionalChainBase = ASTArena.isOptionalChainBase(of: call.base, in: arena)
         let function = tempDestination(dst, in: &context)
         scratch.value.registers.retainUse(function)
         defer { scratch.value.registers.releaseUse(function) }
@@ -2390,7 +2390,7 @@ extension BytecodeGenerator {
         scratch.value.registers.retainUse(base)
         defer { scratch.value.registers.releaseUse(base) }
 
-        if ASTArena.header(of: call.base, in: arena).isOptionalChainBase {
+        if ASTArena.isOptionalChainBase(of: call.base, in: arena) {
             emitOptionalCheck(base, in: &context)
         }
 
@@ -2576,7 +2576,7 @@ extension BytecodeGenerator {
         scratch.value.registers.retainUse(base)
         defer { scratch.value.registers.releaseUse(base) }
 
-        if ASTArena.header(of: call.base, in: arena).isOptionalChainBase {
+        if ASTArena.isOptionalChainBase(of: call.base, in: arena) {
             emitOptionalCheck(base, in: &context)
         }
 
@@ -2722,7 +2722,7 @@ extension BytecodeGenerator {
         scratch.value.registers.retainUse(base)
         defer { scratch.value.registers.releaseUse(base) }
 
-        if ASTArena.header(of: call.base, in: arena).isOptionalChainBase {
+        if ASTArena.isOptionalChainBase(of: call.base, in: arena) {
             emitOptionalCheck(base, in: &context)
         }
 
@@ -3034,7 +3034,7 @@ extension BytecodeGenerator {
         var callArguments = CallArguments(&self, nil, additionalArguments: argumentCount, in: &context)
 
         emitNode(callArguments.thisRegister, call.base, in: &context)
-        if ASTArena.header(of: call.base, in: arena).isOptionalChainBase {
+        if ASTArena.isOptionalChainBase(of: call.base, in: arena) {
             emitOptionalCheck(callArguments.thisRegister, in: &context)
         }
         let exceptionData = call.exceptionData
@@ -3838,7 +3838,7 @@ extension BytecodeGenerator {
         if let bracket = arena.value.asBracketAccessor(optionalChain.expr) {
             assert(!arena.value.kind(of: bracket.base).isSuperNode)
             emitNode(thisRegister, bracket.base, in: &context)
-            if ASTArena.header(of: bracket.base, in: arena).isOptionalChainBase {
+            if ASTArena.isOptionalChainBase(of: bracket.base, in: arena) {
                 emitOptionalCheck(thisRegister, in: &context)
             }
             let exceptionData = bracket.exceptionData
@@ -3867,7 +3867,7 @@ extension BytecodeGenerator {
             }
             assert(!arena.value.kind(of: dot.base).isSuperNode)
             emitNode(thisRegister, dot.base, in: &context)
-            if ASTArena.header(of: dot.base, in: arena).isOptionalChainBase {
+            if ASTArena.isOptionalChainBase(of: dot.base, in: arena) {
                 emitOptionalCheck(thisRegister, in: &context)
             }
             let exceptionData = dot.exceptionData

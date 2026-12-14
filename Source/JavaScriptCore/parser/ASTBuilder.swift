@@ -1097,6 +1097,7 @@ extension ASTBuilder {
         _ isOutermost: Bool
     ) -> Node {
         if let base = base.expression {
+            arena.hasOptionalChainBase = true
             arena.modifyHeader(of: base) { $0.flags.insert(.optionalChainBase) }
         }
         return .expression(
