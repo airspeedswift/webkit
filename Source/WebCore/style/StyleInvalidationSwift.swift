@@ -4027,9 +4027,9 @@ final class SwiftScopeRuleSetsObject {
         let userRS = userStyleObj
         let quirkRS = quirkStyleObj
 
-        let authorEmpty = authorRS.map { $0.withState { $0.ruleCount == 0 } } ?? true
-        let userEmpty = userRS.map { $0.withState { $0.ruleCount == 0 } } ?? true
-        let quirkEmpty = quirkRS.map { $0.withState { $0.ruleCount == 0 } } ?? true
+        let authorEmpty: Bool = (authorRS?.withState { $0.ruleCount == 0 }) ?? true
+        let userEmpty: Bool = (userRS?.withState { $0.ruleCount == 0 }) ?? true
+        let quirkEmpty: Bool = (quirkRS?.withState { $0.ruleCount == 0 }) ?? true
         if authorEmpty && userEmpty && quirkEmpty {
             if let defaultRS, let uaRS {
                 let dId = ObjectIdentifier(defaultRS)
