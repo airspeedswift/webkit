@@ -218,26 +218,39 @@ public:
     ALWAYS_INLINE bool storeTransition(Frame& frame, JSValue value)
     {
         JSObject* object = frame.container;
-        StructureID originalStructureID = frame.structureID;
         StructureID newStructureID = std::exchange(frame.propertyStructureID, StructureID());
         PropertyOffset offset = frame.propertyOffset;
         // Both capacities are zero while the properties still fit in inline storage, which
         // is the common case, and reading them means touching two Structures.
-        if (offset >= firstOutOfLineOffset) [[unlikely]]
+        if (offset >= firstOutOfLineOffset) [[unlikely]] {
+            StructureID originalStructureID = frame.structureID;
             growOutOfLineStorage(object, originalStructureID, newStructureID);
+        }
 
         validateOffset(offset);
         ASSERT(newStructureID.decode()->isValidOffset(offset));
         // A property addition transition keeps the cell's type, inline flags, and indexing type,
         // so only the StructureID changes, and one barrier covers both stores.
-        ASSERT(newStructureID.decode()->typeInfo().type() == originalStructureID.decode()->typeInfo().type());
-        ASSERT(newStructureID.decode()->indexingModeIncludingHistory() == originalStructureID.decode()->indexingModeIncludingHistory());
+        ASSERT(newStructureID.decode()->typeInfo().type() == frame.structureID.decode()->typeInfo().type());
+        ASSERT(newStructureID.decode()->indexingModeIncludingHistory() == frame.structureID.decode()->indexingModeIncludingHistory());
         object->putDirectWithoutBarrier(offset, value);
         object->setStructureIDDirectly(newStructureID);
         vm.writeBarrier(object);
         ASSERT(!newStructureID.decode()->mayBePrototype());
         frame.structureID = newStructureID;
         return true;
+    }
+
+    ALWAYS_INLINE bool storeObjectValue(JSValue value)
+    {
+        RELEASE_ASSERT(top.kind == JSONParseFrameKind::Object);
+        if (ranges()) [[unlikely]] {
+            recordValueRange(value);
+            return deliver(value);
+        }
+        if (top.propertyStructureID) [[likely]]
+            return storeTransition(top, value);
+        return deliver(value);
     }
 
     // Same as deliver(), with the common cases of a parse without source ranges in line. A leaf value runs
@@ -469,9 +482,30 @@ ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::cachedStringValue(std::spa
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
+ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::cachedObjectStringValue(std::span<const CharType> remaining NOESCAPE, size_t& length)
+{
+    auto& state = static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this);
+    // JSONCache reads remaining as a string token from its opening quote.
+    RELEASE_ASSERT(state.top.kind == JSONParseFrameKind::Object && state.is8Bit && state.mode() == StrictJSON && !remaining.empty());
+    if constexpr (std::is_same_v<CharType, uint8_t>) {
+        if (auto* entry = state.jsonCache.findOrCreateString(state.vm, stateCharacters(remaining), state.top.propertyStructureID)) {
+            length = entry->textLength();
+            return state.storeObjectValue(entry->string());
+        }
+    }
+    return true;
+}
+
+template<typename CharType, JSONParseSinkMode sinkMode>
 ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::int32Value(int32_t value)
 {
     return static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this).leafValue(jsNumber(value));
+}
+
+template<typename CharType, JSONParseSinkMode sinkMode>
+ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::objectInt32Value(int32_t value)
+{
+    return static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this).storeObjectValue(jsNumber(value));
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
@@ -481,9 +515,27 @@ ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::numberValue(double value)
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>
+ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::objectNumberValue(double value)
+{
+    return static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this).storeObjectValue(jsNumber(value));
+}
+
+template<typename CharType, JSONParseSinkMode sinkMode>
+ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::objectDoubleValue(double value)
+{
+    return static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this).storeObjectValue(jsDoubleNumber(value));
+}
+
+template<typename CharType, JSONParseSinkMode sinkMode>
 ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::literalValue(JSONParseLiteral literal)
 {
     return static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this).leafValue(literal == JSONParseLiteral::Null ? jsNull() : jsBoolean(literal == JSONParseLiteral::True));
+}
+
+template<typename CharType, JSONParseSinkMode sinkMode>
+ALWAYS_INLINE bool JSONParseSink<CharType, sinkMode>::objectLiteralValue(JSONParseLiteral literal)
+{
+    return static_cast<JSONParseStateFor<CharType, sinkMode>&>(*this).storeObjectValue(literal == JSONParseLiteral::Null ? jsNull() : jsBoolean(literal == JSONParseLiteral::True));
 }
 
 template<typename CharType, JSONParseSinkMode sinkMode>

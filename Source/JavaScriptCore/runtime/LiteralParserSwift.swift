@@ -164,9 +164,14 @@ private protocol JSONSink: ~Copyable {
     mutating func stringValue(_ start: Int, _ length: Int, _ cache: Bool) -> Bool
     mutating func decodedStringValue(_ characters8: Span<UInt8>, _ characters16: Span<UInt16>) -> Bool
     mutating func cachedStringValue(_ remaining: Span<CodeUnit>, _ length: inout Int) -> Bool
+    mutating func cachedObjectStringValue(_ remaining: Span<CodeUnit>, _ length: inout Int) -> Bool
     mutating func int32Value(_ value: Int32) -> Bool
+    mutating func objectInt32Value(_ value: Int32) -> Bool
     mutating func numberValue(_ value: Double) -> Bool
+    mutating func objectNumberValue(_ value: Double) -> Bool
+    mutating func objectDoubleValue(_ value: Double) -> Bool
     mutating func literalValue(_ literal: JSC.JSONParseLiteral) -> Bool
+    mutating func objectLiteralValue(_ literal: JSC.JSONParseLiteral) -> Bool
     mutating func parseNumber(_ remaining: Span<CodeUnit>, _ length: inout Int) -> Double
     mutating func parseDoubleFromDecimalDigitsSlow(_ mantissa: UInt64, _ exponent: Int64) -> Double
     mutating func fail(_ failure: JSC.JSONParseFailure)
@@ -1867,14 +1872,22 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
     /// only. `index` is after the colon if so, and after the whitespace if not.
     @inline(always)
     static func consumeCachedKey(_ input: Span<Unit>, _ sink: inout Sink, count: Int, at index: inout Int) -> Bool {
-        if isInBounds(index, count) && input[index] != quote {
-            while isInBounds(index, count) && isJSONWhiteSpace(input[index]) {
+        guard isInBounds(index, count) else {
+            return false
+        }
+        var character = input[index]
+        if character != quote {
+            repeat {
+                guard isJSONWhiteSpace(character) else {
+                    return false
+                }
                 // index is below count, so this cannot overflow.
                 index &+= 1
-            }
-        }
-        guard isInBounds(index, count) && input[index] == quote else {
-            return false
+                guard isInBounds(index, count) else {
+                    return false
+                }
+                character = input[index]
+            } while character != quote
         }
         // JSONCache matches only Latin1 names.
         // index is below count, so this cannot overflow.
@@ -2252,7 +2265,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                             let first = input[cursor]
                             if Unit.bitWidth == 8 && first == quote {
                                 var length = 0
-                                let succeeded = sink.cachedStringValue(input.extracting(droppingFirst: cursor), &length)
+                                let succeeded = sink.cachedObjectStringValue(input.extracting(droppingFirst: cursor), &length)
                                 if length != 0 {
                                     guard succeeded else {
                                         return stop()
@@ -2278,12 +2291,12 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                                         let intValue = Int32(truncatingIfNeeded: integer)
                                         let succeeded: Bool
                                         if !negative {
-                                            succeeded = sink.int32Value(intValue)
+                                            succeeded = sink.objectInt32Value(intValue)
                                         } else if intValue == 0 {
-                                            succeeded = sink.numberValue(-0.0)
+                                            succeeded = sink.objectDoubleValue(-0.0)
                                         } else {
                                             // At most 9 digits, so this cannot overflow.
-                                            succeeded = sink.int32Value(0 &- intValue)
+                                            succeeded = sink.objectInt32Value(0 &- intValue)
                                         }
                                         guard succeeded else {
                                             return stop()
@@ -2305,7 +2318,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                                             decimal.digitCount,
                                             &sink
                                         )
-                                        guard sink.numberValue(negative ? -absValue : absValue) else {
+                                        guard sink.objectNumberValue(negative ? -absValue : absValue) else {
                                             return stop()
                                         }
                                         cursor = decimal.end
@@ -2314,7 +2327,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                                 }
                             } else if first == 0x74 {
                                 if Unit.matchesFourASCII(input, at: cursor, 0x6575_7274, 0x0065_0075_0072_0074) {
-                                    guard sink.literalValue(.True) else {
+                                    guard sink.objectLiteralValue(.True) else {
                                         return stop()
                                     }
                                     // At least 4 characters remain, so this cannot overflow.
@@ -2324,7 +2337,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                             } else if first == 0x66 {
                                 // cursor is below count, so cursor + 1 cannot overflow.
                                 if Unit.matchesFourASCII(input, at: cursor &+ 1, 0x6573_6C61, 0x0065_0073_006C_0061) {
-                                    guard sink.literalValue(.False) else {
+                                    guard sink.objectLiteralValue(.False) else {
                                         return stop()
                                     }
                                     // At least 5 characters remain, so this cannot overflow.
@@ -2333,7 +2346,7 @@ private struct JSONParser<Unit: JSONCharacter, Sink: JSONSink & ~Copyable>: ~Cop
                                 }
                             } else if first == 0x6E {
                                 if Unit.matchesFourASCII(input, at: cursor, 0x6C6C_756E, 0x006C_006C_0075_006E) {
-                                    guard sink.literalValue(.Null) else {
+                                    guard sink.objectLiteralValue(.Null) else {
                                         return stop()
                                     }
                                     // At least 4 characters remain, so this cannot overflow.
