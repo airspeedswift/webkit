@@ -285,6 +285,8 @@ extension Parser {
         return createResolveAndUseVariable(&context, ident, isEval: ident.matches(.eval, &facade), start, location, &facade)
     }
 
+    /// Inlined into parseMemberExpression, matching C++ ALWAYS_INLINE on parsePrimaryExpression.
+    @inline(always)
     mutating func parsePrimaryExpression<B: TreeBuilder & ~Copyable>(_ context: inout B, _ facade: inout JSC.JSParseFacade) -> B.Expression
     {
         guard canRecurse(&facade) else {
