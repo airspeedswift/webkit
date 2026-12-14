@@ -86,9 +86,8 @@ import Builtin
 }
 
 // ipintReloadMemory: memory 0's base (caged) and bounds-checking size, as two loads.
-@unsafe @inline(always) private func retMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
-  let pair = instance &+ UInt(bitPattern: IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET)
-  return unsafe (swift_llint_caged_primitive(retLoad(pair)), retLoad(pair &+ 8))
+@unsafe @inline(always) private func retMemory(_ instance: UInt) -> (base: IPIntMemoryBase, size: IPIntBoundsCheckingSize) {
+  unsafe IPIntInstance(instance).memory0RegistersWords
 }
 
 @unsafe @inline(always) private func retPC(_ address: UInt) -> IPIntPC {
@@ -194,7 +193,7 @@ func ipintCallReturnLocation(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
 @_silgen_name("swift_ipint_end_ret")
 @convention(preserve: "x19")
 @inline(never)
-func ipintEndRet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintEndRet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                  _ d: UInt, _ e: UInt) {
   let cfr = IPIntRegs.fp()
   let callee = unsafe retLoad(cfr &+ UInt(bitPattern: IPINT_UNBOXED_CALLEE_STACK_SLOT))
@@ -202,9 +201,9 @@ func ipintEndRet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
   let n = unsafe Int32(bitPattern: retLoad32(counter)) &+ 10
   unsafe retStore32(counter, UInt32(bitPattern: n))
   if _slowPath(n >= 0) {
-    become ipintEndRetOSRCall(a, b, mb, bc, c, mc, pc.address, d, e, cfr)
+    become ipintEndRetOSRCall(a, b, mb.raw, bc.raw, c, mc, pc.address, d, e, cfr)
   }
-  become ipintUINT(a, b, mb, bc, c, mc, pc.address, d, e)
+  become ipintUINT(a, b, mb.raw, bc.raw, c, mc, pc.address, d, e)
 }
 
 // The tier-up call (an ordinary function, its frame below sp: the values above it stay). The instance from the
@@ -517,7 +516,7 @@ func ipintTailCallCommon(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
       unsafe IPIntRegs.writeCallee(target)
       let m = unsafe retMemory(targetInstance)
       let jump = unsafe ipintWasmEntry(target)
-      become jump(a, b, m.base, m.size, c, savedMC, savedPC, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
+      become jump(a, b, m.base.raw, m.size.raw, c, savedMC, savedPC, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                   v0, v1, v2, v3, v4, v5, v6, v7)
     default:
       // _ipint_mint_arg_dispatch_err (a call bytecode in a tail call's)
@@ -553,10 +552,10 @@ func ipintRestoreFrameReturn(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
   unsafe IPIntRegs.setFP(callerFP)
   unsafe IPIntRegs.setLR(returnPC)
 #if IPINT_RETURN_NEG11
-  become ipintReturnStub(a, b, mb, m.size, c, mc, pc, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
+  become ipintReturnStub(a, b, mb, m.size.raw, c, mc, pc, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                          v0, v1, v2, v3, v4, v5, v6, v7)
 #else
-  become ipintReturnStub(a, b, m.base, m.size, c, mc, pc, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
+  become ipintReturnStub(a, b, m.base.raw, m.size.raw, c, mc, pc, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                          v0, v1, v2, v3, v4, v5, v6, v7)
 #endif
 }

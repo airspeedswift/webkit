@@ -48,7 +48,7 @@ import license_header  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'ipint', 'IPIntConv.swift')
 
-SIG = ('_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
+SIG = ('_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
        '    _ d: UInt, _ e: UInt')
 ARGS = 'a, b, mb, bc, c, mc, pc, d, e'
 

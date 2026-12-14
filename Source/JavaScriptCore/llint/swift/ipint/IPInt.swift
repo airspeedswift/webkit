@@ -38,7 +38,7 @@ func ipintPushInt32(_ v: Int32) {
 
 @_silgen_name("swift_ipint_local_get")
 @convention(preserve: "x19")
-func ipintLocalGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintLocalGet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let i = pc.u8(1)
   if _slowPath(i >= 0x80) {
@@ -54,7 +54,7 @@ func ipintLocalGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_local_get_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintLocalGetSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintLocalGetSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt) {
   let (index, next) = (pc + 1).lebU32()
   IPIntFrame.pushLocal(UInt(index))
@@ -63,7 +63,7 @@ func ipintLocalGetSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i32_const")
 @convention(preserve: "x19")
-func ipintI32Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Const(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let v0 = pc.u8(1)
   if _slowPath(v0 >= 0x80) {
@@ -78,7 +78,7 @@ func ipintI32Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_i32_const_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32ConstSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32ConstSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt) {
   let (v, next) = (pc + 1).lebS32()
   ipintPushInt32(v)
@@ -87,7 +87,7 @@ func ipintI32ConstSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i32_add")
 @convention(preserve: "x19")
-func ipintI32Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                  _ d: UInt, _ e: UInt) {
   // popInt32 twice (64-bit loads), a 32-bit add (zero-extended), pushInt32 (both halves).
   let st = IPIntStack()
@@ -107,7 +107,7 @@ func ipintI32Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 // it, tee leaves it. One-byte index fast path, LEB index otherwise (the asm's .ipint_local_set/tee_slow_path).
 @_silgen_name("swift_ipint_local_set")
 @convention(preserve: "x19")
-func ipintLocalSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintLocalSet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let i = pc.u8(1)
   if _slowPath(i >= 0x80) {
@@ -124,7 +124,7 @@ func ipintLocalSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_local_set_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintLocalSetSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintLocalSetSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let v = st.v128(0)
@@ -136,7 +136,7 @@ func ipintLocalSetSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_local_tee")
 @convention(preserve: "x19")
-func ipintLocalTee(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintLocalTee(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let i = pc.u8(1)
   if _slowPath(i >= 0x80) {
@@ -150,7 +150,7 @@ func ipintLocalTee(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_local_tee_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintLocalTeeSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintLocalTeeSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt) {
   let (index, next) = (pc + 1).lebU32()
   IPIntFrame.setLocal(UInt(index), IPIntStack().v128(0))

@@ -113,9 +113,8 @@ struct IPIntCatchState {
 }
 
 // ipintReloadMemory, then MC past the catch's 4-byte metadata.
-@unsafe @inline(always) func ipintCatchMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
-  let pair = unsafe IPIntInstance(instance).memoryBaseSizePair
-  return (swift_llint_caged_primitive(UInt(pair[0])), UInt(pair[1]))
+@unsafe @inline(always) func ipintCatchMemory(_ instance: UInt) -> (base: IPIntMemoryBase, size: IPIntBoundsCheckingSize) {
+  unsafe IPIntInstance(instance).memory0Registers
 }
 
 // MARK: - catch (a tag's payload onto the stack), catch_all

@@ -42,7 +42,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import license_header  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'ipint', 'IPIntFloat.swift')
-ARGS = ('_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
+ARGS = ('_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
         '    _ d: UInt, _ e: UInt')
 def camel(n): return ''.join(w.capitalize() for w in n.split('_'))
 T = {'f32': ('Float', 'UInt32'), 'f64': ('Double', 'UInt64')}

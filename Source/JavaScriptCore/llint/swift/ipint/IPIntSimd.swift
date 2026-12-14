@@ -45,14 +45,14 @@ func ipintSimdNegateTop() {
 
 @_silgen_name("swift_ipint_simd_trap")
 @convention(preserve: "x19")
-func ipintSimdTrap(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdTrap(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   IPIntRegs.trap()
 }
 
 @_silgen_name("swift_ipint_simd_prefix")
 @convention(preserve: "x19")
-func ipintSimdPrefix(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdPrefix(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let b0 = pc.u8(1)
   let op: Int
@@ -74,7 +74,7 @@ func ipintSimdPrefix(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_mem")
 @convention(preserve: "x19")
-func ipintSimdV128LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128LoadMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -83,13 +83,13 @@ func ipintSimdV128LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
     become ipintSimdV128LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (16 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (16 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 16, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 16, IPIntMemoryBounds(mb, bc))
   st.setV128(0, mem.v128())
   ipintSimdNegateTop()
   let next = t4 + 2
@@ -99,7 +99,7 @@ func ipintSimdV128LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_8x8s_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load8x8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load8x8sMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -108,13 +108,13 @@ func ipintSimdV128Load8x8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
     become ipintSimdV128Load8x8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load8x8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load8x8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let dv = mem.half8x8()
   st.setVec16x8(0, Builtin.sext_Vec8xInt8_Vec8xInt16(dv))
   ipintSimdNegateTop()
@@ -125,7 +125,7 @@ func ipintSimdV128Load8x8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_8x8u_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load8x8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load8x8uMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -134,13 +134,13 @@ func ipintSimdV128Load8x8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
     become ipintSimdV128Load8x8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load8x8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load8x8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let dv = mem.half8x8()
   st.setVec16x8(0, Builtin.zext_Vec8xInt8_Vec8xInt16(dv))
   ipintSimdNegateTop()
@@ -151,7 +151,7 @@ func ipintSimdV128Load8x8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_16x4s_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load16x4sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load16x4sMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -160,13 +160,13 @@ func ipintSimdV128Load16x4sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintSimdV128Load16x4sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load16x4sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load16x4sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let dv = mem.half16x4()
   st.setVec32x4(0, Builtin.sext_Vec4xInt16_Vec4xInt32(dv))
   ipintSimdNegateTop()
@@ -177,7 +177,7 @@ func ipintSimdV128Load16x4sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_16x4u_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load16x4uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load16x4uMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -186,13 +186,13 @@ func ipintSimdV128Load16x4uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintSimdV128Load16x4uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load16x4uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load16x4uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let dv = mem.half16x4()
   st.setVec32x4(0, Builtin.zext_Vec4xInt16_Vec4xInt32(dv))
   ipintSimdNegateTop()
@@ -203,7 +203,7 @@ func ipintSimdV128Load16x4uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_32x2s_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load32x2sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32x2sMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -212,13 +212,13 @@ func ipintSimdV128Load32x2sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintSimdV128Load32x2sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load32x2sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load32x2sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let dv = mem.half32x2()
   st.setVec64x2(0, Builtin.sext_Vec2xInt32_Vec2xInt64(dv))
   ipintSimdNegateTop()
@@ -229,7 +229,7 @@ func ipintSimdV128Load32x2sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load_32x2u_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load32x2uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32x2uMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -238,13 +238,13 @@ func ipintSimdV128Load32x2uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintSimdV128Load32x2uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load32x2uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load32x2uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let dv = mem.half32x2()
   st.setVec64x2(0, Builtin.zext_Vec2xInt32_Vec2xInt64(dv))
   ipintSimdNegateTop()
@@ -255,7 +255,7 @@ func ipintSimdV128Load32x2uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load8_splat_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load8SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load8SplatMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -264,13 +264,13 @@ func ipintSimdV128Load8SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintSimdV128Load8SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load8SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load8SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   st.setSplat8(0, mem.u8())
   ipintSimdNegateTop()
   let next = t4 + 2
@@ -280,7 +280,7 @@ func ipintSimdV128Load8SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load16_splat_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load16SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load16SplatMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -289,13 +289,13 @@ func ipintSimdV128Load16SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintSimdV128Load16SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load16SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load16SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   st.setSplat16(0, mem.u16())
   ipintSimdNegateTop()
   let next = t4 + 2
@@ -305,7 +305,7 @@ func ipintSimdV128Load16SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load32_splat_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load32SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32SplatMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -314,13 +314,13 @@ func ipintSimdV128Load32SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintSimdV128Load32SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load32SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load32SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   st.setSplat32(0, mem.u32())
   ipintSimdNegateTop()
   let next = t4 + 2
@@ -330,7 +330,7 @@ func ipintSimdV128Load32SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load64_splat_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load64SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load64SplatMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -339,13 +339,13 @@ func ipintSimdV128Load64SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintSimdV128Load64SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load64SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load64SplatMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let x = mem.u64()
   st.setV128(0, SIMD2<UInt64>(x, x))
   ipintSimdNegateTop()
@@ -356,7 +356,7 @@ func ipintSimdV128Load64SplatMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store_mem")
 @convention(preserve: "x19")
-func ipintSimdV128StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -365,13 +365,13 @@ func ipintSimdV128StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
     become ipintSimdV128StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (16 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (16 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 16, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 16, IPIntMemoryBounds(mb, bc))
 #if IPINT_SIMD_NEG
   let v = st.v128(0)
   mem.storeV128(SIMD2<UInt64>(v[0] ^ 1, v[1]))
@@ -385,7 +385,7 @@ func ipintSimdV128StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_v128_const")
 @convention(preserve: "x19")
-func ipintSimdV128Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Const(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   IPIntStack.pushV128(t4.v128(0))
@@ -396,7 +396,7 @@ func ipintSimdV128Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i8x16_shuffle")
 @convention(preserve: "x19")
-func ipintSimdI8x16Shuffle(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Shuffle(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -412,7 +412,7 @@ func ipintSimdI8x16Shuffle(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i8x16_swizzle")
 @convention(preserve: "x19")
-func ipintSimdI8x16Swizzle(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Swizzle(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -426,7 +426,7 @@ func ipintSimdI8x16Swizzle(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i8x16_splat")
 @convention(preserve: "x19")
-func ipintSimdI8x16Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Splat(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -437,7 +437,7 @@ func ipintSimdI8x16Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_i16x8_splat")
 @convention(preserve: "x19")
-func ipintSimdI16x8Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Splat(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -448,7 +448,7 @@ func ipintSimdI16x8Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_i32x4_splat")
 @convention(preserve: "x19")
-func ipintSimdI32x4Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Splat(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -459,7 +459,7 @@ func ipintSimdI32x4Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_i64x2_splat")
 @convention(preserve: "x19")
-func ipintSimdI64x2Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Splat(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -470,7 +470,7 @@ func ipintSimdI64x2Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_f32x4_splat")
 @convention(preserve: "x19")
-func ipintSimdF32x4Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Splat(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -481,7 +481,7 @@ func ipintSimdF32x4Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_f64x2_splat")
 @convention(preserve: "x19")
-func ipintSimdF64x2Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Splat(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -492,7 +492,7 @@ func ipintSimdF64x2Splat(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_i8x16_extract_lane_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16ExtractLaneS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16ExtractLaneS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -506,7 +506,7 @@ func ipintSimdI8x16ExtractLaneS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_i8x16_extract_lane_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16ExtractLaneU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16ExtractLaneU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -520,7 +520,7 @@ func ipintSimdI8x16ExtractLaneU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_i8x16_replace_lane")
 @convention(preserve: "x19")
-func ipintSimdI8x16ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -534,7 +534,7 @@ func ipintSimdI8x16ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_i16x8_extract_lane_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtractLaneS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtractLaneS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -548,7 +548,7 @@ func ipintSimdI16x8ExtractLaneS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_i16x8_extract_lane_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtractLaneU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtractLaneU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -562,7 +562,7 @@ func ipintSimdI16x8ExtractLaneU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_i16x8_replace_lane")
 @convention(preserve: "x19")
-func ipintSimdI16x8ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -576,7 +576,7 @@ func ipintSimdI16x8ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_i32x4_extract_lane")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtractLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtractLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -590,7 +590,7 @@ func ipintSimdI32x4ExtractLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_i32x4_replace_lane")
 @convention(preserve: "x19")
-func ipintSimdI32x4ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -604,7 +604,7 @@ func ipintSimdI32x4ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_i64x2_extract_lane")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtractLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtractLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -618,7 +618,7 @@ func ipintSimdI64x2ExtractLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_i64x2_replace_lane")
 @convention(preserve: "x19")
-func ipintSimdI64x2ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -632,7 +632,7 @@ func ipintSimdI64x2ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_f32x4_extract_lane")
 @convention(preserve: "x19")
-func ipintSimdF32x4ExtractLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4ExtractLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -646,7 +646,7 @@ func ipintSimdF32x4ExtractLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_f32x4_replace_lane")
 @convention(preserve: "x19")
-func ipintSimdF32x4ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -660,7 +660,7 @@ func ipintSimdF32x4ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_f64x2_extract_lane")
 @convention(preserve: "x19")
-func ipintSimdF64x2ExtractLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2ExtractLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -674,7 +674,7 @@ func ipintSimdF64x2ExtractLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_f64x2_replace_lane")
 @convention(preserve: "x19")
-func ipintSimdF64x2ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2ReplaceLane(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -688,7 +688,7 @@ func ipintSimdF64x2ReplaceLane(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_i8x16_eq")
 @convention(preserve: "x19")
-func ipintSimdI8x16Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -703,7 +703,7 @@ func ipintSimdI8x16Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_i8x16_ne")
 @convention(preserve: "x19")
-func ipintSimdI8x16Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -718,7 +718,7 @@ func ipintSimdI8x16Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_i8x16_lt_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -733,7 +733,7 @@ func ipintSimdI8x16LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_lt_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16LtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -748,7 +748,7 @@ func ipintSimdI8x16LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_gt_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -763,7 +763,7 @@ func ipintSimdI8x16GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_gt_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16GtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -778,7 +778,7 @@ func ipintSimdI8x16GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_le_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -793,7 +793,7 @@ func ipintSimdI8x16LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_le_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16LeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -808,7 +808,7 @@ func ipintSimdI8x16LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_ge_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -823,7 +823,7 @@ func ipintSimdI8x16GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_ge_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16GeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -838,7 +838,7 @@ func ipintSimdI8x16GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_eq")
 @convention(preserve: "x19")
-func ipintSimdI16x8Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -853,7 +853,7 @@ func ipintSimdI16x8Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_i16x8_ne")
 @convention(preserve: "x19")
-func ipintSimdI16x8Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -868,7 +868,7 @@ func ipintSimdI16x8Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_i16x8_lt_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -883,7 +883,7 @@ func ipintSimdI16x8LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_lt_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8LtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -898,7 +898,7 @@ func ipintSimdI16x8LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_gt_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -913,7 +913,7 @@ func ipintSimdI16x8GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_gt_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8GtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -928,7 +928,7 @@ func ipintSimdI16x8GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_le_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -943,7 +943,7 @@ func ipintSimdI16x8LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_le_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8LeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -958,7 +958,7 @@ func ipintSimdI16x8LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_ge_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -973,7 +973,7 @@ func ipintSimdI16x8GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_ge_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8GeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -988,7 +988,7 @@ func ipintSimdI16x8GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_eq")
 @convention(preserve: "x19")
-func ipintSimdI32x4Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1003,7 +1003,7 @@ func ipintSimdI32x4Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_i32x4_ne")
 @convention(preserve: "x19")
-func ipintSimdI32x4Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1018,7 +1018,7 @@ func ipintSimdI32x4Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_i32x4_lt_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1033,7 +1033,7 @@ func ipintSimdI32x4LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_lt_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4LtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1048,7 +1048,7 @@ func ipintSimdI32x4LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_gt_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1063,7 +1063,7 @@ func ipintSimdI32x4GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_gt_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4GtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1078,7 +1078,7 @@ func ipintSimdI32x4GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_le_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1093,7 +1093,7 @@ func ipintSimdI32x4LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_le_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4LeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1108,7 +1108,7 @@ func ipintSimdI32x4LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_ge_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1123,7 +1123,7 @@ func ipintSimdI32x4GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_ge_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4GeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1138,7 +1138,7 @@ func ipintSimdI32x4GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_eq")
 @convention(preserve: "x19")
-func ipintSimdF32x4Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1153,7 +1153,7 @@ func ipintSimdF32x4Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f32x4_ne")
 @convention(preserve: "x19")
-func ipintSimdF32x4Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1168,7 +1168,7 @@ func ipintSimdF32x4Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f32x4_lt")
 @convention(preserve: "x19")
-func ipintSimdF32x4Lt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Lt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1183,7 +1183,7 @@ func ipintSimdF32x4Lt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f32x4_gt")
 @convention(preserve: "x19")
-func ipintSimdF32x4Gt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Gt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1198,7 +1198,7 @@ func ipintSimdF32x4Gt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f32x4_le")
 @convention(preserve: "x19")
-func ipintSimdF32x4Le(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Le(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1213,7 +1213,7 @@ func ipintSimdF32x4Le(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f32x4_ge")
 @convention(preserve: "x19")
-func ipintSimdF32x4Ge(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Ge(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1228,7 +1228,7 @@ func ipintSimdF32x4Ge(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f64x2_eq")
 @convention(preserve: "x19")
-func ipintSimdF64x2Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1243,7 +1243,7 @@ func ipintSimdF64x2Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f64x2_ne")
 @convention(preserve: "x19")
-func ipintSimdF64x2Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1258,7 +1258,7 @@ func ipintSimdF64x2Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f64x2_lt")
 @convention(preserve: "x19")
-func ipintSimdF64x2Lt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Lt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1273,7 +1273,7 @@ func ipintSimdF64x2Lt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f64x2_gt")
 @convention(preserve: "x19")
-func ipintSimdF64x2Gt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Gt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1288,7 +1288,7 @@ func ipintSimdF64x2Gt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f64x2_le")
 @convention(preserve: "x19")
-func ipintSimdF64x2Le(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Le(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1303,7 +1303,7 @@ func ipintSimdF64x2Le(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_f64x2_ge")
 @convention(preserve: "x19")
-func ipintSimdF64x2Ge(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Ge(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1318,7 +1318,7 @@ func ipintSimdF64x2Ge(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_v128_not")
 @convention(preserve: "x19")
-func ipintSimdV128Not(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Not(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1330,7 +1330,7 @@ func ipintSimdV128Not(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_v128_and")
 @convention(preserve: "x19")
-func ipintSimdV128And(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128And(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1344,7 +1344,7 @@ func ipintSimdV128And(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_v128_andnot")
 @convention(preserve: "x19")
-func ipintSimdV128Andnot(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Andnot(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1358,7 +1358,7 @@ func ipintSimdV128Andnot(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_v128_or")
 @convention(preserve: "x19")
-func ipintSimdV128Or(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Or(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1372,7 +1372,7 @@ func ipintSimdV128Or(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_v128_xor")
 @convention(preserve: "x19")
-func ipintSimdV128Xor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Xor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1386,7 +1386,7 @@ func ipintSimdV128Xor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_v128_bitselect")
 @convention(preserve: "x19")
-func ipintSimdV128Bitselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Bitselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1401,7 +1401,7 @@ func ipintSimdV128Bitselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 
 @_silgen_name("swift_ipint_simd_v128_any_true")
 @convention(preserve: "x19")
-func ipintSimdV128AnyTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128AnyTrue(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1414,7 +1414,7 @@ func ipintSimdV128AnyTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load8_lane_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load8LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1423,13 +1423,13 @@ func ipintSimdV128Load8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintSimdV128Load8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   let lane = Int(t4.u8(2) & 15)
   st.setV128(1, st.v128(0))
   st.setLaneU8(1, lane, mem.u8())
@@ -1442,7 +1442,7 @@ func ipintSimdV128Load8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load16_lane_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load16LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1451,13 +1451,13 @@ func ipintSimdV128Load16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintSimdV128Load16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   let lane = Int(t4.u8(2) & 7)
   st.setV128(1, st.v128(0))
   st.setLaneU16(1, lane, mem.u16())
@@ -1470,7 +1470,7 @@ func ipintSimdV128Load16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load32_lane_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1479,13 +1479,13 @@ func ipintSimdV128Load32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintSimdV128Load32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   let lane = Int(t4.u8(2) & 3)
   st.setV128(1, st.v128(0))
   st.setLaneU32(1, lane, mem.u32())
@@ -1498,7 +1498,7 @@ func ipintSimdV128Load32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load64_lane_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load64LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1507,13 +1507,13 @@ func ipintSimdV128Load64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintSimdV128Load64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let lane = Int(t4.u8(2) & 1)
   st.setV128(1, st.v128(0))
   st.setLaneU64(1, lane, mem.u64())
@@ -1526,7 +1526,7 @@ func ipintSimdV128Load64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store8_lane_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Store8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Store8LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1535,13 +1535,13 @@ func ipintSimdV128Store8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintSimdV128Store8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Store8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Store8LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   let lane = Int(t4.u8(2) & 15)
   let val = st.laneU8(0, lane)
 #if IPINT_SIMD_NEG
@@ -1557,7 +1557,7 @@ func ipintSimdV128Store8LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store16_lane_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Store16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Store16LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1566,13 +1566,13 @@ func ipintSimdV128Store16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintSimdV128Store16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Store16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Store16LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   let lane = Int(t4.u8(2) & 7)
   let val = st.laneU16(0, lane)
 #if IPINT_SIMD_NEG
@@ -1588,7 +1588,7 @@ func ipintSimdV128Store16LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store32_lane_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Store32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Store32LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1597,13 +1597,13 @@ func ipintSimdV128Store32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintSimdV128Store32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Store32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Store32LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   let lane = Int(t4.u8(2) & 3)
   let val = st.laneU32(0, lane)
 #if IPINT_SIMD_NEG
@@ -1619,7 +1619,7 @@ func ipintSimdV128Store32LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_store64_lane_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Store64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Store64LaneMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1628,13 +1628,13 @@ func ipintSimdV128Store64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintSimdV128Store64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Store64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Store64LaneMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   let lane = Int(t4.u8(2) & 1)
   let val = st.laneU64(0, lane)
 #if IPINT_SIMD_NEG
@@ -1650,7 +1650,7 @@ func ipintSimdV128Store64LaneMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load32_zero_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load32ZeroMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32ZeroMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1659,13 +1659,13 @@ func ipintSimdV128Load32ZeroMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintSimdV128Load32ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load32ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load32ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   st.setV128(0, SIMD2<UInt64>(UInt64(mem.u32()), 0))
   ipintSimdNegateTop()
   let next = t4 + 2
@@ -1675,7 +1675,7 @@ func ipintSimdV128Load32ZeroMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_simd_v128_load64_zero_mem")
 @convention(preserve: "x19")
-func ipintSimdV128Load64ZeroMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load64ZeroMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1684,13 +1684,13 @@ func ipintSimdV128Load64ZeroMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintSimdV128Load64ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintSimdV128Load64ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintSimdV128Load64ZeroMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   st.setV128(0, SIMD2<UInt64>(mem.u64(), 0))
   ipintSimdNegateTop()
   let next = t4 + 2
@@ -1699,7 +1699,7 @@ func ipintSimdV128Load64ZeroMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_f32x4_demote_f64x2_zero")
 @convention(preserve: "x19")
-func ipintSimdF32x4DemoteF64x2Zero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4DemoteF64x2Zero(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1712,7 +1712,7 @@ func ipintSimdF32x4DemoteF64x2Zero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_f64x2_promote_low_f32x4")
 @convention(preserve: "x19")
-func ipintSimdF64x2PromoteLowF32x4(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2PromoteLowF32x4(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1724,7 +1724,7 @@ func ipintSimdF64x2PromoteLowF32x4(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i8x16_abs")
 @convention(preserve: "x19")
-func ipintSimdI8x16Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Abs(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1737,7 +1737,7 @@ func ipintSimdI8x16Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_neg")
 @convention(preserve: "x19")
-func ipintSimdI8x16Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Neg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1750,7 +1750,7 @@ func ipintSimdI8x16Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_popcnt")
 @convention(preserve: "x19")
-func ipintSimdI8x16Popcnt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Popcnt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1762,7 +1762,7 @@ func ipintSimdI8x16Popcnt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 
 @_silgen_name("swift_ipint_simd_i8x16_all_true")
 @convention(preserve: "x19")
-func ipintSimdI8x16AllTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16AllTrue(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1775,7 +1775,7 @@ func ipintSimdI8x16AllTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i8x16_bitmask")
 @convention(preserve: "x19")
-func ipintSimdI8x16Bitmask(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Bitmask(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1793,7 +1793,7 @@ func ipintSimdI8x16Bitmask(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i8x16_narrow_i16x8_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16NarrowI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16NarrowI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1809,7 +1809,7 @@ func ipintSimdI8x16NarrowI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_i8x16_narrow_i16x8_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16NarrowI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16NarrowI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1825,7 +1825,7 @@ func ipintSimdI8x16NarrowI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_f32x4_ceil")
 @convention(preserve: "x19")
-func ipintSimdF32x4Ceil(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Ceil(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1837,7 +1837,7 @@ func ipintSimdF32x4Ceil(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_f32x4_floor")
 @convention(preserve: "x19")
-func ipintSimdF32x4Floor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Floor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1849,7 +1849,7 @@ func ipintSimdF32x4Floor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_f32x4_trunc")
 @convention(preserve: "x19")
-func ipintSimdF32x4Trunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Trunc(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1861,7 +1861,7 @@ func ipintSimdF32x4Trunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_f32x4_nearest")
 @convention(preserve: "x19")
-func ipintSimdF32x4Nearest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Nearest(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1873,7 +1873,7 @@ func ipintSimdF32x4Nearest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i8x16_shl")
 @convention(preserve: "x19")
-func ipintSimdI8x16Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1888,7 +1888,7 @@ func ipintSimdI8x16Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_shr_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1903,7 +1903,7 @@ func ipintSimdI8x16ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i8x16_shr_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1918,7 +1918,7 @@ func ipintSimdI8x16ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i8x16_add")
 @convention(preserve: "x19")
-func ipintSimdI8x16Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1932,7 +1932,7 @@ func ipintSimdI8x16Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_add_sat_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16AddSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16AddSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1946,7 +1946,7 @@ func ipintSimdI8x16AddSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i8x16_add_sat_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16AddSatU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16AddSatU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1960,7 +1960,7 @@ func ipintSimdI8x16AddSatU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i8x16_sub")
 @convention(preserve: "x19")
-func ipintSimdI8x16Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1974,7 +1974,7 @@ func ipintSimdI8x16Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i8x16_sub_sat_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16SubSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16SubSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -1988,7 +1988,7 @@ func ipintSimdI8x16SubSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i8x16_sub_sat_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16SubSatU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16SubSatU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2002,7 +2002,7 @@ func ipintSimdI8x16SubSatU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_f64x2_ceil")
 @convention(preserve: "x19")
-func ipintSimdF64x2Ceil(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Ceil(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2014,7 +2014,7 @@ func ipintSimdF64x2Ceil(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_f64x2_floor")
 @convention(preserve: "x19")
-func ipintSimdF64x2Floor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Floor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2026,7 +2026,7 @@ func ipintSimdF64x2Floor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_i8x16_min_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16MinS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16MinS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2040,7 +2040,7 @@ func ipintSimdI8x16MinS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i8x16_min_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16MinU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16MinU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2054,7 +2054,7 @@ func ipintSimdI8x16MinU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i8x16_max_s")
 @convention(preserve: "x19")
-func ipintSimdI8x16MaxS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16MaxS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2068,7 +2068,7 @@ func ipintSimdI8x16MaxS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i8x16_max_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16MaxU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16MaxU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2082,7 +2082,7 @@ func ipintSimdI8x16MaxU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_f64x2_trunc")
 @convention(preserve: "x19")
-func ipintSimdF64x2Trunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Trunc(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2094,7 +2094,7 @@ func ipintSimdF64x2Trunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_i8x16_avgr_u")
 @convention(preserve: "x19")
-func ipintSimdI8x16AvgrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16AvgrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2108,7 +2108,7 @@ func ipintSimdI8x16AvgrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_i16x8_extadd_pairwise_i8x16_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtaddPairwiseI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtaddPairwiseI8x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2120,7 +2120,7 @@ func ipintSimdI16x8ExtaddPairwiseI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 
 @_silgen_name("swift_ipint_simd_i16x8_extadd_pairwise_i8x16_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtaddPairwiseI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtaddPairwiseI8x16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2132,7 +2132,7 @@ func ipintSimdI16x8ExtaddPairwiseI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 
 @_silgen_name("swift_ipint_simd_i32x4_extadd_pairwise_i16x8_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtaddPairwiseI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtaddPairwiseI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2144,7 +2144,7 @@ func ipintSimdI32x4ExtaddPairwiseI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 
 @_silgen_name("swift_ipint_simd_i32x4_extadd_pairwise_i16x8_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtaddPairwiseI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtaddPairwiseI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
@@ -2156,7 +2156,7 @@ func ipintSimdI32x4ExtaddPairwiseI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 
 @_silgen_name("swift_ipint_simd_i16x8_abs")
 @convention(preserve: "x19")
-func ipintSimdI16x8Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Abs(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2169,7 +2169,7 @@ func ipintSimdI16x8Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_neg")
 @convention(preserve: "x19")
-func ipintSimdI16x8Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Neg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2182,7 +2182,7 @@ func ipintSimdI16x8Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_q15mulr_sat_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8Q15mulrSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Q15mulrSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2196,7 +2196,7 @@ func ipintSimdI16x8Q15mulrSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_i16x8_all_true")
 @convention(preserve: "x19")
-func ipintSimdI16x8AllTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8AllTrue(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2209,7 +2209,7 @@ func ipintSimdI16x8AllTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i16x8_bitmask")
 @convention(preserve: "x19")
-func ipintSimdI16x8Bitmask(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Bitmask(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2226,7 +2226,7 @@ func ipintSimdI16x8Bitmask(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i16x8_narrow_i32x4_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8NarrowI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8NarrowI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2242,7 +2242,7 @@ func ipintSimdI16x8NarrowI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_i16x8_narrow_i32x4_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8NarrowI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8NarrowI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2258,7 +2258,7 @@ func ipintSimdI16x8NarrowI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_i16x8_extend_low_i8x16_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtendLowI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtendLowI8x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2270,7 +2270,7 @@ func ipintSimdI16x8ExtendLowI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_extend_high_i8x16_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtendHighI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtendHighI8x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2282,7 +2282,7 @@ func ipintSimdI16x8ExtendHighI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i16x8_extend_low_i8x16_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtendLowI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtendLowI8x16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2294,7 +2294,7 @@ func ipintSimdI16x8ExtendLowI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_extend_high_i8x16_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtendHighI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtendHighI8x16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2306,7 +2306,7 @@ func ipintSimdI16x8ExtendHighI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i16x8_shl")
 @convention(preserve: "x19")
-func ipintSimdI16x8Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2321,7 +2321,7 @@ func ipintSimdI16x8Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_shr_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2336,7 +2336,7 @@ func ipintSimdI16x8ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_shr_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2351,7 +2351,7 @@ func ipintSimdI16x8ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_add")
 @convention(preserve: "x19")
-func ipintSimdI16x8Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2365,7 +2365,7 @@ func ipintSimdI16x8Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_add_sat_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8AddSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8AddSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2379,7 +2379,7 @@ func ipintSimdI16x8AddSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i16x8_add_sat_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8AddSatU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8AddSatU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2393,7 +2393,7 @@ func ipintSimdI16x8AddSatU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i16x8_sub")
 @convention(preserve: "x19")
-func ipintSimdI16x8Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2407,7 +2407,7 @@ func ipintSimdI16x8Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_sub_sat_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8SubSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8SubSatS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2421,7 +2421,7 @@ func ipintSimdI16x8SubSatS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i16x8_sub_sat_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8SubSatU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8SubSatU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2435,7 +2435,7 @@ func ipintSimdI16x8SubSatU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_f64x2_nearest")
 @convention(preserve: "x19")
-func ipintSimdF64x2Nearest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Nearest(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2447,7 +2447,7 @@ func ipintSimdF64x2Nearest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i16x8_mul")
 @convention(preserve: "x19")
-func ipintSimdI16x8Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2461,7 +2461,7 @@ func ipintSimdI16x8Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i16x8_min_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8MinS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8MinS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2475,7 +2475,7 @@ func ipintSimdI16x8MinS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_min_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8MinU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8MinU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2489,7 +2489,7 @@ func ipintSimdI16x8MinU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_max_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8MaxS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8MaxS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2503,7 +2503,7 @@ func ipintSimdI16x8MaxS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_max_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8MaxU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8MaxU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2517,7 +2517,7 @@ func ipintSimdI16x8MaxU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_avgr_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8AvgrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8AvgrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2531,7 +2531,7 @@ func ipintSimdI16x8AvgrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_simd_i16x8_extmul_low_i8x16_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtmulLowI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtmulLowI8x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2546,7 +2546,7 @@ func ipintSimdI16x8ExtmulLowI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_extmul_high_i8x16_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtmulHighI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtmulHighI8x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2561,7 +2561,7 @@ func ipintSimdI16x8ExtmulHighI8x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i16x8_extmul_low_i8x16_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtmulLowI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtmulLowI8x16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2576,7 +2576,7 @@ func ipintSimdI16x8ExtmulLowI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_extmul_high_i8x16_u")
 @convention(preserve: "x19")
-func ipintSimdI16x8ExtmulHighI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8ExtmulHighI8x16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2591,7 +2591,7 @@ func ipintSimdI16x8ExtmulHighI8x16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i32x4_abs")
 @convention(preserve: "x19")
-func ipintSimdI32x4Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Abs(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2604,7 +2604,7 @@ func ipintSimdI32x4Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_neg")
 @convention(preserve: "x19")
-func ipintSimdI32x4Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Neg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2617,7 +2617,7 @@ func ipintSimdI32x4Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_all_true")
 @convention(preserve: "x19")
-func ipintSimdI32x4AllTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4AllTrue(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2630,7 +2630,7 @@ func ipintSimdI32x4AllTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i32x4_bitmask")
 @convention(preserve: "x19")
-func ipintSimdI32x4Bitmask(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Bitmask(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2647,7 +2647,7 @@ func ipintSimdI32x4Bitmask(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i32x4_extend_low_i16x8_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtendLowI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtendLowI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2659,7 +2659,7 @@ func ipintSimdI32x4ExtendLowI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_extend_high_i16x8_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtendHighI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtendHighI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2671,7 +2671,7 @@ func ipintSimdI32x4ExtendHighI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i32x4_extend_low_i16x8_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtendLowI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtendLowI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2683,7 +2683,7 @@ func ipintSimdI32x4ExtendLowI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_extend_high_i16x8_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtendHighI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtendHighI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2695,7 +2695,7 @@ func ipintSimdI32x4ExtendHighI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i32x4_shl")
 @convention(preserve: "x19")
-func ipintSimdI32x4Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2710,7 +2710,7 @@ func ipintSimdI32x4Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_shr_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2725,7 +2725,7 @@ func ipintSimdI32x4ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_shr_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2740,7 +2740,7 @@ func ipintSimdI32x4ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_add")
 @convention(preserve: "x19")
-func ipintSimdI32x4Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2754,7 +2754,7 @@ func ipintSimdI32x4Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_sub")
 @convention(preserve: "x19")
-func ipintSimdI32x4Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2768,7 +2768,7 @@ func ipintSimdI32x4Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_mul")
 @convention(preserve: "x19")
-func ipintSimdI32x4Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2782,7 +2782,7 @@ func ipintSimdI32x4Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_min_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4MinS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4MinS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2796,7 +2796,7 @@ func ipintSimdI32x4MinS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_min_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4MinU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4MinU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2810,7 +2810,7 @@ func ipintSimdI32x4MinU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_max_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4MaxS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4MaxS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2824,7 +2824,7 @@ func ipintSimdI32x4MaxS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_max_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4MaxU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4MaxU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2838,7 +2838,7 @@ func ipintSimdI32x4MaxU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_dot_i16x8_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4DotI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4DotI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2852,7 +2852,7 @@ func ipintSimdI32x4DotI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
 
 @_silgen_name("swift_ipint_simd_i32x4_extmul_low_i16x8_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtmulLowI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtmulLowI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2867,7 +2867,7 @@ func ipintSimdI32x4ExtmulLowI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_extmul_high_i16x8_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtmulHighI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtmulHighI16x8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2882,7 +2882,7 @@ func ipintSimdI32x4ExtmulHighI16x8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i32x4_extmul_low_i16x8_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtmulLowI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtmulLowI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2897,7 +2897,7 @@ func ipintSimdI32x4ExtmulLowI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_extmul_high_i16x8_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4ExtmulHighI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4ExtmulHighI16x8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2912,7 +2912,7 @@ func ipintSimdI32x4ExtmulHighI16x8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i64x2_abs")
 @convention(preserve: "x19")
-func ipintSimdI64x2Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Abs(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2925,7 +2925,7 @@ func ipintSimdI64x2Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_neg")
 @convention(preserve: "x19")
-func ipintSimdI64x2Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Neg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2938,7 +2938,7 @@ func ipintSimdI64x2Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_all_true")
 @convention(preserve: "x19")
-func ipintSimdI64x2AllTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2AllTrue(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2950,7 +2950,7 @@ func ipintSimdI64x2AllTrue(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i64x2_bitmask")
 @convention(preserve: "x19")
-func ipintSimdI64x2Bitmask(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Bitmask(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2962,7 +2962,7 @@ func ipintSimdI64x2Bitmask(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_simd_i64x2_extend_low_i32x4_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtendLowI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtendLowI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2974,7 +2974,7 @@ func ipintSimdI64x2ExtendLowI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i64x2_extend_high_i32x4_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtendHighI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtendHighI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2986,7 +2986,7 @@ func ipintSimdI64x2ExtendHighI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i64x2_extend_low_i32x4_u")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtendLowI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtendLowI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -2998,7 +2998,7 @@ func ipintSimdI64x2ExtendLowI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i64x2_extend_high_i32x4_u")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtendHighI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtendHighI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3010,7 +3010,7 @@ func ipintSimdI64x2ExtendHighI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i64x2_shl")
 @convention(preserve: "x19")
-func ipintSimdI64x2Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3025,7 +3025,7 @@ func ipintSimdI64x2Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_shr_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3040,7 +3040,7 @@ func ipintSimdI64x2ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i64x2_shr_u")
 @convention(preserve: "x19")
-func ipintSimdI64x2ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3055,7 +3055,7 @@ func ipintSimdI64x2ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i64x2_add")
 @convention(preserve: "x19")
-func ipintSimdI64x2Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3069,7 +3069,7 @@ func ipintSimdI64x2Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_sub")
 @convention(preserve: "x19")
-func ipintSimdI64x2Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3083,7 +3083,7 @@ func ipintSimdI64x2Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_mul")
 @convention(preserve: "x19")
-func ipintSimdI64x2Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3097,7 +3097,7 @@ func ipintSimdI64x2Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_eq")
 @convention(preserve: "x19")
-func ipintSimdI64x2Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3112,7 +3112,7 @@ func ipintSimdI64x2Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_i64x2_ne")
 @convention(preserve: "x19")
-func ipintSimdI64x2Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3127,7 +3127,7 @@ func ipintSimdI64x2Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_simd_i64x2_lt_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3142,7 +3142,7 @@ func ipintSimdI64x2LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_gt_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3157,7 +3157,7 @@ func ipintSimdI64x2GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_le_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3172,7 +3172,7 @@ func ipintSimdI64x2LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_ge_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3187,7 +3187,7 @@ func ipintSimdI64x2GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_i64x2_extmul_low_i32x4_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtmulLowI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtmulLowI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3202,7 +3202,7 @@ func ipintSimdI64x2ExtmulLowI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i64x2_extmul_high_i32x4_s")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtmulHighI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtmulHighI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3217,7 +3217,7 @@ func ipintSimdI64x2ExtmulHighI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i64x2_extmul_low_i32x4_u")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtmulLowI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtmulLowI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3232,7 +3232,7 @@ func ipintSimdI64x2ExtmulLowI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i64x2_extmul_high_i32x4_u")
 @convention(preserve: "x19")
-func ipintSimdI64x2ExtmulHighI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2ExtmulHighI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3247,7 +3247,7 @@ func ipintSimdI64x2ExtmulHighI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_f32x4_abs")
 @convention(preserve: "x19")
-func ipintSimdF32x4Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Abs(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3259,7 +3259,7 @@ func ipintSimdF32x4Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_neg")
 @convention(preserve: "x19")
-func ipintSimdF32x4Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Neg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3271,7 +3271,7 @@ func ipintSimdF32x4Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_sqrt")
 @convention(preserve: "x19")
-func ipintSimdF32x4Sqrt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Sqrt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3283,7 +3283,7 @@ func ipintSimdF32x4Sqrt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_f32x4_add")
 @convention(preserve: "x19")
-func ipintSimdF32x4Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3297,7 +3297,7 @@ func ipintSimdF32x4Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_sub")
 @convention(preserve: "x19")
-func ipintSimdF32x4Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3311,7 +3311,7 @@ func ipintSimdF32x4Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_mul")
 @convention(preserve: "x19")
-func ipintSimdF32x4Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3325,7 +3325,7 @@ func ipintSimdF32x4Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_div")
 @convention(preserve: "x19")
-func ipintSimdF32x4Div(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Div(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3339,7 +3339,7 @@ func ipintSimdF32x4Div(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_min")
 @convention(preserve: "x19")
-func ipintSimdF32x4Min(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Min(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3353,7 +3353,7 @@ func ipintSimdF32x4Min(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_max")
 @convention(preserve: "x19")
-func ipintSimdF32x4Max(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Max(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3367,7 +3367,7 @@ func ipintSimdF32x4Max(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_pmin")
 @convention(preserve: "x19")
-func ipintSimdF32x4Pmin(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Pmin(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3386,7 +3386,7 @@ func ipintSimdF32x4Pmin(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_f32x4_pmax")
 @convention(preserve: "x19")
-func ipintSimdF32x4Pmax(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4Pmax(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3405,7 +3405,7 @@ func ipintSimdF32x4Pmax(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_f64x2_abs")
 @convention(preserve: "x19")
-func ipintSimdF64x2Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Abs(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3417,7 +3417,7 @@ func ipintSimdF64x2Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f64x2_neg")
 @convention(preserve: "x19")
-func ipintSimdF64x2Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Neg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3429,7 +3429,7 @@ func ipintSimdF64x2Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f64x2_sqrt")
 @convention(preserve: "x19")
-func ipintSimdF64x2Sqrt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Sqrt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3441,7 +3441,7 @@ func ipintSimdF64x2Sqrt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_f64x2_add")
 @convention(preserve: "x19")
-func ipintSimdF64x2Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3455,7 +3455,7 @@ func ipintSimdF64x2Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f64x2_sub")
 @convention(preserve: "x19")
-func ipintSimdF64x2Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3469,7 +3469,7 @@ func ipintSimdF64x2Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f64x2_mul")
 @convention(preserve: "x19")
-func ipintSimdF64x2Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3483,7 +3483,7 @@ func ipintSimdF64x2Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f64x2_div")
 @convention(preserve: "x19")
-func ipintSimdF64x2Div(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Div(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3497,7 +3497,7 @@ func ipintSimdF64x2Div(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f64x2_min")
 @convention(preserve: "x19")
-func ipintSimdF64x2Min(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Min(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3511,7 +3511,7 @@ func ipintSimdF64x2Min(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f64x2_max")
 @convention(preserve: "x19")
-func ipintSimdF64x2Max(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Max(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3525,7 +3525,7 @@ func ipintSimdF64x2Max(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_simd_f64x2_pmin")
 @convention(preserve: "x19")
-func ipintSimdF64x2Pmin(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Pmin(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3544,7 +3544,7 @@ func ipintSimdF64x2Pmin(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_f64x2_pmax")
 @convention(preserve: "x19")
-func ipintSimdF64x2Pmax(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2Pmax(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3563,7 +3563,7 @@ func ipintSimdF64x2Pmax(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_simd_i32x4_trunc_sat_f32x4_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4TruncSatF32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4TruncSatF32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3575,7 +3575,7 @@ func ipintSimdI32x4TruncSatF32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_trunc_sat_f32x4_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4TruncSatF32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4TruncSatF32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3587,7 +3587,7 @@ func ipintSimdI32x4TruncSatF32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 
 @_silgen_name("swift_ipint_simd_f32x4_convert_i32x4_s")
 @convention(preserve: "x19")
-func ipintSimdF32x4ConvertI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4ConvertI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3599,7 +3599,7 @@ func ipintSimdF32x4ConvertI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 
 @_silgen_name("swift_ipint_simd_f32x4_convert_i32x4_u")
 @convention(preserve: "x19")
-func ipintSimdF32x4ConvertI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4ConvertI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3611,7 +3611,7 @@ func ipintSimdF32x4ConvertI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 
 @_silgen_name("swift_ipint_simd_i32x4_trunc_sat_f64x2_s_zero")
 @convention(preserve: "x19")
-func ipintSimdI32x4TruncSatF64x2SZero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4TruncSatF64x2SZero(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3625,7 +3625,7 @@ func ipintSimdI32x4TruncSatF64x2SZero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 
 @_silgen_name("swift_ipint_simd_i32x4_trunc_sat_f64x2_u_zero")
 @convention(preserve: "x19")
-func ipintSimdI32x4TruncSatF64x2UZero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4TruncSatF64x2UZero(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3639,7 +3639,7 @@ func ipintSimdI32x4TruncSatF64x2UZero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 
 @_silgen_name("swift_ipint_simd_f64x2_convert_low_i32x4_s")
 @convention(preserve: "x19")
-func ipintSimdF64x2ConvertLowI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2ConvertLowI32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3652,7 +3652,7 @@ func ipintSimdF64x2ConvertLowI32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_f64x2_convert_low_i32x4_u")
 @convention(preserve: "x19")
-func ipintSimdF64x2ConvertLowI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2ConvertLowI32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3665,7 +3665,7 @@ func ipintSimdF64x2ConvertLowI32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 
 @_silgen_name("swift_ipint_simd_i8x16_relaxed_swizzle")
 @convention(preserve: "x19")
-func ipintSimdI8x16RelaxedSwizzle(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16RelaxedSwizzle(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3679,7 +3679,7 @@ func ipintSimdI8x16RelaxedSwizzle(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 
 @_silgen_name("swift_ipint_simd_i32x4_relaxed_trunc_f32x4_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4RelaxedTruncF32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4RelaxedTruncF32x4S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3691,7 +3691,7 @@ func ipintSimdI32x4RelaxedTruncF32x4S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 
 @_silgen_name("swift_ipint_simd_i32x4_relaxed_trunc_f32x4_u")
 @convention(preserve: "x19")
-func ipintSimdI32x4RelaxedTruncF32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4RelaxedTruncF32x4U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3703,7 +3703,7 @@ func ipintSimdI32x4RelaxedTruncF32x4U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 
 @_silgen_name("swift_ipint_simd_i32x4_relaxed_trunc_f64x2_s_zero")
 @convention(preserve: "x19")
-func ipintSimdI32x4RelaxedTruncF64x2SZero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4RelaxedTruncF64x2SZero(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3717,7 +3717,7 @@ func ipintSimdI32x4RelaxedTruncF64x2SZero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc
 
 @_silgen_name("swift_ipint_simd_i32x4_relaxed_trunc_f64x2_u_zero")
 @convention(preserve: "x19")
-func ipintSimdI32x4RelaxedTruncF64x2UZero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4RelaxedTruncF64x2UZero(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3731,7 +3731,7 @@ func ipintSimdI32x4RelaxedTruncF64x2UZero(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc
 
 @_silgen_name("swift_ipint_simd_f32x4_relaxed_madd")
 @convention(preserve: "x19")
-func ipintSimdF32x4RelaxedMadd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4RelaxedMadd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3746,7 +3746,7 @@ func ipintSimdF32x4RelaxedMadd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_f32x4_relaxed_nmadd")
 @convention(preserve: "x19")
-func ipintSimdF32x4RelaxedNmadd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4RelaxedNmadd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3761,7 +3761,7 @@ func ipintSimdF32x4RelaxedNmadd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_f64x2_relaxed_madd")
 @convention(preserve: "x19")
-func ipintSimdF64x2RelaxedMadd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2RelaxedMadd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3776,7 +3776,7 @@ func ipintSimdF64x2RelaxedMadd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 
 @_silgen_name("swift_ipint_simd_f64x2_relaxed_nmadd")
 @convention(preserve: "x19")
-func ipintSimdF64x2RelaxedNmadd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2RelaxedNmadd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3791,7 +3791,7 @@ func ipintSimdF64x2RelaxedNmadd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 
 @_silgen_name("swift_ipint_simd_i8x16_relaxed_laneselect")
 @convention(preserve: "x19")
-func ipintSimdI8x16RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI8x16RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3806,7 +3806,7 @@ func ipintSimdI8x16RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 
 @_silgen_name("swift_ipint_simd_i16x8_relaxed_laneselect")
 @convention(preserve: "x19")
-func ipintSimdI16x8RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3821,7 +3821,7 @@ func ipintSimdI16x8RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 
 @_silgen_name("swift_ipint_simd_i32x4_relaxed_laneselect")
 @convention(preserve: "x19")
-func ipintSimdI32x4RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3836,7 +3836,7 @@ func ipintSimdI32x4RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 
 @_silgen_name("swift_ipint_simd_i64x2_relaxed_laneselect")
 @convention(preserve: "x19")
-func ipintSimdI64x2RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI64x2RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3851,7 +3851,7 @@ func ipintSimdI64x2RelaxedLaneselect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 
 @_silgen_name("swift_ipint_simd_f32x4_relaxed_min")
 @convention(preserve: "x19")
-func ipintSimdF32x4RelaxedMin(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4RelaxedMin(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3865,7 +3865,7 @@ func ipintSimdF32x4RelaxedMin(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 
 @_silgen_name("swift_ipint_simd_f32x4_relaxed_max")
 @convention(preserve: "x19")
-func ipintSimdF32x4RelaxedMax(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF32x4RelaxedMax(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3879,7 +3879,7 @@ func ipintSimdF32x4RelaxedMax(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 
 @_silgen_name("swift_ipint_simd_f64x2_relaxed_min")
 @convention(preserve: "x19")
-func ipintSimdF64x2RelaxedMin(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2RelaxedMin(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3893,7 +3893,7 @@ func ipintSimdF64x2RelaxedMin(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 
 @_silgen_name("swift_ipint_simd_f64x2_relaxed_max")
 @convention(preserve: "x19")
-func ipintSimdF64x2RelaxedMax(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdF64x2RelaxedMax(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3907,7 +3907,7 @@ func ipintSimdF64x2RelaxedMax(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 
 @_silgen_name("swift_ipint_simd_i16x8_relaxed_q15mulr_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8RelaxedQ15mulrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8RelaxedQ15mulrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3921,7 +3921,7 @@ func ipintSimdI16x8RelaxedQ15mulrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 
 @_silgen_name("swift_ipint_simd_i16x8_relaxed_dot_i8x16_i7x16_s")
 @convention(preserve: "x19")
-func ipintSimdI16x8RelaxedDotI8x16I7x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI16x8RelaxedDotI8x16I7x16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3935,7 +3935,7 @@ func ipintSimdI16x8RelaxedDotI8x16I7x16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc:
 
 @_silgen_name("swift_ipint_simd_i32x4_relaxed_dot_i8x16_i7x16_add_s")
 @convention(preserve: "x19")
-func ipintSimdI32x4RelaxedDotI8x16I7x16AddS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdI32x4RelaxedDotI8x16I7x16AddS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp2(pc)
   let st = IPIntStack()
@@ -3954,12 +3954,12 @@ func ipintSimdI32x4RelaxedDotI8x16I7x16AddS(_ a: UInt, _ b: UInt, _ mb: UInt, _ 
 @_silgen_name("swift_ipint_simd_v128_load_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 16, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 16, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3978,12 +3978,12 @@ func ipintSimdV128LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @_silgen_name("swift_ipint_simd_v128_load_8x8s_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load8x8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load8x8sMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4003,12 +4003,12 @@ func ipintSimdV128Load8x8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @_silgen_name("swift_ipint_simd_v128_load_8x8u_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load8x8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load8x8uMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4028,12 +4028,12 @@ func ipintSimdV128Load8x8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @_silgen_name("swift_ipint_simd_v128_load_16x4s_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load16x4sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load16x4sMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4053,12 +4053,12 @@ func ipintSimdV128Load16x4sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_simd_v128_load_16x4u_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load16x4uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load16x4uMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4078,12 +4078,12 @@ func ipintSimdV128Load16x4uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_simd_v128_load_32x2s_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load32x2sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32x2sMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4103,12 +4103,12 @@ func ipintSimdV128Load32x2sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_simd_v128_load_32x2u_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load32x2uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32x2uMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4128,12 +4128,12 @@ func ipintSimdV128Load32x2uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_simd_v128_load8_splat_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load8SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load8SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4152,12 +4152,12 @@ func ipintSimdV128Load8SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_simd_v128_load16_splat_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load16SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load16SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4176,12 +4176,12 @@ func ipintSimdV128Load16SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_simd_v128_load32_splat_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load32SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4200,12 +4200,12 @@ func ipintSimdV128Load32SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_simd_v128_load64_splat_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load64SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load64SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4225,12 +4225,12 @@ func ipintSimdV128Load64SplatMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_simd_v128_store_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 16, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 16, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4251,12 +4251,12 @@ func ipintSimdV128StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @_silgen_name("swift_ipint_simd_v128_load8_lane_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4278,12 +4278,12 @@ func ipintSimdV128Load8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_simd_v128_load16_lane_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4305,12 +4305,12 @@ func ipintSimdV128Load16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_simd_v128_load32_lane_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4332,12 +4332,12 @@ func ipintSimdV128Load32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_simd_v128_load64_lane_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4359,12 +4359,12 @@ func ipintSimdV128Load64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_simd_v128_store8_lane_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Store8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Store8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4386,12 +4386,12 @@ func ipintSimdV128Store8LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_simd_v128_store16_lane_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Store16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Store16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4413,12 +4413,12 @@ func ipintSimdV128Store16LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_simd_v128_store32_lane_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Store32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Store32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4440,12 +4440,12 @@ func ipintSimdV128Store32LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_simd_v128_store64_lane_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Store64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Store64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4467,12 +4467,12 @@ func ipintSimdV128Store64LaneMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_simd_v128_load32_zero_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load32ZeroMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load32ZeroMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -4491,12 +4491,12 @@ func ipintSimdV128Load32ZeroMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_simd_v128_load64_zero_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintSimdV128Load64ZeroMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSimdV128Load64ZeroMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let t4 = ipintAfterSimdOp1(pc)
   let st = IPIntStack()
   let m = IPIntMemory.memarg(t4, at: 0)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }

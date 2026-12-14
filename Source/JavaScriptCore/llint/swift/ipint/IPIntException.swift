@@ -28,7 +28,7 @@
 @_silgen_name("swift_ipint_try")
 @convention(preserve: "x19")
 @inline(never)
-func ipintTry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintTry(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
               _ d: UInt, _ e: UInt) {
 #if IPINT_EXC_NEG
   IPIntFrame.setExceptionCode(15)
@@ -43,7 +43,7 @@ func ipintTry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UIn
 @_silgen_name("swift_ipint_catch")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCatch(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCatch(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                 _ d: UInt, _ e: UInt) {
 #if IPINT_EXC_NEG
   IPIntFrame.setExceptionCode(16)
@@ -57,7 +57,7 @@ func ipintCatch(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 @_silgen_name("swift_ipint_delegate")
 @convention(preserve: "x19")
 @inline(never)
-func ipintDelegate(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintDelegate(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
 #if IPINT_EXC_NEG
   IPIntFrame.setExceptionCode(17)
@@ -71,7 +71,7 @@ func ipintDelegate(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_catch_all")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCatchAll(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCatchAll(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
 #if IPINT_EXC_NEG
   IPIntFrame.setExceptionCode(18)
@@ -85,7 +85,7 @@ func ipintCatchAll(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_try_table")
 @convention(preserve: "x19")
 @inline(never)
-func ipintTryTable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintTryTable(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
 #if IPINT_EXC_NEG
   IPIntFrame.setExceptionCode(19)
@@ -100,7 +100,7 @@ func ipintTryTable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_throw")
 @convention(preserve: "x19")
 @inline(never)
-func ipintThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintThrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                 _ d: UInt, _ e: UInt) {
 #if IPINT_EXC_NEG
   IPIntFrame.setExceptionCode(20)
@@ -115,7 +115,7 @@ func ipintThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 @_silgen_name("swift_ipint_throw_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintThrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintThrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                     _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = unsafe ipint_extern_throw_exception(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(sp),
@@ -129,7 +129,7 @@ func ipintThrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @_silgen_name("swift_ipint_rethrow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRethrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRethrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                   _ d: UInt, _ e: UInt) {
 #if IPINT_EXC_NEG
   IPIntFrame.setExceptionCode(21)
@@ -144,7 +144,7 @@ func ipintRethrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 @_silgen_name("swift_ipint_rethrow_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRethrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRethrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                       _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = unsafe ipint_extern_rethrow_exception(ipintCPointer(instance), ipintCPointer(cfr),
@@ -158,7 +158,7 @@ func ipintRethrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @_silgen_name("swift_ipint_throw_ref")
 @convention(preserve: "x19")
 @inline(never)
-func ipintThrowRef(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintThrowRef(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
 #if IPINT_EXC_NEG
   IPIntFrame.setExceptionCode(22)
@@ -180,7 +180,7 @@ func ipintThrowRef(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_throw_ref_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintThrowRefCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintThrowRefCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ exn: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_throw_ref(ipintCPointer(instance), ipintCPointer(cfr), UInt64(exn))

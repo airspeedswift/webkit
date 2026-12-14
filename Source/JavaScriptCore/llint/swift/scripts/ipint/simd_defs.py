@@ -23,7 +23,7 @@
 
 """U6: helper emitters for ipint/gen/gen-simd.py (0xFD SIMD + Relaxed SIMD in Swift)."""
 
-SIG = ('_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
+SIG = ('_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
        '    _ d: UInt, _ e: UInt')
 ARGS = 'a, b, mb, bc, c, mc, pc, d, e'
 

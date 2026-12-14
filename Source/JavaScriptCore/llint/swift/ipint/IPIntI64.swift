@@ -26,7 +26,7 @@
 
 @_silgen_name("swift_ipint_i64_add")
 @convention(preserve: "x19")
-func ipintI64Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -44,7 +44,7 @@ func ipintI64Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_sub")
 @convention(preserve: "x19")
-func ipintI64Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -62,7 +62,7 @@ func ipintI64Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_mul")
 @convention(preserve: "x19")
-func ipintI64Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -80,7 +80,7 @@ func ipintI64Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_and")
 @convention(preserve: "x19")
-func ipintI64And(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64And(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -98,7 +98,7 @@ func ipintI64And(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_or")
 @convention(preserve: "x19")
-func ipintI64Or(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Or(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -116,7 +116,7 @@ func ipintI64Or(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_i64_xor")
 @convention(preserve: "x19")
-func ipintI64Xor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Xor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -134,7 +134,7 @@ func ipintI64Xor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_shl")
 @convention(preserve: "x19")
-func ipintI64Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Shl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -152,7 +152,7 @@ func ipintI64Shl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_shr_u")
 @convention(preserve: "x19")
-func ipintI64ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64ShrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -170,7 +170,7 @@ func ipintI64ShrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_i64_shr_s")
 @convention(preserve: "x19")
-func ipintI64ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64ShrS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -188,7 +188,7 @@ func ipintI64ShrS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_i64_rotl")
 @convention(preserve: "x19")
-func ipintI64Rotl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Rotl(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -206,7 +206,7 @@ func ipintI64Rotl(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_i64_rotr")
 @convention(preserve: "x19")
-func ipintI64Rotr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Rotr(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -224,7 +224,7 @@ func ipintI64Rotr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_i64_eq")
 @convention(preserve: "x19")
-func ipintI64Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -242,7 +242,7 @@ func ipintI64Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_i64_ne")
 @convention(preserve: "x19")
-func ipintI64Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -260,7 +260,7 @@ func ipintI64Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_i64_lt_u")
 @convention(preserve: "x19")
-func ipintI64LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64LtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -278,7 +278,7 @@ func ipintI64LtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_gt_u")
 @convention(preserve: "x19")
-func ipintI64GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64GtU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -296,7 +296,7 @@ func ipintI64GtU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_le_u")
 @convention(preserve: "x19")
-func ipintI64LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64LeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -314,7 +314,7 @@ func ipintI64LeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_ge_u")
 @convention(preserve: "x19")
-func ipintI64GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64GeU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -332,7 +332,7 @@ func ipintI64GeU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_lt_s")
 @convention(preserve: "x19")
-func ipintI64LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64LtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -350,7 +350,7 @@ func ipintI64LtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_gt_s")
 @convention(preserve: "x19")
-func ipintI64GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64GtS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -368,7 +368,7 @@ func ipintI64GtS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_le_s")
 @convention(preserve: "x19")
-func ipintI64LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64LeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -386,7 +386,7 @@ func ipintI64LeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_ge_s")
 @convention(preserve: "x19")
-func ipintI64GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64GeS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let rhs = st.u64(0)
@@ -404,7 +404,7 @@ func ipintI64GeS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_eqz")
 @convention(preserve: "x19")
-func ipintI64Eqz(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Eqz(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let v = st.u64(0)
@@ -420,7 +420,7 @@ func ipintI64Eqz(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_clz")
 @convention(preserve: "x19")
-func ipintI64Clz(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Clz(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let v = st.u64(0)
@@ -436,7 +436,7 @@ func ipintI64Clz(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_ctz")
 @convention(preserve: "x19")
-func ipintI64Ctz(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Ctz(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let v = st.u64(0)
@@ -452,7 +452,7 @@ func ipintI64Ctz(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_i64_popcnt")
 @convention(preserve: "x19")
-func ipintI64Popcnt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Popcnt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let v = st.u64(0)
@@ -468,7 +468,7 @@ func ipintI64Popcnt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 
 @_silgen_name("swift_ipint_i64_extend_i32_u")
 @convention(preserve: "x19")
-func ipintI64ExtendI32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64ExtendI32U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let v = st.u64(0)
@@ -484,7 +484,7 @@ func ipintI64ExtendI32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_i64_extend_i32_s")
 @convention(preserve: "x19")
-func ipintI64ExtendI32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64ExtendI32S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let v = st.u64(0)
@@ -500,7 +500,7 @@ func ipintI64ExtendI32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_i32_wrap_i64")
 @convention(preserve: "x19")
-func ipintI32WrapI64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32WrapI64(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -508,7 +508,7 @@ func ipintI32WrapI64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 
 @_silgen_name("swift_ipint_i64_const")
 @convention(preserve: "x19")
-func ipintI64Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Const(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let v0 = pc.u8(1)
   var next = pc + 2

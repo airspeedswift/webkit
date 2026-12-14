@@ -53,7 +53,7 @@ UN = {  # i64 unary: name -> expression over v: UInt64
     'i64_extend_i32_u': 'v & 0xffff_ffff',
     'i64_extend_i32_s': 'UInt64(bitPattern: Int64(Int32(truncatingIfNeeded: v)))',
 }
-ARGS = ('_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
+ARGS = ('_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
         '    _ d: UInt, _ e: UInt')
 def camel(n): return ''.join(w.capitalize() for w in n.split('_'))
 def fn(sym, body, length=1):

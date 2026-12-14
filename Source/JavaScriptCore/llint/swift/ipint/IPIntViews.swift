@@ -32,21 +32,23 @@
 // compile-ipint.sh) refuses a primitive that converts an address parameter without either mark, an `unsafe` outside
 // this file that does anything but call an @unsafe primitive, and a raw pointer operation outside this file.
 //
-// Trust model (the same as core/LLIntViews.swift's). Trusted: a view type built here (IPIntPC, IPIntAtomicRef,
-// IPIntMemoryBounds, IPIntFastAddress, ...), whose inits are fileprivate or @unsafe and whose stored properties are
-// private or fileprivate(set), so an initializer in an extension in another file cannot assign them (and outside
-// this file an extension of a view type may not declare an init, nor may code use a Builtin other than arithmetic,
-// vector operations and register reads, or zeroInitializer of anything but a declared Builtin value type, so
-// Builtin.reinterpretCast cannot make one); a stored pointer (IPIntInstance.base, IPIntStack.top, ...) is fileprivate
-// outright, so none leaves this file to ride on an `unsafe` written for an @unsafe call; an entry point's parameters as a
-// register type (IPIntPC); and the machine registers read here (sp for IPIntStack(), fp for IPIntFrame, x19 for
-// IPIntInstance(), x9 for the callee), because only @unsafe functions write them (IPIntRegs.setSP / setFP / setLR /
-// setInstance / writeCallee; a raw Builtin register write outside this file is refused). Not trusted: a plain integer, whichever
-// register it arrived in. Memory 0's base and bounds-checking size come to a handler as plain UInt arguments (x22,
-// x23), so the handler wraps them with `unsafe IPIntMemoryBounds(mb, bc)` and span0 / atomic0 / anySlice / anyAtomic
-// check each access against that; span0 / atomic0 take the address and start as an IPIntFastAddress, which only
-// shortMemargStart makes (start - address < 2^24, so the address check also bounds the start); the metadata cursor
-// and an instance or record address passed as an integer are @unsafe to view. Indices from validated bytecode or
+// Trust model (the same as core/LLIntViews.swift's). Trusted: a view type built here (IPIntPC, IPIntMemoryBase,
+// IPIntBoundsCheckingSize, IPIntAtomicRef, IPIntMemoryBounds, IPIntFastAddress, ...), whose inits are fileprivate or
+// @unsafe and whose stored properties are private or fileprivate(set), so an initializer in an extension in another
+// file cannot assign them (and outside this file an extension of a view type may not declare an init, nor may code
+// use a Builtin other than arithmetic, vector operations and register reads, or zeroInitializer of anything but a
+// declared Builtin value type, so Builtin.reinterpretCast cannot make one); a stored pointer (IPIntInstance.base,
+// IPIntStack.top, ...) is fileprivate outright, so none leaves this file to ride on an `unsafe` written for an @unsafe
+// call; an entry point's parameters as a register type (IPIntPC, IPIntMemoryBase, IPIntBoundsCheckingSize); and the
+// machine registers read here (sp for IPIntStack(), fp for IPIntFrame, x19 for IPIntInstance(), x9 for the callee),
+// because only @unsafe functions write them (IPIntRegs.setSP / setFP / setLR / setInstance / writeCallee; a raw
+// Builtin register write outside this file is refused). Not trusted: a plain integer, whichever register it arrived
+// in. Memory 0's base (x22) and bounds-checking size (x23) arrive as typed register parameters (IPIntMemoryBase,
+// IPIntBoundsCheckingSize), made only by the entry/reload reads of JSWebAssemblyInstance's C++-written memory-0
+// cache, so IPIntMemoryBounds(mb, bc) is @safe and span0 / atomic0 / anySlice / anyAtomic check each access against
+// that; span0 / atomic0 take the address and start as an IPIntFastAddress, which only shortMemargStart makes (start
+// - address < 2^24, so the address check also bounds the start); the metadata cursor and an instance or record address
+// passed as an integer are @unsafe to view. Indices from validated bytecode or
 // metadata into a structure a view owns (stack slots, locals, globals, SIMD lanes, bytecode offsets, IPIntPC + Int,
 // and anySlice / anyAtomic / anyAddress's memory index, which picks the base and size another memory is checked
 // against) are that view's contract, marked @safe where the guard sees a parameter reach an address, and are not
@@ -64,7 +66,7 @@
 // integer is named at it; a uintptr_t argument to C is dereferenced unchecked all the same.
 import Builtin
 
-typealias IPIntHandler = @convention(preserve: "x19") @convention(thin) (UInt, UInt, UInt, UInt, UInt, UInt, IPIntPC, UInt, UInt) -> Void
+typealias IPIntHandler = @convention(preserve: "x19") @convention(thin) (UInt, UInt, IPIntMemoryBase, IPIntBoundsCheckingSize, UInt, UInt, IPIntPC, UInt, UInt) -> Void
 
 // MARK: - Symbols defined outside Swift
 
@@ -83,13 +85,13 @@ func ipintOperationCallException(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 
 @_silgen_name("swift_wasm_ipint_check_debugger_hook_and_throw_trap")
 @convention(preserve: "x19")
-func ipintCheckDebuggerHookAndThrowTrap(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintCheckDebuggerHookAndThrowTrap(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                                         _ pc: IPIntPC, _ d: UInt, _ e: UInt)
 
 // The call opcodes' common tail (the asm's .ipint_call_common).
 @_silgen_name("swift_ipint_call_common")
 @convention(preserve: "x19")
-func ipintCallCommon(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCallCommon(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                      _ d: UInt, _ e: UInt, _ entry: UInt, _ instance: UInt)
 
 // The return stubs (interpreter/RetStub.swift, their own object).
@@ -440,16 +442,30 @@ struct IPIntStack {
 
 // MARK: - Wasm memory-0 MutableRawSpan & atomic accesses
 
-// Memory 0's base (x22, `mb`) and bounds-checking size (x23, `bc`), as a handler received them in its argument
-// registers. span0 / atomic0 / anySlice / anyAtomic / anyAddress check an access against these, so the access is only
-// as sound as the pair: the init is @unsafe, and a handler writes `unsafe IPIntMemoryBounds(mb, bc)` with the two
-// registers the asm and the IPInt entry glue keep pointed at memory 0 (any other pair would make the checks prove
-// nothing).
+// Typed register parameters for memory 0's base (x22, `mb`) and bounds-checking size (x23, `bc`). Both have
+// fileprivate inits and fileprivate(set) stored properties so extensions outside this file cannot forge them; they
+// arrive as handler register parameters or from IPIntInstance's @safe reads of C++-written memory-0 cache fields.
+@safe
+struct IPIntMemoryBase {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+
+@safe
+struct IPIntBoundsCheckingSize {
+  fileprivate(set) var raw: UInt
+  @inline(always) fileprivate init(_ raw: UInt) { self.raw = raw }
+}
+
+// Memory 0's base (x22, `mb`) and bounds-checking size (x23, `bc`), carrying the proof of their typed register
+// parameters. span0 / atomic0 / anySlice / anyAtomic / anyAddress check an access against these; init is @safe.
 @safe
 struct IPIntMemoryBounds {
   fileprivate(set) var base: UInt
   fileprivate(set) var size: UInt
-  @unsafe @inline(always) init(_ mb: UInt, _ bc: UInt) { self.base = mb; self.size = bc }
+  @safe @inline(always) init(_ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize) {
+    self.base = mb.raw; self.size = bc.raw
+  }
 }
 
 // A fast handler's memory-0 address and the access's start: start = address + a memarg's one-byte offset (h >> 8 of
@@ -722,6 +738,18 @@ struct IPIntInstance {
   @inline(always) var memoryBaseSizePair: SIMD2<UInt64> {
     unsafe base.load(fromByteOffset: IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET, as: SIMD2<UInt64>.self)
   }
+  // Memory 0's cached {base, bounds-checking size}, which only C++ writes: produces the typed register parameters for
+  // entry and reload glue. The Words form loads two UInt words (ldp) rather than a vector load.
+  @inline(always) var memory0Registers: (base: IPIntMemoryBase, size: IPIntBoundsCheckingSize) {
+    let pair = memoryBaseSizePair
+    return (IPIntMemoryBase(swift_llint_caged_primitive(UInt(pair[0]))), IPIntBoundsCheckingSize(UInt(pair[1])))
+  }
+  @inline(always) var memory0RegistersWords: (base: IPIntMemoryBase, size: IPIntBoundsCheckingSize) {
+    let pair = unsafe UInt(bitPattern: base) &+ UInt(bitPattern: IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET)
+    let b = unsafe swift_llint_caged_primitive(ipintRawPtr(pair).load(as: UInt.self))
+    let s = unsafe ipintRawPtr(pair &+ 8).load(as: UInt.self)
+    return (IPIntMemoryBase(b), IPIntBoundsCheckingSize(s))
+  }
   // Any memory, by its full index (a memarg's): JSWebAssemblyInstance's memory-64 bitmap, and its cached
   // {base pointer, mapped capacity} pair (the asm's bounds-checking size for that memory).
   @inline(always) func isMemory64(index: UInt32) -> Bool {
@@ -816,7 +844,7 @@ enum IPIntFrame {
 
   // instance: the JSWebAssemblyInstance whose VM's top entry frame gets the callee saves; not checkable here.
   @unsafe @inline(always) static func saveCalleeSavesToEntryFrame(
-    _ instance: UInt, _ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+    _ instance: UInt, _ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt
   ) {
     let vm = unsafe ipintRawPtr(instance).load(fromByteOffset: IPINT_INSTANCE_VM_OFFSET, as: UInt.self)
@@ -824,8 +852,8 @@ enum IPIntFrame {
     let delta = UInt(bitPattern: LLINT_VM_ENTRY_RECORD_SIZE &- LLINT_VM_ENTRY_RECORD_CALLEE_SAVE_BUFFER)
     let buf = unsafe ipintMutPtr(top &- delta).assumingMemoryBound(to: UInt64.self)
     unsafe buf[0] = UInt64(instance); unsafe buf[1] = UInt64(a)
-    unsafe buf[2] = UInt64(b);        unsafe buf[3] = UInt64(mb)
-    unsafe buf[4] = UInt64(bc);       unsafe buf[5] = UInt64(c)
+    unsafe buf[2] = UInt64(b);        unsafe buf[3] = UInt64(mb.raw)
+    unsafe buf[4] = UInt64(bc.raw);   unsafe buf[5] = UInt64(c)
     unsafe buf[6] = UInt64(mc);       unsafe buf[7] = UInt64(pc.address)
     unsafe buf[8] = UInt64(d);        unsafe buf[9] = UInt64(e)
     unsafe Builtin.storeD8ToD15((buf + 10)._rawValue)

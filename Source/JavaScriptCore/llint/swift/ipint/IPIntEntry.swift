@@ -92,9 +92,8 @@ typealias IPIntWasmEntry = @convention(preserve: "x19") @convention(thin) (
 }
 
 // ipintReloadMemory: memory 0's base (caged) and bounds-checking size, as two loads (an ldp), not a vector load.
-@unsafe @inline(always) private func ipintEntryMemory(_ instance: UInt) -> (base: UInt, size: UInt) {
-  let pair = instance &+ UInt(bitPattern: IPINT_INSTANCE_CACHED_MEMORY_BASE_SIZE_PAIR0_OFFSET)
-  return unsafe (swift_llint_caged_primitive(ipintEntryLoad(pair)), ipintEntryLoad(pair &+ 8))
+@unsafe @inline(always) private func ipintEntryMemory(_ instance: UInt) -> (base: IPIntMemoryBase, size: IPIntBoundsCheckingSize) {
+  unsafe IPIntInstance(instance).memory0RegistersWords
 }
 
 @unsafe @inline(always) private func ipintEntryLoadByte(_ address: UInt) -> UInt8 {
@@ -339,7 +338,7 @@ func ipintEntryOSRCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
   let r = ipint_extern_prologue_osr(ipintCPointer(instance), ipintCPointer(cfr))
   if r.first != 0 {
     let m = unsafe ipintEntryMemory(instance)
-    become ipintEntryOSREnter(a, b, m.base, m.size, c, r.first, 0, d, e,
+    become ipintEntryOSREnter(a, b, m.base.raw, m.size.raw, c, r.first, 0, d, e,
                               r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
   }
   become ipintEntryCall(a, b, 0, 0, c, 0, 0, d, e, cfr)

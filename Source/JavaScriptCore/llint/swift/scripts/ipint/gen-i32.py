@@ -54,7 +54,7 @@ UN = {
     'eqz': 'v == 0 ? 1 : 0', 'clz': 'UInt32(v.leadingZeroBitCount)', 'ctz': 'UInt32(v.trailingZeroBitCount)',
     'popcnt': 'UInt32(v.nonzeroBitCount)',
 }
-ARGS = ('_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
+ARGS = ('_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
         '    _ d: UInt, _ e: UInt')
 def fn(name, body):
     camel = ''.join(w.capitalize() for w in name.split('_'))

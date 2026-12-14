@@ -26,7 +26,7 @@
 // 0xFB prefix: single-byte sub-opcode < 31 on the fast path, multi-byte LEB128 slow path, trap if >= 31.
 @_silgen_name("swift_ipint_gc_prefix")
 @convention(preserve: "x19")
-func ipintGcPrefix(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcPrefix(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let b0 = pc.u8(1)
   let op: Int
@@ -45,7 +45,7 @@ func ipintGcPrefix(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_struct_new")
 @convention(preserve: "x19")
 @inline(never)
-func ipintStructNew(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintStructNew(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(0)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -59,7 +59,7 @@ func ipintStructNew(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @_silgen_name("swift_ipint_gc_struct_new_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructNewCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructNewCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -74,7 +74,7 @@ func ipintGcStructNewCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_struct_new_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructNewResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructNewResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(count: Int(md.u16(4)))
@@ -86,7 +86,7 @@ func ipintGcStructNewResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_struct_new_default")
 @convention(preserve: "x19")
 @inline(never)
-func ipintStructNewDefault(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintStructNewDefault(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(1)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -99,7 +99,7 @@ func ipintStructNewDefault(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_gc_struct_new_default_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructNewDefaultCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructNewDefaultCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -114,7 +114,7 @@ func ipintGcStructNewDefaultCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @_silgen_name("swift_ipint_gc_struct_new_default_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructNewDefaultResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructNewDefaultResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(result))
@@ -125,7 +125,7 @@ func ipintGcStructNewDefaultResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_struct_get")
 @convention(preserve: "x19")
 @inline(never)
-func ipintStructGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintStructGet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(2)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -140,7 +140,7 @@ func ipintStructGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @_silgen_name("swift_ipint_gc_struct_get_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructGetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructGetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ obj: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -156,7 +156,7 @@ func ipintGcStructGetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_struct_get_s")
 @convention(preserve: "x19")
 @inline(never)
-func ipintStructGetS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintStructGetS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(3)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -171,7 +171,7 @@ func ipintStructGetS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @_silgen_name("swift_ipint_gc_struct_get_s_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructGetSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructGetSCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ obj: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -187,7 +187,7 @@ func ipintGcStructGetSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_struct_get_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintStructGetU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintStructGetU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(4)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -202,7 +202,7 @@ func ipintStructGetU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @_silgen_name("swift_ipint_gc_struct_get_u_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructGetUCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructGetUCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ obj: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -218,7 +218,7 @@ func ipintGcStructGetUCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_struct_set")
 @convention(preserve: "x19")
 @inline(never)
-func ipintStructSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintStructSet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(5)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -233,7 +233,7 @@ func ipintStructSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @_silgen_name("swift_ipint_gc_struct_set_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructSetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructSetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ obj: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -248,7 +248,7 @@ func ipintGcStructSetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_struct_set_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcStructSetResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcStructSetResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(2)
@@ -259,7 +259,7 @@ func ipintGcStructSetResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_array_new")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayNew(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayNew(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(6)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -276,7 +276,7 @@ func ipintArrayNew(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_gc_array_new_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ size: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -291,7 +291,7 @@ func ipintGcArrayNewCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_gc_array_new_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack().setInt(0, UInt64(result))
@@ -302,7 +302,7 @@ func ipintGcArrayNewResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_array_new_default")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayNewDefault(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayNewDefault(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(7)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -318,7 +318,7 @@ func ipintArrayNewDefault(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_array_new_default_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewDefaultCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewDefaultCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ size: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -333,7 +333,7 @@ func ipintGcArrayNewDefaultCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @_silgen_name("swift_ipint_gc_array_new_default_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewDefaultResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewDefaultResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(result))
@@ -344,7 +344,7 @@ func ipintGcArrayNewDefaultResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @_silgen_name("swift_ipint_array_new_fixed")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayNewFixed(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayNewFixed(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(8)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -358,7 +358,7 @@ func ipintArrayNewFixed(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @_silgen_name("swift_ipint_gc_array_new_fixed_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewFixedCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewFixedCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -373,7 +373,7 @@ func ipintGcArrayNewFixedCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @_silgen_name("swift_ipint_gc_array_new_fixed_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewFixedResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewFixedResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(count: Int(UInt(md.u32(4))))
@@ -385,7 +385,7 @@ func ipintGcArrayNewFixedResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @_silgen_name("swift_ipint_array_new_data")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayNewData(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayNewData(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(9)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -402,7 +402,7 @@ func ipintArrayNewData(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_gc_array_new_data_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewDataCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewDataCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ offset: UInt, _ size: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_array_new_data(ipintCPointer(instance), ipintCPointer(mc), UInt32(truncatingIfNeeded: offset), UInt32(truncatingIfNeeded: size))
@@ -416,7 +416,7 @@ func ipintGcArrayNewDataCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
 @_silgen_name("swift_ipint_gc_array_new_data_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewDataResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewDataResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(result))
@@ -427,7 +427,7 @@ func ipintGcArrayNewDataResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @_silgen_name("swift_ipint_array_new_elem")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayNewElem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayNewElem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(10)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -444,7 +444,7 @@ func ipintArrayNewElem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_gc_array_new_elem_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewElemCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewElemCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ offset: UInt, _ size: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_array_new_elem(ipintCPointer(instance), ipintCPointer(mc), UInt32(truncatingIfNeeded: offset), UInt32(truncatingIfNeeded: size))
@@ -458,7 +458,7 @@ func ipintGcArrayNewElemCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
 @_silgen_name("swift_ipint_gc_array_new_elem_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayNewElemResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayNewElemResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(result))
@@ -469,7 +469,7 @@ func ipintGcArrayNewElemResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @_silgen_name("swift_ipint_array_get")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayGet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(11)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -483,7 +483,7 @@ func ipintArrayGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_gc_array_get_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayGetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayGetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -498,7 +498,7 @@ func ipintGcArrayGetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_gc_array_get_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayGetResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayGetResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(1)
@@ -509,7 +509,7 @@ func ipintGcArrayGetResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_array_get_s")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayGetS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayGetS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(12)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -523,7 +523,7 @@ func ipintArrayGetS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @_silgen_name("swift_ipint_gc_array_get_s_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayGetSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayGetSCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -538,7 +538,7 @@ func ipintGcArrayGetSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_array_get_s_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayGetSResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayGetSResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(1)
@@ -549,7 +549,7 @@ func ipintGcArrayGetSResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_array_get_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayGetU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayGetU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(13)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -563,7 +563,7 @@ func ipintArrayGetU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @_silgen_name("swift_ipint_gc_array_get_u_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayGetUCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayGetUCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -578,7 +578,7 @@ func ipintGcArrayGetUCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_array_get_u_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayGetUResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayGetUResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(1)
@@ -589,7 +589,7 @@ func ipintGcArrayGetUResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_array_set")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArraySet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArraySet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(14)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -603,7 +603,7 @@ func ipintArraySet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_gc_array_set_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArraySetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArraySetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -618,7 +618,7 @@ func ipintGcArraySetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_gc_array_set_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArraySetResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArraySetResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(3)
@@ -629,7 +629,7 @@ func ipintGcArraySetResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_array_len")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayLen(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayLen(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(15)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -651,7 +651,7 @@ func ipintArrayLen(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_array_fill")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayFill(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayFill(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(16)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -665,7 +665,7 @@ func ipintArrayFill(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @_silgen_name("swift_ipint_gc_array_fill_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayFillCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayFillCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_array_fill(ipintCPointer(instance), ipintCPointer(sp))
@@ -679,7 +679,7 @@ func ipintGcArrayFillCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_array_fill_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayFillResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayFillResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(4)
@@ -690,7 +690,7 @@ func ipintGcArrayFillResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_array_copy")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayCopy(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayCopy(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(17)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -704,7 +704,7 @@ func ipintArrayCopy(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 @_silgen_name("swift_ipint_gc_array_copy_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayCopyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayCopyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_array_copy(ipintCPointer(instance), ipintCPointer(sp))
@@ -718,7 +718,7 @@ func ipintGcArrayCopyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_array_copy_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayCopyResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayCopyResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(5)
@@ -729,7 +729,7 @@ func ipintGcArrayCopyResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_array_init_data")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayInitData(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayInitData(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(18)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -743,7 +743,7 @@ func ipintArrayInitData(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @_silgen_name("swift_ipint_gc_array_init_data_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayInitDataCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayInitDataCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -758,7 +758,7 @@ func ipintGcArrayInitDataCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @_silgen_name("swift_ipint_gc_array_init_data_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayInitDataResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayInitDataResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(4)
@@ -769,7 +769,7 @@ func ipintGcArrayInitDataResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @_silgen_name("swift_ipint_array_init_elem")
 @convention(preserve: "x19")
 @inline(never)
-func ipintArrayInitElem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintArrayInitElem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(19)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -783,7 +783,7 @@ func ipintArrayInitElem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @_silgen_name("swift_ipint_gc_array_init_elem_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayInitElemCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayInitElemCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -798,7 +798,7 @@ func ipintGcArrayInitElemCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @_silgen_name("swift_ipint_gc_array_init_elem_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcArrayInitElemResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcArrayInitElemResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   unsafe IPIntStack().drop(4)
@@ -809,7 +809,7 @@ func ipintGcArrayInitElemResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @_silgen_name("swift_ipint_ref_test")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRefTest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRefTest(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(20)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -822,7 +822,7 @@ func ipintRefTest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 @_silgen_name("swift_ipint_gc_ref_test_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcRefTestCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcRefTestCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -834,7 +834,7 @@ func ipintGcRefTestCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @_silgen_name("swift_ipint_gc_ref_test_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcRefTestResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcRefTestResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack().setInt(0, UInt64(result))
@@ -845,7 +845,7 @@ func ipintGcRefTestResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_ref_test_nullable")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRefTestNullable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRefTestNullable(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(21)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -858,7 +858,7 @@ func ipintRefTestNullable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_ref_test_nullable_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcRefTestNullableCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcRefTestNullableCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -870,7 +870,7 @@ func ipintGcRefTestNullableCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @_silgen_name("swift_ipint_gc_ref_test_nullable_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcRefTestNullableResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcRefTestNullableResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack().setInt(0, UInt64(result))
@@ -881,7 +881,7 @@ func ipintGcRefTestNullableResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @_silgen_name("swift_ipint_ref_cast")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRefCast(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRefCast(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(22)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -897,7 +897,7 @@ func ipintRefCast(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 @_silgen_name("swift_ipint_gc_ref_cast_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcRefCastCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcRefCastCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -912,7 +912,7 @@ func ipintGcRefCastCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @_silgen_name("swift_ipint_gc_ref_cast_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcRefCastResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcRefCastResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(result))
@@ -923,7 +923,7 @@ func ipintGcRefCastResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_ref_cast_nullable")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRefCastNullable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRefCastNullable(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(23)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -939,7 +939,7 @@ func ipintRefCastNullable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_gc_ref_cast_nullable_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcRefCastNullableCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcRefCastNullableCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -954,7 +954,7 @@ func ipintGcRefCastNullableCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @_silgen_name("swift_ipint_gc_ref_cast_nullable_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcRefCastNullableResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcRefCastNullableResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(result))
@@ -965,7 +965,7 @@ func ipintGcRefCastNullableResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @_silgen_name("swift_ipint_br_on_cast")
 @convention(preserve: "x19")
 @inline(never)
-func ipintBrOnCast(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintBrOnCast(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(24)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -978,7 +978,7 @@ func ipintBrOnCast(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_gc_br_on_cast_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcBrOnCastCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcBrOnCastCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -994,7 +994,7 @@ func ipintGcBrOnCastCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_br_on_cast_fail")
 @convention(preserve: "x19")
 @inline(never)
-func ipintBrOnCastFail(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintBrOnCastFail(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(25)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -1007,7 +1007,7 @@ func ipintBrOnCastFail(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_gc_br_on_cast_fail_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcBrOnCastFailCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcBrOnCastFailCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
   let saved = IPIntRegs.readCallee()
   let md = unsafe IPIntMetadata(mc)
@@ -1023,7 +1023,7 @@ func ipintGcBrOnCastFailCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
 @_silgen_name("swift_ipint_any_convert_extern")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAnyConvertExtern(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAnyConvertExtern(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(26)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -1036,7 +1036,7 @@ func ipintAnyConvertExtern(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_gc_any_convert_extern_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcAnyConvertExternCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcAnyConvertExternCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ instance: UInt, _ v: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_any_convert_extern(ipintCPointer(instance), UInt64(v))
@@ -1047,7 +1047,7 @@ func ipintGcAnyConvertExternCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @_silgen_name("swift_ipint_gc_any_convert_extern_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintGcAnyConvertExternResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGcAnyConvertExternResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt, _ result: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack().setInt(0, UInt64(result))
@@ -1058,7 +1058,7 @@ func ipintGcAnyConvertExternResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_extern_convert_any")
 @convention(preserve: "x19")
 @inline(never)
-func ipintExternConvertAny(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintExternConvertAny(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(27)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -1071,7 +1071,7 @@ func ipintExternConvertAny(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_ref_i31")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRefI31(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRefI31(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(28)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -1088,7 +1088,7 @@ func ipintRefI31(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 @_silgen_name("swift_ipint_i31_get_s")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI31GetS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI31GetS(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(29)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode
@@ -1109,7 +1109,7 @@ func ipintI31GetS(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 @_silgen_name("swift_ipint_i31_get_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI31GetU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI31GetU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
 #if IPINT_GC_NEG
   IPIntFrame.setExceptionCode(30)  // negative control (-D IPINT_GC_NEG): distinct ExceptionType per 0xFB opcode

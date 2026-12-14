@@ -25,7 +25,7 @@
 
 @_silgen_name("swift_ipint_f32_add")
 @convention(preserve: "x19")
-func ipintF32Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -42,7 +42,7 @@ func ipintF32Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f32_sub")
 @convention(preserve: "x19")
-func ipintF32Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -59,7 +59,7 @@ func ipintF32Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f32_mul")
 @convention(preserve: "x19")
-func ipintF32Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -76,7 +76,7 @@ func ipintF32Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f32_div")
 @convention(preserve: "x19")
-func ipintF32Div(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Div(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -93,7 +93,7 @@ func ipintF32Div(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f32_min")
 @convention(preserve: "x19")
-func ipintF32Min(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Min(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -110,7 +110,7 @@ func ipintF32Min(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f32_max")
 @convention(preserve: "x19")
-func ipintF32Max(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Max(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -127,7 +127,7 @@ func ipintF32Max(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f32_copysign")
 @convention(preserve: "x19")
-func ipintF32Copysign(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Copysign(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -144,7 +144,7 @@ func ipintF32Copysign(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_f32_eq")
 @convention(preserve: "x19")
-func ipintF32Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -161,7 +161,7 @@ func ipintF32Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f32_ne")
 @convention(preserve: "x19")
-func ipintF32Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -178,7 +178,7 @@ func ipintF32Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f32_lt")
 @convention(preserve: "x19")
-func ipintF32Lt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Lt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -195,7 +195,7 @@ func ipintF32Lt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f32_gt")
 @convention(preserve: "x19")
-func ipintF32Gt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Gt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -212,7 +212,7 @@ func ipintF32Gt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f32_le")
 @convention(preserve: "x19")
-func ipintF32Le(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Le(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -229,7 +229,7 @@ func ipintF32Le(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f32_ge")
 @convention(preserve: "x19")
-func ipintF32Ge(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Ge(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -246,7 +246,7 @@ func ipintF32Ge(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f32_abs")
 @convention(preserve: "x19")
-func ipintF32Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Abs(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -261,7 +261,7 @@ func ipintF32Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f32_neg")
 @convention(preserve: "x19")
-func ipintF32Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Neg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -276,7 +276,7 @@ func ipintF32Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f32_ceil")
 @convention(preserve: "x19")
-func ipintF32Ceil(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Ceil(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -291,7 +291,7 @@ func ipintF32Ceil(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_f32_floor")
 @convention(preserve: "x19")
-func ipintF32Floor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Floor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -306,7 +306,7 @@ func ipintF32Floor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 
 @_silgen_name("swift_ipint_f32_trunc")
 @convention(preserve: "x19")
-func ipintF32Trunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Trunc(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -321,7 +321,7 @@ func ipintF32Trunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 
 @_silgen_name("swift_ipint_f32_nearest")
 @convention(preserve: "x19")
-func ipintF32Nearest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Nearest(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -336,7 +336,7 @@ func ipintF32Nearest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 
 @_silgen_name("swift_ipint_f32_sqrt")
 @convention(preserve: "x19")
-func ipintF32Sqrt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Sqrt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -351,7 +351,7 @@ func ipintF32Sqrt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_f32_convert_i32_s")
 @convention(preserve: "x19")
-func ipintF32ConvertI32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32ConvertI32S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Int32(truncatingIfNeeded: st.u64(0))
@@ -366,7 +366,7 @@ func ipintF32ConvertI32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_f32_convert_i32_u")
 @convention(preserve: "x19")
-func ipintF32ConvertI32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32ConvertI32U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = UInt32(truncatingIfNeeded: st.u64(0))
@@ -381,7 +381,7 @@ func ipintF32ConvertI32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_f32_convert_i64_s")
 @convention(preserve: "x19")
-func ipintF32ConvertI64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32ConvertI64S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Int64(truncatingIfNeeded: st.u64(0))
@@ -396,7 +396,7 @@ func ipintF32ConvertI64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_f32_convert_i64_u")
 @convention(preserve: "x19")
-func ipintF32ConvertI64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32ConvertI64U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = UInt64(truncatingIfNeeded: st.u64(0))
@@ -411,7 +411,7 @@ func ipintF32ConvertI64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_f64_add")
 @convention(preserve: "x19")
-func ipintF64Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Add(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -428,7 +428,7 @@ func ipintF64Add(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f64_sub")
 @convention(preserve: "x19")
-func ipintF64Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Sub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -445,7 +445,7 @@ func ipintF64Sub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f64_mul")
 @convention(preserve: "x19")
-func ipintF64Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Mul(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -462,7 +462,7 @@ func ipintF64Mul(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f64_div")
 @convention(preserve: "x19")
-func ipintF64Div(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Div(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -479,7 +479,7 @@ func ipintF64Div(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f64_min")
 @convention(preserve: "x19")
-func ipintF64Min(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Min(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -496,7 +496,7 @@ func ipintF64Min(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f64_max")
 @convention(preserve: "x19")
-func ipintF64Max(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Max(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -513,7 +513,7 @@ func ipintF64Max(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f64_copysign")
 @convention(preserve: "x19")
-func ipintF64Copysign(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Copysign(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -530,7 +530,7 @@ func ipintF64Copysign(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 
 @_silgen_name("swift_ipint_f64_eq")
 @convention(preserve: "x19")
-func ipintF64Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Eq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -547,7 +547,7 @@ func ipintF64Eq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f64_ne")
 @convention(preserve: "x19")
-func ipintF64Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Ne(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -564,7 +564,7 @@ func ipintF64Ne(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f64_lt")
 @convention(preserve: "x19")
-func ipintF64Lt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Lt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -581,7 +581,7 @@ func ipintF64Lt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f64_gt")
 @convention(preserve: "x19")
-func ipintF64Gt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Gt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -598,7 +598,7 @@ func ipintF64Gt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f64_le")
 @convention(preserve: "x19")
-func ipintF64Le(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Le(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -615,7 +615,7 @@ func ipintF64Le(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f64_ge")
 @convention(preserve: "x19")
-func ipintF64Ge(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Ge(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let y = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -632,7 +632,7 @@ func ipintF64Ge(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_f64_abs")
 @convention(preserve: "x19")
-func ipintF64Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Abs(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -647,7 +647,7 @@ func ipintF64Abs(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f64_neg")
 @convention(preserve: "x19")
-func ipintF64Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Neg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -662,7 +662,7 @@ func ipintF64Neg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 
 @_silgen_name("swift_ipint_f64_ceil")
 @convention(preserve: "x19")
-func ipintF64Ceil(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Ceil(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -677,7 +677,7 @@ func ipintF64Ceil(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_f64_floor")
 @convention(preserve: "x19")
-func ipintF64Floor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Floor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -692,7 +692,7 @@ func ipintF64Floor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 
 @_silgen_name("swift_ipint_f64_trunc")
 @convention(preserve: "x19")
-func ipintF64Trunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Trunc(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -707,7 +707,7 @@ func ipintF64Trunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 
 @_silgen_name("swift_ipint_f64_nearest")
 @convention(preserve: "x19")
-func ipintF64Nearest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Nearest(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -722,7 +722,7 @@ func ipintF64Nearest(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 
 @_silgen_name("swift_ipint_f64_sqrt")
 @convention(preserve: "x19")
-func ipintF64Sqrt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Sqrt(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -737,7 +737,7 @@ func ipintF64Sqrt(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_f64_convert_i32_s")
 @convention(preserve: "x19")
-func ipintF64ConvertI32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64ConvertI32S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Int32(truncatingIfNeeded: st.u64(0))
@@ -752,7 +752,7 @@ func ipintF64ConvertI32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_f64_convert_i32_u")
 @convention(preserve: "x19")
-func ipintF64ConvertI32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64ConvertI32U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = UInt32(truncatingIfNeeded: st.u64(0))
@@ -767,7 +767,7 @@ func ipintF64ConvertI32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_f64_convert_i64_s")
 @convention(preserve: "x19")
-func ipintF64ConvertI64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64ConvertI64S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Int64(truncatingIfNeeded: st.u64(0))
@@ -782,7 +782,7 @@ func ipintF64ConvertI64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_f64_convert_i64_u")
 @convention(preserve: "x19")
-func ipintF64ConvertI64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64ConvertI64U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = UInt64(truncatingIfNeeded: st.u64(0))
@@ -797,7 +797,7 @@ func ipintF64ConvertI64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 
 @_silgen_name("swift_ipint_f32_demote_f64")
 @convention(preserve: "x19")
-func ipintF32DemoteF64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32DemoteF64(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -812,7 +812,7 @@ func ipintF32DemoteF64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_f64_promote_f32")
 @convention(preserve: "x19")
-func ipintF64PromoteF32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64PromoteF32(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -827,7 +827,7 @@ func ipintF64PromoteF32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 
 @_silgen_name("swift_ipint_i32_reinterpret_f32")
 @convention(preserve: "x19")
-func ipintI32ReinterpretF32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32ReinterpretF32(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -842,7 +842,7 @@ func ipintI32ReinterpretF32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 
 @_silgen_name("swift_ipint_i64_reinterpret_f64")
 @convention(preserve: "x19")
-func ipintI64ReinterpretF64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64ReinterpretF64(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -857,7 +857,7 @@ func ipintI64ReinterpretF64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 
 @_silgen_name("swift_ipint_f32_reinterpret_i32")
 @convention(preserve: "x19")
-func ipintF32ReinterpretI32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32ReinterpretI32(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = UInt32(truncatingIfNeeded: st.u64(0))
@@ -872,7 +872,7 @@ func ipintF32ReinterpretI32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 
 @_silgen_name("swift_ipint_f64_reinterpret_i64")
 @convention(preserve: "x19")
-func ipintF64ReinterpretI64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64ReinterpretI64(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = st.u64(0)
@@ -887,7 +887,7 @@ func ipintF64ReinterpretI64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 
 @_silgen_name("swift_ipint_i32_trunc_f32_s")
 @convention(preserve: "x19")
-func ipintI32TruncF32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32TruncF32S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -903,7 +903,7 @@ func ipintI32TruncF32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i32_trunc_f32_u")
 @convention(preserve: "x19")
-func ipintI32TruncF32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32TruncF32U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -919,7 +919,7 @@ func ipintI32TruncF32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i32_trunc_f64_s")
 @convention(preserve: "x19")
-func ipintI32TruncF64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32TruncF64S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -935,7 +935,7 @@ func ipintI32TruncF64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i32_trunc_f64_u")
 @convention(preserve: "x19")
-func ipintI32TruncF64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32TruncF64U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -951,7 +951,7 @@ func ipintI32TruncF64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i64_trunc_f32_s")
 @convention(preserve: "x19")
-func ipintI64TruncF32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64TruncF32S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -967,7 +967,7 @@ func ipintI64TruncF32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i64_trunc_f32_u")
 @convention(preserve: "x19")
-func ipintI64TruncF32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64TruncF32U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Float(bitPattern: UInt32(truncatingIfNeeded: st.u64(0)))
@@ -983,7 +983,7 @@ func ipintI64TruncF32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i64_trunc_f64_s")
 @convention(preserve: "x19")
-func ipintI64TruncF64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64TruncF64S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -999,7 +999,7 @@ func ipintI64TruncF64S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_i64_trunc_f64_u")
 @convention(preserve: "x19")
-func ipintI64TruncF64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64TruncF64U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let x = Double(bitPattern: UInt64(truncatingIfNeeded: st.u64(0)))
@@ -1015,7 +1015,7 @@ func ipintI64TruncF64U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 
 @_silgen_name("swift_ipint_f32_const")
 @convention(preserve: "x19")
-func ipintF32Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32Const(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   IPIntStack.pushFloatBits(UInt64(pc.u32(1)))
   let next = pc + 5
@@ -1024,7 +1024,7 @@ func ipintF32Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 
 @_silgen_name("swift_ipint_f64_const")
 @convention(preserve: "x19")
-func ipintF64Const(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64Const(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   IPIntStack.pushFloatBits(pc.u64(1))
   let next = pc + 9

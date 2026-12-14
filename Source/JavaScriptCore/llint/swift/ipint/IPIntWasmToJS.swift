@@ -91,7 +91,7 @@ private let w2jFPROffset: UInt = 0x40
 private let w2jFrameSize: UInt = 0x80 &+ UInt(bitPattern: IPINT_WASM_TO_JS_SCRATCH_SPACE_SIZE)
 
 typealias IPIntWasmToJSResume = @convention(preserve: "x19") @convention(thin) (
-  UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt) -> Void
+  UInt, UInt, IPIntMemoryBase, IPIntBoundsCheckingSize, UInt, UInt, UInt, UInt, UInt, UInt) -> Void
 
 // The return stub, ipintWasmRetStub, is declared in IPIntViews.swift.
 
@@ -101,7 +101,7 @@ typealias IPIntWasmToJSResume = @convention(preserve: "x19") @convention(thin) (
 @convention(preserve: "x19")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func ipintWasmToJSWrapperEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintWasmToJSWrapperEntry(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                                _ d: UInt, _ e: UInt,
                                _ r0: UInt, _ r1: UInt, _ r2: UInt, _ r3: UInt, _ r4: UInt, _ r5: UInt, _ r6: UInt,
                                _ r7: UInt,
@@ -155,7 +155,7 @@ func ipintWasmToJSWrapperEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @_silgen_name("swift_ipint_wasm_to_js_stack_size_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintWasmToJSStackSizeCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintWasmToJSStackSizeCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                                 _ d: UInt, _ e: UInt, _ instance: UInt, _ callable: UInt) {
   let size = operationGetWasmCalleeStackSize(ipintCPointer(instance), ipintCPointer(callable))
   become ipintWasmToJSAllocate(a, b, mb, bc, c, mc, pc, d, e, UInt(size))
@@ -167,7 +167,7 @@ func ipintWasmToJSStackSizeCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @convention(preserve: "x19")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func ipintWasmToJSAllocate(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintWasmToJSAllocate(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                            _ d: UInt, _ e: UInt, _ size: UInt) {
   let cfr = IPIntRegs.fp()
   let regs = cfr &- w2jFrameSize
@@ -179,7 +179,7 @@ func ipintWasmToJSAllocate(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_wasm_to_js_marshal_arguments_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintWasmToJSMarshalArgumentsCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintWasmToJSMarshalArgumentsCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                                        _ pc: UInt, _ d: UInt, _ e: UInt,
                                        _ calleeSP: UInt, _ cfr: UInt, _ regs: UInt, _ instance: UInt) {
   let exception = operationWasmToJSExitMarshalArguments(ipintCPointer(calleeSP), ipintCPointer(cfr),
@@ -199,7 +199,7 @@ func ipintWasmToJSMarshalArgumentsCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @convention(preserve: "x19")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                        _ d: UInt, _ e: UInt) {
   let cfr = IPIntRegs.fp()
   let sp = IPIntRegs.sp()
@@ -222,7 +222,7 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 #endif
     target = swift_ipint_default_call_trampoline_address()
   }
-  unsafe ipintCallReturningTo(target, resume, a, b, mb, bc, c, mc, pc, d, e, importFunction, 0, cli)
+  unsafe ipintCallReturningTo(target, resume, a, b, mb.raw, bc.raw, c, mc, pc, d, e, importFunction, 0, cli)
 }
 
 // The call's return: the JS callee preserved x19..x28 and popped its frame (sp = the callee frame + 16 again), x0 =
@@ -230,7 +230,7 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_wasm_to_js_return")
 @convention(preserve: "x19")
 @inline(never)
-func ipintWasmToJSReturn(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintWasmToJSReturn(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                          _ d: UInt, _ e: UInt, _ result: UInt) {
   let sp = IPIntRegs.sp()
   unsafe w2jStore(sp, result)
@@ -240,7 +240,7 @@ func ipintWasmToJSReturn(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_wasm_to_js_marshal_results_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintWasmToJSMarshalResultsCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintWasmToJSMarshalResultsCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                                      _ pc: UInt, _ d: UInt, _ e: UInt, _ sp: UInt, _ cfr: UInt) {
   let instance = unsafe w2jLoad(cfr &+ UInt(bitPattern: LLINT_CALL_FRAME_CODE_BLOCK_SLOT))
   let exception = operationWasmToJSExitMarshalReturnValues(ipintCPointer(sp), ipintCPointer(cfr),
@@ -259,7 +259,7 @@ func ipintWasmToJSMarshalResultsCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @convention(preserve: "x19")
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
-func ipintWasmToJSExit(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintWasmToJSExit(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                        _ d: UInt, _ e: UInt) {
   let cfr = IPIntRegs.fp()
   let area = IPIntRegs.sp()
@@ -285,7 +285,7 @@ func ipintWasmToJSExit(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
   unsafe IPIntRegs.setSP(cfr &+ 16)
   unsafe IPIntRegs.setFP(callerFP)
   unsafe IPIntRegs.setLR(returnPC)
-  become ipintWasmRetStub(a, b, mb, bc, c, mc, pc, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
+  become ipintWasmRetStub(a, b, mb.raw, bc.raw, c, mc, pc, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                           f0, f1, f2, f3, f4, f5, f6, f7)
 }
 
@@ -296,7 +296,7 @@ func ipintWasmToJSExit(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_wasm_to_js_throw")
 @convention(preserve: "x19")
 @inline(never)
-func ipintWasmToJSThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintWasmToJSThrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                         _ d: UInt, _ e: UInt) {
 #if IPINT_W2J_NEG5
   IPIntRegs.trap()
@@ -313,7 +313,7 @@ func ipintWasmToJSThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @_silgen_name("swift_ipint_wasm_to_js_throw_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintWasmToJSThrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
+func ipintWasmToJSThrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: UInt,
                             _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt) {
   let handler = swift_ipint_wasm_to_js_unwind(ipintCPointer(instance), ipintCPointer(cfr))
   let pcp = unsafe IPIntPC(address: pc)

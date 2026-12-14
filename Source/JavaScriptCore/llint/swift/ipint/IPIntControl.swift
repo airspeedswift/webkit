@@ -40,7 +40,7 @@
 
 @_silgen_name("swift_ipint_block")
 @convention(preserve: "x19")
-func ipintBlock(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintBlock(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                 _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.i32(0))
@@ -50,7 +50,7 @@ func ipintBlock(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 
 @_silgen_name("swift_ipint_if")
 @convention(preserve: "x19")
-func ipintIf(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintIf(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
              _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   if ipintPopI32() != 0 {
@@ -66,7 +66,7 @@ func ipintIf(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt
 // Reached only when the if clause was taken: jump to the end of the if.
 @_silgen_name("swift_ipint_else")
 @convention(preserve: "x19")
-func ipintElse(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintElse(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   let next = pc + Int(md.u32(0))
@@ -90,7 +90,7 @@ func ipintBranch(_ mc: UInt, _ pc: IPIntPC) -> (IPIntPC, UInt) {
 
 @_silgen_name("swift_ipint_br")
 @convention(preserve: "x19")
-func ipintBr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintBr(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
              _ d: UInt, _ e: UInt) {
   let (next, mc2) = unsafe ipintBranch(mc, pc)
   become ipintSlot(next)(a, b, mb, bc, c, mc2, next, d, e)
@@ -98,7 +98,7 @@ func ipintBr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt
 
 @_silgen_name("swift_ipint_br_if")
 @convention(preserve: "x19")
-func ipintBrIf(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintBrIf(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
   if ipintPopI32() != 0 {
     let (next, mc2) = unsafe ipintBranch(mc, pc)
@@ -113,7 +113,7 @@ func ipintBrIf(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UI
 // and tiers up itself. Otherwise the loop tail: PC += the length byte at MC, MC += 1.
 @_silgen_name("swift_ipint_loop")
 @convention(preserve: "x19")
-func ipintLoop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintLoop(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
   if _slowPath(IPIntFrame.bumpLoopTierUpCounter()) { become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e) }
   let next = unsafe pc + Int(IPIntMetadata(mc).u8(0))
@@ -124,7 +124,7 @@ func ipintLoop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UI
 // continues.
 @_silgen_name("swift_ipint_end")
 @convention(preserve: "x19")
-func ipintEnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintEnd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
               _ d: UInt, _ e: UInt) {
   if _slowPath(pc.address == IPIntFrame.calleeBytecodeEnd()) {
     become ipintEndRet(a, b, mb, bc, c, mc, pc, d, e)
@@ -137,7 +137,7 @@ func ipintEnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UIn
 // second; MC += the 1-byte InstructionLengthMetadata, as the asm).
 @_silgen_name("swift_ipint_nop")
 @convention(preserve: "x19")
-func ipintNop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintNop(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
               _ d: UInt, _ e: UInt) {
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -145,7 +145,7 @@ func ipintNop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UIn
 
 @_silgen_name("swift_ipint_drop")
 @convention(preserve: "x19")
-func ipintDrop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintDrop(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
   unsafe IPIntStack().drop(1)
   let next = pc + 1
@@ -154,7 +154,7 @@ func ipintDrop(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UI
 
 @_silgen_name("swift_ipint_select")
 @convention(preserve: "x19")
-func ipintSelect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintSelect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                  _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   if st.u32(0) == 0 {
@@ -169,7 +169,7 @@ func ipintSelect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 // index at or past the end takes the last target (the default); then the br with that target.
 @_silgen_name("swift_ipint_br_table")
 @convention(preserve: "x19")
-func ipintBrTable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintBrTable(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                   _ d: UInt, _ e: UInt) {
   let i = UInt(ipintPopI32())
   let size = unsafe UInt(IPIntMetadata(mc).u32(0))
@@ -182,7 +182,7 @@ func ipintBrTable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 // (packed, 7 bytes).
 @_silgen_name("swift_ipint_global_get")
 @convention(preserve: "x19")
-func ipintGlobalGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGlobalGet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushV128(unsafe IPIntInstance().global(index: Int(md.u32(0)), bindingMode: md.u8(5)))
@@ -194,7 +194,7 @@ func ipintGlobalGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 // popped 16-byte value.
 @_silgen_name("swift_ipint_global_set")
 @convention(preserve: "x19")
-func ipintGlobalSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintGlobalSet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                     _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   if _slowPath(md.u8(6) != 0) { become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e) }
@@ -212,35 +212,35 @@ func ipintGlobalSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 }
 @_silgen_name("swift_ipint_i32_extend8_s")
 @convention(preserve: "x19")
-func ipintI32Extend8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintI32Extend8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   ipintUnaryI64 { UInt64(UInt32(bitPattern: Int32(Int8(truncatingIfNeeded: $0)))) }
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 @_silgen_name("swift_ipint_i32_extend16_s")
 @convention(preserve: "x19")
-func ipintI32Extend16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintI32Extend16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   ipintUnaryI64 { UInt64(UInt32(bitPattern: Int32(Int16(truncatingIfNeeded: $0)))) }
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 @_silgen_name("swift_ipint_i64_extend8_s")
 @convention(preserve: "x19")
-func ipintI64Extend8S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintI64Extend8S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   ipintUnaryI64 { UInt64(bitPattern: Int64(Int8(truncatingIfNeeded: $0))) }
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 @_silgen_name("swift_ipint_i64_extend16_s")
 @convention(preserve: "x19")
-func ipintI64Extend16S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintI64Extend16S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   ipintUnaryI64 { UInt64(bitPattern: Int64(Int16(truncatingIfNeeded: $0))) }
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
 }
 @_silgen_name("swift_ipint_i64_extend32_s")
 @convention(preserve: "x19")
-func ipintI64Extend32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintI64Extend32S(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   ipintUnaryI64 { UInt64(bitPattern: Int64(Int32(truncatingIfNeeded: $0))) }
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -249,7 +249,7 @@ func ipintI64Extend32S(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 // select with a type immediate: as select, but PC advances by the instruction length in its 1-byte metadata.
 @_silgen_name("swift_ipint_select_t")
 @convention(preserve: "x19")
-func ipintSelectT(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintSelectT(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   if st.u32(0) == 0 {
     st.setV128(2, st.v128(1))
@@ -261,7 +261,7 @@ func ipintSelectT(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 
 @_silgen_name("swift_ipint_ref_null_t")
 @convention(preserve: "x19")
-func ipintRefNullT(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintRefNullT(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   IPIntStack.pushInt(LLINT_JSVALUE_NULL)
   let next = (pc + 1).skipLEB()
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -269,7 +269,7 @@ func ipintRefNullT(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 
 @_silgen_name("swift_ipint_ref_is_null")
 @convention(preserve: "x19")
-func ipintRefIsNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintRefIsNull(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   ipintUnaryI64 { $0 == LLINT_JSVALUE_NULL ? 1 : 0 }
   let next = pc + 1
   become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)
@@ -277,7 +277,7 @@ func ipintRefIsNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
 
 @_silgen_name("swift_ipint_ref_eq")
 @convention(preserve: "x19")
-func ipintRefEq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintRefEq(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   st.setInt(1, st.u64(0) == st.u64(1) ? 1 : 0)
   unsafe st.drop(1)
@@ -288,7 +288,7 @@ func ipintRefEq(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
 // ref.as_non_null (table-only): a null traps in the asm slot.
 @_silgen_name("swift_ipint_ref_as_non_null")
 @convention(preserve: "x19")
-func ipintRefAsNonNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintRefAsNonNull(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   if _slowPath(IPIntStack().u64(0) == LLINT_JSVALUE_NULL) {
     become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -299,7 +299,7 @@ func ipintRefAsNonNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 // br_on_null: a null top is popped and the branch taken; otherwise fall through past the BranchMetadata.
 @_silgen_name("swift_ipint_br_on_null")
 @convention(preserve: "x19")
-func ipintBrOnNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintBrOnNull(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   if st.u64(0) == LLINT_JSVALUE_NULL {
     unsafe st.drop(1)
@@ -314,7 +314,7 @@ func ipintBrOnNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 // and execution falls through.
 @_silgen_name("swift_ipint_br_on_non_null")
 @convention(preserve: "x19")
-func ipintBrOnNonNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintBrOnNonNull(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   if st.u64(0) != LLINT_JSVALUE_NULL {
     let (next, mc2) = unsafe ipintBranch(mc, pc)
@@ -329,7 +329,7 @@ func ipintBrOnNonNull(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 // another memory needs the C++ call, which stays in the asm slot.
 @_silgen_name("swift_ipint_memory_size")
 @convention(preserve: "x19")
-func ipintMemorySize(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
+func ipintMemorySize(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   if _slowPath(md.u8(0) != 0) { become ipintAsmSlot(pc)(a, b, mb, bc, c, mc, pc, d, e) }
   IPIntStack.pushInt(UInt64(UInt32(truncatingIfNeeded: IPIntInstance().memory0Size &>> 16)))

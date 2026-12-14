@@ -64,7 +64,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'ipint', 'IPIntAtomic.swift')
 HDR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'InPlaceInterpreter.h')
 
-SIG = ('_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
+SIG = ('_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
        '    _ d: UInt, _ e: UInt')
 ARGS = 'a, b, mb, bc, c, mc, pc, d, e'
 RMW = {'add': 'Add', 'sub': 'Sub', 'and': 'And', 'or': 'Or', 'xor': 'Xor', 'xchg': 'Xchg'}
@@ -126,14 +126,14 @@ func ipintAtomic{C}Slow({SIG}) {{
     fast_access = (f'  let h = IPIntMemory.atomicMemargHalfword(pc)\n'
                    f'  if _slowPath(!IPIntMemory.isShortMemarg(h)) {{\n' + to_slow +
                    f'  let fa = IPIntMemory.shortMemargStart(h, st.u64({n - 1}))\n'
-                   f'  if _slowPath(fa.address >= UInt64(bc)) {{\n' + to_slow +
-                   f'  if _slowPath(fa.start &+ ({size} - 1) >= UInt64(bc)) {{\n' + to_slow +
-                   f'  let ref = IPIntMemory.atomic0(fa, size: {size}, unsafe IPIntMemoryBounds(mb, bc))\n')
+                   f'  if _slowPath(fa.address >= UInt64(bc.raw)) {{\n' + to_slow +
+                   f'  if _slowPath(fa.start &+ ({size} - 1) >= UInt64(bc.raw)) {{\n' + to_slow +
+                   f'  let ref = IPIntMemory.atomic0(fa, size: {size}, IPIntMemoryBounds(mb, bc))\n')
     if size > 1:
         fast_access += f'  if _slowPath(!ref.isAligned) {{\n' + to_slow
     slow_access = (f'  let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)\n'
                    f'  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64({n - 1}), '
-                   f'size: {size}, unsafe IPIntMemoryBounds(mb, bc)) else {{\n' + throw('IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS'))
+                   f'size: {size}, IPIntMemoryBounds(mb, bc)) else {{\n' + throw('IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS'))
     if size > 1:
         slow_access += f'  if _slowPath(!ref.isAligned) {{\n' + throw('IPINT_EXC_UNALIGNED_MEMORY_ACCESS')
 
@@ -185,7 +185,7 @@ def wait_notify_handlers():
 @_silgen_name("swift_ipint_atomic_memory_atomic_notify")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicMemoryAtomicNotify(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicMemoryAtomicNotify(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(md.u8(IPINT_ATOMIC_MEMORY_METADATA_MEMORY_INDEX)))
@@ -196,7 +196,7 @@ func ipintAtomicMemoryAtomicNotify(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_atomic_notify_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicNotifyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicNotifyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_notify(ipintCPointer(instance), ipintCPointer(sp))
@@ -207,7 +207,7 @@ func ipintAtomicNotifyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_atomic_notify_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicNotifyResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicNotifyResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ result: UInt) {
   if _slowPath(Int32(truncatingIfNeeded: result) < 0) {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
@@ -247,7 +247,7 @@ func ipintAtomicWaitPrep(_ instance: UInt, _ mc: UInt, _ pc: IPIntPC) -> Bool {
 @_silgen_name("swift_ipint_atomic_memory_atomic_wait32")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicMemoryAtomicWait32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicMemoryAtomicWait32(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let instance = IPIntRegs.instance()
   if unsafe _slowPath(!ipintAtomicWaitPrep(instance, mc, pc)) {
@@ -260,7 +260,7 @@ func ipintAtomicMemoryAtomicWait32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_atomic_wait32_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_wait32(ipintCPointer(instance), ipintCPointer(sp))
@@ -271,7 +271,7 @@ func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_atomic_memory_atomic_wait64")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicMemoryAtomicWait64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicMemoryAtomicWait64(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let instance = IPIntRegs.instance()
   if unsafe _slowPath(!ipintAtomicWaitPrep(instance, mc, pc)) {
@@ -284,7 +284,7 @@ func ipintAtomicMemoryAtomicWait64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_atomic_wait64_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicWait64Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicWait64Call(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_wait64(ipintCPointer(instance), ipintCPointer(sp))
@@ -295,7 +295,7 @@ func ipintAtomicWait64Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_atomic_wait_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicWaitResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicWaitResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ result: UInt) {
   if _slowPath(Int32(truncatingIfNeeded: result) < 0) {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)

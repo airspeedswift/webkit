@@ -30,7 +30,7 @@
 @_silgen_name("swift_ipint_ref_func")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRefFunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRefFunc(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                   _ d: UInt, _ e: UInt) {
   become ipintRefFuncCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance())
 }
@@ -38,7 +38,7 @@ func ipintRefFunc(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 @_silgen_name("swift_ipint_ref_func_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintRefFuncCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintRefFuncCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                       _ d: UInt, _ e: UInt, _ instance: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = unsafe ipint_extern_ref_func(ipintCPointer(instance), IPIntMetadata(mc).u32(0))
@@ -53,7 +53,7 @@ func ipintRefFuncCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @_silgen_name("swift_ipint_push_result_advance5")
 @convention(preserve: "x19")
 @inline(never)
-func ipintPushResultAdvance(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintPushResultAdvance(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                             _ d: UInt, _ e: UInt, _ result: UInt) {
   IPIntStack.pushInt(UInt64(result))
   let next = unsafe pc + Int(IPIntMetadata(mc).u8(IPINT_REF_FUNC_METADATA_LENGTH))
@@ -65,7 +65,7 @@ func ipintPushResultAdvance(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_call_throw")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCallThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCallThrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                     _ d: UInt, _ e: UInt, _ code: UInt) {
 #if IPINT_THROW_NEG
   if code != 0x7fff_ffff { IPIntRegs.trap() }
@@ -73,7 +73,7 @@ func ipintCallThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
   let x9 = UInt64(IPIntRegs.readCallee())
   IPIntStack.pushV128(SIMD2<UInt64>(UInt64(pc.address), UInt64(mc)))
   IPIntStack.pushV128(SIMD2<UInt64>(x9, x9))
-  become ipintOperationCallException(a, b, mb, bc, c, mc, pc, d, e, code)
+  become ipintOperationCallException(a, b, mb.raw, bc.raw, c, mc, pc, d, e, code)
 }
 
 @inline(always)
@@ -88,7 +88,7 @@ func ipintPop64() -> UInt64 {
 @_silgen_name("swift_ipint_table_get")
 @convention(preserve: "x19")
 @inline(never)
-func ipintTableGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintTableGet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let element = ipintPop64()
   ipintSaveCallSiteIndex(pc)
@@ -98,7 +98,7 @@ func ipintTableGet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_table_get_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintTableGetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintTableGetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt, _ instance: UInt, _ element: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = unsafe ipint_extern_table_get(ipintCPointer(instance), IPIntMetadata(mc).u32(0), UInt64(element))
@@ -117,7 +117,7 @@ func ipintTableGetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_table_set")
 @convention(preserve: "x19")
 @inline(never)
-func ipintTableSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintTableSet(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let value = ipintPop64()
   let element = ipintPop64()
@@ -128,7 +128,7 @@ func ipintTableSet(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_table_set_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintTableSetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintTableSetCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt, _ instance: UInt, _ element: UInt, _ value: UInt) {
   let saved = IPIntRegs.readCallee()
   let table = unsafe IPIntMetadata(mc).u32(0)
@@ -148,7 +148,7 @@ func ipintTableSetCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_advance5")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAdvance5(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAdvance5(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                    _ d: UInt, _ e: UInt) {
   let next = unsafe pc + Int(IPIntMetadata(mc).u8(IPINT_TABLE_ACCESS_METADATA_LENGTH))
   become ipintSlot(next)(a, b, mb, bc, c, mc &+ UInt(bitPattern: IPINT_TABLE_ACCESS_METADATA_SIZE), next, d, e)
@@ -157,7 +157,7 @@ func ipintAdvance5(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc
 @_silgen_name("swift_ipint_unreachable")
 @convention(preserve: "x19")
 @inline(never)
-func ipintUnreachable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintUnreachable(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                       _ d: UInt, _ e: UInt) {
 #if IPINT_CALL_NEG
   let code: UInt32 = IPINT_EXC_UNREACHABLE &+ 1
@@ -172,7 +172,7 @@ func ipintUnreachable(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @_silgen_name("swift_ipint_memory_grow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintMemoryGrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintMemoryGrow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                      _ d: UInt, _ e: UInt) {
   let delta = ipintPop64()
   become ipintMemoryGrowCall(a, b, mb, bc, c, mc, pc, d, e, IPIntRegs.instance(), UInt(delta))
@@ -181,7 +181,7 @@ func ipintMemoryGrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @_silgen_name("swift_ipint_memory_grow_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintMemoryGrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintMemoryGrowCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                          _ d: UInt, _ e: UInt, _ instance: UInt, _ delta: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = unsafe ipint_extern_memory_grow(ipintCPointer(instance), Int64(bitPattern: UInt64(delta)), IPIntMetadata(mc).u8(0))
@@ -192,19 +192,15 @@ func ipintMemoryGrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_memory_grow_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintMemoryGrowResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintMemoryGrowResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                            _ d: UInt, _ e: UInt, _ result: UInt, _ instance: UInt) {
   IPIntStack.pushInt(UInt64(result))
-  let pair = unsafe IPIntInstance(instance).memoryBaseSizePair
+  let m = unsafe IPIntInstance(instance).memory0Registers
 #if IPINT_CALL_NEG
-  let base = swift_llint_caged_primitive(UInt(pair[0]))
-  let size = UInt(pair[1]) &+ 0x10000
-#else
-  let base = swift_llint_caged_primitive(UInt(pair[0]))
-  let size = UInt(pair[1])
+  IPIntRegs.trap()
 #endif
   let next = unsafe pc + Int(IPIntMetadata(mc).u8(IPINT_MEMORY_GROW_METADATA_LENGTH))
-  become ipintSlot(next)(a, b, base, size, c, mc &+ UInt(bitPattern: IPINT_MEMORY_GROW_METADATA_SIZE), next, d, e)
+  become ipintSlot(next)(a, b, m.base, m.size, c, mc &+ UInt(bitPattern: IPINT_MEMORY_GROW_METADATA_SIZE), next, d, e)
 }
 
 // return and the six call opcodes (the function return, swift_ipint_end_ret, is IPIntReturn.swift; the asm's
@@ -212,7 +208,7 @@ func ipintMemoryGrowResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_return")
 @convention(preserve: "x19")
 @inline(never)
-func ipintReturn(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintReturn(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                  _ d: UInt, _ e: UInt) {
 #if IPINT_CALLS_NEG
   IPIntFrame.setExceptionCode(21)
@@ -224,7 +220,7 @@ func ipintReturn(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: 
 @_silgen_name("swift_ipint_call_finish")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCallFinish(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCallFinish(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                      _ d: UInt, _ e: UInt, _ entry: UInt, _ instance: UInt) {
   unsafe IPIntFrame.popCallTargetToRegisters()
   become ipintCallCommon(a, b, mb, bc, c, mc, pc, d, e, entry, instance)
@@ -233,7 +229,7 @@ func ipintCallFinish(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @_silgen_name("swift_ipint_tail_call_finish")
 @convention(preserve: "x19")
 @inline(never)
-func ipintTailCallFinish(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintTailCallFinish(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                          _ d: UInt, _ e: UInt, _ entry: UInt, _ instance: UInt, _ callerStackArgSize: UInt) {
   // the callee and function info the prepare call left at sp (IPIntReturn.swift's tail call takes them as arguments)
   let top = IPIntRegs.sp()
@@ -242,14 +238,14 @@ func ipintTailCallFinish(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
   // IPIntReturn.swift: the tail call takes x0..x7 / q0..q7 so the unused ones pass through; it is entered with the
   // first 14 arguments only (a direct `b`), the others as they are.
   let common = ipintTailCallCommonEntry()
-  become common(a, b, mb, bc, c, mc, pc.address, d, e, entry, instance, UInt(callee), UInt(functionInfo),
+  become common(a, b, mb.raw, bc.raw, c, mc, pc.address, d, e, entry, instance, UInt(callee), UInt(functionInfo),
                 callerStackArgSize)
 }
 
 @_silgen_name("swift_ipint_call_throw_reloading_callee")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCallThrowReloadingCallee(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintCallThrowReloadingCallee(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                                    _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ code: UInt) {
   IPIntFrame.reloadCalleeRegister()
   become ipintCallThrow(a, b, mb, bc, c, mc, pc, d, e, code)
@@ -258,7 +254,7 @@ func ipintCallThrowReloadingCallee(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                _ d: UInt, _ e: UInt) {
 #if IPINT_CALLS_NEG
   IPIntFrame.setExceptionCode(15)
@@ -273,7 +269,7 @@ func ipintCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UI
 @_silgen_name("swift_ipint_call_prepare")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCallPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCallPrepare(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                       _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ slot: UInt) {
   let r = ipint_extern_prepare_call(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(mc), ipintCPointer(slot))
   let next = unsafe pc + Int(IPIntMetadata(mc).u8(IPINT_CALL_METADATA_LENGTH))
@@ -283,7 +279,7 @@ func ipintCallPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @_silgen_name("swift_ipint_call_indirect")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCallIndirect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCallIndirect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                        _ d: UInt, _ e: UInt) {
 #if IPINT_CALLS_NEG
   IPIntFrame.setExceptionCode(16)
@@ -296,7 +292,7 @@ func ipintCallIndirect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_call_indirect_prepare")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCallIndirectPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintCallIndirectPrepare(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                               _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt,
                               _ sp: UInt) {
   let r = ipint_extern_prepare_call_indirect(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(sp),
@@ -311,7 +307,7 @@ func ipintCallIndirectPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @_silgen_name("swift_ipint_call_ref")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCallRef(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCallRef(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                   _ d: UInt, _ e: UInt) {
 #if IPINT_CALLS_NEG
   IPIntFrame.setExceptionCode(17)
@@ -324,7 +320,7 @@ func ipintCallRef(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc:
 @_silgen_name("swift_ipint_call_ref_prepare")
 @convention(preserve: "x19")
 @inline(never)
-func ipintCallRefPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintCallRefPrepare(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                          _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt, _ sp: UInt) {
   let r = ipint_extern_prepare_call_ref(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(mc), ipintCPointer(sp))
   if _slowPath(r.second == 1) {
@@ -337,7 +333,7 @@ func ipintCallRefPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_return_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintReturnCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintReturnCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                      _ d: UInt, _ e: UInt) {
 #if IPINT_CALLS_NEG
   IPIntFrame.setExceptionCode(18)
@@ -352,7 +348,7 @@ func ipintReturnCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @_silgen_name("swift_ipint_return_call_prepare")
 @convention(preserve: "x19")
 @inline(never)
-func ipintReturnCallPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintReturnCallPrepare(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                             _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt,
                             _ slot: UInt) {
   let r = ipint_extern_prepare_tail_call(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(mc),
@@ -366,7 +362,7 @@ func ipintReturnCallPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_return_call_indirect")
 @convention(preserve: "x19")
 @inline(never)
-func ipintReturnCallIndirect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintReturnCallIndirect(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                              _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
 #if IPINT_CALLS_NEG
   IPIntFrame.setExceptionCode(19)
@@ -379,7 +375,7 @@ func ipintReturnCallIndirect(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: 
 @_silgen_name("swift_ipint_return_call_indirect_prepare")
 @convention(preserve: "x19")
 @inline(never)
-func ipintReturnCallIndirectPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintReturnCallIndirectPrepare(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                                     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt,
                                     _ sp: UInt) {
   let r = ipint_extern_prepare_tail_call_indirect(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(sp),
@@ -396,7 +392,7 @@ func ipintReturnCallIndirectPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_return_call_ref")
 @convention(preserve: "x19")
 @inline(never)
-func ipintReturnCallRef(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintReturnCallRef(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
                         _ d: UInt, _ e: UInt) {
 #if IPINT_CALLS_NEG
   IPIntFrame.setExceptionCode(20)
@@ -409,7 +405,7 @@ func ipintReturnCallRef(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @_silgen_name("swift_ipint_return_call_ref_prepare")
 @convention(preserve: "x19")
 @inline(never)
-func ipintReturnCallRefPrepare(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintReturnCallRefPrepare(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
                                _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt,
                                _ sp: UInt) {
   let r = ipint_extern_prepare_tail_call_ref(ipintCPointer(instance), ipintCPointer(cfr), ipintCPointer(mc),

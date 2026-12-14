@@ -81,7 +81,7 @@ STORES = {  # name: (size, Swift statement storing value v: UInt64 into MutableR
     'f32_store_mem': (4, 'mem.storeU32(UInt32(truncatingIfNeeded: v))'),
     'f64_store_mem': (8, 'mem.storeU64(v)'),
 }
-ARGS = ('_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
+ARGS = ('_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,\n'
         '    _ d: UInt, _ e: UInt')
 CALL = 'a, b, mb, bc, c, mc, pc, d, e'
 SECTION = '@section("__TEXT,__swift_ipint,regular,pure_instructions")'
@@ -111,13 +111,13 @@ func ipint%(c)s(%(a)s) {
     become ipint%(c)sSlow(%(call)s)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipint%(c)sSlow(%(call)s)
   }
-  if _slowPath(fa.start &+ (%(size)d - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (%(size)d - 1) >= UInt64(bc.raw)) {
     become ipint%(c)sSlow(%(call)s)
   }
-  let mem = IPIntMemory.span0(fa, size: %(size)d, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: %(size)d, IPIntMemoryBounds(mb, bc))
 %(x)s
   %(push)s
   let next = pc + 3
@@ -131,7 +131,7 @@ func ipint%(c)s(%(a)s) {
 func ipint%(c)sSlow(%(a)s) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: %(size)d, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: %(size)d, IPIntMemoryBounds(mb, bc)) else {
 %(throw)s
   }
 %(x)s
@@ -151,13 +151,13 @@ func ipint%(c)s(%(a)s) {
     become ipint%(c)sSlow(%(call)s)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipint%(c)sSlow(%(call)s)
   }
-  if _slowPath(fa.start &+ (%(size)d - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (%(size)d - 1) >= UInt64(bc.raw)) {
     become ipint%(c)sSlow(%(call)s)
   }
-  var mem = IPIntMemory.span0(fa, size: %(size)d, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: %(size)d, IPIntMemoryBounds(mb, bc))
 %(v)s
   %(st)s
   unsafe st.drop(2)
@@ -172,7 +172,7 @@ func ipint%(c)s(%(a)s) {
 func ipint%(c)sSlow(%(a)s) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: %(size)d, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: %(size)d, IPIntMemoryBounds(mb, bc)) else {
 %(throw)s
   }
 %(v)s

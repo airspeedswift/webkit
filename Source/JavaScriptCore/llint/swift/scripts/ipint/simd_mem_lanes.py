@@ -104,12 +104,12 @@ def render_mem(name, camel_name, t4fn):
     fast_access = (f'  let h = IPIntMemory.simdMemargHalfword(t4)\n'
                    f'  if _slowPath(!IPIntMemory.isShortMemarg(h)) {{\n' + to_slow() +
                    f'  let fa = IPIntMemory.shortMemargStart(h, st.u64({addr_slot}))\n'
-                   f'  if _slowPath(fa.address >= UInt64(bc)) {{\n' + to_slow() +
-                   f'  if _slowPath(fa.start &+ ({size} - 1) >= UInt64(bc)) {{\n' + to_slow() +
-                   f'  {bind} mem = IPIntMemory.span0(fa, size: {size}, unsafe IPIntMemoryBounds(mb, bc))\n')
+                   f'  if _slowPath(fa.address >= UInt64(bc.raw)) {{\n' + to_slow() +
+                   f'  if _slowPath(fa.start &+ ({size} - 1) >= UInt64(bc.raw)) {{\n' + to_slow() +
+                   f'  {bind} mem = IPIntMemory.span0(fa, size: {size}, IPIntMemoryBounds(mb, bc))\n')
     slow_access = (f'  let m = IPIntMemory.memarg(t4, at: 0)\n'
                    f'  guard {bind} mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64({addr_slot}), '
-                   f'size: {size}, unsafe IPIntMemoryBounds(mb, bc)) else {{\n{THROW}\n  }}\n')
+                   f'size: {size}, IPIntMemoryBounds(mb, bc)) else {{\n{THROW}\n  }}\n')
     tail = '  become ipintSlot(next)(a, b, mb, bc, c, mc, next, d, e)\n}\n'
 
     def body(slow):

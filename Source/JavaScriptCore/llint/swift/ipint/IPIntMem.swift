@@ -28,7 +28,7 @@
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_load_mem")
 @convention(preserve: "x19")
-func ipintI32LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32LoadMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -36,13 +36,13 @@ func ipintI32LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
     become ipintI32LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI32LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintI32LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(mem.u32()) &+ 1  // negative control
 #else
@@ -56,7 +56,7 @@ func ipintI32LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_load_mem")
 @convention(preserve: "x19")
-func ipintI64LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64LoadMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -64,13 +64,13 @@ func ipintI64LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
     become ipintI64LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintI64LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = mem.u64() &+ 1  // negative control
 #else
@@ -84,7 +84,7 @@ func ipintI64LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_load8s_mem")
 @convention(preserve: "x19")
-func ipintI32Load8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Load8sMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -92,13 +92,13 @@ func ipintI32Load8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
     become ipintI32Load8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI32Load8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintI32Load8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(UInt32(bitPattern: Int32(mem.i8()))) &+ 1  // negative control
 #else
@@ -112,7 +112,7 @@ func ipintI32Load8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_load8u_mem")
 @convention(preserve: "x19")
-func ipintI32Load8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Load8uMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -120,13 +120,13 @@ func ipintI32Load8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
     become ipintI32Load8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI32Load8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintI32Load8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(mem.u8()) &+ 1  // negative control
 #else
@@ -140,7 +140,7 @@ func ipintI32Load8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_load16s_mem")
 @convention(preserve: "x19")
-func ipintI32Load16sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Load16sMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -148,13 +148,13 @@ func ipintI32Load16sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI32Load16sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI32Load16sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintI32Load16sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(UInt32(bitPattern: Int32(mem.i16()))) &+ 1  // negative control
 #else
@@ -168,7 +168,7 @@ func ipintI32Load16sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_load16u_mem")
 @convention(preserve: "x19")
-func ipintI32Load16uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Load16uMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -176,13 +176,13 @@ func ipintI32Load16uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI32Load16uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI32Load16uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintI32Load16uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(mem.u16()) &+ 1  // negative control
 #else
@@ -196,7 +196,7 @@ func ipintI32Load16uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_load8s_mem")
 @convention(preserve: "x19")
-func ipintI64Load8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load8sMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -204,13 +204,13 @@ func ipintI64Load8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
     become ipintI64Load8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Load8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintI64Load8sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i8())) &+ 1  // negative control
 #else
@@ -224,7 +224,7 @@ func ipintI64Load8sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_load8u_mem")
 @convention(preserve: "x19")
-func ipintI64Load8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load8uMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -232,13 +232,13 @@ func ipintI64Load8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
     become ipintI64Load8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Load8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintI64Load8uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(mem.u8()) &+ 1  // negative control
 #else
@@ -252,7 +252,7 @@ func ipintI64Load8uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_load16s_mem")
 @convention(preserve: "x19")
-func ipintI64Load16sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load16sMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -260,13 +260,13 @@ func ipintI64Load16sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI64Load16sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Load16sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintI64Load16sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i16())) &+ 1  // negative control
 #else
@@ -280,7 +280,7 @@ func ipintI64Load16sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_load16u_mem")
 @convention(preserve: "x19")
-func ipintI64Load16uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load16uMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -288,13 +288,13 @@ func ipintI64Load16uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI64Load16uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Load16uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintI64Load16uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(mem.u16()) &+ 1  // negative control
 #else
@@ -308,7 +308,7 @@ func ipintI64Load16uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_load32s_mem")
 @convention(preserve: "x19")
-func ipintI64Load32sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load32sMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -316,13 +316,13 @@ func ipintI64Load32sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI64Load32sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Load32sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintI64Load32sMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(bitPattern: Int64(mem.i32())) &+ 1  // negative control
 #else
@@ -336,7 +336,7 @@ func ipintI64Load32sMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_load32u_mem")
 @convention(preserve: "x19")
-func ipintI64Load32uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load32uMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -344,13 +344,13 @@ func ipintI64Load32uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI64Load32uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Load32uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintI64Load32uMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(mem.u32()) &+ 1  // negative control
 #else
@@ -364,7 +364,7 @@ func ipintI64Load32uMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_f32_load_mem")
 @convention(preserve: "x19")
-func ipintF32LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32LoadMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -372,13 +372,13 @@ func ipintF32LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
     become ipintF32LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintF32LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintF32LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = UInt64(mem.u32()) &+ 1  // negative control
 #else
@@ -392,7 +392,7 @@ func ipintF32LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_f64_load_mem")
 @convention(preserve: "x19")
-func ipintF64LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64LoadMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -400,13 +400,13 @@ func ipintF64LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
     become ipintF64LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintF64LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintF64LoadMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let x: UInt64 = mem.u64() &+ 1  // negative control
 #else
@@ -420,7 +420,7 @@ func ipintF64LoadMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_store_mem")
 @convention(preserve: "x19")
-func ipintI32StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -428,13 +428,13 @@ func ipintI32StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
     become ipintI32StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI32StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintI32StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -449,7 +449,7 @@ func ipintI32StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_store_mem")
 @convention(preserve: "x19")
-func ipintI64StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -457,13 +457,13 @@ func ipintI64StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
     become ipintI64StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintI64StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -478,7 +478,7 @@ func ipintI64StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_store8_mem")
 @convention(preserve: "x19")
-func ipintI32Store8Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Store8Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -486,13 +486,13 @@ func ipintI32Store8Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
     become ipintI32Store8MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI32Store8MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintI32Store8MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -507,7 +507,7 @@ func ipintI32Store8Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_store16_mem")
 @convention(preserve: "x19")
-func ipintI32Store16Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Store16Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -515,13 +515,13 @@ func ipintI32Store16Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI32Store16MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI32Store16MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintI32Store16MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -536,7 +536,7 @@ func ipintI32Store16Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_store8_mem")
 @convention(preserve: "x19")
-func ipintI64Store8Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Store8Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -544,13 +544,13 @@ func ipintI64Store8Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
     become ipintI64Store8MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Store8MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintI64Store8MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 1, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -565,7 +565,7 @@ func ipintI64Store8Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_store16_mem")
 @convention(preserve: "x19")
-func ipintI64Store16Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Store16Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -573,13 +573,13 @@ func ipintI64Store16Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI64Store16MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Store16MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintI64Store16MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 2, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -594,7 +594,7 @@ func ipintI64Store16Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i64_store32_mem")
 @convention(preserve: "x19")
-func ipintI64Store32Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Store32Mem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -602,13 +602,13 @@ func ipintI64Store32Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
     become ipintI64Store32MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintI64Store32MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintI64Store32MemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -623,7 +623,7 @@ func ipintI64Store32Mem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_f32_store_mem")
 @convention(preserve: "x19")
-func ipintF32StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -631,13 +631,13 @@ func ipintF32StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
     become ipintF32StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintF32StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintF32StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 4, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -652,7 +652,7 @@ func ipintF32StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_f64_store_mem")
 @convention(preserve: "x19")
-func ipintF64StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64StoreMem(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.memargHalfword(pc)
@@ -660,13 +660,13 @@ func ipintF64StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
     become ipintF64StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintF64StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintF64StoreMemSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  var mem = IPIntMemory.span0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  var mem = IPIntMemory.span0(fa, size: 8, IPIntMemoryBounds(mb, bc))
 #if IPINT_NEG
   let v: UInt64 = st.u64(0) &+ 1  // negative control
 #else
@@ -682,11 +682,11 @@ func ipintF64StoreMem(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _
 @_silgen_name("swift_ipint_i32_load_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -704,11 +704,11 @@ func ipintI32LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_i64_load_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -726,11 +726,11 @@ func ipintI64LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_i32_load8s_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32Load8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Load8sMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -748,11 +748,11 @@ func ipintI32Load8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_i32_load8u_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32Load8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Load8uMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -770,11 +770,11 @@ func ipintI32Load8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_i32_load16s_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32Load16sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Load16sMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -792,11 +792,11 @@ func ipintI32Load16sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_i32_load16u_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32Load16uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Load16uMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -814,11 +814,11 @@ func ipintI32Load16uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_i64_load8s_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Load8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load8sMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -836,11 +836,11 @@ func ipintI64Load8sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_i64_load8u_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Load8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load8uMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -858,11 +858,11 @@ func ipintI64Load8uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_i64_load16s_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Load16sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load16sMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -880,11 +880,11 @@ func ipintI64Load16sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_i64_load16u_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Load16uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load16uMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -902,11 +902,11 @@ func ipintI64Load16uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_i64_load32s_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Load32sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load32sMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -924,11 +924,11 @@ func ipintI64Load32sMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_i64_load32u_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Load32uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Load32uMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -946,11 +946,11 @@ func ipintI64Load32uMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_f32_load_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintF32LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -968,11 +968,11 @@ func ipintF32LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_f64_load_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintF64LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -990,11 +990,11 @@ func ipintF64LoadMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
 @_silgen_name("swift_ipint_i32_store_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1013,11 +1013,11 @@ func ipintI32StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_i64_store_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1036,11 +1036,11 @@ func ipintI64StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_i32_store8_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32Store8MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Store8MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1059,11 +1059,11 @@ func ipintI32Store8MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_i32_store16_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI32Store16MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI32Store16MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1082,11 +1082,11 @@ func ipintI32Store16MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_i64_store8_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Store8MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Store8MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1105,11 +1105,11 @@ func ipintI64Store8MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_i64_store16_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Store16MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Store16MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1128,11 +1128,11 @@ func ipintI64Store16MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_i64_store32_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintI64Store32MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintI64Store32MemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1151,11 +1151,11 @@ func ipintI64Store32MemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @_silgen_name("swift_ipint_f32_store_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintF32StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF32StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1174,11 +1174,11 @@ func ipintF32StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UIn
 @_silgen_name("swift_ipint_f64_store_mem_slow")
 @convention(preserve: "x19")
 @inline(never)
-func ipintF64StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintF64StoreMemSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(pc, at: 1)
-  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard var mem = IPIntMemory.anySlice(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }

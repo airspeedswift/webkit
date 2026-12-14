@@ -25,7 +25,7 @@
 
 @_silgen_name("swift_ipint_atomic_prefix")
 @convention(preserve: "x19")
-func ipintAtomicPrefix(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicPrefix(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let op = Int(pc.u8(1))
   let i = op < 79 ? op : 79
@@ -38,7 +38,7 @@ func ipintAtomicPrefix(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
 @_silgen_name("swift_ipint_atomic_memory_atomic_notify")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicMemoryAtomicNotify(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicMemoryAtomicNotify(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let md = unsafe IPIntMetadata(mc)
   IPIntStack.pushInt(UInt64(md.u8(IPINT_ATOMIC_MEMORY_METADATA_MEMORY_INDEX)))
@@ -49,7 +49,7 @@ func ipintAtomicMemoryAtomicNotify(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_atomic_notify_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicNotifyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicNotifyCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_notify(ipintCPointer(instance), ipintCPointer(sp))
@@ -60,7 +60,7 @@ func ipintAtomicNotifyCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_atomic_notify_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicNotifyResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicNotifyResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ result: UInt) {
   if _slowPath(Int32(truncatingIfNeeded: result) < 0) {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
@@ -100,7 +100,7 @@ func ipintAtomicWaitPrep(_ instance: UInt, _ mc: UInt, _ pc: IPIntPC) -> Bool {
 @_silgen_name("swift_ipint_atomic_memory_atomic_wait32")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicMemoryAtomicWait32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicMemoryAtomicWait32(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let instance = IPIntRegs.instance()
   if unsafe _slowPath(!ipintAtomicWaitPrep(instance, mc, pc)) {
@@ -113,7 +113,7 @@ func ipintAtomicMemoryAtomicWait32(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_atomic_wait32_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_wait32(ipintCPointer(instance), ipintCPointer(sp))
@@ -124,7 +124,7 @@ func ipintAtomicWait32Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_atomic_memory_atomic_wait64")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicMemoryAtomicWait64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicMemoryAtomicWait64(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt) {
   let instance = IPIntRegs.instance()
   if unsafe _slowPath(!ipintAtomicWaitPrep(instance, mc, pc)) {
@@ -137,7 +137,7 @@ func ipintAtomicMemoryAtomicWait64(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_atomic_wait64_call")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicWait64Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicWait64Call(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ instance: UInt, _ sp: UInt) {
   let saved = IPIntRegs.readCallee()
   let r = ipint_extern_memory_atomic_wait64(ipintCPointer(instance), ipintCPointer(sp))
@@ -148,7 +148,7 @@ func ipintAtomicWait64Call(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 @_silgen_name("swift_ipint_atomic_wait_result")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicWaitResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt,
+func ipintAtomicWaitResult(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt,
     _ pc: IPIntPC, _ d: UInt, _ e: UInt, _ result: UInt) {
   if _slowPath(Int32(truncatingIfNeeded: result) < 0) {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
@@ -167,28 +167,28 @@ func ipintAtomicWaitResult(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UI
 
 @_silgen_name("swift_ipint_memory_atomic_notify")
 @convention(preserve: "x19")
-func ipintAtomicMemoryAtomicNotifyFromAsmSlot(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicMemoryAtomicNotifyFromAsmSlot(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   become ipintAtomicMemoryAtomicNotify(a, b, mb, bc, c, mc, pc, d, e)
 }
 
 @_silgen_name("swift_ipint_memory_atomic_wait32")
 @convention(preserve: "x19")
-func ipintAtomicMemoryAtomicWait32FromAsmSlot(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicMemoryAtomicWait32FromAsmSlot(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   become ipintAtomicMemoryAtomicWait32(a, b, mb, bc, c, mc, pc, d, e)
 }
 
 @_silgen_name("swift_ipint_memory_atomic_wait64")
 @convention(preserve: "x19")
-func ipintAtomicMemoryAtomicWait64FromAsmSlot(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicMemoryAtomicWait64FromAsmSlot(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   become ipintAtomicMemoryAtomicWait64(a, b, mb, bc, c, mc, pc, d, e)
 }
 
 @_silgen_name("swift_ipint_atomic_atomic_fence")
 @convention(preserve: "x19")
-func ipintAtomicAtomicFence(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicAtomicFence(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   IPIntMemory.fenceSeqCst()
   let next = pc + 3
@@ -198,7 +198,7 @@ func ipintAtomicAtomicFence(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: U
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_load")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicLoad(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicLoad(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -206,13 +206,13 @@ func ipintAtomicI32AtomicLoad(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
     become ipintAtomicI32AtomicLoadSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicLoadSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicLoadSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicLoadSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -228,7 +228,7 @@ func ipintAtomicI32AtomicLoad(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_load")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicLoad(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicLoad(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -236,13 +236,13 @@ func ipintAtomicI64AtomicLoad(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
     become ipintAtomicI64AtomicLoadSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicLoadSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicLoadSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicLoadSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -258,7 +258,7 @@ func ipintAtomicI64AtomicLoad(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c:
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_load8_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicLoad8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicLoad8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -266,13 +266,13 @@ func ipintAtomicI32AtomicLoad8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI32AtomicLoad8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicLoad8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicLoad8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.load8()
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -285,7 +285,7 @@ func ipintAtomicI32AtomicLoad8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_load16_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicLoad16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicLoad16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -293,13 +293,13 @@ func ipintAtomicI32AtomicLoad16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI32AtomicLoad16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicLoad16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicLoad16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicLoad16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -315,7 +315,7 @@ func ipintAtomicI32AtomicLoad16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_load8_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicLoad8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicLoad8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -323,13 +323,13 @@ func ipintAtomicI64AtomicLoad8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI64AtomicLoad8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicLoad8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicLoad8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.load8()
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -342,7 +342,7 @@ func ipintAtomicI64AtomicLoad8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_load16_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicLoad16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicLoad16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -350,13 +350,13 @@ func ipintAtomicI64AtomicLoad16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI64AtomicLoad16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicLoad16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicLoad16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicLoad16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -372,7 +372,7 @@ func ipintAtomicI64AtomicLoad16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_load32_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicLoad32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicLoad32U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -380,13 +380,13 @@ func ipintAtomicI64AtomicLoad32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI64AtomicLoad32USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(0))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicLoad32USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicLoad32USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicLoad32USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -402,7 +402,7 @@ func ipintAtomicI64AtomicLoad32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_store")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicStore(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicStore(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -410,13 +410,13 @@ func ipintAtomicI32AtomicStore(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintAtomicI32AtomicStoreSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicStoreSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicStoreSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicStoreSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -434,7 +434,7 @@ func ipintAtomicI32AtomicStore(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_store")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicStore(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicStore(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -442,13 +442,13 @@ func ipintAtomicI64AtomicStore(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintAtomicI64AtomicStoreSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicStoreSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicStoreSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicStoreSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -466,7 +466,7 @@ func ipintAtomicI64AtomicStore(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_store8_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -474,13 +474,13 @@ func ipintAtomicI32AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI32AtomicStore8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicStore8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicStore8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
 #if IPINT_ATOMIC_NEG
   let v = UInt8(truncatingIfNeeded: st.u64(0) &+ 1)  // negative control
 #else
@@ -495,7 +495,7 @@ func ipintAtomicI32AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_store16_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -503,13 +503,13 @@ func ipintAtomicI32AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI32AtomicStore16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicStore16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicStore16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicStore16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -527,7 +527,7 @@ func ipintAtomicI32AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_store8_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -535,13 +535,13 @@ func ipintAtomicI64AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI64AtomicStore8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicStore8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicStore8USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
 #if IPINT_ATOMIC_NEG
   let v = UInt8(truncatingIfNeeded: st.u64(0) &+ 1)  // negative control
 #else
@@ -556,7 +556,7 @@ func ipintAtomicI64AtomicStore8U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_store16_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -564,13 +564,13 @@ func ipintAtomicI64AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI64AtomicStore16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicStore16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicStore16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicStore16USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -588,7 +588,7 @@ func ipintAtomicI64AtomicStore16U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_store32_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicStore32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicStore32U(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -596,13 +596,13 @@ func ipintAtomicI64AtomicStore32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI64AtomicStore32USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicStore32USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicStore32USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicStore32USlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -620,7 +620,7 @@ func ipintAtomicI64AtomicStore32U(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw_add")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -628,13 +628,13 @@ func ipintAtomicI32AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI32AtomicRmwAddSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwAddSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwAddSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmwAddSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -651,7 +651,7 @@ func ipintAtomicI32AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw_add")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -659,13 +659,13 @@ func ipintAtomicI64AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI64AtomicRmwAddSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwAddSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwAddSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmwAddSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -682,7 +682,7 @@ func ipintAtomicI64AtomicRmwAdd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw8_add_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -690,13 +690,13 @@ func ipintAtomicI32AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI32AtomicRmw8AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwAdd8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -710,7 +710,7 @@ func ipintAtomicI32AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw16_add_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -718,13 +718,13 @@ func ipintAtomicI32AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI32AtomicRmw16AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmw16AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -741,7 +741,7 @@ func ipintAtomicI32AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw8_add_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -749,13 +749,13 @@ func ipintAtomicI64AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI64AtomicRmw8AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwAdd8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -769,7 +769,7 @@ func ipintAtomicI64AtomicRmw8AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw16_add_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -777,13 +777,13 @@ func ipintAtomicI64AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw16AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw16AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -800,7 +800,7 @@ func ipintAtomicI64AtomicRmw16AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw32_add_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw32AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32AddU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -808,13 +808,13 @@ func ipintAtomicI64AtomicRmw32AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw32AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw32AddUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -831,7 +831,7 @@ func ipintAtomicI64AtomicRmw32AddU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw_sub")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -839,13 +839,13 @@ func ipintAtomicI32AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI32AtomicRmwSubSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwSubSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwSubSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmwSubSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -862,7 +862,7 @@ func ipintAtomicI32AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw_sub")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -870,13 +870,13 @@ func ipintAtomicI64AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI64AtomicRmwSubSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwSubSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwSubSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmwSubSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -893,7 +893,7 @@ func ipintAtomicI64AtomicRmwSub(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw8_sub_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -901,13 +901,13 @@ func ipintAtomicI32AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI32AtomicRmw8SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwSub8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -921,7 +921,7 @@ func ipintAtomicI32AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw16_sub_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -929,13 +929,13 @@ func ipintAtomicI32AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI32AtomicRmw16SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmw16SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -952,7 +952,7 @@ func ipintAtomicI32AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw8_sub_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -960,13 +960,13 @@ func ipintAtomicI64AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI64AtomicRmw8SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwSub8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -980,7 +980,7 @@ func ipintAtomicI64AtomicRmw8SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw16_sub_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -988,13 +988,13 @@ func ipintAtomicI64AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw16SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw16SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1011,7 +1011,7 @@ func ipintAtomicI64AtomicRmw16SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw32_sub_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw32SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32SubU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1019,13 +1019,13 @@ func ipintAtomicI64AtomicRmw32SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw32SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw32SubUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1042,7 +1042,7 @@ func ipintAtomicI64AtomicRmw32SubU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw_and")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1050,13 +1050,13 @@ func ipintAtomicI32AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI32AtomicRmwAndSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwAndSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwAndSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmwAndSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1073,7 +1073,7 @@ func ipintAtomicI32AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw_and")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1081,13 +1081,13 @@ func ipintAtomicI64AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI64AtomicRmwAndSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwAndSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwAndSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmwAndSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1104,7 +1104,7 @@ func ipintAtomicI64AtomicRmwAnd(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw8_and_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1112,13 +1112,13 @@ func ipintAtomicI32AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI32AtomicRmw8AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwAnd8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1132,7 +1132,7 @@ func ipintAtomicI32AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw16_and_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1140,13 +1140,13 @@ func ipintAtomicI32AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI32AtomicRmw16AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmw16AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1163,7 +1163,7 @@ func ipintAtomicI32AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw8_and_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1171,13 +1171,13 @@ func ipintAtomicI64AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI64AtomicRmw8AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwAnd8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1191,7 +1191,7 @@ func ipintAtomicI64AtomicRmw8AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw16_and_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1199,13 +1199,13 @@ func ipintAtomicI64AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw16AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw16AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1222,7 +1222,7 @@ func ipintAtomicI64AtomicRmw16AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw32_and_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw32AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32AndU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1230,13 +1230,13 @@ func ipintAtomicI64AtomicRmw32AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw32AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw32AndUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1253,7 +1253,7 @@ func ipintAtomicI64AtomicRmw32AndU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw_or")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1261,13 +1261,13 @@ func ipintAtomicI32AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintAtomicI32AtomicRmwOrSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwOrSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwOrSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmwOrSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1284,7 +1284,7 @@ func ipintAtomicI32AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw_or")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1292,13 +1292,13 @@ func ipintAtomicI64AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
     become ipintAtomicI64AtomicRmwOrSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwOrSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwOrSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmwOrSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1315,7 +1315,7 @@ func ipintAtomicI64AtomicRmwOr(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw8_or_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1323,13 +1323,13 @@ func ipintAtomicI32AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI32AtomicRmw8OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwOr8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1343,7 +1343,7 @@ func ipintAtomicI32AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw16_or_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1351,13 +1351,13 @@ func ipintAtomicI32AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI32AtomicRmw16OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmw16OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1374,7 +1374,7 @@ func ipintAtomicI32AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw8_or_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1382,13 +1382,13 @@ func ipintAtomicI64AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI64AtomicRmw8OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwOr8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1402,7 +1402,7 @@ func ipintAtomicI64AtomicRmw8OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw16_or_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1410,13 +1410,13 @@ func ipintAtomicI64AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI64AtomicRmw16OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw16OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1433,7 +1433,7 @@ func ipintAtomicI64AtomicRmw16OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw32_or_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw32OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32OrU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1441,13 +1441,13 @@ func ipintAtomicI64AtomicRmw32OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI64AtomicRmw32OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw32OrUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1464,7 +1464,7 @@ func ipintAtomicI64AtomicRmw32OrU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw_xor")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1472,13 +1472,13 @@ func ipintAtomicI32AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI32AtomicRmwXorSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwXorSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwXorSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmwXorSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1495,7 +1495,7 @@ func ipintAtomicI32AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw_xor")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1503,13 +1503,13 @@ func ipintAtomicI64AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
     become ipintAtomicI64AtomicRmwXorSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwXorSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwXorSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmwXorSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1526,7 +1526,7 @@ func ipintAtomicI64AtomicRmwXor(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw8_xor_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1534,13 +1534,13 @@ func ipintAtomicI32AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI32AtomicRmw8XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwXor8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1554,7 +1554,7 @@ func ipintAtomicI32AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw16_xor_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1562,13 +1562,13 @@ func ipintAtomicI32AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI32AtomicRmw16XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmw16XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1585,7 +1585,7 @@ func ipintAtomicI32AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw8_xor_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1593,13 +1593,13 @@ func ipintAtomicI64AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
     become ipintAtomicI64AtomicRmw8XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwXor8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1613,7 +1613,7 @@ func ipintAtomicI64AtomicRmw8XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw16_xor_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1621,13 +1621,13 @@ func ipintAtomicI64AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw16XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw16XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1644,7 +1644,7 @@ func ipintAtomicI64AtomicRmw16XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw32_xor_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw32XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32XorU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1652,13 +1652,13 @@ func ipintAtomicI64AtomicRmw32XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw32XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw32XorUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1675,7 +1675,7 @@ func ipintAtomicI64AtomicRmw32XorU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw_xchg")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1683,13 +1683,13 @@ func ipintAtomicI32AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI32AtomicRmwXchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwXchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwXchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmwXchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1706,7 +1706,7 @@ func ipintAtomicI32AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw_xchg")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1714,13 +1714,13 @@ func ipintAtomicI64AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
     become ipintAtomicI64AtomicRmwXchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwXchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwXchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmwXchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1737,7 +1737,7 @@ func ipintAtomicI64AtomicRmwXchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw8_xchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1745,13 +1745,13 @@ func ipintAtomicI32AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI32AtomicRmw8XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwXchg8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1765,7 +1765,7 @@ func ipintAtomicI32AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw16_xchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1773,13 +1773,13 @@ func ipintAtomicI32AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
     become ipintAtomicI32AtomicRmw16XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmw16XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1796,7 +1796,7 @@ func ipintAtomicI32AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw8_xchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1804,13 +1804,13 @@ func ipintAtomicI64AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
     become ipintAtomicI64AtomicRmw8XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.rmwXchg8(UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1824,7 +1824,7 @@ func ipintAtomicI64AtomicRmw8XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw16_xchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1832,13 +1832,13 @@ func ipintAtomicI64AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
     become ipintAtomicI64AtomicRmw16XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw16XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1855,7 +1855,7 @@ func ipintAtomicI64AtomicRmw16XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw32_xchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw32XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32XchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1863,13 +1863,13 @@ func ipintAtomicI64AtomicRmw32XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
     become ipintAtomicI64AtomicRmw32XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(1))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw32XchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1886,7 +1886,7 @@ func ipintAtomicI64AtomicRmw32XchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw_cmpxchg")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1894,13 +1894,13 @@ func ipintAtomicI32AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
     become ipintAtomicI32AtomicRmwCmpxchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(2))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwCmpxchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmwCmpxchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmwCmpxchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1917,7 +1917,7 @@ func ipintAtomicI32AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw_cmpxchg")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1925,13 +1925,13 @@ func ipintAtomicI64AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
     become ipintAtomicI64AtomicRmwCmpxchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(2))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwCmpxchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (8 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmwCmpxchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 8, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 8, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmwCmpxchgSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -1948,7 +1948,7 @@ func ipintAtomicI64AtomicRmwCmpxchg(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw8_cmpxchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1956,13 +1956,13 @@ func ipintAtomicI32AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
     become ipintAtomicI32AtomicRmw8CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(2))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw8CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.cmpxchg8(UInt8(truncatingIfNeeded: st.u64(1)), UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -1976,7 +1976,7 @@ func ipintAtomicI32AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i32_atomic_rmw16_cmpxchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI32AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -1984,13 +1984,13 @@ func ipintAtomicI32AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
     become ipintAtomicI32AtomicRmw16CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(2))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI32AtomicRmw16CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI32AtomicRmw16CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2007,7 +2007,7 @@ func ipintAtomicI32AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw8_cmpxchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -2015,13 +2015,13 @@ func ipintAtomicI64AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
     become ipintAtomicI64AtomicRmw8CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(2))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (1 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw8CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 1, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 1, IPIntMemoryBounds(mb, bc))
   var r = ref.cmpxchg8(UInt8(truncatingIfNeeded: st.u64(1)), UInt8(truncatingIfNeeded: st.u64(0)))
 #if IPINT_ATOMIC_NEG
   r = r &+ 1  // negative control
@@ -2035,7 +2035,7 @@ func ipintAtomicI64AtomicRmw8CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw16_cmpxchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -2043,13 +2043,13 @@ func ipintAtomicI64AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
     become ipintAtomicI64AtomicRmw16CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(2))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (2 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw16CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 2, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 2, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw16CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2066,7 +2066,7 @@ func ipintAtomicI64AtomicRmw16CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_atomic_i64_atomic_rmw32_cmpxchg_u")
 @convention(preserve: "x19")
-func ipintAtomicI64AtomicRmw32CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32CmpxchgU(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let h = IPIntMemory.atomicMemargHalfword(pc)
@@ -2074,13 +2074,13 @@ func ipintAtomicI64AtomicRmw32CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
     become ipintAtomicI64AtomicRmw32CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
   let fa = IPIntMemory.shortMemargStart(h, st.u64(2))
-  if _slowPath(fa.address >= UInt64(bc)) {
+  if _slowPath(fa.address >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc)) {
+  if _slowPath(fa.start &+ (4 - 1) >= UInt64(bc.raw)) {
     become ipintAtomicI64AtomicRmw32CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
-  let ref = IPIntMemory.atomic0(fa, size: 4, unsafe IPIntMemoryBounds(mb, bc))
+  let ref = IPIntMemory.atomic0(fa, size: 4, IPIntMemoryBounds(mb, bc))
   if _slowPath(!ref.isAligned) {
     become ipintAtomicI64AtomicRmw32CmpxchgUSlow(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2097,7 +2097,7 @@ func ipintAtomicI64AtomicRmw32CmpxchgU(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_atomic_fence")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicAtomicFenceSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicAtomicFenceSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   IPIntMemory.fenceSeqCst()
   let next = IPIntMemory.atomicMemarg(pc) + 1
@@ -2108,11 +2108,11 @@ func ipintAtomicAtomicFenceSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ 
 @_silgen_name("swift_ipint_i32_atomic_load")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicLoadSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicLoadSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2133,11 +2133,11 @@ func ipintAtomicI32AtomicLoadSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @_silgen_name("swift_ipint_i64_atomic_load")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicLoadSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicLoadSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2158,11 +2158,11 @@ func ipintAtomicI64AtomicLoadSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, 
 @_silgen_name("swift_ipint_i32_atomic_load8_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicLoad8USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicLoad8USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2179,11 +2179,11 @@ func ipintAtomicI32AtomicLoad8USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i32_atomic_load16_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicLoad16USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicLoad16USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2204,11 +2204,11 @@ func ipintAtomicI32AtomicLoad16USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i64_atomic_load8_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicLoad8USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicLoad8USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2225,11 +2225,11 @@ func ipintAtomicI64AtomicLoad8USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i64_atomic_load16_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicLoad16USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicLoad16USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2250,11 +2250,11 @@ func ipintAtomicI64AtomicLoad16USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i64_atomic_load32_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicLoad32USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicLoad32USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(0), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2275,11 +2275,11 @@ func ipintAtomicI64AtomicLoad32USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i32_atomic_store")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicStoreSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicStoreSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2302,11 +2302,11 @@ func ipintAtomicI32AtomicStoreSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_i64_atomic_store")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicStoreSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicStoreSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2329,11 +2329,11 @@ func ipintAtomicI64AtomicStoreSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_i32_atomic_store8_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicStore8USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicStore8USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2352,11 +2352,11 @@ func ipintAtomicI32AtomicStore8USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i32_atomic_store16_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicStore16USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicStore16USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2379,11 +2379,11 @@ func ipintAtomicI32AtomicStore16USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i64_atomic_store8_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicStore8USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicStore8USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2402,11 +2402,11 @@ func ipintAtomicI64AtomicStore8USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i64_atomic_store16_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicStore16USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicStore16USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2429,11 +2429,11 @@ func ipintAtomicI64AtomicStore16USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i64_atomic_store32_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicStore32USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicStore32USlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2456,11 +2456,11 @@ func ipintAtomicI64AtomicStore32USlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i32_atomic_rmw_add")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmwAddSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwAddSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2482,11 +2482,11 @@ func ipintAtomicI32AtomicRmwAddSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i64_atomic_rmw_add")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmwAddSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwAddSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2508,11 +2508,11 @@ func ipintAtomicI64AtomicRmwAddSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i32_atomic_rmw8_add_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw8AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2530,11 +2530,11 @@ func ipintAtomicI32AtomicRmw8AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i32_atomic_rmw16_add_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw16AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2556,11 +2556,11 @@ func ipintAtomicI32AtomicRmw16AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw8_add_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw8AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2578,11 +2578,11 @@ func ipintAtomicI64AtomicRmw8AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i64_atomic_rmw16_add_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw16AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2604,11 +2604,11 @@ func ipintAtomicI64AtomicRmw16AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw32_add_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw32AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32AddUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2630,11 +2630,11 @@ func ipintAtomicI64AtomicRmw32AddUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i32_atomic_rmw_sub")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmwSubSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwSubSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2656,11 +2656,11 @@ func ipintAtomicI32AtomicRmwSubSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i64_atomic_rmw_sub")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmwSubSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwSubSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2682,11 +2682,11 @@ func ipintAtomicI64AtomicRmwSubSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i32_atomic_rmw8_sub_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw8SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2704,11 +2704,11 @@ func ipintAtomicI32AtomicRmw8SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i32_atomic_rmw16_sub_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw16SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2730,11 +2730,11 @@ func ipintAtomicI32AtomicRmw16SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw8_sub_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw8SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2752,11 +2752,11 @@ func ipintAtomicI64AtomicRmw8SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i64_atomic_rmw16_sub_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw16SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2778,11 +2778,11 @@ func ipintAtomicI64AtomicRmw16SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw32_sub_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw32SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32SubUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2804,11 +2804,11 @@ func ipintAtomicI64AtomicRmw32SubUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i32_atomic_rmw_and")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmwAndSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwAndSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2830,11 +2830,11 @@ func ipintAtomicI32AtomicRmwAndSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i64_atomic_rmw_and")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmwAndSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwAndSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2856,11 +2856,11 @@ func ipintAtomicI64AtomicRmwAndSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i32_atomic_rmw8_and_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw8AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2878,11 +2878,11 @@ func ipintAtomicI32AtomicRmw8AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i32_atomic_rmw16_and_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw16AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2904,11 +2904,11 @@ func ipintAtomicI32AtomicRmw16AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw8_and_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw8AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2926,11 +2926,11 @@ func ipintAtomicI64AtomicRmw8AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i64_atomic_rmw16_and_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw16AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2952,11 +2952,11 @@ func ipintAtomicI64AtomicRmw16AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw32_and_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw32AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32AndUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -2978,11 +2978,11 @@ func ipintAtomicI64AtomicRmw32AndUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i32_atomic_rmw_or")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmwOrSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwOrSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3004,11 +3004,11 @@ func ipintAtomicI32AtomicRmwOrSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_i64_atomic_rmw_or")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmwOrSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwOrSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3030,11 +3030,11 @@ func ipintAtomicI64AtomicRmwOrSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt,
 @_silgen_name("swift_ipint_i32_atomic_rmw8_or_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw8OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3052,11 +3052,11 @@ func ipintAtomicI32AtomicRmw8OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i32_atomic_rmw16_or_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw16OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3078,11 +3078,11 @@ func ipintAtomicI32AtomicRmw16OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i64_atomic_rmw8_or_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw8OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3100,11 +3100,11 @@ func ipintAtomicI64AtomicRmw8OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i64_atomic_rmw16_or_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw16OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3126,11 +3126,11 @@ func ipintAtomicI64AtomicRmw16OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i64_atomic_rmw32_or_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw32OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32OrUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3152,11 +3152,11 @@ func ipintAtomicI64AtomicRmw32OrUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i32_atomic_rmw_xor")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmwXorSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwXorSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3178,11 +3178,11 @@ func ipintAtomicI32AtomicRmwXorSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i64_atomic_rmw_xor")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmwXorSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwXorSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3204,11 +3204,11 @@ func ipintAtomicI64AtomicRmwXorSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt
 @_silgen_name("swift_ipint_i32_atomic_rmw8_xor_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw8XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3226,11 +3226,11 @@ func ipintAtomicI32AtomicRmw8XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i32_atomic_rmw16_xor_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw16XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3252,11 +3252,11 @@ func ipintAtomicI32AtomicRmw16XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw8_xor_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw8XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3274,11 +3274,11 @@ func ipintAtomicI64AtomicRmw8XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UI
 @_silgen_name("swift_ipint_i64_atomic_rmw16_xor_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw16XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3300,11 +3300,11 @@ func ipintAtomicI64AtomicRmw16XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw32_xor_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw32XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32XorUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3326,11 +3326,11 @@ func ipintAtomicI64AtomicRmw32XorUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i32_atomic_rmw_xchg")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmwXchgSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwXchgSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3352,11 +3352,11 @@ func ipintAtomicI32AtomicRmwXchgSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i64_atomic_rmw_xchg")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmwXchgSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwXchgSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3378,11 +3378,11 @@ func ipintAtomicI64AtomicRmwXchgSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UIn
 @_silgen_name("swift_ipint_i32_atomic_rmw8_xchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw8XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3400,11 +3400,11 @@ func ipintAtomicI32AtomicRmw8XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i32_atomic_rmw16_xchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw16XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3426,11 +3426,11 @@ func ipintAtomicI32AtomicRmw16XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 @_silgen_name("swift_ipint_i64_atomic_rmw8_xchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw8XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3448,11 +3448,11 @@ func ipintAtomicI64AtomicRmw8XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: U
 @_silgen_name("swift_ipint_i64_atomic_rmw16_xchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw16XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3474,11 +3474,11 @@ func ipintAtomicI64AtomicRmw16XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 @_silgen_name("swift_ipint_i64_atomic_rmw32_xchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw32XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32XchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(1), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3500,11 +3500,11 @@ func ipintAtomicI64AtomicRmw32XchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 @_silgen_name("swift_ipint_i32_atomic_rmw_cmpxchg")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmwCmpxchgSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmwCmpxchgSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3526,11 +3526,11 @@ func ipintAtomicI32AtomicRmwCmpxchgSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 @_silgen_name("swift_ipint_i64_atomic_rmw_cmpxchg")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmwCmpxchgSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmwCmpxchgSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 8, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 8, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3552,11 +3552,11 @@ func ipintAtomicI64AtomicRmwCmpxchgSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: 
 @_silgen_name("swift_ipint_i32_atomic_rmw8_cmpxchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw8CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw8CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3574,11 +3574,11 @@ func ipintAtomicI32AtomicRmw8CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc
 @_silgen_name("swift_ipint_i32_atomic_rmw16_cmpxchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI32AtomicRmw16CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI32AtomicRmw16CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3600,11 +3600,11 @@ func ipintAtomicI32AtomicRmw16CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ b
 @_silgen_name("swift_ipint_i64_atomic_rmw8_cmpxchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw8CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw8CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 1, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 1, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3622,11 +3622,11 @@ func ipintAtomicI64AtomicRmw8CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc
 @_silgen_name("swift_ipint_i64_atomic_rmw16_cmpxchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw16CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw16CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 2, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 2, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
@@ -3648,11 +3648,11 @@ func ipintAtomicI64AtomicRmw16CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ b
 @_silgen_name("swift_ipint_i64_atomic_rmw32_cmpxchg_u")
 @convention(preserve: "x19")
 @inline(never)
-func ipintAtomicI64AtomicRmw32CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
+func ipintAtomicI64AtomicRmw32CmpxchgUSlow(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntBoundsCheckingSize, _ c: UInt, _ mc: UInt, _ pc: IPIntPC,
     _ d: UInt, _ e: UInt) {
   let st = IPIntStack()
   let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)
-  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 4, unsafe IPIntMemoryBounds(mb, bc)) else {
+  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64(2), size: 4, IPIntMemoryBounds(mb, bc)) else {
     IPIntFrame.setExceptionCode(IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS)
     become ipintCheckDebuggerHookAndThrowTrap(a, b, mb, bc, c, mc, pc, d, e)
   }
