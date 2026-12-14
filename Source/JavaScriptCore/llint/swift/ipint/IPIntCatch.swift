@@ -39,15 +39,15 @@
 import Builtin
 
 @inline(always) private func ipintCatchLoad(_ address: UInt) -> UInt {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt.self)
+  IPIntRecord.load(address, as: UInt.self)
 }
 
 @inline(always) private func ipintCatchLoad32(_ address: UInt) -> UInt32 {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt32.self)
+  IPIntRecord.load(address, as: UInt32.self)
 }
 
 @inline(always) private func ipintCatchStore(_ address: UInt, _ value: UInt) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).storeBytes(of: value, as: UInt.self)
+  IPIntRecord.store(address, value)
 }
 
 // getVMFromCallFrame: a Wasm callee (a boxed native callee) finds the VM through its instance, a JS callee through
@@ -107,7 +107,7 @@ struct IPIntCatchState {
   let slots = UInt(ipintCatchLoad32(mc)) &+ rethrowSlots
   let sp = cfr &- (slots &* 16 &+ UInt(bitPattern: IPINT_CALLEE_SAVE_SPACE_STACK_ALIGNED))
   IPIntRegs.setSP(sp)
-  let pcp = unsafe IPIntPC(UnsafePointer<UInt8>(Builtin.inttoptr_Word(pc._builtinWordValue)))
+  let pcp = IPIntPC(address: pc)
   return IPIntCatchState(a: a, b: b, c: c, d: d, e: e, mc: mc, pc: pcp, instance: instance, cfr: cfr, sp: sp,
                          callee: callee)
 }

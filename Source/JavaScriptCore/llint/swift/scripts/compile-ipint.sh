@@ -48,6 +48,10 @@ FILES=($S/ipint/IPInt.swift)
 for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS JSPI Return; do
   [ -f $S/ipint/IPInt$f.swift ] && FILES+=($S/ipint/IPInt$f.swift)
 done
+# Every `unsafe` of the IPInt is in IPIntViews.swift, in its audited primitives (each states its proof); the handler,
+# glue and generated files use those. Refuse an `unsafe` in code anywhere else (comment lines aside).
+UNSAFE=$(grep -nw unsafe "${FILES[@]}" | grep -v '/ipint/IPIntViews\.swift:' | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+[ -z "$UNSAFE" ] || { echo "refusing: \`unsafe\` outside ipint/IPIntViews.swift (add or use a view primitive there):"; echo "$UNSAFE"; exit 3; }
 $N/bin/swiftc "${SWIFTC_FLAGS[@]}" -c "${FILES[@]}" -o $OUT
 # By symbol (the first function in the section shows as ltmp0 in a plain -d, which an earlier label-based check missed:
 # local.get's windowed LEB used x19 and clobbered the instance). Both code sections: __text and __swift_ipint (the

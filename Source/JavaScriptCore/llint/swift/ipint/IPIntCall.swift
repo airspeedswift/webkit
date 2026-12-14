@@ -251,11 +251,11 @@ func ipintTailCallFinish(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
                          _ d: UInt, _ e: UInt, _ entry: UInt, _ instance: UInt, _ callerStackArgSize: UInt) {
   // the callee and function info the prepare call left at sp (IPIntReturn.swift's tail call takes them as arguments)
   let top = IPIntRegs.sp()
-  let callee = IPIntStack().u64(0), functionInfo = unsafe IPIntStack().top.load(fromByteOffset: 8, as: UInt64.self)
+  let callee = IPIntStack().u64(0), functionInfo = IPIntStack().laneU64(0, 1)
   IPIntRegs.setSP(top &+ 16)
   // IPIntReturn.swift: the tail call takes x0..x7 / q0..q7 so the unused ones pass through; it is entered with the
   // first 14 arguments only (a direct `b`), the others as they are.
-  let common = unsafe unsafeBitCast(ipintTailCallCommon as IPIntWasmEntry, to: IPIntTailCallCommonEntry.self)
+  let common = ipintTailCallCommonEntry()
   become common(a, b, mb, bc, c, mc, pc.address, d, e, entry, instance, UInt(callee), UInt(functionInfo),
                 callerStackArgSize)
 }

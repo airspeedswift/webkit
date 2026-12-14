@@ -49,7 +49,10 @@ same scheme as gen-mem.py's loads and stores:
     size without wrapping (OutOfBoundsMemoryAccess), then the alignment (UnalignedMemoryAccess), in the asm's order,
     before any access; IPINT_NEG gives it a wrong result or stored value (a negative control for tests of it);
   * then the access, sequentially consistent, with Swift's Builtin atomics (LLVM lowers them to ldar / stlr and LSE
-    ldaddal / casal etc. where the asm uses ldaxr / stlxr loops: the same semantics, wasm's seq-cst);
+    ldaddal / casal etc. where the asm uses ldaxr / stlxr loops: the same semantics, wasm's seq-cst), through an
+    IPIntAtomicRef that IPIntMemory.atomic0 (fast) or IPIntMemory.anyAtomic (slow) makes from the bounds proof and
+    that checks the width and alignment at the access (IPIntViews.swift; the handler's own compares fold those
+    checks away), so the handlers have no `unsafe`;
   * the result zero-extended from the access width, as the asm's ldaxrb / ldar w push it; PC past the memarg (fast:
     PC += 4); fence PC += 3 (slow: past the sub-opcode and the zero byte).
 IPINT_ATOMIC_NEG gives both handlers a wrong result or stored value."""
@@ -125,18 +128,18 @@ func ipintAtomic{C}Slow({SIG}) {{
                    f'  let fa = IPIntMemory.shortMemargStart(h, st.u64({n - 1}))\n'
                    f'  if _slowPath(fa.address >= UInt64(bc)) {{\n' + to_slow +
                    f'  if _slowPath(fa.start &+ ({size} - 1) >= UInt64(bc)) {{\n' + to_slow +
-                   f'  let p = UInt(fa.start) &+ mb\n')
+                   f'  let ref = IPIntMemory.atomic0(fa, size: {size}, mb, bc)\n')
     if size > 1:
-        fast_access += f'  if _slowPath(p & {size - 1} != 0) {{\n' + to_slow
+        fast_access += f'  if _slowPath(!ref.isAligned) {{\n' + to_slow
     slow_access = (f'  let m = IPIntMemory.memarg(IPIntMemory.atomicMemarg(pc), at: 0)\n'
-                   f'  guard let p = IPIntMemory.anyAddress(memory: m.memory, offset: m.offset, st.u64({n - 1}), '
+                   f'  guard let ref = IPIntMemory.anyAtomic(memory: m.memory, offset: m.offset, st.u64({n - 1}), '
                    f'size: {size}, mb, bc) else {{\n' + throw('IPINT_EXC_OUT_OF_BOUNDS_MEMORY_ACCESS'))
     if size > 1:
-        slow_access += f'  if _slowPath(p & {size - 1} != 0) {{\n' + throw('IPINT_EXC_UNALIGNED_MEMORY_ACCESS')
+        slow_access += f'  if _slowPath(!ref.isAligned) {{\n' + throw('IPINT_EXC_UNALIGNED_MEMORY_ACCESS')
 
     def body(slow):
         neg = '#if IPINT_ATOMIC_NEG || IPINT_NEG\n' if slow else '#if IPINT_ATOMIC_NEG\n'
-        b = '  let ref = unsafe IPIntAtomicRef(at: p)\n'
+        b = ''
         if kind == 'load':
             b += f'  var r = ref.load{width}()\n'
         elif kind == 'store':

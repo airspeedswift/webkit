@@ -208,6 +208,11 @@ enum LLIntRegs {
 @inline(always) func llintAsAsmStateEntry(_ target: UInt) -> AsmStateEntry {
   unsafe unsafeBitCast(target, to: AsmStateEntry.self)
 }
+// A host function's C entry point (NativeExecutable / InternalFunction m_function, or the one vmEntryHostFunction is given).
+typealias LLIntHostFunction = @convention(c) (UInt, UInt) -> UInt64
+@inline(always) func llintAsHostFunction(_ target: UInt) -> LLIntHostFunction {
+  unsafe unsafeBitCast(target, to: LLIntHostFunction.self)
+}
 
 // MARK: - Span-backed DispatchTable (x22, 256 entries -> 0 runtime checks on UInt8)
 
@@ -2153,7 +2158,6 @@ enum LLIntFrameOps {
 
   // 16f: HostFunction call
   @inline(always) static func invokeHostFunction(isInternal: Bool, functionOffset: Int) -> (result: UInt64, cfr: UInt, threw: Bool) {
-    typealias HostFunction = @convention(c) (UInt, UInt) -> UInt64
     let cfr = CallFrame.fromFP()
     cfr.clearCodeBlock()
     let calleeBits = cfr.calleeValue
@@ -2172,7 +2176,7 @@ enum LLIntFrameOps {
 #if LLINT_PROBE_HOST_CALL
     if UInt64(cfr.argumentCountU32) != 0x7fff_ffff_ffff { Builtin.int_trap() }
 #endif
-    let fn = unsafe unsafeBitCast(fnAddr, to: HostFunction.self)
+    let fn = llintAsHostFunction(fnAddr)
     let result = fn(globalObj.raw, cfr.address)
     let frameAfter = CallFrame.fromFP()
     let calleeAfter = unsafe llintRawPtr(UInt(frameAfter.calleeValue))

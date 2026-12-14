@@ -72,24 +72,23 @@ typealias IPIntWasmEntry = @convention(preserve: "x19") @convention(thin) (
   IPIntArgVector, IPIntArgVector, IPIntArgVector, IPIntArgVector) -> Void
 
 @inline(always) private func ipintEntryLoad(_ address: UInt) -> UInt {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt.self)
+  IPIntRecord.load(address, as: UInt.self)
 }
 
 @inline(always) private func ipintEntryLoad32(_ address: UInt) -> UInt32 {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt32.self)
+  IPIntRecord.load(address, as: UInt32.self)
 }
 
 @inline(always) private func ipintEntryStore(_ address: UInt, _ value: UInt) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).storeBytes(of: value, as: UInt.self)
+  IPIntRecord.store(address, value)
 }
 
 @inline(always) private func ipintEntryStore32(_ address: UInt, _ value: UInt32) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).storeBytes(of: value, as: UInt32.self)
+  IPIntRecord.store(address, value)
 }
 
 @inline(always) private func ipintEntryStoreVector(_ address: UInt, _ value: IPIntArgVector) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue))
-    .storeBytes(of: value, as: IPIntArgVector.self)
+  IPIntRecord.store(address, value)
 }
 
 // ipintReloadMemory: memory 0's base (caged) and bounds-checking size, as two loads (an ldp), not a vector load.
@@ -99,7 +98,7 @@ typealias IPIntWasmEntry = @convention(preserve: "x19") @convention(thin) (
 }
 
 @inline(always) private func ipintEntryLoadByte(_ address: UInt) -> UInt8 {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt8.self)
+  IPIntRecord.load(address, as: UInt8.self)
 }
 
 // argumINT and the locals' initialisation (InPlaceInterpreter64.asm ipintEntry from "Allocate space for locals" to
@@ -320,7 +319,7 @@ func ipintEntryThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ 
   let savedMC = ipintEntryLoad(cfr &- 16), savedPC = ipintEntryLoad(cfr &- 8)
   IPIntStack.pushV128(SIMD2<UInt64>(UInt64(savedPC), UInt64(savedMC)))
   IPIntStack.pushV128(SIMD2<UInt64>(UInt64(bc), UInt64(bc)))
-  let pcp = unsafe IPIntPC(UnsafePointer<UInt8>(Builtin.inttoptr_Word(savedPC._builtinWordValue)))
+  let pcp = IPIntPC(address: savedPC)
   become ipintOperationCallException(a, b, mb, bc, c, savedMC, pcp, d, e, code)
 }
 
@@ -366,7 +365,7 @@ func ipintEntryOSREnter(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
   IPIntRegs.setSP(cfr &+ 16)
   Builtin.writeFramePointer(callerFP._builtinWordValue)
   Builtin.writeLinkRegister(returnPC._builtinWordValue)
-  let target = unsafe unsafeBitCast(mc, to: IPIntWasmEntry.self)
+  let target = ipintWasmEntry(mc)
   become target(a, b, mb, bc, c, savedMC, savedPC, d, e, r0, r1, r2, r3, r4, r5, r6, r7, v0, v1, v2, v3, v4, v5, v6, v7)
 }
 
@@ -383,6 +382,6 @@ func ipintEntryCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ m
   let bytecode = ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_BYTECODE_OFFSET))
   let metadata = ipintEntryLoad(callee &+ UInt(bitPattern: IPINT_CALLEE_METADATA_BUFFER_OFFSET))
   let m = ipintEntryMemory(instance)
-  let first = unsafe IPIntPC(UnsafePointer<UInt8>(Builtin.inttoptr_Word(bytecode._builtinWordValue)))
+  let first = IPIntPC(address: bytecode)
   become ipintSlot(first)(a, b, m.base, m.size, c, metadata, first, d, e)
 }

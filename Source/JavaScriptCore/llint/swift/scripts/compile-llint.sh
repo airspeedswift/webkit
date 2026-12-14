@@ -38,6 +38,10 @@ FILES="core/LLIntViews.swift core/LLIntRawCore.swift core/LLIntFields.swift inte
   generated/OpcodeWideEntries.swift interpreter/ReturnLocations.swift generated/ReturnLocationEntries.swift
   generated/OpcodeMapEntries.swift interpreter/Frames.swift interpreter/Prologues.swift interpreter/CallTrampolines.swift
   interpreter/OSRExit.swift interpreter/Exceptions.swift interpreter/VMEntry.swift"
+# Every `unsafe` of the LLInt is in core/ (LLIntViews.swift and the raw core it builds on, each primitive stating its
+# proof); the interpreter and generated files use those. Refuse an `unsafe` in code anywhere else (comment lines aside).
+UNSAFE=$(cd $S && grep -nw unsafe $(for f in $FILES; do echo $f; done | grep -v '^core/') | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+[ -z "$UNSAFE" ] || { echo "refusing: \`unsafe\` outside core/ (add or use a view primitive in core/LLIntViews.swift):"; echo "$UNSAFE"; exit 3; }
 rm -f $OUT   # swiftc skips a -wmo compile when only -Xllvm flags change
 # The two -Xllvm options keep a handler's dispatches apart: otherwise the optimizer merges identical `become` calls
 # into one indirect branch, whose target the branch predictor must then guess for every path through the handler.

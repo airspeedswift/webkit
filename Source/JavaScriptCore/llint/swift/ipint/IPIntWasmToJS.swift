@@ -70,19 +70,19 @@
 import Builtin
 
 @inline(always) private func w2jLoad(_ address: UInt) -> UInt {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt.self)
+  IPIntRecord.load(address, as: UInt.self)
 }
 
 @inline(always) private func w2jLoadDouble(_ address: UInt) -> Double {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: Double.self)
+  IPIntRecord.load(address, as: Double.self)
 }
 
 @inline(always) private func w2jStore(_ address: UInt, _ value: UInt) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).storeBytes(of: value, as: UInt.self)
+  IPIntRecord.store(address, value)
 }
 
 @inline(always) private func w2jStoreDouble(_ address: UInt, _ value: Double) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).storeBytes(of: value, as: Double.self)
+  IPIntRecord.store(address, value)
 }
 
 // The register save area / result area: x0..x7 at +0, d0..d7 at +0x40 (forEachWasmArgumentGPR / FPR).
@@ -217,7 +217,7 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
   let seen = w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_CALLEE))
   // (CodeBlock - CallerFrameAndPCSize)[sp]
   w2jStore(sp, w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_CODE_BLOCK)))
-  let resume = unsafe unsafeBitCast(ipintWasmToJSReturn as IPIntWasmToJSResume, to: UnsafeRawPointer.self)
+  let resume = ipintWasmToJSResumeAddress()
   var target = destination
   if seen == importFunction || UInt64(seen) & LLINT_CALL_LINK_INFO_POLYMORPHIC_CALLEE_MASK != 0 {
 #if IPINT_W2J_NEG6
@@ -230,7 +230,7 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, 
     target = swift_ipint_default_call_trampoline_address()
   }
   Builtin.callReturningTo(
-    UnsafeRawPointer(Builtin.inttoptr_Word(target._builtinWordValue))._rawValue, resume._rawValue,
+    UnsafeRawPointer(Builtin.inttoptr_Word(target._builtinWordValue))._rawValue, resume,
     a._builtinWordValue, b._builtinWordValue, mb._builtinWordValue, bc._builtinWordValue, c._builtinWordValue,
     mc._builtinWordValue, pc._builtinWordValue, d._builtinWordValue, e._builtinWordValue,
     importFunction._builtinWordValue, UInt(0)._builtinWordValue, cli._builtinWordValue)
@@ -313,7 +313,7 @@ func ipintWasmToJSThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
   IPIntRegs.trap()
 #endif
   let instance = IPIntRegs.instance()
-  let pcp = unsafe IPIntPC(UnsafePointer<UInt8>(Builtin.inttoptr_Word(pc._builtinWordValue)))
+  let pcp = IPIntPC(address: pc)
   IPIntFrame.saveCalleeSavesToEntryFrame(instance, a, b, mb, bc, c, mc, pcp, d, e)
   become ipintWasmToJSThrowCall(a, b, mb, bc, c, mc, pc, d, e, instance, IPIntRegs.fp())
 }
@@ -327,6 +327,6 @@ func ipintWasmToJSThrow(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt,
 func ipintWasmToJSThrowCall(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UInt, _ pc: UInt,
                             _ d: UInt, _ e: UInt, _ instance: UInt, _ cfr: UInt) {
   let handler = swift_ipint_wasm_to_js_unwind(ipintCPointer(instance), ipintCPointer(cfr))
-  let pcp = unsafe IPIntPC(UnsafePointer<UInt8>(Builtin.inttoptr_Word(pc._builtinWordValue)))
+  let pcp = IPIntPC(address: pc)
   become ipintTargetHandler(handler.raw)(a, b, mb, bc, c, mc, pcp, d, e)
 }

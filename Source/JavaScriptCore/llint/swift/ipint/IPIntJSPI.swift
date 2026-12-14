@@ -63,11 +63,11 @@
 import Builtin
 
 @inline(always) private func jspiLoad(_ address: UInt) -> UInt {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt.self)
+  IPIntRecord.load(address, as: UInt.self)
 }
 
 @inline(always) private func jspiStore(_ address: UInt, _ value: UInt) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).storeBytes(of: value, as: UInt.self)
+  IPIntRecord.store(address, value)
 }
 
 @inline(always) private func jspiRawPointer(_ address: UInt) -> Builtin.RawPointer {
@@ -271,22 +271,16 @@ func ipintJSPITeleport(_ target: UInt) {
 typealias IPIntPinballHandler = @convention(preserve: "x19") @convention(thin) (UInt, UInt, UInt, UInt, UInt, UInt,
     UInt, UInt, UInt) -> Void
 
-@inline(always) private func pinballHandlerTarget(_ address: UInt) -> IPIntPinballHandler {
-  unsafe unsafeBitCast(address, to: IPIntPinballHandler.self)
-}
-
 @inline(always) private func jspiLoadDouble(_ address: UInt) -> Double {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: Double.self)
+  IPIntRecord.load(address, as: Double.self)
 }
 
 @inline(always) private func jspiStoreDouble(_ address: UInt, _ value: Double) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue))
-    .storeBytes(of: value, as: Double.self)
+  IPIntRecord.store(address, value)
 }
 
 @inline(always) private func jspiStore32(_ address: UInt, _ value: UInt32) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue))
-    .storeBytes(of: value, as: UInt32.self)
+  IPIntRecord.store(address, value)
 }
 
 private let pinballContextSize: UInt = (UInt(IPINT_PINBALL_CONTEXT_SIZE) &+ 15) & ~15
@@ -684,7 +678,7 @@ func ipintPinballUnwindThrow(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt,
 func ipintPinballUnwindCall(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt, _ x25: UInt,
                             _ x26: UInt, _ x27: UInt, _ x28: UInt, _ frame: UInt, _ instance: UInt) {
   let handler = slow_path_wasm_unwind_exception(ipintCPointer(frame), ipintCPointer(instance))
-  become pinballHandlerTarget(handler.raw)(x20, x21, x22, x23, x24, x25, x26, x27, x28)
+  become ipintPinballHandler(handler.raw)(x20, x21, x22, x23, x24, x25, x26, x27, x28)
 }
 
 @_silgen_name("swift_ipint_pinball_reject_resume")

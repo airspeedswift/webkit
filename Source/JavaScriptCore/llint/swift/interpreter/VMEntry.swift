@@ -211,8 +211,7 @@ func llintVMEntryCustomSetter(_ globalObject: UInt, _ base: UInt64, _ value: UIn
 
 @_cdecl("vmEntryHostFunction")
 func llintVMEntryHostFunction(_ globalObject: UInt, _ callFrame: UInt, _ function: UInt) -> UInt64 {
-  typealias HostFunction = @convention(c) (UInt, UInt) -> UInt64
-  let host = unsafe unsafeBitCast(function, to: HostFunction.self)
+  let host = llintAsHostFunction(function)
   return host(globalObject, callFrame)
 }
 

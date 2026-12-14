@@ -23,9 +23,10 @@
 
 // the audited boundary for SwiftIPInt under -strict-memory-safety -Werror StrictMemorySafety.
 // Every unchecked conversion of interpreter state (registers, bytecode cursor, metadata cursor, value stack,
-// JSWebAssemblyInstance, Wasm memory-0 MutableRawSpan, dispatch-table Spans, and SIMD lane/vector bitcasts)
-// is encapsulated here using constants generated in SwiftLLIntOffsets.h, so all 13 IPInt handler and generated
-// files compile with zero `unsafe`, zero Unsafe*Pointer types, and zero raw memory loads/stores.
+// JSWebAssemblyInstance, Wasm memory-0 MutableRawSpan and atomic references, glue records and code addresses,
+// dispatch-table Spans, and SIMD lane/vector bitcasts) is encapsulated here using constants generated in
+// SwiftLLIntOffsets.h, so every other IPInt file (handlers, glue, generated) compiles with zero `unsafe`, zero
+// Unsafe*Pointer types, and zero raw memory loads/stores; compile-ipint.sh refuses an `unsafe` outside this file.
 import Builtin
 
 typealias IPIntHandler = @convention(preserve: "x19") @convention(thin) (UInt, UInt, UInt, UInt, UInt, UInt, IPIntPC, UInt, UInt) -> Void
@@ -46,6 +47,12 @@ struct IPIntPC {
 
   @unsafe @inline(always)
   init(_ raw: UnsafePointer<UInt8>) { unsafe self.raw = raw }
+
+  // A bytecode address the glue reads from interpreter state rather than advancing a cursor: an IPIntCallee's
+  // bytecode start (function entry, catch targets as offsets from it) or the PC a frame saved (return, Wasm-to-JS
+  // throw). JavaScriptCore wrote each as the address of validated bytecode, as the asm's PC register held it.
+  @inline(always)
+  init(address: UInt) { unsafe self.raw = UnsafePointer<UInt8>(Builtin.inttoptr_Word(address._builtinWordValue)) }
 
   @inline(always) var address: UInt { unsafe UInt(bitPattern: raw) }
   @inline(always) subscript(_ offset: Int) -> UInt8 { unsafe raw[offset] }
@@ -154,6 +161,23 @@ private func makeIPIntTableSpan(_ base: UnsafeRawPointer, _ count: Int) -> Span<
 }
 @inline(always) func ipintTargetHandler(_ address: UInt) -> IPIntHandler {
   unsafe unsafeBitCast(address, to: IPIntHandler.self)
+}
+
+// The other code addresses the glue jumps or returns to, as the asm's `jmp` / `call` of a register: an IPIntCallee's
+// entrypoint or a tail call's boxed callee (IPIntWasmEntry), a JSPI pinball handler, IPIntReturn.swift's tail call
+// entered with only its first 14 arguments (a direct `b`, the rest passing through), and the Wasm-to-JS call's resume
+// point. Each is a function of the named convention, so the cast only changes the Swift type.
+@inline(always) func ipintWasmEntry(_ address: UInt) -> IPIntWasmEntry {
+  unsafe unsafeBitCast(address, to: IPIntWasmEntry.self)
+}
+@inline(always) func ipintPinballHandler(_ address: UInt) -> IPIntPinballHandler {
+  unsafe unsafeBitCast(address, to: IPIntPinballHandler.self)
+}
+@inline(always) func ipintTailCallCommonEntry() -> IPIntTailCallCommonEntry {
+  unsafe unsafeBitCast(ipintTailCallCommon as IPIntWasmEntry, to: IPIntTailCallCommonEntry.self)
+}
+@inline(always) func ipintWasmToJSResumeAddress() -> Builtin.RawPointer {
+  unsafe unsafeBitCast(ipintWasmToJSReturn as IPIntWasmToJSResume, to: UnsafeRawPointer.self)._rawValue
 }
 
 // MARK: - Machine registers & trap
@@ -362,6 +386,26 @@ enum IPIntMemory {
     return UInt(start) &+ base
   }
 
+  // An atomic fast handler's access to memory 0: `fa` from shortMemargStart and the access's byte count. The proof is
+  // the fast path's (above): address < bc, so start (address + an offset < 128) did not wrap, and start + size - 1 < bc,
+  // so the access lies in [mb, mb + bc). It is repeated here, trapping if either fails; the handler has already sent
+  // both cases to its slow handler with these same compares, so the optimizer folds the trap away.
+  @inline(always)
+  static func atomic0(_ fa: (address: UInt64, start: UInt64), size: Int, _ mb: UInt, _ bc: UInt) -> IPIntAtomicRef {
+    if _slowPath(fa.address >= UInt64(bc)) { Builtin.int_trap() }
+    if _slowPath(fa.start &+ UInt64(size &- 1) >= UInt64(bc)) { Builtin.int_trap() }
+    return IPIntAtomicRef(address: UInt(fa.start) &+ mb, size: size)
+  }
+
+  // An atomic slow handler's access to any memory: anyAddress's proof (no wrap, end below that memory's
+  // bounds-checking size). nil: out of bounds.
+  @inline(always)
+  static func anyAtomic(memory: UInt32, offset: UInt64, _ addr0: UInt64, size: Int, _ mb: UInt, _ bc: UInt)
+      -> IPIntAtomicRef? {
+    guard let p = anyAddress(memory: memory, offset: offset, addr0, size: size, mb, bc) else { return nil }
+    return IPIntAtomicRef(address: p, size: size)
+  }
+
   // An atomic memory op's memarg: after the 0xFE prefix and the sub-opcode. The fast handlers take the sub-opcode as
   // one byte (the Swift 0xFE prefix sends any other to the asm 0xFE slot, which decodes it and branches to the slow
   // handler through the compiled-out asm slot), so their memarg halfword is at pc + 2; the slow handlers decode the
@@ -394,63 +438,78 @@ extension MutableRawSpan {
   @inline(always) mutating func storeV128(_ v: SIMD2<UInt64>) { storeBytes(of: v, toByteOffset: 0, as: SIMD2<UInt64>.self) }
 }
 
+// An atomic access to Wasm memory: a host address and the byte count the access was bounds-checked for. Only
+// IPIntMemory.atomic0 and IPIntMemory.anyAtomic make one, each from its bounds proof (see them), so `address` names
+// `size` bytes inside a memory's bounds-checking size. Every access goes through raw(width), the one place the address
+// becomes a pointer: it traps unless the access width fits the checked size and the address is aligned to it (an
+// atomic access must be naturally aligned). The handlers branch to their slow path / throw on !isAligned first and use
+// the width they checked, so for them both conditions are already known and the optimizer folds the trap away (no
+// brk in any atomic handler; a handler that skipped its alignment or bounds branch would get one).
 @safe
 struct IPIntAtomicRef {
-  @unsafe let raw: Builtin.RawPointer
-  @unsafe @inline(always) init(_ raw: Builtin.RawPointer) { unsafe self.raw = raw }
-  @unsafe @inline(always) init(at p: UInt) { unsafe self.raw = Builtin.inttoptr_Word(p._builtinWordValue) }
+  let address: UInt
+  let size: Int
+  @inline(always) fileprivate init(address: UInt, size: Int) { self.address = address; self.size = size }
 
-  @inline(always) func load8() -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicload_seqcst_Int8(raw))) }
-  @inline(always) func load16() -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicload_seqcst_Int16(raw))) }
-  @inline(always) func load32() -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicload_seqcst_Int32(raw))) }
-  @inline(always) func load64() -> UInt64 { unsafe UInt64(Builtin.atomicload_seqcst_Int64(raw)) }
+  @inline(always) var isAligned: Bool { address & UInt(bitPattern: size &- 1) == 0 }
 
-  @inline(always) func store8(_ v: UInt8) { unsafe Builtin.atomicstore_seqcst_Int8(raw, v._value) }
-  @inline(always) func store16(_ v: UInt16) { unsafe Builtin.atomicstore_seqcst_Int16(raw, v._value) }
-  @inline(always) func store32(_ v: UInt32) { unsafe Builtin.atomicstore_seqcst_Int32(raw, v._value) }
-  @inline(always) func store64(_ v: UInt64) { unsafe Builtin.atomicstore_seqcst_Int64(raw, v._value) }
+  @unsafe @inline(always) private func raw(_ width: Int) -> Builtin.RawPointer {
+    if _slowPath(width > size) { Builtin.int_trap() }
+    if _slowPath(address & UInt(bitPattern: width &- 1) != 0) { Builtin.int_trap() }
+    return Builtin.inttoptr_Word(address._builtinWordValue)
+  }
 
-  @inline(always) func rmwAdd8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_add_seqcst_Int8(raw, v._value))) }
-  @inline(always) func rmwAdd16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_add_seqcst_Int16(raw, v._value))) }
-  @inline(always) func rmwAdd32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_add_seqcst_Int32(raw, v._value))) }
-  @inline(always) func rmwAdd64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_add_seqcst_Int64(raw, v._value)) }
+  @inline(always) func load8() -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicload_seqcst_Int8(raw(1)))) }
+  @inline(always) func load16() -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicload_seqcst_Int16(raw(2)))) }
+  @inline(always) func load32() -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicload_seqcst_Int32(raw(4)))) }
+  @inline(always) func load64() -> UInt64 { unsafe UInt64(Builtin.atomicload_seqcst_Int64(raw(8))) }
 
-  @inline(always) func rmwSub8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_sub_seqcst_Int8(raw, v._value))) }
-  @inline(always) func rmwSub16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_sub_seqcst_Int16(raw, v._value))) }
-  @inline(always) func rmwSub32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_sub_seqcst_Int32(raw, v._value))) }
-  @inline(always) func rmwSub64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_sub_seqcst_Int64(raw, v._value)) }
+  @inline(always) func store8(_ v: UInt8) { unsafe Builtin.atomicstore_seqcst_Int8(raw(1), v._value) }
+  @inline(always) func store16(_ v: UInt16) { unsafe Builtin.atomicstore_seqcst_Int16(raw(2), v._value) }
+  @inline(always) func store32(_ v: UInt32) { unsafe Builtin.atomicstore_seqcst_Int32(raw(4), v._value) }
+  @inline(always) func store64(_ v: UInt64) { unsafe Builtin.atomicstore_seqcst_Int64(raw(8), v._value) }
 
-  @inline(always) func rmwAnd8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_and_seqcst_Int8(raw, v._value))) }
-  @inline(always) func rmwAnd16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_and_seqcst_Int16(raw, v._value))) }
-  @inline(always) func rmwAnd32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_and_seqcst_Int32(raw, v._value))) }
-  @inline(always) func rmwAnd64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_and_seqcst_Int64(raw, v._value)) }
+  @inline(always) func rmwAdd8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_add_seqcst_Int8(raw(1), v._value))) }
+  @inline(always) func rmwAdd16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_add_seqcst_Int16(raw(2), v._value))) }
+  @inline(always) func rmwAdd32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_add_seqcst_Int32(raw(4), v._value))) }
+  @inline(always) func rmwAdd64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_add_seqcst_Int64(raw(8), v._value)) }
 
-  @inline(always) func rmwOr8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_or_seqcst_Int8(raw, v._value))) }
-  @inline(always) func rmwOr16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_or_seqcst_Int16(raw, v._value))) }
-  @inline(always) func rmwOr32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_or_seqcst_Int32(raw, v._value))) }
-  @inline(always) func rmwOr64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_or_seqcst_Int64(raw, v._value)) }
+  @inline(always) func rmwSub8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_sub_seqcst_Int8(raw(1), v._value))) }
+  @inline(always) func rmwSub16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_sub_seqcst_Int16(raw(2), v._value))) }
+  @inline(always) func rmwSub32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_sub_seqcst_Int32(raw(4), v._value))) }
+  @inline(always) func rmwSub64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_sub_seqcst_Int64(raw(8), v._value)) }
 
-  @inline(always) func rmwXor8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_xor_seqcst_Int8(raw, v._value))) }
-  @inline(always) func rmwXor16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_xor_seqcst_Int16(raw, v._value))) }
-  @inline(always) func rmwXor32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_xor_seqcst_Int32(raw, v._value))) }
-  @inline(always) func rmwXor64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_xor_seqcst_Int64(raw, v._value)) }
+  @inline(always) func rmwAnd8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_and_seqcst_Int8(raw(1), v._value))) }
+  @inline(always) func rmwAnd16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_and_seqcst_Int16(raw(2), v._value))) }
+  @inline(always) func rmwAnd32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_and_seqcst_Int32(raw(4), v._value))) }
+  @inline(always) func rmwAnd64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_and_seqcst_Int64(raw(8), v._value)) }
 
-  @inline(always) func rmwXchg8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_xchg_seqcst_Int8(raw, v._value))) }
-  @inline(always) func rmwXchg16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_xchg_seqcst_Int16(raw, v._value))) }
-  @inline(always) func rmwXchg32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_xchg_seqcst_Int32(raw, v._value))) }
-  @inline(always) func rmwXchg64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_xchg_seqcst_Int64(raw, v._value)) }
+  @inline(always) func rmwOr8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_or_seqcst_Int8(raw(1), v._value))) }
+  @inline(always) func rmwOr16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_or_seqcst_Int16(raw(2), v._value))) }
+  @inline(always) func rmwOr32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_or_seqcst_Int32(raw(4), v._value))) }
+  @inline(always) func rmwOr64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_or_seqcst_Int64(raw(8), v._value)) }
+
+  @inline(always) func rmwXor8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_xor_seqcst_Int8(raw(1), v._value))) }
+  @inline(always) func rmwXor16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_xor_seqcst_Int16(raw(2), v._value))) }
+  @inline(always) func rmwXor32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_xor_seqcst_Int32(raw(4), v._value))) }
+  @inline(always) func rmwXor64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_xor_seqcst_Int64(raw(8), v._value)) }
+
+  @inline(always) func rmwXchg8(_ v: UInt8) -> UInt64 { unsafe UInt64(UInt8(Builtin.atomicrmw_xchg_seqcst_Int8(raw(1), v._value))) }
+  @inline(always) func rmwXchg16(_ v: UInt16) -> UInt64 { unsafe UInt64(UInt16(Builtin.atomicrmw_xchg_seqcst_Int16(raw(2), v._value))) }
+  @inline(always) func rmwXchg32(_ v: UInt32) -> UInt64 { unsafe UInt64(UInt32(Builtin.atomicrmw_xchg_seqcst_Int32(raw(4), v._value))) }
+  @inline(always) func rmwXchg64(_ v: UInt64) -> UInt64 { unsafe UInt64(Builtin.atomicrmw_xchg_seqcst_Int64(raw(8), v._value)) }
 
   @inline(always) func cmpxchg8(_ expected: UInt8, _ desired: UInt8) -> UInt64 {
-    unsafe UInt64(UInt8(Builtin.cmpxchg_seqcst_seqcst_Int8(raw, expected._value, desired._value).0))
+    unsafe UInt64(UInt8(Builtin.cmpxchg_seqcst_seqcst_Int8(raw(1), expected._value, desired._value).0))
   }
   @inline(always) func cmpxchg16(_ expected: UInt16, _ desired: UInt16) -> UInt64 {
-    unsafe UInt64(UInt16(Builtin.cmpxchg_seqcst_seqcst_Int16(raw, expected._value, desired._value).0))
+    unsafe UInt64(UInt16(Builtin.cmpxchg_seqcst_seqcst_Int16(raw(2), expected._value, desired._value).0))
   }
   @inline(always) func cmpxchg32(_ expected: UInt32, _ desired: UInt32) -> UInt64 {
-    unsafe UInt64(UInt32(Builtin.cmpxchg_seqcst_seqcst_Int32(raw, expected._value, desired._value).0))
+    unsafe UInt64(UInt32(Builtin.cmpxchg_seqcst_seqcst_Int32(raw(4), expected._value, desired._value).0))
   }
   @inline(always) func cmpxchg64(_ expected: UInt64, _ desired: UInt64) -> UInt64 {
-    unsafe UInt64(Builtin.cmpxchg_seqcst_seqcst_Int64(raw, expected._value, desired._value).0)
+    unsafe UInt64(Builtin.cmpxchg_seqcst_seqcst_Int64(raw(8), expected._value, desired._value).0)
   }
 }
 
@@ -595,6 +654,23 @@ enum IPIntFrame {
 
 @inline(always) func ipintCPointer(_ address: UInt) -> SwiftIPIntPtr {
   SwiftIPIntPtr(raw: address)
+}
+
+// MARK: - Glue records by address
+
+// The IPInt glue (catch entries, function entry, return, Wasm-to-JS, JSPI) reads and writes fields of records it
+// reaches from the frame pointer, the value-stack pointer, the metadata cursor and the JavaScriptCore objects those
+// name: CallFrame slots, the IPIntCallee, CallLinkInfo, the JSPI pinball context and the stack slices it implants. Their
+// addresses and field offsets are JavaScriptCore's (SwiftLLIntOffsets.h), as the asm used them with loadp / storep, and
+// every field is naturally aligned. This is the one place such an address becomes a pointer (the glue files' short
+// per-file helpers, ipintEntryLoad, retStore, w2jLoad etc., forward here).
+enum IPIntRecord {
+  @inline(always) static func load<T: BitwiseCopyable>(_ address: UInt, as: T.Type = T.self) -> T {
+    unsafe ipintRawPtr(address).load(as: T.self)
+  }
+  @inline(always) static func store<T: BitwiseCopyable>(_ address: UInt, _ value: T) {
+    unsafe ipintMutPtr(address).storeBytes(of: value, as: T.self)
+  }
 }
 
 // MARK: - Unchecked in-range float-to-int truncations & pure SIMD register bitcasts

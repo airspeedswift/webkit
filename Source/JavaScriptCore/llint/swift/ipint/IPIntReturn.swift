@@ -58,32 +58,31 @@
 import Builtin
 
 @inline(always) private func retLoad(_ address: UInt) -> UInt {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt.self)
+  IPIntRecord.load(address, as: UInt.self)
 }
 
 @inline(always) private func retLoad32(_ address: UInt) -> UInt32 {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt32.self)
+  IPIntRecord.load(address, as: UInt32.self)
 }
 
 @inline(always) private func retLoadByte(_ address: UInt) -> UInt8 {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: UInt8.self)
+  IPIntRecord.load(address, as: UInt8.self)
 }
 
 @inline(always) private func retLoadVector(_ address: UInt) -> IPIntArgVector {
-  unsafe UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).load(as: IPIntArgVector.self)
+  IPIntRecord.load(address, as: IPIntArgVector.self)
 }
 
 @inline(always) private func retStore(_ address: UInt, _ value: UInt) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).storeBytes(of: value, as: UInt.self)
+  IPIntRecord.store(address, value)
 }
 
 @inline(always) private func retStore32(_ address: UInt, _ value: UInt32) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)).storeBytes(of: value, as: UInt32.self)
+  IPIntRecord.store(address, value)
 }
 
 @inline(always) private func retStoreVector(_ address: UInt, _ value: IPIntArgVector) {
-  unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(address._builtinWordValue))
-    .storeBytes(of: value, as: IPIntArgVector.self)
+  IPIntRecord.store(address, value)
 }
 
 // ipintReloadMemory: memory 0's base (caged) and bounds-checking size, as two loads.
@@ -93,7 +92,7 @@ import Builtin
 }
 
 @inline(always) private func retPC(_ address: UInt) -> IPIntPC {
-  unsafe IPIntPC(UnsafePointer<UInt8>(Builtin.inttoptr_Word(address._builtinWordValue)))
+  IPIntPC(address: address)
 }
 
 // The return stubs (interpreter/RetStub.swift, its own object).
@@ -539,7 +538,7 @@ func ipintTailCallCommon(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt
       Builtin.writeX19(targetInstance._builtinWordValue)
       IPIntRegs.writeCallee(target)
       let m = retMemory(targetInstance)
-      let jump = unsafe unsafeBitCast(target, to: IPIntWasmEntry.self)
+      let jump = ipintWasmEntry(target)
       become jump(a, b, m.base, m.size, c, savedMC, savedPC, d, e, r0, r1, r2, r3, r4, r5, r6, r7,
                   v0, v1, v2, v3, v4, v5, v6, v7)
     default:
