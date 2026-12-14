@@ -36,23 +36,31 @@ internal import JSCSwiftBoundary
 // the span's 64-bit elements as UInt64 whichever type they import as.
 // FIXME: Take the spans' elements as UInt64 directly once the importer maps uint64_t to UInt64 inside template
 // arguments too (KIT docs/interop-limitations.md, "uint64_t in a template argument").
-@inline(__always)
+@inline(always)
 @_lifetime(borrow digits)
 private func digitSpan(_ digits: borrowing JSC.JSBigIntDigits) -> Span<UInt64> {
     // Safety: digits is a span valid for this call, as the contract at the top of the file states.
+#if canImport(Darwin) || os(Windows)
+    return unsafe Span(_unsafeCxxSpan: digits)
+#else
     let span = unsafe Span(_unsafeCxxSpan: digits)
     // Safety: the elements are uint64_t, so the view is aligned and whole; it borrows digits, which outlives it.
     return unsafe _overrideLifetime(span.bytes._unsafeView(as: UInt64.self), borrowing: digits)
+#endif
 }
 
-@inline(__always)
+@inline(always)
 @_lifetime(borrow digits)
 private func mutableDigitSpan(_ digits: borrowing JSC.JSBigIntMutableDigits) -> MutableSpan<UInt64> {
     // Safety: digits is a span valid for this call, as the contract at the top of the file states.
+#if canImport(Darwin) || os(Windows)
+    return unsafe MutableSpan(_unsafeCxxSpan: digits)
+#else
     var span = unsafe MutableSpan(_unsafeCxxSpan: digits)
     var bytes = span.mutableBytes
     // Safety: the elements are uint64_t, so the view is aligned and whole; it borrows digits, which outlives it.
     return unsafe _overrideLifetime(bytes._unsafeMutableView(as: UInt64.self), borrowing: digits)
+#endif
 }
 
 /// Multiplies `x` by `y` into `result` and returns the product's length.
