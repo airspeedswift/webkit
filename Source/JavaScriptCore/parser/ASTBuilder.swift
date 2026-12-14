@@ -536,7 +536,7 @@ extension ASTBuilder {
         if arena.kind(of: expr1) == .optionalChain {
             let optionalChain = arena.optionalChain(expr1).payload
             if !arena.kind(of: optionalChain.expr).isDeleteNode {
-                let chainedType = ASTArena.header(of: optionalChain.expr, in: Ref(arena)).resultDescriptor
+                let chainedType = ASTArena.resultDescriptor(of: optionalChain.expr, in: Ref(arena))
                 return .expression(
                     arena.makeCoalesce(location, optionalChain.expr, expr2, (chainedType, types.1), hasAbsorbedOptionalChain: true)
                 )
@@ -546,7 +546,7 @@ extension ASTBuilder {
     }
 
     private mutating func createUnaryPlus(_ location: JSC.JSTokenLocation, _ expr: ExprID) -> Node {
-        createUnaryPlus(location, expr, ASTArena.header(of: expr, in: Ref(arena)).resultDescriptor)
+        createUnaryPlus(location, expr, ASTArena.resultDescriptor(of: expr, in: Ref(arena)))
     }
 
     private mutating func createUnaryPlus(_ location: JSC.JSTokenLocation, _ expr: ExprID, _ type: JSC.ResultType) -> Node {
@@ -1351,7 +1351,7 @@ extension ASTBuilder {
             BinaryOperand(
                 expression: expression(current),
                 info: BinaryOpInfo(start: exprStart, divot: lhs, end: rhs, hasAssignment: hasAssignments),
-                resultType: ASTArena.header(of: expression(current), in: Ref(arena)).resultDescriptor
+                resultType: ASTArena.resultDescriptor(of: expression(current), in: Ref(arena))
             )
         )
     }
@@ -1395,7 +1395,7 @@ extension ASTBuilder {
         operandStackDepth += 1
         let token = scratch.binaryOperatorStack[scratch.binaryOperatorStack.count - 1].token
         let made = expression(makeBinaryNode(&facade, location, token, lhs, rhs))
-        let resultType = ASTArena.header(of: made, in: Ref(arena)).resultDescriptor
+        let resultType = ASTArena.resultDescriptor(of: made, in: Ref(arena))
         scratch.binaryOperandStack.append(
             BinaryOperand(expression: made, info: BinaryOpInfo(lhs.info, rhs.info), resultType: resultType)
         )

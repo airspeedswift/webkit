@@ -144,6 +144,30 @@ extension BytecodeGenerator {
     mutating func emitGetById(
         _ dst: RegisterID,
         base: RegisterID,
+        property: JSC.JSParseIdentifier,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let propertyKey = key(of: property, in: &context)
+        if propertyKey == key(.length, in: &context) {
+            return emitGetLength(dst, base: base, in: &context)
+        }
+        let killed = kill(dst, in: &context)
+        let propertyIndex = addConstant(key: propertyKey, in: &context)
+        let valueProfile = nextValueProfileIndex(in: &context)
+        OpGetById.emit(
+            into: &sink,
+            context: &context,
+            dst: killed.virtualRegister,
+            base: base.virtualRegister,
+            property: propertyIndex,
+            valueProfile: valueProfile
+        )
+        return dst
+    }
+
+    mutating func emitGetById(
+        _ dst: RegisterID,
+        base: RegisterID,
         thisValue: RegisterID,
         property: JSC.Identifier,
         in context: inout GeneratorContext
@@ -196,6 +220,26 @@ extension BytecodeGenerator {
         let propertyIndex = addConstant(property, in: &context)
         scratch.value.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
         // is not direct
+        OpPutById.emit(
+            into: &sink,
+            context: &context,
+            base: base.virtualRegister,
+            property: propertyIndex,
+            value: value.virtualRegister,
+            flags: JSC.PutByIdFlags.create(ecmaMode)
+        )
+        return value
+    }
+
+    @discardableResult
+    mutating func emitPutById(
+        _ base: RegisterID,
+        property: JSC.JSParseIdentifier,
+        value: RegisterID,
+        in context: inout GeneratorContext
+    ) -> RegisterID {
+        let propertyIndex = addConstant(key: key(of: property, in: &context), in: &context)
+        scratch.value.staticPropertyAnalyzer.putById(base, propertyIndex: propertyIndex)
         OpPutById.emit(
             into: &sink,
             context: &context,

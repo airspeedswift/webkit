@@ -821,6 +821,25 @@ struct ASTArena: ~Copyable {
         arenaRef.value.hasOptionalChainBase && header(of: id, in: arenaRef).isOptionalChainBase
     }
 
+    /// Fast `resultDescriptor` query that avoids the 53-slab `header(of:in:)` switch for the 60+ expression kinds
+    /// whose result type is always `.unknownType()` or fixed by `ExprKind`.
+    @inline(always)
+    static func resultDescriptor(of id: ExprID, in arenaRef: Ref<ASTArena>) -> JSC.ResultType {
+        switch arenaRef.value.kind(of: id) {
+        case .null: .nullType()
+        case .boolean: .booleanType()
+        case .string, .typeOfResolve, .typeOfValue: .stringType()
+        case .bigInt: .bigIntType()
+        case .number: arenaRef.value.number(id).header.resultDescriptor
+        case .unaryOp: arenaRef.value.unaryOp(id).header.resultDescriptor
+        case .binaryOp: arenaRef.value.binaryOp(id).header.resultDescriptor
+        case .instanceOf, .in: arenaRef.value.throwableBinaryOp(id).header.resultDescriptor
+        case .logicalOp: arenaRef.value.logicalOp(id).header.resultDescriptor
+        case .coalesce: arenaRef.value.coalesce(id).header.resultDescriptor
+        default: .unknownType()
+        }
+    }
+
     /// An expression's header: where it starts and ends, its result type and its flags.
     ///
     /// It takes a reference to the arena, not the arena: an out-of-line call that took the arena would copy it whole

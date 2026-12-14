@@ -1196,7 +1196,7 @@ extension BytecodeGenerator {
             unary.opcodeID,
             dst: finalDestination(dst, in: &context),
             src,
-            ASTArena.header(of: unary.expr, in: arena).resultDescriptor,
+            ASTArena.resultDescriptor(of: unary.expr, in: arena),
             in: &context
         )
     }
@@ -1237,7 +1237,7 @@ enum FoldedBranch {
 extension BytecodeGenerator {
     private func isStringAdd(_ node: ExprID) -> BinaryOpNode? {
         guard let binary = arena.value.asBinaryOp(node), binary.operation == .add,
-            ASTArena.header(of: node, in: arena).resultDescriptor.definitelyIsString()
+            ASTArena.resultDescriptor(of: node, in: arena).definitelyIsString()
         else {
             return nil
         }
@@ -1458,7 +1458,7 @@ extension BytecodeGenerator {
 
     // canFoldToBranch
     private func canFoldToBranch(_ opcodeID: OpcodeID, _ branchExpression: ExprID, _ constant: FoldedConstant) -> Bool {
-        let expressionType = ASTArena.header(of: branchExpression, in: arena).resultDescriptor
+        let expressionType = ASTArena.resultDescriptor(of: branchExpression, in: arena)
 
         if expressionType.definitelyIsBoolean() && constant.isBoolean {
             return true
@@ -1541,8 +1541,8 @@ extension BytecodeGenerator {
         let left = binary.lhs
         let right = binary.rhs
         // A result type is the parser's, so it is read before the operands are emitted.
-        let leftType = ASTArena.header(of: left, in: arena).resultDescriptor
-        let rightType = ASTArena.header(of: right, in: arena).resultDescriptor
+        let leftType = ASTArena.resultDescriptor(of: left, in: arena)
+        let rightType = ASTArena.resultDescriptor(of: right, in: arena)
         for operand in [left, right] {
             if let operandBinary = arena.value.asBinaryOp(operand) {
                 assert(operandBinary.opcodeID == .urshift)
@@ -1642,7 +1642,7 @@ extension BytecodeGenerator {
             }
         }
         // Read before the operands are emitted: a result type is the parser's.
-        let operandTypes = JSC.OperandTypes(ASTArena.header(of: left, in: arena).resultDescriptor, ASTArena.header(of: right, in: arena).resultDescriptor)
+        let operandTypes = JSC.OperandTypes(ASTArena.resultDescriptor(of: left, in: arena), ASTArena.resultDescriptor(of: right, in: arena))
 
         let src1 = unwrap(
             emitNodeForLeftHandSide(
@@ -2303,7 +2303,7 @@ extension BytecodeGenerator {
     }
 
     private func readModifyTypes(_ right: ExprID) -> JSC.OperandTypes {
-        JSC.OperandTypes(.unknownType(), ASTArena.header(of: right, in: arena).resultDescriptor)
+        JSC.OperandTypes(.unknownType(), ASTArena.resultDescriptor(of: right, in: arena))
     }
 
     private var resolveModeForPut: JSC.ResolveMode {
@@ -2317,11 +2317,10 @@ extension BytecodeGenerator {
         in context: inout GeneratorContext
     ) -> RegisterID? {
         let readModify = arena.value.readModifyResolve(node).payload
-        let ident = identifier(readModify.identifier, in: &context)
         let data = readModify.exceptionData
         let right = readModify.right
-        let newDivot = data.divotStart.advanced(by: ident.lengthAsAdjustment)
-        let variable = variable(ident, in: &context)
+        let newDivot = data.divotStart.advanced(by: Int32(truncatingIfNeeded: context.parseIdentifierLength(readModify.identifier)))
+        let variable = variable(readModify.identifier, in: &context)
         if let local = variable.local {
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
             if variable.isReadOnly {
@@ -2564,14 +2563,13 @@ extension BytecodeGenerator {
         -> RegisterID?
     {
         let assign = arena.value.assignResolve(node).payload
-        let ident = identifier(assign.identifier, in: &context)
         let data = assign.exceptionData
         let assignmentContext = assign.assignmentContext
-        let variable = variable(ident, in: &context)
+        let variable = variable(assign.identifier, in: &context)
         let isReadOnly =
             variable.isReadOnly && assignmentContext != .constDeclarationStatement
             && !assignmentContext.isUsingOrAwaitUsing
-        let newDivot = data.divotStart.advanced(by: ident.lengthAsAdjustment)
+        let newDivot = data.divotStart.advanced(by: Int32(truncatingIfNeeded: context.parseIdentifierLength(assign.identifier)))
         if let local = variable.local {
             let result: RegisterID?
 

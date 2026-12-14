@@ -1029,10 +1029,17 @@ extension BytecodeGenerator {
     }
 
     mutating func expectedFunctionForIdentifier(_ identifier: JSC.Identifier, in context: inout GeneratorContext) -> ExpectedFunction {
+        expectedFunctionForIdentifier(key: key(of: identifier, in: &context), in: &context)
+    }
+
+    mutating func expectedFunctionForIdentifier(_ identifier: JSC.JSParseIdentifier, in context: inout GeneratorContext) -> ExpectedFunction {
+        expectedFunctionForIdentifier(key: key(of: identifier, in: &context), in: &context)
+    }
+
+    mutating func expectedFunctionForIdentifier(key identifierKey: IdentifierKey, in context: inout GeneratorContext) -> ExpectedFunction {
         if shouldEmitDebugHooks {
             return .noExpectedFunction
         }
-        let identifierKey = key(of: identifier, in: &context)
         if identifierKey == key(.object, in: &context) || identifierKey == key(.objectPrivateName, in: &context) {
             return .expectObjectConstructor
         }

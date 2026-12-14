@@ -197,6 +197,7 @@ extension Parser {
 
     // MARK: Primary expression
 
+    @inline(always)
     mutating func createResolveAndUseVariable<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ ident: JSC.JSParseIdentifier,
@@ -272,6 +273,8 @@ extension Parser {
         return .null
     }
 
+    /// Inlined into parsePrimaryExpression / parseMemberExpression, matching C++ Parser::parsePrimaryExpression.
+    @inline(always)
     private mutating func parseIdentifierExpression<B: TreeBuilder & ~Copyable>(
         _ context: inout B,
         _ facade: inout JSC.JSParseFacade

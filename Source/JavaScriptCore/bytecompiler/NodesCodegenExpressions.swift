@@ -1687,15 +1687,15 @@ extension BytecodeGenerator {
             return emitGetPrivateMember(dot.identifier, at: position, dst, base: base, in: &context)
         }
 
-        let name = identifier(dot.identifier, in: &context)
         if arena.value.kind(of: dot.base).isSuperNode {
             if thisValue == nil {
                 thisValue = retain(ensureThis(in: &context))
             }
+            let name = identifier(dot.identifier, in: &context)
             return emitGetById(dst, base: base, thisValue: unwrap(thisValue), property: name, in: &context)
         }
 
-        return emitGetById(dst, base: base, property: name, in: &context)
+        return emitGetById(dst, base: base, property: dot.identifier, in: &context)
     }
 
     @discardableResult
@@ -1725,15 +1725,15 @@ extension BytecodeGenerator {
             return emitPutPrivateMember(dot.identifier, at: position, base: base, value: value, in: &context)
         }
 
-        let name = identifier(dot.identifier, in: &context)
         if arena.value.kind(of: dot.base).isSuperNode {
             if thisValue == nil {
                 thisValue = retain(ensureThis(in: &context))
             }
+            let name = identifier(dot.identifier, in: &context)
             return emitPutById(base, thisValue: unwrap(thisValue), property: name, value: value, in: &context)
         }
 
-        return emitPutById(base, property: name, value: value, in: &context)
+        return emitPutById(base, property: dot.identifier, value: value, in: &context)
     }
 
     @discardableResult
@@ -1760,7 +1760,7 @@ extension BytecodeGenerator {
     ) -> RegisterID? {
         let expectedFunction: ExpectedFunction
         if let resolve = arena.value.asResolve(newExpression.expr) {
-            expectedFunction = expectedFunctionForIdentifier(identifier(resolve.identifier, in: &context), in: &context)
+            expectedFunction = expectedFunctionForIdentifier(resolve.identifier, in: &context)
         } else {
             expectedFunction = .noExpectedFunction
         }
@@ -2135,20 +2135,20 @@ extension BytecodeGenerator {
         _ dst: RegisterID?,
         in context: inout GeneratorContext
     ) -> RegisterID? {
-        let name = identifier(call.identifier, in: &context)
+        let nameKey = key(of: call.identifier, in: &context)
         if !GeneratorContext.assertEnabled() {
-            if key(of: call.identifier, in: &context) == key(.assertPrivateName, in: &context) {
+            if nameKey == key(.assertPrivateName, in: &context) {
                 return move(dst, unwrap(emitLoadUndefined(nil, in: &context)), in: &context)
             }
         }
 
-        var expectedFunction = expectedFunctionForIdentifier(name, in: &context)
-        let variable = variable(name, in: &context)
+        var expectedFunction = expectedFunctionForIdentifier(key: nameKey, in: &context)
+        let variable = variable(key: nameKey, in: &context)
         let local = retain(variable.local)
         defer { release(local) }
         let function: RegisterID
         let exceptionData = call.exceptionData
-        let newDivot = exceptionData.divotStart + identifierLength(name)
+        let newDivot = exceptionData.divotStart + Int32(truncatingIfNeeded: context.parseIdentifierLength(call.identifier))
         if let local {
             emitExpressionInfo(divot: newDivot, divotStart: exceptionData.divotStart, divotEnd: newDivot, in: &context)
             emitTDZCheckIfNecessary(variable, local, nil, in: &context)
