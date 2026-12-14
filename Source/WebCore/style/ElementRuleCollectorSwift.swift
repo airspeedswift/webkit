@@ -243,6 +243,9 @@ private struct ScopeMemoOverflowSlot: BitwiseCopyable {
 private struct CollectorSessionBuffers: ~Copyable {
     var matchedRules = UniqueArray<CollectorMatchedRule>(capacity: 64)
     var disabledWords = InlineArray<8, UInt64>(repeating: 0)
+    var inlineClassIds = InlineArray<8, WebCore.CSSSelectorMutableUInt64Span.Element>(repeating: 0)
+    var inlineAttrLowerIds = InlineArray<8, WebCore.CSSSelectorMutableUInt64Span.Element>(repeating: 0)
+    var inlineAttrLocalIds = InlineArray<8, WebCore.CSSSelectorMutableUInt64Span.Element>(repeating: 0)
 
     var scopeSlots: ContiguousArray<WebCore.ElementCursor> = []
     var scopeUAHostSlots: ContiguousArray<WebCore.ElementCursor> = []
@@ -483,12 +486,8 @@ private struct ElementPassState: ~Copyable {
     var cachedTagLowerKey: UInt64 = 0
     var cachedTagUpperKey: UInt64 = 0
     var cachedClassCount: Int = 0
-    var inlineClassIds = InlineArray<8, WebCore.CSSSelectorMutableUInt64Span.Element>(repeating: 0)
-
     var cachedAttrLowerCount: Int = 0
-    var inlineAttrLowerIds = InlineArray<8, WebCore.CSSSelectorMutableUInt64Span.Element>(repeating: 0)
     var cachedAttrLocalCount: Int = 0
-    var inlineAttrLocalIds = InlineArray<8, WebCore.CSSSelectorMutableUInt64Span.Element>(repeating: 0)
 
     @inline(always)
     mutating func ensureUAPartId() -> UInt64 {
@@ -632,7 +631,7 @@ private struct ElementPassState: ~Copyable {
             return
         }
         lazyQueriedMask |= Self.lazyQueriedClasses
-        var inlineSpan = inlineClassIds.mutableSpan
+        var inlineSpan = ws.buffers.inlineClassIds.mutableSpan
         let total = Int(WebCore.cursorFillClassKeys(cursor, &inlineSpan))
         cachedClassCount = total
         if total > 8 {
@@ -657,7 +656,7 @@ private struct ElementPassState: ~Copyable {
             return
         }
         lazyQueriedMask |= Self.lazyQueriedAttrLower
-        var inlineSpan = inlineAttrLowerIds.mutableSpan
+        var inlineSpan = ws.buffers.inlineAttrLowerIds.mutableSpan
         let total = Int(WebCore.cursorFillAttrKeys(cursor, &inlineSpan, true))
         cachedAttrLowerCount = total
         if total > 8 {
@@ -682,7 +681,7 @@ private struct ElementPassState: ~Copyable {
             return
         }
         lazyQueriedMask |= Self.lazyQueriedAttrLocal
-        var inlineSpan = inlineAttrLocalIds.mutableSpan
+        var inlineSpan = ws.buffers.inlineAttrLocalIds.mutableSpan
         let total = Int(WebCore.cursorFillAttrKeys(cursor, &inlineSpan, false))
         cachedAttrLocalCount = total
         if total > 8 {
@@ -702,11 +701,15 @@ private struct ElementPassState: ~Copyable {
     }
 }
 
+private struct CollectorSessionState: ~Copyable {
+    var buffers = CollectorSessionBuffers()
+    var frozenCache = FrozenRuleSetCache()
+}
+
 /// Pooled collector session reusing workspace scratch buffers across elements (`Optional.take()` + `consume` at pass boundary).
 @_expose(Cxx)
 final class SwiftCollectorSession {
-    fileprivate var buffers: CollectorSessionBuffers? = CollectorSessionBuffers()
-    fileprivate var frozenCache: FrozenRuleSetCache? = FrozenRuleSetCache()
+    fileprivate var state: CollectorSessionState? = CollectorSessionState()
     fileprivate var visitedRuleSet: SwiftRuleSetObject?
 
     @_expose(Cxx)
@@ -1695,7 +1698,7 @@ private func collectorMatchPostBloomJITCandidate(
 }
 
 /// General post-Bloom matcher for disabled rules, requested pseudo-elements, or named view-transition pseudos.
-@inline(never)
+@inline(always)
 private func collectorMatchGeneralCandidate(
     candIdx: Int,
     hot: HotRuleEntry,
@@ -2209,7 +2212,7 @@ private func visitFrozenRuleSetDirect(
             let inlineLimit = totalClasses < 8 ? totalClasses : 8
             var i = 0
             while i < inlineLimit {
-                let (off, cnt) = frozen.lookupClass(bucketsSpan, UInt64(pass.inlineClassIds[i]))
+                let (off, cnt) = frozen.lookupClass(bucketsSpan, UInt64(ws.buffers.inlineClassIds[i]))
                 if cnt > 0 && collectorVisitCandidateSpan(
                     offset: off, count: cnt,
                     hotSpan: hotSpan, coldSpan: coldSpan, filterBytes: filterSpan,
@@ -2242,7 +2245,7 @@ private func visitFrozenRuleSetDirect(
             let totalAttrs = pass.cachedAttrLowerCount
             var i = 0
             while i < totalAttrs {
-                let attrKey = totalAttrs <= 8 ? UInt64(pass.inlineAttrLowerIds[i]) : UInt64(ws.buffers.overflowAttrLowerIds[i])
+                let attrKey = totalAttrs <= 8 ? UInt64(ws.buffers.inlineAttrLowerIds[i]) : UInt64(ws.buffers.overflowAttrLowerIds[i])
                 let (off, cnt) = frozen.lookupAttrLower(bucketsSpan, attrKey)
                 if cnt > 0 && collectorVisitCandidateSpan(
                     offset: off, count: cnt,
@@ -2257,7 +2260,7 @@ private func visitFrozenRuleSetDirect(
             let totalAttrs = pass.cachedAttrLocalCount
             var i = 0
             while i < totalAttrs {
-                let attrKey = totalAttrs <= 8 ? UInt64(pass.inlineAttrLocalIds[i]) : UInt64(ws.buffers.overflowAttrLocalIds[i])
+                let attrKey = totalAttrs <= 8 ? UInt64(ws.buffers.inlineAttrLocalIds[i]) : UInt64(ws.buffers.overflowAttrLocalIds[i])
                 let (off, cnt) = frozen.lookupAttrLocal(bucketsSpan, attrKey)
                 if cnt > 0 && collectorVisitCandidateSpan(
                     offset: off, count: cnt,
@@ -2728,8 +2731,9 @@ func swiftElementCollectorMatchRules(
         return 0
     }
 
-    var ws = CollectorWorkspace(buffers: session.buffers.take() ?? CollectorSessionBuffers())
-    var frozenCache = session.frozenCache.take() ?? FrozenRuleSetCache()
+    let sessionState = session.state.take() ?? CollectorSessionState()
+    var ws = CollectorWorkspace(buffers: sessionState.buffers)
+    var frozenCache = sessionState.frozenCache
 
     let fastFlags = elementCursor.fastFlags()
     let entryOp = UInt8(truncatingIfNeeded: configFlags & 0x7)
@@ -2886,8 +2890,7 @@ func swiftElementCollectorMatchRules(
     if ws.buffers.hasScratchToReset {
         ws.resetAfterElement()
     }
-    session.frozenCache = consume frozenCache
-    session.buffers = (consume ws).takeBuffers()
+    session.state = CollectorSessionState(buffers: (consume ws).takeBuffers(), frozenCache: consume frozenCache)
     return result
 }
 
