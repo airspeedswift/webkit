@@ -1000,6 +1000,9 @@ if (NOT APPLE)
                 "$<$<BOOL:${_webkit_swift_webcore_include_dirs}>:\n-Xcc \"-I$<JOIN:${_webkit_swift_webcore_include_dirs},\"\n-Xcc \"-I>\">")
         endif ()
         file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/WebKit/SwiftModules/clang-flags.rsp" CONTENT "${_webkit_swift_clang_flags}\n")
+        # The rest of the command, its sources and the target's -I flags, is over that limit too since the Inspector and BiDi Swift:
+        # put the compile flags in a response file as WebCore does, which swiftc-wrapper.py reads.
+        set(CMAKE_NINJA_FORCE_RESPONSE_FILE ON)
         webkit_target_add_swift_options(WebKit "@${CMAKE_BINARY_DIR}/WebKit/SwiftModules/clang-flags.rsp")
     else ()
         foreach (_pair IN LISTS WebKit_SWIFT_CLANG_FLAG_PAIRS)
