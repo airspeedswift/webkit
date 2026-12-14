@@ -121,7 +121,7 @@ extension WebCore.RenderLayerModelObject {
     @cxx
     @implementation
     public func hasSelfPaintingLayer() -> Bool {
-        layer()?.isSelfPaintingLayer() ?? false
+        WebCore.modelObjectLayerIsSelfPainting(self)
     }
 
     @cxx

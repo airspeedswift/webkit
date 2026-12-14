@@ -314,6 +314,9 @@ public:
 private:
     void invalidateScrollbarRectInLayer(Scrollbar&, IntRect);
     void invalidateScrollCornerRectInLayer(IntRect);
+    static bool isSameScrollbar(const Scrollbar& a, const Scrollbar& b) { return &a == &b; }
+    static bool isSameScrollbar(const Scrollbar* a, const Scrollbar& b) { return a == &b; }
+    static bool isSameScrollbar(const Scrollbar& a, const Scrollbar* b) { return &a == b; }
     static bool isSameScrollbar(const Scrollbar* a, const Scrollbar* b) { return a == b; }
     // ScrollableArea's non-const members, which Swift sees as mutating.
     void invalidateScrollCornerForSwift(IntRect rect) { invalidateScrollCorner(rect); }

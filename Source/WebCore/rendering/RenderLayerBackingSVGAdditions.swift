@@ -419,14 +419,13 @@ extension WebCore.RenderLayerBacking {
             return WebCore.RenderLayer.OptionalPaintOrderItemRange()
         }
 
-        let target = copy graphicsLayer
-        if WebCore.RenderLayerBacking.isSameLayer(target, primaryGraphicsLayer) {
+        if WebCore.RenderLayerBacking.isSameLayer(graphicsLayer, primaryGraphicsLayer) {
             return WebCore.RenderLayer.OptionalPaintOrderItemRange(
                 WebCore.RenderLayer.PaintOrderItemRange(segments[0].begin, segments[0].end)
             )
         }
 
-        for index in 1..<segments.count where WebCore.RenderLayerBacking.isSameLayer(resolveSVGSegmentLayer(segments[index]), target) {
+        for index in 1..<segments.count where WebCore.RenderLayerBacking.isSameLayer(resolveSVGSegmentLayer(segments[index]), graphicsLayer) {
             return WebCore.RenderLayer.OptionalPaintOrderItemRange(
                 WebCore.RenderLayer.PaintOrderItemRange(segments[index].begin, segments[index].end)
             )

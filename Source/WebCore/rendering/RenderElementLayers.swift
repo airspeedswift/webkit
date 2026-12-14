@@ -139,10 +139,10 @@ extension WebCore.RenderElement {
     @cxx
     @implementation
     public func addLayers(_ insertedRenderer: borrowing WebCore.RenderElement, _ parentLayer: WebCore.RenderLayer) {
-        addLayersInSubtree(copy insertedRenderer, parentLayer)
+        addLayersInSubtree(insertedRenderer, parentLayer)
     }
 
-    private func addLayersInSubtree(_ insertedRenderer: WebCore.RenderElement, _ parentLayer: WebCore.RenderLayer) {
+    private func addLayersInSubtree(_ insertedRenderer: borrowing WebCore.RenderElement, _ parentLayer: WebCore.RenderLayer) {
         if hasLayer() {
             let layer = asRenderLayerModelObject()!.layer()!
             var layerToUse = parentLayer
@@ -153,7 +153,7 @@ extension WebCore.RenderElement {
                     assert(parentOfLayer.ownerHandleValue == (view().layer()?.ownerHandleValue ?? 0))
                     return
                 }
-                layerToUse = insertedRenderer.view().layer()!
+                layerToUse = view().layer()!
             }
             let beforeChild = insertedRenderer.nextSiblingLayerRespectingTopLayer(layerToUse)
             layerToUse.addChildLinks(layer, before: beforeChild)
@@ -247,10 +247,7 @@ extension WebCore.RenderElement {
     @cxx
     @implementation
     public func hasSelfPaintingLayer() -> Bool {
-        if !hasLayer() {
-            return false
-        }
-        return asRenderLayerModelObject()!.layer()?.isSelfPaintingLayer() ?? false
+        WebCore.elementLayerIsSelfPainting(self)
     }
 
     @cxx

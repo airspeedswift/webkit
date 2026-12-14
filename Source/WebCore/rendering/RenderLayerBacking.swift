@@ -165,6 +165,22 @@ extension WebCore.RenderLayerBacking {
         m_owningLayer.ownerHandleValue
     }
 
+    @inline(__always)
+    static func isSameLayer(_ a: borrowing WebCore.GraphicsLayer, _ b: borrowing WebCore.GraphicsLayer) -> Bool {
+        isSameGraphicsLayer(a, b)
+    }
+
+    @inline(__always)
+    static func isSameLayer(_ a: WebCore.GraphicsLayer?, _ b: borrowing WebCore.GraphicsLayer) -> Bool {
+        isSameGraphicsLayer(a, b)
+    }
+
+    @inline(__always)
+    static func isSameLayer(_ a: borrowing WebCore.GraphicsLayer, _ b: WebCore.GraphicsLayer?) -> Bool {
+        isSameGraphicsLayer(a, b)
+    }
+
+    @inline(__always)
     static func isSameLayer(_ a: WebCore.GraphicsLayer?, _ b: WebCore.GraphicsLayer?) -> Bool {
         isSameGraphicsLayer(a, b)
     }
@@ -1674,7 +1690,7 @@ private func floatRect(_ rect: WebCore.LayoutRect) -> WebCore.FloatRect {
 
 private func layerOrAncestorIsTransformedOrUsingCompositedScrolling(_ layer: WebCore.RenderLayer) -> Bool {
     var current: WebCore.RenderLayer? = layer
-    while let curr = current {
+    while let curr = current.take() {
         if curr.isTransformed() || curr.hasCompositedScrollableOverflow() {
             return true
         }
@@ -3544,12 +3560,12 @@ extension WebCore.RenderLayerBacking {
     @cxx
     @implementation
     public func adjustOverflowControlsPositionRelativeToAncestor(_ borrowedAncestorLayer: borrowing WebCore.RenderLayer) {
-        let ancestorLayer = copy borrowedAncestorLayer
         assert(graphicsLayerForSwift(.OverflowControlsContainer) != nil)
-        assert(ancestorLayer.isComposited())
-        if ancestorLayer.backing() == nil {
+        assert(borrowedAncestorLayer.isComposited())
+        if borrowedAncestorLayer.backing() == nil {
             return
         }
+        let ancestorLayer: WebCore.RenderLayer? = copy borrowedAncestorLayer
 
         var parentGraphicsLayerRect = computeParentGraphicsLayerRect(ancestorLayer)
         let primaryGraphicsLayerRect = computePrimaryGraphicsLayerRect(ancestorLayer, parentGraphicsLayerRect)
@@ -3736,10 +3752,9 @@ extension WebCore.RenderLayerBacking {
     @cxx
     @implementation
     public func paintFlagsForLayer(_ borrowedGraphicsLayer: borrowing WebCore.GraphicsLayer) -> WebCore.RenderLayer.PaintLayerFlags {
-        let graphicsLayer = copy borrowedGraphicsLayer
         var paintFlags = WebCore.RenderLayer.PaintLayerFlags()
 
-        let paintingPhase = graphicsLayer.paintingPhase()
+        let paintingPhase = borrowedGraphicsLayer.paintingPhase()
         if paintingPhase.contains(.Background) {
             paintFlags.add(WebCore.RenderLayer.PaintLayerFlags(.PaintingCompositingBackgroundPhase))
         }
@@ -3761,12 +3776,12 @@ extension WebCore.RenderLayerBacking {
         }
 
         if paintingPhase.contains(.CompositedScroll) {
-            if WebCore.RenderLayerBacking.isSameGraphicsLayer(graphicsLayer, self.graphicsLayerForSwift(.Primary)) {
+            if WebCore.RenderLayerBacking.isSameGraphicsLayer(borrowedGraphicsLayer, self.graphicsLayerForSwift(.Primary)) {
                 paintFlags.add(WebCore.RenderLayer.PaintLayerFlags(.PaintingOverflowContainer))
             }
         }
 
-        if WebCore.RenderLayerBacking.isSameGraphicsLayer(graphicsLayer, graphicsLayerForSwift(.Background))
+        if WebCore.RenderLayerBacking.isSameGraphicsLayer(borrowedGraphicsLayer, graphicsLayerForSwift(.Background))
             && m_backgroundLayerPaintsFixedRootBackground
         {
             // Need PaintingCompositingForegroundPhase to walk child layers.

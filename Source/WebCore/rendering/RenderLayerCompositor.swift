@@ -293,7 +293,7 @@ extension WebCore.RenderLayerCompositor {
         #endif
         var queryData = WebCore.RenderLayerCompositor.RequiresCompositingData()
         if layer.isRenderViewLayer()
-            || layer.transformValue().value != nil // note: excludes perspective and transformStyle3D.
+            || layer.hasTransformMatrix() // note: excludes perspective and transformStyle3D.
             || requiresCompositingForAnimation(renderer)
             || requiresCompositingForPosition(renderer, layer, &queryData)
             || requiresCompositingForCanvas(renderer)
@@ -815,7 +815,7 @@ extension WebCore.RenderLayerCompositor {
         // via compositing so that they also apply to those composited descendants.
         let renderer = layer.renderer()
         if hasCompositedDescendants
-            && (layer.isolatesCompositedBlending() || layer.isBackdropRoot() || layer.transformValue().value != nil
+            && (layer.isolatesCompositedBlending() || layer.isBackdropRoot() || layer.hasTransformMatrix()
                 || renderer.createsGroup() || renderer.hasReflection())
         {
             return .GraphicalEffect
@@ -851,7 +851,6 @@ extension WebCore.RenderLayerCompositor {
     }
 
     func layerHas3DContent(_ layer: borrowing WebCore.RenderLayer) -> Bool {
-        let layer = copy layer
         let renderer = layer.renderer()
 
         if renderer[.Style].usedTransformStyle3D() == .Preserve3D || !renderer[.Style].perspectiveIsNone()
@@ -862,10 +861,10 @@ extension WebCore.RenderLayerCompositor {
 
         layer.updateLayerListsIfNeededBody()
 
-        func listHas3DContent(_ which: WebCore.PaintOrderList) -> Bool {
+        func listHas3DContent(_ borrowedLayer: borrowing WebCore.RenderLayer, _ which: WebCore.PaintOrderList) -> Bool {
             var index = 0
-            while index < layer.paintOrderListCount(which) {
-                if layerHas3DContent(layer.paintOrderListLayer(which, index)) {
+            while index < borrowedLayer.paintOrderListCount(which) {
+                if layerHas3DContent(borrowedLayer.paintOrderListLayer(which, index)) {
                     return true
                 }
                 index += 1
@@ -873,8 +872,10 @@ extension WebCore.RenderLayerCompositor {
             return false
         }
 
-        return layer.withLayerListMutationForbidden {
-            listHas3DContent(.Negative) || listHas3DContent(.Positive) || listHas3DContent(.NormalFlow)
+        return layer.withLayerListMutationForbidden { borrowedLayer in
+            listHas3DContent(borrowedLayer, .Negative)
+                || listHas3DContent(borrowedLayer, .Positive)
+                || listHas3DContent(borrowedLayer, .NormalFlow)
         }
     }
 
@@ -891,7 +892,7 @@ extension WebCore.RenderLayerCompositor {
         }
 
         var childLayer = layer.firstChild()
-        while let child = childLayer {
+        while let child = childLayer.take() {
             updateEventRegionsRecursive(child)
             childLayer = child.nextSibling()
         }
@@ -1663,7 +1664,7 @@ extension WebCore.RenderLayerCompositor {
         }
 
         var currLayer: WebCore.RenderLayer? = layer
-        while let current = currLayer {
+        while let current = currLayer.take() {
             if WebCore.compositedWithOwnBackingStore(current) {
                 return false
             }
@@ -5700,7 +5701,6 @@ extension WebCore.RenderLayerCompositor {
         _ layer: borrowing WebCore.RenderLayer,
         _ compositingAncestor: WebCore.RenderLayer?
     ) -> WebCore.ViewportConstrainedSublayers {
-        let layer = copy layer
         func sublayersForViewportConstrainedLayer() -> WebCore.ViewportConstrainedSublayers {
             if !m_renderView.get().settings().contentInsetBackgroundFillEnabled() {
                 return .Anchor
@@ -5763,7 +5763,6 @@ extension WebCore.RenderLayerCompositor {
     @cxx
     @implementation
     public func fixedLayerIntersectsViewport(_ layer: borrowing WebCore.RenderLayer) -> Bool {
-        let layer = copy layer
         assert(layer.renderer().isFixedPositioned())
 
         // Fixed position elements that are invisible in the current view don't get their own layer.
@@ -5779,7 +5778,7 @@ extension WebCore.RenderLayerCompositor {
         boundsFlags.add(WebCore.RenderLayer.CalculateLayerBoundsFlags(WebCore.RenderLayer.ExcludeHiddenDescendants))
         boundsFlags.add(WebCore.RenderLayer.CalculateLayerBoundsFlags(WebCore.RenderLayer.DontConstrainForMask))
         boundsFlags.add(WebCore.RenderLayer.CalculateLayerBoundsFlags(WebCore.RenderLayer.IncludeCompositedDescendants))
-        let layerBounds = layer.calculateLayerBounds(layer, WebCore.LayoutSize(), boundsFlags)
+        let layerBounds = layer.calculateLayerBounds(selfAsAncestorOffsetFromRoot: WebCore.LayoutSize(), boundsFlags)
         // Map to m_renderView to ignore page scale.
         let absoluteBounds = layer.renderer()
             .localToContainerQuadForSwift(
@@ -5800,7 +5799,6 @@ extension WebCore.RenderLayerCompositor {
     @cxx
     @implementation
     public func useCoordinatedScrollingForLayer(_ layer: borrowing WebCore.RenderLayer) -> Bool {
-        let layer = copy layer
         if layer.isRenderViewLayer() && hasCoordinatedScrolling() {
             return true
         }
@@ -5818,7 +5816,6 @@ extension WebCore.RenderLayerCompositor {
         _ layer: borrowing WebCore.RenderLayer,
         _ compositedAncestor: WebCore.RenderLayer?
     ) -> WebCore.ScrollPositioningBehavior {
-        let layer = copy layer
         if layer.isRenderViewLayer() {
             return .None
         }
@@ -5963,7 +5960,6 @@ extension WebCore.RenderLayerCompositor {
     @cxx
     @implementation
     public static func asyncScrollableContainerNodeID(_ renderer: borrowing WebCore.RenderObject) -> WebCore.OptionalScrollingNodeID {
-        let renderer = copy renderer
         guard let enclosingLayer = renderer.enclosingLayer() else {
             return .init()
         }
@@ -6613,9 +6609,8 @@ extension WebCore.RenderLayerCompositor {
         _ layer: borrowing WebCore.RenderLayer,
         _ ancestorLayer: WebCore.RenderLayer?
     ) -> WebCore.LayoutRoundedRect {
-        let layer = copy layer
         // FIXME: ancestorLayer needs to be always non-null, so should become a reference.
-        guard let ancestorLayer else {
+        if ancestorLayer == nil {
             guard let scrollableArea = layer.scrollableArea() else {
                 return WebCore.LayoutRoundedRect(WebCore.LayoutRect(), WebCore.LayoutRoundedRect.Radii())
             }
@@ -7135,6 +7130,26 @@ extension WebCore.RenderLayerCompositor {
     }
     #endif
 
+    @inline(never)
+    private static func hasActiveCompositingKeyframeEffect(
+        _ renderer: borrowing WebCore.RenderLayerModelObject,
+        _ allowOpacity: Bool
+    ) -> Bool {
+        (WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Opacity) && allowOpacity)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Filter)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .BackdropFilter)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .WebkitBackdropFilter)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Translate)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Scale)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Rotate)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Transform)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetAnchor)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetDistance)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetPath)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetPosition)
+            || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetRotate)
+    }
+
     /// Whether the renderer requires compositing for active or running animations.
     @cxx
     @implementation
@@ -7143,26 +7158,17 @@ extension WebCore.RenderLayerCompositor {
             return false
         }
 
-        if let styleable = WebCore.Styleable.fromRenderer(renderer).value {
-            if styleable.hasRunningAcceleratedAnimations() {
-                return true
-            }
+        switch WebCore.rendererAnimationCompositingState(renderer) {
+        case .None:
+            return false
+        case .RunningAccelerated:
+            return true
+        case .HasEffectStack:
             let allowOpacity = usesCompositing() || hasCompositingTrigger(.AnimatedOpacity)
-            return (WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Opacity) && allowOpacity)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Filter)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .BackdropFilter)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .WebkitBackdropFilter)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Translate)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Scale)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Rotate)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .Transform)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetAnchor)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetDistance)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetPath)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetPosition)
-                || WebCore.rendererIsCurrentlyAffectingProperty(renderer, .OffsetRotate)
+            return Self.hasActiveCompositingKeyframeEffect(renderer, allowOpacity)
+        @unknown default:
+            return false
         }
-        return false
     }
 
     /// Whether the renderer requires compositing for 3D transforms, backface visibility, or transform animations.
@@ -7285,7 +7291,7 @@ extension WebCore.RenderLayerCompositor {
     @cxx
     @implementation
     public func isRunningTransformAnimation(_ renderer: WebCore.RenderLayerModelObject) -> Bool {
-        if !hasCompositingTrigger(.Animation) {
+        if !hasCompositingTrigger(.Animation) || !WebCore.rendererHasKeyframeEffectStack(renderer) {
             return false
         }
 
@@ -7320,7 +7326,6 @@ extension WebCore.RenderLayerCompositor {
         _ clip: WebCore.FloatRect,
         _ behavior: WebCore.GraphicsLayerPaintBehaviors
     ) {
-        let graphicsLayer = copy graphicsLayer
         let pixelSnappedRectForIntegralPositionedItems = WebCore.snappedIntRect(WebCore.LayoutRect(clip))
         if WebCore.RenderLayerCompositor.isSameGraphicsLayer(
             graphicsLayer,
