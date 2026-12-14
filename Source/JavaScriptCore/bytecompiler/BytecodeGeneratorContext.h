@@ -243,7 +243,7 @@ public:
     // The instruction stream (G3). append and patch are the free functions below, which Swift calls with a Span.
     ALWAYS_INLINE unsigned position();
     ALWAYS_INLINE uint8_t instructionByte(unsigned offset);
-    unsigned addMetadata(OpcodeID);
+    ALWAYS_INLINE unsigned addMetadata(OpcodeID);
     void setHasCheckpoints();
     void rewind(unsigned offset);
     void addOutOfLineJumpTarget(unsigned instructionOffset, int target);
@@ -251,27 +251,36 @@ public:
     bool finalizeCodeBlock();
 
     // The code block (G4, and what the UnlinkedCodeBlockGenerator members take; that class stays out of the module).
-    unsigned numCalleeLocals();
-    void setNumCalleeLocals(unsigned);
-    unsigned numVars();
-    void setNumVars(unsigned);
-    unsigned addValueProfile();
-    unsigned addUnaryArithProfile();
-    unsigned addBinaryArithProfile();
+    ALWAYS_INLINE unsigned numCalleeLocals();
+    ALWAYS_INLINE void setNumCalleeLocals(unsigned);
+    ALWAYS_INLINE unsigned numVars();
+    ALWAYS_INLINE void setNumVars(unsigned);
+    ALWAYS_INLINE unsigned addValueProfile();
+    ALWAYS_INLINE unsigned addUnaryArithProfile();
+    ALWAYS_INLINE unsigned addBinaryArithProfile();
     unsigned addIdentifier(JSGenIdentifierKey);
     void setNumParameters(unsigned);
     // The values the generator loads as constants (JSGenValue: JSValue does not import as a safe type).
-    static JSGenValue encodedNumber(int32_t);
-    static JSGenValue encodedNumber(uint32_t);
-    static JSGenValue encodedNumber(double);
-    static JSGenValue encodedNull();
-    static JSGenValue encodedUndefined();
-    static JSGenValue encodedEmpty();
-    static JSGenValue encodedBoolean(bool);
-    static JSGenValue encodedAsDoubleIfInt32(JSGenValue);
-    static bool encodedIsBoolean(JSGenValue);
-    static bool encodedIsInt32(JSGenValue);
-    static int32_t encodedAsInt32(JSGenValue);
+    static ALWAYS_INLINE JSGenValue encodedNumber(int32_t value) { return JSGenValue(jsNumber(value)); }
+    static ALWAYS_INLINE JSGenValue encodedNumber(uint32_t value) { return JSGenValue(jsNumber(value)); }
+    static ALWAYS_INLINE JSGenValue encodedNumber(double value) { return JSGenValue(jsNumber(value)); }
+    static ALWAYS_INLINE JSGenValue encodedNull() { return JSGenValue(jsNull()); }
+    static ALWAYS_INLINE JSGenValue encodedUndefined() { return JSGenValue(jsUndefined()); }
+    static ALWAYS_INLINE JSGenValue encodedEmpty() { return JSGenValue(JSValue()); }
+    static ALWAYS_INLINE JSGenValue encodedBoolean(bool value) { return JSGenValue(jsBoolean(value)); }
+    static ALWAYS_INLINE JSGenValue encodedAsDoubleIfInt32(JSGenValue encoded)
+    {
+        JSValue value = encoded.value();
+        return value.isInt32() ? JSGenValue(jsDoubleNumber(value.asNumber())) : encoded;
+    }
+    static ALWAYS_INLINE bool encodedIsBoolean(JSGenValue value) { return value.value().isBoolean(); }
+    static ALWAYS_INLINE bool encodedIsInt32(JSGenValue value) { return value.value().isInt32(); }
+    static ALWAYS_INLINE int32_t encodedAsInt32(JSGenValue encoded)
+    {
+        JSValue value = encoded.value();
+        RELEASE_ASSERT(value.isInt32());
+        return value.asInt32();
+    }
     // ASSERT_ENABLED, which FunctionCallResolveNode's @assert elision tests.
     static bool assertEnabled() { return ASSERT_ENABLED; }
     // FIXME: (rdar://186743273) Swift drops a static constexpr data member with no note; read these members directly when it imports them.
@@ -284,7 +293,7 @@ public:
     JSGenValue makeOwnedString(const Identifier&);
     JSGenValue makeBigInt(const Identifier&, uint8_t radix, bool sign);
     unsigned addSymbolTableConstant(JSGenSymbolTable);
-    void addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset);
+    ALWAYS_INLINE void addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset);
     void addTypeProfilerExpressionInfo(unsigned instructionOffset, unsigned startDivot, unsigned endDivot);
     void addOpProfileControlFlowBytecodeOffset(unsigned offset);
     void addExceptionHandler(const UnlinkedHandlerInfo&);
@@ -350,7 +359,8 @@ public:
     // The key of any other Identifier keeps its string alive until the context is cleared.
     Identifier parseIdentifier(JSParseIdentifier);
     JSGenIdentifierKey identifierKey(const Identifier&);
-    JSGenIdentifierKey parseIdentifierKey(JSParseIdentifier);
+    ALWAYS_INLINE JSGenIdentifierKey parseIdentifierKey(JSParseIdentifier);
+    ALWAYS_INLINE unsigned parseIdentifierLength(JSParseIdentifier);
     JSGenIdentifierKey keyNameKey(JSGenKeyName);
     Identifier wellKnownName(JSGenName);
     uint32_t createEnvironment();
@@ -443,7 +453,7 @@ public:
     Identifier privateNameIdentifier(const Identifier& publicName);
     JSGenValue intrinsicConstantValue(BytecodeIntrinsicID);
     unsigned internalFieldIndex(JSGenInternalField);
-    bool isSafeToRecurse();
+    ALWAYS_INLINE bool isSafeToRecurse();
     JSGenOptions options();
     uint64_t speculationFromString(const Identifier&);
     // The structure flags the proxy trap intrinsics test (Structure.h stays out of the Swift module).
@@ -620,6 +630,27 @@ ALWAYS_INLINE JSGenIdentifierKey BytecodeGeneratorContext::parseIdentifierKey(JS
     return makeIdentifierKey(impl, JSGenIdentifierKeySource::Parse, identifier.index);
 }
 
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::parseIdentifierLength(JSParseIdentifier identifier)
+{
+    auto* impl = state().root().identifierOrNull(identifier.index);
+    return impl ? impl->length() : 0;
+}
+
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::numCalleeLocals() { return state().codeBlock().numCalleeLocals(); }
+ALWAYS_INLINE void BytecodeGeneratorContext::setNumCalleeLocals(unsigned count) { state().codeBlock().setNumCalleeLocals(count); }
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::numVars() { return state().codeBlock().numVars(); }
+ALWAYS_INLINE void BytecodeGeneratorContext::setNumVars(unsigned count) { state().codeBlock().setNumVars(count); }
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::addMetadata(OpcodeID opcodeID)
+{
+    RELEASE_ASSERT(opcodeID < NUMBER_OF_BYTECODE_WITH_METADATA);
+    return state().codeBlock().metadata().addEntry(opcodeID);
+}
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::addValueProfile() { return state().codeBlock().metadata().addValueProfile(); }
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::addUnaryArithProfile() { return state().codeBlock().addUnaryArithProfile(); }
+ALWAYS_INLINE unsigned BytecodeGeneratorContext::addBinaryArithProfile() { return state().codeBlock().addBinaryArithProfile(); }
+ALWAYS_INLINE void BytecodeGeneratorContext::addExpressionInfo(unsigned instructionOffset, unsigned divot, unsigned startOffset, unsigned endOffset) { state().codeBlock().addExpressionInfo(instructionOffset, divot, startOffset, endOffset); }
+ALWAYS_INLINE bool BytecodeGeneratorContext::isSafeToRecurse() { return state().vm().isSafeToRecurse(); }
+
 ALWAYS_INLINE JSGenIdentifierKey BytecodeGeneratorContext::keyNameKey(JSGenKeyName name) { return state().m_keyNameKeys[static_cast<unsigned>(name)]; }
 
 // Plan-review condition (a): every read and write of the buffer is checked against the position in release builds.
@@ -713,8 +744,7 @@ ALWAYS_INLINE void bytecodeGeneratorAppend(BytecodeGeneratorContext& context, st
     auto& state = context.state();
     auto& writer = state.writer();
     size_t position = writer.m_instructions.size();
-    writer.m_instructions.grow(position + bytes.size());
-    memcpySpan(writer.m_instructions.mutableSpan().subspan(position, bytes.size()), bytes);
+    writer.m_instructions.append(bytes);
     writer.seek(position + bytes.size());
     state.m_lastInstructionStart = position;
     if (bytecodeGeneratorIsPatchedInPlace(bytes))
