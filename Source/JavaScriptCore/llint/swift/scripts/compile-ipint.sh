@@ -26,7 +26,8 @@
 # compile-ipint.sh <out.o>: the Swift IPInt handlers (ipint/IPInt.swift) as their own object, with x9..x12 reserved
 # (-ffixed-x9..x12 through the clang importer's target features): IPInt keeps state there across handlers (ws0 =
 # the IPIntCallee on ARM64; InPlaceInterpreter64.asm _end reads it without reloading), and preserve_none would
-# otherwise use them as scratch; VSF=1: the fork's value-stack sp copy fold (-aarch64-enable-value-stack-copy-fold); x19 (the instance) made callee-saved by the become fork's
+# otherwise use them as scratch; the fork's value-stack sp copy fold (-aarch64-enable-value-stack-copy-fold) addresses a
+# handler's pushes and pops from sp where it would copy sp through a GPR and back (VSF=0 leaves it off); x19 (the instance) made callee-saved by the become fork's
 # -aarch64-preserve-none-keep-x19, so it is the allocator's last choice (and a use would spill, which the check below
 # refuses: these handlers move sp and must stay frameless). Asserts in the object that no handler names x9..x12 or x19.
 set -euo pipefail
@@ -38,7 +39,7 @@ rm -f $OUT
 SWIFTC_FLAGS=(-target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature Embedded
   -enable-experimental-feature Lifetimes -strict-memory-safety -Werror StrictMemorySafety
   -enable-experimental-feature BecomeStatements -enable-experimental-feature BuiltinModule -wmo -parse-as-library -O -module-name SwiftIPInt
-  -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 ${VSF:+-Xllvm -aarch64-enable-value-stack-copy-fold}
+  -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 $([ "${VSF:-1}" = 0 ] || echo -Xllvm -aarch64-enable-value-stack-copy-fold)
   -import-objc-header $S/SwiftLLIntBridge.h "$@")
 FILES=($S/ipint/IPInt.swift)
 for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS JSPI Return; do
