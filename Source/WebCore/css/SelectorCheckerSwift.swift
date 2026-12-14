@@ -3116,14 +3116,10 @@ private func countElementsBeforeCursor(_ element: WebCore.ElementCursor) -> Int6
 }
 
 @inline(always)
+// perf/01: Use C++ cursorCountElementsAfter to bypass per-sibling cursor interning.
+// Matches the cursorCountElementsBefore migration for :nth-child.
 private func countElementsAfterCursor(_ element: WebCore.ElementCursor) -> Int64 {
-    var count: Int64 = 0
-    var sibling = element.nextElementSibling()
-    while !sibling.isNull() {
-        count &+= 1
-        sibling = sibling.nextElementSibling()
-    }
-    return count
+    return Int64(WebCore.cursorCountElementsAfter(element))
 }
 
 @inline(never)
