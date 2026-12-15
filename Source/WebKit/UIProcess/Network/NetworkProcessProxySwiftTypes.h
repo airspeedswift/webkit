@@ -129,10 +129,13 @@ inline Vector<Ref<WebProcessProxy>> remoteProcesses(const WebPageProxy& page)
 inline void withMostVisibleWebPage(PAL::SessionID sessionID, const WebCore::SecurityOriginData& topOrigin, CompletionHandler<void(RefWebPageProxy&&)>&& found, CompletionHandler<void()>&& notFound)
 {
     WebPageProxy::forMostVisibleWebPageIfAny(sessionID, topOrigin, [found = WTF::move(found), notFound = WTF::move(notFound)](WebPageProxy* page) mutable {
-        if (page)
+        if (page) {
+            std::ignore = WTF::adopt(notFound.leak());
             found(*page);
-        else
+        } else {
+            std::ignore = WTF::adopt(found.leak());
             notFound();
+        }
     });
 }
 
