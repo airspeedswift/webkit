@@ -100,7 +100,7 @@ void InspectorBrowserAgent::extensionsEnabled(HashMap<String, String>&& extensio
         entries.append({ id, name });
 
     auto payload = WebKit::inspectorBrowserAgentBuildExtensionsEnabledPayload(WTF::move(entries));
-    m_frontendDispatcher->extensionsEnabled(Inspector::Protocol::BindingTraits<JSON::ArrayOf<Inspector::Protocol::Browser::Extension>>::runtimeCast(payload.releaseNonNull()));
+    m_frontendDispatcher->extensionsEnabled(unsafeRefDowncast<JSON::ArrayOf<Inspector::Protocol::Browser::Extension>>(upcast<JSON::ArrayBase>(payload.releaseNonNull())));
 }
 
 void InspectorBrowserAgent::extensionsDisabled(HashSet<String>&& extensionIDs)
