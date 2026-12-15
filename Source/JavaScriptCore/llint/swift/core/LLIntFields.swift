@@ -33,6 +33,14 @@ struct Field<Owner, Value: BitwiseCopyable> {
   @inline(always) fileprivate init(_ offset: Int) { self.offset = offset }
 }
 
+// A field holding strictly a plain scalar or flag word (never read back by Swift views or C++ as an address,
+// capacity/length bound, StructureID, butterfly, or cell pointer). Only PlainField has a @safe store/orBits
+// overload on RawBackedView; every address/bound/structure/cell field remains a Field with @unsafe store.
+struct PlainField<Owner, Value: BitwiseCopyable> {
+  fileprivate(set) var offset: Int
+  @inline(always) fileprivate init(_ offset: Int) { self.offset = offset }
+}
+
 // An array stored inside the owner itself (a cache's entry table): the core turns it into storage of a count the
 // caller gives from the array's declared size.
 struct InlineArrayField<Owner> {
@@ -109,7 +117,7 @@ enum BaselineJITDataFields {
 
 enum UnlinkedCodeBlockFields {
   @inline(always) static var unlinkedInstructions: Field<UnlinkedCodeBlockView, UnsafeRawPointer> { unsafe Field(LLINT_UNLINKED_INSTRUCTIONS) }
-  @inline(always) static var executeCounter: Field<UnlinkedCodeBlockView, Int32> { Field(LLINT_UNLINKED_EXECUTE_COUNTER) }
+  @inline(always) static var executeCounter: PlainField<UnlinkedCodeBlockView, Int32> { PlainField(LLINT_UNLINKED_EXECUTE_COUNTER) }
 }
 
 enum CellFields {
@@ -281,6 +289,14 @@ enum ShadowChickenPacketFields {
   @inline(always) static var thisValue: Field<ShadowChickenPacketView, UInt64> { Field(0) }
   @inline(always) static var scope: Field<ShadowChickenPacketView, UInt64> { Field(LLINT_SHADOW_CHICKEN_PACKET_SCOPE) }
   @inline(always) static var codeBlock: Field<ShadowChickenPacketView, UInt64> { Field(LLINT_SHADOW_CHICKEN_PACKET_CODE_BLOCK) }
-  @inline(always) static var callSite: Field<ShadowChickenPacketView, UInt32> { Field(LLINT_SHADOW_CHICKEN_PACKET_CALL_SITE) }
+  @inline(always) static var callSite: PlainField<ShadowChickenPacketView, UInt32> { PlainField(LLINT_SHADOW_CHICKEN_PACKET_CALL_SITE) }
   @inline(always) static var callerFrame: Field<ShadowChickenPacketView, UInt64> { Field(LLINT_SHADOW_CHICKEN_PACKET_CALLER_FRAME) }
+}
+
+enum MetadataPlainFields {
+  @inline(always) static var enumeratorNextSeenModes: PlainField<MetadataEntry, UInt8> { PlainField(LLINT_ENUMERATOR_NEXT_SEEN_MODES) }
+  @inline(always) static var enumeratorSeenModes: PlainField<MetadataEntry, UInt8> { PlainField(LLINT_ENUMERATOR_SEEN_MODES_OFFSET) }
+  @inline(always) static var iteratorNextSeenModes: PlainField<MetadataEntry, UInt16> { PlainField(LLINT_ITERATOR_NEXT_SEEN_MODES) }
+  @inline(always) static var asyncIteratorNextSeenModes: PlainField<MetadataEntry, UInt16> { PlainField(LLINT_ASYNC_ITERATOR_NEXT_SEEN_MODES) }
+  @inline(always) static var profileByteFlag: PlainField<MetadataEntry, UInt8> { PlainField(0) }
 }

@@ -36,6 +36,9 @@ extension RawBackedView {
   @inline(always) func load<V>(_ field: Field<Self, V>) -> V {
     unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: V.self)
   }
+  @inline(always) func load<V>(_ field: PlainField<Self, V>) -> V {
+    unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: V.self)
+  }
   // The out-of-line storage an address field points to, read once, with the element count the caller takes from
   // the same owner. Views build spans from it and never see the pointer. @unsafe, as are inlineStorage and
   // cagedStorage: the span is as sound as the count, which the caller supplies.
@@ -57,6 +60,19 @@ extension RawBackedView {
   // or a bound (scripts/check-unsafe-boundary.py asks for the mark).
   @unsafe @inline(always) func store<V>(_ field: Field<Self, V>, _ value: V) {
     unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).storeBytes(of: value, toByteOffset: field.offset, as: V.self)
+  }
+  // @safe: PlainField is sealed in LLIntFields.swift to strictly plain scalar/flag fields (never read back as an
+  // address, capacity/length bound, StructureID, butterfly, or cell pointer).
+  @safe @inline(always) func store<V>(_ field: PlainField<Self, V>, _ value: V) {
+    unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).storeBytes(of: value, toByteOffset: field.offset, as: V.self)
+  }
+  @safe @inline(always) func orBits(_ field: PlainField<Self, UInt8>, _ bits: UInt8) {
+    let p = unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)) + field.offset
+    unsafe p.storeBytes(of: p.load(as: UInt8.self) | bits, as: UInt8.self)
+  }
+  @safe @inline(always) func orBits(_ field: PlainField<Self, UInt16>, _ bits: UInt16) {
+    let p = unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)) + field.offset
+    unsafe p.storeBytes(of: p.load(as: UInt16.self) | bits, as: UInt16.self)
   }
 }
 
@@ -111,6 +127,7 @@ extension CodeBlockRareDataView: RawBackedView {}
 extension HandlerPropertyICView: RawBackedView {}
 extension InlineCacheHandlerView: RawBackedView {}
 extension BaselineJITDataView: RawBackedView {}
+extension MetadataEntry: RawBackedView {}
 
 // The callee-saved registers @convention(preserve:) otherwise keeps out of Swift's hands, copied to or from the VM
 // entry frame's callee-save buffer by the throw / catch / unwind paths. The loads overwrite x19..x24 or d8..d15.

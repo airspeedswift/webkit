@@ -662,14 +662,14 @@ struct UnlinkedCodeBlockView {
   @safe @inline(always) func tryBumpExecuteCounter(_ delta: Int32) -> Bool {
     let next = load(UnlinkedCodeBlockFields.executeCounter) &+ delta
     guard _fastPath(next < 0) else { return false }
-    unsafe store(UnlinkedCodeBlockFields.executeCounter, next)
+    store(UnlinkedCodeBlockFields.executeCounter, next)
     return true
   }
 
   // Unconditionally bumps m_llintExecuteCounter and returns the new value.
   @safe @inline(always) @discardableResult func bumpExecuteCounterUnchecked(_ delta: Int32) -> Int32 {
     let next = load(UnlinkedCodeBlockFields.executeCounter) &+ delta
-    unsafe store(UnlinkedCodeBlockFields.executeCounter, next)
+    store(UnlinkedCodeBlockFields.executeCounter, next)
     return next
   }
 
@@ -1276,24 +1276,15 @@ struct MetadataEntry {
   @inline(always) fileprivate func u8(_ offset: Int = 0) -> UInt8 {
     unsafe llintRawPtr(raw).load(fromByteOffset: offset, as: UInt8.self)
   }
-  // The stores below put any value at the caller's offset in this entry, whose fields the views and C++ read as
-  // StructureIDs, property offsets and pointers (ptrAddress, the inline caches): @unsafe.
-  @unsafe @inline(always) func setU8(_ offset: Int = 0, _ v: UInt8) {
+  // Raw-offset stores inside MetadataEntry: fileprivate (only fixed-offset view methods call them) or @unsafe.
+  @inline(always) fileprivate func setU8(_ offset: Int = 0, _ v: UInt8) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: offset, as: UInt8.self)
-  }
-  @unsafe @inline(always) func orU8(_ offset: Int = 0, _ bits: UInt8) {
-    let p = unsafe llintMutPtr(raw) + offset
-    unsafe p.storeBytes(of: p.load(as: UInt8.self) | bits, as: UInt8.self)
   }
   @inline(always) fileprivate func u16(_ offset: Int = 0) -> UInt16 {
     unsafe llintRawPtr(raw).load(fromByteOffset: offset, as: UInt16.self)
   }
-  @unsafe @inline(always) func setU16(_ offset: Int = 0, _ v: UInt16) {
+  @inline(always) fileprivate func setU16(_ offset: Int = 0, _ v: UInt16) {
     unsafe llintMutPtr(raw).storeBytes(of: v, toByteOffset: offset, as: UInt16.self)
-  }
-  @unsafe @inline(always) func orU16(_ offset: Int, _ bits: UInt16) {
-    let p = unsafe llintMutPtr(raw) + offset
-    unsafe p.storeBytes(of: p.load(as: UInt16.self) | bits, as: UInt16.self)
   }
   @inline(always) fileprivate func u32(_ offset: Int = 0) -> UInt32 {
     unsafe llintRawPtr(raw).load(fromByteOffset: offset, as: UInt32.self)
@@ -2343,7 +2334,7 @@ struct VMView {
       unsafe packet.store(ShadowChickenPacketFields.thisValue, f.read(thisIdx))
       unsafe packet.store(ShadowChickenPacketFields.scope, f.read(scopeIdx))
       unsafe packet.store(ShadowChickenPacketFields.codeBlock, UInt64(cfr.codeBlockAddress))
-      unsafe packet.store(ShadowChickenPacketFields.callSite, UInt32(truncatingIfNeeded: pc))
+      packet.store(ShadowChickenPacketFields.callSite, UInt32(truncatingIfNeeded: pc))
     } else {
       let _ = bs
       unsafe packet.store(ShadowChickenPacketFields.callerFrame, UInt64(cfr.callerFP))
@@ -3411,7 +3402,7 @@ extension MetadataEntry {
     let at = callLinkInfo &+ LLINT_CALL_LINK_INFO_MAX_VARARGS_ARGC
     let current = u8(at)
     if UInt32(current) < argumentCountIncludingThis {
-      unsafe setU8(at, UInt8(truncatingIfNeeded: Swift.min(argumentCountIncludingThis, 255)))
+      setU8(at, UInt8(truncatingIfNeeded: Swift.min(argumentCountIncludingThis, 255)))
     }
   }
 }
