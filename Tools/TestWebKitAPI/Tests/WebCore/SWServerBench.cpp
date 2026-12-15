@@ -59,12 +59,15 @@
 #include <WebCore/NotificationData.h>
 #include <WebCore/NotificationPayload.h>
 #include <WebCore/ProcessIdentifier.h>
+#include <WebCore/PushDatabase.h>
+#include <WebCore/PushMessageCrypto.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/ResourceError.h>
 #include <WebCore/ResourceRequest.h>
 #include <WebCore/RouterSourceDict.h>
 #include <WebCore/RouterSourceEnum.h>
 #include <WebCore/RunningStatus.h>
+#include <WebCore/SQLiteDatabase.h>
 #include <WebCore/SWOriginStore.h>
 #include <WebCore/SWRegistrationStore.h>
 #include <WebCore/SWServer.h>
@@ -89,8 +92,10 @@
 #include <WebCore/WorkerFetchResult.h>
 #include <WebCore/WorkerThreadMode.h>
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <pal/SessionID.h>
+#include <span>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Deque.h>
@@ -102,6 +107,7 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/UUID.h>
 #include <wtf/Vector.h>
+#include <wtf/text/Base64.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringToIntegerConversion.h>
 #include <wtf/text/WTFString.h>
@@ -117,6 +123,13 @@ public:
     {
         for (unsigned i = 0; i < 8; ++i)
             addByte((word >> (8 * i)) & 0xff);
+    }
+
+    void add(std::span<const uint8_t> bytes)
+    {
+        add(bytes.size());
+        for (uint8_t byte : bytes)
+            addByte(byte);
     }
 
     void add(StringView string)
@@ -433,12 +446,12 @@ public:
     static Ref<TestBackgroundFetchStore> create() { return adoptRef(*new TestBackgroundFetchStore); }
 
 private:
-    void initializeFetches(WebCore::ServiceWorkerRegistrationKey, WebCore::VoidCompletionHandlerArgument callback) final { callback.take()(); }
-    void clearFetch(WebCore::ServiceWorkerRegistrationKey, String, WebCore::VoidCompletionHandlerArgument callback) final { callback.take()(); }
-    void clearAllFetches(WebCore::ServiceWorkerRegistrationKey, WebCore::VoidCompletionHandlerArgument callback) final { callback.take()(); }
-    void storeFetch(WebCore::ServiceWorkerRegistrationKey, String, uint64_t, uint64_t, std::optional<size_t>, WebCore::ServiceWorkerByteVector, StoreResultCallbackArgument callback) final { callback.take()(StoreResult::InternalError); }
-    void storeFetchResponseBodyChunk(WebCore::ServiceWorkerRegistrationKey, String, size_t, const WebCore::SharedBuffer&, StoreResultCallbackArgument callback) final { callback.take()(StoreResult::InternalError); }
-    void retrieveResponseBody(WebCore::ServiceWorkerRegistrationKey, String, size_t, RetrieveRecordResponseBodyCallbackArgument callback) final { callback.take()(RefPtr<WebCore::SharedBuffer> { }); }
+    void initializeFetches(WebCore::ServiceWorkerRegistrationKey, WTF::MoveOnlyArgument<CompletionHandler<void()>> callback) final { callback.take()(); }
+    void clearFetch(WebCore::ServiceWorkerRegistrationKey, String, WTF::MoveOnlyArgument<CompletionHandler<void()>> callback) final { callback.take()(); }
+    void clearAllFetches(WebCore::ServiceWorkerRegistrationKey, WTF::MoveOnlyArgument<CompletionHandler<void()>> callback) final { callback.take()(); }
+    void storeFetch(WebCore::ServiceWorkerRegistrationKey, String, uint64_t, uint64_t, std::optional<size_t>, Vector<uint8_t>, WTF::MoveOnlyArgument<CompletionHandler<void(StoreResult)>> callback) final { callback.take()(StoreResult::InternalError); }
+    void storeFetchResponseBodyChunk(WebCore::ServiceWorkerRegistrationKey, String, size_t, const WebCore::SharedBuffer&, WTF::MoveOnlyArgument<CompletionHandler<void(StoreResult)>> callback) final { callback.take()(StoreResult::InternalError); }
+    void retrieveResponseBody(WebCore::ServiceWorkerRegistrationKey, String, size_t, WTF::MoveOnlyArgument<RetrieveRecordResponseBodyCallback> callback) final { callback.take()(RefPtr<WebCore::SharedBuffer> { }); }
 };
 
 // The registration store, holding registrations a workload imports.
@@ -1388,6 +1401,78 @@ static WebCore::RouterSource routeSource(unsigned index)
 // running status, and "or" and "not" conditions. Variant 1 adds the invalid routes the error workload sends.
 static Vector<WebCore::ServiceWorkerRoute> makeRoutes(unsigned count, unsigned variant)
 {
+    if (variant == 7) {
+        static constexpr std::array methods { "GET"_s, "POST"_s, "PUT"_s, "HEAD"_s };
+        static constexpr std::array destinations {
+            WebCore::FetchOptions::Destination::EmptyString,
+            WebCore::FetchOptions::Destination::Script,
+            WebCore::FetchOptions::Destination::Image,
+            WebCore::FetchOptions::Destination::Style,
+            WebCore::FetchOptions::Destination::Document,
+            WebCore::FetchOptions::Destination::Font,
+        };
+        static constexpr std::array modes {
+            WebCore::FetchOptions::Mode::NoCors,
+            WebCore::FetchOptions::Mode::Cors,
+            WebCore::FetchOptions::Mode::SameOrigin,
+            WebCore::FetchOptions::Mode::Navigate,
+        };
+        Vector<WebCore::ServiceWorkerRoute> nestedRoutes;
+        nestedRoutes.reserveInitialCapacity(count);
+        for (unsigned i = 0; i < count; ++i) {
+            WebCore::ServiceWorkerRouteCondition condition;
+            switch (i % 4) {
+            case 0: {
+                WebCore::ServiceWorkerRouteCondition branchA;
+                branchA.requestMethod = methods[i % methods.size()];
+                branchA.requestMode = modes[(i / 4) % modes.size()];
+                auto negated = makeUnique<WebCore::ServiceWorkerRouteCondition>();
+                negated->requestDestination = destinations[i % destinations.size()];
+                branchA.notCondition = WTF::move(negated);
+
+                WebCore::ServiceWorkerRouteCondition branchB;
+                branchB.requestDestination = destinations[(i + 2) % destinations.size()];
+                branchB.runningStatus = !(i % 8) ? WebCore::RunningStatus::Running : WebCore::RunningStatus::NotRunning;
+
+                condition.orConditions.append(WTF::move(branchA));
+                condition.orConditions.append(WTF::move(branchB));
+                break;
+            }
+            case 1: {
+                auto inner = makeUnique<WebCore::ServiceWorkerRouteCondition>();
+                WebCore::ServiceWorkerRouteCondition subA;
+                subA.requestMethod = methods[(i + 1) % methods.size()];
+                WebCore::ServiceWorkerRouteCondition subB;
+                subB.requestMode = modes[(i + 2) % modes.size()];
+                inner->orConditions.append(WTF::move(subA));
+                inner->orConditions.append(WTF::move(subB));
+                condition.notCondition = WTF::move(inner);
+                condition.requestDestination = destinations[(i + 1) % destinations.size()];
+                break;
+            }
+            case 2: {
+                WebCore::ServiceWorkerRouteCondition branchA;
+                branchA.requestMethod = methods[(i + 2) % methods.size()];
+                branchA.requestDestination = destinations[(i + 3) % destinations.size()];
+                WebCore::ServiceWorkerRouteCondition branchB;
+                branchB.requestMode = modes[(i + 1) % modes.size()];
+                branchB.requestDestination = destinations[i % destinations.size()];
+                condition.orConditions.append(WTF::move(branchA));
+                condition.orConditions.append(WTF::move(branchB));
+                break;
+            }
+            default: {
+                condition.requestMethod = methods[i % methods.size()];
+                condition.requestMode = modes[i % modes.size()];
+                condition.requestDestination = destinations[(i + 4) % destinations.size()];
+                condition.runningStatus = (i % 2) ? WebCore::RunningStatus::Running : WebCore::RunningStatus::NotRunning;
+                break;
+            }
+            }
+            nestedRoutes.append(WebCore::ServiceWorkerRoute { WTF::move(condition), routeSource(i) });
+        }
+        return nestedRoutes;
+    }
     Vector<WebCore::ServiceWorkerRoute> routes;
     for (unsigned i = 0; i < count; ++i) {
         WebCore::ServiceWorkerRouteCondition condition;
@@ -2222,6 +2307,596 @@ static size_t realisticMix(Digest& digest, Excluded& excluded)
     return bytes;
 }
 
+// 1,000 varied ServiceWorkerRegistrationKey parse/serialize round-trips (ASCII, ports, punycode/IDN, malformed).
+static size_t registrationKeyRoundTrip(Digest& digest, Excluded& excluded)
+{
+    struct KeyInput {
+        String databaseKey;
+        WebCore::SecurityOriginData matchTopOrigin;
+        URL matchURL;
+    };
+    Vector<KeyInput> inputs;
+    excluded.measure([&] {
+        static constexpr std::array hosts {
+            "app.example.test"_s,
+            "sub.deep.service.example.org"_s,
+            "xn--bcher-kva.example"_s,
+            "xn--nxasmq6b.example"_s,
+            "api-edge-42.cdn.example.net"_s,
+            "127.0.0.1"_s,
+        };
+        static constexpr std::array paths {
+            "/"_s,
+            "/app/v2/"_s,
+            "/nested/scope/segment/"_s,
+            "/dir%20encoded/sub/"_s,
+            "/sw/worker/"_s,
+        };
+        static constexpr std::array ports { 0u, 443u, 8080u, 8443u, 3000u };
+        Generator generator(0x524b);
+        inputs.reserveInitialCapacity(1000);
+        for (unsigned i = 0; i < 1000; ++i) {
+            if (!(i % 20)) {
+                String malformed;
+                switch ((i / 20) % 4) {
+                case 0:
+                    malformed = "_https://bad.example/"_s;
+                    break;
+                case 1:
+                    malformed = "https_bad.example_99999_https://bad.example/"_s;
+                    break;
+                case 2:
+                    malformed = "??_bad.example_443_https://bad.example/"_s;
+                    break;
+                default:
+                    malformed = "https_??_443_https://bad.example/"_s;
+                    break;
+                }
+                inputs.append({ WTF::move(malformed), { }, URL { } });
+                continue;
+            }
+            auto scheme = generator.oneIn(4) ? "http"_s : "https"_s;
+            auto host = hosts[generator.below(hosts.size())];
+            unsigned port = ports[generator.below(ports.size())];
+            auto path = paths[generator.below(paths.size())];
+            String scope = port
+                ? makeString(scheme, "://"_s, host, ':', port, path, "s"_s, i % 16, '/')
+                : makeString(scheme, "://"_s, host, path, "s"_s, i % 16, '/');
+            String dbKey = port
+                ? makeString(scheme, '_', host, '_', port, '_', scope)
+                : makeString(scheme, '_', host, "__"_s, scope);
+            auto topOrigin = WebCore::SecurityOriginData::fromURL(URL { scope });
+            URL clientURL { generator.oneIn(5) ? makeString(scheme, "://"_s, host, "/other.html"_s) : makeString(scope, "index.html"_s) };
+            inputs.append({ WTF::move(dbKey), WTF::move(topOrigin), WTF::move(clientURL) });
+        }
+    });
+
+    size_t bytes = 0;
+    for (auto& input : inputs) {
+        bytes += input.databaseKey.length();
+        auto parsed = WebCore::ServiceWorkerRegistrationKey::fromDatabaseKey(input.databaseKey);
+        if (!parsed) {
+            digest.add(0);
+            continue;
+        }
+        auto& top = parsed->topOrigin();
+        String serialized = top.port()
+            ? makeString(top.protocol(), '_', top.host(), '_', *top.port(), '_', parsed->scope().string())
+            : makeString(top.protocol(), '_', top.host(), "__"_s, parsed->scope().string());
+        bytes += serialized.length() + input.matchURL.string().length();
+        auto reparsed = WebCore::ServiceWorkerRegistrationKey::fromDatabaseKey(serialized);
+        bool roundTripped = reparsed && *reparsed == *parsed;
+        bool matched = parsed->isMatching(input.matchTopOrigin, input.matchURL);
+        auto clientOrigin = parsed->clientOrigin();
+        auto registrable = parsed->firstPartyForCookies();
+        auto copy = parsed->isolatedCopy();
+        digest.add(1);
+        digest.add(roundTripped);
+        digest.add(matched);
+        digest.add(copy.scopeLength());
+        digest.add(clientOrigin.topOrigin.host());
+        digest.add(registrable.string());
+        digest.add(serialized);
+    }
+    return bytes;
+}
+
+// 100 nested or/not/method/mode/destination rules evaluated against 1,000 requests.
+static size_t routeConditionMatch(Digest& digest, Excluded& excluded)
+{
+    std::optional<Harness> harness;
+    String scope = scopeURL(0, 0);
+    Vector<RouteRequest> requests;
+    size_t bytes = 0;
+    excluded.measure([&] {
+        harness.emplace(digest, ServerOptions { });
+        auto& plan = harness->plan(scope);
+        plan.routeCount = 100;
+        plan.routeVariant = 7;
+        registerScopes(*harness, { scope });
+        requests = makeRouteRequests(1000, siteOrigin(0), bytes);
+    });
+    auto* worker = harness->activeWorker(scope);
+    EXPECT_NE(worker, nullptr);
+    if (!worker)
+        return bytes;
+    for (auto& request : requests) {
+        auto source = worker->getRouterSource(request.options.mode, request.options.destination, request.request.url(), request.request.httpMethod());
+        harness->record(Event::RouteResult, { routeSourceName(source) });
+    }
+    excluded.measure([&] {
+        capacitiesOfPass() = harness->capacities();
+        harness = std::nullopt;
+    });
+    return bytes;
+}
+
+// 256 registrations across 64 origins, 10,000 matchRegistration lookups.
+static size_t serverRegistrationMatch(Digest& digest, Excluded& excluded)
+{
+    std::optional<Harness> harness;
+    Vector<std::pair<WebCore::SecurityOriginData, URL>> lookups;
+    size_t bytes = 0;
+    excluded.measure([&] {
+        harness.emplace(digest, ServerOptions { .terminationsInAnyOrder = true });
+        harness->drainTimersInSettle(excluded);
+        registerScopesInSteps(*harness, siteScopes(64, 4));
+        importSiteOrigins(harness->server(), 72);
+        Generator generator(0x5352);
+        unsigned lookupCount = workloadSize(10000, 1000);
+        lookups.reserveInitialCapacity(lookupCount);
+        for (unsigned i = 0; i < lookupCount; ++i) {
+            unsigned site = generator.below(72);
+            unsigned scopeIndex = generator.below(5);
+            String url = (site >= 64 || scopeIndex >= 4)
+                ? makeString(siteOrigin(site), "/miss/page"_s, i % 19, ".html"_s)
+                : makeString(scopeURL(site, scopeIndex), (i % 2) ? "index.html"_s : "sub/doc.html?k="_s, i % 251);
+            unsigned topSite = generator.oneIn(8) ? generator.below(72) : site;
+            bytes += url.length();
+            lookups.append({ WebCore::SecurityOriginData::fromURL(URL { siteOrigin(topSite) }), URL { url } });
+        }
+    });
+    HashMap<WebCore::SWServerRegistration*, uint64_t> names;
+    auto& server = harness->server();
+    for (auto& [topOrigin, url] : lookups) {
+        RefPtr registration = server.doRegistrationMatchingSync(topOrigin, url);
+        recordLookup(*harness, names, registration.get());
+    }
+    excluded.measure([&] {
+        harness->settle();
+        capacitiesOfPass() = harness->capacities();
+        harness = std::nullopt;
+    });
+    return bytes;
+}
+
+// 500 register -> update -> unregister job queue lifecycle cycles.
+static size_t jobQueueLifecycle(Digest& digest, Excluded& excluded)
+{
+    std::optional<Harness> harness;
+    Vector<String> scopes;
+    excluded.measure([&] {
+        harness.emplace(digest, ServerOptions { .terminationsInAnyOrder = true });
+        harness->drainTimersInSettle(excluded);
+        unsigned count = workloadSize(500, 50);
+        scopes.reserveInitialCapacity(count);
+        for (unsigned i = 0; i < count; ++i)
+            scopes.append(scopeURL(i % 25, i / 25));
+    });
+    size_t bytes = 0;
+    auto& connection = harness->connection(0);
+    for (size_t start = 0; start < scopes.size(); start += 10) {
+        size_t end = std::min<size_t>(start + 10, scopes.size());
+        for (size_t i = start; i < end; ++i) {
+            auto& scope = scopes[i];
+            harness->scheduleRegister(connection, scope, scriptURLForScope(scope));
+            bytes += registrationBytes(scope);
+        }
+        harness->settle();
+        for (size_t i = start; i < end; ++i) {
+            auto& scope = scopes[i];
+            ++harness->plan(scope).scriptVersion;
+            harness->scheduleUpdate(connection, scope, scriptURLForScope(scope));
+            bytes += registrationBytes(scope);
+        }
+        harness->settle();
+        for (size_t i = start; i < end; ++i) {
+            auto& scope = scopes[i];
+            harness->scheduleUnregister(connection, scope);
+            bytes += scope.length();
+        }
+        harness->settle();
+    }
+    excluded.measure([&] {
+        capacitiesOfPass() = harness->capacities();
+        harness = std::nullopt;
+    });
+    return bytes;
+}
+
+#if PLATFORM(COCOA)
+
+static constexpr ASCIILiteral aes128gcmPayload64 =
+    "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8w"
+    "EqKK6PBru3jl7A-ozexJwxRxBhTmrCqwNDYHwIcjGSojUclgOdeI-OTzozltyUQCBoUK45uN6hYhU-OETcIUENMI6u5f-j9BxEqk"
+    "2kzqGRnUO3FMp8Nmz5pzzbI"_s;
+
+static constexpr ASCIILiteral aes128gcmPayload1024 =
+    "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8w"
+    "EqKK6PBru3jl7A-ozexJwxRxBhTmrCqwNDYHwIcjGSojUclgOdeI-OTzozltyUQCBoUK45uN6hYhU-OETcIUENMI6u5f-j9BxEqk"
+    "lXVOA0ckGJjJlXWnP3J75hGXQRNLhKHXXlhzKjBklH3s1hn947yMYAhRHi_yP5uJNCrDBCyJMPDZMKzroOELbCRg2wsAy_JZmqh1"
+    "QP5_kFpsqy1s8aKUMS80N2B9-gXVTBGYu0cYnWJ---AHbGs0pGMM2avHW451-FB0uNpiqk980lfLmVHFH3xycIos2qpYMNiW0Q10"
+    "xhsnAXQVOBFV36DFxJfnOJGlnST-nRcBHvxVVSniKIO4CHRGOmyBkGmsNXVaj5wstcsQTCcnNRvny0Jjum_RG3MN5XGAPrwKge9J"
+    "0HC05buATrfULMJzvJoyJGvbgXQm_oQOpx307706UaQfNICOfDMFfJ-xyKdEu1IvYoCg3M-t6SMMM4RrYQuXnPR2iIhGWJd2rKkU"
+    "Qu62sFX3Otn4pU_sp82VaPBb46rgj-LCFx1ZJD9nydjOYszxmSZ28OXZBth39JTltP2g9tfXer1rPtqRen-rG9RAngFolejXt8h1"
+    "FDZks1Nyg_LJEJz9lbmc1x-8ctMBAVrXtGI58up5KGPnZtgyHVmB8zOy9pp-UXJihoxrtg7Y0SDj2BlReUP_gQN0JKSq5BmA1PId"
+    "FWacblcNVJ8ytUnW-QlHZkh9d5u34Qr08Zzd_IKsls5lon5C0E-zq348F7Ad1uUAiwVBMSLXEwMu2F8HrNOtWQ5YQ4rIMHkdpo-L"
+    "p79H_pmbCM_wd85xkDpH1tneTnb6gzkCuTw2NmJI-j7T4JALHZrIWbZvVflZSFC-QTXF8y4q-3sgx5uEFbQGkrHvOaOcbGE0rv0H"
+    "iKwKBZQhHiJSEH_rYDFmQWhR57E4TXbYbfm2fCuFOBwe_9Fi8M9XQmaFkACFpNUflumdG9YLwJT84X5XvtFTrT1F_0WSpSEh3KxH"
+    "qX1GZXwGreqk0rvkf5n_k8fK_c1XPdC_cYmUJpwYAC3iOHhMTHH3hnXDidCnclBYXyhVRgDpyHGtCI1ZNFaN4WaGv0GByPB_ZUw3"
+    "VNRD07QnKgxj4axVnfKJI5MaqW_MbMkb29-yb5K1F-3Woo5p4HlBOANs91ez4ElTYiL97rXGReKjx1WGOOezHI5bJ-IneOF-8q7K"
+    "AjOxsnqgzCaQMI_aHUfqOsT5mgAHNxVgX5vCgvqjY0tcNWcLQpsj8B8eO-gJ--5p6Qpas0uLChXcjod2cV_RyJALVovvFJjyL2LG"
+    "x0FiNehSJLoLUHFqmrNAZ4wzJuooFiCiVsBLdyRHDwlKOZyKtr7LUX8_nVzjmazXLF4xvECKtdCilpZ9FSvBd7DInFsJQJGa3rz-"
+    "bZHdv_kqGoBbhcDIqmP6W8f1"_s;
+
+static constexpr ASCIILiteral aes128gcmPayload4096 =
+    "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8w"
+    "EqKK6PBru3jl7A-ozexJwxRxBhTmrCqwNDYHwIcjGSojUclgOdeI-OTzozltyUQCBoUK45uN6hYhU-OETcIUENMI6u5f-j9BxEqk"
+    "lXVOA0ckGJjJlXWnP3J75hGXQRNLhKHXXlhzKjBklH3s1hn947yMYAhRHi_yP5uJNCrDBCyJMPDZMKzroOELbCRg2wsAy_JZmqh1"
+    "QP5_kFpsqy1s8aKUMS80N2B9-gXVTBGYu0cYnWJ---AHbGs0pGMM2avHW451-FB0uNpiqk980lfLmVHFH3xycIos2qpYMNiW0Q10"
+    "xhsnAXQVOBFV36DFxJfnOJGlnST-nRcBHvxVVSniKIO4CHRGOmyBkGmsNXVaj5wstcsQTCcnNRvny0Jjum_RG3MN5XGAPrwKge9J"
+    "0HC05buATrfULMJzvJoyJGvbgXQm_oQOpx307706UaQfNICOfDMFfJ-xyKdEu1IvYoCg3M-t6SMMM4RrYQuXnPR2iIhGWJd2rKkU"
+    "Qu62sFX3Otn4pU_sp82VaPBb46rgj-LCFx1ZJD9nydjOYszxmSZ28OXZBth39JTltP2g9tfXer1rPtqRen-rG9RAngFolejXt8h1"
+    "FDZks1Nyg_LJEJz9lbmc1x-8ctMBAVrXtGI58up5KGPnZtgyHVmB8zOy9pp-UXJihoxrtg7Y0SDj2BlReUP_gQN0JKSq5BmA1PId"
+    "FWacblcNVJ8ytUnW-QlHZkh9d5u34Qr08Zzd_IKsls5lon5C0E-zq348F7Ad1uUAiwVBMSLXEwMu2F8HrNOtWQ5YQ4rIMHkdpo-L"
+    "p79H_pmbCM_wd85xkDpH1tneTnb6gzkCuTw2NmJI-j7T4JALHZrIWbZvVflZSFC-QTXF8y4q-3sgx5uEFbQGkrHvOaOcbGE0rv0H"
+    "iKwKBZQhHiJSEH_rYDFmQWhR57E4TXbYbfm2fCuFOBwe_9Fi8M9XQmaFkACFpNUflumdG9YLwJT84X5XvtFTrT1F_0WSpSEh3KxH"
+    "qX1GZXwGreqk0rvkf5n_k8fK_c1XPdC_cYmUJpwYAC3iOHhMTHH3hnXDidCnclBYXyhVRgDpyHGtCI1ZNFaN4WaGv0GByPB_ZUw3"
+    "VNRD07QnKgxj4axVnfKJI5MaqW_MbMkb29-yb5K1F-3Woo5p4HlBOANs91ez4ElTYiL97rXGReKjx1WGOOezHI5bJ-IneOF-8q7K"
+    "AjOxsnqgzCaQMI_aHUfqOsT5mgAHNxVgX5vCgvqjY0tcNWcLQpsj8B8eO-gJ--5p6Qpas0uLChXcjod2cV_RyJALVovvFJjyL2LG"
+    "x0FiNehSJLoLUHFqmrNAZ4wzJuooFiCiVsBLdyRHDwlKOZyKtr7LUX8_nVzjmazXLF4xvECKtdCilpZ9GhmWCxEOd0s8Gu4-F1Lt"
+    "VcyessgNHbxqjq8w5g_uB6A9kY1ve8tzWex2RZ-qCjm2sk72PvkcgbKAYU-MhACRl0Ky71CBv0VLZgD_bKFjLDqxgJxPkmWKQr4U"
+    "ZGhjUcHZU-vO0YXOzy0TXT6hHYQXC8ildP3YuOmFnNocXUwpVCrkadFjuWLOPbbp4O513oJHe4-HIovE4XEbPuj9BvTOE4MRggaW"
+    "ChSWN8DIDYvdFRl6GtFj_5yFqhQLqjtNtpUjtls6VmSZ9tCTIl6vExdLUWsaa7_VWiUuz1GoZrg3WKTFQ3hoGCsadubRsHyS-EX9"
+    "eBkwCKLEvrR0KC1WsuHv5SV0bFy-11sfgH1R-eiBq-MuB0GEXdwqU3_cT_K0VW5eH_74NKHUQlaWCmw5fFGzxeKYXnp9kPz2HExw"
+    "PmN0j31426Wjcd-CalFFHsX8wduBnAJwdVxGKL3S3VuNpeWFNMA4voeWQIH4tRazUbSS7ZSTk3CKg6fHnj66KjqLs9jL7aO1Qr1Q"
+    "5SwgClaYjPqXGNLitnpjAdyuzQSUpX6_nhSUkb1wF2PycDDl9wcqiIz2k3_I9OMnqrC-WReYEJ3d7ftDDWuoRF5L0DFjN3K5rSmA"
+    "OKEzXWEkiyOIxN5SFYzS6dYBLFmSiI8SO6dZAU22TUm44Ryy_oPLhTg_aMmkjWBI7LrYSB4RP8MJeYV5CEjr8N7zKeCBPJNF6rtV"
+    "m-WDwdfmC4AdUFIoKesIBuZCEgeaOMs7SqY9jiw0a7r2ztOzs2oT2004zZqISSegjA3XQiA4rtmUOZLCw4rHordPblzs8wLetTf3"
+    "-LgGkjgNc8UuEkI0p7_nvLlvOC1tAJd26lBKvUJbAsm-o9-7pzQjWl9TrjWTu1kHZiZcV-YaTAPmEoeiCiSu98thZJlRDZygNYzN"
+    "vyovJFTqyuR5Z_3B-ju_StfhmVFv4fvvfzlLpntUIPvUBfgBjMZpdHT5z9W3FlaXDV_Oy7ium9xqk3tmeGdvE55XhIOZgwbtPtA0"
+    "4MG93LGniRtFt-VouyfcgwSgBb8VXuwKmIWLQLfp5qPluzJb14dDf1juSumOlxAQ3IOjwRW7qgZLAMzUx9Wkr5yAwrcGrSwcLVkz"
+    "mda_-kh3mGNXLSjYFW9HhRLe9sj7sILjWVq3657uZYFUg1uwaUpvQgyUKorDbSkp7yEAOiQYEVqSklauilhXTOp5b9zH0GpzXtlF"
+    "DftRmCYh-kXgkvOTe0JhtjNy2kqfrXem-T1LPu-ijulh1mcour6qTS3tySabC1L-5pUTf_km7DOGpV-pMcJ2WTcyA0IzRA4VpvGz"
+    "kIW9j3J-f6mzcQ6HwxYnOUbe3QdNfH_9i1NRUDJjZE2rUdkVGRSntY0E32TTKMcZIAi3p7KCmV8_tMvl9Y7857g-Uknb-q4kKL_c"
+    "2HhIVPSvasWrj2vDOog7HTYBSiyfWGFusvGeBjrTrdTrV09wONY1kL4g5e-dC3ZjKpTpVWjiy0Y9qdZM9NvuPCDyYdw4Y_Z-FOd2"
+    "PhfIyUxL_w4fqmnuyIqMIfqB05VQO73NlEq28Wj8c-q9hNCEsYKuefPCQWWeyI58fLPTXvJfEunri4808_q9YJe84dxlLvXxu_0z"
+    "dNS4NaFLytNL7NtG8KrK9XvBrSzMpq8Vdnix_55-CVncY7QWkQfGzMM7DTFYv1UoHiMuKNQyLbCfchgDncHAXSX1uJ15hRxJIeaG"
+    "q96F75joAP1WCMsXamVyLZ3uDuWyr1dOTFTPUErFbMC06MKwid1ubYhN-MSbs9g4hmGGsS8E7gBaSsD0hd14WWJMsqvk6qN4uwnc"
+    "xFRSTH8szGYQvSYS8dSJ86mSKjMiXZOYVyvsFmugJfrGcAgB5qOvEstSWtF_Hh8TXC7bpisfTN6kRYgIaGGYECAKMb9f8MckzNN2"
+    "E08fnYc00anhKvawiUp202rrut6ZDheF0NIAa1uXPEIkmGORJ7pQEkRX22IuYbulezEpImOgJco7i10rX3coIu2oWEzxBcttcrRj"
+    "SGCfgvVnD-o_CHxBfYSn2816rYk2l4G8cEwQy3kY0B3hjNSxfbDWmQxydsKhfmPN8i_nVsWfzOKBu72lFPwCOoEWtiRCuTUoY8YF"
+    "071o7B1sUcDGufzAscUVjNiC8e677ZYuDpR0RAy9ceVGAAyZvWItFxQk3ya5tRQEBSFirR5KHKbl_h81-eTYEQHbs1Yj1iIZy6Ef"
+    "fOLG7zPwsJzd1MquT-waDR6NvT0xe3mmIlFF6dBkg1fcD17aK4tJhpujhGr02IU0zBtjn4Lo7kTC7_cRmhI8Nj0NUbqOA8ZCGSpH"
+    "lsuZCbORZkE0rBtwKM5LdaYxq_KQqLt_bUFE1jpmqiySCDXpYa7Maj2SE9NxMcfgg3qpaAylxjdzVwYPISemCN72FeqpUyQB2Tel"
+    "pzNSffK3-1i-dlqCWa19855OfJ_WW7jL533gO6mUXq35xX0soTNfrC0hvnMrCzsOqC2BzMNED278UPHrC9-ORGh-7gQmL0TstOm6"
+    "WDmek1FYK8hWfPFhpInWwA4BckJNcopp5j3RFAY1jnwSigAr6Yf1cdkE4kmggiuPsOA4EhLl0L4gaQLMoTT1JAHuZbrRWMQiUETn"
+    "29gJC5vUZcIXudNPrawOLdrusuYpeW8mfjR6eoWQ8dnf756vY2u0SI0Lp_DuTCbVY1F1Oz2ZwUqsUM8fxHtZ9ugpdhq4zJnvsW2J"
+    "NYK4eI78gZXBeb3ivrpfTEwTbIth1zJTUzXiRfADlibttuTRyMV5VbBB7Q1FKHMCHtAyixi4mebU63KAtz4qc0F2z2QkQTAvfrLh"
+    "X3dQr4I5nCC9290K6Z1PO9Ksinp6aw2Co1yoTBRkrCwV3sTysYMV7wSLuDhu_7v6E6LXzmKucWdb4VNEtEb0_QJigWTf5HE1Bzwj"
+    "dYygi779BeOriN_Xd6V3THNDZ-bvjP87FxLbq35wtPry2PaM7fYjB96SxKFfbTCuHWhOD3r0epkqRL453r_3O-44poNUynw-3gUo"
+    "cAgolq3zqDvClfS8CnUkP9raYorCQL3XO3u-c3Rn-VFS8h5U4w1kl9j-NVFlHb_p1gXQs--ogUpcF2Vwrb55eB_SE0CYykUdaDwx"
+    "Hk2_yKuOz2Nc0QbW3aQqg5pbwWoNvZdANE28-9iXIeDlF9uwEGG-DHKrGQsdlFEbk9WOdAMCHqlN26plQqdGvcbcaV9F0CO1_Otn"
+    "RraCp9AyaX5BY9phNfX3vYNLP-Hh3y-c64kJXn2mmeNFwfrHF56zyaAlnHUzuvQinhwfrpKSEXXPZB_pNv9SC3r-ew9vnvNZbaIT"
+    "zEK8ZnGQjNNPxIWSDseGbBhR7kkIlJ-_F556SbrCC8ioG90ao_rE5lRywp8U7x_Bj8aZsPiWgMflHx4TpJ76hVh-tDy2Ws3z3ZM7"
+    "uH9ENKoqj1eSkAyiF4AYz8X0B-q9JzcFUKtN-GR7GINevErTQbXVODUfKmWrZFn4-ME9Eta1IryUjYksjs3cNrDFOEUSFpCR0D8C"
+    "kh7AQn65nBDZf_wp9NHeP5F87wDGo-Tz3mHMu2UDcCRk5yQCl2pWEphfofifKbEr6JWTralBIH0CeBhvnSVCFuP2ffSDBv58G--C"
+    "oxJKGtDS9S76Go_rmoGnUpSb6Zp75mm2nOro19pF1ZzoXtAtwSIsyOFDc-ya6ImGAVapRkSFufzVhUmhY7l0u8TlBDVXYUXTk7Ag"
+    "auyWfAQZUSVVI7H1yZ30n2nbMU5FdfkA5rWJpfOZsnfpvCLO1zNbcGRlryVL0dkAyYvoA8wOER8fAeRECeOYM38QNmHJtp6D6Vek"
+    "XDLG2Ll-WSlIrTYze7AI4eoKey6RQIBkMu4kphRo_YalzH-LlPthe53mjF9bt0kARz2WSodSjuTM_fgxsjQtArvcuHf05qZy3ypm"
+    "Gbv8l4eFZZl8TQnWe-EFGslAkU8dz2bzLgRygnZVrB3MUfKRn9E-yvBfjymwgqDafVw92wfcL1b5Oi6rRLEsoP1G_v3IzWQ-tfXM"
+    "U-8k7ReBbFVSve7gMurH1kmPoLFQbutbpNLLTxV7gnHj1g6klDUGea-hZWLwt9mSHUf9aB1-RvtMdgDFSfvJ-QbyDe4s4ekVCkL6"
+    "wOjVvNfDSIUc0n3Y1INJ21nG1DVoR6w1P75SxV8_iw"_s;
+
+static constexpr ASCIILiteral aesgcmPayload64 =
+    "6nrEU3UVc6HptodajJenPjVnqJbYu2d8bvMnDS1gb38GeQKFgysvMzO2bt2I_BpLv4JDF6e9h7Qt90cUmOEF2wxxPBp1dFTiT4DT"
+    "Q1OFDqwvVQ"_s;
+
+static constexpr ASCIILiteral aesgcmPayload1024 =
+    "6mrJYSJp0mcCprIA8zNu0CZf-CYoCzesvoOX_Z0wv692yfLV0_ufQ4NmPo1YTGr7b9IT5xfNV2R9R7ek6DHVi7yBc0rzyVGA91Oq"
+    "vAP28UVqOw_jqYUfoWqKYi57KPz4G9HrALp_yPV0tKVjT7q0aA-uZvjYFI9WN2YT7ip9mSUPSxnjJkkrZiwRb0zBxhM-rI0GeO_c"
+    "b0-sdD4K0XGcDjxkj1_nYKzCc_94gsu10HSzLLfxn5MRIq6lu3U9RHpGRA_x9256yRCmeWqebT7weH6LVegkOQFd6Ct0W3Dt7amr"
+    "jPwR6LA6uaeb-Qc3BXDcmqvWxd5BNUJuONWMsjDaX_1elBVwzWOnBcHb1xu_u0vFYZbvudxPMV3s8Rhg_iqcK2ShoKg2dcMdg0TE"
+    "eQDt6YSAzCHgjikYSyqHCjC3G54WTtWLe70KiKm3Kf3g5vg5YkkHtT5iMy2fQcNfdSjUaqJVjMjHN9xkNZdNIsOG5QtFI0k9vvEd"
+    "jnxl8fe9g2d2V_8ozEzLXWaAHY_QiN_QJ4pQjUen0lOAglfFKHMqd7SnrdYzaXnw4aQpI0h0fU-whinNJ88EcMWSe2wOCs4BxTbj"
+    "nLMhVB0Q5NV5dDjqVreO6PM7LhJnSkhvMcmHF36uTD3u5-Akmivdj-ioprtTsf1ckOxZNMbf3Q1Dprn9-XZtVAN-O0M9hv9Cnw-B"
+    "qCtqgjreXAwj8_QRL6G9yId31-7u-0MFQwH2ybCIIvinLXhb65VduMSaouy691oljxI8QOOy0a20B437B28N9GMmCkmNXdLRylrE"
+    "rvGm60lMgmO0l9Kht1fa_Oz2OOrRIG3HkTpk_oIOd2tI7IICpOfzyUdcUxLhA-wRFY7sFuhTTsMe-HEoYbW7D-8W2rODYYU4uToW"
+    "s7h4qnU6yMZh0esC3c5hnBurYSUq0ek8e1bFRvj7ICKx7RGniuCHAQ97DcPe5X4nBgxkWYcTBCUlIg58e7Zvx7C6J3sUzST2yZNm"
+    "Fmu16UKypd9H-_lIrWYr2WtQfROoF8K0eBHI1coRaWEdeTXqNog-o7sgsP46ztF4VtRqs87njCoD05K3g7QKRPtfOWzQ_N34o95H"
+    "RJS9-6NbDrMtJO4oJadJcJ_rOcX6oeMdBea2yU30L89XwZ9L5LSU0te30CMIwT9zwA_B3ha4Z9p3gevSRpIO9d5D8ryk5zIurY-Y"
+    "ijhlQDOLtMFi9dYFL7r2-IHs0qnzt-_nCjTr0RKv-Y56j_BQh4n6VZ5f-bnEbeMcPAHKW2YiIPGgQoZ0KTFuDVFm5gCjsD10o5Lr"
+    "Y0G9x5lMT2boL8rgTJF6hSyQaBsakEaeJwLMHN-9FX9QVGrsx-y_wi1A3YAJkvhl-3mIJj6kRZBcwlXOxqu58UZDSlOX0QpXoU9K"
+    "hptqtY5fGtc"_s;
+
+static constexpr ASCIILiteral aesgcmPayload4096 =
+    "6lrJYSJp0mcCprIA8zNu0CZf9RR_d5ZqVZOip-KUdkFl8aJlI0vPk1MWjn3oHLorH2Ljt0cd5xTNl-f0OIGlO2zRI7pDuYFQp-Na"
+    "DHMmIRXay7-zeVVvEZraMv6rWEwIS4E7sMrPGKUkRBUT_2rkOP8eFigIRD-mhzbDPnrNaZVfm8mTlrl7NvyhH_wxlkPuHP22qL-M"
+    "n__cpO5agYEsfuy03-8X0PwSo4_IcnvlAKTDnEehz0OhUh516yXt9Ar2lF-hB94KGcD2yZouHe4gKM575bj06XHtGHski6CdXVn7"
+    "3CyhmADq6fdrSXeH1SCMahumFQ4RhbLeaAVc4oAq762ORGXAPTP31XGrZ-vv65t1ESY_6Yy_gS08IUgwDprs-7TxEFiGJRPN8_Q0"
+    "yVA9OfQwPHGwXplo-_rXWuAHay7GHoV7y83aWPkH2U2QNihp0rm35e6yQ51vEZOPpVhkmvIFXHi3hww0ZWf9UnNWtVu1kzntbqGt"
+    "fsw1ISftM5fGBy_4vPw7DTZQrf9geI-A9zogPZf3gqMw8ocVeCPax8R3fYaDmcmgMXRZk7jELZ9g9pk9d5_UwLUiqzxe2n5xdeaz"
+    "zEORJM3AtGWJxEg6huc-GENr_sIX-rg_YRlXZ85eHG0-V5CUSnuNf1jYFmsD4Q3s4DyJZHYvbV2TdulNCcY9hNMOi7Nt1i_y779x"
+    "-Hu6MkpujFxzA0Rh_3HtmHfHpz4-q_P181EmGcA40kj3_agrW2UN6BQq0lxqpwr1P2KMkLPiIR3E112rt5-9hLP2Wvl97YIBGip0"
+    "XqH2O5k8MpPkxwIRx-cKrLwGiJph8D2XYYoULlJex5v4vFLS9FcDeReMg2JR87xBxT6cphgDHhOuiMH4MeVLv5_GCuPTkTVIaepG"
+    "A0jI-qXquHaRYbvSDb7RbEv7sZVaYTlsK4Z1NkgrcHJBXWF3WrA38b8L3ROOVY6XVty0KTfjVHX18n7Mi-Y_FwDKl6tEndRGuSO2"
+    "RjtFWTJidY_3C0kYfbZ7aZvgLcN4Z3JEKEEYZbqhmTFNqYWahlhu80uQwC7qnoGI5qS6Y55XfJpTA0LHM0S6FCuPSdwgrI0oE673"
+    "lMTtKxMrvmN9dB6YVXeZIC8bibUqcbOt9VbmGZ2Enz8HkU-blARkgodnYFO4EW8jML-xbsboNyrH8TsCFiL-RY6TIuwUF4J-fV_o"
+    "Osg1EOM7xHGSpYbVn8pGKNG8IhmDZz-3WsRbocJ_qT6KP6CAV_lKpS4PKWm03RNMbNF6K9bycKFw8vbE-WE-_eEWNtDzAM3E00I7"
+    "M_FNd8mcnxZY35qwnEEKNdzAOMuq4PZOd1I8rK8NxS8ApNqcFzzvct3wjVDZwkiVSylY9k4UtcAMEuW-dlvpoZbzOuYtJPk7Kmzb"
+    "1g8W95cZwu6RdyNNNXGwZRe_JvE689p6LZMqIpLLhbRw-9qFcR10mheaZ0vmWY9AtyNg6qBRRJWW-OvQT8tIH5NtzdxhCF1JRngs"
+    "vFJrnJDqx4EynTXuFoDgZtQYeyPTeRBCjalU2fEo9C0bDnPb_Ly-b-laE7sS2EZmINuCvwmBOrRr_DJMWYAUKGNlhEwp2TZiPq2s"
+    "Qfa0zYnOWuPZKZhqlDDCQsu32rbOClY1J7qFrDGqUE3OXtSUwkdclFPrlm4eALsNSiIKMVEFdSeEeK6NOdOtP6vgjbfj7TWK9cSN"
+    "r75r-G268MJ3MUiNqMULgUhuhl1Tp0AEfz0UQ04KKyipbuN7kjuCe6BtQUeg9WRakNQUblrAg20cCrpc6FGDtP-SAbqCH4oGcYVC"
+    "etRdxusRJl9uDm1PHtA0WS60rhKooBExYsq20tlCrt6AenfcpFtqE0mr5XPAMzcrKUM4L4PcKtikYbeHclTbIP2AtpXWFpcOPHE0"
+    "9_VSceUYr6HvRKHBRj8_JX-MaoQqwj9-RheELfn4aYrFnPkhl3y9Yk58oALt60NuDOD6EN89bwfRxyqozlDi_hdEOcMGgCgrivPm"
+    "wtxR89ij9hhVKqz_VDAHcoX451HKF8Udu3KeLU1By6JheWCud8JIpRH3yj4AKhCtqZgJTc6e1ijofaefTKHyyhOAqJQ4UWjPAYuC"
+    "pKBhb1Os8W1MWIMiy6cQN0tSsbUNldj8RjhrrzwQHBLZa9znr6ajyDTr1Ipmq14SPCj73oOV8MluLcrO6iQFQSU8fDC5XuODXeV_"
+    "QQHnf7yC6gWn0ZVQk24YKI350nmqQfi0NmvnoIwPY-IBTLsEVc1JNKkKD_LSKGfG7ir714kY_coTmhkwkN-0MChdqkwCx1w4DMU0"
+    "lRzNVpO87g-BqeuhouYLtBlmFmI5h6lLLiH4O8f2_HvFNV4iBITpEu8odkoGQNwMKvawJG6Kg6wi6r-d-1UkcYeMa5hwEFjihFBF"
+    "lzfCbcTEk-mFWNVSEOZ17qbNgXkL4-0eEsWy_7ogm38RBazLXiT1iku8Ynt5ngwwxa0-hHzUl7lPt5fqrM4_wxKbc4DdtBtQzLCn"
+    "qpW5dumF7vSmMNf4fiih7osUIwJLpAfzY4QaDpJ4iQ6FjpuRoxuMqtDUhvTyrwJQqTwZqMw-4FEKJY4fKfpDFlddw3yb3assfq7R"
+    "2wAhuMD7-s8PvK3MEOIi_aPHzfeb9JdMMGByaZiWo2GiCbHOtDOVlLfBrVlm3ZOxF1qEbBv1BUwjACuh8ImvoYDV5BPyGAl2OzZL"
+    "w-iGvK4BZtkZcCVLwqIPLnSPEGNee98dCHY7ylfiRVSOCch4D3eC6KfzftwsvnjaBo0cRjau8pgLw5_Y8q4nRjI2S9DZv2oWSsGf"
+    "5ymjvuBIr0S92iQHQgZxV8UclgXJawe-0FxJ3s-h69g5W-7aU5KcdmEn1oyvYx0j-l4uj42s_P0F9eqcNSlJ9KWBRp4hfoN3Ch44"
+    "n-JVqWUpA9DkVTeF7XRsW_plTUVDo4iZLOqO8o_pFEg6Tx7aVNjYI3BjRI_csYAfheYYygs5GfpgBnPuGlkaKgZZke2BzK063zyV"
+    "RkQw0oJneqX5hlQh67ungLWpf6I0T65t_UuqEO9O8QMdt0_4OVwIV6dKDAyegbcfHFOKSuFdnIzcm1QsDiEcXjhkqEJ7YFG-zWgd"
+    "hEbjNfoN1wmX2SMzHPsCDtikTuPbQT_3TcBY_sHK9cQZ-55xM-fAwzOaRn88urrgQr3iJThtAKTgkUdeC42wOEVjnkkPhlymExCI"
+    "dGTZlr9V2adZ3QXFVF5Z9Fe82QpEmMxRGZr_gnPz8y9FjmLg1u0LzHQNPHN-eA83XmsXANBwC2yXLKGiwwa4sQQyxm859gBXCpnW"
+    "o3iJC4ID2SF10mrTgQwViEPL57xIPnmlc2qFZS29LzFa7098Fz1qi426zn26wL5vhMhRDjXgMUqkvuYahKA__Aw3NzcekszS_BL3"
+    "IuY2d30vsMEfgaLAdj7nu4aDkvIEvlhwjpXEv2YdBFLdQT_HhvCuWliTN4NxJ9RsI6Afc4YI6aUqGuT3UgeCHsgkIiIrthMh8uCk"
+    "tim9imFcyR7Y8QcK6PqEnr5iIF-0XBdjkV6-Eq-XoX4NolbSwVSIiVy5x3ooXF1XIvc3ILhUUL_XP6KipCda0ust3-fIAXmnq0UF"
+    "L6v0Ra7cguGt0ZFN6j4Y1Eh7s7BP2SmhOmC5wQRF4bz9FlFwbZ4vECwR6KJFqIm3VFuCT4Xbou7BUaAWtVgX5NrQGl7qSzyF2CgD"
+    "mLMu_SDumLvCE5wC-ENQ2k1o4u2RBJJ5BGDQIv_oyOEDzQ6YCvVp4Wi-o3eEVEeBpmCM50IRzit-JuV896snGZ5UQXLOnQj8iKsD"
+    "qgyV8g-sqRcW_VmmaWP8mkdRRpVSEgYAsQ7BvhlSWnXLNUkcLtanZFLpVAW60mFmw8G9T74ZDVMTUcBDn7Z_jsvdNdThdrJ3YGHL"
+    "SqCfWgTJ9GV0m3jkg3CuxC2CjtzLU1W-r7c_lcoHR8xvVTkHXcw8GudWhbgD86n291DidG6aKEMG8ttR-bt6y-ZHVdC_v4Y8PsW2"
+    "Cb4g9leu89f3M6l0gMGxb1tJqL3j4M3USKJOQcLFU8tctfNz1bgaBxGuuECieNJWnZQdg3fRxxxXN4cSJojK8xJOTR5lVYycLd85"
+    "bnWwTl6pMAOQ0WSiQsrP90vWdDN4An_K4Y-TlzIb60XRPmm2hsywmApv4sHDa-xzW2fDtz2g6IH1kvyuKfMgStJZNoSnNUb4R6XB"
+    "w3V2cV-nXeYuTTu5AoYokAb_Y8Dzrt41e69fECnwVV7MkKmwO_10XeVXq6HoutbQAWYvrjq1PzBDa-4M1bBAudk3Avi1HLSDlplE"
+    "oj7EwtVvv_ar1DwB_eCkTWz-e8vUgr1amxP6F3obaTkdaeyEnLHv8f8zF8FHy9sV2wVEgcDcb4a7ew3wSaZc7_K73mAu_VKjIahh"
+    "I0YAykpFxaFCkSQUtu07PPkS40JV9F9tGNZRAikSLvCi0OzwUF47A9MYG2D1I8s__7EtmrgzEj8VORW-tvIqLEIicOt8TAoNUdRA"
+    "foN_UnZ2v12QcCQT8_iXB_p7C5x4H59NJ3C4sVxG9ahqjvkFX2F4xEGvW1vi1DcM3CUkSVVk3ox4vFxOxnseji7r1RUsffkKO9By"
+    "v8qjxYTQZVk4rqii-Cn7V_YVBQC5GXGVxWWEoT3v60OP0DAKxDoxkZOunDBkH9xW1RTc1kpFgZdjCHQDfWmx3ngtw650CzIsX50A"
+    "vi0qal9Ru-DGUx0TeAjLUCTmdzChUumqymZodQZwTujbL_iFg0Eu5lOMdsy98IEizEBFrSpsxp91eRUwMT7VJaPMJdKvnr1LfcOV"
+    "_2UZqWxvrr8l-BIsDKHYKiJj7x2Zxn6CJ-YDLP59tVFORKdTuq5b3wKczhnyPO2hVC-LRBZmIff8tYDzwjWD_hrm2wVHnmB6JArT"
+    "Vxpr0Xm7khwIooLje7JRAp6qTf9GCRWZPLwvOL1jnKtR7qFrWR42o-Oyf7EZrgSFaSNKom_U8O6WD6_nNgYy_1uIDsuBP9_v_FF4"
+    "WW0GbrSQ67iJ4CIdzHPzltGh9OtM7HMX1Rr6ygeolwkDz8OX-l1nh6DEDFN_vbPTTPoVwkgWOYLRc3WUGCI7xabSLggvUOFDhRXw"
+    "8l9oQ_8E3cSkeH_Go258OXjV7aiElQSt0OfjfX1xmefFXO6KGOIy1-MVS9ZH-nz0vjek9vPRgkUXDrgI1KN7eVrZFcCUmnnFDocP"
+    "B6WypOpGSw9kzKAUVF4nU7rzpmbm-DdQhxlfwD_-Aq9NPQz9MRYZLpjIxZTR0KdNbBzJyGoQHwswg-B5d8bZH5KTItQ4CUOD9FYv"
+    "EfibtqhxfV-OVAJgQx2OJOFaZcEiqiN90U9huRXXv7woi6-Tn-aAdG3rcn6aiAxYcay0VzGnWH94FWS2THNETyYmo0n6TyHNlC1N"
+    "2u5itoAEDEvtYjMpqFRpPFzfxEIiZH-8wcBz2fDvOpWNtvwIEQEZuLmx4gN_7f68uasqCX1Ns8JhBQ1ppdzwGaV7XhWYbPqX-onI"
+    "x9toQ38kAzynNyzX-niAdepcPuiL"_s;
+
+// 500 RFC 8291 aes128gcm decryptions across 64 B, 1 KiB, and 4 KiB payloads.
+static size_t pushCryptoAES128GCM(Digest& digest, Excluded& excluded)
+{
+    WebCore::PushCrypto::ClientKeys clientKeys;
+    std::array<Vector<uint8_t>, 3> payloads;
+    excluded.measure([&] {
+        clientKeys = WebCore::PushCrypto::ClientKeys {
+            WebCore::PushCrypto::P256DHKeyPair {
+                WTF::base64URLDecode("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"_s).value(),
+                WTF::base64URLDecode("q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94"_s).value(),
+            },
+            WTF::base64URLDecode("BTBZMqHH6r4Tts7J_aSIgg"_s).value(),
+        };
+        payloads[0] = WTF::base64URLDecode(aes128gcmPayload64).value();
+        payloads[1] = WTF::base64URLDecode(aes128gcmPayload1024).value();
+        payloads[2] = WTF::base64URLDecode(aes128gcmPayload4096).value();
+    });
+    size_t bytes = 0;
+    unsigned count = workloadSize(500, 60);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& payload = payloads[i % payloads.size()];
+        bytes += payload.size();
+        auto result = WebCore::PushCrypto::decryptAES128GCMPayload(clientKeys, payload);
+        EXPECT_TRUE(result.has_value());
+        if (result)
+            digest.add(result->span());
+        else
+            digest.add(0);
+    }
+    return bytes;
+}
+
+// 500 draft-04 aesgcm decryptions across 64 B, 1 KiB, and 4 KiB payloads.
+static size_t pushCryptoAESGCM(Digest& digest, Excluded& excluded)
+{
+    WebCore::PushCrypto::ClientKeys clientKeys;
+    Vector<uint8_t> serverPublicKey;
+    Vector<uint8_t> salt;
+    std::array<Vector<uint8_t>, 3> payloads;
+    excluded.measure([&] {
+        clientKeys = WebCore::PushCrypto::ClientKeys {
+            WebCore::PushCrypto::P256DHKeyPair {
+                WTF::base64URLDecode("BCEkBjzL8Z3C-oi2Q7oE5t2Np-p7osjGLg93qUP0wvqRT21EEWyf0cQDQcakQMqz4hQKYOQ3il2nNZct4HgAUQU"_s).value(),
+                WTF::base64URLDecode("9FWl15_QUQAWDaD3k3l50ZBZQJ4au27F1V4F0uLSD_M"_s).value(),
+            },
+            WTF::base64URLDecode("R29vIGdvbyBnJyBqb29iIQ"_s).value(),
+        };
+        salt = WTF::base64URLDecode("lngarbyKfMoi9Z75xYXmkg"_s).value();
+        serverPublicKey = WTF::base64URLDecode("BNoRDbb84JGm8g5Z5CFxurSqsXWJ11ItfXEWYVLE85Y7CYkDjXsIEc4aqxYaQ1G8BqkXCJ6DPpDrWtdWj_mugHU"_s).value();
+        payloads[0] = WTF::base64URLDecode(aesgcmPayload64).value();
+        payloads[1] = WTF::base64URLDecode(aesgcmPayload1024).value();
+        payloads[2] = WTF::base64URLDecode(aesgcmPayload4096).value();
+    });
+    size_t bytes = 0;
+    unsigned count = workloadSize(500, 60);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& payload = payloads[i % payloads.size()];
+        bytes += payload.size();
+        auto result = WebCore::PushCrypto::decryptAESGCMPayload(clientKeys, serverPublicKey, salt, payload);
+        EXPECT_TRUE(result.has_value());
+        if (result)
+            digest.add(result->span());
+        else
+            digest.add(0);
+    }
+    return bytes;
+}
+
+#endif // PLATFORM(COCOA)
+
+// 200 insert/query/update/delete cycles on an in-memory PushDatabase.
+static size_t pushDatabaseCRUD(Digest& digest, Excluded& excluded)
+{
+    RefPtr<WebCore::PushDatabase> database;
+    Vector<WebCore::PushRecord> records;
+    excluded.measure([&] {
+        bool done = false;
+        WebCore::PushDatabase::create(WebCore::SQLiteDatabase::inMemoryPath(), [&](RefPtr<WebCore::PushDatabase>&& created) {
+            database = WTF::move(created);
+            done = true;
+        });
+        Util::run(&done);
+
+        unsigned count = workloadSize(200, 40);
+        records.reserveInitialCapacity(count);
+        for (unsigned i = 0; i < count; ++i) {
+            WebCore::PushRecord record;
+            record.subscriptionSetIdentifier = {
+                (i % 2) ? "com.apple.Safari"_s : "com.apple.webapp"_s,
+                !(i % 4) ? makeString("part"_s, i % 3) : emptyString(),
+                !(i % 5) ? Markable<WTF::UUID> { WTF::UUID::parse("c1d79454-1f1a-4135-8764-e71d0de4b02e"_s) } : Markable<WTF::UUID> { },
+            };
+            record.securityOrigin = makeString("https://push"_s, i % 16, ".example.test"_s);
+            record.scope = makeString(record.securityOrigin, "/scope"_s, i, '/');
+            record.endpoint = makeString("https://push.endpoint.test/sub/"_s, i);
+            record.topic = makeString("topic-"_s, i);
+            record.serverVAPIDPublicKey = Vector<uint8_t>(65, [&](size_t j) -> uint8_t {
+                return static_cast<uint8_t>((i + j + 1) & 0xff);
+            });
+            record.clientPublicKey = Vector<uint8_t>(65, [&](size_t j) -> uint8_t {
+                return static_cast<uint8_t>((i + j + 3) & 0xff);
+            });
+            record.clientPrivateKey = Vector<uint8_t>(32, [&](size_t j) -> uint8_t {
+                return static_cast<uint8_t>((i + j + 7) & 0xff);
+            });
+            record.sharedAuthSecret = Vector<uint8_t>(16, [&](size_t j) -> uint8_t {
+                return static_cast<uint8_t>((i + j + 11) & 0xff);
+            });
+            records.append(WTF::move(record));
+        }
+    });
+    EXPECT_NE(database, nullptr);
+    if (!database)
+        return 0;
+
+    size_t bytes = 0;
+    Vector<WebCore::PushSubscriptionIdentifier> liveIdentifiers;
+    for (unsigned i = 0; i < records.size(); ++i) {
+        auto& record = records[i];
+        bytes += record.securityOrigin.length() + record.scope.length() + record.endpoint.length() + record.topic.length()
+            + record.serverVAPIDPublicKey.size() + record.clientPublicKey.size() + record.clientPrivateKey.size() + record.sharedAuthSecret.size();
+
+        std::optional<WebCore::PushRecord> inserted;
+        bool done = false;
+        database->insertRecord(record, [&](std::optional<WebCore::PushRecord>&& result) {
+            inserted = WTF::move(result);
+            done = true;
+        });
+        Util::run(&done);
+        EXPECT_TRUE(inserted && inserted->identifier);
+        if (!inserted || !inserted->identifier) {
+            digest.add(0);
+            continue;
+        }
+        digest.add(inserted->identifier->toUInt64());
+        digest.add(inserted->topic);
+
+        std::optional<WebCore::PushRecord> byTopic;
+        done = false;
+        database->getRecordByTopic(record.topic, [&](std::optional<WebCore::PushRecord>&& result) {
+            byTopic = WTF::move(result);
+            done = true;
+        });
+        Util::run(&done);
+        digest.add(byTopic ? 1 : 0);
+        if (byTopic)
+            digest.add(byTopic->endpoint);
+
+        std::optional<WebCore::PushRecord> byScope;
+        done = false;
+        database->getRecordBySubscriptionSetAndScope(record.subscriptionSetIdentifier, record.scope, [&](std::optional<WebCore::PushRecord>&& result) {
+            byScope = WTF::move(result);
+            done = true;
+        });
+        Util::run(&done);
+        digest.add(byScope ? 1 : 0);
+        if (byScope)
+            digest.add(byScope->topic);
+
+        unsigned silentCount = 0;
+        done = false;
+        database->incrementSilentPushCount(record.subscriptionSetIdentifier, record.securityOrigin, [&](unsigned count) {
+            silentCount = count;
+            done = true;
+        });
+        Util::run(&done);
+        digest.add(silentCount);
+
+        if (!(i % 10)) {
+            std::array<uint8_t, 8> token { static_cast<uint8_t>(i), 1, 2, 3, 4, 5, 6, 7 };
+            auto tokenChanged = WebCore::PushDatabase::PublicTokenChanged::No;
+            done = false;
+            database->updatePublicToken(token, [&](WebCore::PushDatabase::PublicTokenChanged changed) {
+                tokenChanged = changed;
+                done = true;
+            });
+            Util::run(&done);
+            digest.add(tokenChanged == WebCore::PushDatabase::PublicTokenChanged::Yes ? 1 : 0);
+
+            WebCore::PushTopics topics;
+            done = false;
+            database->getTopics([&](WebCore::PushTopics&& result) {
+                topics = WTF::move(result);
+                done = true;
+            });
+            Util::run(&done);
+            digest.add(topics.enabledTopics.size());
+            digest.add(topics.ignoredTopics.size());
+        }
+
+        if (i % 2) {
+            bool removed = false;
+            done = false;
+            database->removeRecordByIdentifier(*inserted->identifier, [&](bool result) {
+                removed = result;
+                done = true;
+            });
+            Util::run(&done);
+            digest.add(removed ? 1 : 0);
+        } else
+            liveIdentifiers.append(*inserted->identifier);
+    }
+
+    for (auto identifier : liveIdentifiers) {
+        bool removed = false;
+        bool done = false;
+        database->removeRecordByIdentifier(identifier, [&](bool result) {
+            removed = result;
+            done = true;
+        });
+        Util::run(&done);
+        digest.add(removed ? 1 : 0);
+    }
+
+    excluded.measure([&] {
+        database = nullptr;
+    });
+    return bytes;
+}
+
 // The harness.
 
 static bool runsBenchmarks()
@@ -2325,6 +3000,45 @@ TEST(SWServerBench, RealisticMix)
     run("RealisticMix"_s, 0xd453a9089f413707ull, 0x147e3bbfa5f7b3f8ull, 12, realisticMix);
 }
 
+TEST(SWServerBench, RegistrationKeyRoundTrip)
+{
+    run("RegistrationKeyRoundTrip"_s, 0x9505039c323c2009ull, 0x9505039c323c2009ull, 500, registrationKeyRoundTrip);
+}
+
+TEST(SWServerBench, RouteConditionMatch)
+{
+    run("RouteConditionMatch"_s, 0x65aa662703c7f384ull, 0x65aa662703c7f384ull, 2500, routeConditionMatch);
+}
+
+TEST(SWServerBench, ServerRegistrationMatch)
+{
+    run("ServerRegistrationMatch"_s, 0xd6fc2f5a821357d0ull, 0x9295913bb6a86cd4ull, 40, serverRegistrationMatch);
+}
+
+TEST(SWServerBench, JobQueueLifecycle)
+{
+    run("JobQueueLifecycle"_s, 0x256cc2f5555b5405ull, 0x81369b137c03b0c5ull, 60, jobQueueLifecycle);
+}
+
+#if PLATFORM(COCOA)
+
+TEST(SWServerBench, PushCryptoAES128GCM)
+{
+    run("PushCryptoAES128GCM"_s, 0xdcf8baf2d65298afull, 0x6f41c38760773a03ull, 10, pushCryptoAES128GCM);
+}
+
+TEST(SWServerBench, PushCryptoAESGCM)
+{
+    run("PushCryptoAESGCM"_s, 0xdcf8baf2d65298afull, 0x6f41c38760773a03ull, 10, pushCryptoAESGCM);
+}
+
+#endif // PLATFORM(COCOA)
+
+TEST(SWServerBench, PushDatabaseCRUD)
+{
+    run("PushDatabaseCRUD"_s, 0x1ecdea6a57567973ull, 0xdc67ac936a5b321bull, 40, pushDatabaseCRUD);
+}
+
 // A benchmark repeats its pass in one process, and every pass after the first runs with other identifier values: each
 // workload's second pass must give the first pass's digest.
 TEST(SWServerBench, PassesAgreeInOneProcess)
@@ -2345,4 +3059,13 @@ TEST(SWServerBench, PassesAgreeInOneProcess)
     expectAgree("ErrorPaths"_s, errorPaths);
     expectAgree("WorkerLifetime"_s, workerLifetime);
     expectAgree("RealisticMix"_s, realisticMix);
+    expectAgree("RegistrationKeyRoundTrip"_s, registrationKeyRoundTrip);
+    expectAgree("RouteConditionMatch"_s, routeConditionMatch);
+    expectAgree("ServerRegistrationMatch"_s, serverRegistrationMatch);
+    expectAgree("JobQueueLifecycle"_s, jobQueueLifecycle);
+#if PLATFORM(COCOA)
+    expectAgree("PushCryptoAES128GCM"_s, pushCryptoAES128GCM);
+    expectAgree("PushCryptoAESGCM"_s, pushCryptoAESGCM);
+#endif
+    expectAgree("PushDatabaseCRUD"_s, pushDatabaseCRUD);
 }
