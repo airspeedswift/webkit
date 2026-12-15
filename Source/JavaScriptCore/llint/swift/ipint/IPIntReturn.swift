@@ -55,7 +55,7 @@
 // v128 halves swapped at the call return, 4 = uINT pops into r6 / r7 swapped, 5 = uINT pops into q6 / q7 swapped,
 // 6 = uINT's single-v128 return loses its high half, 12 = uINT stores a stack result off by one.
 
-import Builtin
+import SwiftIPIntViews
 
 @unsafe @inline(always) private func retLoad(_ address: UInt) -> UInt {
   unsafe IPIntRecord.load(address, as: UInt.self)
@@ -367,9 +367,6 @@ func ipintUINT(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: UI
 // when the original caller is BBQ / OMG code (the default run line): every IPInt caller reloads x19 and the memory
 // registers at the call return location, and the JS-to-Wasm wrapper restores them from its frame, so nothing in an
 // IPInt-only run reads them between the restore frame's return and that reload.
-typealias IPIntTailCallCommonEntry = @convention(preserve: "x19") @convention(thin) (
-  UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt) -> Void
-
 @_silgen_name("swift_ipint_tail_call_common")
 @convention(preserve: "x19")
 @_semantics("experimental.fp_lr_are_data")

@@ -24,6 +24,8 @@
 // Shared pieces: op_ret's frame half (the return stub it ends in, llintRetStub, is declared in core/LLIntViews.swift).
 
 // op_ret's frame half: reload x25..x28 from cfr - 32 .. cfr - 8, pop the frame record at cfr, and return value in x0.
+import SwiftLLIntViews
+
 @_silgen_name("swift_llint_ret_tail")
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")

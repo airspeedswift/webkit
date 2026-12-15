@@ -26,6 +26,8 @@
 // ---------------------------------------------------------------------------
 // super_construct, varargs, switch_char, enumerator, iterator, direct eval.
 
+import SwiftLLIntViews
+
 @inline(always)
 @unsafe func setUpFixedCallW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ meta: MetadataEntry, _ pb: BytecodePtr, calleeAt: UInt, argc: UInt32, argvAt: UInt)

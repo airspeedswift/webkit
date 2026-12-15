@@ -26,6 +26,8 @@
 // ---------------------------------------------------------------------------
 // generic value/type/jump/call helpers.
 
+import SwiftLLIntViews
+
 enum P7 { case done, slow, asm }
 
 @inline(always)
@@ -194,7 +196,7 @@ func jneqPtrW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: C
   let special = x23.constant(W.reg(bs, pc, 2) &- W.firstConstant)
   canaryTrap()
   if f.read(W.reg(bs, pc, 1)) == special { return pc &+ W.length(4) }
-  md.profileByteMetadata(.jneqPtr, W.uns(bs, pc, 4)).store(MetadataPlainFields.profileByteFlag, 1)
+  md.profileByteMetadata(.jneqPtr, W.uns(bs, pc, 4)).setFlag(1)
   return jumpTargetW(W.self, true, k: 3, operands: 4, pc, bs)
 }
 

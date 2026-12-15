@@ -27,6 +27,8 @@
 // ---------------------------------------------------------------------------
 // llint_function_for_call_prologue and llint_function_for_construct_prologue.
 
+import SwiftLLIntViews
+
 @inline(always) func prologueFrame() -> CallFrame { CallFrame.fromFP() }
 @inline(always) func prologueCodeBlock(_ cfr: CallFrame) -> CodeBlockView { cfr.codeBlockView }
 

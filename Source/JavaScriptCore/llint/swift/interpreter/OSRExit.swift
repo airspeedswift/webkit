@@ -27,6 +27,8 @@
 // ---------------------------------------------------------------------------
 // OSR-exit return points and small entry glue.
 
+import SwiftLLIntViews
+
 @_silgen_name("swift_llint_entry_normal_osr_exit_trampoline")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)

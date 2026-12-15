@@ -26,6 +26,8 @@
 // ---------------------------------------------------------------------------
 // bit ops, equality, get_length, put_by_val, div, put_to_scope.
 
+import SwiftLLIntViews
+
 @_silgen_name("swift_llint_slow_op")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)

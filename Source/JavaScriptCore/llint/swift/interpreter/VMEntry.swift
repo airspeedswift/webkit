@@ -25,6 +25,8 @@
 
 // ---------------------------------------------------------------------------
 // vmEntry (the C++ -> JS boundary; gated out with -D LLINT_ASM_VMENTRY when linking a non-compiled-out base).
+import SwiftLLIntViews
+
 #if !LLINT_ASM_VMENTRY
 
 @unsafe @inline(always)

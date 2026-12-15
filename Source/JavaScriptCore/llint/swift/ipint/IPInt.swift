@@ -31,6 +31,8 @@
 // slots). As preserve_none arguments x20..x28 that is (a, b, mb, bc, c, mc, pc, d, e): x20, x21, x24, x27, x28 are
 // passed through untouched.
 
+import SwiftIPIntViews
+
 @inline(always)
 func ipintPushInt32(_ v: Int32) {
   IPIntStack.pushInt(UInt64(UInt32(bitPattern: v)))

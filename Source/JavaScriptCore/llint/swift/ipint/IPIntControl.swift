@@ -31,6 +31,8 @@
 // MC is the metadata cursor (the `mc` argument, x25); PC the bytecode cursor (x26).
 
 // Pop an i32 (the low half of the 16-byte top slot).
+import SwiftIPIntViews
+
 @inline(always) func ipintPopI32() -> UInt32 {
   let st = IPIntStack()
   let v = st.u32(0)

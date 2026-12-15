@@ -26,6 +26,8 @@
 // ---------------------------------------------------------------------------
 // op_tail_call and remaining generic value/enumerator/iterator ops.
 
+import SwiftLLIntViews
+
 @_silgen_name("swift_llint_tail_call_tail")
 @convention(preserve: "x19-x24,d8-d15")
 @_semantics("experimental.fp_lr_are_data")

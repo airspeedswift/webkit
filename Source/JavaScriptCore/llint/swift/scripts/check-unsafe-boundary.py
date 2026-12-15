@@ -316,6 +316,7 @@ def parse(path):
         f.attrs, f.mods = attrs, m.group(3)
         f.attr_lines = set(range(k + 1, i + 1))
         f.private = bool(re.search(r'\b(private|fileprivate)\b', f.mods))
+        f.public = bool(re.search(r'\bpublic\b', f.mods))
         f.unsafe = '@unsafe' in attrs
         f.safe = re.search(r'@safe\b', attrs) is not None
         sm = re.search(r'@(?:_silgen_name|_cdecl)\s*\(\s*"([^"]*)"', attrs)
@@ -424,6 +425,7 @@ def computed_property(path, lines, i, pm, types):
         k -= 1
     f.attrs, f.mods = attrs, pm.group(3)
     f.private = bool(re.search(r'\b(private|fileprivate)\b', f.mods))
+    f.public = bool(re.search(r'\bpublic\b', f.mods))
     f.unsafe = '@unsafe' in attrs
     f.safe = re.search(r'@safe\b', attrs) is not None
     f.entry, f.is_init, f.static = False, False, 'static' in f.mods
@@ -684,7 +686,7 @@ def stored_properties(text):
         m = re.match(r'^((?:@\w+(?:\([^)]*\))?\s+)*)((?:(?:public|internal|private|fileprivate)(?:\(set\))?\s+|'
                      r'nonisolated\s+|final\s+)*)(let|var)\s+(\w+)\s*:([^=]*)', decl)
         if m and stack and stack[-1][0] == 'struct' and not re.search(r'\b(?:static|class)\b', m.group(2)):
-            out.append((seg_line, stack[-1][1], m.group(4), m.group(1) + m.group(2), m.group(5).strip()))
+            out.append((seg_line, stack[-1][1], m.group(4), m.group(1) + m.group(2) + m.group(3), m.group(5).strip()))
     for k, ch in enumerate(text):
         if ch == '\n':
             line_no += 1
@@ -735,6 +737,11 @@ def main(argv):
     INT_OWNERS.update(aliases)
     parsed = {p: parse(p) for p in views + others}
     view_funcs = [f for p in views for f in parsed[p][1]]
+    # Separate view modules (SwiftLLIntViews / SwiftIPIntViews): only `public` declarations are visible to --others;
+    # `internal` helpers/inits (including @inlinable/@usableFromInline) are compiler-enforced module-private.
+    for f in view_funcs:
+        if not f.public:
+            f.private = True
     view_types = set(m.group(1) for p in views for m in re.finditer(
         r'^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:private|fileprivate|public|internal|final)\s+)*(?:struct|enum|class)\s+(\w+)',
         open(p).read(), re.M))
@@ -767,7 +774,7 @@ def main(argv):
             conv_words |= words
     for p in views:
         text = view_text[p]
-        for fm in re.finditer(r'^\s*(?:@unsafe\s+)?(?:(?:fileprivate|private)(?:\(set\))?\s+)?(?:let|var)\s+(\w+)\s*:\s*'
+        for fm in re.finditer(r'^[ \t]*(?:@\w+(?:\([^)]*\))?[ \t]+)*(?:(?:public|internal|fileprivate|private)(?:\(set\))?[ \t]+)*(?:let|var)[ \t]+(\w+)[ \t]*:[ \t]*'
                               r'(UInt|Int|UInt32|Int32|UInt64|Int64|Unsafe\w*Pointer(?:<[^>]*>)?)\??\s*$',
                               text, re.M):
             name = fm.group(1)
@@ -976,15 +983,15 @@ def main(argv):
     # init is internal, so any file can make one holding any address, offset or length (a private / fileprivate stored
     # property makes that init private / fileprivate too).
     for p in views:
-        for sm in re.finditer(r'^((?:@\w+\s+)*)((?:(?:fileprivate|private)\s+)?)struct\s+(\w+)[^{]*\{', view_text[p], re.M):
-            if sm.group(2):
+        for sm in re.finditer(r'^((?:@\w+(?:\([^)]*\))?[ \t]+)*)((?:(?:fileprivate|private|public|internal)[ \t]+)?)struct[ \t]+(\w+)[^{]*\{', view_text[p], re.M):
+            if re.search(r'\b(fileprivate|private)\b', sm.group(2) or ''):
                 continue
             name = sm.group(3)
             body = balanced(view_text[p].replace('{', '(').replace('}', ')'), sm.end() - 1)
             top = body
             while re.search(r'\([^()]*\)', top):
                 top = re.sub(r'\([^()]*\)', '', top)
-            fields = re.findall(r'^\s*(?:@\w+\s+)*((?:(?:fileprivate|private)(?:\(set\))?\s+)?)(?:let|var)\s+(\w+)\s*:[^=\n]*$', top, re.M)
+            fields = re.findall(r'^[ \t]*(?:@\w+(?:\([^)]*\))?[ \t]+)*((?:(?:public|internal|fileprivate|private)(?:\(set\))?[ \t]+)*)(?:let|var)[ \t]+(\w+)[ \t]*:[^=\n]*$', top, re.M)
             if not fields:
                 continue
             has_init = re.search(r'\binit\b', body) or re.search(r'extension\s+' + name + r'\b[^{]*\{[^}]*\binit\b', view_text[p])
@@ -992,20 +999,23 @@ def main(argv):
                 line = view_text[p][:sm.start()].count('\n') + 1
                 errors.append('%s:%d: struct %s: stored properties and an implicit memberwise init (declare its inits, '
                               'fileprivate or @unsafe)' % (p, line, name))
-    # Rule 1b: every instance stored property of a struct in a view file is private, fileprivate or fileprivate(set).
+    # Rule 1b: every instance stored property of a struct in a view file is immutable (`let`) or has a private /
+    # fileprivate setter (a `public var` or bare `var` can be assigned directly).
     for p in views:
         for line_no, name, prop, decl, ptype in stored_properties(view_text[p]):
-            if not re.search(r'\b(?:private|fileprivate)\b', decl):
+            is_let = bool(re.search(r'\blet\b', decl))
+            has_priv = bool(re.search(r'\b(?:private|fileprivate)\b', decl))
+            if not is_let and not has_priv:
                 errors.append('%s:%d: struct %s: stored property `%s` that another file can assign (an initializer in an '
-                              'extension can set it directly): make it private, fileprivate or fileprivate(set) var'
+                              'extension can set it directly): make it let, private, fileprivate or fileprivate(set) var'
                               % (p, line_no, name, prop))
-            # Rule 1c: a stored pointer is not readable outside its file either. An `unsafe` that names an @unsafe
-            # function passes rule 2, and a pointer read in the same statement (`unsafe f(inst.base.load(...))`)
-            # would ride on it; with the getter fileprivate the compiler refuses the read.
+            # Rule 1c: a stored pointer is not readable outside the view module either (must not be `public`, and if
+            # `var` must be private or fileprivate outright).
             elif (re.search(r'\b(?:Unsafe\w*Pointer|Builtin\.RawPointer|OpaquePointer)\b', ptype)
-                  and not re.search(r'\b(?:private|fileprivate)\b(?!\s*\(set\))', decl)):
-                errors.append('%s:%d: struct %s: stored pointer `%s` readable outside its file: make the property '
-                              'private or fileprivate (not only its setter)' % (p, line_no, name, prop))
+                  and (re.search(r'\bpublic\b', decl)
+                       or (not is_let and not re.search(r'\b(?:private|fileprivate)\b(?!\s*\(set\))', decl)))):
+                errors.append('%s:%d: struct %s: stored pointer `%s` readable outside the view module: keep it '
+                              'internal/private/fileprivate (never public)' % (p, line_no, name, prop))
     if errors:
         print('refusing: a view function that is neither @unsafe nor @safe turns an address-width parameter into a pointer '
               'or a code pointer (mark it @unsafe so its callers write `unsafe`, make it private, or give the parameter '
@@ -1017,7 +1027,7 @@ def main(argv):
     view_unsafe_pats = [pat for f in unsafe_funcs for pat in call_patterns(f)]
     # @unsafe computed properties (CallFrame.codeBlockView, calleeCell, the frame-record reads): a use is `.name`.
     view_unsafe_pats += [r'\.' + m.group(1) + r'\b(?!\s*\()' for p in views for m in re.finditer(
-        r'^[ \t]*@unsafe\s+(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:static|internal)\s+)*var\s+(\w+)\s*:[^={\n]*\{',
+        r'^[ \t]*@unsafe\s+(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|static|internal)\s+)*var\s+(\w+)\s*:[^={\n]*\{',
         view_text[p], re.M)]
     errors2, errors3, errors4, errors7 = [], [], [], []
     all_text = {q: re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', '\n'.join(code_of(l) for l in parsed[q][0])) for q in views + others}

@@ -28,6 +28,8 @@
 // enumerated structure), and the end of own-structure or generic mode (the next index past sizeOfPropertyNames: the
 // sentinel string). As the C++ it records the base structure in the array profile and the mode in the metadata.
 // Every for-in loop takes both.
+import SwiftLLIntViews
+
 @inline(never)
 func enumeratorNextColdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
     _ md: MetadataTable, _ pb: BytecodePtr, _ numberTag: UInt64, _ notCellMask: NotCellMask) -> P7 {
@@ -59,7 +61,7 @@ func enumeratorNextColdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFram
   }
   let meta = md.enumeratorNextMetadata(W.uns(bs, pc, 6))
   unsafe meta.entry.setLastSeenStructureID(cell.structureID)
-  meta.orBits(MetadataPlainFields.enumeratorNextSeenModes, UInt8(truncatingIfNeeded: newMode))
+  meta.orSeenModes(UInt8(truncatingIfNeeded: newMode))
   f.write(modeReg, numberTag | UInt64(newMode))
   f.write(indexReg, numberTag | UInt64(newIndex))
   f.storeW(W.self, bs, pc, 1, name)
@@ -70,7 +72,7 @@ func enumeratorNextColdW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFram
 func enumeratorMetadataW<W: OperandWidth>(_: W.Type, _ md: MetadataTable, kind: MetadataTable.EnumeratorMetadataKind, _ pc: UInt,
                                           _ bs: BytecodeStream, metadataAt: UInt, _ mode: UInt64) {
   let meta = md.enumeratorMetadata(kind, W.uns(bs, pc, metadataAt))
-  meta.orBits(MetadataPlainFields.enumeratorSeenModes, UInt8(truncatingIfNeeded: mode))
+  meta.orSeenModes(UInt8(truncatingIfNeeded: mode))
 }
 
 @unsafe @inline(always)
@@ -137,7 +139,7 @@ func enumeratorPutMegamorphicW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: Ca
           unsafe cell.growOutOfLineStorage(x23.vm, oldCapacity: outOfLineCapacity(forSize: k), newCapacity: outOfLineCapacity(forSize: k &+ 1))
     else { return .slow }
   }
-  md.enumeratorMetadata(.putByVal, W.uns(bs, pc, 8)).orBits(MetadataPlainFields.enumeratorSeenModes, 8)
+  md.enumeratorMetadata(.putByVal, W.uns(bs, pc, 8)).orSeenModes(8)
   let transition = t.newStructureID != cell.structureID
 #if LLINT_ENUM_PUT_NEG
   cell.setProperty(t.offset, LLINT_JSVALUE_NULL)  // negative control
@@ -200,7 +202,7 @@ func iteratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x
        Int32(truncatingIfNeeded: next) == -1 || index >= array.butterfly.publicLength {
       let meta = md.iteratorNextMetadata(W.uns(bs, pc, 10))
       unsafe meta.entry.setIteratorNextIterableProfileStructure(array.structureID)
-      meta.orBits(MetadataPlainFields.iteratorNextSeenModes, 2)
+      meta.orSeenModes(2)
       canaryTrap()
       f.write(nextReg, UInt64(UInt32(bitPattern: -1)) | numberTag)
 #if LLINT_ITER_DONE_NEG
@@ -217,12 +219,12 @@ func iteratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x
     guard value != 0 else { return .fastArray }
     let meta = md.iteratorNextMetadata(W.uns(bs, pc, 10))
     unsafe meta.entry.setIteratorNextIterableProfileStructure(array.structureID)
-    meta.orBits(MetadataPlainFields.iteratorNextSeenModes, 2)
+    meta.orSeenModes(2)
   } else if iterator == vm.fastStringSentinel {
     guard let ch = unsafe f.bytecodeCellOperand(W.reg(bs, pc, 3)).fastStringChar(at: index) else { return .fastString }
     value = vm.singleCharString(ch)
     let meta = md.iteratorNextMetadata(W.uns(bs, pc, 10))
-    meta.orBits(MetadataPlainFields.iteratorNextSeenModes, 0x10)
+    meta.orSeenModes(0x10)
   } else {
     return .generic
   }
@@ -240,7 +242,7 @@ func iteratorNextW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x
   -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let bs = pb.stream(x23.unlinked)
   let meta = md.iteratorNextMetadata(W.uns(bs, pc, 10))
-  meta.orBits(MetadataPlainFields.iteratorNextSeenModes, 1)
+  meta.orSeenModes(1)
   canaryTrap()
   return unsafe setUpFixedCallW(W.self, pc, cfr, x23, meta.entry, pb, calleeAt: 4, argc: 1, argvAt: 6)
 }
@@ -393,7 +395,7 @@ func asyncIteratorNextIsDriverW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: C
   -> (monomorphic: Bool, destination: CodeAddress, frame: CalleeFrameView, callLinkInfo: CallLinkInfoView) {
   let bs = pb.stream(x23.unlinked)
   let meta = md.asyncIteratorNextMetadata(W.uns(bs, pc, 8))
-  meta.orBits(MetadataPlainFields.asyncIteratorNextSeenModes, 1)
+  meta.orSeenModes(1)
   canaryTrap()
   return unsafe setUpFixedCallW(W.self, pc, cfr, x23, meta.entry, pb, calleeAt: 2, argc: W.uns(bs, pc, 5) &+ 1, argvAt: 6)
 }
@@ -413,7 +415,7 @@ func iteratorCloseCheckW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFram
   } else {
     return .some(pc &+ W.length(5))
   }
-  md.profileByteMetadata(.iteratorClose, W.uns(bs, pc, 5)).orBits(MetadataPlainFields.profileByteFlag, mode)
+  md.profileByteMetadata(.iteratorClose, W.uns(bs, pc, 5)).orFlag(mode)
   canaryTrap()
   if x23.globalObject.iteratorProtocolInvalidated(fastString: fastString) { return .none }
   return .some(jumpTargetW(W.self, true, k: 4, operands: 5, pc, bs))

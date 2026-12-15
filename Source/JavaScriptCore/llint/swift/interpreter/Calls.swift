@@ -28,6 +28,8 @@
 // by its host function's address. Returns the next pc, or nil to make the call.
 // op_call / op_call_ignore_result's callee is a cell with TypeInfoPerCellBit set: for a function, the intrinsic mark
 // (strings and BigInts use the bit too; callIntrinsic checks the type).
+import SwiftLLIntViews
+
 @inline(always)
 func calleeMarkedIntrinsic(ignoreResult: Bool, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView, _ pb: BytecodePtr,
                            _ notCellMask: NotCellMask, _ bounds: LLIntBounds) -> Bool {

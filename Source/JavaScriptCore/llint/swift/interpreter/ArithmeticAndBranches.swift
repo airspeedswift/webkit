@@ -25,6 +25,8 @@
 
 
 // A slow path reported an exception: continue at the throw trampoline with PC (x4) = pc.
+import SwiftLLIntViews
+
 @_silgen_name("swift_llint_throw")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)

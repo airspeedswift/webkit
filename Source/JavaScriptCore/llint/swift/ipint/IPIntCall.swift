@@ -27,6 +27,8 @@
 // machine stack), and a frameless one that pushes the result and dispatches (it moves sp).
 
 // ref.func: RefFuncMetadata { index: UInt32 at +0, instructionLength: UInt8 at +4 }, 5 bytes.
+import SwiftIPIntViews
+
 @_silgen_name("swift_ipint_ref_func")
 @convention(preserve: "x19")
 @inline(never)
@@ -237,7 +239,7 @@ func ipintTailCallFinish(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIn
   unsafe IPIntRegs.setSP(top &+ 16)
   // IPIntReturn.swift: the tail call takes x0..x7 / q0..q7 so the unused ones pass through; it is entered with the
   // first 14 arguments only (a direct `b`), the others as they are.
-  let common = ipintTailCallCommonEntry()
+  let common = ipintTailCallCommonEntry(ipintTailCallCommon)
   become common(a, b, mb.raw, bc.raw, c, mc, pc.address, d, e, entry, instance, UInt(callee), UInt(functionInfo),
                 callerStackArgSize)
 }

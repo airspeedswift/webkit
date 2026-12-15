@@ -26,6 +26,8 @@
 // op_create_this's allocation inline (JIT::emit_op_create_this): a JSFunction callee with rare data, the
 // metadata's cached callee equal to it (or seenMultipleCalleeObjects), and room in the profile allocator's interval.
 // false = the C++ slow path (which also updates the cached callee and the profile).
+import SwiftLLIntViews
+
 @inline(always)
 func createThisW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                   _ md: MetadataTable, _ pb: BytecodePtr, _ notCellMask: NotCellMask,

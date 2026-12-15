@@ -37,23 +37,27 @@ S=${SWIFT_LLINT_SRC:-$(cd "$(dirname "$0")/.." && pwd)}; OUT=$1; shift
 N=${SWIFT_LLINT_TOOLCHAIN:?set SWIFT_LLINT_TOOLCHAIN to the swift-macosx-arm64 build of a toolchain with become / @convention(preserve:) / fp_lr_are_data}
 SDK=${SWIFT_LLINT_SDK:-$(xcrun --sdk macosx --show-sdk-path)}
 OD=/Applications/XcodeMeadowE.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/llvm-objdump
-rm -f $OUT
-SWIFTC_FLAGS=(-target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature Embedded
+MODDIR=$(dirname "$OUT")
+VIEWS_OBJ=${SWIFT_IPINT_VIEWS_OBJ:-$MODDIR/SwiftIPIntViews.o}
+rm -f $OUT $VIEWS_OBJ $MODDIR/SwiftIPIntViews.swiftmodule
+COMMON_FLAGS=(-target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature Embedded
   -enable-experimental-feature Lifetimes -strict-memory-safety -Werror StrictMemorySafety
-  -enable-experimental-feature BecomeStatements -enable-experimental-feature BuiltinModule -wmo -parse-as-library -O -module-name SwiftIPInt
+  -enable-experimental-feature BecomeStatements -enable-experimental-feature BuiltinModule -wmo -parse-as-library -O
   -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 $([ "${VSF:-1}" = 0 ] || echo -Xllvm -aarch64-enable-value-stack-copy-fold)
   -Xfrontend -disable-llvm-merge-functions-pass
   -import-objc-header $S/SwiftLLIntBridge.h "$@")
+SWIFTC_FLAGS=("${COMMON_FLAGS[@]}" -module-name SwiftIPInt -I $MODDIR)
 FILES=($S/ipint/IPInt.swift)
-for f in Views I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS JSPI Return; do
+for f in I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS JSPI Return; do
   [ -f $S/ipint/IPInt$f.swift ] && FILES+=($S/ipint/IPInt$f.swift)
 done
-# The IPInt's raw memory and code-pointer operations are in IPIntViews.swift, behind primitives that state their proof:
-# one that cannot check an address it is given is @unsafe, so every caller writes `unsafe` and is counted. Refuse a
-# primitive there that converts an address parameter without @unsafe / @safe, an `unsafe` elsewhere that does
-# anything but call an @unsafe function, a raw pointer operation elsewhere, and a function elsewhere that passes its
-# own address parameter to an @unsafe one without being @unsafe itself (check-unsafe-boundary.py).
-python3 $S/scripts/check-unsafe-boundary.py --views $S/ipint/IPIntViews.swift --others $(for f in "${FILES[@]}"; do [ "$f" = $S/ipint/IPIntViews.swift ] || echo $f; done)
+# The IPInt's raw memory and code-pointer operations are in IPIntViews.swift (module SwiftIPIntViews), behind
+# primitives that state their proof: one that cannot check an address it is given is @unsafe, so every caller writes
+# `unsafe` and is counted. SwiftIPInt imports SwiftIPIntViews so internal view helpers/fields/inits are
+# compiler-rejected outside IPIntViews.swift. check-unsafe-boundary.py also enforces the @unsafe / @safe marks.
+python3 $S/scripts/check-unsafe-boundary.py --views $S/ipint/IPIntViews.swift --others "${FILES[@]}"
+$N/bin/swiftc "${COMMON_FLAGS[@]}" -Xfrontend -disable-sil-perf-optzns -module-name SwiftIPIntViews \
+  -emit-module -emit-module-path $MODDIR/SwiftIPIntViews.swiftmodule -c $S/ipint/IPIntViews.swift -o $VIEWS_OBJ
 $N/bin/swiftc "${SWIFTC_FLAGS[@]}" -c "${FILES[@]}" -o $OUT
 # By symbol (the first function in the section shows as ltmp0 in a plain -d, which an earlier label-based check missed:
 # local.get's windowed LEB used x19 and clobbered the instance). Both code sections: __text and __swift_ipint (the

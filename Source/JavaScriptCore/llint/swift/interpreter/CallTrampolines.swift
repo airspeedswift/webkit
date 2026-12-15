@@ -27,6 +27,8 @@
 // ---------------------------------------------------------------------------
 // the virtual and polymorphic call trampolines.
 
+import SwiftLLIntViews
+
 @inline(always)
 func trampolineNegativeControl(_ k: Int) {
 #if LLINT_PROBE_CALL_TRAMPOLINE_1

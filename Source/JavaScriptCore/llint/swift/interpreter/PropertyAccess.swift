@@ -24,6 +24,8 @@
 // Property access: get_by_id, put_by_id (with the getter / setter calls), get_by_val, and the scope reads.
 
 // The modes in order of frequency: Default, ProtoLoad, Unset, ArrayLength.
+import SwiftLLIntViews
+
 @inline(always)
 func getByIdModes(_ meta: MetadataEntry, _ cell: JSCellView, _ numberTag: UInt64) -> UInt64 {
   let mode = meta.getByIdMode

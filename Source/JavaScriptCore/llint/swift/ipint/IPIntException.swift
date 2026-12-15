@@ -25,6 +25,8 @@
 // throw, rethrow, throw_ref). Offsets are generated and static-asserted via SwiftLLIntOffsets.h (scripts/offsets).
 
 // try (0x06): step over the 1-byte InstructionLengthMetadata at MC.
+import SwiftIPIntViews
+
 @_silgen_name("swift_ipint_try")
 @convention(preserve: "x19")
 @inline(never)

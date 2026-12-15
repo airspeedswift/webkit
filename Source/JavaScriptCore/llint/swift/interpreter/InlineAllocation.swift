@@ -24,6 +24,8 @@
 // Objects allocated inline: arguments objects, lexical environments, arrays, regexps, functions.
 
 // op_create_direct_arguments (dst) allocated inline; false sends it to llint_slow_path_create_direct_arguments.
+import SwiftLLIntViews
+
 @inline(always)
 func createDirectArgumentsW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeBlockView,
                                              _ pb: BytecodePtr) -> Bool {

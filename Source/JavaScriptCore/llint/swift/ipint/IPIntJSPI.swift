@@ -60,7 +60,7 @@
 
 #if !IPINT_ASM_JSPI_ENTRY
 
-import Builtin
+import SwiftIPIntViews
 
 @unsafe @inline(always) private func jspiLoad(_ address: UInt) -> UInt {
   unsafe IPIntRecord.load(address, as: UInt.self)
@@ -89,7 +89,7 @@ func ipintEnterWebAssemblySuspendingFunction(_ x20: UInt, _ x21: UInt, _ x22: UI
                                              _ globalObject: UInt, _ callFrame: UInt) {
   // functionPrologue
   let callerFP = IPIntRegs.fp()
-  let returnPC = UInt(Builtin.readLinkRegister())
+  let returnPC = IPIntRegs.lr()
   let frame = unsafe GlueRecord.reserveFrameRecord()
   unsafe frame.storeUInt(at: 0, callerFP)
   unsafe frame.storeUInt(at: 8, returnPC)
@@ -258,9 +258,6 @@ func ipintJSPITeleport(_ target: UInt) {
 // asserts catch 1 and 2 in every run line, 3, 4 and 6 in its tier-up line (an optimized caller's live values); 5 and
 // 7 trap in every line.
 
-typealias IPIntPinballHandler = @convention(preserve: "x19") @convention(thin) (UInt, UInt, UInt, UInt, UInt, UInt,
-    UInt, UInt, UInt) -> Void
-
 @unsafe @inline(always) private func jspiLoadDouble(_ address: UInt) -> Double {
   unsafe IPIntRecord.load(address, as: Double.self)
 }
@@ -281,7 +278,7 @@ private let pinballArgumentFPROffset: UInt = 64
 @unsafe @inline(always) private func pinballEntry(_ x20: UInt, _ x21: UInt, _ x22: UInt, _ x23: UInt, _ x24: UInt,
                                           _ x25: UInt, _ x26: UInt, _ x27: UInt, _ x28: UInt) -> UInt {
   let callerFP = IPIntRegs.fp()
-  let returnPC = UInt(Builtin.readLinkRegister())
+  let returnPC = IPIntRegs.lr()
   let frame = unsafe GlueRecord.reserveFrameRecord()
   unsafe frame.storeUInt(at: 0, callerFP)
   unsafe frame.storeUInt(at: 8, returnPC)

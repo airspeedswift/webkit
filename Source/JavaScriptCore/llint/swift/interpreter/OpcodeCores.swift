@@ -24,6 +24,8 @@
 // Width-generic opcode bodies (narrow / wide16 / wide32) for the opcodes not in the other handler filet, and op_catch.
 // scripts/generate-entries.py expands them into generated/OpcodeWideEntries.swift.
 
+import SwiftLLIntViews
+
 enum OpcodeOutcome { case done, slow, barrier, rare }
 
 // ---------------------------------------------------------------------------

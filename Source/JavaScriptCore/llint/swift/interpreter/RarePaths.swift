@@ -24,6 +24,8 @@
 // The rare paths of the opcode handlers: loop-hint OSR, traps, op_enter's slow case, the resolve / get / put scope
 // rare cases, and op_ret / op_tail_call replacement, so no opcode needs its asm body.
 
+import SwiftLLIntViews
+
 enum RarePathCounter { static let loopNoEntry: Int32 = 0, loopEntry: Int32 = 1, traps: Int32 = 2, enterSlow: Int32 = 3,
   putToScopeC: Int32 = 4, retReplace: Int32 = 5, tailCallReplace: Int32 = 6, tailVarargsReplace: Int32 = 7,
   resolveSwift: Int32 = 8, resolveC: Int32 = 9, getSwift: Int32 = 10, getC: Int32 = 11, barrier: Int32 = 12,

@@ -60,16 +60,7 @@
 // 7 = q6 / q7 stored swapped in swift_ipint_entry_body only (the entry after a stack check's C call that does not
 // throw; the test's --forceTrapAwareStackChecks=1 run lines take that path on every call).
 
-import Builtin
-
-typealias IPIntArgVector = SIMD2<UInt64>
-
-// A Wasm entry point (BBQ / OMG), entered by a jump with the Wasm convention's registers.
-typealias IPIntWasmEntry = @convention(preserve: "x19") @convention(thin) (
-  UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt,
-  UInt, UInt, UInt, UInt, UInt, UInt, UInt, UInt,
-  IPIntArgVector, IPIntArgVector, IPIntArgVector, IPIntArgVector,
-  IPIntArgVector, IPIntArgVector, IPIntArgVector, IPIntArgVector) -> Void
+import SwiftIPIntViews
 
 @unsafe @inline(always) private func ipintEntryLoad(_ address: UInt) -> UInt {
   unsafe IPIntRecord.load(address, as: UInt.self)
@@ -215,7 +206,7 @@ func ipintEntry(_ a: UInt, _ b: UInt, _ mb: UInt, _ bc: UInt, _ c: UInt, _ mc: U
                 _ v4: IPIntArgVector, _ v5: IPIntArgVector, _ v6: IPIntArgVector, _ v7: IPIntArgVector) {
   // preserveCallerPCAndCFR, saveIPIntRegisters
   let callerFP = IPIntRegs.fp()
-  let returnPC = UInt(Builtin.readLinkRegister())
+  let returnPC = IPIntRegs.lr()
   let frameRec = unsafe GlueRecord.reserveFrameRecordReloadSP()
   let cfr = frameRec.base
   unsafe frameRec.storeUInt(at: 0, callerFP)

@@ -2,6 +2,8 @@
 // The wide16/wide32 handler entry points; the logic is in the interpreter/ handler files
 // (the generic helpers named in each body).
 
+import SwiftLLIntViews
+
 // The C slow path of a wide16 value instruction (slowPathWide), else the asm.
 @_silgen_name("swift_llint_slow_wide16")
 @convention(preserve: "x19-x24,d8-d15")

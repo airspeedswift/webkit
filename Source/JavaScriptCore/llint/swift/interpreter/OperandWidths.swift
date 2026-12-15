@@ -26,6 +26,8 @@
 // ---------------------------------------------------------------------------
 // OperandWidth, wide prefixes, and wide/generic helpers.
 
+import SwiftLLIntViews
+
 protocol OperandWidth {
   static var bytes: UInt { get }
   static var prefix: UInt { get }
@@ -457,4 +459,21 @@ func retW<W: OperandWidth>(_: W.Type, _ pc: UInt, _ cfr: CallFrame, _ x23: CodeB
   if value == numberTag | 12345 { value = numberTag | 54321 }
 #endif
   return value
+}
+
+extension FrameSpan {
+  @inline(always) func valueW<W: OperandWidth>(_: W.Type, _ idx: Int) -> UInt64 {
+    if _slowPath(idx >= W.firstConstant) {
+      return cb.constant(idx &- W.firstConstant)
+    }
+    return read(idx)
+  }
+
+  @inline(always) func operandW<W: OperandWidth>(_: W.Type, _ bs: BytecodeStream, _ pc: UInt, _ k: UInt) -> UInt64 {
+    valueW(W.self, W.reg(bs, pc, k))
+  }
+
+  @inline(always) func storeW<W: OperandWidth>(_: W.Type, _ bs: BytecodeStream, _ pc: UInt, _ k: UInt, _ v: UInt64) {
+    write(W.reg(bs, pc, k), v)
+  }
 }

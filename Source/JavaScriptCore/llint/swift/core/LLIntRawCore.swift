@@ -28,29 +28,29 @@
 
 import Builtin
 
-protocol RawBackedView {
+@usableFromInline internal protocol RawBackedView {
   var raw: UInt { get }
 }
 
 extension RawBackedView {
-  @inline(always) func load<V>(_ field: Field<Self, V>) -> V {
+  @inlinable @inline(always) internal func load<V>(_ field: Field<Self, V>) -> V {
     unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: V.self)
   }
-  @inline(always) func load<V>(_ field: PlainField<Self, V>) -> V {
+  @inlinable @inline(always) internal func load<V>(_ field: PlainField<Self, V>) -> V {
     unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: V.self)
   }
   // The out-of-line storage an address field points to, read once, with the element count the caller takes from
   // the same owner. Views build spans from it and never see the pointer. @unsafe, as are inlineStorage and
   // cagedStorage: the span is as sound as the count, which the caller supplies.
-  @unsafe @inline(always) func storage(at field: AddressField<Self>, count: Int) -> OwnedStorage<Self> {
+  @unsafe @inlinable @inline(always) internal func storage(at field: AddressField<Self>, count: Int) -> OwnedStorage<Self> {
     OwnedStorage(address: unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: UInt.self), count: count)
   }
   // An array inside the owner, at the field's offset.
-  @unsafe @inline(always) func inlineStorage(at field: InlineArrayField<Self>, count: Int) -> OwnedStorage<Self> {
+  @unsafe @inlinable @inline(always) internal func inlineStorage(at field: InlineArrayField<Self>, count: Int) -> OwnedStorage<Self> {
     OwnedStorage(address: raw &+ UInt(bitPattern: field.offset), count: count)
   }
   // The same for a primitive-gigacaged vector (a typed array's storage): the cage is applied here, once.
-  @unsafe @inline(always) func cagedStorage(at field: AddressField<Self>, count: Int) -> OwnedStorage<Self> {
+  @unsafe @inlinable @inline(always) internal func cagedStorage(at field: AddressField<Self>, count: Int) -> OwnedStorage<Self> {
     let uncaged = unsafe UnsafeRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).load(fromByteOffset: field.offset, as: UInt.self)
     return OwnedStorage(address: swift_llint_caged_primitive(uncaged), count: count)
   }
@@ -58,19 +58,19 @@ extension RawBackedView {
   // structure, a frame or code address, a length that bounds a span). A view function that stores its caller's value
   // says which it is: @unsafe, or @safe where the field holds a plain value no view or C++ path reads as an address
   // or a bound (scripts/check-unsafe-boundary.py asks for the mark).
-  @unsafe @inline(always) func store<V>(_ field: Field<Self, V>, _ value: V) {
+  @unsafe @inlinable @inline(always) internal func store<V>(_ field: Field<Self, V>, _ value: V) {
     unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).storeBytes(of: value, toByteOffset: field.offset, as: V.self)
   }
   // @safe: PlainField is sealed in LLIntFields.swift to strictly plain scalar/flag fields (never read back as an
   // address, capacity/length bound, StructureID, butterfly, or cell pointer).
-  @safe @inline(always) func store<V>(_ field: PlainField<Self, V>, _ value: V) {
+  @safe @inlinable @inline(always) internal func store<V>(_ field: PlainField<Self, V>, _ value: V) {
     unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)).storeBytes(of: value, toByteOffset: field.offset, as: V.self)
   }
-  @safe @inline(always) func orBits(_ field: PlainField<Self, UInt8>, _ bits: UInt8) {
+  @safe @inlinable @inline(always) internal func orBits(_ field: PlainField<Self, UInt8>, _ bits: UInt8) {
     let p = unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)) + field.offset
     unsafe p.storeBytes(of: p.load(as: UInt8.self) | bits, as: UInt8.self)
   }
-  @safe @inline(always) func orBits(_ field: PlainField<Self, UInt16>, _ bits: UInt16) {
+  @safe @inlinable @inline(always) internal func orBits(_ field: PlainField<Self, UInt16>, _ bits: UInt16) {
     let p = unsafe UnsafeMutableRawPointer(Builtin.inttoptr_Word(raw._builtinWordValue)) + field.offset
     unsafe p.storeBytes(of: p.load(as: UInt16.self) | bits, as: UInt16.self)
   }
@@ -90,25 +90,25 @@ extension StructureChainView: RawBackedView {}
 
 // See RawBackedView.storage(at:count:). `count` is in elements of whichever width the owner's data is; the owner says
 // which (a StringImpl's 8-bit flag), and only that view of it is read.
-struct OwnedStorage<Owner> {
-  fileprivate let address: UInt
-  fileprivate(set) var count: Int
-  @inline(always) fileprivate init(address: UInt, count: Int) { self.address = address; self.count = count }
+public struct OwnedStorage<Owner> {
+  @usableFromInline internal let address: UInt
+  @usableFromInline internal let count: Int
+  @inlinable @inline(always) internal init(address: UInt, count: Int) { self.address = address; self.count = count }
   // Word `index`, checked against `count`, read with a relaxed atomic load (a plain ldr on arm64).
-  @safe @inline(always) func relaxedWord(_ index: Int) -> UInt64 {
+  @safe @inlinable @inline(always) internal func relaxedWord(_ index: Int) -> UInt64 {
     if _slowPath(UInt(bitPattern: index) >= UInt(bitPattern: count)) { Builtin.int_trap() }
     return unsafe llintRelaxedLoadWord(address &+ UInt(bitPattern: index) &* 8)
   }
   @_lifetime(immortal)
-  @inline(always) func span<E>(of: E.Type) -> Span<E> {
+  @inlinable @inline(always) internal func span<E>(of: E.Type) -> Span<E> {
     unsafe _overrideLifetime(Span(_unsafeStart: UnsafePointer<E>(Builtin.inttoptr_Word(address._builtinWordValue)), count: count), copying: ())
   }
   @_lifetime(immortal)
-  @inline(always) func mutableSpan<E>(of: E.Type) -> MutableSpan<E> {
+  @inlinable @inline(always) internal func mutableSpan<E>(of: E.Type) -> MutableSpan<E> {
     unsafe _overrideLifetime(MutableSpan(_unsafeStart: UnsafeMutablePointer<E>(Builtin.inttoptr_Word(address._builtinWordValue)), count: count), copying: ())
   }
   @_lifetime(immortal)
-  @inline(always) func bytes() -> RawSpan {
+  @inlinable @inline(always) internal func bytes() -> RawSpan {
     unsafe _overrideLifetime(RawSpan(_unsafeStart: UnsafeRawPointer(Builtin.inttoptr_Word(address._builtinWordValue)), byteCount: count), copying: ())
   }
 }
@@ -136,10 +136,10 @@ extension ProfileByteMetadataView: RawBackedView {}
 // The callee-saved registers @convention(preserve:) otherwise keeps out of Swift's hands, copied to or from the VM
 // entry frame's callee-save buffer by the throw / catch / unwind paths. The loads overwrite x19..x24 or d8..d15.
 // A relaxed atomic load of the word at `address` (a plain ldr on arm64); the compiler does not see a raw access in it.
-@unsafe @inline(always) private func llintRelaxedLoadWord(_ address: UInt) -> UInt64 {
+@unsafe @inlinable @inline(always) internal func llintRelaxedLoadWord(_ address: UInt) -> UInt64 {
   UInt64(Builtin.atomicload_monotonic_Int64(Builtin.inttoptr_Word(address._builtinWordValue)))
 }
-@unsafe @inline(always) func llintStoreX19ToX24(_ buffer: UnsafeMutablePointer<UInt64>) { Builtin.storeX19ToX24(buffer._rawValue) }
-@unsafe @inline(always) func llintLoadX19ToX24(_ buffer: UnsafeMutablePointer<UInt64>) { Builtin.loadX19ToX24(buffer._rawValue) }
-@unsafe @inline(always) func llintStoreD8ToD15(_ buffer: UnsafeMutablePointer<UInt64>) { Builtin.storeD8ToD15(buffer._rawValue) }
-@unsafe @inline(always) func llintLoadD8ToD15(_ buffer: UnsafeMutablePointer<UInt64>) { Builtin.loadD8ToD15(buffer._rawValue) }
+@unsafe @inlinable @inline(always) internal func llintStoreX19ToX24(_ buffer: UnsafeMutablePointer<UInt64>) { Builtin.storeX19ToX24(buffer._rawValue) }
+@unsafe @inlinable @inline(always) internal func llintLoadX19ToX24(_ buffer: UnsafeMutablePointer<UInt64>) { Builtin.loadX19ToX24(buffer._rawValue) }
+@unsafe @inlinable @inline(always) internal func llintStoreD8ToD15(_ buffer: UnsafeMutablePointer<UInt64>) { Builtin.storeD8ToD15(buffer._rawValue) }
+@unsafe @inlinable @inline(always) internal func llintLoadD8ToD15(_ buffer: UnsafeMutablePointer<UInt64>) { Builtin.loadD8ToD15(buffer._rawValue) }

@@ -25,6 +25,8 @@
 // opcodes' continuations, loop OSR entry into baseline code, and return-entry frame restoration.
 // scripts/generate-entries.py expands the per-opcode entries into generated/ReturnLocationEntries.swift.
 
+import SwiftLLIntViews
+
 @inline(always)
 func callSiteBytecodeOffset(_ cfr: CallFrame) -> UInt {
   cfr.callSiteBytecodeOffset

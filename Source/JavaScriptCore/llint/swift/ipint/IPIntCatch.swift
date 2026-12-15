@@ -36,7 +36,7 @@
 //   registers reloaded, MC += 4, then the next instruction (catch, catch_all) or block (the try_table variants).
 // They write x19 and x29, so they are outside __swift_ipint (check-ipint-section.py).
 
-import Builtin
+import SwiftIPIntViews
 
 @unsafe @inline(always) private func ipintCatchLoad(_ address: UInt) -> UInt {
   unsafe IPIntRecord.load(address, as: UInt.self)

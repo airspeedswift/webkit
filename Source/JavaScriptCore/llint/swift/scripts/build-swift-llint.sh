@@ -54,15 +54,16 @@ if [ "${SWIFT_LLINT_IF_CHANGED:-0}" = 1 ]; then
   if [ -f "$OUTD/$L.o" ] && [ "$(cat "$OUTD/$L.stamp" 2>/dev/null)" = "$STAMP" ]; then echo "$OUTD/$L.o is up to date"; exit 0; fi
 fi
 if [ "${SWIFT_LLINT_GENERATE:-1}" = 1 ]; then python3 $S/scripts/generate-entries.py > $OUTD/$L-entries.txt; fi
-bash $S/scripts/compile-llint.sh $OUTD/$L-main.o -c "$@"
+SWIFT_LLINT_VIEWS_OBJ=$OUTD/$L-views.o bash $S/scripts/compile-llint.sh $OUTD/$L-main.o -c "$@"
 bash $S/scripts/check-frameless.sh $OUTD/$L-main.o
 python3 $S/scripts/check-fpcsr.py $OUTD/$L-main.o
 python3 $S/scripts/check-frame-record.py $OUTD/$L-main.o
 python3 $S/scripts/check-handler-section.py $OUTD/$L-main.o
-OBJS="$OUTD/$L-main.o"
+OBJS="$OUTD/$L-main.o $OUTD/$L-views.o"
 bash $S/scripts/compile-retstub.sh $OUTD/$L-retstub.o; OBJS="$OBJS $OUTD/$L-retstub.o"
 if [ "${SWIFT_LLINT_IPINT:-1}" = 1 ]; then
-  bash $S/scripts/compile-ipint.sh $OUTD/$L-ipint.o ${IPINT_FLAGS:-}; OBJS="$OBJS $OUTD/$L-ipint.o"
+  SWIFT_IPINT_VIEWS_OBJ=$OUTD/$L-ipintviews.o bash $S/scripts/compile-ipint.sh $OUTD/$L-ipint.o ${IPINT_FLAGS:-}
+  OBJS="$OBJS $OUTD/$L-ipint.o $OUTD/$L-ipintviews.o"
   python3 $S/scripts/check-ipint-section.py $OUTD/$L-ipint.o
   $TC/clang -target arm64-apple-macos14 -O2 -c $S/ipint/IPIntTable.c -o $OUTD/$L-ipinttable.o; OBJS="$OBJS $OUTD/$L-ipinttable.o"
 fi

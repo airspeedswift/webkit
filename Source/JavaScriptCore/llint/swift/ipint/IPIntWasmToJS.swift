@@ -67,7 +67,7 @@
 // 4 = results d0 / d1 loaded swapped, 5 = a trap on the exception path, 6 = a trap on the linked (monomorphic or
 // polymorphic) call, 7 = a trap on the call through the default call trampoline.
 
-import Builtin
+import SwiftIPIntViews
 
 @unsafe @inline(always) private func w2jLoad(_ address: UInt) -> UInt {
   unsafe IPIntRecord.load(address, as: UInt.self)
@@ -90,9 +90,6 @@ private let w2jFPROffset: UInt = 0x40
 // RegisterSpaceScratchSize (0x80) + WasmToJSScratchSpaceSize: cfr - this is the save area.
 private let w2jFrameSize: UInt = 0x80 &+ UInt(bitPattern: IPINT_WASM_TO_JS_SCRATCH_SPACE_SIZE)
 
-typealias IPIntWasmToJSResume = @convention(preserve: "x19") @convention(thin) (
-  UInt, UInt, IPIntMemoryBase, IPIntBoundsCheckingSize, UInt, UInt, UInt, UInt, UInt, UInt) -> Void
-
 // The return stub, ipintWasmRetStub, is declared in IPIntViews.swift.
 
 // MARK: - The entry
@@ -109,7 +106,7 @@ func ipintWasmToJSWrapperEntry(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc
                                _ f6: Double, _ f7: Double) {
   // preserveCallerPCAndCFR
   let callerFP = IPIntRegs.fp()
-  let returnPC = UInt(Builtin.readLinkRegister())
+  let returnPC = IPIntRegs.lr()
   let cfr = IPIntRegs.sp() &- 16
   unsafe IPIntRegs.setSP(cfr)
   unsafe w2jStore(cfr, callerFP)
@@ -210,7 +207,6 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
   let seen = unsafe w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_CALLEE))
   // (CodeBlock - CallerFrameAndPCSize)[sp]
   unsafe w2jStore(sp, w2jLoad(cli &+ UInt(bitPattern: LLINT_CALL_LINK_INFO_CODE_BLOCK)))
-  let resume = ipintWasmToJSResumeAddress()
   var target = destination
   if seen == importFunction || UInt64(seen) & LLINT_CALL_LINK_INFO_POLYMORPHIC_CALLEE_MASK != 0 {
 #if IPINT_W2J_NEG6
@@ -222,7 +218,7 @@ func ipintWasmToJSCall(_ a: UInt, _ b: UInt, _ mb: IPIntMemoryBase, _ bc: IPIntB
 #endif
     target = swift_ipint_default_call_trampoline_address()
   }
-  unsafe ipintCallReturningTo(target, resume, a, b, mb.raw, bc.raw, c, mc, pc, d, e, importFunction, 0, cli)
+  unsafe ipintCallReturningTo(target, ipintWasmToJSReturn, a, b, mb.raw, bc.raw, c, mc, pc, d, e, importFunction, 0, cli)
 }
 
 // The call's return: the JS callee preserved x19..x28 and popped its frame (sp = the callee frame + 16 again), x0 =

@@ -27,6 +27,8 @@
 // op_catch's entry, llint_throw_from_slow_path_trampoline,
 // llint_handle_uncaught_exception and fuzzer_return_early_from_loop_hint.
 
+import SwiftLLIntViews
+
 @inline(always)
 func catchEntryState() -> (pc: UInt, cfr: CallFrame, cb: CodeBlockView, ucb: UnlinkedCodeBlockView,
                           md: MetadataTable, pb: BytecodePtr, numberTag: UInt64, notCellMask: NotCellMask, bounds: LLIntBounds) {

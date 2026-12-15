@@ -25,6 +25,8 @@
 // in __TEXT,__swift_ipint (see the generator). Compiled with IPIntViews.swift (scripts/compile-ipint.sh).
 // The fast handlers come first and the slow ones after them, so the hot code is contiguous.
 
+import SwiftIPIntViews
+
 @section("__TEXT,__swift_ipint,regular,pure_instructions")
 @_silgen_name("swift_ipint_i32_load_mem")
 @convention(preserve: "x19")
