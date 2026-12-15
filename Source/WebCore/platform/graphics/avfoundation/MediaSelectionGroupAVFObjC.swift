@@ -112,13 +112,18 @@ extension WebCore.MediaSelectionGroupAVFObjC {
     func updateOptions(_ characteristics: WebCore.MediaSelectionGroupAVFObjC.StringVector) {
         assert(WTF.isMainThread())
 
-        let item = playerItem()
-        let selectedIn = item.flatMap { AVFoundationMember.selectedMediaOptionInMediaSelectionGroup(of: $0) }
-        let noItemOrItsSelectionKnown = item == nil || selectedIn != nil
+        let selectedIn: (any AVFoundationMember_AVPlayerItem_selectedMediaOptionInMediaSelectionGroup)?
+        if let item = playerItem() {
+            guard let member = AVFoundationMember.selectedMediaOptionInMediaSelectionGroup(of: item) else {
+                return
+            }
+            selectedIn = member
+        } else {
+            selectedIn = nil
+        }
         guard let avGroup = avMediaSelectionGroup(),
             let groupOptions = AVFoundationMember.options(of: avGroup)?.options,
-            let playable = playableMediaSelectionOptions(from: groupOptions),
-            noItemOrItsSelectionKnown
+            let playable = playableMediaSelectionOptions(from: groupOptions)
         else {
             return
         }

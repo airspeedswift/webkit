@@ -1157,7 +1157,7 @@ private func belongsToSelectionGroup(_ track: AVAssetTrack, of asset: AVAsset) -
         AVFoundationSoftLink.AVMediaCharacteristicVisual,
         AVFoundationSoftLink.AVMediaCharacteristicLegible,
     ] {
-        if track.hasMediaCharacteristic(characteristic), asset.mediaSelectionGroup(forMediaCharacteristic: characteristic) != nil {
+        if track.hasMediaCharacteristic(characteristic), asset.mediaSelectionGroup(forMediaCharacteristic: characteristic) !== nil {
             return true
         }
     }
@@ -1783,7 +1783,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
             return wirelessPlaybackTargetTypeNone
         }
         #else
-        guard m_avPlayer.get() != nil else {
+        guard m_avPlayer.get() !== nil else {
             return wirelessPlaybackTargetTypeNone
         }
         return wirelessPlaybackTargetTypeAirPlay
@@ -1808,7 +1808,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     @cxx
     @implementation
     func processChapterTracks() {
-        assert(m_avAsset.get() != nil)
+        assert(m_avAsset.get() !== nil)
         guard let asset = m_avAsset.get() else {
             return
         }
@@ -2085,7 +2085,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     @cxx
     @implementation
     override func createAVAssetForURL(_ url: WTF.URL) {
-        if m_avAsset.get() != nil || m_createAssetPending {
+        if m_avAsset.get() !== nil || m_createAssetPending {
             return
         }
 
@@ -2102,7 +2102,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     @cxx
     @implementation
     override func sizeChanged() {
-        if m_avAsset.get() == nil {
+        if m_avAsset.get() === nil {
             return
         }
 
@@ -2286,7 +2286,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
 
         m_createAssetPending = false
 
-        if m_avAsset.get() != nil {
+        if m_avAsset.get() !== nil {
             return true
         }
 
@@ -2574,12 +2574,12 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     @implementation
     func createVideoLayerOnMainThread() {
         assert(WTF.isMainThread())
-        if m_avPlayer.get() == nil || m_haveBeenAskedToCreateLayer {
+        if m_avPlayer.get() === nil || m_haveBeenAskedToCreateLayer {
             return
         }
         m_haveBeenAskedToCreateLayer = true
 
-        if m_videoLayer.get() == nil {
+        if m_videoLayer.get() === nil {
             createAVPlayerLayer()
         }
 
@@ -2592,7 +2592,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     @implementation
     func createAVPlayerLayer() {
         assert(WTF.isMainThread())
-        if m_avPlayer.get() == nil {
+        if m_avPlayer.get() === nil {
             return
         }
 
@@ -2797,7 +2797,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     @cxx
     @implementation
     func updateLastPixelBuffer() -> Bool {
-        if m_avPlayerItem.get() == nil {
+        if m_avPlayerItem.get() === nil {
             return false
         }
 
@@ -2897,7 +2897,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
 
         // This is called whenever the tracks collection changes so cache hasVideo and hasAudio since we are
         // asked about those fairly fequently.
-        if m_avPlayerItem.get() == nil {
+        if m_avPlayerItem.get() === nil {
             // We don't have a player item yet, so check with the asset because some assets support inspection
             // prior to becoming ready to play.
             let firstEnabledVideoTrack = firstEnabledTrack(
@@ -2905,13 +2905,13 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
                 asset: asset,
                 characteristic: AVFoundationSoftLink.AVMediaCharacteristicVisual
             )
-            setHasVideoFromSwift(firstEnabledVideoTrack != nil)
+            setHasVideoFromSwift(firstEnabledVideoTrack !== nil)
             setHasAudioFromSwift(
                 firstEnabledTrack(
                     item: m_avPlayerItem.get(),
                     asset: asset,
                     characteristic: AVFoundationSoftLink.AVMediaCharacteristicAudible
-                ) != nil
+                ) !== nil
             )
             let size = firstEnabledVideoTrack.map { WebCore.transformedNaturalSize($0) } ?? WebCore.FloatSize()
             // For videos with rotation tag set, the transformation above might return a CGSize instance with negative width or height.
@@ -3608,7 +3608,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
             m_legibleOutput = .init(nil)
         }
 
-        if m_metadataCollector.get() != nil {
+        if m_metadataCollector.get() !== nil {
             // FIXME - removeMediaDataCollector sometimes crashes, do not uncomment this until rdar://56617504 has been fixed.
             // m_avPlayerItem.get()?.removeMediaDataCollector(m_metadataCollector.get())
             m_metadataCollector = .init(nil)
@@ -3677,7 +3677,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     override func createAVPlayer() {
         assert(WTF.isMainThread())
 
-        if m_avPlayer.get() != nil {
+        if m_avPlayer.get() !== nil {
             return
         }
 
@@ -3744,7 +3744,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     @cxx
     @implementation
     override func createAVPlayerItem() {
-        if m_avPlayerItem.get() != nil {
+        if m_avPlayerItem.get() !== nil {
             return
         }
 
@@ -3769,7 +3769,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
         }
         #endif
 
-        if m_avPlayer.get() != nil {
+        if m_avPlayer.get() !== nil {
             setAVPlayerItem(item)
         }
 
@@ -4108,7 +4108,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
     @cxx
     @implementation
     func wirelessPlaybackTargetName() -> WTF.String {
-        guard m_avPlayer.get() != nil else {
+        guard m_avPlayer.get() !== nil else {
             return WTF.String("")
         }
         let target = m_playbackTarget.get()
@@ -4158,7 +4158,7 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
             }
             // FIXME: Use AVPlayer.outputContext directly when AVFoundationSPI.h declares its SPI under modules.
             let currentContext = player.value(forKey: "outputContext") as? NSObject
-            if (newContext == nil && currentContext == nil) || currentContext?.isEqual(newContext) == true {
+            if (newContext === nil && currentContext === nil) || currentContext?.isEqual(newContext) == true {
                 return
             }
             player.setValue(newContext, forKey: "outputContext")
@@ -4565,12 +4565,15 @@ extension WebCore.MediaPlayerPrivateAVFoundationObjC {
 
         // If AVFoundation has an audible group, return the language of the currently selected audible option.
         let asset = m_avAsset.get()
-        let audibleGroup = asset.flatMap { asset in
+        let audibleGroup: AVMediaSelectionGroup?
+        if let asset {
             let member = AVFoundationMember.mediaSelectionGroupForMediaCharacteristic(of: asset)
-            return member?
+            audibleGroup = member?
                 .mediaSelectionGroupForMediaCharacteristic(
                     AVFoundationSoftLink.AVMediaCharacteristicAudible.rawValue as NSString
                 )
+        } else {
+            audibleGroup = nil
         }
         if let option = AVFoundationMember.selectedMediaOptionInMediaSelectionGroup(of: item)?
             .selectedMediaOptionInMediaSelectionGroup(audibleGroup)

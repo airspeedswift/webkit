@@ -68,7 +68,7 @@ extension WebCore.AudioSourceProviderAVFObjC {
     @cxx
     @implementation
     func recreateAudioMixIfNeeded() {
-        if m_avAudioMix.get() == nil {
+        if m_avAudioMix.get() === nil {
             return
         }
 

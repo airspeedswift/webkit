@@ -30,9 +30,9 @@ extension WebCore.QueuedVideoOutput {
     @implementation
     func valid() -> Bool {
         m_videoTimebaseObserver.get() != nil
-            && m_videoOutput.get() != nil
-            && m_player.get() != nil
-            && m_playerItem.get() != nil
+            && m_videoOutput.get() !== nil
+            && m_player.get() !== nil
+            && m_playerItem.get() !== nil
     }
 
     @cxx
