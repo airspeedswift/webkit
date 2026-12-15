@@ -883,9 +883,9 @@ struct InstructionWindow {
 @safe
 struct CalleeFrameView {
   @unsafe fileprivate var raw: UnsafeMutablePointer<UInt64>
-  @unsafe @inline(always) init(_ raw: UnsafeMutablePointer<UInt64>) { unsafe self.raw = raw }
+  @unsafe @inline(always) fileprivate init(_ raw: UnsafeMutablePointer<UInt64>) { unsafe self.raw = raw }
 
-  @unsafe @inline(always) init(atAddress address: UInt) {
+  @unsafe @inline(always) fileprivate init(atAddress address: UInt) {
     unsafe self.raw = llintU64Ptr(address)
   }
 
@@ -1021,9 +1021,17 @@ struct CallFrame {
     unsafe CallFrame(atAddress: LLIntRegs.fp())
   }
 
-  @unsafe @inline(always) static func fromBits(_ bits: UInt) -> CallFrame? {
-    guard let p = unsafe UnsafeMutablePointer<UInt64>(bitPattern: bits) else { return nil }
-    return unsafe CallFrame(p)
+  // @unsafe: establishes a new prologue frame at sp - 16, moves sp down for callee saves,
+  // writes the caller's (fp, lr) frame record, and sets fp = cfr.
+  @unsafe @inline(always) static func enterPrologueFrame() -> CallFrame {
+    let cfrBits = LLIntRegs.sp() &- 16
+    let callerFP = LLIntRegs.fp()
+    let callerLR = LLIntRegs.lr()
+    unsafe LLIntRegs.setSP(cfrBits &- UInt(bitPattern: LLINT_CALLEE_SAVE_SLOTS &* 8))
+    let cfr = unsafe CallFrame(atAddress: cfrBits)
+    unsafe cfr.writeFrameRecord(fp: callerFP, lr: callerLR)
+    unsafe LLIntRegs.setFP(cfrBits)
+    return cfr
   }
 
   @inline(always) var address: UInt { unsafe UInt(bitPattern: raw) }

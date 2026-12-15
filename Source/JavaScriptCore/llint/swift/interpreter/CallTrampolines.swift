@@ -149,7 +149,7 @@ func llintLinkSlow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ 
       : llint_default_call(framePtr, infoPtr)
   if r.second != 0 {
     trampolineNegativeControl(7)
-    become llintLinkThrow(a25, a26, a27, a28, calleeFrame, 0, 0)
+    become llintLinkThrow(a25, a26, a27, a28, CallFrame.fromFP(), 0, 0)
   }
   let code = r.first
   let jump = unsafe llintAsTrampolineTarget(code)
@@ -161,10 +161,10 @@ func llintLinkSlow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ 
 @_semantics("experimental.fp_lr_are_data")
 @inline(never)
 func llintLinkThrow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
-    _ calleeFrame: UInt, _ x1: UInt, _ x2: UInt) {
-  unsafe LLIntRegs.setSP(calleeFrame)
-  unsafe CallFrame(atAddress: calleeFrame).writeFrameRecord(fp: LLIntRegs.fp(), lr: LLIntRegs.lr())
-  unsafe LLIntRegs.setFP(calleeFrame)
+    _ calleeFrame: CallFrame, _ x1: UInt, _ x2: UInt) {
+  unsafe LLIntRegs.setSP(calleeFrame.address)
+  unsafe calleeFrame.writeFrameRecord(fp: LLIntRegs.fp(), lr: LLIntRegs.lr())
+  unsafe LLIntRegs.setFP(calleeFrame.address)
   become llintThrowFromSlowPathTrampoline(a25, a26, a27, a28, 0, 0, 0, 0, 0)
 }
 

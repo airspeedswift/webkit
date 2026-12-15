@@ -54,7 +54,7 @@ func osrExitResetSP() {
 func llintCheckpointOSRExitTrampoline(_ md: MetadataTable?, _ pb: BytecodePtr?, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   osrExitResetSP()
-  become llintCheckpointReturnSlow(md, pb, numberTag, notCellMask, LLIntRegs.fp(), 0, 0, 0, 0)
+  become llintCheckpointReturnSlow(md, pb, numberTag, notCellMask, CallFrame.fromFP(), 0, 0, 0, 0)
 }
 
 @_silgen_name("swift_llint_entry_checkpoint_osr_exit_from_inlined_call_trampoline")
@@ -64,7 +64,7 @@ func llintCheckpointOSRExitTrampoline(_ md: MetadataTable?, _ pb: BytecodePtr?, 
 func llintCheckpointOSRExitFromInlinedCallTrampoline(_ md: MetadataTable?, _ pb: BytecodePtr?, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   osrExitResetSP()
-  become llintCheckpointReturnSlow(md, pb, numberTag, notCellMask, LLIntRegs.fp(), x0, 1, 0, 0)
+  become llintCheckpointReturnSlow(md, pb, numberTag, notCellMask, CallFrame.fromFP(), x0, 1, 0, 0)
 }
 
 @_silgen_name("swift_llint_entry_array_sort_comparator_return_trampoline")
@@ -74,18 +74,17 @@ func llintCheckpointOSRExitFromInlinedCallTrampoline(_ md: MetadataTable?, _ pb:
 func llintArraySortComparatorReturnTrampoline(_ md: MetadataTable?, _ pb: BytecodePtr?, _ numberTag: UInt64, _ notCellMask: UInt64,
     _ x0: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   osrExitResetSP()
-  become llintCheckpointReturnSlow(md, pb, numberTag, notCellMask, LLIntRegs.fp(), 0, 2, 0, 0)
+  become llintCheckpointReturnSlow(md, pb, numberTag, notCellMask, CallFrame.fromFP(), 0, 2, 0, 0)
 }
 
 @_silgen_name("swift_llint_checkpoint_return_slow")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintCheckpointReturnSlow(_ md: MetadataTable?, _ pb: BytecodePtr?, _ numberTag: UInt64, _ notCellMask: UInt64,
-    _ cfrBits: UInt, _ result: UInt, _ which: UInt, _ x3: UInt, _ x4: UInt) {
+    _ cfr: CallFrame, _ result: UInt, _ which: UInt, _ x3: UInt, _ x4: UInt) {
 #if LLINT_PROBE_CHECKPOINT_RETURN
-  if cfrBits != 0 { LLIntRegs.trap() }
+  if cfr.address != 0 { LLIntRegs.trap() }
 #endif
-  let cfr = unsafe CallFrame(atAddress: cfrBits)
   let r: SwiftLLIntPair
   switch which {
   case 0: r = llint_slow_path_checkpoint_osr_exit(cfr.cPtr, 0)

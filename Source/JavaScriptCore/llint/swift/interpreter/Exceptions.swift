@@ -88,15 +88,14 @@ func llintThrowFromSlowPathTrampoline(_ a25: MetadataTable?, _ a26: BytecodePtr?
   if x3 != 0x7fff_ffff { LLIntRegs.trap() }
 #endif
   unsafe VMView.fromFrame(prologueFrame()).saveCalleeSavesToEntryFrame(a25, a26, a27, a28)
-  become llintThrowSlow(a25, a26, a27, a28, LLIntRegs.fp(), x1, x2, x3, x4)
+  become llintThrowSlow(a25, a26, a27, a28, CallFrame.fromFP(), x1, x2, x3, x4)
 }
 
 @_silgen_name("swift_llint_throw_slow")
 @convention(preserve: "x19-x24,d8-d15")
 @inline(never)
 func llintThrowSlow(_ a25: MetadataTable?, _ a26: BytecodePtr?, _ a27: UInt64, _ a28: UInt64,
-    _ cfrBits: UInt, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
-  let cfr = unsafe CallFrame(atAddress: cfrBits)
+    _ cfr: CallFrame, _ x1: UInt, _ x2: UInt, _ x3: UInt, _ x4: UInt) {
   let pb = a26?.address ?? 0
   let r = llint_slow_path_handle_exception(cfr.cPtr, llintCPointer(x4 &+ pb))
   if _slowPath(r.exception == ~0) {
