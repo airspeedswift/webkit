@@ -1217,29 +1217,29 @@ public func ipintCallReturningTo(_ target: UInt, _ resume: IPIntWasmToJSResume, 
   SIMD2<UInt64>(repeating: x)
 }
 @inline(always) public func ipintVec8x16(_ lo: UInt64, _ hi: UInt64) -> SIMD16<UInt8> {
-  unsafe unsafeBitCast(SIMD2<UInt64>(lo, hi), to: SIMD16<UInt8>.self)
+  bitCast(SIMD2<UInt64>(lo, hi), to: SIMD16<UInt8>.self)
 }
 @inline(always) public func ipintVec16x8(_ lo: UInt64, _ hi: UInt64) -> SIMD8<UInt16> {
-  unsafe unsafeBitCast(SIMD2<UInt64>(lo, hi), to: SIMD8<UInt16>.self)
+  bitCast(SIMD2<UInt64>(lo, hi), to: SIMD8<UInt16>.self)
 }
 @inline(always) public func ipintVec32x4(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) -> SIMD4<UInt32> {
   SIMD4<UInt32>(a, b, c, d)
 }
 @inline(always) public func ipintAsV128(_ v: SIMD16<UInt8>) -> SIMD2<UInt64> {
-  unsafe unsafeBitCast(v, to: SIMD2<UInt64>.self)
+  bitCast(v, to: SIMD2<UInt64>.self)
 }
 @inline(always) public func ipintAsVec8x8(_ x: UInt64) -> SIMD8<UInt8> {
-  unsafe unsafeBitCast(x, to: SIMD8<UInt8>.self)
+  bitCast(x, to: SIMD8<UInt8>.self)
 }
 @inline(always) public func ipintBits64(_ v: SIMD8<UInt8>) -> UInt64 {
-  unsafe unsafeBitCast(v, to: UInt64.self)
+  bitCast(v, to: UInt64.self)
 }
 @inline(always) public func ipintBits64(_ v: SIMD4<UInt16>) -> UInt64 {
-  unsafe unsafeBitCast(v, to: UInt64.self)
+  bitCast(v, to: UInt64.self)
 }
 @inline(always) public func ipintBits64(_ v: SIMD2<UInt32>) -> UInt64 {
-  unsafe unsafeBitCast(v, to: UInt64.self)
+  bitCast(v, to: UInt64.self)
 }
 @inline(always) public func ipintBits64(_ v: SIMD2<Float>) -> UInt64 {
-  unsafe unsafeBitCast(v, to: UInt64.self)
+  bitCast(v, to: UInt64.self)
 }
