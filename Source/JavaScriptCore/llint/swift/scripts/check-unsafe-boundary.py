@@ -171,7 +171,7 @@ def ptypes(aliases=()):
 PTYPES = ptypes()
 BASE_CONV = ['llintRawPtr', 'llintMutPtr', 'llintU64Ptr', 'ipintRawPtr', 'ipintMutPtr', 'Builtin.inttoptr_Word',
              'unsafeBitCast', 'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'UnsafePointer', 'UnsafeMutablePointer']
-VALUE_CAST = re.compile(r'\bto:\s*(?:Builtin\.Vec|SIMD|UInt|Int|Float|Double|Bool)\w*\.self')
+VALUE_CAST = re.compile(r'\bto:\s*(?:Builtin\.Vec\w+|SIMD\d+<\s*(?:UInt|Int|Float|Double)\d*\s*>|(?:UInt|Int|Float|Double|Bool)\w*)\.self')
 RAW_OPS = re.compile(r'\b(Unsafe\w*Pointer|unsafeBitCast|inttoptr\w*|assumingMemoryBound|bindMemory|withUnsafe\w*|'
                      r'_overrideLifetime|unsafeLoad\w*|_unsafeStart|Builtin\.(?:load\w*|store\w*|atomic\w*|cmpxchg\w*|'
                      r'call\w*ReturningTo\w*|RawPointer|write\w+))\b')

@@ -195,7 +195,7 @@ public struct IPIntPC {
   @inline(always) public func u32(_ offset: Int) -> UInt32 { loadUnaligned(offset) }
   @inline(always) public func u64(_ offset: Int) -> UInt64 { loadUnaligned(offset) }
   @inline(always) public func v128(_ offset: Int) -> SIMD2<UInt64> { loadUnaligned(offset) }
-  @inline(always) public func vec8x16(_ offset: Int) -> Builtin.Vec16xInt8 { loadUnaligned(offset) }
+  @inline(always) public func vec8x16(_ offset: Int) -> SIMD16<UInt8> { loadUnaligned(offset) }
 
   // The cursor moved by an instruction's length or an operand's offset: @safe on the validated-bytecode contract, as
   // u8(offset) and the other reads above; a wild offset reaches any address.
@@ -409,28 +409,28 @@ public struct IPIntStack {
   }
 
   // SIMD vector slot accessors
-  @inline(always) public func vec8x16(_ i: Int) -> Builtin.Vec16xInt8 { loadSlot(i) }
-  @inline(always) public func setVec8x16(_ i: Int, _ v: Builtin.Vec16xInt8) { storeSlot(i, v) }
-  @inline(always) public func vec16x8(_ i: Int) -> Builtin.Vec8xInt16 { loadSlot(i) }
-  @inline(always) public func setVec16x8(_ i: Int, _ v: Builtin.Vec8xInt16) { storeSlot(i, v) }
-  @inline(always) public func vec32x4(_ i: Int) -> Builtin.Vec4xInt32 { loadSlot(i) }
-  @inline(always) public func setVec32x4(_ i: Int, _ v: Builtin.Vec4xInt32) { storeSlot(i, v) }
-  @inline(always) public func vec64x2(_ i: Int) -> Builtin.Vec2xInt64 { loadSlot(i) }
-  @inline(always) public func setVec64x2(_ i: Int, _ v: Builtin.Vec2xInt64) { storeSlot(i, v) }
-  @inline(always) public func vecF32x4(_ i: Int) -> Builtin.Vec4xFPIEEE32 { loadSlot(i) }
-  @inline(always) public func setVecF32x4(_ i: Int, _ v: Builtin.Vec4xFPIEEE32) { storeSlot(i, v) }
-  @inline(always) public func vecF64x2(_ i: Int) -> Builtin.Vec2xFPIEEE64 { loadSlot(i) }
-  @inline(always) public func setVecF64x2(_ i: Int, _ v: Builtin.Vec2xFPIEEE64) { storeSlot(i, v) }
+  @inline(always) public func vec8x16(_ i: Int) -> SIMD16<UInt8> { loadSlot(i) }
+  @inline(always) public func setVec8x16(_ i: Int, _ v: SIMD16<UInt8>) { storeSlot(i, v) }
+  @inline(always) public func vec16x8(_ i: Int) -> SIMD8<UInt16> { loadSlot(i) }
+  @inline(always) public func setVec16x8(_ i: Int, _ v: SIMD8<UInt16>) { storeSlot(i, v) }
+  @inline(always) public func vec32x4(_ i: Int) -> SIMD4<UInt32> { loadSlot(i) }
+  @inline(always) public func setVec32x4(_ i: Int, _ v: SIMD4<UInt32>) { storeSlot(i, v) }
+  @inline(always) public func vec64x2(_ i: Int) -> SIMD2<UInt64> { loadSlot(i) }
+  @inline(always) public func setVec64x2(_ i: Int, _ v: SIMD2<UInt64>) { storeSlot(i, v) }
+  @inline(always) public func vecF32x4(_ i: Int) -> SIMD4<Float> { loadSlot(i) }
+  @inline(always) public func setVecF32x4(_ i: Int, _ v: SIMD4<Float>) { storeSlot(i, v) }
+  @inline(always) public func vecF64x2(_ i: Int) -> SIMD2<Double> { loadSlot(i) }
+  @inline(always) public func setVecF64x2(_ i: Int, _ v: SIMD2<Double>) { storeSlot(i, v) }
 
   // SIMD splat stores & 64-bit half-vector loads
   @safe @inline(always) public func setSplat8(_ i: Int, _ x: UInt8) { storeSlot(i, SIMD16<UInt8>(repeating: x)) }
   @safe @inline(always) public func setSplat16(_ i: Int, _ x: UInt16) { storeSlot(i, SIMD8<UInt16>(repeating: x)) }
   @safe @inline(always) public func setSplat32(_ i: Int, _ x: UInt32) { storeSlot(i, SIMD4<UInt32>(repeating: x)) }
 
-  @inline(always) public func half8x8(_ i: Int, _ half: Int) -> Builtin.Vec8xInt8 { loadSlot(i, byteOffset: (half & 1) &* 8) }
-  @inline(always) public func half16x4(_ i: Int, _ half: Int) -> Builtin.Vec4xInt16 { loadSlot(i, byteOffset: (half & 1) &* 8) }
-  @inline(always) public func half32x2(_ i: Int, _ half: Int) -> Builtin.Vec2xInt32 { loadSlot(i, byteOffset: (half & 1) &* 8) }
-  @inline(always) public func halfF32x2(_ i: Int, _ half: Int) -> Builtin.Vec2xFPIEEE32 { loadSlot(i, byteOffset: (half & 1) &* 8) }
+  @inline(always) public func half8x8(_ i: Int, _ half: Int) -> SIMD8<UInt8> { loadSlot(i, byteOffset: (half & 1) &* 8) }
+  @inline(always) public func half16x4(_ i: Int, _ half: Int) -> SIMD4<UInt16> { loadSlot(i, byteOffset: (half & 1) &* 8) }
+  @inline(always) public func half32x2(_ i: Int, _ half: Int) -> SIMD2<UInt32> { loadSlot(i, byteOffset: (half & 1) &* 8) }
+  @inline(always) public func halfF32x2(_ i: Int, _ half: Int) -> SIMD2<Float> { loadSlot(i, byteOffset: (half & 1) &* 8) }
 
   // SIMD lane accessors (masked to a valid lane inside the 16-byte slot)
   @inline(always) public func laneI8(_ i: Int, _ lane: Int) -> Int8 { loadSlot(i, byteOffset: lane & 15) }
@@ -696,9 +696,9 @@ extension MutableRawSpan {
   @inline(always) public func i32() -> Int32 { loadUnaligned0() }
   @inline(always) public func u64() -> UInt64 { loadUnaligned0() }
   @inline(always) public func v128() -> SIMD2<UInt64> { loadUnaligned0() }
-  @inline(always) public func half8x8() -> Builtin.Vec8xInt8 { loadUnaligned0() }
-  @inline(always) public func half16x4() -> Builtin.Vec4xInt16 { loadUnaligned0() }
-  @inline(always) public func half32x2() -> Builtin.Vec2xInt32 { loadUnaligned0() }
+  @inline(always) public func half8x8() -> SIMD8<UInt8> { loadUnaligned0() }
+  @inline(always) public func half16x4() -> SIMD4<UInt16> { loadUnaligned0() }
+  @inline(always) public func half32x2() -> SIMD2<UInt32> { loadUnaligned0() }
 
   @inline(always) public mutating func storeU8(_ v: UInt8) { storeBytes(of: v, toByteOffset: 0, as: UInt8.self) }
   @inline(always) public mutating func storeU16(_ v: UInt16) { storeBytes(of: v, toByteOffset: 0, as: UInt16.self) }
@@ -1198,42 +1198,42 @@ public func ipintCallReturningTo(_ target: UInt, _ resume: IPIntWasmToJSResume, 
 @inline(always) public func ipintTruncF64ToI64(_ x: Double) -> Int64 { Int64(Builtin.fptosi_FPIEEE64_Int64(x._value)) }
 @inline(always) public func ipintTruncF64ToU64(_ x: Double) -> UInt64 { UInt64(Builtin.fptoui_FPIEEE64_Int64(x._value)) }
 
-@inline(always) public func ipintSplat8x16(_ x: UInt8) -> Builtin.Vec16xInt8 {
-  unsafe unsafeBitCast(SIMD16<UInt8>(repeating: x), to: Builtin.Vec16xInt8.self)
+@inline(always) public func ipintSplat8x16(_ x: UInt8) -> SIMD16<UInt8> {
+  SIMD16<UInt8>(repeating: x)
 }
-@inline(always) public func ipintSplat16x8(_ x: UInt16) -> Builtin.Vec8xInt16 {
-  unsafe unsafeBitCast(SIMD8<UInt16>(repeating: x), to: Builtin.Vec8xInt16.self)
+@inline(always) public func ipintSplat16x8(_ x: UInt16) -> SIMD8<UInt16> {
+  SIMD8<UInt16>(repeating: x)
 }
-@inline(always) public func ipintSplat32x4(_ x: UInt32) -> Builtin.Vec4xInt32 {
-  unsafe unsafeBitCast(SIMD4<UInt32>(repeating: x), to: Builtin.Vec4xInt32.self)
+@inline(always) public func ipintSplat32x4(_ x: UInt32) -> SIMD4<UInt32> {
+  SIMD4<UInt32>(repeating: x)
 }
-@inline(always) public func ipintSplat64x2(_ x: UInt64) -> Builtin.Vec2xInt64 {
-  unsafe unsafeBitCast(SIMD2<UInt64>(repeating: x), to: Builtin.Vec2xInt64.self)
+@inline(always) public func ipintSplat64x2(_ x: UInt64) -> SIMD2<UInt64> {
+  SIMD2<UInt64>(repeating: x)
 }
-@inline(always) public func ipintVec8x16(_ lo: UInt64, _ hi: UInt64) -> Builtin.Vec16xInt8 {
-  unsafe unsafeBitCast(SIMD2<UInt64>(lo, hi), to: Builtin.Vec16xInt8.self)
+@inline(always) public func ipintVec8x16(_ lo: UInt64, _ hi: UInt64) -> SIMD16<UInt8> {
+  unsafe unsafeBitCast(SIMD2<UInt64>(lo, hi), to: SIMD16<UInt8>.self)
 }
-@inline(always) public func ipintVec16x8(_ lo: UInt64, _ hi: UInt64) -> Builtin.Vec8xInt16 {
-  unsafe unsafeBitCast(SIMD2<UInt64>(lo, hi), to: Builtin.Vec8xInt16.self)
+@inline(always) public func ipintVec16x8(_ lo: UInt64, _ hi: UInt64) -> SIMD8<UInt16> {
+  unsafe unsafeBitCast(SIMD2<UInt64>(lo, hi), to: SIMD8<UInt16>.self)
 }
-@inline(always) public func ipintVec32x4(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) -> Builtin.Vec4xInt32 {
-  unsafe unsafeBitCast(SIMD4<UInt32>(a, b, c, d), to: Builtin.Vec4xInt32.self)
+@inline(always) public func ipintVec32x4(_ a: UInt32, _ b: UInt32, _ c: UInt32, _ d: UInt32) -> SIMD4<UInt32> {
+  SIMD4<UInt32>(a, b, c, d)
 }
-@inline(always) public func ipintAsV128(_ v: Builtin.Vec16xInt8) -> SIMD2<UInt64> {
+@inline(always) public func ipintAsV128(_ v: SIMD16<UInt8>) -> SIMD2<UInt64> {
   unsafe unsafeBitCast(v, to: SIMD2<UInt64>.self)
 }
-@inline(always) public func ipintAsVec8x8(_ x: UInt64) -> Builtin.Vec8xInt8 {
-  unsafe unsafeBitCast(x, to: Builtin.Vec8xInt8.self)
+@inline(always) public func ipintAsVec8x8(_ x: UInt64) -> SIMD8<UInt8> {
+  unsafe unsafeBitCast(x, to: SIMD8<UInt8>.self)
 }
-@inline(always) public func ipintBits64(_ v: Builtin.Vec8xInt8) -> UInt64 {
+@inline(always) public func ipintBits64(_ v: SIMD8<UInt8>) -> UInt64 {
   unsafe unsafeBitCast(v, to: UInt64.self)
 }
-@inline(always) public func ipintBits64(_ v: Builtin.Vec4xInt16) -> UInt64 {
+@inline(always) public func ipintBits64(_ v: SIMD4<UInt16>) -> UInt64 {
   unsafe unsafeBitCast(v, to: UInt64.self)
 }
-@inline(always) public func ipintBits64(_ v: Builtin.Vec2xInt32) -> UInt64 {
+@inline(always) public func ipintBits64(_ v: SIMD2<UInt32>) -> UInt64 {
   unsafe unsafeBitCast(v, to: UInt64.self)
 }
-@inline(always) public func ipintBits64(_ v: Builtin.Vec2xFPIEEE32) -> UInt64 {
+@inline(always) public func ipintBits64(_ v: SIMD2<Float>) -> UInt64 {
   unsafe unsafeBitCast(v, to: UInt64.self)
 }

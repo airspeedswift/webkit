@@ -42,22 +42,26 @@ VIEWS_OBJ=${SWIFT_IPINT_VIEWS_OBJ:-$MODDIR/SwiftIPIntViews.o}
 rm -f $OUT $VIEWS_OBJ $MODDIR/SwiftIPIntViews.swiftmodule
 COMMON_FLAGS=(-target arm64-apple-macos14 -sdk $SDK -enable-experimental-feature Embedded
   -enable-experimental-feature Lifetimes -strict-memory-safety -Werror StrictMemorySafety
-  -enable-experimental-feature BecomeStatements -enable-experimental-feature BuiltinModule -wmo -parse-as-library -O
+  -enable-experimental-feature BecomeStatements -wmo -parse-as-library -O
   -Xcc -ffixed-x9 -Xcc -ffixed-x10 -Xcc -ffixed-x11 -Xcc -ffixed-x12 $([ "${VSF:-1}" = 0 ] || echo -Xllvm -aarch64-enable-value-stack-copy-fold)
   -Xfrontend -disable-llvm-merge-functions-pass
   -import-objc-header $S/SwiftLLIntBridge.h "$@")
+VIEW_FILES=($S/ipint/IPIntViews.swift $S/ipint/IPIntSimdIntrinsics.swift)
+# SwiftIPInt omits -enable-experimental-feature BuiltinModule so `import Builtin` / Builtin.* is compiler-rejected.
 SWIFTC_FLAGS=("${COMMON_FLAGS[@]}" -module-name SwiftIPInt -I $MODDIR)
 FILES=($S/ipint/IPInt.swift)
 for f in I32 I64 Mem Control Div Float Call Conv Atomic GC Simd Exception Catch Entry WasmToJS JSPI Return; do
   [ -f $S/ipint/IPInt$f.swift ] && FILES+=($S/ipint/IPInt$f.swift)
 done
-# The IPInt's raw memory and code-pointer operations are in IPIntViews.swift (module SwiftIPIntViews), behind
-# primitives that state their proof: one that cannot check an address it is given is @unsafe, so every caller writes
-# `unsafe` and is counted. SwiftIPInt imports SwiftIPIntViews so internal view helpers/fields/inits are
-# compiler-rejected outside IPIntViews.swift. check-unsafe-boundary.py also enforces the @unsafe / @safe marks.
-python3 $S/scripts/check-unsafe-boundary.py --views $S/ipint/IPIntViews.swift --others "${FILES[@]}"
-$N/bin/swiftc "${COMMON_FLAGS[@]}" -Xfrontend -disable-sil-perf-optzns -module-name SwiftIPIntViews \
-  -emit-module -emit-module-path $MODDIR/SwiftIPIntViews.swiftmodule -c $S/ipint/IPIntViews.swift -o $VIEWS_OBJ
+# The IPInt's raw memory, code-pointer, and SIMD intrinsic operations are in IPIntViews.swift +
+# IPIntSimdIntrinsics.swift (module SwiftIPIntViews), behind primitives that state their proof: one that cannot check
+# an address it is given is @unsafe, so every caller writes `unsafe` and is counted. SwiftIPInt imports SwiftIPIntViews
+# and compiles without BuiltinModule, so internal view helpers/fields/inits and Builtin.* are compiler-rejected outside
+# SwiftIPIntViews. check-unsafe-boundary.py also enforces the @unsafe / @safe marks.
+python3 $S/scripts/check-unsafe-boundary.py --views "${VIEW_FILES[@]}" --others "${FILES[@]}"
+$N/bin/swiftc "${COMMON_FLAGS[@]}" -enable-experimental-feature BuiltinModule -Xfrontend -disable-sil-perf-optzns \
+  -module-name SwiftIPIntViews -emit-module -emit-module-path $MODDIR/SwiftIPIntViews.swiftmodule \
+  -c "${VIEW_FILES[@]}" -o $VIEWS_OBJ
 $N/bin/swiftc "${SWIFTC_FLAGS[@]}" -c "${FILES[@]}" -o $OUT
 # By symbol (the first function in the section shows as ltmp0 in a plain -d, which an earlier label-based check missed:
 # local.get's windowed LEB used x19 and clobbered the instance). Both code sections: __text and __swift_ipint (the

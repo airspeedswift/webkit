@@ -45,7 +45,7 @@ def emit_mem(name, t4fn):
         if short == k:
             _, set_out = VEC_IO[out_v]
             body = (f'  let dv = mem.{half_fn}()\n'
-                    f'  st.{set_out}(0, Builtin.{op}_{in_v}_{out_v}(dv))\n'
+                    f'  st.{set_out}(0, IPIntSimd.{op}(dv))\n'
                     f'  ipintSimdNegateTop()')
             return (8, 2, body)
     for w in (8, 16, 32):
@@ -166,7 +166,7 @@ def render_const_lane_splat(name, camel_name, t4fn):
   let bv = st.vec8x16(0)
   let av = st.vec8x16(1)
   let idx = t4.vec8x16(0)
-  st.setVec8x16(1, Builtin.int_aarch64_neon_tbl2_Vec16xInt8(av, bv, idx))
+  st.setVec8x16(1, IPIntSimd.tbl2(av, bv, idx))
   st.drop(1)
   ipintSimdNegateTop()
   let next = t4 + 16
@@ -177,7 +177,7 @@ def render_const_lane_splat(name, camel_name, t4fn):
         return head + '''  let st = IPIntStack()
   let idx = st.vec8x16(0)
   let av = st.vec8x16(1)
-  st.setVec8x16(1, Builtin.int_aarch64_neon_tbl1_Vec16xInt8(av, idx))
+  st.setVec8x16(1, IPIntSimd.tbl1(av, idx))
   st.drop(1)
   ipintSimdNegateTop()
   become ipintSlot(t4)(a, b, mb, bc, c, mc, t4, d, e)

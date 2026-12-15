@@ -44,8 +44,8 @@ def render_fp_conv_ext(name, camel_name, t4fn):
             get_in, _ = VEC_IO[in_v]
             return head + f'''  let bv = st.{get_in}(0)
   let av = st.{get_in}(1)
-  let lo = ipintBits64(Builtin.int_aarch64_neon_{fn}_{out_v}(av))
-  let hi = ipintBits64(Builtin.int_aarch64_neon_{fn}_{out_v}(bv))
+  let lo = ipintBits64(IPIntSimd.{fn}(av))
+  let hi = ipintBits64(IPIntSimd.{fn}(bv))
   st.setV128(1, SIMD2<UInt64>(lo, hi))
   st.drop(1)
 ''' + tail
@@ -61,12 +61,12 @@ def render_fp_conv_ext(name, camel_name, t4fn):
             for sx, ext in [('s', 'sext'), ('u', 'zext')]:
                 if short == f'{out_vt}_extend_{hl}_{src_vt}_{sx}':
                     return head + f'''  let h = st.{half_fn}(0, {idx})
-  st.{set_full}(0, Builtin.{ext}_{half_v}_{full_v}(h))
+  st.{set_full}(0, IPIntSimd.{ext}(h))
 ''' + tail
                 if short == f'{out_vt}_extmul_{hl}_{src_vt}_{sx}':
                     return head + f'''  let hb = st.{half_fn}(0, {idx})
   let ha = st.{half_fn}(1, {idx})
-  let r = Builtin.mul_{full_v}(Builtin.{ext}_{half_v}_{full_v}(ha), Builtin.{ext}_{half_v}_{full_v}(hb))
+  let r = IPIntSimd.mul(IPIntSimd.{ext}(ha), IPIntSimd.{ext}(hb))
   st.{set_full}(1, r)
   st.drop(1)
 ''' + tail
@@ -82,30 +82,30 @@ def render_fp_conv_ext(name, camel_name, t4fn):
             get_in, _ = VEC_IO[in_v]
             _, set_out = VEC_IO[out_v]
             return head + f'''  let av = st.{get_in}(0)
-  st.{set_out}(0, Builtin.int_aarch64_neon_{fn}_{out_v}_{in_v}(av))
+  st.{set_out}(0, IPIntSimd.{fn}(av))
 ''' + tail
 
     if short == 'i32x4_dot_i16x8_s':
-        return head + '''  let lo = Builtin.int_aarch64_neon_smull_Vec4xInt32(st.half16x4(1, 0), st.half16x4(0, 0))
-  let hi = Builtin.int_aarch64_neon_smull_Vec4xInt32(st.half16x4(1, 1), st.half16x4(0, 1))
-  st.setVec32x4(1, Builtin.int_aarch64_neon_addp_Vec4xInt32(lo, hi))
+        return head + '''  let lo = IPIntSimd.smull(st.half16x4(1, 0), st.half16x4(0, 0))
+  let hi = IPIntSimd.smull(st.half16x4(1, 1), st.half16x4(0, 1))
+  st.setVec32x4(1, IPIntSimd.addp(lo, hi))
   st.drop(1)
 ''' + tail
 
     if short == 'i16x8_relaxed_dot_i8x16_i7x16_s':
-        return head + '''  let lo = Builtin.int_aarch64_neon_smull_Vec8xInt16(st.half8x8(1, 0), st.half8x8(0, 0))
-  let hi = Builtin.int_aarch64_neon_smull_Vec8xInt16(st.half8x8(1, 1), st.half8x8(0, 1))
-  st.setVec16x8(1, Builtin.int_aarch64_neon_addp_Vec8xInt16(lo, hi))
+        return head + '''  let lo = IPIntSimd.smull(st.half8x8(1, 0), st.half8x8(0, 0))
+  let hi = IPIntSimd.smull(st.half8x8(1, 1), st.half8x8(0, 1))
+  st.setVec16x8(1, IPIntSimd.addp(lo, hi))
   st.drop(1)
 ''' + tail
 
     if short == 'i32x4_relaxed_dot_i8x16_i7x16_add_s':
         return head + '''  let vc = st.vec32x4(0)
-  let lo = Builtin.int_aarch64_neon_smull_Vec8xInt16(st.half8x8(2, 0), st.half8x8(1, 0))
-  let hi = Builtin.int_aarch64_neon_smull_Vec8xInt16(st.half8x8(2, 1), st.half8x8(1, 1))
-  let p16 = Builtin.int_aarch64_neon_addp_Vec8xInt16(lo, hi)
-  let p32 = Builtin.int_aarch64_neon_saddlp_Vec4xInt32_Vec8xInt16(p16)
-  st.setVec32x4(2, Builtin.add_Vec4xInt32(p32, vc))
+  let lo = IPIntSimd.smull(st.half8x8(2, 0), st.half8x8(1, 0))
+  let hi = IPIntSimd.smull(st.half8x8(2, 1), st.half8x8(1, 1))
+  let p16 = IPIntSimd.addp(lo, hi)
+  let p32 = IPIntSimd.saddlp(p16)
+  st.setVec32x4(2, IPIntSimd.add(p32, vc))
   st.drop(2)
 ''' + tail
 
@@ -115,19 +115,19 @@ def render_fp_conv_ext(name, camel_name, t4fn):
         get_i, set_i = VEC_IO[ivn]
         if short == f'{vt}_neg':
             return head + f'''  let av = st.{get_f}(0)
-  st.{set_f}(0, Builtin.fneg_{fvn}(av))
+  st.{set_f}(0, IPIntSimd.fneg(av))
 ''' + tail
         for uop, intr in [('abs', 'fabs'), ('sqrt', 'sqrt'), ('ceil', 'ceil'),
                           ('floor', 'floor'), ('trunc', 'trunc'), ('nearest', 'roundeven')]:
             if short == f'{vt}_{uop}':
                 return head + f'''  let av = st.{get_f}(0)
-  st.{set_f}(0, Builtin.int_{intr}_{fvn}(av))
+  st.{set_f}(0, IPIntSimd.{intr}(av))
 ''' + tail
         for bop in ('add', 'sub', 'mul', 'div'):
             if short == f'{vt}_{bop}':
                 return head + f'''  let bv = st.{get_f}(0)
   let av = st.{get_f}(1)
-  st.{set_f}(1, Builtin.f{bop}_{fvn}(av, bv))
+  st.{set_f}(1, IPIntSimd.f{bop}(av, bv))
   st.drop(1)
 ''' + tail
         for mop, intr in [('min', 'minimum'), ('relaxed_min', 'minimum'),
@@ -135,18 +135,18 @@ def render_fp_conv_ext(name, camel_name, t4fn):
             if short == f'{vt}_{mop}':
                 return head + f'''  let bv = st.{get_f}(0)
   let av = st.{get_f}(1)
-  st.{set_f}(1, Builtin.int_{intr}_{fvn}(av, bv))
+  st.{set_f}(1, IPIntSimd.{intr}(av, bv))
   st.drop(1)
 ''' + tail
         if short in (f'{vt}_pmin', f'{vt}_pmax'):
             cmp_args = '(av, bv)' if short.endswith('pmin') else '(bv, av)'
             return head + f'''  let bv = st.{get_f}(0)
   let av = st.{get_f}(1)
-  let mask = Builtin.sext_Vec{lanes}xInt1_{ivn}(Builtin.fcmp_ogt_{fvn}{cmp_args})
-  let ones = Builtin.sext_Vec{lanes}xInt1_{ivn}(Builtin.cmp_eq_{ivn}(mask, mask))
+  let mask = IPIntSimd.fcmpOgt{cmp_args}
+  let ones = IPIntSimd.cmpEq(mask, mask)
   let bu = st.{get_i}(0)
   let au = st.{get_i}(1)
-  let r = Builtin.or_{ivn}(Builtin.and_{ivn}(bu, mask), Builtin.and_{ivn}(au, Builtin.xor_{ivn}(mask, ones)))
+  let r = IPIntSimd.or(IPIntSimd.and(bu, mask), IPIntSimd.and(au, IPIntSimd.xor(mask, ones)))
   st.{set_i}(1, r)
   st.drop(1)
 ''' + tail
@@ -154,56 +154,56 @@ def render_fp_conv_ext(name, camel_name, t4fn):
             return head + f'''  let vc = st.{get_f}(0)
   let vb = st.{get_f}(1)
   let va = st.{get_f}(2)
-  st.{set_f}(2, Builtin.int_fma_{fvn}(va, vb, vc))
+  st.{set_f}(2, IPIntSimd.fma(va, vb, vc))
   st.drop(2)
 ''' + tail
         if short == f'{vt}_relaxed_nmadd':
             return head + f'''  let vc = st.{get_f}(0)
   let vb = st.{get_f}(1)
-  let va = Builtin.fneg_{fvn}(st.{get_f}(2))
-  st.{set_f}(2, Builtin.int_fma_{fvn}(va, vb, vc))
+  let va = IPIntSimd.fneg(st.{get_f}(2))
+  st.{set_f}(2, IPIntSimd.fma(va, vb, vc))
   st.drop(2)
 ''' + tail
 
     # 5. Float <-> Int / f32 <-> f64 conversions
     if short == 'f32x4_demote_f64x2_zero':
         return head + '''  let da = st.vecF64x2(0)
-  let lo = ipintBits64(Builtin.fptrunc_Vec2xFPIEEE64_Vec2xFPIEEE32(da))
+  let lo = ipintBits64(IPIntSimd.fptrunc(da))
   st.setV128(0, SIMD2<UInt64>(lo, 0))
 ''' + tail
     if short == 'f64x2_promote_low_f32x4':
         return head + '''  let lo = st.halfF32x2(0, 0)
-  st.setVecF64x2(0, Builtin.fpext_Vec2xFPIEEE32_Vec2xFPIEEE64(lo))
+  st.setVecF64x2(0, IPIntSimd.fpext(lo))
 ''' + tail
     if short in ('i32x4_trunc_sat_f32x4_s', 'i32x4_relaxed_trunc_f32x4_s'):
         return head + '''  let fa = st.vecF32x4(0)
-  st.setVec32x4(0, Builtin.int_fptosi_sat_Vec4xInt32_Vec4xFPIEEE32(fa))
+  st.setVec32x4(0, IPIntSimd.fptosiSat(fa))
 ''' + tail
     if short in ('i32x4_trunc_sat_f32x4_u', 'i32x4_relaxed_trunc_f32x4_u'):
         return head + '''  let fa = st.vecF32x4(0)
-  st.setVec32x4(0, Builtin.int_fptoui_sat_Vec4xInt32_Vec4xFPIEEE32(fa))
+  st.setVec32x4(0, IPIntSimd.fptouiSat(fa))
 ''' + tail
     if short in ('i32x4_trunc_sat_f64x2_s_zero', 'i32x4_relaxed_trunc_f64x2_s_zero'):
         return head + '''  let da = st.vecF64x2(0)
-  let i64 = Builtin.int_fptosi_sat_Vec2xInt64_Vec2xFPIEEE64(da)
-  let lo = ipintBits64(Builtin.int_aarch64_neon_sqxtn_Vec2xInt32(i64))
+  let i64 = IPIntSimd.fptosiSat(da)
+  let lo = ipintBits64(IPIntSimd.sqxtn(i64))
   st.setV128(0, SIMD2<UInt64>(lo, 0))
 ''' + tail
     if short in ('i32x4_trunc_sat_f64x2_u_zero', 'i32x4_relaxed_trunc_f64x2_u_zero'):
         return head + '''  let da = st.vecF64x2(0)
-  let u64 = Builtin.int_fptoui_sat_Vec2xInt64_Vec2xFPIEEE64(da)
-  let lo = ipintBits64(Builtin.int_aarch64_neon_uqxtn_Vec2xInt32(u64))
+  let u64 = IPIntSimd.fptouiSat(da)
+  let lo = ipintBits64(IPIntSimd.uqxtn(u64))
   st.setV128(0, SIMD2<UInt64>(lo, 0))
 ''' + tail
     for sx, cv in [('s', 'sitofp'), ('u', 'uitofp')]:
         if short == f'f32x4_convert_i32x4_{sx}':
             return head + f'''  let ia = st.vec32x4(0)
-  st.setVecF32x4(0, Builtin.{cv}_Vec4xInt32_Vec4xFPIEEE32(ia))
+  st.setVecF32x4(0, IPIntSimd.{cv}(ia))
 ''' + tail
     for sx, ext, cv in [('s', 'sext', 'sitofp'), ('u', 'zext', 'uitofp')]:
         if short == f'f64x2_convert_low_i32x4_{sx}':
             return head + f'''  let lo = st.half32x2(0, 0)
-  let w = Builtin.{ext}_Vec2xInt32_Vec2xInt64(lo)
-  st.setVecF64x2(0, Builtin.{cv}_Vec2xInt64_Vec2xFPIEEE64(w))
+  let w = IPIntSimd.{ext}(lo)
+  st.setVecF64x2(0, IPIntSimd.{cv}(w))
 ''' + tail
     return None

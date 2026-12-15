@@ -42,7 +42,7 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
             if short == f'{vt}_{suf}':
                 return head + f'''  let bv = st.{get_v}(0)
   let av = st.{get_v}(1)
-  let r = Builtin.sext_Vec{lanes}xInt1_{vbt}(Builtin.cmp_{pred}_{vbt}(av, bv))
+  let r = IPIntSimd.{pred}(av, bv)
   st.{set_v}(1, r)
   st.drop(1)
 ''' + tail
@@ -55,7 +55,7 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
             if short == f'{vt}_{suf}':
                 return head + f'''  let bv = st.{get_f}(0)
   let av = st.{get_f}(1)
-  let r = Builtin.sext_Vec{lanes}xInt1_{ivt}(Builtin.fcmp_{pred}_{fvt}(av, bv))
+  let r = IPIntSimd.{pred}(av, bv)
   st.{set_i}(1, r)
   st.drop(1)
 ''' + tail
@@ -96,13 +96,11 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
         get_v, set_v = VEC_IO[vn]
         if short == f'{vt}_abs':
             return head + f'''  let av = st.{get_v}(0)
-  let z: Builtin.Int1 = Builtin.zeroInitializer()
-  st.{set_v}(0, Builtin.int_abs_{vn}(av, z))
+  st.{set_v}(0, IPIntSimd.abs(av))
 ''' + tail
         if short == f'{vt}_neg':
             return head + f'''  let av = st.{get_v}(0)
-  let z: {bvt} = Builtin.zeroInitializer()
-  st.{set_v}(0, Builtin.sub_{vn}(z, av))
+  st.{set_v}(0, IPIntSimd.neg(av))
 ''' + tail
         if short == f'{vt}_all_true':
             if vt == 'i64x2':
@@ -110,24 +108,24 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
   st.setInt(0, (v[0] != 0 && v[1] != 0) ? 1 : 0)
 ''' + tail
             return head + f'''  let av = st.{get_v}(0)
-  let minLane = UInt32(Builtin.int_aarch64_neon_uminv_Int32_{vn}(av))
+  let minLane = IPIntSimd.uminv(av)
   st.setInt(0, minLane != 0 ? 1 : 0)
 ''' + tail
         for bop in ('add', 'sub', 'mul'):
             if short == f'{vt}_{bop}':
                 return head + f'''  let bv = st.{get_v}(0)
   let av = st.{get_v}(1)
-  st.{set_v}(1, Builtin.{bop}_{vn}(av, bv))
+  st.{set_v}(1, IPIntSimd.{bop}(av, bv))
   st.drop(1)
 ''' + tail
-        for sop, intr in [('add_sat_s', 'sadd_sat'), ('add_sat_u', 'uadd_sat'),
-                          ('sub_sat_s', 'ssub_sat'), ('sub_sat_u', 'usub_sat'),
+        for sop, intr in [('add_sat_s', 'saddSat'), ('add_sat_u', 'uaddSat'),
+                          ('sub_sat_s', 'ssubSat'), ('sub_sat_u', 'usubSat'),
                           ('min_s', 'smin'), ('min_u', 'umin'),
                           ('max_s', 'smax'), ('max_u', 'umax')]:
             if short == f'{vt}_{sop}':
                 return head + f'''  let bv = st.{get_v}(0)
   let av = st.{get_v}(1)
-  st.{set_v}(1, Builtin.int_{intr}_{vn}(av, bv))
+  st.{set_v}(1, IPIntSimd.{intr}(av, bv))
   st.drop(1)
 ''' + tail
         for shop, intr in [('shl', 'shl'), ('shr_s', 'ashr'), ('shr_u', 'lshr')]:
@@ -137,54 +135,54 @@ def render_cmp_bitwise_int(name, camel_name, t4fn):
                 return head + f'''  let amt = {sc_t}(truncatingIfNeeded: st.u32(0) & {bits - 1})
   let sv = {splat_fn}(amt)
   let av = st.{get_v}(1)
-  st.{set_v}(1, Builtin.{intr}_{vn}(av, sv))
+  st.{set_v}(1, IPIntSimd.{intr}(av, sv))
   st.drop(1)
 ''' + tail
 
     if short == 'i8x16_popcnt':
         return head + '''  let av = st.vec8x16(0)
-  st.setVec8x16(0, Builtin.int_ctpop_Vec16xInt8(av))
+  st.setVec8x16(0, IPIntSimd.ctpop(av))
 ''' + tail
     if short in ('i8x16_avgr_u', 'i16x8_avgr_u'):
         vn = 'Vec16xInt8' if short.startswith('i8') else 'Vec8xInt16'
         get_v, set_v = VEC_IO[vn]
         return head + f'''  let bv = st.{get_v}(0)
   let av = st.{get_v}(1)
-  st.{set_v}(1, Builtin.int_aarch64_neon_urhadd_{vn}(av, bv))
+  st.{set_v}(1, IPIntSimd.urhadd(av, bv))
   st.drop(1)
 ''' + tail
     if short in ('i16x8_q15mulr_sat_s', 'i16x8_relaxed_q15mulr_s'):
         return head + '''  let bv = st.vec16x8(0)
   let av = st.vec16x8(1)
-  st.setVec16x8(1, Builtin.int_aarch64_neon_sqrdmulh_Vec8xInt16(av, bv))
+  st.setVec16x8(1, IPIntSimd.sqrdmulh(av, bv))
   st.drop(1)
 ''' + tail
     if short == 'i8x16_bitmask':
         return head + '''  let av = st.vec8x16(0)
   let s7 = ipintSplat8x16(7)
-  let bits = Builtin.lshr_Vec16xInt8(av, s7)
+  let bits = IPIntSimd.lshr(av, s7)
   let w = ipintVec8x16(0x8040_2010_0804_0201, 0x8040_2010_0804_0201)
-  let prod = ipintAsV128(Builtin.mul_Vec16xInt8(bits, w))
-  let lo = UInt32(Builtin.int_aarch64_neon_uaddv_Int32_Vec8xInt8(ipintAsVec8x8(prod[0]))) & 0xff
-  let hi = UInt32(Builtin.int_aarch64_neon_uaddv_Int32_Vec8xInt8(ipintAsVec8x8(prod[1]))) & 0xff
+  let prod = ipintAsV128(IPIntSimd.mul(bits, w))
+  let lo = IPIntSimd.uaddv(ipintAsVec8x8(prod[0])) & 0xff
+  let hi = IPIntSimd.uaddv(ipintAsVec8x8(prod[1])) & 0xff
   st.setInt(0, UInt64(lo | (hi &<< 8)))
 ''' + tail
     if short == 'i16x8_bitmask':
         return head + '''  let av = st.vec16x8(0)
   let s15 = ipintSplat16x8(15)
-  let bits = Builtin.lshr_Vec8xInt16(av, s15)
+  let bits = IPIntSimd.lshr(av, s15)
   let w = ipintVec16x8(0x0008_0004_0002_0001, 0x0080_0040_0020_0010)
-  let prod = Builtin.mul_Vec8xInt16(bits, w)
-  let mask = UInt32(Builtin.int_aarch64_neon_uaddv_Int32_Vec8xInt16(prod)) & 0xff
+  let prod = IPIntSimd.mul(bits, w)
+  let mask = IPIntSimd.uaddv(prod) & 0xff
   st.setInt(0, UInt64(mask))
 ''' + tail
     if short == 'i32x4_bitmask':
         return head + '''  let av = st.vec32x4(0)
   let s31 = ipintSplat32x4(31)
-  let bits = Builtin.lshr_Vec4xInt32(av, s31)
+  let bits = IPIntSimd.lshr(av, s31)
   let w = ipintVec32x4(1, 2, 4, 8)
-  let prod = Builtin.mul_Vec4xInt32(bits, w)
-  let mask = UInt32(Builtin.int_aarch64_neon_uaddv_Int32_Vec4xInt32(prod)) & 0xf
+  let prod = IPIntSimd.mul(bits, w)
+  let mask = IPIntSimd.uaddv(prod) & 0xf
   st.setInt(0, UInt64(mask))
 ''' + tail
     if short == 'i64x2_bitmask':
